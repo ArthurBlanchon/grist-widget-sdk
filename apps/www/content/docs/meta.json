@@ -17,6 +17,7 @@
     "emulator/testing",
     "sdk/guide/performance",
     "cli/index",
+    "cli/checking",
     "cli/releasing",
     "cli/upgrading",
     "registry/index",

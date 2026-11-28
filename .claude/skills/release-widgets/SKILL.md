@@ -63,7 +63,11 @@ version `widgets-dist` doesn't have, once, for good
    lists the widgets, their versions and why. CI checks them all in a real
    Grist and compares each with its last release: read those lines, and
    say for every change on screen whether it is intended.
-5. **After the merge, check each release is served** on both origins:
+5. **After the merge, check each release is served** on both origins
+   (`pnpm exec create-grist-widget verify-release
+   https://gristwidgets.com/widgets/<slug>/<version>/ --channel
+   …/v<major>/ --channel …/latest/ --version <version>` does the first
+   three, on each origin):
    `/widgets/<slug>/<version>/` answers 200, `/widgets/<slug>/v<major>/`
    and `/latest/` serve it, the catalog (`/widgets/catalog.json`) lists the version,
    and the widget's page shows its changelog entry. A version that isn't

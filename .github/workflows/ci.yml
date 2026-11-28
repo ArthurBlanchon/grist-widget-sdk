@@ -156,6 +156,14 @@ jobs:
             git worktree add "$RUNNER_TEMP/widgets-dist" FETCH_HEAD
             echo "BASELINE=--baseline $RUNNER_TEMP/widgets-dist" >> "$GITHUB_ENV"
           fi
+      # Which of this batch's widgets build differently from their release of
+      # the same version: merged as they are, no release carries the change
+      # until the daily "Unreleased widget changes" pull request raises them
+      # (ADR 0026). Reported in the summary, never failed on.
+      - name: The widgets whose build differs from their release
+        if: env.BASELINE != ''
+        continue-on-error: true
+        run: node scripts/widgets/unreleased.mjs "$RUNNER_TEMP/widgets-dist" --summary $BATCH >> "$GITHUB_STEP_SUMMARY"
       - name: In a real Grist, with axe, both themes and no console error
         run: pnpm e2e:grist $DIRS --axe --themes --strict-console --standard $BASELINE --out "$RUNNER_TEMP/screenshots"
       - name: Keep the screenshots

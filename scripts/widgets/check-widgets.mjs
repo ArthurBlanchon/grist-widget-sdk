@@ -29,6 +29,7 @@ import { jsGzipBytes } from "../ci/size-budget.mjs"
 import { parseCspExtra, PLUGIN_API_URL, specCsp } from "../../widgets/_shared/csp.mjs"
 import { checkPluginApi, PLUGIN_API_FILE } from "../../widgets/_shared/plugin-api.mjs"
 import { reportUrlFor } from "../../widgets/_shared/report.mjs"
+import { UNRELEASED_PLACEHOLDER } from "./dist.mjs"
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 export const WIDGETS_DIR = join(repoRoot, "widgets")
@@ -365,6 +366,8 @@ export function checkChangelog(dir, version) {
   if (!entries.length) return ["CHANGELOG.md: no `## x.y.z` entry"]
   if (entries[0][0] !== version) return [`CHANGELOG.md: its first entry is ${entries[0][0]}, not ${version} (package.json's version)`]
   if (!entries[0][1]) return [`CHANGELOG.md: the ${version} entry says nothing`]
+  if (entries[0][1].includes(UNRELEASED_PLACEHOLDER))
+    return [`CHANGELOG.md: the ${version} entry still has its placeholder line; write what changed for the people using the widget`]
   return []
 }
 

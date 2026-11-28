@@ -82,3 +82,14 @@ export function unreleased(declared, released) {
     .filter(([slug, version]) => !(released[slug] ?? []).includes(version))
     .map(([slug, version]) => ({ slug, version }))
 }
+
+/**
+ * The changelog line the "Unreleased widget changes" pull request writes
+ * for a widget it raises (ADR 0026). It stands until someone writes what
+ * changed for the people using the widget: `checkChangelog` refuses it, so
+ * neither the pull request nor the release can go through with it.
+ */
+export const UNRELEASED_PLACEHOLDER = "- (To write: what changed for the people using the widget.)"
+
+/** A catalog widget's slug: lowercase words joined by dashes, nothing else. */
+export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/

@@ -109,7 +109,10 @@ On the merge, the release job builds that version once into the
 install URL) and at `/latest/`
 ([ADR 0013](../docs/decisions/0013-widget-channels.md),
 [site deploy](../docs/operations/site-deploy.md)). A change merged without a
-new version publishes nothing, and a released version is never rebuilt.
+new version publishes nothing, and a released version is never rebuilt:
+the pull request's summary lists those widgets, and the daily "Unreleased
+widget changes" pull request raises them
+([ADR 0026](../docs/decisions/0026-one-maintenance-model.md)).
 Before releasing, check what `main` holds in a real Grist document at
 `/widgets/<slug>/dev/`; a pull request's preview serves its branch the same
 way. Whoever merges a widget's pull request reads its "Compared with the

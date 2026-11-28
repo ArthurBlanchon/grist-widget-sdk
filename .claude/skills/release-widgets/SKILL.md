@@ -23,7 +23,16 @@ version `widgets-dist` doesn't have, once, for good
 
 ## Steps
 
-1. **Find the widgets whose build changed,** on a clean checkout of `main`
+1. **Find the widgets whose build changed.** The daily workflow
+   `.github/workflows/unreleased-widgets.yml` does it
+   (`scripts/widgets/unreleased.mjs`, ADR 0026), and keeps them raised a
+   patch in the "Unreleased widget changes" pull request, from the branch
+   `widgets/unreleased`, each with a placeholder line that `check:widgets`
+   refuses. Start from that pull request when it is open: steps 2 and 3
+   are then edits on its branch (an agent kept to its own branches opens
+   its own pull request from it, with the same widgets, and closes the
+   workflow's). Its CI waits for approval or a re-run: it was pushed with
+   `GITHUB_TOKEN`. By hand, the same check is: on a clean checkout of `main`
    with everything installed and the SDK built, as the release job does
    (`pnpm install --frozen-lockfile && pnpm --filter grist-widget-sdk
    build`), and a read-only checkout of `widgets-dist` (`git fetch

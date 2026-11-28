@@ -162,6 +162,7 @@ jobs:
       # (ADR 0026). Reported in the summary, never failed on.
       - name: The widgets whose build differs from their release
         if: env.BASELINE != ''
+        continue-on-error: true
         run: node scripts/widgets/unreleased.mjs "$RUNNER_TEMP/widgets-dist" --summary $BATCH >> "$GITHUB_STEP_SUMMARY"
       - name: In a real Grist, with axe, both themes and no console error
         run: pnpm e2e:grist $DIRS --axe --themes --strict-console --standard $BASELINE --out "$RUNNER_TEMP/screenshots"

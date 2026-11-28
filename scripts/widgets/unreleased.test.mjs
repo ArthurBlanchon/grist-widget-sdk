@@ -9,6 +9,7 @@ import { checkChangelog } from "./check-widgets.mjs"
 import { UNRELEASED_PLACEHOLDER } from "./dist.mjs"
 import { buildDifferences, summary, unreleasedChanges } from "./unreleased.mjs"
 import {
+  branchLosses,
   bumpPatch,
   carriedRaises,
   changelogEntry,
@@ -93,6 +94,35 @@ test("changelog entries are read and inserted newest first", () => {
   assert.ok(added.startsWith("# Changelog\n\nWhat changed"))
 })
 
+test("a `## ` in a code block or a comment is no entry, as check-widgets reads it", () => {
+  const text = "# Changelog\n\n<!--\n## 9.9.9 (a note)\n-->\n\n```\n## 8.8.8\n```\n\n## 0.2.0 (2026-11-20)\n\n- Something.\n"
+  assert.equal(changelogEntry(text, "9.9.9"), null)
+  assert.equal(changelogEntry(text, "0.2.0"), "## 0.2.0 (2026-11-20)\n\n- Something.\n")
+  const added = insertEntry(text, "## 0.2.1 (x)\n\n- New.\n")
+  assert.ok(added.indexOf("## 0.2.1") > added.indexOf("-->"), "not inside the comment")
+  assert.ok(added.indexOf("## 0.2.1") < added.indexOf("## 0.2.0"))
+})
+
+test("only a raise's version and its entry survive the daily run; anything else stops it", () => {
+  const basePkg = '{\n  "name": "@grist-widgets/a",\n  "version": "0.2.0"\n}\n'
+  const entry = "## 0.3.0 (2026-11-27)\n\n- Written by hand.\n"
+  const base = { "widgets/a/package.json": basePkg, "widgets/a/CHANGELOG.md": CHANGELOG, ".github/x.yml": "a" }
+  const good = {
+    "widgets/a/package.json": basePkg.replace("0.2.0", "0.3.0"),
+    "widgets/a/CHANGELOG.md": insertEntry(CHANGELOG, entry),
+    ".github/x.yml": "a",
+  }
+  const carried = { a: { version: "0.3.0", entry } }
+  const losses = (branch, changed) =>
+    branchLosses({ changed, readBase: (p) => base[p] ?? null, readBranch: (p) => branch[p] ?? null, carried })
+  assert.deepEqual(losses(good, ["widgets/a/package.json", "widgets/a/CHANGELOG.md"]), [])
+  assert.match(losses({ ...good, ".github/x.yml": "b" }, [".github/x.yml"]).join(), /not a widget's version or changelog/)
+  assert.match(losses({ ...good, "widgets/a/package.json": good["widgets/a/package.json"].replace('"name"', '"private": true, "name"') }, ["widgets/a/package.json"]).join(), /a field other than version/)
+  const olderEdited = good["widgets/a/CHANGELOG.md"].replace("- Something.", "- Something else.")
+  assert.match(losses({ ...good, "widgets/a/CHANGELOG.md": olderEdited }, ["widgets/a/CHANGELOG.md"]).join(), /beyond the 0\.3\.0 entry/)
+  assert.match(losses({ ...good, "widgets/a/src/x.ts": "x" }, ["widgets/a/src/x.ts"]).join(), /not a widget's version/)
+})
+
 test("the placeholder line keeps a version from being released", () => {
   const { widgets } = catalog()
   writeRaises({ widgetsDir: widgets, slugs: ["b"], carried: {}, date: "2026-11-28" })
@@ -113,7 +143,7 @@ test("the writer raises new widgets a patch and keeps what the branch has", () =
   // `c` is below main's version on the branch: main released past it, so it's dropped.
   assert.deepEqual(Object.keys(carried), ["a"])
   const raised = writeRaises({ widgetsDir: widgets, slugs: ["a", "b"], carried, date: "2026-11-28" })
-  assert.deepEqual(raised, [{ slug: "a", version: "0.3.0" }, { slug: "b", version: "0.2.1" }])
+  assert.deepEqual(raised, [{ slug: "a", version: "0.3.0", carried: true }, { slug: "b", version: "0.2.1", carried: false }])
   assert.match(readFileSync(join(widgets, "a", "CHANGELOG.md"), "utf8"), /## 0\.3\.0 \(2026-11-27\)\n\n- Written by hand\.\n\n## 0\.2\.0/)
   assert.match(readFileSync(join(widgets, "b", "package.json"), "utf8"), /"version": "0\.2\.1"/)
   assert.match(readFileSync(join(widgets, "d", "package.json"), "utf8"), /"version": "0\.2\.0"/)
@@ -130,7 +160,16 @@ test("the writer refuses a branch it can't read safely", () => {
 
 test("the writer imports nothing but Node's built-ins and dist.mjs, which imports only built-ins", () => {
   for (const [file, allowed] of [["unreleased-branch.mjs", ["./dist.mjs"]], ["dist.mjs", []]]) {
-    const imports = [...readFileSync(join(HERE, file), "utf8").matchAll(/^\s*import\s[^"']*["']([^"']+)["']/gm)].map((m) => m[1])
-    for (const spec of imports) assert.ok(spec.startsWith("node:") || allowed.includes(spec), `${file} imports ${spec}`)
+    const code = readFileSync(join(HERE, file), "utf8")
+    // Static imports and re-exports (`... from "x"`, `import "x"`), dynamic imports, require.
+    const specs = [
+      ...code.matchAll(/\bfrom\s*["']([^"']+)["']/g),
+      ...code.matchAll(/^\s*import\s*["']([^"']+)["']/gm),
+      ...code.matchAll(/\bimport\s*\(\s*["']([^"']*)["']/g),
+      ...code.matchAll(/\brequire\s*\(\s*["']([^"']*)["']/g),
+    ].map((m) => m[1])
+    for (const spec of specs) assert.ok(spec.startsWith("node:") || allowed.includes(spec), `${file} imports ${spec}`)
+    assert.doesNotMatch(code, /\bimport\s*\(\s*[^"'\s]/, `${file}: an import() of a computed name`)
+    assert.doesNotMatch(code, /\bcreateRequire\b|\brequire\s*\(\s*[^"'\s]/, `${file}: createRequire, or a require of a computed name`)
   }
 })

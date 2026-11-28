@@ -85,7 +85,7 @@ export function resolvePeer(name, from = [path.join(process.cwd(), "package.json
       // Not there: the next place.
     }
   }
-  throw new Error(`check needs ${name}: add it to the widget's devDependencies (pnpm add -D playwright axe-core, then pnpm exec playwright install chromium)`)
+  throw new Error(`check needs ${name}, resolved from the current directory: add it to the widget's devDependencies and run check from there (pnpm add -D playwright axe-core, then pnpm exec playwright install chromium)`)
 }
 
 const CONTAINER = "grist-widget-e2e"
@@ -129,7 +129,11 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/ja
  * /<name>/dev/ (what older widgets need to render as a widget) loads it.
  */
 export function distFile(dist, requestPath) {
-  const isFile = (f) => f.startsWith(dist) && existsSync(f) && !statSync(f).isDirectory()
+  const inside = (f) => {
+    const rel = path.relative(dist, f)
+    return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel)
+  }
+  const isFile = (f) => inside(f) && existsSync(f) && !statSync(f).isDirectory()
   const direct = path.join(dist, requestPath)
   if (isFile(direct)) return direct
   const unprefixed = path.join(dist, requestPath.split("/").slice(3).join("/"))
@@ -141,7 +145,14 @@ export function distFile(dist, requestPath) {
 function serve(dist) {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
-      const f = distFile(dist, decodeURIComponent(new URL(req.url, "http://x").pathname))
+      let requestPath
+      try {
+        requestPath = decodeURIComponent(new URL(req.url, "http://x").pathname)
+      } catch {
+        res.writeHead(400).end()
+        return
+      }
+      const f = distFile(dist, requestPath)
       res.writeHead(200, { "Content-Type": TYPES[path.extname(f)] ?? "application/octet-stream" })
       createReadStream(f).pipe(res)
     })
@@ -633,8 +644,8 @@ async function compareWithRelease({ browser, gristUrl, api, wsId, name, options,
 /** A share as a percentage, with two significant digits below 1%: a few pixels never read as 0%. */
 const percent = (share) => `${share * 100 >= 1 ? (share * 100).toFixed(1) : (share * 100).toPrecision(2)}%`
 
-/** Text for a cell of a Markdown table: no pipe or line break to break the row. */
-export const tableCell = (text) => String(text).replace(/[|]/g, "\\|").replace(/\s*\n\s*/g, " ")
+/** Text for a cell of a Markdown table: a pipe or a backslash escaped, no line break to break the row. */
+export const tableCell = (text) => String(text).replace(/[\\|]/g, "\\$&").replace(/\s*\n\s*/g, " ")
 
 /** One line on a comparison with the last release, for the log and the job summary. */
 export function visualLine(visual) {
@@ -684,6 +695,14 @@ export async function runCheck(argv, { usage = CHECK_USAGE } = {}) {
   } catch (e) {
     console.error(String(e?.message ?? e))
     return 2
+  }
+  // Each widget's build, before anything starts: a missing one is a usage error.
+  if (!args.build) {
+    const unbuilt = args.dirs.filter((d) => !existsSync(path.join(d, "dist", "index.html")))
+    if (unbuilt.length) {
+      console.error(`No build in ${unbuilt.map((d) => path.join(d, "dist")).join(", ")}: build it (pnpm build), or pass --build`)
+      return 2
+    }
   }
   // The browser first: if it can't start, no Grist is left running.
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})

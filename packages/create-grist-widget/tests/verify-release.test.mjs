@@ -20,7 +20,11 @@ const SERVED = {
   "https://site.example/w/0.2.1/assets/index-def.css": "",
   "https://site.example/w/0.2.1/release.json": JSON.stringify({ version: "0.2.1" }),
   "https://site.example/w/latest/index.html": PAGE,
+  "https://site.example/w/latest/favicon.svg": "",
+  "https://site.example/w/latest/assets/index-abc.js": "",
   "https://site.example/w/v0/index.html": PAGE,
+  "https://site.example/w/v0/favicon.svg": "",
+  "https://site.example/w/v0/assets/index-abc.js": "",
 }
 const ARGS = { release: "https://site.example/w/0.2.1", channels: ["https://site.example/w/latest/", "https://site.example/w/v0"], version: "0.2.1" }
 
@@ -61,6 +65,22 @@ describe("verify-release", () => {
       "https://site.example/w/0.2.1/: its release metadata names 0.2.1, not 0.2.2",
     ])
     expect(await releaseProblems({ ...ARGS, release: "https://site.example/w/0.3.0/" }, site(SERVED))).toEqual(["https://site.example/w/0.3.0/index.html: HTTP 404"])
+  })
+
+  it("checks a channel's own copies of its files, and bounds every request", async () => {
+    const partial = { ...SERVED }
+    delete partial["https://site.example/w/v0/assets/index-abc.js"]
+    const fetchImpl = site(partial)
+    expect(await releaseProblems(ARGS, fetchImpl)).toEqual(["https://site.example/w/v0/assets/index-abc.js: HTTP 404"])
+    for (const [, init] of fetchImpl.mock.calls) expect(init.signal).toBeInstanceOf(AbortSignal)
+    // Past the deadline, a round stops and says what it didn't check.
+    let t = 0
+    const slow = vi.fn(async (url, init) => {
+      t += 10_000
+      return site(SERVED)(url, init)
+    })
+    const problems = await releaseProblems(ARGS, slow, { deadline: 25_000, now: () => t })
+    expect(problems.some((p) => /before the deadline/.test(p))).toBe(true)
   })
 
   it("tries again until the deploy is served, and gives up after --wait", async () => {

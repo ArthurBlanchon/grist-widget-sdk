@@ -21,8 +21,9 @@ opens it in Chromium. It passes when the widget renders past the SDK's
 connecting, mapping and error screens, with no uncaught error. A
 screenshot of each run goes to `grist-check-output/`.
 
-It needs Docker, and two packages next to the widget, which the CLI
-doesn't install for you:
+It needs Docker, and two packages in the widget's devDependencies, which
+the CLI doesn't install for you. Run `check` from the widget's folder: they
+are found from the current directory.
 
 ```bash
 pnpm add -D playwright axe-core
@@ -35,7 +36,7 @@ pnpm exec playwright install chromium
 | `--themes` | A second screenshot with the browser in dark mode |
 | `--strict-console` | Fails on an error the widget logs to the console |
 | `--standard` | The widget at 320 px and 1,280 px without horizontal scrolling; a keyboard path through its controls; the widget unlinked (a linking alert only if it declares `requiredLinking`); the document read-only (the read-only alert for a widget that writes) |
-| `--baseline <dir>` | Compares the build with its last release, pixel by pixel, in each theme: reported, never failed on. `<dir>` is a checkout of the repository's `gh-pages` branch (`git worktree add ../pages origin/gh-pages`), and the newest `v<version>/` in it is used |
+| `--baseline <dir>` | Compares the build with its last release, pixel by pixel, in each theme: reported, never failed on. `<dir>` is a checkout of the repository's `gh-pages` branch (`git fetch origin gh-pages`, then `git worktree add ../pages FETCH_HEAD`), and the newest `v<version>/` in it is used |
 | `--build` | Runs `vite build` first |
 | `--keep` | Leaves Grist running and prints each document's URL |
 
@@ -52,7 +53,7 @@ pnpm exec create-grist-widget verify-release https://<owner>.github.io/<repo>/v0
 Once the deploy has run, it checks that:
 
 - the version's folder answers, with every file its page references;
-- each `--channel` serves the very same build;
+- each `--channel` serves the very same build, and its own copies of those files;
 - with `--version`, the release's metadata names that version.
 
 GitHub Pages takes a while to serve a new deploy, so each check is tried

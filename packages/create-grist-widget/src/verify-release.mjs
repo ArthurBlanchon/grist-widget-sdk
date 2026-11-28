@@ -9,7 +9,9 @@
 //   - with --version, the folder's release metadata (release.json for a
 //     catalog widget, showcase-meta.json for a widget repository's) names it.
 // GitHub Pages and the CDN take a while to serve a new deploy: each check is
-// tried again until --wait seconds have passed (default 300).
+// tried again until --wait seconds have passed (default 300). Each request
+// gives up after 30 s, and a round stops at the deadline, so --wait bounds
+// the whole run.
 //
 // Exit code 0 when all holds, 1 when something doesn't, 2 for a usage error.
 
@@ -65,28 +67,49 @@ export function referencedFiles(html, pageUrl) {
   return [...out].sort()
 }
 
-/** What is wrong with the release, as lines: none when it is served as it should. */
-export async function releaseProblems({ release, channels, version }, fetchImpl = fetch) {
+export const REQUEST_TIMEOUT_MS = 30_000
+
+/**
+ * What is wrong with the release, as lines: none when it is served as it
+ * should. Past `deadline` (a time in ms, from `now`), it stops and says so.
+ */
+export async function releaseProblems({ release, channels, version }, fetchImpl = fetch, { deadline = Infinity, now = () => Date.now() } = {}) {
+  const late = () => now() >= deadline
+  const request = (url, init = {}) => fetchImpl(url, { cache: "no-store", redirect: "follow", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS), ...init })
   const get = async (url) => {
     try {
-      const r = await fetchImpl(url, { cache: "no-store", redirect: "follow" })
+      const r = await request(url)
       return { status: r.status, text: r.ok ? await r.text() : "" }
     } catch (e) {
       return { status: 0, text: "", error: String(e?.message ?? e) }
     }
   }
   const problems = []
+  /** Every file `html` references from `base` answers. */
+  const filesOf = async (html, base) => {
+    for (const file of referencedFiles(html, base)) {
+      if (late()) {
+        problems.push(`${base}: not all its files checked before the deadline`)
+        return
+      }
+      const r = await request(file, { method: "HEAD" }).catch(() => null)
+      if (!r || r.status !== 200) problems.push(`${file}: ${r ? `HTTP ${r.status}` : "unreachable"}`)
+    }
+  }
   const page = folder(release)
   const index = await get(`${page}index.html`)
   if (index.status !== 200) return [`${page}index.html: ${index.error ?? `HTTP ${index.status}`}`]
-  for (const file of referencedFiles(index.text, page)) {
-    const r = await fetchImpl(file, { method: "HEAD", cache: "no-store" }).catch(() => null)
-    if (!r || r.status !== 200) problems.push(`${file}: ${r ? `HTTP ${r.status}` : "unreachable"}`)
-  }
+  await filesOf(index.text, page)
   for (const channel of channels) {
+    if (late()) {
+      problems.push(`${folder(channel)}: not checked before the deadline`)
+      continue
+    }
     const c = await get(`${folder(channel)}index.html`)
     if (c.status !== 200) problems.push(`${folder(channel)}index.html: ${c.error ?? `HTTP ${c.status}`}`)
     else if (c.text !== index.text) problems.push(`${folder(channel)}: serves another build than ${page}`)
+    // The channel's own copies: a page that references ./assets/ loads them from the channel.
+    else await filesOf(c.text, folder(channel))
   }
   if (version) {
     let named = null
@@ -122,7 +145,7 @@ export async function runVerifyRelease(argv, { fetchImpl = fetch, sleep = (ms) =
   const deadline = now() + args.wait * 1000
   let problems
   for (;;) {
-    problems = await releaseProblems(args, fetchImpl)
+    problems = await releaseProblems(args, fetchImpl, { deadline: args.wait ? deadline : Infinity, now })
     if (!problems.length || now() >= deadline) break
     await sleep(Math.min(15_000, Math.max(0, deadline - now())))
   }

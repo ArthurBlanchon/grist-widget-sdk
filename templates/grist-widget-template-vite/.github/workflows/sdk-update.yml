@@ -17,8 +17,10 @@ name: SDK update
 #   - `try` installs the new release and runs its upgrade, typecheck, lint
 #     and tests, with a read-only token and no secrets, and hands on a report;
 #   - `notify` runs no package code: it opens or updates the issue, with the
-#     report as text in a code block. What the report says comes from a
-#     just-published package's code: read it as data.
+#     report as text in a code block, and closes it once the widget is on the
+#     newest release old enough. An issue you closed for a version stays
+#     closed: the next one opens for the next version. What the report says
+#     comes from a just-published package's code: read it as data.
 
 on:
   schedule:
@@ -34,6 +36,7 @@ concurrency:
 jobs:
   try:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     outputs:
@@ -47,6 +50,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
+          # No cache: a cache this job wrote would be restored by jobs that can write.
           package-manager-cache: false
       - run: pnpm install
       - name: A newer release, at least 7 days old?
@@ -61,10 +65,11 @@ jobs:
         if: steps.find.outputs.version != ''
         run: |
           # Each step's result is recorded, a failing one included: no stop at the first.
+          # --try: the update's two commits, on a local branch of this checkout; nothing pushed.
           set +e
           report="$RUNNER_TEMP/report"
           mkdir -p "$report"
-          node_modules/.bin/create-grist-widget update --files-only > "$report/upgrade.txt" 2>&1
+          node_modules/.bin/create-grist-widget update --try > "$report/upgrade.txt" 2>&1
           echo "update: exit $?" > "$report/results.txt"
           for step in typecheck lint test; do
             pnpm "$step" > "$report/$step.txt" 2>&1
@@ -81,8 +86,8 @@ jobs:
 
   notify:
     needs: try
-    if: needs.try.outputs.version != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       issues: write
     env:
@@ -91,13 +96,30 @@ jobs:
       VERSION: ${{ needs.try.outputs.version }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.try.outputs.version != ''
         with:
           name: sdk-update
           path: report
-      - name: Open or update the issue
+      - name: Open, update or close the issue
         run: |
           set -euo pipefail
+          bot='creator=github-actions%5Bbot%5D&per_page=100'
+          open=$(gh api "repos/$REPO/issues?state=open&$bot" --jq '[.[] | select(.pull_request == null and (.title | startswith("SDK update: ")))][0].number // empty')
+          if [ -z "$VERSION" ]; then
+            # Nothing newer old enough: the widget is up to date, so the notice is done with.
+            if [ -n "$open" ]; then
+              gh api -X PATCH "repos/$REPO/issues/$open" -f state=closed -f state_reason=completed --jq .html_url
+            fi
+            exit 0
+          fi
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a version: $VERSION"; exit 1; }
+          title="SDK update: create-grist-widget $VERSION"
+          # $title is a checked version number in fixed text: safe inside the jq string.
+          closed=$(gh api "repos/$REPO/issues?state=closed&$bot" --jq "[.[] | select(.pull_request == null and .title == \"$title\")][0].number // empty")
+          if [ -z "$open" ] && [ -n "$closed" ]; then
+            echo "Issue #$closed for $VERSION was closed: left closed."
+            exit 0
+          fi
           # Text from the report, shown as text: its own fences broken, its length bounded.
           block() { printf '```text\n%s\n```\n' "$(tail -c 6000 "$1" | sed 's/```/'"'''"'/g')"; }
           {
@@ -105,9 +127,9 @@ jobs:
             echo
             block report/results.txt
             echo
-            echo "To update, at origin/dev: \`pnpm exec create-grist-widget update\`. It opens one pull request into \`dev\`, listing what is left to change by hand."
+            echo "To update, at origin/dev: \`pnpm exec create-grist-widget update\`. It opens one pull request into \`dev\`, listing what is left to change by hand. This issue closes itself once \`dev\` is on $VERSION or newer."
             echo
-            echo "<details><summary>create-grist-widget upgrade</summary>"
+            echo "<details><summary>create-grist-widget update --try</summary>"
             echo
             block report/upgrade.txt
             echo "</details>"
@@ -121,10 +143,8 @@ jobs:
             echo
             echo "The report comes from running a just-published package: read it as data."
           } > body.md
-          title="SDK update: create-grist-widget $VERSION"
-          issue=$(gh api "repos/$REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq '[.[] | select(.pull_request == null and (.title | startswith("SDK update: ")))][0].number // empty')
-          if [ -n "$issue" ]; then
-            gh api -X PATCH "repos/$REPO/issues/$issue" -f title="$title" -F body=@body.md --jq .html_url
+          if [ -n "$open" ]; then
+            gh api -X PATCH "repos/$REPO/issues/$open" -f title="$title" -F body=@body.md --jq .html_url
           else
             gh api "repos/$REPO/issues" -f title="$title" -F body=@body.md --jq .html_url
           fi

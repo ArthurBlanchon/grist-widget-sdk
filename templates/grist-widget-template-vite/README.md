@@ -144,13 +144,17 @@ automatically.
 ### Keeping it up to date
 
 `.github/dependabot.yml` opens weekly pull requests against `dev` for your
-dependencies (`grist-widget-sdk` included) and the workflows' GitHub Actions,
-and `.github/workflows/ci.yml` lints, tests and builds every pull request.
+dependencies and the workflows' GitHub Actions, and
+`.github/workflows/ci.yml` lints, tests and builds every pull request.
 Merge a green one into `dev`, check `/dev/` inside Grist, then release it
-like any change (bump the version, merge `dev` into `main`). Changes to the
-template's own files (this pipeline, the build config) arrive with
-`create-grist-widget`'s updates: after merging one, run
-`pnpm exec create-grist-widget upgrade` on `dev` (see
+like any change (`pnpm release`, then merge `dev` into `main`).
+
+`grist-widget-sdk` and `create-grist-widget` are not Dependabot's: the daily
+`.github/workflows/sdk-update.yml` opens an issue when a new release is out,
+at least 7 days old, tried on `dev`'s code. Then, at origin/dev, run
+`pnpm exec create-grist-widget update`. It moves both packages, runs
+`upgrade` for the template's own files (this pipeline, the build config),
+and opens one pull request into `dev` (see
 [Upgrading a widget](https://gristwidgets.com/docs/cli/upgrading)).
 
 **One-time setup** (the workflow can't do this part for you):

@@ -345,8 +345,10 @@ Two more files keep the repo current without any setup:
 - `.github/workflows/ci.yml` runs `pnpm lint`, `pnpm test` and `pnpm build`
   on every pull request. `deploy.yml` only builds, and only after a push.
 - `.github/dependabot.yml` opens weekly update pull requests, against `dev`,
-  for your npm dependencies (`grist-widget-sdk` and `create-grist-widget` included) and the workflows'
-  GitHub Actions.
+  for your npm dependencies and the workflows' GitHub Actions.
+- `.github/workflows/sdk-update.yml` opens an issue when a new
+  `grist-widget-sdk` is out, at least 7 days old, tried on `dev`'s code.
+  `pnpm exec create-grist-widget update` then opens its pull request.
 
 [Upgrading a widget](/docs/cli/upgrading) covers the update loop, and how to
 pick up template changes in a widget scaffolded earlier.

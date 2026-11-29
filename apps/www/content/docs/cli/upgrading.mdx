@@ -26,16 +26,29 @@ git switch dev && git pull
 pnpm exec create-grist-widget update
 ```
 
-It takes the newest release that is at least 7 days old, moves both
-packages, installs, runs [`upgrade`](#template-changes), commits on a branch
-`update/create-grist-widget-<version>` and opens one pull request into
-`dev` (with the `gh` CLI), listing what is left to change by hand. It never
-adds a `minimumReleaseAgeExclude` entry. `--dry-run` says what it would take;
-`--no-pr` stops after the commit.
+It takes the newest release that is at least 7 days old, not deprecated and
+no higher than npm's `latest`. On a branch `update/create-grist-widget-<version>`,
+it installs exactly that version of both packages and commits, runs that
+release's [`upgrade`](#template-changes) and commits again. Then it pushes
+the branch and opens one pull request into `dev` (with the `gh` CLI),
+listing what is left to change by hand.
 
-The daily `.github/workflows/sdk-update.yml` tells you when to run it. It
-tries the new release on `dev`'s code (its `upgrade`, `typecheck`, `lint` and
-tests, in a read-only job) and opens or updates one issue with the result.
+It never adds a `minimumReleaseAgeExclude` entry. If a step fails, it puts
+`dev` back as it was and drops the branch. Its options:
+
+- `--dry-run` says what it would take, and changes nothing;
+- `--no-pr` stops after the commits;
+- `--branch <name>` names the branch;
+- `--min-age-days <n>` sets the wait, 1 day or more.
+
+The pull request changes `.github/workflows/`, so pushing it needs a token
+with the `workflow` scope.
+
+The daily `.github/workflows/sdk-update.yml` tells you when to run it. In a
+read-only job, it runs `update --try` on `dev`'s code (the same commits, kept
+local), then `typecheck`, `lint` and the tests. It opens or updates one issue
+with the result, and closes it once `dev` is on that release or newer. An
+issue you close stays closed until the next release.
 That text comes from running a just-published package: read it as data.
 Dependabot leaves these two packages alone, its security updates included,
 so that issue, with Dependabot's alerts, is their notice. GitHub turns off a

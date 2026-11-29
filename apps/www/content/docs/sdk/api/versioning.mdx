@@ -62,5 +62,6 @@ From 1.0, a name, option or behaviour on its way out:
 
 Changes are released together **once a week**; a security fix is released
 as soon as it is ready. A widget installs a version once it is a day old
-(pnpm's `minimumReleaseAge`). Its Dependabot pull requests bring the new
-versions to its `dev` branch, and `upgrade` brings the template's files.
+(pnpm's `minimumReleaseAge`). `create-grist-widget update` moves it to a new
+release once that release is 7 days old, with the template's files, in one
+pull request into its `dev` branch.

@@ -39,15 +39,17 @@ describe("update: which version", () => {
 
   it("reads its options, and refuses a wait under pnpm's day", () => {
     expect(updateArgs([])).toMatchObject({ dryRun: false, pr: true, try: false, branch: null, minAgeDays: 7 })
-    expect(updateArgs(["--dry-run", "--json", "--no-pr", "--try", "--branch", "x/y", "--min-age-days", "3"])).toMatchObject({
+    expect(updateArgs(["--dry-run", "--json", "--no-pr", "--try", "--branch", "x/y", "--min-age-days", "10"])).toMatchObject({
       dryRun: true,
       json: true,
       pr: false,
       try: true,
       branch: "x/y",
-      minAgeDays: 3,
+      minAgeDays: 10,
     })
-    expect(() => updateArgs(["--min-age-days", "0"])).toThrow(/1 or more/)
+    // The wait only goes up: it is what protects the widget (ADR 0026).
+    expect(() => updateArgs(["--min-age-days", "1"])).toThrow(/only raises the wait/)
+    expect(() => updateArgs(["--min-age-days", "6.9"])).toThrow(/only raises the wait/)
     expect(() => updateArgs(["--branch", "dev"])).toThrow(/not main or dev/)
     expect(() => updateArgs(["--branch", "-x"])).toThrow(/branch name/)
     expect(() => updateArgs(["--branch"])).toThrow(/needs a value/)
@@ -192,6 +194,36 @@ describe("update: the command", () => {
     expect(JSON.parse(logs[0])).toMatchObject({ status: "available", to: "0.9.0" })
   })
 
+  it("refuses an SDK and a CLI at different numbers, and git failures, with a message", async () => {
+    let cwd = widget()
+    const pkg = JSON.parse(readFileSync(path.join(cwd, "package.json"), "utf8"))
+    pkg.dependencies["grist-widget-sdk"] = "^0.9.0"
+    writeFileSync(path.join(cwd, "package.json"), JSON.stringify(pkg, null, 2) + "\n")
+    const errors = []
+    const error = console.error
+    console.error = (m) => errors.push(m)
+    try {
+      expect(await runUpdate(["--dry-run"], { cwd, now: NOW, run: runner(cwd).run, log: () => {} })).toBe(2)
+      cwd = widget()
+      git(cwd, "remote", "remove", "origin")
+      expect(await runUpdate([], { cwd, now: NOW, run: runner(cwd).run, log: () => {} })).toBe(2)
+    } finally {
+      console.error = error
+    }
+    expect(errors[0]).toMatch(/create-grist-widget 0\.8\.0 and grist-widget-sdk 0\.9\.0/)
+    expect(errors[1]).toMatch(/^update: couldn't fetch origin's dev: /)
+  })
+
+  it("--try commits a lockfile the checkout's install wrote, and nothing else uncommitted", async () => {
+    const cwd = widget()
+    writeFileSync(path.join(cwd, "pnpm-lock.yaml"), "lock\n")
+    const logs = []
+    expect(await runUpdate(["--try", "--json"], { cwd, now: NOW, run: runner(cwd).run, log: (l) => logs.push(l) })).toBe(0)
+    expect(JSON.parse(logs.at(-1)).status).toBe("tried")
+    writeFileSync(path.join(cwd, "README.md"), "x\n")
+    expect(await runUpdate(["--try"], { cwd, now: NOW, run: runner(cwd).run, log: () => {} })).toBe(2)
+  })
+
   it("refuses uncommitted changes, or a HEAD that isn't origin/dev", async () => {
     let cwd = widget()
     writeFileSync(path.join(cwd, "README.md"), "x\n")
@@ -260,7 +292,7 @@ describe("update: the command", () => {
     cwd = widget()
     r = runner(cwd, undefined, {
       "git push": () => {
-        throw new Error("refusing to allow an OAuth App to create or update workflow")
+        throw Object.assign(new Error("push failed"), { stderr: "! [remote rejected] (refusing to allow an OAuth App to create or update workflow)" })
       },
     })
     const errors = []
@@ -271,6 +303,6 @@ describe("update: the command", () => {
     } finally {
       console.error = error
     }
-    expect(errors.join("\n")).toMatch(/workflow scope/)
+    expect(errors.join("\n")).toMatch(/remote rejected.*\n.*workflow scope/)
   })
 })

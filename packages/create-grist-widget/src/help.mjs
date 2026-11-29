@@ -13,8 +13,9 @@ Usage:
                                                  At origin/dev: the newest create-grist-widget and
                                                  grist-widget-sdk at least 7 days old, installed exactly,
                                                  upgrade run, committed on a branch and opened as one pull
-                                                 request into dev (with gh). --try (sdk-update.yml):
-                                                 commits kept local, no origin check, no push
+                                                 request into dev (with gh). --min-age-days only waits
+                                                 longer. --try (sdk-update.yml): commits kept local,
+                                                 no origin check, no push
   create-grist-widget upgrade [--force]          Bring the template's files up to this CLI's
                                                  (run it on dev, in a widget: pnpm exec create-grist-widget upgrade);
                                                  --force overwrites a src/main.tsx or file of the widget's own

@@ -179,6 +179,9 @@ Full detail, including the two live URLs (`/latest/` and `/v<version>/`): `READM
   template works (see above); `pnpm test` is the trusted local loop, real Grist via `/dev/`
   is the trusted real one
 - Merging `dev` into `main` without bumping `package.json`'s `version` first
+- Lowering `create-grist-widget update`'s 7-day wait, or installing a newer
+  `grist-widget-sdk` or `create-grist-widget` by hand to get ahead of it: the wait is what
+  keeps a compromised release from reaching the widget
 - Adding widget code outside `src/app/`, or editing the template's files to change the
   widget (see the widget contract above)
 - Adding `minimumReleaseAgeExclude` entries to `pnpm-workspace.yaml` to get an install or a

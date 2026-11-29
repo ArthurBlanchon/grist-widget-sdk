@@ -3,9 +3,10 @@
 // One command, one pull request, for an SDK update in a widget repository
 // (ADR 0026, decision 3). With nothing uncommitted, at origin/dev:
 //   1. picks the newest release of create-grist-widget (with the
-//      grist-widget-sdk of the same number) that is at least --min-age-days
-//      old (default 7: longer than pnpm's 24 hours, since these two packages
-//      are the first a compromise of their publishing would reach), newer
+//      grist-widget-sdk of the same number) that is at least 7 days old
+//      (longer than pnpm's 24 hours, since these two packages are the first
+//      a compromise of their publishing would reach; --min-age-days can only
+//      raise it), newer
 //      than the widget's, deprecated in neither package, and no higher than
 //      npm's `latest`;
 //   2. on a new branch (update/create-grist-widget-<version>, or --branch),
@@ -57,7 +58,9 @@ export function updateArgs(argv) {
     else if (a === "--min-age-days") out.minAgeDays = Number(value())
     else throw new Error(`update: unknown argument ${JSON.stringify(a)}`)
   }
-  if (!Number.isFinite(out.minAgeDays) || out.minAgeDays < 1) throw new Error("update: --min-age-days takes a number of days, 1 or more (pnpm's own wait is a day)")
+  if (!Number.isFinite(out.minAgeDays) || out.minAgeDays < DEFAULT_MIN_AGE_DAYS) {
+    throw new Error(`update: --min-age-days only raises the wait: ${DEFAULT_MIN_AGE_DAYS} days or more. The wait is what protects the widget from a compromised release (ADR 0026); a newer one is taken once it is old enough.`)
+  }
   if (out.branch !== null && (!/^[A-Za-z0-9._/-]+$/.test(out.branch) || out.branch.startsWith("-") || out.branch.includes(".."))) throw new Error("update: --branch takes a branch name")
   if (out.branch === "main" || out.branch === "dev") throw new Error("update: --branch takes a branch of its own, not main or dev: the update reaches dev by its pull request")
   return out
@@ -148,16 +151,38 @@ export async function runUpdate(argv, { cwd = process.cwd(), now = new Date(), l
   const pkg = JSON.parse(readFileSync(pkgPath, "utf8"))
   const sectionOf = (name) => ["dependencies", "devDependencies"].find((s) => pkg[s]?.[name])
   for (const name of PACKAGES) if (!sectionOf(name)) return fail(`update: package.json has no ${name}`, 2)
-  const current = rangeVersion(pkg[sectionOf("create-grist-widget")]["create-grist-widget"])
-  if (!current) return fail("update: package.json's create-grist-widget isn't a plain ^x.y.z range", 2)
+  const ranges = PACKAGES.map((name) => rangeVersion(pkg[sectionOf(name)][name]))
+  if (ranges.some((r) => !r)) return fail("update: package.json's create-grist-widget and grist-widget-sdk must be plain ^x.y.z ranges", 2)
+  if (ranges[0] !== ranges[1]) {
+    return fail(`update: package.json has create-grist-widget ${ranges[0]} and grist-widget-sdk ${ranges[1]}: they share a version number, so set both to the same one first`, 2)
+  }
+  const current = ranges[0]
 
   if (!args.dryRun) {
-    if (exec("git", ["status", "--porcelain"]).trim()) return fail("update: commit or set aside your changes first: the update is commits of its own", 2)
-    if (!args.try) {
-      exec("git", ["fetch", "--quiet", "origin", "dev"])
-      if (exec("git", ["rev-parse", "HEAD"]).trim() !== exec("git", ["rev-parse", "FETCH_HEAD"]).trim()) {
-        return fail("update: run it at origin/dev (git switch dev && git pull): the pull request goes into dev", 2)
+    const gitStep = (what, cmdArgs) => {
+      try {
+        return exec("git", cmdArgs)
+      } catch (e) {
+        throw new UpdateError(`update: ${what}: ${String(e?.stderr || e?.message || e).trim().split("\n")[0]}`)
       }
+    }
+    try {
+      let status = gitStep("not a git repository, or git failed", ["status", "--porcelain"]).trim()
+      // A widget scaffolded without its lockfile: the CI checkout's install wrote one. Kept as a commit of the try.
+      if (args.try && status === "?? pnpm-lock.yaml") {
+        gitStep("couldn't commit the lockfile", ["add", "pnpm-lock.yaml"])
+        gitStep("couldn't commit the lockfile", [...BOT, "commit", "--quiet", "-m", "pnpm-lock.yaml"])
+        status = ""
+      }
+      if (status) return fail("update: commit or set aside your changes first: the update is commits of its own", 2)
+      if (!args.try) {
+        gitStep("couldn't fetch origin's dev", ["fetch", "--quiet", "origin", "dev"])
+        if (gitStep("git rev-parse failed", ["rev-parse", "HEAD"]).trim() !== gitStep("git rev-parse failed", ["rev-parse", "FETCH_HEAD"]).trim()) {
+          return fail("update: run it at origin/dev (git switch dev && git pull): the pull request goes into dev", 2)
+        }
+      }
+    } catch (e) {
+      return fail(String(e?.message ?? e), 2)
     }
   }
 
@@ -257,10 +282,11 @@ export async function runUpdate(argv, { cwd = process.cwd(), now = new Date(), l
 
   // 4. Push, and one pull request into dev.
   try {
-    exec("git", ["push", "--quiet", "-u", "origin", branch], loud)
-  } catch {
+    exec("git", ["push", "--quiet", "-u", "origin", branch])
+  } catch (e) {
+    const why = String(e?.stderr || e?.message || e).trim()
     return fail(
-      `update: the commits are on ${branch}, but the push was refused. It changes .github/workflows/, so a token needs the workflow scope; an agent kept to its own branches passes --branch <one of them>.`,
+      `update: the commits are on ${branch}, but the push was refused:\n${why}\nThe branch changes .github/workflows/, so a token needs the workflow scope; a branch of that name may already be on origin; an agent kept to its own branches passes --branch <one of them>.`,
     )
   }
   const body = [

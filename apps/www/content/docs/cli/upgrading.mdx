@@ -39,7 +39,8 @@ It never adds a `minimumReleaseAgeExclude` entry. If a step fails, it puts
 - `--dry-run` says what it would take, and changes nothing;
 - `--no-pr` stops after the commits;
 - `--branch <name>` names the branch;
-- `--min-age-days <n>` sets the wait, 1 day or more.
+- `--min-age-days <n>` makes the wait longer than 7 days, never shorter:
+  the wait is what keeps a compromised release from reaching the widget.
 
 The pull request changes `.github/workflows/`, so pushing it needs a token
 with the `workflow` scope.
@@ -49,6 +50,11 @@ read-only job, it runs `update --try` on `dev`'s code (the same commits, kept
 local), then `typecheck`, `lint` and the tests. It opens or updates one issue
 with the result, and closes it once `dev` is on that release or newer. An
 issue you close stays closed until the next release.
+
+GitHub runs scheduled workflows, and Dependabot reads its configuration,
+from the default branch, `main`. In a widget that gets `sdk-update.yml` from
+`upgrade`, the daily issue starts, and Dependabot's pull requests for the
+two packages stop, once that change is released to `main`.
 That text comes from running a just-published package: read it as data.
 Dependabot leaves these two packages alone, its security updates included,
 so that issue, with Dependabot's alerts, is their notice. GitHub turns off a

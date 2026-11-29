@@ -41,19 +41,37 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.find.outputs.version }}
+      dev: ${{ steps.dev.outputs.exists }}
     steps:
+      # A repository whose dev was never pushed has nothing to try yet: no red run each day.
+      - name: Is dev on GitHub?
+        id: dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if gh api "repos/$REPO/branches/dev" --silent 2>/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No dev branch on GitHub yet: push it (git push -u origin dev)." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.dev.outputs.exists == 'true'
         with:
           ref: dev
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.dev.outputs.exists == 'true'
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.dev.outputs.exists == 'true'
         with:
           node-version: 22
           # No cache: a cache this job wrote would be restored by jobs that can write.
           package-manager-cache: false
       - run: pnpm install
+        if: steps.dev.outputs.exists == 'true'
       - name: A newer release, at least 7 days old?
+        if: steps.dev.outputs.exists == 'true'
         id: find
         run: |
           set -euo pipefail
@@ -70,8 +88,15 @@ jobs:
           report="$RUNNER_TEMP/report"
           mkdir -p "$report"
           node_modules/.bin/create-grist-widget update --try > "$report/upgrade.txt" 2>&1
-          echo "update: exit $?" > "$report/results.txt"
+          updated=$?
+          echo "update: exit $updated" > "$report/results.txt"
           for step in typecheck lint test; do
+            if [ "$updated" -ne 0 ]; then
+              # The source is back to dev's, node_modules isn't: a result here wouldn't be the release's.
+              echo "not run: the update itself failed" > "$report/$step.txt"
+              echo "$step: not run (update failed)" >> "$report/results.txt"
+              continue
+            fi
             pnpm "$step" > "$report/$step.txt" 2>&1
             echo "$step: exit $?" >> "$report/results.txt"
           done
@@ -86,6 +111,7 @@ jobs:
 
   notify:
     needs: try
+    if: needs.try.outputs.dev == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -104,7 +130,8 @@ jobs:
         run: |
           set -euo pipefail
           bot='creator=github-actions%5Bbot%5D&per_page=100'
-          open=$(gh api "repos/$REPO/issues?state=open&$bot" --jq '[.[] | select(.pull_request == null and (.title | startswith("SDK update: ")))][0].number // empty')
+          # Every page: deploy.yml opens issues as the bot too.
+          open=$(gh api --paginate "repos/$REPO/issues?state=open&$bot" --jq '.[] | select(.pull_request == null and (.title | startswith("SDK update: "))) | .number' | sed -n 1p)  # sed reads it all: no SIGPIPE under pipefail
           if [ -z "$VERSION" ]; then
             # Nothing newer old enough: the widget is up to date, so the notice is done with.
             if [ -n "$open" ]; then
@@ -115,7 +142,7 @@ jobs:
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a version: $VERSION"; exit 1; }
           title="SDK update: create-grist-widget $VERSION"
           # $title is a checked version number in fixed text: safe inside the jq string.
-          closed=$(gh api "repos/$REPO/issues?state=closed&$bot" --jq "[.[] | select(.pull_request == null and .title == \"$title\")][0].number // empty")
+          closed=$(gh api --paginate "repos/$REPO/issues?state=closed&$bot" --jq ".[] | select(.pull_request == null and .title == \"$title\") | .number" | sed -n 1p)  # sed reads it all: no SIGPIPE under pipefail
           if [ -z "$open" ] && [ -n "$closed" ]; then
             echo "Issue #$closed for $VERSION was closed: left closed."
             exit 0
@@ -125,6 +152,10 @@ jobs:
           {
             echo "create-grist-widget and grist-widget-sdk **$VERSION** are out, at least 7 days old. Tried on \`dev\`'s code by \`.github/workflows/sdk-update.yml\`:"
             echo
+            if ! grep -q '^update: exit 0$' report/results.txt; then
+              echo "**The update itself failed** on \`dev\`'s code: its output is below. The checks were not run."
+              echo
+            fi
             block report/results.txt
             echo
             echo "To update, at origin/dev: \`pnpm exec create-grist-widget update\`. It opens one pull request into \`dev\`, listing what is left to change by hand. This issue closes itself once \`dev\` is on $VERSION or newer."

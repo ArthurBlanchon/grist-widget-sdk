@@ -18,13 +18,14 @@ describe("the template's rulesets", () => {
     }
   })
 
-  it("make main need a pull request and the ci.yml check, and no force push or deletion", () => {
+  it("make main need a pull request and ci.yml's check and release jobs, and no force push or deletion", () => {
     const main = rulesets.find((r) => r.name === "main")
     expect(main.conditions.ref_name.include).toEqual(["refs/heads/main"])
     const types = main.rules.map((r) => r.type)
     expect(types).toEqual(expect.arrayContaining(["deletion", "non_fast_forward", "pull_request", "required_status_checks"]))
     const checks = main.rules.find((r) => r.type === "required_status_checks").parameters.required_status_checks
-    expect(checks).toEqual([{ context: "check" }])
+    // release: a pull request into main is a release (ADR 0026), and its release check must pass.
+    expect(checks).toEqual([{ context: "check" }, { context: "release" }])
     // dev → main releases are merge commits: merging must stay allowed.
     expect(main.rules.find((r) => r.type === "pull_request").parameters.allowed_merge_methods).toContain("merge")
   })

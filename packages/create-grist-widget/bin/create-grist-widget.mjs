@@ -643,6 +643,7 @@ async function main() {
   // Loaded only when asked for: check imports Playwright, a peer the widget installs.
   if (first === "check") process.exit(await (await import("../src/check.mjs")).runCheck(rest))
   if (first === "verify-release") process.exit(await (await import("../src/verify-release.mjs")).runVerifyRelease(rest))
+  if (first === "release-check") process.exit(await (await import("../src/release-check.mjs")).runReleaseCheck(rest, { cliVersion: cliPkg.version }))
   if (first === "init") return cmdInit(rest)
   if (first === "create") return cmdCreate(rest)
   // Bare invocation — `npm create grist-widget my-widget` (npm's `create`

@@ -35,6 +35,11 @@ Usage:
                                                  After a deploy: the version's folder and the files it
                                                  references answer, each channel (/latest/) serves the
                                                  same build, and its metadata names --version
+  create-grist-widget release-check [--site <gh-pages checkout>] [--head <sha>] [--base-ref <ref>]
+                           [--repo <name>] [--owner-repo <owner/repo>]
+                                                 On a pull request into main (ci.yml runs it): a build
+                                                 that differs from the published v<version>/ needs a
+                                                 new version, and the version's commit comes last
   create-grist-widget manifest --base <path> [--dist <dir>] [--owner-repo <owner/repo>]
                                                  Write <dist>/grist-widget.json (default dist/), the
                                                  widget's Grist manifest (run by the deploy workflow

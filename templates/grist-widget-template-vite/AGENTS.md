@@ -89,8 +89,9 @@ mapping, and rendering all live in `src/app/App.tsx`: that's the file to edit.
    open Grist document a few seconds later. To release, run `pnpm release <patch|minor|major>`
    on `dev` (it bumps `package.json`'s `version`, writes the `CHANGELOG.md` entry and
    commits), push, then open the `dev` → `main` PR: merging without a version bump
-   publishes nothing (the release build silently no-ops whenever that version's directory
-   already exists — the PR merges cleanly and CI reports success either way).
+   publishes nothing (the release build no-ops whenever that version's directory already
+   exists). The PR's `release` job says so: `create-grist-widget release-check` fails when
+   the build changed and the version didn't, or when a commit comes after the version's.
 5. **Template updates arrive with `create-grist-widget`.** Dependabot opens one pull request
    moving it and `grist-widget-sdk` together. Once that is merged into `dev`, run `pnpm exec create-grist-widget upgrade`
    on `dev` in a follow-up pull request, then `pnpm install`, `pnpm typecheck`, `pnpm lint` and
@@ -142,7 +143,7 @@ from `grist-widget-sdk/src/`.
 | Grist wiring (mountGristWidget(entry), inside vs. outside Grist; never edited) | `src/main.tsx` |
 | ui primitives | `src/components/ui/` |
 | Deploy workflow (runs grist-widget-deploy from the create-grist-widget devDependency: version guard, channel logic) | `.github/workflows/deploy.yml` |
-| Pull request checks (lint, test, build) | `.github/workflows/ci.yml` |
+| Pull request checks (lint, test, build; into main: the release check and the widget in a real Grist) | `.github/workflows/ci.yml` |
 | Dependency update PRs (weekly, against the dev branch) | `.github/dependabot.yml` |
 | Full walkthrough (dev loop, deploying, embedding) | `README.md` |
 | Changelog | `CHANGELOG.md` |
@@ -160,7 +161,7 @@ creates a `gh-pages` branch — these settings can't be applied before that exis
    Most repos don't need this; it depends on account/org defaults.
 3. After the first release (which commits to `main` and resets `dev`), the owner runs
    `pnpm exec create-grist-widget protect` (with their `gh` CLI): it creates the rulesets in
-   `.github/rulesets/` (`main` requires a pull request and the `check` status, and blocks
+   `.github/rulesets/` (`main` requires a pull request and the `check` and `release` statuses, and blocks
    force pushes and deletion; `dev` blocks force pushes and deletion; no tag can be moved or
    deleted), turns private vulnerability reporting on and checks Pages. An agent acts through
    the owner's account, so these rules don't tell it apart: they keep red changes off `main`

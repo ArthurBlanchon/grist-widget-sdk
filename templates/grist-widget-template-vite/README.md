@@ -182,7 +182,7 @@ template's own files (this pipeline, the build config) arrive with
 
    It creates the rulesets in `.github/rulesets/`, which a template copy
    doesn't get, turns private vulnerability reporting on and checks Pages:
-   - `main`: a pull request and the `check` status from `ci.yml`, no force
+   - `main`: a pull request and the `check` and `release` statuses from `ci.yml`, no force
      push, no deletion. A change then reaches `main` only through a green
      pull request (your `dev` → `main` release PR included).
    - `dev`: no force push, no deletion. Not the pull-request rule: the version

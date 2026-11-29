@@ -87,7 +87,7 @@ export function basePathFor(repo, channel, version) {
  * indistinguishable from a real prior release and get silently treated as
  * "already published" forever, permanently squatting on that version path.
  */
-function isGenuineRelease(versionDir, repo) {
+export function isGenuineRelease(versionDir, repo) {
   const metaPath = join(versionDir, "showcase-meta.json")
   if (!existsSync(metaPath)) return false
   try {

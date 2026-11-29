@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { comparableManifest, publishedDifferences, publishedVersions, releaseCheck, releaseCheckArgs } from "../src/release-check.mjs"
+import { commitsAfterVersion, comparableManifest, ownerRepoFromRemote, publishedDifferences, publishedVersions, releaseCheck, releaseCheckArgs } from "../src/release-check.mjs"
 
 const manifest = (over = {}) =>
   JSON.stringify({ name: "W", url: "https://o.github.io/w/v0.2.1/", lastUpdatedAt: over.at ?? "2026-11-01T00:00:00Z", gristWidgetSdk: { version: "0.2.1", sdk: over.sdk ?? "0.8.0", createGristWidget: "0.8.0", channel: "release" }, ...(over.extra ?? {}) })
@@ -41,11 +41,18 @@ const builder = (change = {}) => async (base, out) => {
 
 describe("release-check", () => {
   it("reads its arguments, the repository from $GITHUB_REPOSITORY", () => {
-    expect(releaseCheckArgs([], { GITHUB_REPOSITORY: "o/w" })).toMatchObject({ site: "../site", repo: "w", ownerRepo: "o/w", head: "HEAD" })
+    const env = { GITHUB_REPOSITORY: "o/w" }
+    expect(releaseCheckArgs([], env)).toMatchObject({ site: "../site", repo: "w", ownerRepo: "o/w", head: "HEAD", baseRef: "origin/main" })
     expect(() => releaseCheckArgs([], {})).toThrow(/--repo/)
-    expect(() => releaseCheckArgs(["--repo", "w", "--head", "x;rm -rf"], {})).toThrow(/--head/)
-    expect(() => releaseCheckArgs(["--repo", "w", "--head", "--output=/tmp/x"], {})).toThrow(/--head/)
-    expect(() => releaseCheckArgs(["--repo", "w", "--site"], {})).toThrow(/needs a value/)
+    // Outside Actions, git's origin names the repository: a guess would differ from the published manifest.
+    expect(releaseCheckArgs([], {}, "git@github.com:Owner/my-widget.git\n")).toMatchObject({ repo: "my-widget", ownerRepo: "Owner/my-widget" })
+    expect(() => releaseCheckArgs(["--repo", "w"], {})).toThrow(/--owner-repo/)
+    expect(() => releaseCheckArgs(["--head", "x;rm -rf"], env)).toThrow(/--head/)
+    expect(() => releaseCheckArgs(["--head", "--output=/tmp/x"], env)).toThrow(/--head/)
+    expect(() => releaseCheckArgs(["--base-ref", "-x"], env)).toThrow(/--base-ref/)
+    expect(() => releaseCheckArgs(["--site"], env)).toThrow(/needs a value/)
+    expect(ownerRepoFromRemote("https://github.com/o/w")).toBe("o/w")
+    expect(ownerRepoFromRemote("https://gitlab.com/o/w.git")).toBeNull()
   })
 
   it("lists the published versions, and compares builds apart from what a deploy adds", () => {
@@ -100,6 +107,15 @@ describe("release-check", () => {
     const r = await releaseCheck({ widgetDir: widget, site: path.join(widget, "site"), repo: "w", head: "HEAD", git: () => "", build: builder() })
     expect(r.ok).toBe(false)
     expect(r.lines.join()).toMatch(/inside the widget's folder/)
+  })
+
+  it("leaves out the commits main already has", () => {
+    const calls = []
+    const git = (args) => (calls.push(args), args.includes("-G") ? "abc\n" : "")
+    commitsAfterVersion(git, "h", "origin/main")
+    expect(calls[1]).toEqual(["log", "--no-merges", "--format=%h %s", "abc..h", "^origin/main"])
+    commitsAfterVersion(git, "h")
+    expect(calls[3]).toEqual(["log", "--no-merges", "--format=%h %s", "abc..h"])
   })
 
   it("passes when nothing is published yet", async () => {

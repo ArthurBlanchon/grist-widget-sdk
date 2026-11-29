@@ -10,13 +10,20 @@ name: CI
 #     published v<version>/ needs a new version, and a new version's commit
 #     comes last. Without it, the merge would publish nothing, or publish
 #     commits without their changelog line, with every check green;
-#   - create-grist-widget check: the widget in a real Grist (Docker), compared
-#     with its last release, pixel by pixel. The comparison is reported in
-#     the job's summary, never failed on. Add --axe, --strict-console or
-#     --standard there for the catalog's criteria.
+#   - and in a job of its own, `grist`, create-grist-widget check: the widget
+#     in a real Grist (Docker), compared with its last release, pixel by
+#     pixel. The comparison is reported in the job's summary, never failed
+#     on. Add --axe, --strict-console or --standard there for the catalog's
+#     criteria. It isn't a required status: a slow Docker pull doesn't hold
+#     a release.
 
 on:
   pull_request:
+    # edited: a pull request retargeted at main must run release, or the
+    # run skipped while it targeted dev would count for the required check.
+    # Every edit runs everything again, a title's too: a run with its jobs
+    # skipped would count as passing for a required check.
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
@@ -51,6 +58,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_REF: ${{ github.base_ref }}
       REPO_NAME: ${{ github.event.repository.name }}
     # The widget in widget/, gh-pages beside it in site/: never inside the
     # widget, where the build would read it (Tailwind takes class names from
@@ -101,7 +109,51 @@ jobs:
           package-manager-cache: false
       - run: pnpm install
       - name: Merging releases what changed
-        run: pnpm exec create-grist-widget release-check --site ../site --repo "$REPO_NAME" --head "$HEAD_SHA"
+        run: pnpm exec create-grist-widget release-check --site ../site --repo "$REPO_NAME" --head "$HEAD_SHA" --base-ref "origin/$BASE_REF"
+
+  grist:
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: widget
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: widget
+          persist-credentials: false
+      # The last release to compare with, when there is one: beside the widget, never in it.
+      - name: Is anything published (gh-pages)?
+        id: pages
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if gh api "repos/$REPO/branches/gh-pages" --silent 2>err.txt; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          elif grep -q "HTTP 404" err.txt; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          else
+            cat err.txt
+            exit 1
+          fi
+      - name: The published releases, read-only
+        if: steps.pages.outputs.exists == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: gh-pages
+          path: site
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: widget/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: pnpm install
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - name: In a real Grist, compared with the last release

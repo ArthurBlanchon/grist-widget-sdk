@@ -35,7 +35,8 @@ Usage:
                                                  After a deploy: the version's folder and the files it
                                                  references answer, each channel (/latest/) serves the
                                                  same build, and its metadata names --version
-  create-grist-widget release-check [--site <gh-pages checkout>] [--repo <name>] [--head <sha>]
+  create-grist-widget release-check [--site <gh-pages checkout>] [--head <sha>] [--base-ref <ref>]
+                           [--repo <name>] [--owner-repo <owner/repo>]
                                                  On a pull request into main (ci.yml runs it): a build
                                                  that differs from the published v<version>/ needs a
                                                  new version, and the version's commit comes last

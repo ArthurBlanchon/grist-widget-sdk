@@ -42,24 +42,27 @@ doesn't.
 
 ## What CI checks on the pull request into `main`
 
-A pull request into `main` is a release, so `ci.yml` runs a `release` job
-on it, besides lint, tests and build:
+A pull request into `main` is a release, so `ci.yml` runs two more jobs on
+it, besides lint, tests and build (`check`). The `main` ruleset requires
+`release` as well as `check`:
 
 - **`create-grist-widget release-check`** builds the widget as the release
   does and compares it with the published `v<version>/`:
   - nothing published yet, or a new version: the merge publishes it;
   - a new version with commits after the one that set it: it fails, since
-    those commits would be released without their changelog line. Run
-    `pnpm release` again, so the version comes last;
+    those commits would be released without their changelog line (commits
+    `main` already has don't count). Run `pnpm release` again, so a
+    version's commit comes last;
   - the version already published and the same build (a docs change, say):
     it passes, and the merge releases nothing;
   - the version already published and another build: it fails. Raise the
     version on `dev`, or keep the change there until the next release. A
     Dependabot pull request opened on `main`, as its security updates are,
     fails it too: close it, and take its update through `dev`.
-- **[`create-grist-widget check`](/docs/cli/checking)** opens the widget in
-  a real Grist and compares it with its last release, pixel by pixel. The
-  comparison is in the job's summary, and never fails the job.
+- **[`create-grist-widget check`](/docs/cli/checking)**, in the `grist`
+  job, opens the widget in a real Grist and compares it with its last
+  release, pixel by pixel. The comparison is in the job's summary. The job
+  isn't required, so a slow Docker pull never holds a release.
 
 After the merge, the deploy's `verify` job runs
 [`verify-release`](/docs/cli/checking#verify-release-a-release-as-people-get-it):

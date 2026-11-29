@@ -1,4 +1,6 @@
-// create-grist-widget release-check [--site <gh-pages checkout, default ../site>] [--repo <name>] [--head <sha>]
+// create-grist-widget release-check [--site <gh-pages checkout, default ../site>] [--repo <name>]
+//   [--owner-repo <owner/repo>] [--head <sha>] [--base-ref <ref, default origin/main>]
+// (--repo and --owner-repo default to $GITHUB_REPOSITORY, else to git's origin.)
 //
 // On a pull request into main, in a widget repository (ADR 0026, decision 2):
 // merging into main is releasing, so a built change is released, or this
@@ -41,8 +43,15 @@ const SEMVER = /^\d+\.\d+\.\d+$/
 /** Files a deploy adds next to the build, or rewrites on every build. */
 export const DEPLOY_ONLY = new Set(["showcase-meta.json", "version.json"])
 
-export function releaseCheckArgs(argv, env = process.env) {
-  const out = { site: "../site", repo: env.GITHUB_REPOSITORY?.split("/")[1] ?? null, ownerRepo: env.GITHUB_REPOSITORY ?? null, head: "HEAD" }
+/** `owner/repo` from a GitHub remote URL (https or ssh), or null. */
+export function ownerRepoFromRemote(url) {
+  const m = /github\.com[:/]([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/.exec(String(url ?? "").trim())
+  return m ? `${m[1]}/${m[2]}` : null
+}
+
+export function releaseCheckArgs(argv, env = process.env, remote = null) {
+  const ownerRepo = env.GITHUB_REPOSITORY ?? ownerRepoFromRemote(remote)
+  const out = { site: "../site", repo: ownerRepo?.split("/")[1] ?? null, ownerRepo, head: "HEAD", baseRef: "origin/main" }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     const value = () => {
@@ -54,11 +63,15 @@ export function releaseCheckArgs(argv, env = process.env) {
     else if (a === "--repo") out.repo = value()
     else if (a === "--owner-repo") out.ownerRepo = value()
     else if (a === "--head") out.head = value()
+    else if (a === "--base-ref") out.baseRef = value()
     else throw new Error(`release-check: unknown argument ${JSON.stringify(a)}`)
   }
-  if (!out.repo || !/^[A-Za-z0-9._-]+$/.test(out.repo)) throw new Error("release-check: --repo <name> (defaults to $GITHUB_REPOSITORY's)")
-  if (!out.ownerRepo) out.ownerRepo = `owner/${out.repo}`
-  if (!/^[A-Za-z0-9._/~^-]+$/.test(out.head ?? "") || out.head.startsWith("-")) throw new Error("release-check: --head takes a commit")
+  if (!out.repo || !/^[A-Za-z0-9._-]+$/.test(out.repo)) throw new Error("release-check: --repo <name> (defaults to $GITHUB_REPOSITORY's, else git's origin)")
+  // The manifest names the repository: a guess would differ from what is published.
+  if (!out.ownerRepo || !/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(out.ownerRepo)) throw new Error("release-check: --owner-repo <owner/repo> (defaults to $GITHUB_REPOSITORY, else git's origin)")
+  for (const [name, ref] of [["--head", out.head], ["--base-ref", out.baseRef]]) {
+    if (!/^[A-Za-z0-9._/~^-]+$/.test(ref) || ref.startsWith("-")) throw new Error(`release-check: ${name} takes a commit`)
+  }
   return out
 }
 
@@ -125,13 +138,15 @@ export function publishedDifferences(buildDir, publishedDir) {
 
 /**
  * The commits after the one that set package.json's version, up to `head`,
- * merges left out: what a release at `head` would publish without its
- * changelog line. `git` runs git and returns its output.
+ * merges left out, and those `baseRef` (main) already has: what a release at
+ * `head` would publish without its changelog line. `git` runs git and
+ * returns its output.
  */
-export function commitsAfterVersion(git, head) {
+export function commitsAfterVersion(git, head, baseRef = null) {
   const versionCommit = git(["log", "-1", "--format=%H", "-G", '"version"', head, "--", "package.json"]).trim()
   if (!versionCommit) return { versionCommit: null, after: [] }
-  const after = git(["log", "--no-merges", "--format=%h %s", `${versionCommit}..${head}`]).split("\n").filter(Boolean)
+  const range = [`${versionCommit}..${head}`, ...(baseRef ? [`^${baseRef}`] : [])]
+  const after = git(["log", "--no-merges", "--format=%h %s", ...range]).split("\n").filter(Boolean)
   return { versionCommit, after }
 }
 
@@ -139,7 +154,7 @@ export function commitsAfterVersion(git, head) {
  * The check: `{ ok, lines }`. `build(base, outDir)` builds the widget as the
  * release does; `git` runs git in the widget.
  */
-export async function releaseCheck({ widgetDir, site, repo, head, git, build }) {
+export async function releaseCheck({ widgetDir, site, repo, head, baseRef = null, git, build }) {
   const { version } = JSON.parse(readFileSync(path.join(widgetDir, "package.json"), "utf8"))
   if (!SEMVER.test(version ?? "")) return { ok: false, lines: [`package.json: version must be x.y.z, not ${JSON.stringify(version)}`] }
   const rel = path.relative(widgetDir, site)
@@ -157,14 +172,14 @@ export async function releaseCheck({ widgetDir, site, repo, head, git, build }) 
         lines: [`package.json says ${version}, lower than v${newest}, the newest published: merging would move latest/ back to it. Raise the version above ${newest}.`],
       }
     }
-    const { versionCommit, after } = commitsAfterVersion(git, head)
+    const { versionCommit, after } = commitsAfterVersion(git, head, baseRef)
     if (after.length) {
       return {
         ok: false,
         lines: [
           `Merging publishes v${version}, but ${after.length === 1 ? "a commit comes" : `${after.length} commits come`} after the one that set it (${versionCommit?.slice(0, 7)}): ${after.length === 1 ? "it" : "they"} would be released under v${version} without a changelog line.`,
           ...after.slice(0, 10).map((c) => `  ${c}`),
-          "Make the version's commit the last: on dev, rebase so it comes after them, or revert it and run pnpm release again (the version then moves on by one).",
+          "Run pnpm release again on dev, so a version's commit comes last (the version moves on by one; the one before is never published).",
         ],
       }
     }
@@ -194,8 +209,14 @@ export async function releaseCheck({ widgetDir, site, repo, head, git, build }) 
 /** The command: returns the exit code. */
 export async function runReleaseCheck(argv, { cliVersion = null, cwd = process.cwd(), env = process.env } = {}) {
   let args
+  let remote = null
   try {
-    args = releaseCheckArgs(argv, env)
+    remote = execFileSync("git", ["remote", "get-url", "origin"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+  } catch {
+    // No origin: --repo and --owner-repo, or $GITHUB_REPOSITORY, say which.
+  }
+  try {
+    args = releaseCheckArgs(argv, env, remote)
   } catch (e) {
     console.error(String(e?.message ?? e))
     return 2
@@ -205,11 +226,22 @@ export async function runReleaseCheck(argv, { cliVersion = null, cwd = process.c
     execFileSync("pnpm", ["exec", "vite", "build", "--base", base, "--outDir", outDir, "--emptyOutDir"], { cwd, stdio: ["ignore", "inherit", "inherit"] })
     await writeManifest({ widgetDir: cwd, distDir: outDir, base, ownerRepo: args.ownerRepo, cliVersion })
   }
-  const { ok, lines } = await releaseCheck({ widgetDir: cwd, site: path.resolve(cwd, args.site), repo: args.repo, head: args.head, git, build })
+  // The base, when this checkout has it: commits it already holds aren't the pull request's.
+  let baseRef = null
+  try {
+    git(["rev-parse", "--verify", "--quiet", `${args.baseRef}^{commit}`])
+    baseRef = args.baseRef
+  } catch {
+    // Not fetched: every commit after the version's counts.
+  }
+  const { ok, lines } = await releaseCheck({ widgetDir: cwd, site: path.resolve(cwd, args.site), repo: args.repo, head: args.head, baseRef, git, build })
   for (const line of lines) (ok ? console.log : console.error)(line)
   if (env.GITHUB_STEP_SUMMARY) {
     const { appendFileSync } = await import("node:fs")
-    appendFileSync(env.GITHUB_STEP_SUMMARY, `### Release check\n\n${ok ? "" : "**Fails:** "}${lines.join("\n\n")}\n`)
+    // Commit subjects and file names come from the pull request: shown as text, never as markdown.
+    const fence = "`".repeat(3)
+    const text = lines.join("\n").replaceAll(fence, "'".repeat(3))
+    appendFileSync(env.GITHUB_STEP_SUMMARY, `### Release check: ${ok ? "passes" : "fails"}\n\n${fence}text\n${text}\n${fence}\n`)
   }
   return ok ? 0 : 1
 }

@@ -257,7 +257,10 @@ reads it from a widget's install URL.
 ## The bundled deploy pipeline
 
 Every scaffolded repo ships its own `.github/workflows/deploy.yml`, two
-channels from one workflow:
+channels from one workflow. It refuses a repository named
+`<owner>.github.io`: that one is the account's own Pages site, served at the
+domain's root, and the widget's root page would replace its home page. Give
+the widget a repository of its own.
 
 - **Push to `main`** → the release channel: an immutable `/<repo>/v<version>/`
   plus a mutable `/<repo>/latest/` (and the same build at the repo's Pages

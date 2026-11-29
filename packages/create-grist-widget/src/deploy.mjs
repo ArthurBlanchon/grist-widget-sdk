@@ -111,12 +111,29 @@ function hasGenuineRelease(siteDir, repo) {
 }
 
 /**
+ * Why the deploy refuses `owner/repo`, or null. A repository named
+ * `<owner>.github.io` is the account's own Pages site, served at the
+ * domain's root: the deploy builds under `/<repo>/…` and writes its root
+ * page, which would replace the account's home page, so it doesn't run there.
+ */
+export function userSiteProblem(ownerRepo) {
+  const [owner, repo] = String(ownerRepo || "").split("/")
+  if (!owner || !repo || repo.toLowerCase() !== `${owner.toLowerCase()}.github.io`) return null
+  return (
+    `${ownerRepo} is the account's own GitHub Pages site (served at https://${owner.toLowerCase()}.github.io/, not under /${repo}/), ` +
+    "and a widget's deploy would replace its home page: give the widget a repository of its own (Settings → General → Repository name)."
+  )
+}
+
+/**
  * Build the release/dev plan from this repo's own package.json + the current
  * gh-pages tree. Release is skipped when its immutable v<version> dir was
  * genuinely published by this repo before (unless force), so re-pushing main
  * without a version bump is a no-op.
  */
-export function plan(siteDir, repo, event, ref, { force = false } = {}) {
+export function plan(siteDir, repo, event, ref, { force = false, ownerRepo = null } = {}) {
+  const refused = userSiteProblem(ownerRepo)
+  if (refused) throw new Error(refused)
   const isRelease = event === "workflow_dispatch" || ref === "refs/heads/main" || ref === "main"
   if (!isRelease) {
     return { context: "dev", base: basePathFor(repo, "dev") }

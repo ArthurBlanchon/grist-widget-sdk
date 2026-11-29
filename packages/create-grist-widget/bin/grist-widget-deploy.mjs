@@ -41,9 +41,16 @@ const args = parseArgs(rest)
 
 switch (cmd) {
   case "plan": {
-    const result = plan(args.site, args.repo, args.event, args.ref, {
-      force: !!args.force,
-    })
+    let result
+    try {
+      result = plan(args.site, args.repo, args.event, args.ref, {
+        force: !!args.force,
+        ownerRepo: args["owner-repo"] || process.env.GITHUB_REPOSITORY,
+      })
+    } catch (err) {
+      console.error(`::error title=Deploy refused::${err.message}`)
+      process.exit(1)
+    }
     process.stdout.write(JSON.stringify(result))
     break
   }

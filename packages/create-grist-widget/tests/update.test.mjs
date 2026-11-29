@@ -50,7 +50,7 @@ describe("update: which version", () => {
     // The wait only goes up: it is what protects the widget (ADR 0026).
     expect(() => updateArgs(["--min-age-days", "1"])).toThrow(/only raises the wait/)
     expect(() => updateArgs(["--min-age-days", "6.9"])).toThrow(/only raises the wait/)
-    expect(() => updateArgs(["--branch", "dev"])).toThrow(/not main or dev/)
+    expect(() => updateArgs(["--branch", "dev"])).toThrow(/not main, dev or gh-pages/)
     expect(() => updateArgs(["--branch", "-x"])).toThrow(/branch name/)
     expect(() => updateArgs(["--branch"])).toThrow(/needs a value/)
     expect(() => updateArgs(["--files-only"])).toThrow(/unknown/)
@@ -280,6 +280,16 @@ describe("update: the command", () => {
     expect(calls.some((c) => c.startsWith("git fetch") || c.startsWith("git push") || c.startsWith("gh "))).toBe(false)
     expect(git(cwd, "log", "-1", "--format=%an")).toBe("github-actions[bot]")
     expect(JSON.parse(logs.at(-1))).toMatchObject({ status: "tried", to: "0.9.0", byHand: ["src/app/App.tsx:3  useWidgetMetadata: remove it"] })
+  })
+
+  it("--branch naming the branch it is on commits there: an agent kept to one branch", async () => {
+    const cwd = widget()
+    git(cwd, "switch", "--quiet", "-c", "claude/x")
+    const { run } = runner(cwd)
+    expect(await runUpdate(["--branch", "claude/x"], { cwd, now: NOW, run, log: () => {} })).toBe(0)
+    expect(git(cwd, "rev-parse", "--abbrev-ref", "HEAD")).toBe("claude/x")
+    expect(git(cwd, "log", "--format=%s", "dev..claude/x").split("\n")).toHaveLength(2)
+    expect(git(cwd, "ls-remote", "origin", "refs/heads/claude/x")).not.toBe("")
   })
 
   it("--no-pr stops after the commits; a refused push says what the token needs", async () => {

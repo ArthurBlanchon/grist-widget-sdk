@@ -1,9 +1,10 @@
+import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { commitsAfterVersion, comparableManifest, ownerRepoFromRemote, publishedDifferences, publishedVersions, releaseCheck, releaseCheckArgs } from "../src/release-check.mjs"
+import { commitsAfterVersion, commitsSinceReleaseBase, comparableManifest, releaseBase, ownerRepoFromRemote, publishedDifferences, publishedVersions, releaseCheck, releaseCheckArgs } from "../src/release-check.mjs"
 
 const manifest = (over = {}) =>
   JSON.stringify({ name: "W", url: "https://o.github.io/w/v0.2.1/", lastUpdatedAt: over.at ?? "2026-11-01T00:00:00Z", gristWidgetSdk: { version: "0.2.1", sdk: over.sdk ?? "0.8.0", createGristWidget: "0.8.0", channel: "release" }, ...(over.extra ?? {}) })
@@ -130,5 +131,93 @@ describe("release-check", () => {
     write(a, { "index.html": "x" })
     write(b, { "index.html": "x", "showcase-meta.json": "{}", "version.json": "{}", "extra.js": "" })
     expect(publishedDifferences(a, b)).toEqual(["extra.js"])
+  })
+})
+
+// A release pull request squash- or rebase-merged into dev puts its commit
+// after whatever reached dev while it was open: the base its changelog entry
+// records still finds those (the #153 review).
+describe("release-check: commits that reached dev after the release branch was cut", () => {
+  const run = (cwd) => (args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+  function repo() {
+    const cwd = mkdtempSync(path.join(tmpdir(), "release-base-"))
+    const git = run(cwd)
+    git(["init", "--quiet", "-b", "main"])
+    git(["config", "user.name", "t"])
+    git(["config", "user.email", "t@example.com"])
+    const commit = (file, text, message) => {
+      writeFileSync(path.join(cwd, file), text)
+      git(["add", file])
+      git(["commit", "--quiet", "-m", message])
+      return git(["rev-parse", "HEAD"]).trim()
+    }
+    commit("package.json", JSON.stringify({ name: "w", version: "0.1.0" }), "release: v0.1.0")
+    git(["switch", "--quiet", "-c", "dev"])
+    commit("a.txt", "a", "feat: a")
+    const base = git(["rev-parse", "HEAD"]).trim()
+    return { cwd, git, commit, base }
+  }
+  const release = (r) => {
+    r.git(["switch", "--quiet", "-c", "release/v0.1.1", r.base])
+    writeFileSync(path.join(r.cwd, "CHANGELOG.md"), `# w\n\n## 0.1.1 — 2026-11-29\n\n<!-- release-base: ${r.base} -->\n\n- feat: a\n`)
+    writeFileSync(path.join(r.cwd, "package.json"), JSON.stringify({ name: "w", version: "0.1.1" }))
+    r.git(["add", "CHANGELOG.md", "package.json"])
+    r.git(["commit", "--quiet", "-m", "release: v0.1.1"])
+    r.git(["switch", "--quiet", "dev"])
+  }
+  const check = (r) => {
+    const { versionCommit, after } = commitsAfterVersion((a) => r.git(a), "dev", "main")
+    return { after, ...commitsSinceReleaseBase((a) => r.git(a), "dev", "0.1.1", versionCommit, "main") }
+  }
+
+  it("reads the base from the version's entry only", () => {
+    const log = "# w\n\n## 0.1.1 — d\n\n<!-- release-base: abc1234 -->\n\n- x\n\n## 0.1.0 — d\n\n<!-- release-base: def5678 -->\n"
+    expect(releaseBase(log, "0.1.1")).toBe("abc1234")
+    expect(releaseBase(log, "0.1.0")).toBe("def5678")
+    expect(releaseBase("# w\n\n## 0.1.1 — d\n\n- x\n", "0.1.1")).toBeNull()
+  })
+
+  it("a squash merge after another change: commitsAfterVersion is blind, the base isn't", () => {
+    const r = repo()
+    release(r)
+    r.commit("b.txt", "b", "feat: b")
+    r.git(["merge", "--quiet", "--squash", "release/v0.1.1"])
+    r.git(["commit", "--quiet", "-m", "release: v0.1.1 (#5)"])
+    const c = check(r)
+    expect(c.after).toEqual([])
+    expect(c.unlisted.map((l) => l.replace(/^\S+ /, ""))).toEqual(["feat: b"])
+  })
+
+  it("nothing in between: a squash, a merge commit or a rebase all pass", () => {
+    for (const how of ["squash", "merge", "rebase"]) {
+      const r = repo()
+      release(r)
+      if (how === "squash") {
+        r.git(["merge", "--quiet", "--squash", "release/v0.1.1"])
+        r.git(["commit", "--quiet", "-m", "release: v0.1.1 (#5)"])
+      } else if (how === "merge") r.git(["merge", "--quiet", "--no-ff", "-m", "Merge pull request #5 from o/release/v0.1.1", "release/v0.1.1"])
+      else r.git(["merge", "--quiet", "--ff-only", "release/v0.1.1"])
+      const c = check(r)
+      expect([how, c.after, c.unlisted]).toEqual([how, [], []])
+    }
+  })
+
+  it("a tweak to the changelog on the release branch, merged with a merge commit, doesn't count", () => {
+    const r = repo()
+    release(r)
+    r.git(["switch", "--quiet", "release/v0.1.1"])
+    r.commit("CHANGELOG.md", `# w\n\n## 0.1.1 — 2026-11-29\n\n<!-- release-base: ${r.base} -->\n\n- feat: a, worded better\n`, "docs: the changelog's wording")
+    r.git(["switch", "--quiet", "dev"])
+    r.git(["merge", "--quiet", "--no-ff", "-m", "Merge pull request #5 from o/release/v0.1.1", "release/v0.1.1"])
+    expect(check(r)).toMatchObject({ after: [], unlisted: [] })
+  })
+
+  it("a base outside the history fails, rather than passing unchecked", () => {
+    const r = repo()
+    writeFileSync(path.join(r.cwd, "CHANGELOG.md"), "# w\n\n## 0.1.1 — d\n\n<!-- release-base: 0123456789abcdef0123456789abcdef01234567 -->\n")
+    writeFileSync(path.join(r.cwd, "package.json"), JSON.stringify({ name: "w", version: "0.1.1" }))
+    r.git(["add", "CHANGELOG.md", "package.json"])
+    r.git(["commit", "--quiet", "-m", "release: v0.1.1"])
+    expect(check(r).unlisted).toBeNull()
   })
 })

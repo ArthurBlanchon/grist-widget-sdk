@@ -17,7 +17,8 @@
 # resolves to v0.0.1 regardless of package.json, the first-release reset
 # rewrites package.json's version to 0.0.1 + personalizes the four
 # placeholder-identity spots (package.json, README.md, index.html, App.tsx)
-# to the real repo name + prunes stray branches + resets dev to main, and
+# to the real repo name + deletes the inherited branches (unrelated, one
+# parentless commit) and moves dev to main, keeping a branch from main, and
 # `remove` retires dev/ without touching a release or latest/.
 #
 # Run from the repo root:  bash scripts/smoke/template-deploy.sh
@@ -272,13 +273,14 @@ node -e '
 echo "== 9/11 first-release reset: personalize identity, version -> 0.0.1, prune stray branches, reset dev to main"
 # Simulates a repo copied via "Use this template" -> "Include all branches":
 # main (carrying the source template's own untouched placeholder identity in
-# all four spots, plus its inherited canary version 0.2.23), an unrelated
-# foreign dev, a stray canary/latest branch, and gh-pages all inherited
-# verbatim. resetBranchesIfFirstRelease establishes the state every widget
+# all four spots, plus its inherited canary version 0.2.23), a foreign dev and
+# a stray canary/latest branch, each with a history of its own (GitHub starts
+# each copied branch afresh), and gh-pages. Plus claude/feature, a branch
+# made from main after the copy: someone's work, which must survive. resetBranchesIfFirstRelease establishes the state every widget
 # should start from: the four placeholder-identity spots rewritten to the
 # real repo name, package.json version back to 0.0.1 (so the next release
-# bumps to 0.0.2, not 0.2.24), main == dev, gh-pages untouched, nothing else
-# survives.
+# bumps to 0.0.2, not 0.2.24), main == dev, gh-pages untouched, the
+# unrelated branches gone, the related one kept.
 SOURCE_BARE="$WORK/source-bare.git"
 git init --bare -q -b main "$SOURCE_BARE"
 SOURCE_SEED="$WORK/source-seed"
@@ -318,14 +320,23 @@ git -C "$SOURCE_SEED" add -A
 git -C "$SOURCE_SEED" commit -q -m "Initial commit"
 git -C "$SOURCE_SEED" push -q origin main
 
-git -C "$SOURCE_SEED" checkout -q -b dev
+git -C "$SOURCE_SEED" checkout -q --orphan dev
 echo '{ "name": "ask-genial-widget", "version": "0.2.23", "dev": true }' > "$SOURCE_SEED/package.json"
 git -C "$SOURCE_SEED" commit -q -am "Initialize dev (foreign)"
 git -C "$SOURCE_SEED" push -q origin dev
 
 git -C "$SOURCE_SEED" checkout -q main
-git -C "$SOURCE_SEED" checkout -q -b canary/latest
+git -C "$SOURCE_SEED" checkout -q --orphan canary/latest
+git -C "$SOURCE_SEED" commit -q -m "canary (foreign)"
 git -C "$SOURCE_SEED" push -q origin canary/latest
+
+git -C "$SOURCE_SEED" checkout -q main
+git -C "$SOURCE_SEED" checkout -q -b claude/feature
+echo "work" > "$SOURCE_SEED/feature.txt"
+git -C "$SOURCE_SEED" add feature.txt
+git -C "$SOURCE_SEED" commit -q -m "an agent's work, from main"
+git -C "$SOURCE_SEED" push -q origin claude/feature
+git -C "$SOURCE_SEED" checkout -q main
 
 git -C "$SOURCE_SEED" checkout -q --orphan gh-pages
 git -C "$SOURCE_SEED" rm -rf . >/dev/null 2>&1 || true
@@ -347,6 +358,7 @@ git -C "$RUN8" config user.email "41898282+github-actions[bot]@users.noreply.git
 REMAINING="$(git ls-remote --heads "$SOURCE_BARE" | sed 's#.*refs/heads/##' | sort | tr '\n' ' ')"
 echo "   remaining branches: $REMAINING"
 echo "$REMAINING" | grep -q "canary/latest" && { echo "::error::stray canary/latest branch was not pruned"; exit 1; }
+echo "$REMAINING" | grep -q "claude/feature" || { echo "::error::claude/feature, a branch from main, was deleted -- the widget's own work must survive"; exit 1; }
 echo "$REMAINING" | grep -q "gh-pages" || { echo "::error::gh-pages branch was removed -- must never be touched"; exit 1; }
 echo "$REMAINING" | grep -q "main" || { echo "::error::main branch is gone"; exit 1; }
 echo "$REMAINING" | grep -qw "dev" || { echo "::error::dev branch is gone"; exit 1; }

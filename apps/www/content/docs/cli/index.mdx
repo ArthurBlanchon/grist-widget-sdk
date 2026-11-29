@@ -263,8 +263,9 @@ channels from one workflow:
   plus a mutable `/<repo>/latest/` (and the same build at the repo's Pages
   root). Re-pushing `main` without bumping `package.json`'s version is a
   no-op — it only rebuilds when a new `v<version>` doesn't exist yet:
-  `pnpm release <patch|minor|major>` on `dev` makes the bump and the
-  changelog entry ([Releasing a widget](/docs/cli/releasing)).
+  `pnpm release <patch|minor|major>` at `origin/dev` makes the bump and the
+  changelog entry, as a pull request into `dev`
+  ([Releasing a widget](/docs/cli/releasing)).
 - **Push to `dev`** → the dev channel: a mutable `/<repo>/dev/`, for live
   review inside Grist as you iterate.
 
@@ -301,7 +302,7 @@ fresh, non-template repo yourself needs two one-time steps instead:
 
 After the first release, whichever way you scaffolded, protect the
 repository with one command. Not before: the first release itself commits to
-`main` and resets `dev`, which the rules would block.
+`main` and moves `dev` to it, which the rules would block.
 
 ```bash
 pnpm exec create-grist-widget protect --dry-run   # what it would change

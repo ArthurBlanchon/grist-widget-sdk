@@ -51,8 +51,10 @@
 //     text -- a no-op for a CLI scaffold that already renamed itself), writes
 //     the /latest/ install URL into README.md's install-url block (owner/name
 //     from --owner-repo, else $GITHUB_REPOSITORY; a no-op without it), resets
-//     package.json's version to 0.0.1, prunes every branch except
-//     main/dev/gh-pages, and force-resets dev to main's current tip.
+//     package.json's version to 0.0.1, deletes the branches whose history is
+//     unrelated to main's (a template copy's inherited ones), and moves dev
+//     to main's tip when that loses nothing: a fast-forward, or a reset of
+//     an unrelated dev. A branch or a dev with work of its own stays.
 
 import {
   existsSync,
@@ -514,11 +516,18 @@ export function personalized(file, text, identity) {
  *      v0.2.24 instead of a clean v0.0.2. Rewriting the file to 0.0.1 here,
  *      committed to main, makes the next bump land on 0.0.2. A CLI scaffold
  *      already ships 0.0.1, so this is a no-op there.
- *   2. main == dev, gh-pages CI-managed only: prune every other branch and
- *      force-reset `dev` to `main`'s current tip (which now carries the
- *      version-reset commit). A CLI scaffold satisfies this trivially; a
- *      "Use this template" copy may have a stray inherited branch, or a
- *      `dev` tracking the source template's own unrelated preview history.
+ *   2. Branches that aren't the widget's own history go: a "Use this
+ *      template" copy inherits the source template's branches, each with a
+ *      history of its own, unrelated to this repository's `main`. So:
+ *      - a branch other than main, dev and gh-pages is deleted only when it
+ *        shares no history with `main`; one that does is someone's work
+ *        (a person's, an agent's), and stays;
+ *      - `dev` moves to `main`'s tip when that is a fast-forward (a CLI
+ *        scaffold: dev == main before the version-reset commit), is
+ *        force-reset only when its history is unrelated to `main`'s, and
+ *        otherwise stays as it is, with commits of its own that the next
+ *        release brings to `main` (ADR 0026, decision 4: no push that
+ *        loses work).
  *
  * Operates on `repoDir`, the repo's own checkout -- a different directory
  * than the gh-pages `siteDir` every other function here works with. The
@@ -596,16 +605,81 @@ export function resetBranchesIfFirstRelease(
     git(["push", "origin", "HEAD:refs/heads/main"], repoDir)
   }
 
-  const raw = git(["ls-remote", "--heads", "origin"], repoDir)
-  const branches = raw
-    ? raw.split("\n").map((line) => line.split("refs/heads/")[1]).filter(Boolean)
-    : []
-  const deletedBranches = []
-  for (const b of branches) {
-    if (keep.includes(b)) continue
-    git(["push", "origin", "--delete", b], repoDir)
-    deletedBranches.push(b)
+  // The whole history, to tell the widget's own branches from inherited ones.
+  if (git(["rev-parse", "--is-shallow-repository"], repoDir) === "true") git(["fetch", "--quiet", "--unshallow", "origin"], repoDir)
+  git(["fetch", "--quiet", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*"], repoDir)
+  // "unrelated" only when git says there is no common ancestor (exit 1):
+  // any other failure keeps the branch.
+  // GitHub's template copy starts each copied branch as one parentless
+  // commit: only that is the source template's, and only that goes. An
+  // unrelated branch with more (someone's work on an inherited dev, a
+  // deliberate orphan branch) stays.
+  const history = (ref) => {
+    try {
+      execFileSync("git", ["merge-base", "HEAD", ref], { cwd: repoDir, stdio: "ignore" })
+      return "shared"
+    } catch (e) {
+      if (e?.status !== 1) return "unknown"
+      try {
+        return git(["rev-list", "--count", ref], repoDir) === "1" ? "inherited" : "unrelated-with-work"
+      } catch {
+        return "unknown"
+      }
+    }
   }
-  git(["push", "--force", "origin", "HEAD:refs/heads/dev"], repoDir)
-  return { deletedBranches, devReset: true, versionReset, identityReset, renamedFiles, installUrl }
+  // The branches as this fetch saw them, each with the commit it was at: a
+  // push after the fetch makes the lease below refuse, and the branch stays.
+  const branches = new Map(
+    git(["for-each-ref", "--format=%(refname:lstrip=3) %(objectname)", "refs/remotes/origin"], repoDir)
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => line.split(" "))
+      .filter(([name]) => name && name !== "HEAD"),
+  )
+  const leased = (args) => {
+    try {
+      git(args, repoDir)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const deletedBranches = []
+  const keptBranches = []
+  for (const [b, sha] of branches) {
+    if (keep.includes(b)) continue
+    if (history(`refs/remotes/origin/${b}`) === "inherited" && leased(["push", `--force-with-lease=refs/heads/${b}:${sha}`, "origin", `:refs/heads/${b}`])) {
+      deletedBranches.push(b)
+    } else {
+      keptBranches.push(b)
+    }
+  }
+  let dev
+  let devKeptBecause = null
+  if (!branches.has("dev")) {
+    dev = leased(["push", "origin", "HEAD:refs/heads/dev"]) ? "created" : "kept"
+    if (dev === "kept") devKeptBecause = "push-refused"
+  } else {
+    const devHistory = history("refs/remotes/origin/dev")
+    let ancestor = false
+    if (devHistory === "shared") {
+      try {
+        execFileSync("git", ["merge-base", "--is-ancestor", "refs/remotes/origin/dev", "HEAD"], { cwd: repoDir, stdio: "ignore" })
+        ancestor = true
+      } catch {
+        ancestor = false
+      }
+    }
+    if (devHistory === "inherited") {
+      dev = leased(["push", `--force-with-lease=refs/heads/dev:${branches.get("dev")}`, "origin", "HEAD:refs/heads/dev"]) ? "reset" : "kept"
+      if (dev === "kept") devKeptBecause = "push-refused"
+    } else if (ancestor) {
+      dev = leased(["push", "origin", "HEAD:refs/heads/dev"]) ? "fast-forwarded" : "kept"
+      if (dev === "kept") devKeptBecause = "push-refused"
+    } else {
+      dev = "kept"
+      devKeptBecause = devHistory === "unknown" ? "history-unknown" : "own-commits"
+    }
+  }
+  return { deletedBranches, keptBranches, dev, devKeptBecause, devReset: dev !== "kept", versionReset, identityReset, renamedFiles, installUrl }
 }

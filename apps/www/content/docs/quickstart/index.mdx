@@ -146,12 +146,12 @@ Once it works on `/dev/`:
 
 ```bash
 pnpm release minor
-git push
 ```
 
-That raises the version to `0.1.0` and writes the changelog entry. Open
-the pull request from `dev` into `main` (the command prints its link),
-and merge it once its checks are green. The workflow publishes
+That raises the version to `0.1.0` and writes the changelog entry, on a
+branch with its pull request into `dev`. Merge it, then open the pull
+request from `dev` into `main` (the command prints its link), and merge
+that one once its checks are green. The workflow publishes
 `…/my-widget/v0.1.0/`, which never changes, and moves
 `…/my-widget/latest/` to it: paste one of those into the documents that
 use the widget.

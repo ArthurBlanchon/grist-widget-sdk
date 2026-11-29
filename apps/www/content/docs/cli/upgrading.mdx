@@ -88,9 +88,10 @@ redeploys and self-reloads inside your open Grist document, so you can check
 the update against real data.
 </Step>
 <Step>
-**Release it**: bump `package.json`'s `version` on `dev`, open a pull request
-from `dev` into `main`, and merge it. Without the version bump nothing is
-published.
+**Release it**: [`pnpm release <patch|minor|major>`](/docs/cli/releasing)
+at `origin/dev` opens the version bump as a pull request into `dev`. Merge
+it, then open the pull request from `dev` into `main` and merge that one.
+Without the version bump nothing is published.
 </Step>
 </Steps>
 

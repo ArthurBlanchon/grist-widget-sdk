@@ -84,6 +84,23 @@ switch (cmd) {
       args["owner-repo"] || process.env.GITHUB_REPOSITORY
     )
     console.log("reset-branches:", JSON.stringify(res))
+    if (res.dev === "kept" || res.keptBranches.length) {
+      const why = {
+        "own-commits": "dev has commits of its own",
+        "push-refused": "the push to dev was refused (moved since this run read it, protected, or no write access)",
+        "history-unknown": "git couldn't compare dev's history with main's",
+      }[res.devKeptBecause]
+      const text = [
+        res.dev === "kept"
+          ? `${why ?? "dev was left as it is"}, so dev is without main's first-release commit (the widget's name, its install URL, version 0.0.1). Bring it in with a pull request from main into dev.`
+          : null,
+        res.keptBranches.length ? `Kept, as someone's work: ${res.keptBranches.join(", ")}.` : null,
+      ]
+        .filter(Boolean)
+        .join(" ")
+      console.log(`::warning title=First release::${text}`)
+      if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### First release\n\n${text}\n`)
+    }
     break
   }
   case "check-protection": {

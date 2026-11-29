@@ -23,10 +23,11 @@ Usage:
                                                  (needs Docker; in a widget: pnpm demo)
   create-grist-widget demo --save                Write public/demo/: the widget's demo page and
                                                  document, a real Grist from static files (Docker)
-  create-grist-widget release <patch|minor|major>
-                                                 On dev: bump the version, write CHANGELOG.md from
-                                                 what dev has that main doesn't, and commit
-                                                 (in a widget: pnpm release minor)
+  create-grist-widget release <patch|minor|major> [--branch <name>] [--no-pr]
+                                                 At origin/dev: bump the version, write CHANGELOG.md from
+                                                 what dev has that main doesn't, commit on release/v<version>
+                                                 and open its pull request into dev (with gh); merging it,
+                                                 then dev into main, releases (in a widget: pnpm release minor)
   create-grist-widget protect [--dry-run]        After the first release: the repository's rulesets
                                                  (main, dev, tags), private vulnerability reporting
                                                  and GitHub Pages, with your gh CLI

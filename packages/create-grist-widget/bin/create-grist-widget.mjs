@@ -8,7 +8,7 @@
 //   upgrade                          bring the template's files up to this CLI's
 //   demo [--save] [--port <n>]       the widget in a real Grist on this machine (Docker);
 //                                    --save writes its static demo into public/demo/
-//   release <patch|minor|major>      the release commit on dev (version, CHANGELOG.md)
+//   release <patch|minor|major>      the release commit (version, CHANGELOG.md) on a branch, its pull request into dev
 //   protect [--dry-run]              the repository settings a template copy lacks (rulesets, ...), via gh
 //   manifest --base <path>           write dist/grist-widget.json (the deploy workflow's build job)
 //
@@ -35,7 +35,7 @@ import { addedAgeExceptions } from "../src/age-exceptions.mjs"
 import { installPlan } from "../src/package-manager.mjs"
 import { RENAMED_NAMES_URL } from "../src/codemods.mjs"
 import { runUpgrade, upgradeRefusal } from "../src/upgrade.mjs"
-import { BUMPS, runRelease } from "../src/release.mjs"
+import { releaseArgs, runRelease } from "../src/release.mjs"
 import { runProtect } from "../src/protect.mjs"
 import { DEMO_DIR, demoArgs, demoRefusal, runDemo, saveDemo } from "../src/demo.mjs"
 import { MANIFEST_FILE, writeManifest } from "../src/manifest.mjs"
@@ -522,28 +522,33 @@ function cmdProtect(argv) {
 }
 
 function cmdRelease(argv) {
-  const bump = argv.find((a) => !a.startsWith("-"))
-  if (!BUMPS.includes(bump)) {
-    console.error(`Usage: pnpm release <${BUMPS.join("|")}>  (on dev; see https://gristwidgets.com/docs/cli/releasing)`)
+  let args
+  try {
+    args = releaseArgs(argv)
+  } catch (err) {
+    console.error(`release: ${err.message}  (see https://gristwidgets.com/docs/cli/releasing)`)
     process.exit(1)
   }
   let result
   try {
-    result = runRelease(process.cwd(), bump)
+    result = runRelease(process.cwd(), args.bump, { branch: args.branch, pr: args.pr })
   } catch (err) {
     console.error(`release: ${err.message}`)
     process.exit(1)
   }
-  console.log(`Committed release v${result.version} on dev:`)
+  console.log(`Committed release v${result.version} on ${result.branch}:`)
   for (const line of result.lines) console.log(`  - ${line}`)
   console.log("\nNext:")
-  console.log("  git push origin dev")
-  console.log(
-    result.compareUrl
-      ? `  then open the dev → main pull request: ${result.compareUrl}`
-      : "  then open the dev → main pull request"
-  )
-  console.log("Merging it publishes /v" + result.version + "/ and /latest/.")
+  if (!result.pushed) {
+    console.log(`  git push -u origin ${result.branch}`)
+    console.log(result.intoDevUrl ? `  then open its pull request into dev: ${result.intoDevUrl}` : "  then open its pull request into dev")
+  } else if (result.url) {
+    console.log(`  merge its pull request into dev: ${result.url}`)
+  } else {
+    console.log(result.intoDevUrl ? `  open its pull request into dev: ${result.intoDevUrl}` : `  open the pull request of ${result.branch} into dev`)
+  }
+  console.log(result.toMainUrl ? `  then open the dev → main pull request: ${result.toMainUrl}` : "  then open the dev → main pull request")
+  console.log("Merging that one publishes /v" + result.version + "/ and /latest/.")
 }
 
 function cmdUpgrade(argv) {

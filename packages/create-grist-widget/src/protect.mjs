@@ -52,7 +52,7 @@ export function protectPlan({ rulesets, existing, pages, reporting }) {
 export function protectRefusal({ repo, hasGhPages, hasRelease }) {
   if (!repo) return "origin isn't a GitHub repository: protect needs github.com/<owner>/<repo>."
   if (!hasGhPages || !hasRelease)
-    return "the widget has no release yet: run protect after its first release (the first one commits to main and resets dev, which the rulesets would block)."
+    return "the widget has no release yet: run protect after its first release (the first one commits to main and moves dev to it, which the rulesets would block)."
   return null
 }
 

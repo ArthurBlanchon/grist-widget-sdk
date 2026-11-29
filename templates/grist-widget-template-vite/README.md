@@ -91,10 +91,12 @@ self-hosted Grist's widget list uses.
    Every push auto-deploys a live preview at `/dev/` that self-reloads
    inside an open Grist document a few seconds later — paste that URL into
    a Grist doc once, then just keep pushing while you iterate.
-2. Ready to publish a release? On `dev`, run **`pnpm release minor`** (or
-   `patch`, or `major`): it bumps `package.json`'s `version`, writes the
-   `CHANGELOG.md` entry from what `dev` has that `main` doesn't, and commits.
-   Push, then open a PR from `dev` into `main` (the command prints its link).
+2. Ready to publish a release? At `origin/dev`, run **`pnpm release minor`**
+   (or `patch`, or `major`): it bumps `package.json`'s `version`, writes the
+   `CHANGELOG.md` entry from what `dev` has that `main` doesn't, commits on
+   `release/v<version>` and opens that branch's PR into `dev` (with the `gh`
+   CLI; without it, it prints the link). Merge it, then open a PR from `dev`
+   into `main` (the command prints its link).
 3. **Merge the PR.** This is the step that actually publishes — merging to
    `main` builds immutable `/v<version>/` and updates mutable `/latest/`.
 
@@ -132,11 +134,12 @@ automatically.
 > a genuine prior release once it carries a `showcase-meta.json` naming
 > *this* repo, so on a repo with no genuine releases yet, everything else is
 > provably inherited noise and gets safely replaced. On that same first
-> release, every branch except `main`, `dev`, and `gh-pages` is pruned and
-> `dev` is force-reset to match `main`'s tip — a fresh widget always starts
-> from `main == dev`, whether it came from the CLI (already true) or a
-> template copy (may have inherited a stray branch, or a `dev` full of the
-> source template's own unrelated preview history). All of this only ever
+> release, the branches inherited from the source template (each one
+> parentless commit, unrelated to this repo's `main`) are deleted, and `dev`
+> moves to `main`'s tip: a fast-forward for a CLI scaffold, a reset only when
+> `dev` is still that inherited commit. A branch made from `main` (yours, or
+> an agent's), and a `dev` with commits of its own, are kept as they are:
+> nothing of the widget's own work is lost. All of this only ever
 > applies before your *first* genuine release — once one exists, it's
 > permanently a no-op, so it's still safest to never manually re-seed
 > `gh-pages` again after that point.
@@ -176,8 +179,8 @@ and opens one pull request into `dev` (see
    embeds inside a Grist iframe, which needs a publicly reachable URL.
 4. **After the first release**, protect the repository, with the
    [GitHub CLI](https://cli.github.com) logged in (`gh auth login`). Not
-   before: the first release itself commits to `main` and resets `dev` (see
-   above).
+   before: the first release itself commits to `main` and moves `dev` to it
+   (see above).
 
    ```bash
    pnpm exec create-grist-widget protect --dry-run   # what it would change

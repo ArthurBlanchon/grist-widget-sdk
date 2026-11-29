@@ -87,8 +87,9 @@ mapping, and rendering all live in `src/app/App.tsx`: that's the file to edit.
 4. **Always develop on `dev`, release by merging to `main`.** Commit and push to `dev` for
    every change — it auto-deploys a live preview at `.../dev/` that self-reloads inside an
    open Grist document a few seconds later. To release, run `pnpm release <patch|minor|major>`
-   on `dev` (it bumps `package.json`'s `version`, writes the `CHANGELOG.md` entry and
-   commits), push, then open the `dev` → `main` PR: merging without a version bump
+   at origin/dev (it bumps `package.json`'s `version`, writes the `CHANGELOG.md` entry,
+   commits on `release/v<version>` and opens its PR into `dev`; `--branch <name>` for an
+   agent kept to its own branches), merge that, then open the `dev` → `main` PR: merging without a version bump
    publishes nothing (the release build no-ops whenever that version's directory already
    exists). The PR's `release` job says so: `create-grist-widget release-check` fails when
    the build changed and the version didn't, or when a commit comes after the version's.
@@ -130,7 +131,7 @@ from `grist-widget-sdk/src/`.
 | Format | `pnpm format` |
 | Type-check | `pnpm typecheck` |
 | Preview a production build | `pnpm preview` |
-| Prepare a release on `dev` (version, `CHANGELOG.md`, commit), then push and open `dev` → `main` | `pnpm release <patch\|minor\|major>` |
+| Prepare a release at origin/dev (version, `CHANGELOG.md`, a PR into `dev`), then open `dev` → `main` | `pnpm release <patch\|minor\|major>` |
 | Update the SDK and the template's files: one pull request into `dev` | `pnpm exec create-grist-widget update` |
 | Bring the template's files up to date (on `dev`, after updating create-grist-widget by hand) | `pnpm exec create-grist-widget upgrade` |
 
@@ -162,7 +163,7 @@ creates a `gh-pages` branch — these settings can't be applied before that exis
 2. If that first workflow run fails with a permissions error pushing to `gh-pages`:
    Settings → Actions → General → Workflow permissions → **Read and write permissions**.
    Most repos don't need this; it depends on account/org defaults.
-3. After the first release (which commits to `main` and resets `dev`), the owner runs
+3. After the first release (which commits to `main` and moves `dev` to it), the owner runs
    `pnpm exec create-grist-widget protect` (with their `gh` CLI): it creates the rulesets in
    `.github/rulesets/` (`main` requires a pull request and the `check` and `release` statuses, and blocks
    force pushes and deletion; `dev` blocks force pushes and deletion; no tag can be moved or

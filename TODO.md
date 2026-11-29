@@ -67,7 +67,6 @@ Each item is one pull request; the plan says when each milestone is done.
     deploy builds under `/<repo>/v…/`, while Pages serves it at the root,
     and `verify-release --pages` checks the root. Make the base and the
     check agree, or refuse such a repository clearly.
-  - [ ] Releasing without a push to `dev`.
   - [ ] `upgrade --json`, read by `update` for the pull request's "left to
     change by hand" list, in place of `upgrade`'s printed text (the #152
     review's nit).

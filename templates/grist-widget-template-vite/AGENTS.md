@@ -161,7 +161,7 @@ creates a `gh-pages` branch — these settings can't be applied before that exis
    Most repos don't need this; it depends on account/org defaults.
 3. After the first release (which commits to `main` and resets `dev`), the owner runs
    `pnpm exec create-grist-widget protect` (with their `gh` CLI): it creates the rulesets in
-   `.github/rulesets/` (`main` requires a pull request and the `check` status, and blocks
+   `.github/rulesets/` (`main` requires a pull request and the `check` and `release` statuses, and blocks
    force pushes and deletion; `dev` blocks force pushes and deletion; no tag can be moved or
    deleted), turns private vulnerability reporting on and checks Pages. An agent acts through
    the owner's account, so these rules don't tell it apart: they keep red changes off `main`

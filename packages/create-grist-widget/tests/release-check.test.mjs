@@ -25,7 +25,10 @@ function setup(version = "0.2.1") {
     "v0.2.1/index.html": "<html>a</html>",
     "v0.2.1/assets/index-a.js": "a",
     "v0.2.1/grist-widget.json": manifest(),
-    "v0.2.1/showcase-meta.json": '{"publishedAt":"x"}',
+    "v0.2.1/showcase-meta.json": '{"publishedAt":"x","repo":"w"}',
+    // Copied from elsewhere: not this repository's release (the deploy's isGenuineRelease).
+    "v0.9.0/index.html": "<html>z</html>",
+    "v0.9.0/showcase-meta.json": '{"repo":"another"}',
     "latest/index.html": "<html>a</html>",
   })
   return { widget, site }
@@ -38,14 +41,17 @@ const builder = (change = {}) => async (base, out) => {
 
 describe("release-check", () => {
   it("reads its arguments, the repository from $GITHUB_REPOSITORY", () => {
-    expect(releaseCheckArgs([], { GITHUB_REPOSITORY: "o/w" })).toMatchObject({ site: "site", repo: "w", ownerRepo: "o/w", head: "HEAD" })
+    expect(releaseCheckArgs([], { GITHUB_REPOSITORY: "o/w" })).toMatchObject({ site: "../site", repo: "w", ownerRepo: "o/w", head: "HEAD" })
     expect(() => releaseCheckArgs([], {})).toThrow(/--repo/)
     expect(() => releaseCheckArgs(["--repo", "w", "--head", "x;rm -rf"], {})).toThrow(/--head/)
+    expect(() => releaseCheckArgs(["--repo", "w", "--head", "--output=/tmp/x"], {})).toThrow(/--head/)
+    expect(() => releaseCheckArgs(["--repo", "w", "--site"], {})).toThrow(/needs a value/)
   })
 
   it("lists the published versions, and compares builds apart from what a deploy adds", () => {
     const { site } = setup()
-    expect(publishedVersions(site)).toEqual(["0.2.1"])
+    expect(publishedVersions(site, "w")).toEqual(["0.2.1"])
+    expect(publishedVersions(site, "another")).toEqual(["0.9.0"])
     expect(comparableManifest(manifest({ at: "later", sdk: "9.9.9" }))).toBe(comparableManifest(manifest()))
     expect(comparableManifest(manifest({ extra: { description: "new" } }))).not.toBe(comparableManifest(manifest()))
   })
@@ -82,9 +88,23 @@ describe("release-check", () => {
     expect(late.lines.join("\n")).toMatch(/a commit comes after the one that set it \(abc1234\)[\s\S]*def123 fix: a typo/)
   })
 
+  it("fails a new version lower than the newest published: latest/ would go back", async () => {
+    const { widget, site } = setup("0.1.5")
+    const r = await releaseCheck({ widgetDir: widget, site, repo: "w", head: "h", git: () => "", build: builder() })
+    expect(r.ok).toBe(false)
+    expect(r.lines.join()).toMatch(/lower than v0\.2\.1/)
+  })
+
+  it("refuses a gh-pages checkout inside the widget's folder, where the build reads it", async () => {
+    const { widget } = setup()
+    const r = await releaseCheck({ widgetDir: widget, site: path.join(widget, "site"), repo: "w", head: "HEAD", git: () => "", build: builder() })
+    expect(r.ok).toBe(false)
+    expect(r.lines.join()).toMatch(/inside the widget's folder/)
+  })
+
   it("passes when nothing is published yet", async () => {
     const { widget } = setup()
-    const r = await releaseCheck({ widgetDir: widget, site: path.join(widget, "no-site"), repo: "w", head: "HEAD", git: () => "", build: builder() })
+    const r = await releaseCheck({ widgetDir: widget, site: path.join(path.dirname(widget), "no-site"), repo: "w", head: "HEAD", git: () => "", build: builder() })
     expect(r).toEqual({ ok: true, lines: ["Nothing is published yet: merging publishes the first release."] })
   })
 

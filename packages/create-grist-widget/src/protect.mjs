@@ -3,8 +3,8 @@
 // repository needs and that "Use this template" doesn't copy, applied with
 // the owner's own `gh` CLI:
 //
-// - the rulesets in .github/rulesets/ (main: pull request and the `check`
-//   status, no force push or deletion; dev: no force push or deletion; every
+// - the rulesets in .github/rulesets/ (main: pull request and the `check` and `release`
+//   statuses, no force push or deletion; dev: no force push or deletion; every
 //   tag: no update or deletion), created when the repository has none of
 //   that name;
 // - private vulnerability reporting, turned on;

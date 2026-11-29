@@ -1,16 +1,19 @@
-// create-grist-widget release-check [--site <gh-pages checkout>] [--repo <name>] [--head <sha>]
+// create-grist-widget release-check [--site <gh-pages checkout, default ../site>] [--repo <name>] [--head <sha>]
 //
 // On a pull request into main, in a widget repository (ADR 0026, decision 2):
 // merging into main is releasing, so a built change is released, or this
 // fails and says why. Merging a change that reaches the build without a new
 // version would publish nothing, with every other check green.
 //
-//   - Nothing published yet (no v<version>/ in the gh-pages checkout): the
+//   - Nothing published yet (no v<version>/ in the gh-pages checkout that
+//     this repository's deploy published, by the deploy's own rule): the
 //     merge publishes the first release. Passes.
 //   - A new version (no v<version>/ for package.json's version): the merge
-//     publishes it. The commit that set the version must be the pull
-//     request's last, apart from merges, so nothing lands under it without
-//     its changelog line. Passes, or fails naming the commits after it.
+//     publishes it, and moves latest/ to it. It must be higher than the
+//     newest published, or latest/ would go back. The commit that set the
+//     version must be the pull request's last, apart from merges, so
+//     nothing lands under it without its changelog line. Passes, or fails
+//     saying which.
 //   - A version already published: the widget is built as the release builds
 //     it (vite build --base /<repo>/v<version>/, then its manifest) and
 //     compared with v<version>/, leaving out what a deploy adds or changes on
@@ -20,14 +23,17 @@
 //     (pnpm release), or keep the change on dev until the next release.
 //
 // It runs the widget's own build (Vite and its plugins), so it belongs in a
-// job with a read-only token, as the template's ci.yml runs it.
+// job with a read-only token, as the template's ci.yml runs it. The gh-pages
+// checkout must sit outside the widget's folder: Tailwind reads every file
+// there that git doesn't ignore, and the build would take class names from
+// what is published.
 
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
-import { basePathFor } from "./deploy.mjs"
+import { basePathFor, isGenuineRelease } from "./deploy.mjs"
 import { MANIFEST_FILE, writeManifest } from "./manifest.mjs"
 
 const SEMVER = /^\d+\.\d+\.\d+$/
@@ -36,27 +42,42 @@ const SEMVER = /^\d+\.\d+\.\d+$/
 export const DEPLOY_ONLY = new Set(["showcase-meta.json", "version.json"])
 
 export function releaseCheckArgs(argv, env = process.env) {
-  const out = { site: "site", repo: env.GITHUB_REPOSITORY?.split("/")[1] ?? null, ownerRepo: env.GITHUB_REPOSITORY ?? null, head: "HEAD" }
+  const out = { site: "../site", repo: env.GITHUB_REPOSITORY?.split("/")[1] ?? null, ownerRepo: env.GITHUB_REPOSITORY ?? null, head: "HEAD" }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
-    if (a === "--site") out.site = argv[++i]
-    else if (a === "--repo") out.repo = argv[++i]
-    else if (a === "--owner-repo") out.ownerRepo = argv[++i]
-    else if (a === "--head") out.head = argv[++i]
+    const value = () => {
+      const v = argv[++i]
+      if (v === undefined || v === "") throw new Error(`release-check: ${a} needs a value`)
+      return v
+    }
+    if (a === "--site") out.site = value()
+    else if (a === "--repo") out.repo = value()
+    else if (a === "--owner-repo") out.ownerRepo = value()
+    else if (a === "--head") out.head = value()
     else throw new Error(`release-check: unknown argument ${JSON.stringify(a)}`)
   }
   if (!out.repo || !/^[A-Za-z0-9._-]+$/.test(out.repo)) throw new Error("release-check: --repo <name> (defaults to $GITHUB_REPOSITORY's)")
   if (!out.ownerRepo) out.ownerRepo = `owner/${out.repo}`
-  if (!/^[A-Za-z0-9._/~^-]+$/.test(out.head ?? "")) throw new Error("release-check: --head takes a commit")
+  if (!/^[A-Za-z0-9._/~^-]+$/.test(out.head ?? "") || out.head.startsWith("-")) throw new Error("release-check: --head takes a commit")
   return out
 }
 
-/** The published versions in a gh-pages checkout: the v<x.y.z>/ folders with an index.html. */
-export function publishedVersions(site) {
+const bySemver = (a, b) => {
+  const [pa, pb] = [a, b].map((v) => v.split(".").map(Number))
+  return pa[0] - pb[0] || pa[1] - pb[1] || pa[2] - pb[2]
+}
+
+/**
+ * The versions this repository published in a gh-pages checkout, oldest
+ * first: its v<x.y.z>/ folders that the deploy counts as its own releases
+ * (isGenuineRelease: a showcase-meta.json naming `repo`).
+ */
+export function publishedVersions(site, repo) {
   if (!site || !existsSync(site)) return []
   return readdirSync(site, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && e.name.startsWith("v") && SEMVER.test(e.name.slice(1)) && existsSync(path.join(site, e.name, "index.html")))
+    .filter((e) => e.isDirectory() && e.name.startsWith("v") && SEMVER.test(e.name.slice(1)) && existsSync(path.join(site, e.name, "index.html")) && isGenuineRelease(path.join(site, e.name), repo))
     .map((e) => e.name.slice(1))
+    .sort(bySemver)
 }
 
 /** A manifest's text without what changes on every build or with the tools alone: what Grist shows of the widget. */
@@ -121,10 +142,21 @@ export function commitsAfterVersion(git, head) {
 export async function releaseCheck({ widgetDir, site, repo, head, git, build }) {
   const { version } = JSON.parse(readFileSync(path.join(widgetDir, "package.json"), "utf8"))
   if (!SEMVER.test(version ?? "")) return { ok: false, lines: [`package.json: version must be x.y.z, not ${JSON.stringify(version)}`] }
-  const published = publishedVersions(site)
+  const rel = path.relative(widgetDir, site)
+  if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))) {
+    return { ok: false, lines: [`${site}: the gh-pages checkout is inside the widget's folder, where the build reads it (Tailwind's class names): put it outside`] }
+  }
+  const published = publishedVersions(site, repo)
   if (!published.length) return { ok: true, lines: ["Nothing is published yet: merging publishes the first release."] }
 
   if (!published.includes(version)) {
+    const newest = published.at(-1)
+    if (bySemver(version, newest) < 0) {
+      return {
+        ok: false,
+        lines: [`package.json says ${version}, lower than v${newest}, the newest published: merging would move latest/ back to it. Raise the version above ${newest}.`],
+      }
+    }
     const { versionCommit, after } = commitsAfterVersion(git, head)
     if (after.length) {
       return {
@@ -132,7 +164,7 @@ export async function releaseCheck({ widgetDir, site, repo, head, git, build }) 
         lines: [
           `Merging publishes v${version}, but ${after.length === 1 ? "a commit comes" : `${after.length} commits come`} after the one that set it (${versionCommit?.slice(0, 7)}): ${after.length === 1 ? "it" : "they"} would be released under v${version} without a changelog line.`,
           ...after.slice(0, 10).map((c) => `  ${c}`),
-          "Run pnpm release again on dev, so the version comes last.",
+          "Make the version's commit the last: on dev, rebase so it comes after them, or revert it and run pnpm release again (the version then moves on by one).",
         ],
       }
     }

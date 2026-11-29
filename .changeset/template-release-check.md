@@ -10,5 +10,13 @@ The template checks a release before and after it (ADR 0026):
 - **`verify-release`** takes `--pages <owner/repo>` for a repository's GitHub Pages.
 - **The Grist image** of `check` and `demo` is pinned by digest as well as by version.
 - **The template** has `playwright` and `axe-core` in its devDependencies, and ignores `grist-check-output/`.
+- **The deploy's build** now clones `gh-pages` beside the widget, not inside it. Inside, Tailwind read it and took class names from whatever was published, so a release's CSS depended on `gh-pages`. `release-check` refuses a `--site` inside the widget's folder, and defaults to `../site`.
+- **A new version** must be higher than the newest published one, or `latest/` would move back.
+- **The `main` ruleset** requires the `release` status as well as `check`.
 
-Existing widgets can run `pnpm exec create-grist-widget upgrade`. It rewrites `ci.yml` and `deploy.yml` and adds the two devDependencies. Then add `grist-check-output` to `.gitignore` by hand: that file is the widget's. A Dependabot pull request opened on `main` will now fail the release check when it changes the build: close it, and take the update through `dev`.
+Existing widgets can run `pnpm exec create-grist-widget upgrade`. It rewrites `ci.yml` and `deploy.yml` and adds the two devDependencies. Then, by hand:
+
+- add `grist-check-output` to `.gitignore`, which is the widget's file;
+- in a repository already protected, add `release` to the `main` ruleset's required status checks (Settings → Rules → main), since `protect` doesn't rewrite an existing ruleset.
+
+The first release after the upgrade changes the widget's CSS once, since it no longer carries classes from `gh-pages`. So the first pull request into `main` needs a new version, even for a docs change. A Dependabot pull request opened on `main` now fails the release check when it changes the build: close it, and take the update through `dev`.

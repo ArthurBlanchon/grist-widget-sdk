@@ -22,7 +22,7 @@ export function protectionIssueBody(missing) {
     "pnpm exec create-grist-widget protect",
     "```",
     "",
-    "It creates the rulesets in `.github/rulesets/` (`main`: a pull request and the `check` status, no force push or deletion;" +
+    "It creates the rulesets in `.github/rulesets/` (`main`: a pull request and the `check` and `release` statuses, no force push or deletion;" +
       " `dev`: no force push or deletion; `tags`: no tag moved or deleted), turns private vulnerability reporting on and checks" +
       " GitHub Pages. The workflow can't do it itself: creating rulesets takes an admin token, which a workflow never has.",
     "",

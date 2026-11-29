@@ -7,20 +7,22 @@ import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 const BIN = path.resolve(import.meta.dirname, "../bin/create-grist-widget.mjs")
+// A CI runner has no git identity: without one the scaffold makes no first commit (and no dev).
+const ENV = { ...process.env, CI: "1", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" }
 let root
 
 /** A fresh scaffold on dev, with vite.config.ts changed and committed: upgrade has a file to rewrite. */
 function widget(name) {
-  const r = spawnSync(process.execPath, [BIN, name, "--yes", "--no-install"], { cwd: root, encoding: "utf8", env: { ...process.env, CI: "1" } })
+  const r = spawnSync(process.execPath, [BIN, name, "--yes", "--no-install"], { cwd: root, encoding: "utf8", env: ENV })
   if (r.status !== 0) throw new Error(r.stderr || r.stdout)
   const cwd = path.join(root, name)
-  const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+  const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", env: ENV, stdio: ["ignore", "pipe", "pipe"] })
   git("switch", "--quiet", "dev")
   appendFileSync(path.join(cwd, "vite.config.ts"), "\n// a local edit\n")
-  git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "-am", "a local edit")
+  git("commit", "--quiet", "-am", "a local edit")
   return cwd
 }
-const upgrade = (cwd, ...args) => spawnSync(process.execPath, [BIN, "upgrade", ...args], { cwd, encoding: "utf8", env: { ...process.env, CI: "1" } })
+const upgrade = (cwd, ...args) => spawnSync(process.execPath, [BIN, "upgrade", ...args], { cwd, encoding: "utf8", env: ENV })
 
 describe("upgrade --json", () => {
   beforeAll(() => {
@@ -45,7 +47,7 @@ describe("upgrade --json", () => {
 
   it("a refusal is a JSON line too, with the message on stderr", () => {
     const cwd = widget("refused")
-    execFileSync("git", ["switch", "--quiet", "main"], { cwd })
+    execFileSync("git", ["switch", "--quiet", "main"], { cwd, env: ENV })
     const r = upgrade(cwd, "--json")
     expect(r.status).toBe(1)
     expect(JSON.parse(r.stdout.trim())).toMatchObject({ status: "refused", reason: "on-main" })

@@ -43,6 +43,7 @@ export const TEMPLATE_FILES = [
   ".github/rulesets/tags.json",
   ".github/workflows/ci.yml",
   ".github/workflows/deploy.yml",
+  ".github/workflows/sdk-update.yml",
   ".prettierignore",
   ".prettierrc",
   "AGENTS.md",

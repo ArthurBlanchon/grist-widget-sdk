@@ -63,12 +63,14 @@ Each item is one pull request; the plan says when each milestone is done.
   ([ADR 0026](./docs/decisions/0026-one-maintenance-model.md)), one pull
   request each, in this order, each with its own go (ADR 0012). Each step that changes the CLI or
   the template reaches the six reference widgets through `upgrade` first.
-  - [ ] `create-grist-widget update` and its daily notice.
   - [ ] A widget repository named `<owner>.github.io` (a user site): the
     deploy builds under `/<repo>/v…/`, while Pages serves it at the root,
     and `verify-release --pages` checks the root. Make the base and the
     check agree, or refuse such a repository clearly.
   - [ ] Releasing without a push to `dev`.
+  - [ ] `upgrade --json`, read by `update` for the pull request's "left to
+    change by hand" list, in place of `upgrade`'s printed text (the #152
+    review's nit).
 - [ ] **The catalog's widgets declare `languages: ["en", "fr"]`** once the
   SDK release with it is out ([ADR 0021](./docs/decisions/0021-chrome-language.md)),
   so their chrome matches their messages: a patch release of each.

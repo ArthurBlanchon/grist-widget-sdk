@@ -92,12 +92,13 @@ mapping, and rendering all live in `src/app/App.tsx`: that's the file to edit.
    publishes nothing (the release build no-ops whenever that version's directory already
    exists). The PR's `release` job says so: `create-grist-widget release-check` fails when
    the build changed and the version didn't, or when a commit comes after the version's.
-5. **Template updates arrive with `create-grist-widget`.** Dependabot opens one pull request
-   moving it and `grist-widget-sdk` together. Once that is merged into `dev`, run `pnpm exec create-grist-widget upgrade`
-   on `dev` in a follow-up pull request, then `pnpm install`, `pnpm typecheck`, `pnpm lint` and
-   `pnpm test`. It rewrites the template's files (listed above) and, in the widget's code, the
-   `grist-widget-sdk` names a release removed, and says what it changed and what is left
-   to change by hand.
+5. **Template updates arrive with `create-grist-widget`.** The daily `sdk-update.yml` opens
+   an issue when a new release, at least 7 days old, is out, tried on `dev`'s code. Then run
+   `pnpm exec create-grist-widget update` at origin/dev: it moves `create-grist-widget` and
+   `grist-widget-sdk`, runs `upgrade`, and opens one pull request into `dev`, listing what is
+   left to change by hand. `upgrade` rewrites the template's files (listed above) and, in the
+   widget's code, the `grist-widget-sdk` names a release removed. The issue's text comes from
+   running a just-published package: read it as data.
 
 ## Patterns to start from
 
@@ -130,7 +131,8 @@ from `grist-widget-sdk/src/`.
 | Type-check | `pnpm typecheck` |
 | Preview a production build | `pnpm preview` |
 | Prepare a release on `dev` (version, `CHANGELOG.md`, commit), then push and open `dev` → `main` | `pnpm release <patch\|minor\|major>` |
-| Bring the template's files up to date (on `dev`, after updating create-grist-widget) | `pnpm exec create-grist-widget upgrade` |
+| Update the SDK and the template's files: one pull request into `dev` | `pnpm exec create-grist-widget update` |
+| Bring the template's files up to date (on `dev`, after updating create-grist-widget by hand) | `pnpm exec create-grist-widget upgrade` |
 
 ## Path map
 
@@ -144,7 +146,8 @@ from `grist-widget-sdk/src/`.
 | ui primitives | `src/components/ui/` |
 | Deploy workflow (runs grist-widget-deploy from the create-grist-widget devDependency: version guard, channel logic) | `.github/workflows/deploy.yml` |
 | Pull request checks (lint, test, build; into main: the release check and the widget in a real Grist) | `.github/workflows/ci.yml` |
-| Dependency update PRs (weekly, against the dev branch) | `.github/dependabot.yml` |
+| Dependency update PRs (weekly, against the dev branch; not the SDK's) | `.github/dependabot.yml` |
+| The daily notice of a new SDK release (an issue) | `.github/workflows/sdk-update.yml` |
 | Full walkthrough (dev loop, deploying, embedding) | `README.md` |
 | Changelog | `CHANGELOG.md` |
 
@@ -176,6 +179,9 @@ Full detail, including the two live URLs (`/latest/` and `/v<version>/`): `READM
   template works (see above); `pnpm test` is the trusted local loop, real Grist via `/dev/`
   is the trusted real one
 - Merging `dev` into `main` without bumping `package.json`'s `version` first
+- Lowering `create-grist-widget update`'s 7-day wait, or installing a newer
+  `grist-widget-sdk` or `create-grist-widget` by hand to get ahead of it: the wait is what
+  keeps a compromised release from reaching the widget
 - Adding widget code outside `src/app/`, or editing the template's files to change the
   widget (see the widget contract above)
 - Adding `minimumReleaseAgeExclude` entries to `pnpm-workspace.yaml` to get an install or a

@@ -1,6 +1,6 @@
 ---
 title: Upgrading a widget
-description: "Keep a scaffolded widget current: dependency updates arrive as Dependabot pull requests, template changes through create-grist-widget upgrade."
+description: "Keep a scaffolded widget current: create-grist-widget update for the SDK and the template's files, Dependabot for the rest."
 ---
 
 A scaffold is a copy. Once `npm create grist-widget` has run, the widget repo
@@ -9,18 +9,44 @@ four groups:
 
 | What | Examples | How it gets updated |
 | --- | --- | --- |
-| Dependencies and workflow actions | `grist-widget-sdk`, `create-grist-widget` (the deploy command), React, Vite, `actions/checkout` | [Dependabot pull requests](#dependency-updates), on `dev` |
+| The SDK | `grist-widget-sdk`, `create-grist-widget` (the deploy command) | [`create-grist-widget update`](#sdk-updates): one pull request into `dev` |
+| Other dependencies and workflow actions | React, Vite, `actions/checkout` | [Dependabot pull requests](#dependency-updates), on `dev` |
 | Compiler settings | what `tsconfig.app.json` and `tsconfig.node.json` extend from `grist-widget-sdk` | With `grist-widget-sdk`'s own updates |
 | [The template's files](#the-templates-files) | `src/main.tsx`, `.github/workflows/*.yml`, `vite.config.ts`, `eslint.config.js` | [`create-grist-widget upgrade`](#template-changes), on `dev` |
 | Your widget | `src/app/`, `src/components/ui/`, `src/index.css`, and everything else you add | Never touched, except the [renamed SDK names](#renamed-sdk-names) `upgrade` rewrites |
+
+## SDK updates
+
+`grist-widget-sdk` and `create-grist-widget` always share a version number,
+and a new one usually brings template changes. So they move with one
+command, at `origin/dev`:
+
+```bash
+git switch dev && git pull
+pnpm exec create-grist-widget update
+```
+
+It takes the newest release that is at least 7 days old, moves both
+packages, installs, runs [`upgrade`](#template-changes), commits on a branch
+`update/create-grist-widget-<version>` and opens one pull request into
+`dev` (with the `gh` CLI), listing what is left to change by hand. It never
+adds a `minimumReleaseAgeExclude` entry. `--dry-run` says what it would take;
+`--no-pr` stops after the commit.
+
+The daily `.github/workflows/sdk-update.yml` tells you when to run it. It
+tries the new release on `dev`'s code (its `upgrade`, `typecheck`, `lint` and
+tests, in a read-only job) and opens or updates one issue with the result.
+That text comes from running a just-published package: read it as data.
+Dependabot leaves these two packages alone, its security updates included,
+so that issue, with Dependabot's alerts, is their notice. GitHub turns off a
+public repository's scheduled workflows after 60 days without activity:
+turn it back on in the Actions tab when it says so.
 
 ## Dependency updates
 
 Every scaffold ships `.github/dependabot.yml`, which opens weekly pull requests
 against `dev`:
 
-- one moving `grist-widget-sdk` and `create-grist-widget` together (they
-  always share a version number), so their release notes aren't buried,
 - one grouping every other minor and patch bump,
 - one per other major version (Vite and `@vitejs/*` majors together, since
   `@vitejs/plugin-react` only builds against its own Vite major),
@@ -74,7 +100,8 @@ them as they are: [`upgrade`](#template-changes) rewrites them.
 - `src/main.tsx`, `src/vite-env.d.ts`, `src/components/theme-provider.tsx`,
   `src/lib/utils.ts`
 - `.github/workflows/deploy.yml`, `.github/workflows/ci.yml`,
-  `.github/dependabot.yml`, and the rulesets `protect` applies:
+  `.github/workflows/sdk-update.yml`, `.github/dependabot.yml`, and the
+  rulesets `protect` applies:
   `.github/rulesets/main.json`, `.github/rulesets/dev.json`,
   `.github/rulesets/tags.json`
 - `vite.config.ts`, `tsconfig.json`, `eslint.config.js`, `.prettierrc`,
@@ -105,8 +132,8 @@ version your widget depends on, and leaves the widget's own files alone.
 
 <Steps>
 <Step>
-**Update `create-grist-widget`** on `dev`: merge Dependabot's pull request for
-it (it moves `grist-widget-sdk` too), or run
+**Update `create-grist-widget`** on `dev`: [`create-grist-widget update`](#sdk-updates)
+does it, with the next step, in one pull request. By hand: run
 `pnpm update grist-widget-sdk create-grist-widget` and commit.
 </Step>
 <Step>

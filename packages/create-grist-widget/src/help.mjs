@@ -9,6 +9,11 @@ Usage:
   npm create grist-widget <name> [options]       Scaffold into ./<name>
   create-grist-widget create <name> [options]    Same as above, explicit
   create-grist-widget init [options]             Scaffold into the current directory
+  create-grist-widget update [--dry-run] [--no-pr] [--min-age-days <n>]
+                                                 At origin/dev: the newest create-grist-widget and
+                                                 grist-widget-sdk at least 7 days old, installed, upgrade
+                                                 run, committed on a branch and opened as one pull
+                                                 request into dev (with gh)
   create-grist-widget upgrade [--force]          Bring the template's files up to this CLI's
                                                  (run it on dev, in a widget: pnpm exec create-grist-widget upgrade);
                                                  --force overwrites a src/main.tsx or file of the widget's own

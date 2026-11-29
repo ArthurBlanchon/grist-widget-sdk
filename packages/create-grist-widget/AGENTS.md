@@ -1,6 +1,7 @@
 # Agent guide: `create-grist-widget` (`packages/create-grist-widget`)
 
-The CLI (`create`, `upgrade`, `demo`, `release`, `protect`) and
+The CLI (`create`, `upgrade`, `demo`, `release`, `protect`, `check`,
+`verify-release`) and
 `grist-widget-deploy`, the deploy that every widget's workflow runs. The
 template it scaffolds is `templates/grist-widget-template-vite/`, embedded
 at build time (`scripts/build-template.mjs`).
@@ -49,6 +50,7 @@ at build time (`scripts/build-template.mjs`).
 | upgrade, and the template's file list | `src/upgrade.mjs` |
 | Codemods for renamed SDK names | `src/codemods.mjs` |
 | release, protect | `src/release.mjs`, `src/protect.mjs` |
+| check (a widget in a real Grist; the catalog's `pnpm e2e:grist` runs it), verify-release | `src/check.mjs`, `src/verify-release.mjs` |
 | demo (local Grist, demo page) | `src/demo.mjs`, `src/grist-local.mjs`, `src/demo-page.mjs` |
 | Template embedding | `scripts/build-template.mjs` |
 | The template's source | `../../templates/grist-widget-template-vite/` |

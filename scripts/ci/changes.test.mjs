@@ -60,7 +60,7 @@ test("a catalog widget's change runs the widgets job only, for that widget", () 
 test("what every widget builds on runs them all; widgets/ files outside a widget run none", () => {
   const slugs = listSlugs()
   assert.ok(slugs.length >= 16 && !slugs.includes("_shared"))
-  for (const file of ["widgets/_shared/ui/button.tsx", "packages/core/src/sdk/index.ts", "pnpm-lock.yaml", "package.json", "scripts/real-widgets/e2e-grist.mjs", ".github/workflows/ci.yml"]) {
+  for (const file of ["widgets/_shared/ui/button.tsx", "packages/core/src/sdk/index.ts", "pnpm-lock.yaml", "package.json", "scripts/real-widgets/e2e-grist.mjs", "packages/create-grist-widget/src/check.mjs", ".github/workflows/ci.yml"]) {
     assert.deepEqual(touchedWidgets([file]), slugs, file)
   }
   assert.deepEqual(touchedWidgets(null), slugs)

@@ -66,6 +66,8 @@ export const RULES = {
     "widgets/_shared/",
     "packages/core/",
     "packages/create-grist-widget/src/grist-local.mjs",
+    // The real-Grist check every batch runs (pnpm e2e:grist is a wrapper over it).
+    "packages/create-grist-widget/src/check.mjs",
     "scripts/widgets/",
     "scripts/real-widgets/e2e-grist.mjs",
     "pnpm-workspace.yaml",

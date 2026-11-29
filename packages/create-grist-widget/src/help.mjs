@@ -23,6 +23,18 @@ Usage:
   create-grist-widget protect [--dry-run]        After the first release: the repository's rulesets
                                                  (main, dev, tags), private vulnerability reporting
                                                  and GitHub Pages, with your gh CLI
+  create-grist-widget check [<widget dir>...] [--axe] [--themes] [--strict-console] [--standard]
+                           [--baseline <dir>] [--build] [--out <dir>]
+                                                 The widget's build (dist/) in a real Grist (Docker):
+                                                 it renders, with no uncaught error; --axe, --themes,
+                                                 --strict-console and --standard add the catalog's
+                                                 criteria, --baseline <gh-pages checkout> compares it
+                                                 with its last release, pixel by pixel. Needs
+                                                 playwright and axe-core in the widget's devDependencies
+  create-grist-widget verify-release <version url> [--channel <url>]... [--version <x.y.z>] [--wait <s>]
+                                                 After a deploy: the version's folder and the files it
+                                                 references answer, each channel (/latest/) serves the
+                                                 same build, and its metadata names --version
   create-grist-widget manifest --base <path> [--dist <dir>] [--owner-repo <owner/repo>]
                                                  Write <dist>/grist-widget.json (default dist/), the
                                                  widget's Grist manifest (run by the deploy workflow

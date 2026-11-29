@@ -101,23 +101,36 @@ export function candidates({ registry, current, minAgeDays, now = new Date() }) 
     .reverse()
 }
 
+/** One line of a report's text: control characters (a newline in a file name, say) become spaces. */
+// eslint-disable-next-line no-control-regex -- control characters are what it removes
+const oneLine = (x) => String(x ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, " ")
+
 /**
- * What `upgrade --json` printed: `{ text, byHand }`. A release whose upgrade
- * predates --json prints its report as text instead (and ignores the flag):
- * then the hand changes are read from that text.
+ * What `upgrade --json` printed: `{ text, byHand }`, the JSON line searched
+ * from the end (pnpm may print after it). A release whose upgrade predates
+ * --json prints its report as text instead (and ignores the flag): then the
+ * hand changes are read from that text. Anything else is an error, not
+ * "nothing left to change".
  */
 export function upgradeResult(output) {
   const raw = String(output ?? "")
-  const last = raw.trim().split("\n").at(-1) ?? ""
-  try {
-    const r = JSON.parse(last)
-    if (r && typeof r === "object" && Array.isArray(r.sdkNamesLeft) && typeof r.text === "string") {
-      return { text: r.text, byHand: r.sdkNamesLeft.map(({ file, line, name, hint }) => `${file}:${line}  ${name}: ${hint}`) }
+  const lines = raw.trim().split("\n")
+  for (const line of [...lines].reverse()) {
+    let r
+    try {
+      r = JSON.parse(line)
+    } catch {
+      continue
     }
-  } catch {
-    // Not JSON: an older upgrade's printout.
+    if (!r || typeof r !== "object" || !Array.isArray(r.sdkNamesLeft) || typeof r.text !== "string") continue
+    const byHand = [
+      ...r.sdkNamesLeft.map(({ file, line: at, name, hint }) => `${oneLine(file)}:${Number(at) || 0}  ${oneLine(name)}: ${oneLine(hint)}`),
+      ...(Array.isArray(r.tsconfigsUnreadable) ? r.tsconfigsUnreadable : []).map((file) => `${oneLine(file)}: couldn't be read, so it wasn't switched to grist-widget-sdk's compiler settings: do it by hand`),
+    ]
+    return { text: r.text, byHand }
   }
-  return { text: raw, byHand: handWork(raw) }
+  if (lines.some((l) => /^(Upgraded to|Already on) create-grist-widget /.test(l))) return { text: raw, byHand: handWork(raw) }
+  throw new UpdateError(`update: couldn't read upgrade's report:\n${raw.trim().split("\n").slice(-5).join("\n")}`)
 }
 
 /** The lines of upgrade's printout that ask for a change by hand. */

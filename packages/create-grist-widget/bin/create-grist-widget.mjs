@@ -556,12 +556,20 @@ function cmdUpgrade(argv) {
     process.exit(1)
   }
 
-  const report = runUpgrade({
-    cwd,
-    templateDir: TEMPLATE_DIR,
-    cliVersion: cliPkg.version,
-    publishedAt: npmPublishTimes(cwd),
-  })
+  let report
+  try {
+    report = runUpgrade({
+      cwd,
+      templateDir: TEMPLATE_DIR,
+      cliVersion: cliPkg.version,
+      publishedAt: npmPublishTimes(cwd),
+    })
+  } catch (err) {
+    if (!json) throw err
+    console.log(JSON.stringify({ status: "failed", message: String(err?.message ?? err) }))
+    console.error(err?.stack ?? String(err))
+    process.exit(1)
+  }
   const changed =
     report.written.length +
       report.deleted.length +
@@ -638,6 +646,8 @@ function cmdUpgrade(argv) {
       ageRemoved: report.ageRemoved,
       ageUnknown: report.ageUnknown,
       codemods: report.codemods,
+      tsconfigs: report.tsconfigs,
+      tsconfigsUnreadable: report.tsconfigsUnreadable,
       sdkNamesLeft: report.sdkNamesLeft,
       changelog: CLI_CHANGELOG_URL,
       text: out.join("\n"),

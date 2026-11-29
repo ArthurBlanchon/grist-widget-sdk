@@ -160,8 +160,8 @@ Nothing of the widget's own is touched. It refuses to run on
 to overwrite a `src/main.tsx` the widget changed (`--force` overrides).
 `--json` prints its report as one line of JSON for tools, which is what
 `update` reads: the files written and deleted, the `package.json` changes,
-the SDK names left to change by hand (`sdkNamesLeft`), and the printout
-(`text`).
+the tsconfigs it couldn't read (`tsconfigsUnreadable`), the SDK names
+left to change by hand (`sdkNamesLeft`), and the printout (`text`).
 [Upgrading a widget](/docs/cli/upgrading#template-changes) has the details.
 
 ### `demo` — the widget in a real Grist on your machine

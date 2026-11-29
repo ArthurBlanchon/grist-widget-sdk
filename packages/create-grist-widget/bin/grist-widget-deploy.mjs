@@ -10,11 +10,13 @@
 // (tests/deploy-imports.test.mjs).
 
 import {
+  assertNotUserSite,
   finalize,
   placeTarget,
   plan,
   removeDevDir,
   resetBranchesIfFirstRelease,
+  UserSiteError,
 } from "../src/deploy.mjs"
 import { checkProtection } from "../src/protection-check.mjs"
 import { appendFileSync } from "node:fs"
@@ -39,18 +41,35 @@ function parseArgs(argv) {
 const [cmd, ...rest] = process.argv.slice(2)
 const args = parseArgs(rest)
 
+if (args["owner-repo"] === true) {
+  console.error("grist-widget-deploy: --owner-repo takes owner/name")
+  process.exit(2)
+}
+
+/** A workflow command's data, escaped as Actions reads it. */
+const commandData = (text) => String(text).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A")
+
+/**
+ * Stops on a `<owner>.github.io` repository (GITHUB_REPOSITORY, --owner-repo,
+ * --repo under the same owner) before anything touches gh-pages.
+ */
+function refuseUserSite() {
+  try {
+    for (const ownerRepo of [process.env.GITHUB_REPOSITORY, args["owner-repo"]]) if (ownerRepo) assertNotUserSite(ownerRepo, args.repo)
+  } catch (err) {
+    if (!(err instanceof UserSiteError)) throw err
+    console.error(`::error title=Deploy refused::${commandData(err.message)}`)
+    process.exit(1)
+  }
+}
+if (["plan", "place", "remove", "finalize", "reset-branches"].includes(cmd)) refuseUserSite()
+
 switch (cmd) {
   case "plan": {
-    let result
-    try {
-      result = plan(args.site, args.repo, args.event, args.ref, {
-        force: !!args.force,
-        ownerRepo: args["owner-repo"] || process.env.GITHUB_REPOSITORY,
-      })
-    } catch (err) {
-      console.error(`::error title=Deploy refused::${err.message}`)
-      process.exit(1)
-    }
+    const result = plan(args.site, args.repo, args.event, args.ref, {
+      force: !!args.force,
+      ownerRepo: args["owner-repo"] || process.env.GITHUB_REPOSITORY,
+    })
     process.stdout.write(JSON.stringify(result))
     break
   }

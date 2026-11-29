@@ -1,7 +1,7 @@
 // upgrade's report, as the bin prints it: the same printout with or without
 // --json, and with --json one line that holds it (as `text`) with the data.
 import { execFileSync, spawnSync } from "node:child_process"
-import { appendFileSync, mkdtempSync, rmSync } from "node:fs"
+import { appendFileSync, existsSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
@@ -24,8 +24,12 @@ const upgrade = (cwd, ...args) => spawnSync(process.execPath, [BIN, "upgrade", .
 
 describe("upgrade --json", () => {
   beforeAll(() => {
+    // The bin scaffolds from the embedded template, which `build` writes (not committed).
+    if (!existsSync(path.resolve(import.meta.dirname, "../template"))) {
+      execFileSync(process.execPath, [path.resolve(import.meta.dirname, "../scripts/build-template.mjs")], { stdio: "ignore" })
+    }
     root = mkdtempSync(path.join(tmpdir(), "cgw-upgrade-json-"))
-  })
+  }, 60_000)
   afterAll(() => rmSync(root, { recursive: true, force: true }))
 
   it("prints one line: the data, and the printout a plain run gives", () => {

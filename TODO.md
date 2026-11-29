@@ -68,6 +68,9 @@ Each item is one pull request; the plan says when each milestone is done.
     and `verify-release --pages` checks the root. Make the base and the
     check agree, or refuse such a repository clearly.
   - [ ] Releasing without a push to `dev`.
+  - [ ] `upgrade --json`, read by `update` for the pull request's "left to
+    change by hand" list, in place of `upgrade`'s printed text (the #152
+    review's nit).
 - [ ] **The catalog's widgets declare `languages: ["en", "fr"]`** once the
   SDK release with it is out ([ADR 0021](./docs/decisions/0021-chrome-language.md)),
   so their chrome matches their messages: a patch release of each.

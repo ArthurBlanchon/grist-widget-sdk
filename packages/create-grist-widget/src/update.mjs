@@ -35,6 +35,7 @@ import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 
 import { addedAgeExceptions } from "./age-exceptions.mjs"
+import { branchNameProblem, pushAndOpenPr } from "./branch-pr.mjs"
 
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/
 export const PACKAGES = ["create-grist-widget", "grist-widget-sdk"]
@@ -61,8 +62,8 @@ export function updateArgs(argv) {
   if (!Number.isFinite(out.minAgeDays) || out.minAgeDays < DEFAULT_MIN_AGE_DAYS) {
     throw new Error(`update: --min-age-days only raises the wait: ${DEFAULT_MIN_AGE_DAYS} days or more. The wait is what protects the widget from a compromised release (ADR 0026); a newer one is taken once it is old enough.`)
   }
-  if (out.branch !== null && (!/^[A-Za-z0-9._/-]+$/.test(out.branch) || out.branch.startsWith("-") || out.branch.includes(".."))) throw new Error("update: --branch takes a branch name")
-  if (out.branch === "main" || out.branch === "dev") throw new Error("update: --branch takes a branch of its own, not main or dev: the update reaches dev by its pull request")
+  const branchProblem = out.branch === null ? null : branchNameProblem(out.branch)
+  if (branchProblem) throw new Error(`update: ${branchProblem}`)
   return out
 }
 
@@ -281,14 +282,6 @@ export async function runUpdate(argv, { cwd = process.cwd(), now = new Date(), l
   }
 
   // 4. Push, and one pull request into dev.
-  try {
-    exec("git", ["push", "--quiet", "-u", "origin", branch])
-  } catch (e) {
-    const why = String(e?.stderr || e?.message || e).trim()
-    return fail(
-      `update: the commits are on ${branch}, but the push was refused:\n${why}\nThe branch changes .github/workflows/, so a token needs the workflow scope; a branch of that name may already be on origin; an agent kept to its own branches passes --branch <one of them>.`,
-    )
-  }
   const body = [
     `grist-widget-sdk and create-grist-widget ${version} (from ${current}), with the template's files upgraded by \`create-grist-widget upgrade\`.`,
     "",
@@ -297,12 +290,8 @@ export async function runUpdate(argv, { cwd = process.cwd(), now = new Date(), l
     "",
     "Release notes: https://github.com/ArthurBlanchon/grist-widget-sdk/blob/main/packages/create-grist-widget/CHANGELOG.md",
   ].join("\n")
-  let url = null
-  try {
-    url = exec("gh", ["pr", "create", "--base", "dev", "--head", branch, "--title", `create-grist-widget and grist-widget-sdk ${version}`, "--body", body]).trim()
-  } catch {
-    // No gh, or not signed in: the branch is pushed, the pull request is the person's.
-  }
+  const { pushed, url, error } = pushAndOpenPr(exec, { branch, title: `create-grist-widget and grist-widget-sdk ${version}`, body })
+  if (!pushed) return fail(`update: the commits are on ${branch}, but ${error}`)
   say({ status: "opened", from: current, to: version, branch, byHand, url, message: url ? `Opened ${url}` : `Pushed ${branch}: open its pull request into dev.` })
   return 0
 }

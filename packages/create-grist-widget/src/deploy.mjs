@@ -514,11 +514,18 @@ export function personalized(file, text, identity) {
  *      v0.2.24 instead of a clean v0.0.2. Rewriting the file to 0.0.1 here,
  *      committed to main, makes the next bump land on 0.0.2. A CLI scaffold
  *      already ships 0.0.1, so this is a no-op there.
- *   2. main == dev, gh-pages CI-managed only: prune every other branch and
- *      force-reset `dev` to `main`'s current tip (which now carries the
- *      version-reset commit). A CLI scaffold satisfies this trivially; a
- *      "Use this template" copy may have a stray inherited branch, or a
- *      `dev` tracking the source template's own unrelated preview history.
+ *   2. Branches that aren't the widget's own history go: a "Use this
+ *      template" copy inherits the source template's branches, each with a
+ *      history of its own, unrelated to this repository's `main`. So:
+ *      - a branch other than main, dev and gh-pages is deleted only when it
+ *        shares no history with `main`; one that does is someone's work
+ *        (a person's, an agent's), and stays;
+ *      - `dev` moves to `main`'s tip when that is a fast-forward (a CLI
+ *        scaffold: dev == main before the version-reset commit), is
+ *        force-reset only when its history is unrelated to `main`'s, and
+ *        otherwise stays as it is, with commits of its own that the next
+ *        release brings to `main` (ADR 0026, decision 4: no push that
+ *        loses work).
  *
  * Operates on `repoDir`, the repo's own checkout -- a different directory
  * than the gh-pages `siteDir` every other function here works with. The
@@ -596,16 +603,52 @@ export function resetBranchesIfFirstRelease(
     git(["push", "origin", "HEAD:refs/heads/main"], repoDir)
   }
 
+  // The whole history, to tell the widget's own branches from inherited ones.
+  if (git(["rev-parse", "--is-shallow-repository"], repoDir) === "true") git(["fetch", "--quiet", "--unshallow", "origin"], repoDir)
+  git(["fetch", "--quiet", "origin", "+refs/heads/*:refs/remotes/origin/*"], repoDir)
+  const sharesHistory = (ref) => {
+    try {
+      git(["merge-base", "HEAD", ref], repoDir)
+      return true
+    } catch {
+      return false
+    }
+  }
   const raw = git(["ls-remote", "--heads", "origin"], repoDir)
   const branches = raw
     ? raw.split("\n").map((line) => line.split("refs/heads/")[1]).filter(Boolean)
     : []
   const deletedBranches = []
+  const keptBranches = []
   for (const b of branches) {
     if (keep.includes(b)) continue
+    if (sharesHistory(`refs/remotes/origin/${b}`)) {
+      keptBranches.push(b)
+      continue
+    }
     git(["push", "origin", "--delete", b], repoDir)
     deletedBranches.push(b)
   }
-  git(["push", "--force", "origin", "HEAD:refs/heads/dev"], repoDir)
-  return { deletedBranches, devReset: true, versionReset, identityReset, renamedFiles, installUrl }
+  let dev
+  if (!branches.includes("dev")) {
+    git(["push", "origin", "HEAD:refs/heads/dev"], repoDir)
+    dev = "created"
+  } else if (!sharesHistory("refs/remotes/origin/dev")) {
+    git(["push", "--force", "origin", "HEAD:refs/heads/dev"], repoDir)
+    dev = "reset"
+  } else {
+    let ancestor = true
+    try {
+      git(["merge-base", "--is-ancestor", "refs/remotes/origin/dev", "HEAD"], repoDir)
+    } catch {
+      ancestor = false
+    }
+    if (ancestor) {
+      git(["push", "origin", "HEAD:refs/heads/dev"], repoDir)
+      dev = "fast-forwarded"
+    } else {
+      dev = "kept"
+    }
+  }
+  return { deletedBranches, keptBranches, dev, devReset: dev !== "kept", versionReset, identityReset, renamedFiles, installUrl }
 }

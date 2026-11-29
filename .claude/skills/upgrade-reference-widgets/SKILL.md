@@ -52,5 +52,5 @@ that was waiting on the widgets, and report, per widget: the pull request,
 its checks, the hints fixed by hand, and the Dependabot pull requests left
 open.
 
-A widget release (`pnpm release <patch|minor|major>` on `dev`, then
-`dev` → `main`) only happens when the maintainer asks for it.
+A widget release (`pnpm release <patch|minor|major>` at `origin/dev`,
+its pull request into `dev`, then `dev` → `main`) only happens when the maintainer asks for it.

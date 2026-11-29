@@ -85,11 +85,16 @@ switch (cmd) {
     )
     console.log("reset-branches:", JSON.stringify(res))
     if (res.dev === "kept" || res.keptBranches.length) {
+      const why = {
+        "own-commits": "dev has commits of its own",
+        "push-refused": "the push to dev was refused (moved since this run read it, protected, or no write access)",
+        "history-unknown": "git couldn't compare dev's history with main's",
+      }[res.devKeptBecause]
       const text = [
         res.dev === "kept"
-          ? "dev has commits of its own, so it was left as it is, without main's first-release commit (the widget's name, its install URL, version 0.0.1): merge main into dev (git switch dev && git merge origin/main && git push)."
+          ? `${why ?? "dev was left as it is"}, so dev is without main's first-release commit (the widget's name, its install URL, version 0.0.1). Bring it in with a pull request from main into dev.`
           : null,
-        res.keptBranches.length ? `Kept, as branches made from main: ${res.keptBranches.join(", ")}.` : null,
+        res.keptBranches.length ? `Kept, as someone's work: ${res.keptBranches.join(", ")}.` : null,
       ]
         .filter(Boolean)
         .join(" ")

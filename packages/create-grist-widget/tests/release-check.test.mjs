@@ -202,6 +202,16 @@ describe("release-check: commits that reached dev after the release branch was c
     }
   })
 
+  it("a tweak to the changelog on the release branch, merged with a merge commit, doesn't count", () => {
+    const r = repo()
+    release(r)
+    r.git(["switch", "--quiet", "release/v0.1.1"])
+    r.commit("CHANGELOG.md", `# w\n\n## 0.1.1 — 2026-11-29\n\n<!-- release-base: ${r.base} -->\n\n- feat: a, worded better\n`, "docs: the changelog's wording")
+    r.git(["switch", "--quiet", "dev"])
+    r.git(["merge", "--quiet", "--no-ff", "-m", "Merge pull request #5 from o/release/v0.1.1", "release/v0.1.1"])
+    expect(check(r)).toMatchObject({ after: [], unlisted: [] })
+  })
+
   it("a base outside the history fails, rather than passing unchecked", () => {
     const r = repo()
     writeFileSync(path.join(r.cwd, "CHANGELOG.md"), "# w\n\n## 0.1.1 — d\n\n<!-- release-base: 0123456789abcdef0123456789abcdef01234567 -->\n")

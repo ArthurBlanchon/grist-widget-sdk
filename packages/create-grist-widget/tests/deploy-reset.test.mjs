@@ -89,6 +89,25 @@ describe("resetBranchesIfFirstRelease", () => {
     expect(sha(origin, "claude/feature")).toBe(agentTip)
   })
 
+  it("keeps work on an inherited dev, and an orphan branch with a history", () => {
+    let devTip
+    const { origin, ci } = repo((work) => {
+      git(work, "switch", "--quiet", "--orphan", "dev")
+      commit(work, "other.txt", "t", "dev: the source template's")
+      commit(work, "other.txt", "mine", "the owner's work on the inherited dev")
+      git(work, "push", "--quiet", "origin", "dev")
+      devTip = git(work, "rev-parse", "HEAD")
+      git(work, "switch", "--quiet", "--orphan", "docs")
+      commit(work, "d.txt", "1", "docs 1")
+      commit(work, "d.txt", "2", "docs 2")
+      git(work, "push", "--quiet", "origin", "docs")
+      git(work, "switch", "--quiet", "main")
+    })
+    const res = resetBranchesIfFirstRelease(ci, undefined, undefined, undefined)
+    expect(res).toMatchObject({ dev: "kept", devKeptBecause: "own-commits", deletedBranches: [], keptBranches: ["docs"] })
+    expect(sha(origin, "dev")).toBe(devTip)
+  })
+
   it("creates dev when there is none", () => {
     const { origin, ci } = repo()
     expect(resetBranchesIfFirstRelease(ci, undefined, undefined, undefined)).toMatchObject({ dev: "created" })

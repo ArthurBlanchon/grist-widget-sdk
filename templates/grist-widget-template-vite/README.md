@@ -134,11 +134,11 @@ automatically.
 > a genuine prior release once it carries a `showcase-meta.json` naming
 > *this* repo, so on a repo with no genuine releases yet, everything else is
 > provably inherited noise and gets safely replaced. On that same first
-> release, the branches inherited from the source template, whose histories
-> are unrelated to this repo's `main`, are deleted, and `dev` moves to
-> `main`'s tip: a fast-forward for a CLI scaffold, a reset only when `dev`'s
-> history is the source template's. A branch made from `main` (yours, or an
-> agent's), and a `dev` with commits of its own, are kept as they are:
+> release, the branches inherited from the source template (each one
+> parentless commit, unrelated to this repo's `main`) are deleted, and `dev`
+> moves to `main`'s tip: a fast-forward for a CLI scaffold, a reset only when
+> `dev` is still that inherited commit. A branch made from `main` (yours, or
+> an agent's), and a `dev` with commits of its own, are kept as they are:
 > nothing of the widget's own work is lost. All of this only ever
 > applies before your *first* genuine release — once one exists, it's
 > permanently a no-op, so it's still safest to never manually re-seed

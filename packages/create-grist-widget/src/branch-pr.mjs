@@ -8,6 +8,8 @@ export function branchNameProblem(name, flag = "--branch") {
   if (!/^[A-Za-z0-9._/-]+$/.test(name) || name.startsWith("-") || name.startsWith("/") || name.endsWith("/") || name.endsWith(".lock") || name.includes("..") || name.includes("//")) {
     return `${flag} takes a branch name`
   }
+  // What git check-ref-format refuses that the pattern above lets through.
+  if (name.split("/").some((part) => part.startsWith(".") || part.endsWith(".lock")) || name.endsWith(".")) return `${flag} takes a branch name`
   if (/^(refs|heads|remotes|origin)\//.test(name) || name === "HEAD") return `${flag} takes a plain branch name, without refs/, heads/, remotes/ or origin/`
   if (["main", "dev", "gh-pages"].includes(name)) return `${flag} takes a branch of its own, not main, dev or gh-pages: the change reaches dev by its pull request`
   return null

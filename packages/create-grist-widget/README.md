@@ -125,9 +125,11 @@ simplest way to get from zero to a deployed widget:
    - Commit and push to `dev` for every change. Each push auto-deploys a live
      preview at `https://<owner>.github.io/<repo>/dev/` that self-reloads
      inside an open Grist document a few seconds later.
-   - Ready to publish? **Bump `package.json`'s `version`** as part of your
-     `dev` changes, then open a PR from `dev` into `main` and merge it —
-     merging is what actually publishes (`/v<version>/` + `/latest/`).
+   - Ready to publish? At `origin/dev`, run **`pnpm release <patch|minor|major>`**:
+     it bumps `package.json`'s `version`, writes the `CHANGELOG.md` entry and
+     opens them as a PR into `dev`. Merge it, then open a PR from `dev` into
+     `main` and merge that one — merging is what actually publishes
+     (`/v<version>/` + `/latest/`).
 
    > ⚠️ **Merging without a version bump publishes nothing.** The release
    > build skips whenever the version already has a published `v<version>/`

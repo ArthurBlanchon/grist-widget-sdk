@@ -142,11 +142,23 @@ export function publishedDifferences(buildDir, publishedDir) {
  * `head` would publish without its changelog line. `git` runs git and
  * returns its output.
  */
+/** Whether commit `sha` changes CHANGELOG.md and nothing else: a tweak to the entry, which publishes nothing. */
+function onlyChangelog(git, sha) {
+  try {
+    return git(["diff-tree", "--no-commit-id", "--name-only", "-r", sha]).trim() === "CHANGELOG.md"
+  } catch {
+    return false
+  }
+}
+
 export function commitsAfterVersion(git, head, baseRef = null) {
   const versionCommit = git(["log", "-1", "--format=%H", "-G", '"version"', head, "--", "package.json"]).trim()
   if (!versionCommit) return { versionCommit: null, after: [] }
   const range = [`${versionCommit}..${head}`, ...(baseRef ? [`^${baseRef}`] : [])]
-  const after = git(["log", "--no-merges", "--format=%h %s", ...range]).split("\n").filter(Boolean)
+  const after = git(["log", "--no-merges", "--format=%h %s", ...range])
+    .split("\n")
+    .filter(Boolean)
+    .filter((l) => !onlyChangelog(git, l.split(" ")[0]))
   return { versionCommit, after }
 }
 
@@ -189,6 +201,7 @@ export function commitsSinceReleaseBase(git, head, version, versionCommit, baseR
     .split("\n")
     .filter(Boolean)
     .filter((l) => !versionCommit || !l.startsWith(`${versionCommit} `))
+    .filter((l) => !onlyChangelog(git, l.split(" ")[0]))
     .map((l) => l.slice(l.indexOf(" ") + 1))
   return { base, unlisted }
 }

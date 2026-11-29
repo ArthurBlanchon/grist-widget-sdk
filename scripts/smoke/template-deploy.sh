@@ -17,7 +17,8 @@
 # resolves to v0.0.1 regardless of package.json, the first-release reset
 # rewrites package.json's version to 0.0.1 + personalizes the four
 # placeholder-identity spots (package.json, README.md, index.html, App.tsx)
-# to the real repo name + prunes stray branches + resets dev to main, and
+# to the real repo name + deletes the inherited branches (unrelated, one
+# parentless commit) and moves dev to main, keeping a branch from main, and
 # `remove` retires dev/ without touching a release or latest/.
 #
 # Run from the repo root:  bash scripts/smoke/template-deploy.sh

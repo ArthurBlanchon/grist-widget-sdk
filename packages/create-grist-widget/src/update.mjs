@@ -225,7 +225,8 @@ export async function runUpdate(argv, { cwd = process.cwd(), now = new Date(), l
 
   let upgradeOutput
   try {
-    exec("git", ["switch", "--quiet", "-c", branch])
+    // --branch naming the branch it is on (an agent's own, at origin/dev): the commits go there.
+    if (branch !== startRef) exec("git", ["switch", "--quiet", "-c", branch])
   } catch {
     return fail(`update: couldn't create the branch ${branch}: delete it, or pass --branch <another name>`, 2)
   }
@@ -262,13 +263,16 @@ export async function runUpdate(argv, { cwd = process.cwd(), now = new Date(), l
     try {
       exec("git", ["reset", "--quiet", "--hard", startSha])
       exec("git", ["clean", "--quiet", "-fd"])
-      exec("git", ["switch", "--quiet", startRef === "HEAD" ? "--detach" : startRef, ...(startRef === "HEAD" ? [startSha] : [])])
-      exec("git", ["branch", "--quiet", "-D", branch])
+      if (branch !== startRef) {
+        exec("git", ["switch", "--quiet", startRef === "HEAD" ? "--detach" : startRef, ...(startRef === "HEAD" ? [startSha] : [])])
+        exec("git", ["branch", "--quiet", "-D", branch])
+      }
     } catch {
       // Leave it to the person: the message below says where things are.
     }
     const why = e instanceof UpdateError ? e.message : `update: ${String(e?.stderr || e?.message || e).trim().split("\n")[0]}`
-    return fail(`${why}\nBack on ${startRef === "HEAD" ? startSha : startRef}, the branch ${branch} dropped: run pnpm install to put node_modules back too.`)
+    const where = branch === startRef ? `${branch} is back at ${startSha.slice(0, 7)}` : `Back on ${startRef === "HEAD" ? startSha : startRef}, the branch ${branch} dropped`
+    return fail(`${why}\n${where}: run pnpm install to put node_modules back too.`)
   }
 
   const byHand = handWork(upgradeOutput)

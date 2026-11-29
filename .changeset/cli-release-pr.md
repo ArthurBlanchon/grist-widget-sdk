@@ -16,11 +16,12 @@
   - The changelog takes a pull request merged with a merge commit under its title, as it does a squashed one.
   - The entry notes, as a comment, the commit the release was made from. `release-check` then fails when a commit reached `dev` after it and isn't in the changelog, which a squash merge of the release's pull request would otherwise hide.
 - **The first release's reset** (`grist-widget-deploy reset-branches`)
-  - It deletes only the branches whose history is unrelated to `main`'s, the ones a "Use this template" copy inherits.
+  - It deletes only what a "Use this template" copy inherits: a branch whose history is unrelated to `main`'s and is a single parentless commit.
   - A branch made from `main` stays.
-  - `dev` is fast-forwarded to `main`. It is force-reset only when its history is unrelated to `main`'s, and is otherwise left as it is.
+  - `dev` is fast-forwarded to `main`. It is force-reset only when it is such an inherited commit, and is otherwise left as it is.
+  - A `dev` with work on top of an inherited commit, or an orphan branch with a history of its own, is kept too.
   - It no longer deletes, or force-pushes over, the widget's own work. Its deletes and its reset go out with a lease, so a push made while it runs is never lost.
-  - When `dev` is kept, the deploy's summary says to merge `main` into it.
+  - When `dev` is kept, the deploy's summary says why, and says to bring `main` into it with a pull request.
 - **`update`** shares the push and pull request code with `release`:
   - the branch is pushed by its full name;
   - `--branch` refuses `gh-pages` and names starting with `refs/`, `heads/`, `remotes/` or `origin/`;

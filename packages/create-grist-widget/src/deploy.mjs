@@ -610,12 +610,21 @@ export function resetBranchesIfFirstRelease(
   git(["fetch", "--quiet", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*"], repoDir)
   // "unrelated" only when git says there is no common ancestor (exit 1):
   // any other failure keeps the branch.
+  // GitHub's template copy starts each copied branch as one parentless
+  // commit: only that is the source template's, and only that goes. An
+  // unrelated branch with more (someone's work on an inherited dev, a
+  // deliberate orphan branch) stays.
   const history = (ref) => {
     try {
       execFileSync("git", ["merge-base", "HEAD", ref], { cwd: repoDir, stdio: "ignore" })
       return "shared"
     } catch (e) {
-      return e?.status === 1 ? "unrelated" : "unknown"
+      if (e?.status !== 1) return "unknown"
+      try {
+        return git(["rev-list", "--count", ref], repoDir) === "1" ? "inherited" : "unrelated-with-work"
+      } catch {
+        return "unknown"
+      }
     }
   }
   // The branches as this fetch saw them, each with the commit it was at: a
@@ -639,15 +648,17 @@ export function resetBranchesIfFirstRelease(
   const keptBranches = []
   for (const [b, sha] of branches) {
     if (keep.includes(b)) continue
-    if (history(`refs/remotes/origin/${b}`) === "unrelated" && leased(["push", `--force-with-lease=refs/heads/${b}:${sha}`, "origin", `:refs/heads/${b}`])) {
+    if (history(`refs/remotes/origin/${b}`) === "inherited" && leased(["push", `--force-with-lease=refs/heads/${b}:${sha}`, "origin", `:refs/heads/${b}`])) {
       deletedBranches.push(b)
     } else {
       keptBranches.push(b)
     }
   }
   let dev
+  let devKeptBecause = null
   if (!branches.has("dev")) {
     dev = leased(["push", "origin", "HEAD:refs/heads/dev"]) ? "created" : "kept"
+    if (dev === "kept") devKeptBecause = "push-refused"
   } else {
     const devHistory = history("refs/remotes/origin/dev")
     let ancestor = false
@@ -659,13 +670,16 @@ export function resetBranchesIfFirstRelease(
         ancestor = false
       }
     }
-    if (devHistory === "unrelated") {
+    if (devHistory === "inherited") {
       dev = leased(["push", `--force-with-lease=refs/heads/dev:${branches.get("dev")}`, "origin", "HEAD:refs/heads/dev"]) ? "reset" : "kept"
+      if (dev === "kept") devKeptBecause = "push-refused"
     } else if (ancestor) {
       dev = leased(["push", "origin", "HEAD:refs/heads/dev"]) ? "fast-forwarded" : "kept"
+      if (dev === "kept") devKeptBecause = "push-refused"
     } else {
       dev = "kept"
+      devKeptBecause = devHistory === "unknown" ? "history-unknown" : "own-commits"
     }
   }
-  return { deletedBranches, keptBranches, dev, devReset: dev !== "kept", versionReset, identityReset, renamedFiles, installUrl }
+  return { deletedBranches, keptBranches, dev, devKeptBecause, devReset: dev !== "kept", versionReset, identityReset, renamedFiles, installUrl }
 }

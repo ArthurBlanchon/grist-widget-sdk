@@ -86,8 +86,8 @@ describe("guards", () => {
     expect(() => releaseArgs(["huge"])).toThrow(/Usage/)
     expect(() => releaseArgs(["minor", "--branch", "dev"])).toThrow(/not main, dev or gh-pages/)
     expect(() => releaseArgs(["minor", "--branch", "-x"])).toThrow(/branch name/)
-    for (const name of ["gh-pages", "origin/dev", "refs/heads/dev", "heads/dev", "remotes/origin/x", "HEAD"]) {
-      expect(() => releaseArgs(["minor", "--branch", name]), name).toThrow(/not main, dev or gh-pages|plain branch name/)
+    for (const name of ["gh-pages", "origin/dev", "refs/heads/dev", "heads/dev", "remotes/origin/x", "HEAD", ".x", "a/.b", "x.lock/y", "a."]) {
+      expect(() => releaseArgs(["minor", "--branch", name]), name).toThrow(/not main, dev or gh-pages|branch name/)
     }
     expect(() => releaseArgs(["minor", "--force"])).toThrow(/unknown argument/)
   })
@@ -171,6 +171,27 @@ describe("runRelease", () => {
     expect(result).toMatchObject({ version: "0.2.1", branch: "claude/release", pushed: false, url: null })
     expect(git(work, "rev-parse", "--abbrev-ref", "HEAD")).toBe("claude/release")
     expect(calls).toEqual([])
+  })
+
+  it("--branch naming the branch it is on commits there: an agent kept to one branch", () => {
+    const work = widgetRepo()
+    git(work, "switch", "--quiet", "-c", "claude/x")
+    git(work, "push", "--quiet", "-u", "origin", "claude/x")
+    const { exec } = runner(work)
+    const result = runRelease(work, "patch", { branch: "claude/x", exec })
+    expect(result).toMatchObject({ version: "0.2.1", branch: "claude/x", pushed: true })
+    expect(git(work, "rev-parse", "--abbrev-ref", "HEAD")).toBe("claude/x")
+    expect(git(work, "ls-remote", "origin", "refs/heads/claude/x").split("\t")[0]).toBe(git(work, "rev-parse", "HEAD"))
+  })
+
+  it("keeps an @name in a subject from notifying anyone", () => {
+    const work = widgetRepo()
+    writeFileSync(path.join(work, "notes.txt"), "x")
+    git(work, "commit", "--quiet", "-am", "fix: thanks @someone (#23)")
+    git(work, "push", "--quiet", "origin", "dev")
+    const { exec, calls } = runner(work)
+    runRelease(work, "patch", { exec })
+    expect(calls.at(-1)).toContain("@\u200dsomeone")
   })
 
   it("keeps the commit and says why when the push is refused; without gh, the branch is pushed all the same", () => {

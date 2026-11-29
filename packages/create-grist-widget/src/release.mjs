@@ -143,10 +143,14 @@ export function runRelease(cwd, bump, { today = new Date().toISOString().slice(0
   const pkg = JSON.parse(readFileSync(pkgPath, "utf8"))
   const version = nextVersion(pkg.version, bump)
   const branch = branchName ?? `release/v${version}`
-  try {
-    git(cwd, ["switch", "--quiet", "-c", branch])
-  } catch {
-    throw new Error(`couldn't create the branch ${branch}: delete it, or pass --branch <another name>.`)
+  // --branch naming the branch it is on (an agent's own, at origin/dev): the commit goes there.
+  const inPlace = branch === startRef
+  if (!inPlace) {
+    try {
+      git(cwd, ["switch", "--quiet", "-c", branch])
+    } catch {
+      throw new Error(`couldn't create the branch ${branch}: it exists already. Delete it, run from it (--branch ${branch} while on it, at origin/dev), or pass --branch <another name>.`)
+    }
   }
   try {
     pkg.version = version
@@ -160,8 +164,10 @@ export function runRelease(cwd, bump, { today = new Date().toISOString().slice(0
     // Back where it started, the branch gone.
     try {
       git(cwd, ["reset", "--quiet", "--hard", startSha])
-      git(cwd, ["switch", "--quiet", ...(startRef === "HEAD" ? ["--detach", startSha] : [startRef])])
-      git(cwd, ["branch", "--quiet", "-D", branch])
+      if (!inPlace) {
+        git(cwd, ["switch", "--quiet", ...(startRef === "HEAD" ? ["--detach", startSha] : [startRef])])
+        git(cwd, ["branch", "--quiet", "-D", branch])
+      }
     } catch {
       // The message below says enough.
     }
@@ -189,7 +195,8 @@ export function runRelease(cwd, bump, { today = new Date().toISOString().slice(0
   const body = [
     `The release of v${version}: \`package.json\`'s version and this \`CHANGELOG.md\` entry, written by \`create-grist-widget release ${bump}\`.`,
     "",
-    ...lines.map((l) => `- ${l}`),
+    // An @name in a commit subject would notify someone when the pull request opens.
+    ...lines.map((l) => `- ${l.replace(/@(?=\w)/g, "@\u200d")}`),
     "",
     `Once this is merged into \`dev\`, the \`dev\` → \`main\` pull request is the release: merging it publishes \`/v${version}/\` and \`/latest/\`.${result.toMainUrl ? ` Open it: ${result.toMainUrl}` : ""}`,
   ].join("\n")

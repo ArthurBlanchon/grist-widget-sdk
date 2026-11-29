@@ -282,6 +282,16 @@ describe("update: the command", () => {
     expect(JSON.parse(logs.at(-1))).toMatchObject({ status: "tried", to: "0.9.0", byHand: ["src/app/App.tsx:3  useWidgetMetadata: remove it"] })
   })
 
+  it("--branch naming the branch it is on commits there: an agent kept to one branch", async () => {
+    const cwd = widget()
+    git(cwd, "switch", "--quiet", "-c", "claude/x")
+    const { run } = runner(cwd)
+    expect(await runUpdate(["--branch", "claude/x"], { cwd, now: NOW, run, log: () => {} })).toBe(0)
+    expect(git(cwd, "rev-parse", "--abbrev-ref", "HEAD")).toBe("claude/x")
+    expect(git(cwd, "log", "--format=%s", "dev..claude/x").split("\n")).toHaveLength(2)
+    expect(git(cwd, "ls-remote", "origin", "refs/heads/claude/x")).not.toBe("")
+  })
+
   it("--no-pr stops after the commits; a refused push says what the token needs", async () => {
     let cwd = widget()
     let r = runner(cwd)

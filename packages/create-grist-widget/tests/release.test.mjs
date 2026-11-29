@@ -8,6 +8,7 @@ import {
   changelogEntry,
   changelogLines,
   githubRepoUrl,
+  logSubjects,
   nextVersion,
   releaseArgs,
   releaseRefusal,
@@ -43,6 +44,13 @@ describe("the changelog", () => {
     ).toEqual(["feat: a timeline view (#21)", "chore(deps): bump vite (#19)"])
   })
 
+  it("takes a pull request merged with a merge commit under its title", () => {
+    const raw = "Merge pull request #24 from owner/update/create-grist-widget-0.9.0\x1fcreate-grist-widget and grist-widget-sdk 0.9.0\n\nmore\x1e\nfeat: squashed (#23)\x1f\x1e\nMerge branch 'main' into dev\x1f\x1e\nMerge pull request #22 from owner/x\x1f\x1e"
+    expect(changelogLines(logSubjects(raw))).toEqual(["create-grist-widget and grist-widget-sdk 0.9.0 (#24)", "feat: squashed (#23)"])
+    // The release pull request itself, merged with a merge commit, stays out.
+    expect(changelogLines(logSubjects("Merge pull request #25 from owner/release/v0.3.0\x1frelease: v0.3.0\x1e"))).toEqual([])
+  })
+
   it("puts the new entry first, under the title", () => {
     const entry = changelogEntry({ version: "0.3.0", date: "2026-11-15", lines: ["feat: x (#3)"] })
     expect(entry).toBe("## 0.3.0 — 2026-11-15\n\n- feat: x (#3)\n")
@@ -76,8 +84,11 @@ describe("guards", () => {
     expect(releaseArgs(["patch", "--branch", "claude/r", "--no-pr"])).toEqual({ bump: "patch", branch: "claude/r", pr: false })
     expect(() => releaseArgs([])).toThrow(/Usage/)
     expect(() => releaseArgs(["huge"])).toThrow(/Usage/)
-    expect(() => releaseArgs(["minor", "--branch", "dev"])).toThrow(/not main or dev/)
+    expect(() => releaseArgs(["minor", "--branch", "dev"])).toThrow(/not main, dev or gh-pages/)
     expect(() => releaseArgs(["minor", "--branch", "-x"])).toThrow(/branch name/)
+    for (const name of ["gh-pages", "origin/dev", "refs/heads/dev", "heads/dev", "remotes/origin/x", "HEAD"]) {
+      expect(() => releaseArgs(["minor", "--branch", name]), name).toThrow(/not main, dev or gh-pages|plain branch name/)
+    }
     expect(() => releaseArgs(["minor", "--force"])).toThrow(/unknown argument/)
   })
 
@@ -140,7 +151,7 @@ describe("runRelease", () => {
     expect(result.lines).toEqual(["fix: the week starts on Monday (#22)", "feat: a timeline view (#21)"])
     expect(JSON.parse(readFileSync(path.join(work, "package.json"), "utf8")).version).toBe("0.3.0")
     expect(readFileSync(path.join(work, "CHANGELOG.md"), "utf8")).toBe(
-      "# gantt-widget\n\n## 0.3.0 — 2026-11-15\n\n- fix: the week starts on Monday (#22)\n- feat: a timeline view (#21)\n"
+      `# gantt-widget\n\n## 0.3.0 — 2026-11-15\n\n<!-- release-base: ${devTip} -->\n\n- fix: the week starts on Monday (#22)\n- feat: a timeline view (#21)\n`
     )
     expect(git(work, "rev-parse", "--abbrev-ref", "HEAD")).toBe("release/v0.3.0")
     expect(git(work, "log", "-1", "--format=%s")).toBe("release: v0.3.0")

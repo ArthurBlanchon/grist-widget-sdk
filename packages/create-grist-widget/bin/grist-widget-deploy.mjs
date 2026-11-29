@@ -84,6 +84,18 @@ switch (cmd) {
       args["owner-repo"] || process.env.GITHUB_REPOSITORY
     )
     console.log("reset-branches:", JSON.stringify(res))
+    if (res.dev === "kept" || res.keptBranches.length) {
+      const text = [
+        res.dev === "kept"
+          ? "dev has commits of its own, so it was left as it is, without main's first-release commit (the widget's name, its install URL, version 0.0.1): merge main into dev (git switch dev && git merge origin/main && git push)."
+          : null,
+        res.keptBranches.length ? `Kept, as branches made from main: ${res.keptBranches.join(", ")}.` : null,
+      ]
+        .filter(Boolean)
+        .join(" ")
+      console.log(`::warning title=First release::${text}`)
+      if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### First release\n\n${text}\n`)
+    }
     break
   }
   case "check-protection": {

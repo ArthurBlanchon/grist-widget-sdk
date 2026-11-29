@@ -8,7 +8,8 @@ export function branchNameProblem(name, flag = "--branch") {
   if (!/^[A-Za-z0-9._/-]+$/.test(name) || name.startsWith("-") || name.startsWith("/") || name.endsWith("/") || name.endsWith(".lock") || name.includes("..") || name.includes("//")) {
     return `${flag} takes a branch name`
   }
-  if (name === "main" || name === "dev") return `${flag} takes a branch of its own, not main or dev: the change reaches dev by its pull request`
+  if (/^(refs|heads|remotes|origin)\//.test(name) || name === "HEAD") return `${flag} takes a plain branch name, without refs/, heads/, remotes/ or origin/`
+  if (["main", "dev", "gh-pages"].includes(name)) return `${flag} takes a branch of its own, not main, dev or gh-pages: the change reaches dev by its pull request`
   return null
 }
 
@@ -26,7 +27,8 @@ const firstLines = (e, n = 6) =>
  */
 export function pushAndOpenPr(exec, { branch, base = "dev", title, body }) {
   try {
-    exec("git", ["push", "--quiet", "-u", "origin", branch])
+    // Spelled out, so no short-name lookup can land it on another ref.
+    exec("git", ["push", "--quiet", "-u", "origin", `refs/heads/${branch}:refs/heads/${branch}`])
   } catch (e) {
     return {
       pushed: false,
@@ -34,8 +36,15 @@ export function pushAndOpenPr(exec, { branch, base = "dev", title, body }) {
       error: `the push of ${branch} was refused:\n${firstLines(e)}\nA branch of that name may already be on origin; a change to .github/workflows/ needs a token with the workflow scope; an agent kept to its own branches passes --branch <one of them>.`,
     }
   }
+  // The repository of origin, named: gh would otherwise prefer an upstream remote (the template's, say).
+  let repo = null
   try {
-    const url = exec("gh", ["pr", "create", "--base", base, "--head", branch, "--title", title, "--body", body]).trim()
+    repo = githubRepoUrl(exec("git", ["remote", "get-url", "origin"]).trim())?.replace("https://github.com/", "") ?? null
+  } catch {
+    // No origin URL: gh picks.
+  }
+  try {
+    const url = exec("gh", ["pr", "create", "--base", base, "--head", branch, "--title", title, "--body", body, ...(repo ? ["--repo", repo] : [])]).trim()
     return { pushed: true, url: url || null, error: null }
   } catch {
     return { pushed: true, url: null, error: null }

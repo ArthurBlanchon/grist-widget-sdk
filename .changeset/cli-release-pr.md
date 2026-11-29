@@ -13,11 +13,17 @@
     - `--branch <name>` names the branch, for an agent kept to branches of its own;
     - `--no-pr` stops after the commit.
   - If the push is refused, the commit stays on its branch and git's message is shown.
+  - The changelog takes a pull request merged with a merge commit under its title, as it does a squashed one.
+  - The entry notes, as a comment, the commit the release was made from. `release-check` then fails when a commit reached `dev` after it and isn't in the changelog, which a squash merge of the release's pull request would otherwise hide.
 - **The first release's reset** (`grist-widget-deploy reset-branches`)
   - It deletes only the branches whose history is unrelated to `main`'s, the ones a "Use this template" copy inherits.
   - A branch made from `main` stays.
   - `dev` is fast-forwarded to `main`. It is force-reset only when its history is unrelated to `main`'s, and is otherwise left as it is.
-  - It no longer deletes, or force-pushes over, the widget's own work.
-- **`update`** shares the push and pull request code with `release`.
+  - It no longer deletes, or force-pushes over, the widget's own work. Its deletes and its reset go out with a lease, so a push made while it runs is never lost.
+  - When `dev` is kept, the deploy's summary says to merge `main` into it.
+- **`update`** shares the push and pull request code with `release`:
+  - the branch is pushed by its full name;
+  - `--branch` refuses `gh-pages` and names starting with `refs/`, `heads/`, `remotes/` or `origin/`;
+  - the pull request is opened on `origin`'s repository, with `gh pr create --repo`.
 
-Existing widgets can run `pnpm exec create-grist-widget upgrade`. `pnpm release` behaves the new way as soon as the widget depends on this version, since the command comes with `create-grist-widget` itself. Only the docs in the template's README and AGENTS.md change.
+Existing widgets get the new `pnpm release` as soon as they depend on this version, since the command comes with `create-grist-widget` itself. `pnpm exec create-grist-widget upgrade` brings the template's AGENTS.md up to date. The README is the widget's own: its "Release" steps are worth updating by hand (`pnpm release` now opens a pull request into `dev`, to merge before the `dev` → `main` one).

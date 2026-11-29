@@ -33,9 +33,34 @@ export function changelogLines(subjects) {
     .filter((s) => s && !/^Merge (pull request|branch|remote-tracking branch) /.test(s) && !/^(chore: )?release[: ]/i.test(s))
 }
 
-/** The CHANGELOG.md entry for `version`. */
-export function changelogEntry({ version, date, lines }) {
-  return `## ${version} — ${date}\n\n${lines.map((l) => `- ${l}`).join("\n")}\n`
+/**
+ * The CHANGELOG.md entry for `version`. `base`, the commit the release was
+ * cut from, is kept in a comment: release-check reads it to find commits
+ * that reached dev after it, which a squash merge would hide.
+ */
+export function changelogEntry({ version, date, lines, base = null }) {
+  return `## ${version} — ${date}\n\n${base ? `<!-- release-base: ${base} -->\n\n` : ""}${lines.map((l) => `- ${l}`).join("\n")}\n`
+}
+
+/**
+ * The changelog subjects of `git log --first-parent --format=%s%x1f%b%x1e`:
+ * a merge commit GitHub made for a pull request ("Merge pull request #n
+ * from …") stands for that pull request, under its title (the body's first
+ * line), so a widget whose pull requests are merged with a merge commit gets
+ * its changelog too.
+ */
+export function logSubjects(raw) {
+  return String(raw ?? "")
+    .split("\x1e")
+    .map((r) => r.replace(/^\n/, ""))
+    .filter((r) => r.trim())
+    .map((r) => {
+      const [subject, body = ""] = r.split("\x1f")
+      const m = /^Merge pull request #(\d+) from \S+$/.exec(subject.trim())
+      if (!m) return subject
+      const title = body.split("\n").map((l) => l.trim()).find(Boolean)
+      return title ? `${title} (#${m[1]})` : subject
+    })
 }
 
 /** `changelog` (CHANGELOG.md's text, or "" when missing) with `entry` as its newest entry. */
@@ -110,7 +135,7 @@ export function runRelease(cwd, bump, { today = new Date().toISOString().slice(0
   const refusal = releaseRefusal({ branch: startRef, dirty, ahead, behind, hasMain, hasDev })
   if (refusal) throw new Error(refusal)
 
-  const subjects = git(cwd, ["log", "--first-parent", "--format=%s", "origin/main..HEAD"]).split("\n")
+  const subjects = logSubjects(git(cwd, ["log", "--first-parent", "--format=%s%x1f%b%x1e", "origin/main..HEAD"]))
   const lines = changelogLines(subjects)
   if (lines.length === 0) throw new Error("dev has nothing main doesn't: there is nothing to release.")
 
@@ -128,7 +153,7 @@ export function runRelease(cwd, bump, { today = new Date().toISOString().slice(0
     writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n")
     const changelogPath = path.join(cwd, "CHANGELOG.md")
     const changelog = existsSync(changelogPath) ? readFileSync(changelogPath, "utf8") : ""
-    writeFileSync(changelogPath, withEntry(changelog, changelogEntry({ version, date: today, lines }), pkg.name ?? "Changelog"))
+    writeFileSync(changelogPath, withEntry(changelog, changelogEntry({ version, date: today, lines, base: startSha }), pkg.name ?? "Changelog"))
     git(cwd, ["add", "package.json", "CHANGELOG.md"])
     git(cwd, ["commit", "--quiet", "-m", `release: v${version}`])
   } catch (e) {

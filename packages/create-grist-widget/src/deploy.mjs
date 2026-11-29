@@ -51,8 +51,10 @@
 //     text -- a no-op for a CLI scaffold that already renamed itself), writes
 //     the /latest/ install URL into README.md's install-url block (owner/name
 //     from --owner-repo, else $GITHUB_REPOSITORY; a no-op without it), resets
-//     package.json's version to 0.0.1, prunes every branch except
-//     main/dev/gh-pages, and force-resets dev to main's current tip.
+//     package.json's version to 0.0.1, deletes the branches whose history is
+//     unrelated to main's (a template copy's inherited ones), and moves dev
+//     to main's tip when that loses nothing: a fast-forward, or a reset of
+//     an unrelated dev. A branch or a dev with work of its own stays.
 
 import {
   existsSync,
@@ -605,47 +607,62 @@ export function resetBranchesIfFirstRelease(
 
   // The whole history, to tell the widget's own branches from inherited ones.
   if (git(["rev-parse", "--is-shallow-repository"], repoDir) === "true") git(["fetch", "--quiet", "--unshallow", "origin"], repoDir)
-  git(["fetch", "--quiet", "origin", "+refs/heads/*:refs/remotes/origin/*"], repoDir)
-  const sharesHistory = (ref) => {
+  git(["fetch", "--quiet", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*"], repoDir)
+  // "unrelated" only when git says there is no common ancestor (exit 1):
+  // any other failure keeps the branch.
+  const history = (ref) => {
     try {
-      git(["merge-base", "HEAD", ref], repoDir)
+      execFileSync("git", ["merge-base", "HEAD", ref], { cwd: repoDir, stdio: "ignore" })
+      return "shared"
+    } catch (e) {
+      return e?.status === 1 ? "unrelated" : "unknown"
+    }
+  }
+  // The branches as this fetch saw them, each with the commit it was at: a
+  // push after the fetch makes the lease below refuse, and the branch stays.
+  const branches = new Map(
+    git(["for-each-ref", "--format=%(refname:lstrip=3) %(objectname)", "refs/remotes/origin"], repoDir)
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => line.split(" "))
+      .filter(([name]) => name && name !== "HEAD"),
+  )
+  const leased = (args) => {
+    try {
+      git(args, repoDir)
       return true
     } catch {
       return false
     }
   }
-  const raw = git(["ls-remote", "--heads", "origin"], repoDir)
-  const branches = raw
-    ? raw.split("\n").map((line) => line.split("refs/heads/")[1]).filter(Boolean)
-    : []
   const deletedBranches = []
   const keptBranches = []
-  for (const b of branches) {
+  for (const [b, sha] of branches) {
     if (keep.includes(b)) continue
-    if (sharesHistory(`refs/remotes/origin/${b}`)) {
+    if (history(`refs/remotes/origin/${b}`) === "unrelated" && leased(["push", `--force-with-lease=refs/heads/${b}:${sha}`, "origin", `:refs/heads/${b}`])) {
+      deletedBranches.push(b)
+    } else {
       keptBranches.push(b)
-      continue
     }
-    git(["push", "origin", "--delete", b], repoDir)
-    deletedBranches.push(b)
   }
   let dev
-  if (!branches.includes("dev")) {
-    git(["push", "origin", "HEAD:refs/heads/dev"], repoDir)
-    dev = "created"
-  } else if (!sharesHistory("refs/remotes/origin/dev")) {
-    git(["push", "--force", "origin", "HEAD:refs/heads/dev"], repoDir)
-    dev = "reset"
+  if (!branches.has("dev")) {
+    dev = leased(["push", "origin", "HEAD:refs/heads/dev"]) ? "created" : "kept"
   } else {
-    let ancestor = true
-    try {
-      git(["merge-base", "--is-ancestor", "refs/remotes/origin/dev", "HEAD"], repoDir)
-    } catch {
-      ancestor = false
+    const devHistory = history("refs/remotes/origin/dev")
+    let ancestor = false
+    if (devHistory === "shared") {
+      try {
+        execFileSync("git", ["merge-base", "--is-ancestor", "refs/remotes/origin/dev", "HEAD"], { cwd: repoDir, stdio: "ignore" })
+        ancestor = true
+      } catch {
+        ancestor = false
+      }
     }
-    if (ancestor) {
-      git(["push", "origin", "HEAD:refs/heads/dev"], repoDir)
-      dev = "fast-forwarded"
+    if (devHistory === "unrelated") {
+      dev = leased(["push", `--force-with-lease=refs/heads/dev:${branches.get("dev")}`, "origin", "HEAD:refs/heads/dev"]) ? "reset" : "kept"
+    } else if (ancestor) {
+      dev = leased(["push", "origin", "HEAD:refs/heads/dev"]) ? "fast-forwarded" : "kept"
     } else {
       dev = "kept"
     }

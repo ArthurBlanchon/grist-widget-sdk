@@ -150,6 +150,49 @@ export function commitsAfterVersion(git, head, baseRef = null) {
   return { versionCommit, after }
 }
 
+/** The `<!-- release-base: <sha> -->` that `create-grist-widget release` writes under `version`'s CHANGELOG.md heading, or null. */
+export function releaseBase(changelog, version) {
+  const lines = String(changelog ?? "").split("\n")
+  const at = lines.findIndex((l) => l.startsWith(`## ${version} `) || l.trim() === `## ${version}`)
+  if (at < 0) return null
+  for (const l of lines.slice(at + 1)) {
+    if (l.startsWith("## ")) break
+    const m = /^<!-- release-base: ([0-9a-f]{7,40}) -->$/.exec(l.trim())
+    if (m) return m[1]
+  }
+  return null
+}
+
+/**
+ * The commits that reached `head` after `version`'s release branch was cut,
+ * other than the version's own commit: what its changelog doesn't list. A
+ * squash or rebase merge of the release pull request puts its commit after
+ * them, so commitsAfterVersion doesn't see them; the base its entry records
+ * does. `{ base, unlisted }`, with base null for an entry that records none.
+ */
+export function commitsSinceReleaseBase(git, head, version, versionCommit, baseRef = null) {
+  let changelog
+  try {
+    changelog = git(["show", `${head}:CHANGELOG.md`])
+  } catch {
+    return { base: null, unlisted: [] }
+  }
+  const base = releaseBase(changelog, version)
+  if (!base) return { base: null, unlisted: [] }
+  try {
+    git(["cat-file", "-e", `${base}^{commit}`])
+  } catch {
+    return { base, unlisted: null }
+  }
+  const range = [`${base}..${head}`, ...(baseRef ? [`^${baseRef}`] : [])]
+  const unlisted = git(["log", "--no-merges", "--format=%H %h %s", ...range])
+    .split("\n")
+    .filter(Boolean)
+    .filter((l) => !versionCommit || !l.startsWith(`${versionCommit} `))
+    .map((l) => l.slice(l.indexOf(" ") + 1))
+  return { base, unlisted }
+}
+
 /**
  * The check: `{ ok, lines }`. `build(base, outDir)` builds the widget as the
  * release does; `git` runs git in the widget.
@@ -179,7 +222,24 @@ export async function releaseCheck({ widgetDir, site, repo, head, baseRef = null
         lines: [
           `Merging publishes v${version}, but ${after.length === 1 ? "a commit comes" : `${after.length} commits come`} after the one that set it (${versionCommit?.slice(0, 7)}): ${after.length === 1 ? "it" : "they"} would be released under v${version} without a changelog line.`,
           ...after.slice(0, 10).map((c) => `  ${c}`),
-          "Run pnpm release again on dev, so a version's commit comes last (the version moves on by one; the one before is never published).",
+          "Run pnpm release again at origin/dev, so a version's commit comes last (the version moves on by one; the one before is never published).",
+        ],
+      }
+    }
+    const { base, unlisted } = commitsSinceReleaseBase(git, head, version, versionCommit, baseRef)
+    if (unlisted === null) {
+      return {
+        ok: false,
+        lines: [`v${version}'s changelog entry was written from ${base.slice(0, 7)}, which isn't in this history: run pnpm release again at origin/dev.`],
+      }
+    }
+    if (unlisted.length) {
+      return {
+        ok: false,
+        lines: [
+          `Merging publishes v${version}, but ${unlisted.length === 1 ? "a commit" : `${unlisted.length} commits`} reached dev after its release branch was cut (${base.slice(0, 7)}), and ${unlisted.length === 1 ? "isn't" : "aren't"} in its changelog:`,
+          ...unlisted.slice(0, 10).map((c) => `  ${c}`),
+          "Run pnpm release again at origin/dev, so the changelog lists everything the version publishes (the version moves on by one; the one before is never published).",
         ],
       }
     }

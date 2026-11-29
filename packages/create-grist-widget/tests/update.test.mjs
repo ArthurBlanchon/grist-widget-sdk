@@ -50,7 +50,7 @@ describe("update: which version", () => {
     // The wait only goes up: it is what protects the widget (ADR 0026).
     expect(() => updateArgs(["--min-age-days", "1"])).toThrow(/only raises the wait/)
     expect(() => updateArgs(["--min-age-days", "6.9"])).toThrow(/only raises the wait/)
-    expect(() => updateArgs(["--branch", "dev"])).toThrow(/not main or dev/)
+    expect(() => updateArgs(["--branch", "dev"])).toThrow(/not main, dev or gh-pages/)
     expect(() => updateArgs(["--branch", "-x"])).toThrow(/branch name/)
     expect(() => updateArgs(["--branch"])).toThrow(/needs a value/)
     expect(() => updateArgs(["--files-only"])).toThrow(/unknown/)

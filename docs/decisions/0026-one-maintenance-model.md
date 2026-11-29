@@ -251,3 +251,9 @@ same code.**
 - **Fail a catalog pull request whose change reaches a widget's build.**
   Every SDK pull request would have to release up to sixteen widgets, and
   `widgets-dist` would grow with each one.
+- **Support a widget repository named `<owner>.github.io`** (#154). Pages
+  serves that repository at the domain's root, the account's home page.
+  Supporting it would take a second set of paths in the deploy's plan, the
+  manifest, `release-check` and `verify-release`. The deploy's root page
+  would still replace the home page. So the deploy and both checks refuse it
+  and say to move the widget to a new repository. Any other name works.

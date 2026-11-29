@@ -111,12 +111,43 @@ function hasGenuineRelease(siteDir, repo) {
 }
 
 /**
+ * Why the deploy refuses `owner/repo`, or null. A repository named
+ * `<owner>.github.io` is the account's own Pages site, served at the
+ * domain's root: the deploy builds under `/<repo>/…` and writes its root
+ * page, which would replace the account's home page, so it doesn't run there.
+ */
+export function userSiteProblem(ownerRepo) {
+  const [owner, repo] = String(ownerRepo || "").split("/")
+  if (!owner || !repo || repo.toLowerCase() !== `${owner.toLowerCase()}.github.io`) return null
+  return (
+    `${ownerRepo} is the account's own GitHub Pages site (served at https://${owner.toLowerCase()}.github.io/, not under /${repo}/), ` +
+    "and a widget's deploy would replace its home page. Move the widget to a new repository, with any other name. " +
+    "Rename this one only if it holds nothing but the widget: renaming it takes the account's home page offline."
+  )
+}
+
+/** The refusal of a `<owner>.github.io` repository: told apart from other errors, so the bin reports it as such. */
+export class UserSiteError extends Error {}
+
+/**
+ * The refusal, as an error, for `ownerRepo` (the workflow's
+ * GITHUB_REPOSITORY, or --owner-repo) and for `repo` (--repo) under the
+ * same owner, so neither flag alone gets past it.
+ */
+export function assertNotUserSite(ownerRepo, repo = null) {
+  const owner = String(ownerRepo || "").split("/")[0]
+  const problem = userSiteProblem(ownerRepo) ?? (owner && repo ? userSiteProblem(`${owner}/${repo}`) : null)
+  if (problem) throw new UserSiteError(problem)
+}
+
+/**
  * Build the release/dev plan from this repo's own package.json + the current
  * gh-pages tree. Release is skipped when its immutable v<version> dir was
  * genuinely published by this repo before (unless force), so re-pushing main
  * without a version bump is a no-op.
  */
-export function plan(siteDir, repo, event, ref, { force = false } = {}) {
+export function plan(siteDir, repo, event, ref, { force = false, ownerRepo = null } = {}) {
+  assertNotUserSite(ownerRepo, repo)
   const isRelease = event === "workflow_dispatch" || ref === "refs/heads/main" || ref === "main"
   if (!isRelease) {
     return { context: "dev", base: basePathFor(repo, "dev") }
@@ -427,9 +458,10 @@ const INSTALL_URL_END = "<!-- install-url:end -->"
 
 /**
  * The GitHub Pages URL of the `/latest/` channel for `owner/repo`, the same
- * path plan() builds the release under. A `<owner>.github.io` repo is a
- * user/org site, served at the domain root. A custom Pages domain isn't
- * known here: edit the README line if the widget uses one.
+ * path plan() builds the release under. A `<owner>.github.io` repo would be
+ * served at the domain's root, but the deploy refuses one
+ * (`userSiteProblem`): that branch only names it. A custom Pages domain
+ * isn't known here: edit the README line if the widget uses one.
  */
 export function latestPagesUrl(ownerRepo) {
   const [owner, repo] = String(ownerRepo || "").split("/")

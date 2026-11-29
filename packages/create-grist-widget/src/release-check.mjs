@@ -35,7 +35,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } 
 import { tmpdir } from "node:os"
 import path from "node:path"
 
-import { basePathFor, isGenuineRelease } from "./deploy.mjs"
+import { basePathFor, isGenuineRelease, userSiteProblem } from "./deploy.mjs"
 import { MANIFEST_FILE, writeManifest } from "./manifest.mjs"
 
 const SEMVER = /^\d+\.\d+\.\d+$/
@@ -69,6 +69,8 @@ export function releaseCheckArgs(argv, env = process.env, remote = null) {
   if (!out.repo || !/^[A-Za-z0-9._-]+$/.test(out.repo)) throw new Error("release-check: --repo <name> (defaults to $GITHUB_REPOSITORY's, else git's origin)")
   // The manifest names the repository: a guess would differ from what is published.
   if (!out.ownerRepo || !/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(out.ownerRepo)) throw new Error("release-check: --owner-repo <owner/repo> (defaults to $GITHUB_REPOSITORY, else git's origin)")
+  const refused = userSiteProblem(out.ownerRepo)
+  if (refused) throw new Error(`release-check: ${refused}`)
   for (const [name, ref] of [["--head", out.head], ["--base-ref", out.baseRef]]) {
     if (!/^[A-Za-z0-9._/~^-]+$/.test(ref) || ref.startsWith("-")) throw new Error(`release-check: ${name} takes a commit`)
   }

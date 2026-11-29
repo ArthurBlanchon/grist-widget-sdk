@@ -17,7 +17,7 @@
 //
 // Exit code 0 when all holds, 1 when something doesn't, 2 for a usage error.
 
-import { latestPagesUrl } from "./deploy.mjs"
+import { latestPagesUrl, userSiteProblem } from "./deploy.mjs"
 
 const SEMVER = /^\d+\.\d+\.\d+$/
 
@@ -38,6 +38,8 @@ export function verifyArgs(argv) {
     if (out.release) throw new Error("verify-release: --pages or a version URL, not both")
     if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(pages)) throw new Error(`verify-release: --pages takes owner/repo, not ${JSON.stringify(pages)}`)
     if (out.version === null) throw new Error("verify-release: --pages needs --version")
+    const refused = userSiteProblem(pages)
+    if (refused) throw new Error(`verify-release: ${refused}`)
     const latest = latestPagesUrl(pages)
     out.release = `${latest.slice(0, -"latest/".length)}v${out.version}/`
     out.channels.push(latest)

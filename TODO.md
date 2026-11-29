@@ -63,10 +63,6 @@ Each item is one pull request; the plan says when each milestone is done.
   ([ADR 0026](./docs/decisions/0026-one-maintenance-model.md)), one pull
   request each, in this order, each with its own go (ADR 0012). Each step that changes the CLI or
   the template reaches the six reference widgets through `upgrade` first.
-  - [ ] A widget repository named `<owner>.github.io` (a user site): the
-    deploy builds under `/<repo>/v…/`, while Pages serves it at the root,
-    and `verify-release --pages` checks the root. Make the base and the
-    check agree, or refuse such a repository clearly.
   - [ ] `upgrade --json`, read by `update` for the pull request's "left to
     change by hand" list, in place of `upgrade`'s printed text (the #152
     review's nit).

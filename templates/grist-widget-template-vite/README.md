@@ -160,7 +160,9 @@ at least 7 days old, tried on `dev`'s code. Then, at origin/dev, run
 and opens one pull request into `dev` (see
 [Upgrading a widget](https://gristwidgets.com/docs/cli/upgrading)).
 
-**One-time setup** (the workflow can't do this part for you):
+**One-time setup** (the workflow can't do this part for you). The repository
+can be named anything but `<owner>.github.io`: that one is your account's own
+Pages site, and the deploy refuses it rather than replace its home page.
 
 1. **Settings → Pages** → Source: "Deploy from a branch" → branch `gh-pages`
    → `/ (root)`. The workflow creates the `gh-pages` branch itself the first

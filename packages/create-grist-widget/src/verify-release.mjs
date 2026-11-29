@@ -1,4 +1,6 @@
 // create-grist-widget verify-release <version url> [--channel <url>]... [--version <x.y.z>] [--wait <s>]
+// create-grist-widget verify-release --pages <owner/repo> --version <x.y.z> [--wait <s>]
+//   (a widget repository's GitHub Pages: v<version>/, with latest/ as its channel)
 //
 // Checks a release as people get it, once deployed (ADR 0026, decision 1):
 //   - the version's folder answers, its index.html and every file it
@@ -15,18 +17,30 @@
 //
 // Exit code 0 when all holds, 1 when something doesn't, 2 for a usage error.
 
+import { latestPagesUrl } from "./deploy.mjs"
+
 const SEMVER = /^\d+\.\d+\.\d+$/
 
 export function verifyArgs(argv) {
   const out = { release: null, channels: [], version: null, wait: 300 }
+  let pages = null
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === "--channel") out.channels.push(argv[++i])
+    else if (a === "--pages") pages = argv[++i]
     else if (a === "--version") out.version = argv[++i]
     else if (a === "--wait") out.wait = Number(argv[++i])
     else if (a.startsWith("--")) throw new Error(`verify-release: unknown option ${a}`)
     else if (out.release) throw new Error(`verify-release: one version URL, not ${a} too`)
     else out.release = a
+  }
+  if (pages !== null) {
+    if (out.release) throw new Error("verify-release: --pages or a version URL, not both")
+    if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(pages)) throw new Error(`verify-release: --pages takes owner/repo, not ${JSON.stringify(pages)}`)
+    if (out.version === null) throw new Error("verify-release: --pages needs --version")
+    const latest = latestPagesUrl(pages)
+    out.release = `${latest.slice(0, -"latest/".length)}v${out.version}/`
+    out.channels.push(latest)
   }
   for (const url of [out.release, ...out.channels]) {
     let u

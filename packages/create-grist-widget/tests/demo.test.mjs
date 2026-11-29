@@ -43,7 +43,7 @@ describe("demo", () => {
   })
 
   it("runs a pinned Grist", () => {
-    if (!process.env.GRIST_IMAGE) expect(GRIST_IMAGE).toMatch(/^gristlabs\/grist:\d+\.\d+\.\d+$/)
+    if (!process.env.GRIST_IMAGE) expect(GRIST_IMAGE).toMatch(/^gristlabs\/grist:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/)
   })
 })
 

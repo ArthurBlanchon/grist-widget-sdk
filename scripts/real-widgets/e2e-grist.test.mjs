@@ -55,9 +55,9 @@ test("a widget declaring no columns gets one unmapped column to read", () => {
   assert.deepEqual(spec.columns.map((c) => [c.id, c.mapped]), [["Name", false]])
 })
 
-test("Grist runs from a pinned image, never latest", () => {
+test("Grist runs from an image pinned by version and digest, never latest", () => {
   const source = readFileSync(new URL("../../packages/create-grist-widget/src/grist-local.mjs", import.meta.url), "utf8")
-  assert.match(source, /"gristlabs\/grist:\d+\.\d+\.\d+"/)
+  assert.match(source, /"gristlabs\/grist:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}"/)
   if (!process.env.GRIST_IMAGE) assert.notEqual(GRIST_IMAGE.split(":")[1], "latest")
 })
 

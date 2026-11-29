@@ -6,8 +6,8 @@ description: "pnpm release: the version bump and changelog entry before the dev 
 A widget publishes when `dev` is merged into `main`: the deploy builds an
 immutable `/v<version>/` and moves `/latest/` to it. It publishes only a
 **new** version: merged without a version bump, the release build finds that
-version already live and does nothing, while the pull request and CI still
-look green.
+version already live and does nothing. The pull request's CI says so first
+(below).
 
 `pnpm release` makes that bump, with the changelog entry that goes with it:
 
@@ -39,6 +39,31 @@ It refuses to run off `dev`, with uncommitted changes, out of step with
 `origin/dev`, before the widget's first release (the first merge of `dev`
 into `main` sets the first version), or when `dev` has nothing `main`
 doesn't.
+
+## What CI checks on the pull request into `main`
+
+A pull request into `main` is a release, so `ci.yml` runs a `release` job
+on it, besides lint, tests and build:
+
+- **`create-grist-widget release-check`** builds the widget as the release
+  does and compares it with the published `v<version>/`:
+  - nothing published yet, or a new version: the merge publishes it;
+  - a new version with commits after the one that set it: it fails, since
+    those commits would be released without their changelog line. Run
+    `pnpm release` again, so the version comes last;
+  - the version already published and the same build (a docs change, say):
+    it passes, and the merge releases nothing;
+  - the version already published and another build: it fails. Raise the
+    version on `dev`, or keep the change there until the next release. A
+    Dependabot pull request opened on `main`, as its security updates are,
+    fails it too: close it, and take its update through `dev`.
+- **[`create-grist-widget check`](/docs/cli/checking)** opens the widget in
+  a real Grist and compares it with its last release, pixel by pixel. The
+  comparison is in the job's summary, and never fails the job.
+
+After the merge, the deploy's `verify` job runs
+[`verify-release`](/docs/cli/checking#verify-release-a-release-as-people-get-it):
+`v<version>/` is served, and `/latest/` is on the same build.
 
 ## When to release
 

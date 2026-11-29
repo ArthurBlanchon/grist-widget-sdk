@@ -40,6 +40,12 @@ describe("verify-release", () => {
     expect(() => verifyArgs(["nope"])).toThrow(/not a URL/)
     expect(() => verifyArgs(["https://a.example/", "--version", "1.0"])).toThrow(/x\.y\.z/)
     expect(() => verifyArgs(["https://a.example/", "--bogus"])).toThrow(/unknown option/)
+    expect(verifyArgs(["--pages", "Owner/my-widget", "--version", "0.2.1"])).toMatchObject({
+      release: "https://owner.github.io/my-widget/v0.2.1/",
+      channels: ["https://owner.github.io/my-widget/latest/"],
+    })
+    expect(() => verifyArgs(["--pages", "o/w"])).toThrow(/needs --version/)
+    expect(() => verifyArgs(["--pages", "../x", "--version", "1.0.0"])).toThrow(/owner\/repo/)
   })
 
   it("lists the same-site files a page references", () => {

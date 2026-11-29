@@ -5,7 +5,9 @@ description: "create-grist-widget check runs the widget's build in a real Grist;
 
 Two commands check what tests can't: the widget in a real Grist, and a
 release as people get it. The catalog's widgets go through the same two
-on every change.
+on every change. A widget made from the template runs `check` on its pull
+requests into `main`, and `verify-release` after each release
+([Releasing a widget](/docs/cli/releasing#what-ci-checks-on-the-pull-request-into-main)).
 
 ## `check`: the widget in a real Grist
 
@@ -21,12 +23,12 @@ opens it in Chromium. It passes when the widget renders past the SDK's
 connecting, mapping and error screens, with no uncaught error. A
 screenshot of each run goes to `grist-check-output/`.
 
-It needs Docker, and two packages in the widget's devDependencies, which
-the CLI doesn't install for you. Run `check` from the widget's folder: they
-are found from the current directory.
+It needs Docker, Playwright and axe-core in the widget's devDependencies
+(the template has both; an older widget gets them from `upgrade`), and
+Chromium. Run `check` from the widget's folder: they are found from the
+current directory.
 
 ```bash
-pnpm add -D playwright axe-core
 pnpm exec playwright install chromium
 ```
 

@@ -280,6 +280,33 @@ jobs:
           if [ "$FIRST_RELEASE" = "true" ]; then ARGS="--first-release"; fi
           node_modules/.bin/grist-widget-deploy check-protection $ARGS
 
+  # The release as people get it, once Pages serves it: v<version>/ and the
+  # files its page references answer, and latest/ serves the same build
+  # (create-grist-widget verify-release, ADR 0026). Read-only. Not on a
+  # repository's first release, when Pages may not be turned on yet.
+  verify:
+    needs: [build, publish]
+    if: needs.build.outputs.context == 'release' && needs.build.outputs.skip != 'true' && needs.build.outputs.firstRelease != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      OWNER_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install the CLI
+        run: pnpm install --ignore-scripts
+      - name: v${{ needs.build.outputs.version }} served, and latest/ on the same build
+        run: node_modules/.bin/create-grist-widget verify-release --pages "$OWNER_REPO" --version "$VERSION" --wait 600
+
   cleanup:
     # When the `dev` branch is deleted, remove /dev/ so the dev URL retires
     # (404) instead of serving a stale build forever.

@@ -66,6 +66,11 @@ Each item is one pull request; the plan says when each milestone is done.
   - [ ] `upgrade --json`, read by `update` for the pull request's "left to
     change by hand" list, in place of `upgrade`'s printed text (the #152
     review's nit).
+- [ ] **recharts 3.11 adds 16 KB gzip to the Chart builder** (227 to 243 KB,
+  over its 240 KB budget), measured on 2026-11-29 with nothing else changed.
+  `pnpm-workspace.yaml` holds it on `~3.10.1`. Find what 3.11 pulls in (a
+  new default import, a lost tree-shake), then take it, with a budget change
+  if the weight is worth it, or keep the hold and say why.
 - [ ] **The catalog's widgets declare `languages: ["en", "fr"]`** once the
   SDK release with it is out ([ADR 0021](./docs/decisions/0021-chrome-language.md)),
   so their chrome matches their messages: a patch release of each.

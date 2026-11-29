@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { candidates, handWork, rangeVersion, runUpdate, updateArgs } from "../src/update.mjs"
+import { candidates, handWork, rangeVersion, runUpdate, updateArgs, upgradeResult } from "../src/update.mjs"
 
 const NOW = new Date("2026-12-10T00:00:00Z")
 const daysAgo = (n) => new Date(NOW.getTime() - n * 86_400_000).toISOString()
@@ -54,6 +54,15 @@ describe("update: which version", () => {
     expect(() => updateArgs(["--branch", "-x"])).toThrow(/branch name/)
     expect(() => updateArgs(["--branch"])).toThrow(/needs a value/)
     expect(() => updateArgs(["--files-only"])).toThrow(/unknown/)
+  })
+
+  it("reads upgrade --json, and an older upgrade's printout when it ignores the flag", () => {
+    const json = JSON.stringify({ status: "upgraded", sdkNamesLeft: [{ file: "src/app/App.tsx", line: 31, name: "useWidgetMetadata", hint: "remove it" }], text: "Upgraded to …" })
+    expect(upgradeResult(`some pnpm noise\n${json}\n`)).toEqual({ text: "Upgraded to …", byHand: ["src/app/App.tsx:31  useWidgetMetadata: remove it"] })
+    const printout = "Upgraded to 0.8.0's template.\n\nSDK names left for you to change (https://x):\n  src/app/App.tsx:31  useWidgetMetadata: remove it\n"
+    expect(upgradeResult(printout)).toEqual({ text: printout, byHand: ["src/app/App.tsx:31  useWidgetMetadata: remove it"] })
+    // JSON that isn't upgrade's report: read as text.
+    expect(upgradeResult('{"a":1}').byHand).toEqual([])
   })
 
   it("reads the widget's range, and what upgrade leaves to change by hand", () => {
@@ -158,6 +167,7 @@ describe("update: the command", () => {
     expect(calls).toContain("pnpm add --save-dev create-grist-widget@0.9.0")
     expect(calls.indexOf(`git switch --quiet -c ${branch}`)).toBeLessThan(calls.indexOf("pnpm add grist-widget-sdk@0.9.0"))
     expect(calls).toContain("pnpm install --no-frozen-lockfile")
+    expect(calls).toContain("pnpm exec create-grist-widget upgrade --json")
     expect(calls.at(-1)).toMatch(/^gh pr create --base dev --head update\/create-grist-widget-0\.9\.0 .*useWidgetMetadata/s)
     expect(JSON.parse(logs.at(-1))).toMatchObject({ status: "opened", to: "0.9.0", url: "https://github.com/o/w/pull/7", byHand: ["src/app/App.tsx:3  useWidgetMetadata: remove it"] })
   })

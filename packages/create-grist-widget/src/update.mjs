@@ -101,7 +101,26 @@ export function candidates({ registry, current, minAgeDays, now = new Date() }) 
     .reverse()
 }
 
-/** The lines of upgrade's output that ask for a change by hand. */
+/**
+ * What `upgrade --json` printed: `{ text, byHand }`. A release whose upgrade
+ * predates --json prints its report as text instead (and ignores the flag):
+ * then the hand changes are read from that text.
+ */
+export function upgradeResult(output) {
+  const raw = String(output ?? "")
+  const last = raw.trim().split("\n").at(-1) ?? ""
+  try {
+    const r = JSON.parse(last)
+    if (r && typeof r === "object" && Array.isArray(r.sdkNamesLeft) && typeof r.text === "string") {
+      return { text: r.text, byHand: r.sdkNamesLeft.map(({ file, line, name, hint }) => `${file}:${line}  ${name}: ${hint}`) }
+    }
+  } catch {
+    // Not JSON: an older upgrade's printout.
+  }
+  return { text: raw, byHand: handWork(raw) }
+}
+
+/** The lines of upgrade's printout that ask for a change by hand. */
 export function handWork(upgradeOutput) {
   const lines = String(upgradeOutput ?? "").split("\n")
   const start = lines.findIndex((l) => l.startsWith("SDK names left for you to change"))
@@ -247,7 +266,7 @@ export async function runUpdate(argv, { cwd = process.cwd(), now = new Date(), l
 
     // 3. That release's upgrade, on a clean tree, then the install again.
     try {
-      upgradeOutput = exec("pnpm", ["exec", "create-grist-widget", "upgrade"])
+      upgradeOutput = upgradeResult(exec("pnpm", ["exec", "create-grist-widget", "upgrade", "--json"]))
     } catch (e) {
       throw new UpdateError(`update: create-grist-widget ${version}'s upgrade refused or failed:\n${String(e?.stderr || e?.stdout || e?.message || e).trim()}`)
     }
@@ -275,9 +294,9 @@ export async function runUpdate(argv, { cwd = process.cwd(), now = new Date(), l
     return fail(`${why}\n${where}: run pnpm install to put node_modules back too.`)
   }
 
-  const byHand = handWork(upgradeOutput)
+  const byHand = upgradeOutput.byHand
   if (args.try) {
-    say({ status: "tried", from: current, to: version, branch, byHand, message: upgradeOutput })
+    say({ status: "tried", from: current, to: version, branch, byHand, message: upgradeOutput.text })
     return 0
   }
   if (!args.pr) {

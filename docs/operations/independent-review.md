@@ -22,12 +22,13 @@ go.
      - the SDK's runtime;
      - code that handles data from a Grist document.
    - **for a change to how a widget lays out** (its markup or styles, or
-     the shared components it draws with): the widget opened in Firefox
-     and WebKit as well as Chromium, with Playwright's builds, and the
-     sizes of its scroll areas and main blocks compared between them. CI's
-     real-Grist check runs Chromium only: a layout that only Firefox gets
-     wrong passes it (the Gantt's timeline, cut at the view's height in
-     Firefox until 0.5.2). Playwright downloads these browsers from
+     the shared components it draws with): the widget opened in Firefox as
+     well as Chromium, with Playwright's builds, and the sizes of its scroll
+     areas and main blocks compared between them. The browsers that matter
+     are Chrome, Edge and Firefox; Chrome and Edge are both Chromium, which
+     CI's real-Grist check runs, so Firefox is the one it misses: a layout
+     only Firefox gets wrong passes it (the Gantt's timeline, cut at the
+     view's height in Firefox until 0.5.2). Playwright downloads Firefox from
      `cdn.playwright.dev`: a session whose network doesn't allow it says so
      in its verdict rather than skipping the check silently.
 3. **Its verdict goes on the pull request** as one comment: what it checked,
@@ -49,9 +50,9 @@ docs/decisions/ first: the change must hold to them.
 
 Check correctness and security in depth: what can break, for whom, and how
 an attacker or a confused agent could misuse it. If it changes how a widget
-lays out, open the widget in Firefox and WebKit as well as Chromium
-(Playwright) and compare the sizes of its scroll areas and main blocks; if
-you can't run them, say so in the verdict. Return a concise verdict:
+lays out, open the widget in Firefox as well as Chromium (Playwright) and
+compare the sizes of its scroll areas and main blocks; if you can't run
+Firefox, say so in the verdict. Return a concise verdict:
 each finding with its severity (blocking / should fix / nit), file and
 line, the concrete failure, and a suggested fix; or "no finding" with what
 you checked.

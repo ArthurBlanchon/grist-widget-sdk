@@ -926,7 +926,8 @@ export const GanttColumns: FC<GanttColumnsProps> = ({
 
   return (
     <div
-      className="divide grid h-full w-full divide-x divide-border/50"
+      // flex-1: the columns fill their month's height (a flex column), down to the chart's bottom.
+      className="divide grid h-full w-full flex-1 divide-x divide-border/50"
       style={{
         gridTemplateColumns: `repeat(${columns}, var(--gantt-column-width))`,
       }}
@@ -1822,7 +1823,10 @@ export const GanttTimeline: FC<GanttTimelineProps> = ({
 }) => (
   <div
     className={cn(
-      "relative flex h-full w-max flex-none overflow-clip",
+      // Its height comes from the grid's row (stretched), not from a percentage:
+      // a percentage left stale (Firefox, after a zoom made the chart overflow)
+      // cut the timeline at the height it first had, bars and grid lines with it.
+      "relative flex w-max flex-none self-stretch overflow-clip",
       className
     )}
   >

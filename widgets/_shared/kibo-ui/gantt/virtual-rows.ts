@@ -30,15 +30,18 @@ export function rowOffsets(rows: readonly GanttVirtualRow[], rowHeight: number):
 /**
  * The rows to draw for a view from `top` to `bottom` (pixels from the first
  * row): `[start, end)`, and the heights of the spacers before and after.
- * The gap before a row is part of the row.
+ * The gap before a row is part of the row. One more row is drawn at each end
+ * of the view, so Tab always finds the next row in the DOM, even after a row
+ * taller than the view.
  */
 export function visibleRows(
   rows: readonly GanttVirtualRow[],
   rowHeight: number,
   top: number,
   bottom: number,
+  offsets: { tops: number[]; total: number } = rowOffsets(rows, rowHeight),
 ): { start: number; end: number; before: number; after: number } {
-  const { tops, total } = rowOffsets(rows, rowHeight)
+  const { tops, total } = offsets
   const rowTop = (i: number) => tops[i]! - (rows[i]!.gapBefore ? GROUP_GAP_PX : 0)
   const rowBottom = (i: number) => tops[i]! + rows[i]!.units * rowHeight
   // The first row ending below `top`, then every row starting above `bottom`.
@@ -49,9 +52,10 @@ export function visibleRows(
     if (rowBottom(mid) <= top) lo = mid + 1
     else hi = mid
   }
-  const start = lo
-  let end = start
+  let end = lo
   while (end < rows.length && rowTop(end) < bottom) end++
+  const start = Math.max(0, lo - 1)
+  end = Math.min(rows.length, end + 1)
   const before = start < rows.length ? rowTop(start) : total
   const after = end < rows.length ? total - rowTop(end) : 0
   return { start, end, before, after }

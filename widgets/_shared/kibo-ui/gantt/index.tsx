@@ -1192,6 +1192,7 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
       >
         {onMove && (
           <DndContext
+            autoScroll={false}
             modifiers={[restrictToHorizontalAxis]}
             onDragEnd={onDragEnd}
             onDragMove={handleLeftDragMove}
@@ -1206,6 +1207,7 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
           </DndContext>
         )}
         <DndContext
+          autoScroll={false}
           modifiers={[restrictToHorizontalAxis]}
           onDragEnd={onDragEnd}
           onDragMove={handleItemDragMove}
@@ -1220,6 +1222,7 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
         </DndContext>
         {onMove && (
           <DndContext
+            autoScroll={false}
             modifiers={[restrictToHorizontalAxis]}
             onDragEnd={onDragEnd}
             onDragMove={handleRightDragMove}
@@ -1284,37 +1287,69 @@ export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({
   visible,
   className,
 }) => {
-  // Sort features by start date to handle potential overlaps
-  const sortedFeatures = [...features].sort(
-    (a, b) => a.startAt.getTime() - b.startAt.getTime()
-  );
+  const gantt = useContext(GanttContext);
+  const [scrollX] = useGanttScrollX();
+  const [dragging] = useGanttDragging();
 
-  // Calculate sub-row positions for overlapping features using a proper algorithm
-  const featureWithPositions = [];
-  const subRowEndTimes: Date[] = []; // Track when each sub-row becomes free
-
-  for (const feature of sortedFeatures) {
-    let subRow = 0;
-
-    // Find the first sub-row that's free (doesn't overlap)
-    while (
-      subRow < subRowEndTimes.length &&
-      subRowEndTimes[subRow] > feature.startAt
-    ) {
-      subRow++;
+  // The sub-row of each feature: overlapping features stack. Computed when the
+  // features change only, not on every scroll frame.
+  const { placed, maxSubRows } = useMemo(() => {
+    const sortedFeatures = [...features].sort(
+      (a, b) => a.startAt.getTime() - b.startAt.getTime()
+    );
+    const featureWithPositions: (GanttFeature & { subRow: number })[] = [];
+    const subRowEndTimes: Date[] = []; // Track when each sub-row becomes free
+    for (const feature of sortedFeatures) {
+      let subRow = 0;
+      // Find the first sub-row that's free (doesn't overlap)
+      while (
+        subRow < subRowEndTimes.length &&
+        subRowEndTimes[subRow]! > feature.startAt
+      ) {
+        subRow++;
+      }
+      if (subRow === subRowEndTimes.length) {
+        subRowEndTimes.push(feature.endAt);
+      } else {
+        subRowEndTimes[subRow] = feature.endAt;
+      }
+      featureWithPositions.push({ ...feature, subRow });
     }
+    return {
+      placed: featureWithPositions,
+      maxSubRows: computeSequenceSubRowCount(sortedFeatures),
+    };
+  }, [features]);
 
-    // Update the end time for this sub-row
-    if (subRow === subRowEndTimes.length) {
-      subRowEndTimes.push(feature.endAt);
-    } else {
-      subRowEndTimes[subRow] = feature.endAt;
-    }
+  // Each feature's left and right edges on the timeline, when the scale changes.
+  const { range, zoom, columnWidth, timelineData } = gantt;
+  const edges = useMemo(() => {
+    const context = { ...gantt, range, zoom, columnWidth, timelineData };
+    const timelineStartDate = getTimelineStartDate(timelineData, range);
+    return placed.map((feature) => {
+      const left = getOffset(feature.startAt, timelineStartDate, context);
+      return { left, right: left + getWidth(feature.startAt, feature.endAt, context) };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the scale's fields matter
+  }, [placed, range, zoom, columnWidth, timelineData]);
 
-    featureWithPositions.push({ ...feature, subRow });
+  // The part of the timeline in view, and a margin on each side; frozen while a
+  // bar is dragged, so the bar being dragged stays mounted. The scroll position
+  // is read from the chart (the atom only triggers the render: it is throttled).
+  // Without a laid-out chart (a width of 0: hidden, or a test without layout),
+  // every bar is drawn.
+  const element = gantt.ref?.current;
+  const live = { x: element?.scrollLeft ?? scrollX, viewport: element?.clientWidth ?? 0 };
+  const [held, setHeld] = useState(live);
+  if (!dragging && (held.x !== live.x || held.viewport !== live.viewport)) {
+    setHeld(live);
   }
+  const horizontal = dragging ? held : live;
+  const culls = horizontal.viewport > 0;
+  // Half a screen on each side: the scroll position updates every 100 ms or so.
+  const from = horizontal.x - horizontal.viewport / 2;
+  const to = horizontal.x + 1.5 * horizontal.viewport;
 
-  const maxSubRows = computeSequenceSubRowCount(sortedFeatures);
   const subRowHeight = 36; // Base row height — keep in sync with --gantt-row-height
 
   return (
@@ -1329,31 +1364,33 @@ export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({
         minHeight: "var(--gantt-row-height)",
       }}
     >
-      {featureWithPositions
-        .filter(
-          (feature) =>
-            !visible ||
-            ((feature.subRow + 1) * subRowHeight > visible.top &&
-              feature.subRow * subRowHeight < visible.bottom)
-        )
-        .map((feature) => (
-        <div
-          className="absolute w-full"
-          key={feature.id}
-          style={{
-            top: `${feature.subRow * subRowHeight}px`,
-            height: `${subRowHeight}px`,
-          }}
-        >
-          <GanttFeatureItem {...feature} onMove={onMove}>
-            {children ? (
-              children(feature)
-            ) : (
-              <p className="flex-1 truncate text-xs">{feature.name}</p>
-            )}
-          </GanttFeatureItem>
-        </div>
-      ))}
+      {placed.map((feature, index) => {
+        const inViewVertically =
+          !visible ||
+          ((feature.subRow + 1) * subRowHeight > visible.top &&
+            feature.subRow * subRowHeight < visible.bottom);
+        const edge = edges[index]!;
+        const inViewHorizontally = !culls || (edge.right >= from && edge.left <= to);
+        if (!inViewVertically || !inViewHorizontally) return null;
+        return (
+          <div
+            className="absolute w-full"
+            key={feature.id}
+            style={{
+              top: `${feature.subRow * subRowHeight}px`,
+              height: `${subRowHeight}px`,
+            }}
+          >
+            <GanttFeatureItem {...feature} onMove={onMove}>
+              {children ? (
+                children(feature)
+              ) : (
+                <p className="flex-1 truncate text-xs">{feature.name}</p>
+              )}
+            </GanttFeatureItem>
+          </div>
+        );
+      })}
     </div>
   );
 };
@@ -1399,10 +1436,13 @@ export type GanttVirtualRowsProps = {
 export const GanttVirtualRows: FC<GanttVirtualRowsProps> = ({ rows, children }) => {
   const gantt = useContext(GanttContext);
   const [view, setView] = useState({ top: 0, height: 0 });
+  const [dragging] = useGanttDragging();
+  const offsets = useMemo(() => rowOffsets(rows, gantt.rowHeight), [rows, gantt.rowHeight]);
 
   useEffect(() => {
     const element = gantt.ref?.current;
-    if (!element) {
+    // While a bar is dragged, the view stays as the drag started: its rows stay mounted.
+    if (!element || dragging) {
       return;
     }
     let frame = 0;
@@ -1426,12 +1466,12 @@ export const GanttVirtualRows: FC<GanttVirtualRowsProps> = ({ rows, children }) 
       observer?.disconnect();
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [gantt.ref, gantt.headerHeight]);
+  }, [gantt.ref, gantt.headerHeight, dragging]);
 
   const top = view.top - OVERSCAN_PX;
   const bottom = view.top + view.height + OVERSCAN_PX;
-  const { start, end, before, after } = visibleRows(rows, gantt.rowHeight, top, bottom);
-  const { tops } = rowOffsets(rows, gantt.rowHeight);
+  const { start, end, before, after } = visibleRows(rows, gantt.rowHeight, top, bottom, offsets);
+  const { tops } = offsets;
   const drawn: ReactNode[] = [];
   for (let index = start; index < end; index++) {
     const row = rows[index]!;

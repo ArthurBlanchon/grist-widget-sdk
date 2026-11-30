@@ -139,6 +139,8 @@ export default function App() {
   // The first tasks, in the section's order, TASKS_SHOWN at a time.
   const [listed, setListed] = useState(TASKS_SHOWN)
   const shownTasks = useMemo(() => tasks.slice(0, listed), [tasks, listed])
+  const notShown = tasks.length - listed
+  const showMore = () => setListed((n) => n + TASKS_SHOWN)
   const groups = useMemo(() => buildGroups(shownTasks, styles), [shownTasks, styles])
 
   const { updateRecord } = w
@@ -174,9 +176,9 @@ export default function App() {
             {tasks.length > listed ? ` · ${t("shownOf", { n: listed })}` : ""}
           </p>
         </div>
-        {tasks.length > listed ? (
-          <Button size="sm" variant="outline" className="h-auto whitespace-normal" onClick={() => setListed((n) => n + TASKS_SHOWN)}>
-            {t("moreTasks", { n: Math.min(TASKS_SHOWN, tasks.length - listed), left: tasks.length - listed })}
+        {notShown > 0 ? (
+          <Button size="sm" variant="outline" className="h-auto whitespace-normal" onClick={showMore}>
+            {t("moreTasks", { n: Math.min(TASKS_SHOWN, notShown), left: notShown })}
           </Button>
         ) : null}
         <div className="flex items-center gap-2">
@@ -220,6 +222,14 @@ export default function App() {
                 ))}
               </GanttSidebarGroup>
             ))}
+            {/* After the last row shown, where someone scrolling down looks for the next ones. */}
+            {notShown > 0 ? (
+              <div className="px-2 pb-2">
+                <Button size="sm" variant="outline" className="h-auto w-full whitespace-normal" onClick={showMore}>
+                  {t("moreTasksBelow", { n: Math.min(TASKS_SHOWN, notShown), left: notShown })}
+                </Button>
+              </div>
+            ) : null}
           </GanttSidebar>
           <GanttTimeline>
             <GanttHeader />

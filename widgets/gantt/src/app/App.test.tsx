@@ -204,6 +204,13 @@ describe("Gantt chart", () => {
     expect(keys(true)).toEqual(keys(false))
     expect(keys(true).at(-1)).toMatch(/-S200$/)
   })
+
+  it("AC-12 sizes the chart's row to its content, at least, so Firefox draws the timeline below the view", async () => {
+    setup(ALL)
+    await screen.findByText("Survey")
+    // An implicit `auto` row stops at the view's height in Firefox: the timeline below stayed grey.
+    expect(document.querySelector<HTMLElement>(".gantt")!.style.gridTemplateRows).toBe("minmax(max-content, auto)")
+  })
 })
 
 describe("AC-13 the default scale, set in the Settings view", () => {

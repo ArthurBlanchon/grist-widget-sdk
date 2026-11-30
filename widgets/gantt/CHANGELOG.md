@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.5.2 (2026-11-30)
+
+- In Firefox, the chart is drawn down to its last row: below the height of the view, the timeline stayed grey, without its weeks, grid lines or bars, as soon as the chart was taller than the widget (more rows, or zoomed in). 0.5.1 didn't fix it in Firefox; this does, checked in Firefox and Chromium.
+
 ## 0.5.1 (2026-11-30)
 
 - In Firefox, after zooming in, the bottom of the chart could stay blank, without bars or grid lines, below the height it first had. The timeline now takes its height from the chart itself, in every browser.

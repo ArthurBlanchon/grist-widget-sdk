@@ -1804,6 +1804,10 @@ export const GanttProvider: FC<GanttProviderProps> = ({
         style={{
           ...cssVariables,
           gridTemplateColumns: "var(--gantt-sidebar-width) 1fr",
+          // The row is at least as tall as the chart's content, and stretches to
+          // the view when shorter. With an implicit `auto` row, Firefox stops it
+          // at the view's height: the timeline below stayed blank and grey.
+          gridTemplateRows: "minmax(max-content, auto)",
         }}
       >
         {children}

@@ -195,6 +195,23 @@ describe("Gantt chart", () => {
   })
 })
 
+describe("AC-14 the tasks not shown, after the last row", () => {
+  it("AC-14 offers the next tasks right after the last row shown, until every task is shown", async () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({ id: i + 1, Title: `Task ${i + 1}`, Start: day(3, 2), End: day(3, 6), Group: "G", Sequence: `S${i + 1}`, Status: null }))
+    setup(ALL, many)
+    expect(await screen.findByText(/60 tasks .* 50 shown/)).toBeInTheDocument()
+    const sidebar = document.querySelector('[data-roadmap-ui="gantt-sidebar"]')!
+    const below = screen.getByRole("button", { name: "Show 10 more tasks (10 not shown)" })
+    // In the sidebar, after the last row shown: where the missing rows would be.
+    expect(sidebar).toContainElement(below)
+    const lastRow = screen.getAllByText("S50").at(-1)!
+    expect(lastRow.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(below)
+    expect(await screen.findAllByText("S60")).not.toHaveLength(0)
+    expect(screen.queryByRole("button", { name: /more tasks/ })).not.toBeInTheDocument()
+  })
+})
+
 describe("AC-13 the default scale, set in the Settings view", () => {
   const pressed = () => ["Days", "Weeks", "Months"].filter((name) => screen.getByRole("button", { name }).getAttribute("aria-pressed") === "true")
   const reminder = () => screen.queryByText(/click Save at the top of this section/)

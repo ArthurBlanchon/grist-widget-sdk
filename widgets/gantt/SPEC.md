@@ -76,6 +76,8 @@ read from the columns' settings, which only full access reads.
   the view says to click it, until Grist's Revert or the view closes. "Back
   to widget" and Escape close it. The scale buttons change the view only. On a
   document open read-only, the settings icon isn't shown.
+- **AC-14** Given tasks not shown, a button right after the last row shown
+  shows the next ones, as the header's does.
 
 ## Standard criteria
 

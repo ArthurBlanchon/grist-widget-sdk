@@ -86,3 +86,20 @@ export function buildGroups(
     return { id: `group-${gi}-${groupKey}`, name: g.label, status: groupStatus, sequences }
   })
 }
+
+/** A row of the chart: a group's name, or a sequence (`first`: the group's first, without a line above). */
+export type ChartRow =
+  | { kind: "group"; key: string; units: 1; gapBefore: boolean; group: Group }
+  | { kind: "sequence"; key: string; units: number; gapBefore: false; sequence: Sequence; first: boolean }
+
+/** The groups as the chart's rows, in order: the same list for the sidebar and the timeline. */
+export function chartRows(groups: readonly Group[]): ChartRow[] {
+  const rows: ChartRow[] = []
+  groups.forEach((group, g) => {
+    rows.push({ kind: "group", key: `group:${group.id}`, units: 1, gapBefore: g > 0, group })
+    group.sequences.forEach((sequence, i) => {
+      rows.push({ kind: "sequence", key: `sequence:${group.id}:${sequence.id}`, units: sequence.rowCount, gapBefore: false, sequence, first: i === 0 })
+    })
+  })
+  return rows
+}

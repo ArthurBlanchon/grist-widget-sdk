@@ -7,15 +7,17 @@ import { defineGristWidget, type GristColumnInfo } from "grist-widget-sdk"
 import { detectLocale, useT } from "@shared/i18n"
 import {
   GanttFeatureList,
-  GanttFeatureListGroup,
+  GanttFeatureListGroupHeader,
   GanttFeatureRow,
   GanttHeader,
   GanttProvider,
   GanttSidebar,
-  GanttSidebarGroup,
+  GanttSidebarGroupHeader,
   GanttSidebarItem,
   GanttTimeline,
   GanttToday,
+  GanttVirtualRows,
+  type GanttVirtualRow,
   type Range,
 } from "@shared/kibo-ui/gantt"
 import { Button } from "@shared/ui/button"
@@ -24,7 +26,7 @@ import { reportUrl } from "@shared/report-url"
 
 import { choiceStyles } from "./colors"
 import { calendarDay, toGristDay } from "./dates"
-import { buildGroups, labeled, type Task } from "./groups"
+import { buildGroups, chartRows, labeled, type Task } from "./groups"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -59,9 +61,6 @@ type UpdateRecord = ReturnType<typeof widget.useGrist>["updateRecord"]
 export function writeDates(updateRecord: UpdateRecord, rowId: number, startAt: Date, endAt: Date) {
   return updateRecord(rowId, { Start: toGristDay(startAt), End: toGristDay(endAt) })
 }
-
-/** Tasks the chart shows at a time, in the section's order. */
-const TASKS_SHOWN = 50
 
 export default function App() {
   const w = widget.useGrist()
@@ -136,12 +135,10 @@ export default function App() {
     return { tasks: out, skipped: missing }
   }, [w.mappedRecords, w.records, groupCol, sequenceCol, t])
 
-  // The first tasks, in the section's order, TASKS_SHOWN at a time.
-  const [listed, setListed] = useState(TASKS_SHOWN)
-  const shownTasks = useMemo(() => tasks.slice(0, listed), [tasks, listed])
-  const notShown = tasks.length - listed
-  const showMore = () => setListed((n) => n + TASKS_SHOWN)
-  const groups = useMemo(() => buildGroups(shownTasks, styles), [shownTasks, styles])
+  // Every task is on the chart; only the rows in view are drawn (GanttVirtualRows).
+  const groups = useMemo(() => buildGroups(tasks, styles), [tasks, styles])
+  const rows = useMemo(() => chartRows(groups), [groups])
+  const virtualRows = useMemo<GanttVirtualRow[]>(() => rows.map(({ key, units, gapBefore }) => ({ key, units, gapBefore })), [rows])
 
   const { updateRecord } = w
   const move = useCallback(
@@ -173,14 +170,8 @@ export default function App() {
           <p className="text-xs text-muted-foreground">
             {t("stats", { tasks: tasks.length, rows: sequenceCount, groups: groupCount })}
             {skipped ? ` · ${t("skipped", { n: skipped })}` : ""}
-            {tasks.length > listed ? ` · ${t("shownOf", { n: listed })}` : ""}
           </p>
         </div>
-        {notShown > 0 ? (
-          <Button size="sm" variant="outline" className="h-auto whitespace-normal" onClick={showMore}>
-            {t("moreTasks", { n: Math.min(TASKS_SHOWN, notShown), left: notShown })}
-          </Button>
-        ) : null}
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1 rounded-lg border p-1" role="group" aria-label={t("scale")}>
             {(
@@ -215,34 +206,32 @@ export default function App() {
       <div className="min-h-0 flex-1 p-2">
         <GanttProvider key={scale} className="h-full" range={scale} locale={locale === "fr" ? fr : undefined} labels={{ move: t("moveBar"), start: t("startOf"), end: t("endOf") }}>
           <GanttSidebar label={t("tasks")} durationLabel={t("duration")}>
-            {groups.map((group) => (
-              <GanttSidebarGroup key={group.id} name={group.name}>
-                {group.sequences.map((sequence, i) => (
-                  <GanttSidebarItem key={sequence.id} feature={sequence.sidebarFeature} rowCount={sequence.rowCount} showTopDivider={i > 0} />
-                ))}
-              </GanttSidebarGroup>
-            ))}
-            {/* After the last row shown, where someone scrolling down looks for the next ones. */}
-            {notShown > 0 ? (
-              <div className="px-2 pb-2">
-                <Button size="sm" variant="outline" className="h-auto w-full whitespace-normal" onClick={showMore}>
-                  {t("moreTasksBelow", { n: Math.min(TASKS_SHOWN, notShown), left: notShown })}
-                </Button>
-              </div>
-            ) : null}
+            <GanttVirtualRows rows={virtualRows}>
+              {(i) => {
+                const row = rows[i]!
+                return row.kind === "group" ? (
+                  <GanttSidebarGroupHeader name={row.group.name} />
+                ) : (
+                  <GanttSidebarItem feature={row.sequence.sidebarFeature} rowCount={row.sequence.rowCount} showTopDivider={!row.first} />
+                )
+              }}
+            </GanttVirtualRows>
           </GanttSidebar>
           <GanttTimeline>
             <GanttHeader />
             <GanttFeatureList>
-              {groups.map((group) => (
-                <GanttFeatureListGroup key={group.id}>
-                  {group.sequences.map((sequence, i) => (
-                    <GanttFeatureRow key={sequence.id} features={sequence.features} onMove={move} showTopDivider={i > 0}>
+              <GanttVirtualRows rows={virtualRows}>
+                {(i, view) => {
+                  const row = rows[i]!
+                  return row.kind === "group" ? (
+                    <GanttFeatureListGroupHeader />
+                  ) : (
+                    <GanttFeatureRow features={row.sequence.features} onMove={move} showTopDivider={!row.first} visible={view}>
                       {(feature) => <p className="min-w-0 flex-1 truncate text-xs">{feature.name}</p>}
                     </GanttFeatureRow>
-                  ))}
-                </GanttFeatureListGroup>
-              ))}
+                  )
+                }}
+              </GanttVirtualRows>
             </GanttFeatureList>
             <GanttToday />
           </GanttTimeline>

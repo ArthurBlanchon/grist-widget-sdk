@@ -183,32 +183,20 @@ describe("Gantt chart", () => {
     expect(await screen.findByText(/No tasks to show/)).toBeInTheDocument()
   })
 
-  it("AC-12 shows the first 50 tasks, and the next ones on demand", async () => {
-    const many = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, Title: `Task ${i + 1}`, Start: day(3, 2), End: day(3, 6), Group: "G", Sequence: "S", Status: null }))
+  it("AC-12 puts every task on the chart, and draws only the rows in view", async () => {
+    const many = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, Title: `Task ${i + 1}`, Start: day(3, 2), End: day(3, 6), Group: "G", Sequence: `S${i + 1}`, Status: null }))
     setup(ALL, many)
-    expect(await screen.findByText(/200 tasks .* 50 shown/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "Show 50 more (150 not shown)" }))
-    expect(await screen.findByText(/100 shown/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "Show 50 more (100 not shown)" }))
-    fireEvent.click(await screen.findByRole("button", { name: "Show 50 more (50 not shown)" }))
-    await waitFor(() => expect(screen.queryByText(/shown/)).not.toBeInTheDocument())
-  })
-})
-
-describe("AC-14 the tasks not shown, after the last row", () => {
-  it("AC-14 offers the next tasks right after the last row shown, until every task is shown", async () => {
-    const many = Array.from({ length: 60 }, (_, i) => ({ id: i + 1, Title: `Task ${i + 1}`, Start: day(3, 2), End: day(3, 6), Group: "G", Sequence: `S${i + 1}`, Status: null }))
-    setup(ALL, many)
-    expect(await screen.findByText(/60 tasks .* 50 shown/)).toBeInTheDocument()
-    const sidebar = document.querySelector('[data-roadmap-ui="gantt-sidebar"]')!
-    const below = screen.getByRole("button", { name: "Show 10 more tasks (10 not shown)" })
-    // In the sidebar, after the last row shown: where the missing rows would be.
-    expect(sidebar).toContainElement(below)
-    const lastRow = screen.getAllByText("S50").at(-1)!
-    expect(lastRow.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    fireEvent.click(below)
-    expect(await screen.findAllByText("S60")).not.toHaveLength(0)
-    expect(screen.queryByRole("button", { name: /more tasks/ })).not.toBeInTheDocument()
+    expect(await screen.findByText(/200 tasks · 200 rows · 1 group/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /more/ })).not.toBeInTheDocument()
+    // The first rows are drawn, the last ones aren't until the chart is scrolled to them.
+    expect(screen.getAllByText("S1")).not.toHaveLength(0)
+    expect(screen.queryByText("S200")).not.toBeInTheDocument()
+    const chart = document.querySelector<HTMLElement>(".gantt")!
+    Object.defineProperty(chart, "clientHeight", { configurable: true, value: 600 })
+    chart.scrollTop = 200 * 36
+    fireEvent.scroll(chart)
+    expect(await screen.findAllByText("S200")).not.toHaveLength(0)
+    expect(screen.queryByText("S1")).not.toBeInTheDocument()
   })
 })
 

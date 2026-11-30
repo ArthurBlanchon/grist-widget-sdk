@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.5.0 (2026-11-30)
+
+- Every task is on the chart, however long the table: no more 50 tasks at a time, nor "Show more" buttons. Scroll the chart to reach the last rows; only the rows in view are drawn, so a table of thousands of tasks stays quick.
+
 ## 0.4.7 (2026-11-30)
 
 - With more than 50 tasks, a "Show more tasks" button now also comes right after the last row shown, where you look for the rest when you scroll down. The chart still shows 50 tasks at a time, and the button in the header stays.

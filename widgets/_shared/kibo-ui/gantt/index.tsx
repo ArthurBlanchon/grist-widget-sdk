@@ -61,6 +61,9 @@ import {
 } from "@shared/ui/context-menu";
 import { cn } from "@shared/lib/utils";
 import { computeSequenceSubRowCount } from "./row-layout";
+import { GROUP_GAP_PX, OVERSCAN_PX, type GanttVirtualRow, rowOffsets, visibleRows } from "./virtual-rows";
+
+export { type GanttVirtualRow } from "./virtual-rows";
 
 const draggingAtom = atom(false);
 const scrollXAtom = atom(0);
@@ -775,18 +778,26 @@ export type GanttSidebarGroupProps = {
   className?: string;
 };
 
+/** A group's name in the sidebar, one row high: what {@link GanttSidebarGroup} draws above its rows. */
+export const GanttSidebarGroupHeader: FC<{ name: string; className?: string }> = ({ name, className }) => (
+  <p
+    className={cn(
+      "gantt-group-divider-bottom w-full truncate p-2.5 text-left font-medium text-muted-foreground text-xs",
+      className
+    )}
+    style={{ height: "var(--gantt-row-height)" }}
+  >
+    {name}
+  </p>
+);
+
 export const GanttSidebarGroup: FC<GanttSidebarGroupProps> = ({
   children,
   name,
   className,
 }) => (
   <div className={className}>
-    <p
-      className="gantt-group-divider-bottom w-full truncate p-2.5 text-left font-medium text-muted-foreground text-xs"
-      style={{ height: "var(--gantt-row-height)" }}
-    >
-      {name}
-    </p>
+    <GanttSidebarGroupHeader name={name} />
     <div>{children}</div>
   </div>
 );
@@ -1232,16 +1243,21 @@ export type GanttFeatureListGroupProps = {
   className?: string;
 };
 
+/** A group's row on the timeline, empty, facing its name in the sidebar: what {@link GanttFeatureListGroup} draws above its rows. */
+export const GanttFeatureListGroupHeader: FC<{ className?: string }> = ({ className }) => (
+  <div
+    aria-hidden
+    className={cn("gantt-group-divider-bottom", className)}
+    style={{ height: "var(--gantt-row-height)" }}
+  />
+);
+
 export const GanttFeatureListGroup: FC<GanttFeatureListGroupProps> = ({
   children,
   className,
 }) => (
   <div className={className}>
-    <div
-      aria-hidden
-      className="gantt-group-divider-bottom"
-      style={{ height: "var(--gantt-row-height)" }}
-    />
+    <GanttFeatureListGroupHeader />
     {children}
   </div>
 );
@@ -1252,6 +1268,11 @@ export type GanttFeatureRowProps = {
   children?: (feature: GanttFeature) => ReactNode;
   /** Draw a subtle line above this sequence row. */
   showTopDivider?: boolean;
+  /**
+   * The part of the row in view, in pixels from its top (what {@link GanttVirtualRows} passes):
+   * only the bars of the sub-rows it crosses are drawn. Every bar when absent.
+   */
+  visible?: GanttRowView;
   className?: string;
 };
 
@@ -1260,6 +1281,7 @@ export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({
   onMove,
   children,
   showTopDivider = false,
+  visible,
   className,
 }) => {
   // Sort features by start date to handle potential overlaps
@@ -1307,7 +1329,14 @@ export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({
         minHeight: "var(--gantt-row-height)",
       }}
     >
-      {featureWithPositions.map((feature) => (
+      {featureWithPositions
+        .filter(
+          (feature) =>
+            !visible ||
+            ((feature.subRow + 1) * subRowHeight > visible.top &&
+              feature.subRow * subRowHeight < visible.bottom)
+        )
+        .map((feature) => (
         <div
           className="absolute w-full"
           key={feature.id}
@@ -1345,6 +1374,83 @@ export const GanttFeatureList: FC<GanttFeatureListProps> = ({
     {children}
   </div>
 );
+
+/** The part of a row in view, in pixels from the row's top (its gap excluded). */
+export type GanttRowView = { top: number; bottom: number };
+
+export type GanttVirtualRowsProps = {
+  /** Every row of the chart, in order: the same list in the sidebar and on the timeline. */
+  rows: readonly GanttVirtualRow[];
+  /**
+   * Draws row `index`, exactly `rows[index].units` rows of the timeline high (its gap is drawn
+   * here). `view` is the part of it in view, for a tall row that draws only that part
+   * ({@link GanttFeatureRow}'s `visible`).
+   */
+  children: (index: number, view: GanttRowView) => ReactNode;
+};
+
+/**
+ * Only the rows in view, and {@link OVERSCAN_PX} around them, with a spacer
+ * above and below of the height of the others: the chart keeps its height and
+ * its scrollbar, and a chart of thousands of rows a small DOM. Put one inside
+ * {@link GanttSidebar} and one inside {@link GanttFeatureList}, with the same
+ * `rows`, in place of their groups.
+ */
+export const GanttVirtualRows: FC<GanttVirtualRowsProps> = ({ rows, children }) => {
+  const gantt = useContext(GanttContext);
+  const [view, setView] = useState({ top: 0, height: 0 });
+
+  useEffect(() => {
+    const element = gantt.ref?.current;
+    if (!element) {
+      return;
+    }
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      // Rows start under the sticky header, which covers the top of the view.
+      setView((previous) => {
+        const next = { top: element.scrollTop, height: Math.max(0, element.clientHeight - gantt.headerHeight) };
+        return previous.top === next.top && previous.height === next.height ? previous : next;
+      });
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(read);
+    };
+    read();
+    element.addEventListener("scroll", schedule, { passive: true });
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
+    observer?.observe(element);
+    return () => {
+      element.removeEventListener("scroll", schedule);
+      observer?.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [gantt.ref, gantt.headerHeight]);
+
+  const top = view.top - OVERSCAN_PX;
+  const bottom = view.top + view.height + OVERSCAN_PX;
+  const { start, end, before, after } = visibleRows(rows, gantt.rowHeight, top, bottom);
+  const { tops } = rowOffsets(rows, gantt.rowHeight);
+  const drawn: ReactNode[] = [];
+  for (let index = start; index < end; index++) {
+    const row = rows[index]!;
+    const rowTop = tops[index]!;
+    drawn.push(
+      <div data-gantt-row={row.key} key={row.key}>
+        {row.gapBefore ? <div aria-hidden style={{ height: GROUP_GAP_PX }} /> : null}
+        {children(index, { top: top - rowTop, bottom: bottom - rowTop })}
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div aria-hidden style={{ height: before }} />
+      {drawn}
+      <div aria-hidden style={{ height: after }} />
+    </div>
+  );
+};
 
 export const GanttMarker: FC<
   GanttMarkerProps & {

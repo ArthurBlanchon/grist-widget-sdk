@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.5.1 (2026-11-30)
+
+- In Firefox, after zooming in, the bottom of the chart could stay blank, without bars or grid lines, below the height it first had. The timeline now takes its height from the chart itself, in every browser.
+
 ## 0.5.0 (2026-11-30)
 
 - Every task is on the chart, however long the table: no more 50 tasks at a time, nor "Show more" buttons. Scroll the chart to reach the last rows; only the rows in view are drawn, so a table of thousands of tasks stays quick.

@@ -86,6 +86,31 @@ function dragOverAt(el: HTMLElement, clientY: number) {
 const row = (emulator: { state: { tables: Map<string, { rows: Record<string, unknown>[] }> } }, id: number) =>
   emulator.state.tables.get("Table1")!.rows.find((r) => r.id === id)!
 
+const day = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d) / 1000
+/** A document with more of the row to show on the cards (#167): typed fields, a due date, a colour. */
+function setupFields(mappings: Record<string, string | string[]> = {}) {
+  const doc = choiceDoc([
+    { id: 1, Title: "Book the room", Status: "To do", Notes: null, Owner: "Léa", Estimate: 1.5, Tags: ["L", "venue", "urgent"], Blocked: true, Tech: 1, Due: day(2026, 11, 20), Priority: "High" },
+    { id: 2, Title: "Send the invitations", Status: "Doing", Notes: null, Owner: null, Estimate: null, Tags: null, Blocked: false, Tech: 0, Due: day(2026, 12, 15), Priority: "Low" },
+    { id: 3, Title: "Pay the caterer", Status: "Done", Notes: null, Owner: "Sam", Estimate: 2, Tags: null, Blocked: false, Tech: 0, Due: day(2026, 11, 2), Priority: null },
+  ])
+  const t = doc.tables.Table1!
+  Object.assign(t.columns!, {
+    Owner: { type: "Choice", label: "Owner", widgetOptions: { choices: ["Léa", "Sam"], choiceOptions: { Léa: { fillColor: "#DCFCE7", textColor: "#14532D" } } } },
+    Estimate: { type: "Numeric", label: "Estimate" },
+    Tags: { type: "ChoiceList", label: "Tags", widgetOptions: { choices: ["venue", "urgent"], choiceOptions: { urgent: { fillColor: "#FEE2E2" } } } },
+    Blocked: { type: "Bool", label: "Blocked" },
+    Tech: { type: "Ref:People", label: "Helper", visibleColRef: 90 },
+    Due: { type: "Date", label: "Due" },
+    Priority: { type: "Choice", label: "Priority", widgetOptions: { choices: ["High", "Low"], choiceOptions: { High: { fillColor: "#DC2626" }, Low: { fillColor: "#A3E635" } } } },
+  })
+  doc.tables.People = { columns: { Name: { type: "Text", label: "Name", colRef: 90 } }, rows: [{ id: 1, Name: "Ana" }] }
+  const result = renderWithGrist(<App />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+  result.emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes", ...mappings })
+  return result
+}
+const card = (title: RegExp) => screen.findByRole("button", { name: title })
+
 describe("Kanban board", () => {
   it("AC-1 takes a Choice column's choices as the columns, in their order, an unused one included (#165)", async () => {
     setupChoice(choiceRows)
@@ -132,6 +157,71 @@ describe("Kanban board", () => {
   it("AC-12 says when two fields are mapped to the same column, whose writes Grist would drop (#165)", async () => {
     setupChoice(choiceRows, { Title: "Title", Status: "Status", Notes: "Title" })
     expect(await screen.findByText(/Title, Notes are mapped to the same column, Title/)).toBeInTheDocument()
+  })
+
+  it("AC-17 shows the mapped fields on each card, each by its type, in the order mapped (#167)", async () => {
+    setupFields({ Fields: ["Owner", "Estimate", "Tags", "Blocked", "Tech"] })
+    const room = within(await card(/Book the room/))
+    expect(room.getByText("Léa")).toHaveStyle({ backgroundColor: "#DCFCE7", color: "#14532D" })
+    expect(room.getByText("1.5")).toBeInTheDocument()
+    expect(room.getByText("venue")).toBeInTheDocument()
+    expect(room.getByText("urgent")).toHaveStyle({ backgroundColor: "#FEE2E2" })
+    expect(room.getByText("Ana")).toBeInTheDocument()
+    // Each value is named by its column, and the toggle says whether it is on.
+    expect(room.getByTitle("Owner")).toHaveTextContent("Léa")
+    expect(room.getByRole("img", { name: "Blocked: yes" })).toBeInTheDocument()
+    const values = [...room.getAllByTitle(/^(Owner|Estimate|Tags|Blocked|Helper)$/)].map((el) => el.getAttribute("title"))
+    expect(values).toEqual(["Owner", "Estimate", "Tags", "Blocked", "Helper"])
+  })
+
+  it("AC-17 gives an empty value no room on the card (#167)", async () => {
+    setupFields({ Fields: ["Owner", "Estimate", "Tags", "Tech"] })
+    const invitations = within(await card(/Send the invitations/))
+    expect(invitations.queryByTitle("Owner")).toBeNull()
+    expect(invitations.queryByTitle("Estimate")).toBeNull()
+    expect(invitations.queryByTitle("Tags")).toBeNull()
+    expect(invitations.queryByTitle("Helper")).toBeNull()
+  })
+
+  it("AC-17 writes a number and a date in the person's language (#167)", async () => {
+    vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
+    setupFields({ Fields: ["Estimate", "Due"] })
+    const room = within(await card(/Book the room/))
+    expect(room.getByTitle("Estimate")).toHaveTextContent("1,5")
+    expect(room.getByTitle("Due")).toHaveTextContent("20/11/2026")
+  })
+
+  it("AC-18 marks a card due before today as overdue, but not in the last column (#167)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-12-01T10:00:00Z"))
+    try {
+      setupFields({ Due: "Due" })
+      const room = within(await card(/Book the room/))
+      expect(room.getByTitle("Due")).toHaveTextContent(new Date(Date.UTC(2026, 10, 20)).toLocaleDateString("en", { timeZone: "UTC" }))
+      expect(room.getByText("Overdue")).toBeInTheDocument()
+      expect(within(await card(/Send the invitations/)).queryByText("Overdue")).toBeNull()
+      // Done is the board's last column: finished work isn't overdue.
+      const paid = within(await card(/Pay the caterer/))
+      expect(paid.getByTitle("Due")).toBeInTheDocument()
+      expect(paid.queryByText("Overdue")).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("AC-19 gives each card a stripe in its status's colour (#167)", async () => {
+    setupFields()
+    // Doing is #2563EB in the Status choices; To do has no colour.
+    expect((await card(/Send the invitations/)).style.borderLeftColor).toBe("rgb(37, 99, 235)")
+    expect((await card(/Book the room/)).style.borderLeftColor).toBe("")
+  })
+
+  it("AC-19 takes the stripe from the mapped Color column instead (#167)", async () => {
+    setupFields({ Color: "Priority" })
+    expect((await card(/Book the room/)).style.borderLeftColor).toBe("rgb(220, 38, 38)")
+    expect((await card(/Send the invitations/)).style.borderLeftColor).toBe("rgb(163, 230, 53)")
+    // No priority: no stripe, though its status has a colour.
+    expect((await card(/Pay the caterer/)).style.borderLeftColor).toBe("")
   })
 
   it("AC-13 orders each column's cards by the Position column (#166)", async () => {

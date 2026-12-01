@@ -2,6 +2,12 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.6.0 (2026-12-01)
+
+- Cards can show more of the row: map columns to Fields and each card shows their values under its notes, each by its type. Choices show in their colours, references by their shown text, toggles as a ticked or empty box, dates and numbers as your language writes them. An empty value takes no room.
+- Map a Due date and each card shows it, marked "Overdue" once it has passed, unless the card is in the board's last column.
+- Each card has a coloured stripe: its status's colour, or, when you map a Color column (a Choice column, a priority for instance), that choice's colour.
+
 ## 0.5.0 (2026-12-01)
 
 - Cards keep an order within their column when you map a Position column (a number). Drop a card above or below another and it goes exactly there, shown by a line while you drag. Its new Position falls between its neighbours', so no other row changes.

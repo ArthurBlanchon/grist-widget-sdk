@@ -5,7 +5,7 @@ import { gristModifyColumnAction } from "grist-widget-sdk/actions"
 
 import { choiceColors, choiceStyles } from "@shared/choice-colors"
 
-import { useT } from "@shared/i18n"
+import { detectLocale, useT } from "@shared/i18n"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 import { Card, CardContent } from "@shared/ui/card"
@@ -13,6 +13,7 @@ import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { reportUrl } from "@shared/report-url"
 
+import { asDate, cardField, CardFields, dateText, isEmpty, spoken } from "./card-fields"
 import { boardColumns, inOrder, mappingCollisions, moveColumn, neighbour, positionAt, readOrder } from "./board"
 import { messages } from "./messages"
 
@@ -29,10 +30,23 @@ export const widget = defineGristWidget({
     { name: "Status", type: "Choice,Text", title: "Status" },
     { name: "Notes", type: "Text", optional: true, title: "Notes on the card" },
     { name: "Position", type: "Numeric", optional: true, title: "Card order within its column" },
+    { name: "Fields", optional: true, allowMultiple: true, title: "More fields on the card" },
+    { name: "Due", type: "Date,DateTime", optional: true, title: "Due date" },
+    { name: "Color", type: "Choice", optional: true, title: "Card colour (a Choice column)" },
   ],
 })
 
-type Card = { id: number; title: string; status: string; notes: string | null; position: number | null }
+type Card = {
+  id: number
+  title: string
+  status: string
+  notes: string | null
+  position: number | null
+  /** The Fields columns' values, in the order mapped; the Due date; the Color choice. */
+  fields: readonly unknown[]
+  due: unknown
+  color: string | null
+}
 /** Where a dragged card would land: its column, and the card it goes before (null: the end). */
 type DropAt = { status: string; beforeId: number | null }
 
@@ -56,6 +70,9 @@ export default function App() {
         status: row.Status ?? "",
         notes: row.Notes || null,
         position: typeof row.Position === "number" && Number.isFinite(row.Position) ? row.Position : null,
+        fields: Array.isArray(row.Fields) ? row.Fields : [],
+        due: row.Due ?? null,
+        color: typeof row.Color === "string" && row.Color ? row.Color : null,
       })),
     [w.mappedRecords, t],
   )
@@ -77,25 +94,39 @@ export default function App() {
   const tableId = w.currentTableId
   const statusColId = typeof w.mappings.Status === "string" ? w.mappings.Status : null
   const { listColumns, applyActions } = w
-  const [statusColumn, setStatusColumn] = useState<GristColumnInfo | null>(null)
+  // The table's columns, read once and again after the widget changes one: their types, names and choices.
+  const [tableColumns, setTableColumns] = useState<ReadonlyMap<string, GristColumnInfo>>(new Map())
   const [schemaVersion, setSchemaVersion] = useState(0)
   useEffect(() => {
-    if (!tableId || !statusColId) return
+    if (!tableId) return
     let live = true
     listColumns(tableId).then(
-      (cols) => live && setStatusColumn(cols.find((c) => c.colId === statusColId) ?? null),
-      () => live && setStatusColumn(null),
+      (cols) => live && setTableColumns(new Map(cols.map((c) => [c.colId, c]))),
+      () => live && setTableColumns(new Map()),
     )
     return () => {
       live = false
     }
-  }, [listColumns, tableId, statusColId, schemaVersion])
+  }, [listColumns, tableId, schemaVersion])
+  const statusColumn = (statusColId && tableColumns.get(statusColId)) || null
   const isChoice = statusColumn?.type === "Choice"
   const choices = useMemo(
     () => (isChoice ? normalizeGristChoiceListEntries(statusColumn?.widgetOptions).map((c) => c.value) : []),
     [isChoice, statusColumn],
   )
   const styles = useMemo(() => choiceStyles(isChoice ? statusColumn?.widgetOptions : undefined), [isChoice, statusColumn])
+
+  // More of the row on each card (#167): the Fields columns, a due date, a colour.
+  const locale = detectLocale()
+  const mappedFields = w.mappings.Fields
+  const fieldKey = (Array.isArray(mappedFields) ? mappedFields : typeof mappedFields === "string" && mappedFields ? [mappedFields] : []).join("\n")
+  const cardFields = useMemo(() => (fieldKey ? fieldKey.split("\n").map((id) => cardField(id, tableColumns.get(id))) : []), [fieldKey, tableColumns])
+  const dueColId = typeof w.mappings.Due === "string" && w.mappings.Due ? w.mappings.Due : null
+  const dueField = dueColId ? cardField(dueColId, tableColumns.get(dueColId)) : null
+  const colorColId = typeof w.mappings.Color === "string" && w.mappings.Color ? w.mappings.Color : null
+  const colorStyles = useMemo(() => (colorColId ? choiceStyles(tableColumns.get(colorColId)?.widgetOptions) : null), [colorColId, tableColumns])
+  /** The card's stripe: its Color choice's fill when Color is mapped, its status's otherwise. */
+  const stripe = (card: Card) => (colorStyles ? (card.color ? colorStyles.get(card.color)?.fillColor : undefined) : styles.get(card.status)?.fillColor)
 
   const order = readOrder(w.widgetOptions)
   const statuses = cards.map((c) => c.status)
@@ -104,6 +135,21 @@ export default function App() {
   const columns = boardColumns(kept, [...(statuses.includes("") ? [""] : []), ...choices, ...statuses])
   const outsideChoices = (status: string) => isChoice && status !== "" && !choices.includes(status)
   const collisions = mappingCollisions(w.mappings)
+  // Past its due date, unless in the last column, where finished work goes. A Date is a day: due today isn't late.
+  const now = new Date()
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  const overdue = (card: Card, due: Date | null) =>
+    due !== null && card.status !== columns[columns.length - 1] && (dueField?.type === "DateTime" ? due < now : due.getTime() < today)
+  /** A card's name for a screen reader: its title, notes and column, then its fields and due date. */
+  const cardName = (card: Card, label: string, due: Date | null) => {
+    const base = card.notes ? t("cardNotes", { title: card.title, notes: card.notes, status: label }) : t("card", { title: card.title, status: label })
+    const more = cardFields
+      .map((f, i) => ({ f, v: card.fields[i] }))
+      .filter(({ v }) => !isEmpty(v))
+      .map(({ f, v }) => `${f.label}: ${spoken(f, v, locale, t("yes"), t("no"))}`)
+    if (dueField && due) more.push(`${dueField.label}: ${dateText(due, dueField.type, locale)}${overdue(card, due) ? `, ${t("overdue")}` : ""}`)
+    return more.length ? `${base}; ${more.join(", ")}` : base
+  }
 
   async function save(write: () => Promise<unknown>): Promise<boolean> {
     setError(null)
@@ -320,77 +366,93 @@ export default function App() {
                   </Button>
                 </header>
                 <ul className="flex min-h-16 flex-col gap-2 overflow-y-auto">
-                  {inColumn.filter((card, j) => j < (listed[status] ?? CARDS_SHOWN) || card.id === w.record?.id).map((card, j, shown) => (
-                    <li key={card.id} className="flex flex-col gap-2">
-                      {dragged !== null && hasPosition && dropAt?.status === status && dropAt.beforeId === card.id ? indicator : null}
-                      <Card
-                        role="button"
-                        tabIndex={0}
-                        draggable
-                        ref={(el: HTMLDivElement | null) => {
-                          if (el) cardRefs.current.set(card.id, el)
-                          else cardRefs.current.delete(card.id)
-                        }}
-                        aria-label={card.notes ? t("cardNotes", { title: card.title, notes: card.notes, status: label }) : t("card", { title: card.title, status: label })}
-                        aria-describedby="card-hint"
-                        aria-pressed={w.record?.id === card.id}
-                        onClick={() => void w.setCursorPosition({ rowId: card.id })}
-                        onKeyDown={(e) => onCardKey(e, card)}
-                        onDragStart={(e) => {
-                          setDragged(card.id)
-                          // A drag carries data, or Chrome on Android doesn't start it.
-                          e.dataTransfer?.setData("text/plain", card.title)
-                          if (e.dataTransfer) e.dataTransfer.effectAllowed = "move"
-                        }}
-                        onDragEnd={() => {
-                          setDragged(null)
-                          setDropAt(null)
-                        }}
-                        onDragOver={(e) => {
-                          if (!hasPosition) return
-                          e.preventDefault()
-                          e.stopPropagation()
-                          if (card.id === dragged) return
-                          // The upper half puts the dragged card before this one; the lower, after it
-                          // (before the next card that isn't the dragged one).
-                          const box = e.currentTarget.getBoundingClientRect()
-                          const before = e.clientY < box.top + box.height / 2
-                          const rest = shown.filter((c) => c.id !== dragged)
-                          const beforeId = before ? card.id : (rest[rest.findIndex((c) => c.id === card.id) + 1]?.id ?? null)
-                          if (dropAt?.status !== status || dropAt.beforeId !== beforeId) setDropAt({ status, beforeId })
-                        }}
-                        className="cursor-grab gap-0 py-0 transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-primary"
-                      >
-                        <CardContent className="flex flex-col gap-1 p-3">
-                          <span className="text-sm font-medium">{card.title}</span>
-                          {card.notes ? (
-                            <span className="line-clamp-3 text-xs text-muted-foreground">{card.notes}</span>
-                          ) : null}
-                        </CardContent>
-                      </Card>
-                      {w.record?.id === card.id && !w.readOnly ? (
-                        <NativeSelect
-                          aria-label={t("moveTo", { title: card.title })}
-                          value=""
-                          className="h-7 text-xs"
-                          onKeyDown={(e) => e.stopPropagation()}
-                          onChange={(e) => moveFromMenu(card, e.target.value)}
+                  {inColumn.filter((card, j) => j < (listed[status] ?? CARDS_SHOWN) || card.id === w.record?.id).map((card, j, shown) => {
+                    const due = dueField ? asDate(card.due, dueField.type) : null
+                    const color = stripe(card)
+                    return (
+                      <li key={card.id} className="flex flex-col gap-2">
+                        {dragged !== null && hasPosition && dropAt?.status === status && dropAt.beforeId === card.id ? indicator : null}
+                        <Card
+                          role="button"
+                          tabIndex={0}
+                          draggable
+                          ref={(el: HTMLDivElement | null) => {
+                            if (el) cardRefs.current.set(card.id, el)
+                            else cardRefs.current.delete(card.id)
+                          }}
+                          aria-label={cardName(card, label, due)}
+                          style={color ? { borderLeftColor: color } : undefined}
+                          aria-describedby="card-hint"
+                          aria-pressed={w.record?.id === card.id}
+                          onClick={() => void w.setCursorPosition({ rowId: card.id })}
+                          onKeyDown={(e) => onCardKey(e, card)}
+                          onDragStart={(e) => {
+                            setDragged(card.id)
+                            // A drag carries data, or Chrome on Android doesn't start it.
+                            e.dataTransfer?.setData("text/plain", card.title)
+                            if (e.dataTransfer) e.dataTransfer.effectAllowed = "move"
+                          }}
+                          onDragEnd={() => {
+                            setDragged(null)
+                            setDropAt(null)
+                          }}
+                          onDragOver={(e) => {
+                            if (!hasPosition) return
+                            e.preventDefault()
+                            e.stopPropagation()
+                            if (card.id === dragged) return
+                            // The upper half puts the dragged card before this one; the lower, after it
+                            // (before the next card that isn't the dragged one).
+                            const box = e.currentTarget.getBoundingClientRect()
+                            const before = e.clientY < box.top + box.height / 2
+                            const rest = shown.filter((c) => c.id !== dragged)
+                            const beforeId = before ? card.id : (rest[rest.findIndex((c) => c.id === card.id) + 1]?.id ?? null)
+                            if (dropAt?.status !== status || dropAt.beforeId !== beforeId) setDropAt({ status, beforeId })
+                          }}
+                          className={`${color ? "border-l-4 " : ""}cursor-grab gap-0 py-0 transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-primary`}
                         >
-                          <NativeSelectOption value="">{t("moveToPlaceholder")}</NativeSelectOption>
-                          {hasPosition && j > 0 ? <NativeSelectOption value="top">{t("moveToTop")}</NativeSelectOption> : null}
-                          {hasPosition && j < shown.length - 1 ? <NativeSelectOption value="bottom">{t("moveToBottom")}</NativeSelectOption> : null}
-                          {columns
-                            .slice(0, COLUMNS_SHOWN)
-                            .filter((other) => other !== status)
-                            .map((other) => (
-                              <NativeSelectOption key={other} value={`col:${other}`}>
-                                {other || t("noStatus")}
-                              </NativeSelectOption>
-                            ))}
-                        </NativeSelect>
-                      ) : null}
-                    </li>
-                  ))}
+                          <CardContent className="flex flex-col gap-1 p-3">
+                            <span className="text-sm font-medium">{card.title}</span>
+                            {card.notes ? (
+                              <span className="line-clamp-3 text-xs text-muted-foreground">{card.notes}</span>
+                            ) : null}
+                            <CardFields fields={cardFields} values={card.fields} locale={locale} yes={t("yes")} no={t("no")} />
+                            {dueField && due ? (
+                              <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                                <span title={dueField.label}>{dateText(due, dueField.type, locale)}</span>
+                                {overdue(card, due) ? (
+                                  <Badge variant="outline" className="border-destructive text-destructive">
+                                    {t("overdue")}
+                                  </Badge>
+                                ) : null}
+                              </span>
+                            ) : null}
+                          </CardContent>
+                        </Card>
+                        {w.record?.id === card.id && !w.readOnly ? (
+                          <NativeSelect
+                            aria-label={t("moveTo", { title: card.title })}
+                            value=""
+                            className="h-7 text-xs"
+                            onKeyDown={(e) => e.stopPropagation()}
+                            onChange={(e) => moveFromMenu(card, e.target.value)}
+                          >
+                            <NativeSelectOption value="">{t("moveToPlaceholder")}</NativeSelectOption>
+                            {hasPosition && j > 0 ? <NativeSelectOption value="top">{t("moveToTop")}</NativeSelectOption> : null}
+                            {hasPosition && j < shown.length - 1 ? <NativeSelectOption value="bottom">{t("moveToBottom")}</NativeSelectOption> : null}
+                            {columns
+                              .slice(0, COLUMNS_SHOWN)
+                              .filter((other) => other !== status)
+                              .map((other) => (
+                                <NativeSelectOption key={other} value={`col:${other}`}>
+                                  {other || t("noStatus")}
+                                </NativeSelectOption>
+                              ))}
+                          </NativeSelect>
+                        ) : null}
+                      </li>
+                    )
+                  })}
                   {dragged !== null && dropAt?.status === status && dropAt.beforeId === null && (hasPosition || inColumn.every((c) => c.id !== dragged)) ? indicator : null}
                   {inColumn.length === 0 ? <li className="text-xs text-muted-foreground">{t("noCards")}</li> : null}
                 </ul>

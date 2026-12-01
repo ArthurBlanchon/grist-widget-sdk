@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react"
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react"
 
 import { defineGristWidget, normalizeGristChoiceListEntries, type GristColumnInfo } from "grist-widget-sdk"
 import { gristModifyColumnAction } from "grist-widget-sdk/actions"
@@ -16,7 +16,7 @@ import { reportUrl } from "@shared/report-url"
 import { CardPanel } from "./card-panel"
 import { fold, NO_VIEW, useRememberedView } from "./view"
 import { asDate, cardField, CardFields, dateText, isEmpty, spoken } from "./card-fields"
-import { boardColumns, inOrder, mappingCollisions, moveColumn, neighbour, positionAt, readOrder } from "./board"
+import { boardColumns, inOrder, mappingCollisions, moveColumn, neighbour, positionAt, readCollapsed, readLimits, readOrder } from "./board"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -57,6 +57,7 @@ const CARDS_SHOWN = 50
 const COLUMNS_SHOWN = 20
 /** Values a filter shows as buttons; past them, a list. */
 const FILTER_BUTTONS = 8
+const ARROWS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]
 
 export default function App() {
   const w = widget.useGrist()
@@ -101,21 +102,9 @@ export default function App() {
   // The Status column itself: a Choice column's choices give the board its columns, in their order and colours.
   const tableId = w.currentTableId
   const statusColId = typeof w.mappings.Status === "string" ? w.mappings.Status : null
-  const { listColumns, applyActions } = w
-  // The table's columns, read once and again after the widget changes one: their types, names and choices.
-  const [tableColumns, setTableColumns] = useState<ReadonlyMap<string, GristColumnInfo>>(new Map())
+  const { applyActions } = w
   const [schemaVersion, setSchemaVersion] = useState(0)
-  useEffect(() => {
-    if (!tableId) return
-    let live = true
-    listColumns(tableId).then(
-      (cols) => live && setTableColumns(new Map(cols.map((c) => [c.colId, c]))),
-      () => live && setTableColumns(new Map()),
-    )
-    return () => {
-      live = false
-    }
-  }, [listColumns, tableId, schemaVersion])
+  const tableColumns = useTableColumns(schemaVersion)
   const statusColumn = (statusColId && tableColumns.get(statusColId)) || null
   const isChoice = statusColumn?.type === "Choice"
   const choices = useMemo(
@@ -225,6 +214,11 @@ export default function App() {
     const position = hasPosition ? positionAt(columnCards(status).filter((c) => c.id !== card.id), beforeId) : null
     if (card.status === status && (!hasPosition || position === card.position)) return
     if (hasPosition && card.status === status && beforeId === card.id) return
+    await place(card, status, position)
+  }
+
+  /** Writes the card's Status (and Position), showing it there at once and back again if Grist refuses. */
+  async function place(card: Card, status: string, position: number | null) {
     setMoving((m) => new Map([...m].filter(([, to]) => to.rows === fromRows)).set(card.id, { status, position: hasPosition ? position : card.position, rows: fromRows }))
     const done = await save(async () => {
       await w.updateRecord(card.id, hasPosition ? { Status: status, Position: position } : { Status: status })
@@ -303,33 +297,102 @@ export default function App() {
     void moveCard(card, target, beforeId)
   }
 
-  function onCardKey(e: KeyboardEvent, card: Card) {
-    if (e.key === "Enter") {
-      e.preventDefault()
-      openCard(card)
-      return
-    }
-    // Alt with up or down: the card's place in its column, kept in the Position column.
-    if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown") && hasPosition) {
-      e.preventDefault()
+  // The card picked up from the keyboard (Space), and where it was, to put it back (Escape).
+  const [grabbed, setGrabbed] = useState<{ id: number; status: string; position: number | null } | null>(null)
+  // The card last focused: its column's Tab stop (#169).
+  const [focusedId, setFocusedId] = useState<number | null>(null)
+  const collapsed = readCollapsed(w.widgetOptions)
+  const limits = readLimits(w.widgetOptions)
+  const visibleColumns = columns.slice(0, COLUMNS_SHOWN)
+  /** The cards a column lists: those the person's view lets through, the first 50 or more, and the selected one. */
+  const listedCards = (status: string) =>
+    collapsed.includes(status) ? [] : shownCards(status).filter((card, j) => j < (listed[status] ?? CARDS_SHOWN) || card.id === w.record?.id)
+  /** The card of a column that Tab stops on: the one last focused, else the selected one, else the first. */
+  const tabStop = (list: readonly Card[]) => (list.find((c) => c.id === focusedId) ?? list.find((c) => c.id === w.record?.id) ?? list[0])?.id
+
+  /** One step of a card from the keyboard: up or down its column (with Position), left or right a column. */
+  function step(card: Card, key: string) {
+    if (key === "ArrowUp" || key === "ArrowDown") {
+      if (!hasPosition) return
       const column = shownCards(card.status)
       const i = column.findIndex((c) => c.id === card.id)
-      const beforeId = e.key === "ArrowUp" ? column[i - 1]?.id : i + 1 < column.length ? (column[i + 2]?.id ?? null) : undefined
+      const beforeId = key === "ArrowUp" ? column[i - 1]?.id : i + 1 < column.length ? (column[i + 2]?.id ?? null) : undefined
       if (beforeId === undefined) return
       focusAfterMove.current = { id: card.id, status: card.status }
-      setAnnouncement(t(e.key === "ArrowUp" ? "movedUp" : "movedDown", { title: card.title }))
+      setAnnouncement(t(key === "ArrowUp" ? "movedUp" : "movedDown", { title: card.title }))
       void moveCard(card, card.status, beforeId)
       return
     }
-    const delta = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0
-    if (delta === 0) return
-    e.preventDefault()
-    const target = neighbour(columns, card.status, delta)
+    const target = neighbour(columns, card.status, key === "ArrowLeft" ? -1 : 1)
     if (target === null) return
     focusAfterMove.current = { id: card.id, status: target }
     setAnnouncement(t("moved", { title: card.title, status: target || t("noStatus") }))
     void moveCard(card, target)
   }
+
+  /** Puts a picked-up card back where it was picked up. */
+  function putBack(card: Card, from: { status: string; position: number | null }) {
+    focusAfterMove.current = { id: card.id, status: from.status }
+    setAnnouncement(t("putBack", { title: card.title, status: from.status || t("noStatus") }))
+    if (card.status === from.status && card.position === from.position) return
+    void place(card, from.status, from.position)
+  }
+
+  function onCardKey(e: KeyboardEvent, card: Card) {
+    // A card picked up: the arrow keys move it, Space or Enter drops it, Escape puts it back.
+    if (grabbed?.id === card.id) {
+      if (ARROWS.includes(e.key)) step(card, e.key)
+      else if (e.key === " " || e.key === "Enter") {
+        setGrabbed(null)
+        setAnnouncement(t("dropped", { title: card.title, status: card.status || t("noStatus") }))
+      } else if (e.key === "Escape") {
+        setGrabbed(null)
+        putBack(card, grabbed)
+      } else return
+      e.preventDefault()
+      return
+    }
+    if (e.key === "Enter") {
+      e.preventDefault()
+      openCard(card)
+      return
+    }
+    if (e.key === " ") {
+      e.preventDefault()
+      setGrabbed({ id: card.id, status: card.status, position: card.position })
+      setAnnouncement(t("pickedUp", { title: card.title }))
+      return
+    }
+    // Alt with an arrow key: the card moves at once.
+    if (e.altKey && ARROWS.includes(e.key)) {
+      e.preventDefault()
+      step(card, e.key)
+      return
+    }
+    // The arrow keys, Home and End: the focus goes from card to card, one Tab stop per column.
+    const list = listedCards(card.status)
+    const i = list.findIndex((c) => c.id === card.id)
+    let target: number | undefined
+    if (e.key === "ArrowUp") target = list[i - 1]?.id
+    else if (e.key === "ArrowDown") target = list[i + 1]?.id
+    else if (e.key === "Home") target = list[0]?.id
+    else if (e.key === "End") target = list[list.length - 1]?.id
+    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      const delta = e.key === "ArrowLeft" ? -1 : 1
+      for (let c = visibleColumns.indexOf(card.status) + delta; c >= 0 && c < visibleColumns.length; c += delta) {
+        const other = listedCards(visibleColumns[c]!)
+        if (other.length > 0) {
+          target = other[Math.min(i, other.length - 1)]!.id
+          break
+        }
+      }
+    } else return
+    e.preventDefault()
+    if (target !== undefined) cardRefs.current.get(target)?.focus()
+  }
+
+  const toggleCollapsed = (status: string) =>
+    void save(() => w.patchWidgetOptions({ collapsed: collapsed.includes(status) ? collapsed.filter((c) => c !== status) : [...collapsed, status] }))
 
   return (
     <main className="flex h-svh min-h-0 flex-col gap-3 bg-background p-4 text-foreground">
@@ -439,15 +502,21 @@ export default function App() {
         <p className="m-auto max-w-sm text-center text-sm text-muted-foreground">{t("empty")}</p>
       ) : (
         <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto">
-          {columns.slice(0, COLUMNS_SHOWN).map((status, index) => {
+          {visibleColumns.map((status, index) => {
             const label = status || t("noStatus")
             const inColumn = shownCards(status)
+            const listedHere = listedCards(status)
+            const stopId = tabStop(listedHere)
+            const isCollapsed = collapsed.includes(status)
+            const total = columnCards(status).length
+            const limit = limits[status]
+            const over = limit !== undefined && total > limit
             const indicator = <li aria-hidden="true" className="h-0.5 shrink-0 rounded-full bg-primary" />
             return (
               <section
                 key={status}
                 aria-label={label}
-                className="flex w-72 shrink-0 flex-col gap-2 rounded-lg border bg-muted/40 p-3"
+                className={`${isCollapsed ? "w-auto" : "w-72"} flex shrink-0 flex-col gap-2 rounded-lg border bg-muted/40 p-3`}
                 onDragOver={(e) => {
                   e.preventDefault()
                   if (e.dataTransfer) e.dataTransfer.dropEffect = "move"
@@ -467,6 +536,15 @@ export default function App() {
                 }}
               >
                 <header className="flex items-center gap-1">
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-label={t(isCollapsed ? "expand" : "collapse", { name: label })}
+                    aria-expanded={!isCollapsed}
+                    onClick={() => toggleCollapsed(status)}
+                  >
+                    {isCollapsed ? "▸" : "▾"}
+                  </Button>
                   <h2 className="flex min-w-0 flex-1 items-center gap-1 text-sm font-semibold">
                     {choiceColors(styles.get(status)) ? (
                       <span className="truncate rounded-sm px-1" style={choiceColors(styles.get(status))}>
@@ -481,171 +559,190 @@ export default function App() {
                       </Badge>
                     ) : null}
                   </h2>
-                  <Badge variant="secondary">{inColumn.length}</Badge>
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    aria-label={t("moveColumnLeft", { name: label })}
-                    disabled={index === 0}
-                    onClick={() => void saveOrder(moveColumn(columns, status, -1))}
+                  <Badge
+                    variant={over ? "outline" : "secondary"}
+                    className={over ? "border-destructive text-destructive" : undefined}
+                    title={over ? t("overLimit", { limit }) : undefined}
                   >
-                    ‹
-                  </Button>
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    aria-label={t("moveColumnRight", { name: label })}
-                    disabled={index === columns.length - 1}
-                    onClick={() => void saveOrder(moveColumn(columns, status, 1))}
-                  >
-                    ›
-                  </Button>
+                    {limit !== undefined ? `${total} / ${limit}` : total}
+                  </Badge>
+                  {isCollapsed ? null : (
+                    <>
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={t("moveColumnLeft", { name: label })}
+                        disabled={index === 0}
+                        onClick={() => void saveOrder(moveColumn(columns, status, -1))}
+                      >
+                        ‹
+                      </Button>
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={t("moveColumnRight", { name: label })}
+                        disabled={index === columns.length - 1}
+                        onClick={() => void saveOrder(moveColumn(columns, status, 1))}
+                      >
+                        ›
+                      </Button>
+                    </>
+                  )}
                 </header>
-                <ul className="flex min-h-16 flex-col gap-2 overflow-y-auto">
-                  {inColumn.filter((card, j) => j < (listed[status] ?? CARDS_SHOWN) || card.id === w.record?.id).map((card, j, shown) => {
-                    const due = dueField ? asDate(card.due, dueField.type) : null
-                    const color = stripe(card)
-                    return (
-                      <li key={card.id} className="flex flex-col gap-2">
-                        {dragged !== null && hasPosition && dropAt?.status === status && dropAt.beforeId === card.id ? indicator : null}
-                        <Card
-                          role="button"
-                          tabIndex={0}
-                          draggable
-                          ref={(el: HTMLDivElement | null) => {
-                            if (el) cardRefs.current.set(card.id, el)
-                            else cardRefs.current.delete(card.id)
-                          }}
-                          aria-label={cardName(card, label, due)}
-                          style={color ? { borderLeftColor: color } : undefined}
-                          aria-describedby="card-hint"
-                          aria-pressed={w.record?.id === card.id}
-                          onClick={() => void w.setCursorPosition({ rowId: card.id })}
-                        onDoubleClick={() => openCard(card)}
-                          onKeyDown={(e) => onCardKey(e, card)}
-                          onDragStart={(e) => {
-                            setDragged(card.id)
-                            // A drag carries data, or Chrome on Android doesn't start it.
-                            e.dataTransfer?.setData("text/plain", card.title)
-                            if (e.dataTransfer) e.dataTransfer.effectAllowed = "move"
-                          }}
-                          onDragEnd={() => {
-                            setDragged(null)
-                            setDropAt(null)
-                          }}
-                          onDragOver={(e) => {
-                            if (!hasPosition) return
-                            e.preventDefault()
-                            e.stopPropagation()
-                            if (card.id === dragged) return
-                            // The upper half puts the dragged card before this one; the lower, after it
-                            // (before the next card that isn't the dragged one).
-                            const box = e.currentTarget.getBoundingClientRect()
-                            const before = e.clientY < box.top + box.height / 2
-                            const rest = shown.filter((c) => c.id !== dragged)
-                            const beforeId = before ? card.id : (rest[rest.findIndex((c) => c.id === card.id) + 1]?.id ?? null)
-                            if (dropAt?.status !== status || dropAt.beforeId !== beforeId) setDropAt({ status, beforeId })
-                          }}
-                          className={`${color ? "border-l-4 " : ""}cursor-grab gap-0 py-0 transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-primary`}
-                        >
-                          <CardContent className="flex flex-col gap-1 p-3">
-                            <span className="text-sm font-medium">{card.title}</span>
-                            {card.notes ? (
-                              <span className="line-clamp-3 text-xs text-muted-foreground">{card.notes}</span>
-                            ) : null}
-                            <CardFields fields={cardFields} values={card.fields} locale={locale} yes={t("yes")} no={t("no")} />
-                            {dueField && due ? (
-                              <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                                <span title={dueField.label}>{dateText(due, dueField.type, locale)}</span>
-                                {overdue(card, due) ? (
-                                  <Badge variant="outline" className="border-destructive text-destructive">
-                                    {t("overdue")}
-                                  </Badge>
+                {isCollapsed ? null : (
+                  <>
+                    <ul className="flex min-h-16 flex-col gap-2 overflow-y-auto">
+                      {listedHere.map((card, j, shown) => {
+                        const due = dueField ? asDate(card.due, dueField.type) : null
+                        const color = stripe(card)
+                        return (
+                          <li key={card.id} className="flex flex-col gap-2">
+                            {dragged !== null && hasPosition && dropAt?.status === status && dropAt.beforeId === card.id ? indicator : null}
+                            <Card
+                              role="button"
+                              tabIndex={card.id === stopId ? 0 : -1}
+                              draggable
+                              ref={(el: HTMLDivElement | null) => {
+                                if (el) cardRefs.current.set(card.id, el)
+                                else cardRefs.current.delete(card.id)
+                              }}
+                              aria-label={cardName(card, label, due)}
+                              style={color ? { borderLeftColor: color } : undefined}
+                              aria-describedby="card-hint"
+                              aria-pressed={w.record?.id === card.id}
+                              onClick={() => void w.setCursorPosition({ rowId: card.id })}
+                            onDoubleClick={() => openCard(card)}
+                              onKeyDown={(e) => onCardKey(e, card)}
+                              onFocus={() => {
+                                setFocusedId(card.id)
+                                if (grabbed && grabbed.id !== card.id) setGrabbed(null)
+                              }}
+                              data-grabbed={grabbed?.id === card.id ? "" : undefined}
+                              onDragStart={(e) => {
+                                setDragged(card.id)
+                                // A drag carries data, or Chrome on Android doesn't start it.
+                                e.dataTransfer?.setData("text/plain", card.title)
+                                if (e.dataTransfer) e.dataTransfer.effectAllowed = "move"
+                              }}
+                              onDragEnd={() => {
+                                setDragged(null)
+                                setDropAt(null)
+                              }}
+                              onDragOver={(e) => {
+                                if (!hasPosition) return
+                                e.preventDefault()
+                                e.stopPropagation()
+                                if (card.id === dragged) return
+                                // The upper half puts the dragged card before this one; the lower, after it
+                                // (before the next card that isn't the dragged one).
+                                const box = e.currentTarget.getBoundingClientRect()
+                                const before = e.clientY < box.top + box.height / 2
+                                const rest = shown.filter((c) => c.id !== dragged)
+                                const beforeId = before ? card.id : (rest[rest.findIndex((c) => c.id === card.id) + 1]?.id ?? null)
+                                if (dropAt?.status !== status || dropAt.beforeId !== beforeId) setDropAt({ status, beforeId })
+                              }}
+                              className={`${color ? "border-l-4 " : ""}cursor-grab gap-0 py-0 transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-primary data-grabbed:shadow-lg data-grabbed:ring-2 data-grabbed:ring-ring`}
+                            >
+                              <CardContent className="flex flex-col gap-1 p-3">
+                                <span className="text-sm font-medium">{card.title}</span>
+                                {card.notes ? (
+                                  <span className="line-clamp-3 text-xs text-muted-foreground">{card.notes}</span>
                                 ) : null}
-                              </span>
+                                <CardFields fields={cardFields} values={card.fields} locale={locale} yes={t("yes")} no={t("no")} />
+                                {dueField && due ? (
+                                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                                    <span title={dueField.label}>{dateText(due, dueField.type, locale)}</span>
+                                    {overdue(card, due) ? (
+                                      <Badge variant="outline" className="border-destructive text-destructive">
+                                        {t("overdue")}
+                                      </Badge>
+                                    ) : null}
+                                  </span>
+                                ) : null}
+                              </CardContent>
+                            </Card>
+                            {w.record?.id === card.id ? (
+                              <div className="flex gap-2">
+                                {w.readOnly ? null : (
+                                  <NativeSelect
+                                    aria-label={t("moveTo", { title: card.title })}
+                                    value=""
+                                    className="h-7 min-w-0 flex-1 text-xs"
+                                    onKeyDown={(e) => e.stopPropagation()}
+                                    onChange={(e) => moveFromMenu(card, e.target.value)}
+                                  >
+                                    <NativeSelectOption value="">{t("moveToPlaceholder")}</NativeSelectOption>
+                                    {hasPosition && j > 0 ? <NativeSelectOption value="top">{t("moveToTop")}</NativeSelectOption> : null}
+                                    {hasPosition && j < shown.length - 1 ? <NativeSelectOption value="bottom">{t("moveToBottom")}</NativeSelectOption> : null}
+                                    {columns
+                                      .slice(0, COLUMNS_SHOWN)
+                                      .filter((other) => other !== status)
+                                      .map((other) => (
+                                        <NativeSelectOption key={other} value={`col:${other}`}>
+                                          {other || t("noStatus")}
+                                        </NativeSelectOption>
+                                      ))}
+                                  </NativeSelect>
+                                )}
+                                <Button size="sm" variant="outline" aria-label={t("openCard")} onClick={() => openCard(card)}>
+                                  {t("open")}
+                                </Button>
+                              </div>
                             ) : null}
-                          </CardContent>
-                        </Card>
-                        {w.record?.id === card.id ? (
-                          <div className="flex gap-2">
-                            {w.readOnly ? null : (
-                              <NativeSelect
-                                aria-label={t("moveTo", { title: card.title })}
-                                value=""
-                                className="h-7 min-w-0 flex-1 text-xs"
-                                onKeyDown={(e) => e.stopPropagation()}
-                                onChange={(e) => moveFromMenu(card, e.target.value)}
-                              >
-                                <NativeSelectOption value="">{t("moveToPlaceholder")}</NativeSelectOption>
-                                {hasPosition && j > 0 ? <NativeSelectOption value="top">{t("moveToTop")}</NativeSelectOption> : null}
-                                {hasPosition && j < shown.length - 1 ? <NativeSelectOption value="bottom">{t("moveToBottom")}</NativeSelectOption> : null}
-                                {columns
-                                  .slice(0, COLUMNS_SHOWN)
-                                  .filter((other) => other !== status)
-                                  .map((other) => (
-                                    <NativeSelectOption key={other} value={`col:${other}`}>
-                                      {other || t("noStatus")}
-                                    </NativeSelectOption>
-                                  ))}
-                              </NativeSelect>
-                            )}
-                            <Button size="sm" variant="outline" aria-label={t("openCard")} onClick={() => openCard(card)}>
-                              {t("open")}
-                            </Button>
-                          </div>
-                        ) : null}
-                      </li>
-                    )
-                  })}
-                  {dragged !== null && dropAt?.status === status && dropAt.beforeId === null && (hasPosition || inColumn.every((c) => c.id !== dragged)) ? indicator : null}
-                  {inColumn.length === 0 ? <li className="text-xs text-muted-foreground">{filtering ? t("noMatch") : t("noCards")}</li> : null}
-                </ul>
-                {inColumn.length > (listed[status] ?? CARDS_SHOWN) ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-auto whitespace-normal"
-                    onClick={() => setListed((l) => ({ ...l, [status]: (l[status] ?? CARDS_SHOWN) + CARDS_SHOWN }))}
-                  >
-                    {t("moreCards", {
-                      n: Math.min(CARDS_SHOWN, inColumn.length - (listed[status] ?? CARDS_SHOWN)),
-                      // The selected card past the cut is shown already.
-                      left: inColumn.filter((c, j) => j >= (listed[status] ?? CARDS_SHOWN) && c.id !== w.record?.id).length,
-                    })}
-                  </Button>
-                ) : null}
-                {w.readOnly ? null : addingIn === status ? (
-                  <form className="flex gap-2" onSubmit={(e) => addCard(e, status)}>
-                    <Input
-                      autoFocus
-                      aria-label={t("newCard", { status: label })}
-                      placeholder={t("newCardPlaceholder")}
-                      value={newTitle}
-                      onChange={(e) => setNewTitle(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Escape") setAddingIn(null)
-                      }}
-                      onBlur={(e) => {
-                        if (!newTitle.trim() && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) setAddingIn(null)
-                      }}
-                      className="h-8"
-                    />
-                    <Button type="submit" size="sm" variant="secondary" disabled={!newTitle.trim()}>
-                      {t("add")}
-                    </Button>
-                  </form>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="justify-start text-muted-foreground"
-                    onClick={() => {
-                      setNewTitle("")
-                      setAddingIn(status)
-                    }}
-                  >
-                    {t("addCard")}
-                  </Button>
+                          </li>
+                        )
+                      })}
+                      {dragged !== null && dropAt?.status === status && dropAt.beforeId === null && (hasPosition || inColumn.every((c) => c.id !== dragged)) ? indicator : null}
+                      {inColumn.length === 0 ? <li className="text-xs text-muted-foreground">{filtering ? t("noMatch") : t("noCards")}</li> : null}
+                    </ul>
+                    {inColumn.length > (listed[status] ?? CARDS_SHOWN) ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-auto whitespace-normal"
+                        onClick={() => setListed((l) => ({ ...l, [status]: (l[status] ?? CARDS_SHOWN) + CARDS_SHOWN }))}
+                      >
+                        {t("moreCards", {
+                          n: Math.min(CARDS_SHOWN, inColumn.length - (listed[status] ?? CARDS_SHOWN)),
+                          // The selected card past the cut is shown already.
+                          left: inColumn.filter((c, j) => j >= (listed[status] ?? CARDS_SHOWN) && c.id !== w.record?.id).length,
+                        })}
+                      </Button>
+                    ) : null}
+                    {w.readOnly ? null : addingIn === status ? (
+                      <form className="flex gap-2" onSubmit={(e) => addCard(e, status)}>
+                        <Input
+                          autoFocus
+                          aria-label={t("newCard", { status: label })}
+                          placeholder={t("newCardPlaceholder")}
+                          value={newTitle}
+                          onChange={(e) => setNewTitle(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") setAddingIn(null)
+                          }}
+                          onBlur={(e) => {
+                            if (!newTitle.trim() && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) setAddingIn(null)
+                          }}
+                          className="h-8"
+                        />
+                        <Button type="submit" size="sm" variant="secondary" disabled={!newTitle.trim()}>
+                          {t("add")}
+                        </Button>
+                      </form>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="justify-start text-muted-foreground"
+                        onClick={() => {
+                          setNewTitle("")
+                          setAddingIn(status)
+                        }}
+                      >
+                        {t("addCard")}
+                      </Button>
+                    )}
+                  </>
                 )}
               </section>
             )
@@ -678,5 +775,100 @@ export default function App() {
         />
       ) : null}
     </main>
+  )
+}
+
+/** The table's columns: their types, names and choices, read once and again when `version` changes. */
+function useTableColumns(version = 0): ReadonlyMap<string, GristColumnInfo> {
+  const w = widget.useGrist()
+  const { listColumns } = w
+  const tableId = w.currentTableId
+  const [columns, setColumns] = useState<ReadonlyMap<string, GristColumnInfo>>(new Map())
+  useEffect(() => {
+    if (!tableId) return
+    let live = true
+    listColumns(tableId).then(
+      (cols) => live && setColumns(new Map(cols.map((c) => [c.colId, c]))),
+      () => live && setColumns(new Map()),
+    )
+    return () => {
+      live = false
+    }
+  }, [listColumns, tableId, version])
+  return columns
+}
+
+/**
+ * The widget's settings, in Grist's "Open configuration" (#169): a limit of
+ * cards per column (work in progress). A column past its limit is flagged on
+ * the board; a move is never blocked.
+ */
+export function Settings() {
+  const w = widget.useGrist()
+  const t = useT(messages)
+  const id = useId()
+  const tableColumns = useTableColumns()
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [error, setError] = useState<string | null>(null)
+  const statusColId = typeof w.mappings.Status === "string" ? w.mappings.Status : null
+  const statusColumn = statusColId ? tableColumns.get(statusColId) : undefined
+  const choices = statusColumn?.type === "Choice" ? normalizeGristChoiceListEntries(statusColumn.widgetOptions).map((c) => c.value) : []
+  const statuses = (w.mappedRecords ?? []).map((row) => row.Status ?? "")
+  const columns = boardColumns(readOrder(w.widgetOptions), [...(statuses.includes("") ? [""] : []), ...choices, ...statuses])
+  const limits = readLimits(w.widgetOptions)
+
+  async function saveLimit(status: string) {
+    if (!(status in drafts)) return
+    const text = drafts[status]!.trim()
+    const n = Number(text)
+    const next = { ...limits }
+    if (text && Number.isInteger(n) && n > 0) next[status] = n
+    else delete next[status]
+    setDrafts((d) => {
+      const rest = { ...d }
+      delete rest[status]
+      return rest
+    })
+    setError(null)
+    try {
+      await w.patchWidgetOptions({ limits: next })
+    } catch (err) {
+      setError(t("saveFailed", { error: err instanceof Error ? err.message : String(err) }))
+    }
+  }
+
+  return (
+    <div className="flex max-w-xs flex-col gap-2 text-sm">
+      <h2 className="font-medium">{t("limitsTitle")}</h2>
+      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        {t("limitsHint")}
+      </p>
+      {columns.slice(0, COLUMNS_SHOWN).map((status) => {
+        const name = status || t("noStatus")
+        return (
+          <label key={status} className="flex items-center justify-between gap-2">
+            <span className="truncate">{name}</span>
+            <Input
+              aria-label={t("limitFor", { name })}
+              aria-describedby={`${id}-hint`}
+              inputMode="numeric"
+              className="h-8 w-20"
+              disabled={w.readOnly || w.optionsIssue !== null}
+              value={drafts[status] ?? (limits[status] !== undefined ? String(limits[status]) : "")}
+              onChange={(e) => setDrafts((d) => ({ ...d, [status]: e.target.value }))}
+              onBlur={() => void saveLimit(status)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void saveLimit(status)
+              }}
+            />
+          </label>
+        )
+      })}
+      {error ? (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </div>
   )
 }

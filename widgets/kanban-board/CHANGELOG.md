@@ -2,6 +2,13 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.8.0 (2026-12-01)
+
+- Search the cards: the board shows only those whose title, notes, fields or due date hold the text, whatever its case and accents.
+- Filter by a Choice or Choice List among the fields on the cards, or the Color column: press its values to show the cards with any of them. Past eight values, a list takes one value instead.
+- The board says how many cards it shows of how many, with a button that shows them all again. A search and a filter add to the section's own filters.
+- Your search and filter come back when you reopen the board in the same browser. They are yours alone: they're never saved in the widget's options, so no one else's board changes.
+
 ## 0.7.0 (2026-12-01)
 
 - Open a card to see and edit its whole row: press Enter on it, double-click it, or use the Open button under the selected card. A side panel shows every column of the row, each edited by its type, as in the Record editor; a formula column is shown, not edited. Save writes only what you changed; Escape or Cancel closes without writing.

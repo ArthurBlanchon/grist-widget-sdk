@@ -4,6 +4,7 @@ title: Kanban board
 category: visualisation
 status: beta
 access: full
+bundle-kb: 135
 ---
 
 # Kanban board
@@ -36,6 +37,11 @@ the widget's options. Adding a column on a Choice Status adds the choice to
 that column. Cards are added, edited and deleted from the board, each a row
 of the table.
 
+## Size
+
+About 130 KB of JavaScript (gzip). The virtualized columns (TanStack
+Virtual, MIT) are about 11 KB of it; budget 135 KB.
+
 ## Acceptance criteria
 
 - **AC-1** Given rows with statuses, when the widget opens, each row is a
@@ -62,8 +68,11 @@ of the table.
   rendered.
 - **AC-8** Given an empty table and no saved columns, a message says rows
   will appear here.
-- **AC-9** Given a column of more than 50 cards, it shows 50 at a time, with a
-  button that shows the next ones; the card selected in Grist is always shown.
+- **AC-9** Given a column of more than 50 cards, it renders the cards as
+  they scroll into view, every one reachable without a "Show more": the card
+  selected in Grist and the card Tab stops on are always rendered, the
+  selected card is scrolled into view when the selection changes, and the
+  keyboard reaches any card. A screen reader hears the column's full count.
   Given more than 20 statuses, the board shows the first 20 columns and says
   how many more there are.
 - **AC-10** Given a card moved with the arrow keys, the keyboard stays on it
@@ -165,8 +174,6 @@ The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-
 
 ## Out of scope
 
-- Columns that scroll their own cards without "Show more" (virtualized):
-  planned, #169.
 - Attachments on a card. In the panel, an Attachments or a Reference List
   column is shown, not edited: Grist's own record card does it.
 

@@ -32,7 +32,8 @@ cards.
 
 `full`: moving a card writes its Status (and its Position, when mapped), and the column order is saved in
 the widget's options. Adding a column on a Choice Status adds the choice to
-that column.
+that column. Cards are added, edited and deleted from the board, each a row
+of the table.
 
 ## Acceptance criteria
 
@@ -100,6 +101,19 @@ that column.
 - **AC-19** Given a Choice Status whose choices have colours, each card has
   a stripe in its status's colour. Given a mapped Color, a Choice column,
   the stripe takes that column's choice colour instead.
+- **AC-20** Given a card, Enter, a double click or its "Open" button opens a
+  side panel with every column of its row, each edited by its type, as the
+  Record editor does; a formula column is shown, not edited. Save writes the
+  cells changed, and only them. Escape or Cancel closes it without writing.
+- **AC-21** Given a column, "Add a card" at its foot takes a title and adds
+  a row with that title and the column's status, at the column's end when
+  Position is mapped. The new card is selected, and the box stays open for
+  the next one.
+- **AC-22** Given an open card, "Delete" asks first; once confirmed, the
+  card's row is removed from the table, and a screen reader is told.
+- **AC-23** Given a document open read-only, the panel shows the row's
+  fields without letting them change, and there is no "Add a card" or
+  "Delete".
 
 ## Standard criteria
 
@@ -113,9 +127,8 @@ The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-
 ## Out of scope
 
 - Swimlanes (a second grouping), WIP limits (planned: #169).
-- Creating, editing or deleting rows from the board: Grist's own table and
-  its record cards do it (planned: #167).
-- Attachments on a card.
+- Attachments on a card. In the panel, an Attachments or a Reference List
+  column is shown, not edited: Grist's own record card does it.
 
 ## Demo data
 

@@ -1,11 +1,22 @@
 import "@testing-library/jest-dom/vitest"
-import { afterEach, describe, expect, it, vi } from "vitest"
-import { act, cleanup, fireEvent, renderWithGrist, screen, waitFor, within } from "grist-widget-sdk/emulator/testing"
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import { act, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
 import App, { widget } from "./App"
 import { expectVolume, VOLUME_TIMEOUT_MS } from "@shared/testing"
 import { demo } from "./demo"
+
+// Radix measures with ResizeObserver, and the side panel is a modal <dialog>: jsdom has neither.
+beforeAll(() => {
+  installJsdomStubs()
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.setAttribute("open", "")
+  }
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.removeAttribute("open")
+  }
+})
 
 afterEach(() => {
   cleanup()
@@ -88,7 +99,7 @@ const row = (emulator: { state: { tables: Map<string, { rows: Record<string, unk
 
 const day = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d) / 1000
 /** A document with more of the row to show on the cards (#167): typed fields, a due date, a colour. */
-function setupFields(mappings: Record<string, string | string[]> = {}) {
+function setupFields(mappings: Record<string, string | string[]> = {}, readOnly = false) {
   const doc = choiceDoc([
     { id: 1, Title: "Book the room", Status: "To do", Notes: null, Owner: "Léa", Estimate: 1.5, Tags: ["L", "venue", "urgent"], Blocked: true, Tech: 1, Due: day(2026, 11, 20), Priority: "High" },
     { id: 2, Title: "Send the invitations", Status: "Doing", Notes: null, Owner: null, Estimate: null, Tags: null, Blocked: false, Tech: 0, Due: day(2026, 12, 15), Priority: "Low" },
@@ -103,9 +114,10 @@ function setupFields(mappings: Record<string, string | string[]> = {}) {
     Tech: { type: "Ref:People", label: "Helper", visibleColRef: 90 },
     Due: { type: "Date", label: "Due" },
     Priority: { type: "Choice", label: "Priority", widgetOptions: { choices: ["High", "Low"], choiceOptions: { High: { fillColor: "#DC2626" }, Low: { fillColor: "#A3E635" } } } },
+    Total: { type: "Numeric", label: "Total", isFormula: true, formula: "$Estimate * 2" },
   })
   doc.tables.People = { columns: { Name: { type: "Text", label: "Name", colRef: 90 } }, rows: [{ id: 1, Name: "Ana" }] }
-  const result = renderWithGrist(<App />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+  const result = renderWithGrist(<App />, { widget, readOnly, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
   result.emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes", ...mappings })
   return result
 }
@@ -222,6 +234,87 @@ describe("Kanban board", () => {
     expect((await card(/Send the invitations/)).style.borderLeftColor).toBe("rgb(163, 230, 53)")
     // No priority: no stripe, though its status has a colour.
     expect((await card(/Pay the caterer/)).style.borderLeftColor).toBe("")
+  })
+
+  it("AC-20 opens a card's row in a side panel with Enter, every column edited by its type (#167)", async () => {
+    setupFields()
+    fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })
+    const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
+    expect(panel.getByLabelText("Title")).toHaveValue("Book the room")
+    expect(panel.getByLabelText("Owner")).toHaveValue("Léa")
+    expect(panel.getByLabelText("Due")).toHaveAttribute("type", "date")
+    expect(panel.getByLabelText("Due")).toHaveValue("2026-11-20")
+    expect(panel.getByRole("switch", { name: "Blocked" })).toBeChecked()
+    expect(panel.getByRole("button", { name: "urgent" })).toHaveAttribute("aria-pressed", "true")
+    // A reference is edited as the row it points to.
+    await waitFor(() => expect(panel.getByLabelText("Helper")).toHaveValue("1"))
+    // A formula is shown, not edited.
+    expect(panel.getByLabelText("Total")).toHaveAttribute("readonly")
+  })
+
+  it("AC-20 saves the cells changed, and only them (#167)", async () => {
+    const { emulator } = setupFields()
+    fireEvent.doubleClick(await card(/Book the room/))
+    const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
+    await waitFor(() => expect(panel.getByLabelText("Helper")).toHaveValue("1"))
+    fireEvent.change(panel.getByLabelText("Notes"), { target: { value: "Room 4, second floor" } })
+    fireEvent.click(panel.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(row(emulator, 1).Notes).toBe("Room 4, second floor"))
+    // Every other cell as it was: the reference still a row id, the list still a list.
+    expect(row(emulator, 1)).toMatchObject({ Owner: "Léa", Tech: 1, Tags: ["L", "venue", "urgent"], Due: day(2026, 11, 20), Blocked: true, Status: "To do" })
+  })
+
+  it("AC-20 opens the selected card from its Open button, and Escape closes it without writing (#167)", async () => {
+    const { emulator } = setupFields()
+    fireEvent.click(await card(/Book the room/))
+    fireEvent.click(await screen.findByRole("button", { name: "Open the card" }))
+    const dialog = await screen.findByRole("dialog", { name: "Book the room" })
+    fireEvent.change(within(dialog).getByLabelText("Notes"), { target: { value: "Not saved" } })
+    fireEvent.keyDown(dialog, { key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(row(emulator, 1).Notes).toBeNull()
+  })
+
+  it("AC-21 adds a card at the foot of a column, with its status, at its end, selected (#167)", async () => {
+    const { emulator } = setupPlaced()
+    await screen.findByRole("button", { name: /Elsewhere/ })
+    fireEvent.click(within(column("Doing")).getByRole("button", { name: "Add a card" }))
+    const box = within(column("Doing")).getByRole("textbox", { name: "Title of the new card in Doing" })
+    fireEvent.change(box, { target: { value: "Call the printer" } })
+    fireEvent.submit(box)
+    await waitFor(() => expect(rowsOf(emulator).find((r) => r.Title === "Call the printer")).toMatchObject({ Status: "Doing" }))
+    expect(rowsOf(emulator).find((r) => r.Title === "Call the printer")!.Position as number).toBeGreaterThan(1)
+    expect(await screen.findByRole("button", { name: /Call the printer/ })).toHaveAttribute("aria-pressed", "true")
+    expect(titlesIn("Doing")).toEqual(["Elsewhere", "Call the printer"])
+    // The box stays open, empty, for the next card.
+    expect(within(column("Doing")).getByRole("textbox", { name: "Title of the new card in Doing" })).toHaveValue("")
+  })
+
+  it("AC-22 asks before deleting a card, then removes its row (#167)", async () => {
+    const { emulator } = setupFields()
+    fireEvent.keyDown(await card(/Pay the caterer/), { key: "Enter" })
+    const panel = within(await screen.findByRole("dialog", { name: "Pay the caterer" }))
+    fireEvent.click(panel.getByRole("button", { name: "Delete" }))
+    expect(rowsOf(emulator).some((r) => r.id === 3)).toBe(true)
+    fireEvent.click(panel.getByRole("button", { name: "Keep it" }))
+    expect(panel.queryByRole("button", { name: "Delete the card" })).toBeNull()
+    fireEvent.click(panel.getByRole("button", { name: "Delete" }))
+    fireEvent.click(panel.getByRole("button", { name: "Delete the card" }))
+    await waitFor(() => expect(rowsOf(emulator).some((r) => r.id === 3)).toBe(false))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(screen.getByText("Pay the caterer deleted")).toBeInTheDocument()
+  })
+
+  it("AC-23 shows the panel without letting a read-only document change (#167)", async () => {
+    setupFields({}, true)
+    await card(/Book the room/)
+    expect(screen.queryByRole("button", { name: "Add a card" })).toBeNull()
+    fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })
+    const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
+    expect(panel.getByLabelText("Title")).toBeDisabled()
+    expect(panel.getByRole("switch", { name: "Blocked" })).toBeDisabled()
+    expect(panel.queryByRole("button", { name: "Save" })).toBeNull()
+    expect(panel.queryByRole("button", { name: "Delete" })).toBeNull()
   })
 
   it("AC-13 orders each column's cards by the Position column (#166)", async () => {

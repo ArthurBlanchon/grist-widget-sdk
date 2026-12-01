@@ -4,6 +4,16 @@
 > date, the skill, and what it did, or that there was nothing to do. A
 > rhythm with no recent line is a missed run.
 
+- 2026-12-01: `sota-review`, the Kanban board alone (by hand, on the
+  maintainer's request for a production-grade Kanban): five issues opened,
+  #165 to #169. They cover the columns from the Choice's choices, drag and
+  drop by touch and keyboard with an order in a column, richer cards with
+  a side panel and create and delete, search and filters, and one Tab stop
+  per column with virtualized columns, collapse, WIP limits and swimlanes.
+  Compared with Airtable, Baserow, the Grist community's kanbans (Ultra
+  Kanban, marine-vll/widget-test) and the drag-and-drop libraries:
+  Pragmatic drag and drop 4.0, dnd-kit (stable line unchanged since
+  2024-12), @tanstack/react-virtual.
 - 2026-11-28: `release-widgets` (by hand, on the maintainer's go, outside
   the monthly run): the SDK fix for a ChoiceList's first choice "E" (#135)
   had stayed out of the catalog, #136 having merged after #137's release.

@@ -123,9 +123,11 @@ Each item is one pull request; the plan says when each milestone is done.
   a person does. Checked by hand for the Gantt on 2026-11-22 only.
 - [ ] **The SDK's Settings view across the catalog.** The Gantt (0.4.5)
   exports `Settings`, and `mountGristWidget()` draws the full-panel view,
-  with Grist's Save reminder (`optionsDraft`). Chart builder, Kanban board,
-  Mail merge, Document template and File uploader write options too: their
-  settings move into an exported `Settings`, a patch each. What is a
+  with Grist's Save reminder (`optionsDraft`). The Kanban board (0.9.0)
+  exports one for its column limits; its column order and collapsed columns
+  stay on the board. Chart builder, Mail merge, Document template and File
+  uploader write options too: their settings move into an exported
+  `Settings`, a patch each. What is a
   setting for everyone moves there; what only changes the view for now
   (a chart's type, a zoom) stays in the toolbar, in React state.
 - [ ] **A rollback runbook.** A bad release on `/v<major>/` can only be

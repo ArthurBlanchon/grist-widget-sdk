@@ -1,0 +1,8 @@
+{
+  "slug": "kanban-board",
+  "version": "0.9.0",
+  "commit": "68de36d379c60a6eeec7dfedb1ca57efbc1871f1",
+  "released": "2026-12-01T14:38:09.029Z",
+  "changes": "- The keyboard goes through the board faster: Tab stops once in each column, on its selected or last focused card. The arrow keys go from card to card and from column to column; Home and End go to a column's first and last card.\n- Moving a card from the keyboard: press Space to pick it up, the arrow keys to move it (each move saved), and Space or Enter to drop it. Escape puts it back where it was. Alt with an arrow key still moves a card at once. **The arrow keys alone no longer move a card**: they move the focus.\n- Collapse a column to its name and count with the button before its name. The board remembers it for everyone, in the widget's options.\n- A limit of cards per column (work in progress), set in the widget's settings (\"Open configuration\"). The column's count shows as \"n / limit\", flagged once it holds more. A move is never blocked.",
+  "changelog": "CHANGELOG.md"
+}

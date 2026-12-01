@@ -114,6 +114,18 @@ of the table.
 - **AC-23** Given a document open read-only, the panel shows the row's
   fields without letting them change, and there is no "Add a card" or
   "Delete".
+- **AC-24** Given a search, the board shows only the cards whose title,
+  notes, fields or due date hold the text, whatever its case and accents,
+  and says how many of how many cards it shows, with a button that shows
+  them all again.
+- **AC-25** Given a Choice or Choice List among the mapped Fields or Color,
+  "Filter by" offers it, and its values show as buttons: the board shows the
+  cards with any of the values pressed. Past eight values, a list takes one
+  value instead. A search and a filter apply together, on top of the
+  section's own filters.
+- **AC-26** Given a search or a filter, the same person finds it again when
+  the widget next opens in their browser. It is never saved in the widget's
+  options, so no one else's board changes.
 
 ## Standard criteria
 

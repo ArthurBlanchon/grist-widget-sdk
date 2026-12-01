@@ -14,6 +14,7 @@ import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { reportUrl } from "@shared/report-url"
 
 import { CardPanel } from "./card-panel"
+import { fold, NO_VIEW, useRememberedView } from "./view"
 import { asDate, cardField, CardFields, dateText, isEmpty, spoken } from "./card-fields"
 import { boardColumns, inOrder, mappingCollisions, moveColumn, neighbour, positionAt, readOrder } from "./board"
 import { messages } from "./messages"
@@ -54,6 +55,8 @@ type DropAt = { status: string; beforeId: number | null }
 /** Cards a column shows at a time (the selected one always among them), and columns a board shows. */
 const CARDS_SHOWN = 50
 const COLUMNS_SHOWN = 20
+/** Values a filter shows as buttons; past them, a list. */
+const FILTER_BUTTONS = 8
 
 export default function App() {
   const w = widget.useGrist()
@@ -155,6 +158,46 @@ export default function App() {
     if (dueField && due) more.push(`${dueField.label}: ${dateText(due, dueField.type, locale)}${overdue(card, due) ? `, ${t("overdue")}` : ""}`)
     return more.length ? `${base}; ${more.join(", ")}` : base
   }
+
+  // The person's own view (#168): a search, and a filter on a Choice or Choice List field.
+  const [view, setView] = useRememberedView(tableId)
+  const colorField = colorColId ? cardField(colorColId, tableColumns.get(colorColId)) : null
+  const filterable = [...cardFields, ...(colorField ? [colorField] : [])].filter(
+    (f, i, all) => (f.type === "Choice" || f.type === "ChoiceList") && all.findIndex((g) => g.colId === f.colId) === i,
+  )
+  /** A card's values in a field shown on it, as text. */
+  const valuesOf = (card: Card, colId: string): string[] => {
+    const i = cardFields.findIndex((f) => f.colId === colId)
+    const v = i >= 0 ? card.fields[i] : colId === colorColId ? card.color : null
+    return Array.isArray(v) ? v.map(String) : v === null || v === undefined || v === "" ? [] : [String(v)]
+  }
+  const filterField = filterable.find((f) => f.colId === view.filter?.colId) ?? null
+  const chosen = filterField ? (view.filter?.values ?? []) : []
+  const filterValues = filterField
+    ? [
+        ...new Set([
+          ...normalizeGristChoiceListEntries(tableColumns.get(filterField.colId)?.widgetOptions).map((c) => c.value),
+          ...cards.flatMap((c) => valuesOf(c, filterField.colId)),
+        ]),
+      ]
+    : []
+  const search = fold(view.search.trim())
+  const filtering = search !== "" || chosen.length > 0
+  const matches = (card: Card) => {
+    if (chosen.length > 0 && !valuesOf(card, filterField!.colId).some((v) => chosen.includes(v))) return false
+    if (!search) return true
+    const due = dueField ? asDate(card.due, dueField.type) : null
+    const text = [
+      card.title,
+      card.notes ?? "",
+      ...cardFields.map((f, i) => (isEmpty(card.fields[i]) ? "" : spoken(f, card.fields[i], locale, t("yes"), t("no")))),
+      dueField && due ? dateText(due, dueField.type, locale) : "",
+    ]
+    return fold(text.join("\n")).includes(search)
+  }
+  /** A column's cards the person's view lets through, in the board's order. */
+  const shownCards = (status: string) => (filtering ? columnCards(status).filter(matches) : columnCards(status))
+  const shownCount = filtering ? cards.filter(matches).length : cards.length
 
   async function save(write: () => Promise<unknown>): Promise<boolean> {
     setError(null)
@@ -269,7 +312,7 @@ export default function App() {
     // Alt with up or down: the card's place in its column, kept in the Position column.
     if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown") && hasPosition) {
       e.preventDefault()
-      const column = columnCards(card.status)
+      const column = shownCards(card.status)
       const i = column.findIndex((c) => c.id === card.id)
       const beforeId = e.key === "ArrowUp" ? column[i - 1]?.id : i + 1 < column.length ? (column[i + 2]?.id ?? null) : undefined
       if (beforeId === undefined) return
@@ -293,7 +336,9 @@ export default function App() {
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
           <h1 className="text-lg font-medium">{t("title")}</h1>
-          <span className="text-xs text-muted-foreground">{t("cardCount", { n: cards.length })}</span>
+          <span className="text-xs text-muted-foreground">
+            {filtering ? t("shownOf", { shown: shownCount, n: cards.length }) : t("cardCount", { n: cards.length })}
+          </span>
         </div>
         <form className="flex gap-2" onSubmit={addColumn}>
           <Input
@@ -308,6 +353,69 @@ export default function App() {
           </Button>
         </form>
       </header>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          type="search"
+          aria-label={t("search")}
+          placeholder={t("searchPlaceholder")}
+          value={view.search}
+          onChange={(e) => setView({ ...view, search: e.target.value })}
+          className="h-8 w-48"
+        />
+        {filterable.length > 0 ? (
+          <NativeSelect
+            aria-label={t("filterBy")}
+            value={filterField?.colId ?? ""}
+            onChange={(e) => setView({ ...view, filter: e.target.value ? { colId: e.target.value, values: [] } : null })}
+            className="h-8 w-40"
+          >
+            <NativeSelectOption value="">{t("noFilter")}</NativeSelectOption>
+            {filterable.map((f) => (
+              <NativeSelectOption key={f.colId} value={f.colId}>
+                {f.label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        ) : null}
+        {filterField && filterValues.length > FILTER_BUTTONS ? (
+          <NativeSelect
+            aria-label={filterField.label}
+            value={chosen[0] ?? ""}
+            onChange={(e) => setView({ ...view, filter: { colId: filterField.colId, values: e.target.value ? [e.target.value] : [] } })}
+            className="h-8 w-40"
+          >
+            <NativeSelectOption value="">{t("allValues")}</NativeSelectOption>
+            {filterValues.map((v) => (
+              <NativeSelectOption key={v} value={v}>
+                {v}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        ) : filterField ? (
+          <div role="group" aria-label={filterField.label} className="flex flex-wrap gap-1">
+            {filterValues.map((v) => {
+              const on = chosen.includes(v)
+              return (
+                <Button
+                  key={v}
+                  size="xs"
+                  variant={on ? "secondary" : "outline"}
+                  aria-pressed={on}
+                  onClick={() => setView({ ...view, filter: { colId: filterField.colId, values: on ? chosen.filter((x) => x !== v) : [...chosen, v] } })}
+                >
+                  {v}
+                </Button>
+              )
+            })}
+          </div>
+        ) : null}
+        {filtering ? (
+          <Button size="xs" variant="ghost" onClick={() => setView(NO_VIEW)}>
+            {t("showAll")}
+          </Button>
+        ) : null}
+      </div>
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">
@@ -333,7 +441,7 @@ export default function App() {
         <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto">
           {columns.slice(0, COLUMNS_SHOWN).map((status, index) => {
             const label = status || t("noStatus")
-            const inColumn = columnCards(status)
+            const inColumn = shownCards(status)
             const indicator = <li aria-hidden="true" className="h-0.5 shrink-0 rounded-full bg-primary" />
             return (
               <section
@@ -490,7 +598,7 @@ export default function App() {
                     )
                   })}
                   {dragged !== null && dropAt?.status === status && dropAt.beforeId === null && (hasPosition || inColumn.every((c) => c.id !== dragged)) ? indicator : null}
-                  {inColumn.length === 0 ? <li className="text-xs text-muted-foreground">{t("noCards")}</li> : null}
+                  {inColumn.length === 0 ? <li className="text-xs text-muted-foreground">{filtering ? t("noMatch") : t("noCards")}</li> : null}
                 </ul>
                 {inColumn.length > (listed[status] ?? CARDS_SHOWN) ? (
                   <Button

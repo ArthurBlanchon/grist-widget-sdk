@@ -20,6 +20,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
   vi.unstubAllGlobals()
 })
 
@@ -99,7 +100,7 @@ const row = (emulator: { state: { tables: Map<string, { rows: Record<string, unk
 
 const day = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d) / 1000
 /** A document with more of the row to show on the cards (#167): typed fields, a due date, a colour. */
-function setupFields(mappings: Record<string, string | string[]> = {}, readOnly = false) {
+function setupFields(mappings: Record<string, string | string[]> = {}, readOnly = false, tweak?: (doc: GristReplicaDocument) => void) {
   const doc = choiceDoc([
     { id: 1, Title: "Book the room", Status: "To do", Notes: null, Owner: "Léa", Estimate: 1.5, Tags: ["L", "venue", "urgent"], Blocked: true, Tech: 1, Due: day(2026, 11, 20), Priority: "High" },
     { id: 2, Title: "Send the invitations", Status: "Doing", Notes: null, Owner: null, Estimate: null, Tags: null, Blocked: false, Tech: 0, Due: day(2026, 12, 15), Priority: "Low" },
@@ -117,11 +118,20 @@ function setupFields(mappings: Record<string, string | string[]> = {}, readOnly 
     Total: { type: "Numeric", label: "Total", isFormula: true, formula: "$Estimate * 2" },
   })
   doc.tables.People = { columns: { Name: { type: "Text", label: "Name", colRef: 90 } }, rows: [{ id: 1, Name: "Ana" }] }
+  tweak?.(doc)
   const result = renderWithGrist(<App />, { widget, readOnly, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
   result.emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes", ...mappings })
   return result
 }
 const card = (title: RegExp) => screen.findByRole("button", { name: title })
+const searchBox = () => screen.getByRole("searchbox", { name: "Search the cards" })
+const filterBy = () => screen.getByRole("combobox", { name: "Filter by" })
+/** The titles of the cards the board shows, in every column. */
+const shownTitles = () =>
+  screen
+    .queryAllByRole("button", { name: /, in / })
+    .map((b) => b.getAttribute("aria-label")!.split(",")[0])
+    .sort()
 
 describe("Kanban board", () => {
   it("AC-1 takes a Choice column's choices as the columns, in their order, an unused one included (#165)", async () => {
@@ -315,6 +325,68 @@ describe("Kanban board", () => {
     expect(panel.getByRole("switch", { name: "Blocked" })).toBeDisabled()
     expect(panel.queryByRole("button", { name: "Save" })).toBeNull()
     expect(panel.queryByRole("button", { name: "Delete" })).toBeNull()
+  })
+
+  it("AC-24 narrows the board to the cards that hold the search, whatever its case and accents (#168)", async () => {
+    setupFields({ Fields: ["Owner"] })
+    await card(/Book the room/)
+    // "Léa" owns Book the room: the search finds her name without its accent.
+    fireEvent.change(searchBox(), { target: { value: "LEA" } })
+    expect(shownTitles()).toEqual(["Book the room"])
+    expect(screen.getByText("1 of 3 cards shown")).toBeInTheDocument()
+    fireEvent.change(searchBox(), { target: { value: "caterer" } })
+    expect(shownTitles()).toEqual(["Pay the caterer"])
+    fireEvent.click(screen.getByRole("button", { name: "Show all cards" }))
+    expect(shownTitles()).toEqual(["Book the room", "Pay the caterer", "Send the invitations"])
+    expect(searchBox()).toHaveValue("")
+    expect(screen.queryByText(/cards shown/)).toBeNull()
+  })
+
+  it("AC-25 filters the cards on a Choice field's values, pressed as buttons, with the search on top (#168)", async () => {
+    setupFields({ Fields: ["Owner", "Estimate", "Tags"], Color: "Priority" })
+    await card(/Book the room/)
+    // Only the Choice and Choice List fields can filter.
+    expect([...filterBy().querySelectorAll("option")].map((o) => o.textContent)).toEqual(["No filter", "Owner", "Tags", "Priority"])
+    fireEvent.change(filterBy(), { target: { value: "Owner" } })
+    fireEvent.click(screen.getByRole("button", { name: "Sam" }))
+    expect(screen.getByRole("button", { name: "Sam" })).toHaveAttribute("aria-pressed", "true")
+    expect(shownTitles()).toEqual(["Pay the caterer"])
+    fireEvent.click(screen.getByRole("button", { name: "Léa" }))
+    expect(shownTitles()).toEqual(["Book the room", "Pay the caterer"])
+    expect(screen.getByText("2 of 3 cards shown")).toBeInTheDocument()
+    fireEvent.change(searchBox(), { target: { value: "room" } })
+    expect(shownTitles()).toEqual(["Book the room"])
+    // A Choice List: a card with any of the values pressed.
+    fireEvent.change(searchBox(), { target: { value: "" } })
+    fireEvent.change(filterBy(), { target: { value: "Tags" } })
+    fireEvent.click(screen.getByRole("button", { name: "urgent" }))
+    expect(shownTitles()).toEqual(["Book the room"])
+  })
+
+  it("AC-25 takes one value from a list past eight values (#168)", async () => {
+    setupFields({ Fields: ["Owner"] }, false, (doc) => {
+      doc.tables.Table1!.columns!.Owner!.widgetOptions = { choices: ["Léa", "Sam", "Ana", "Bo", "Cy", "Di", "Ed", "Flo", "Gus"] }
+    })
+    await card(/Book the room/)
+    fireEvent.change(filterBy(), { target: { value: "Owner" } })
+    expect(screen.queryByRole("button", { name: "Sam" })).toBeNull()
+    fireEvent.change(screen.getByRole("combobox", { name: "Owner" }), { target: { value: "Sam" } })
+    expect(shownTitles()).toEqual(["Pay the caterer"])
+  })
+
+  it("AC-26 remembers a search and a filter in the person's browser, not in the widget's options (#168)", async () => {
+    setupFields({ Fields: ["Owner"] })
+    await card(/Book the room/)
+    fireEvent.change(searchBox(), { target: { value: "o" } })
+    fireEvent.change(filterBy(), { target: { value: "Owner" } })
+    fireEvent.click(screen.getByRole("button", { name: "Léa" }))
+    cleanup()
+    const { emulator } = setupFields({ Fields: ["Owner"] })
+    await card(/Book the room/)
+    expect(searchBox()).toHaveValue("o")
+    expect(screen.getByRole("button", { name: "Léa" })).toHaveAttribute("aria-pressed", "true")
+    expect(shownTitles()).toEqual(["Book the room"])
+    expect(JSON.stringify(emulator.state.widgetOptions ?? {})).not.toMatch(/Léa|search/)
   })
 
   it("AC-13 orders each column's cards by the Position column (#166)", async () => {

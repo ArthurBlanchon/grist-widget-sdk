@@ -27,10 +27,11 @@ cards.
 | Fields | Any, several columns | no | more of the row on the card, each shown by its type |
 | Due | Date, DateTime | no | the card's due date; a card past it is marked overdue |
 | Color | Choice | no | the card's colour, from this column's choice; without it, from its Status choice |
+| Lane | Choice, Text | no | a second grouping: the cards in rows (swimlanes) across the columns; moving a card to another lane writes it |
 
 ## Access
 
-`full`: moving a card writes its Status (and its Position, when mapped), and the column order is saved in
+`full`: moving a card writes its Status (and its Position and Lane, when mapped), and the column order is saved in
 the widget's options. Adding a column on a Choice Status adds the choice to
 that column. Cards are added, edited and deleted from the board, each a row
 of the table.
@@ -143,6 +144,15 @@ of the table.
 - **AC-30** Given a limit set for a column in the widget's settings, its
   count shows as "n / limit", flagged once there are more cards than the
   limit. A move into it is never blocked.
+- **AC-31** Given a mapped Lane, the cards are grouped in rows across the
+  columns, one row per lane: a Choice column's choices in their order, else
+  the values in the order rows use them, "No lane" first when a row has
+  none. Each column's name, count and limit show once, above the lanes.
+  Until a row has a lane or the column has choices, the board shows no
+  lanes.
+- **AC-32** Given lanes, a card dragged to a column of another lane, or
+  given another lane in its "Move to…" menu, gets that lane and that
+  column's status. "Add a card" in a lane's column adds the row with both.
 
 ## Standard criteria
 
@@ -155,7 +165,8 @@ The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-
 
 ## Out of scope
 
-- Swimlanes, a second grouping (planned: #169).
+- Columns that scroll their own cards without "Show more" (virtualized):
+  planned, #169.
 - Attachments on a card. In the panel, an Attachments or a Reference List
   column is shown, not edited: Grist's own record card does it.
 

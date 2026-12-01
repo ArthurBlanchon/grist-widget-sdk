@@ -2,6 +2,12 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.10.0 (2026-12-01)
+
+- Swimlanes: map a Lane column (a Choice or a Text column: a team, a client, a priority) and the cards are grouped in rows across the columns, one row per lane, in the choices' order. Each column's name, count and limit show once, above the lanes.
+- Drag a card to another lane's column, or choose the lane in its "Move to…" menu: it gets that lane and that column's status. "Add a card" in a lane's column adds the row with both.
+- A Lane column no row uses yet, without choices, makes no lanes: the board stays as it was. The board shows the first 20 lanes and says how many more there are.
+
 ## 0.9.0 (2026-12-01)
 
 - The keyboard goes through the board faster: Tab stops once in each column, on its selected or last focused card. The arrow keys go from card to card and from column to column; Home and End go to a column's first and last card.

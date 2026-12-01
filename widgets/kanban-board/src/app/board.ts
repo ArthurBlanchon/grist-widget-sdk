@@ -16,6 +16,21 @@ export function readOrder(options: Record<string, unknown> | null): string[] {
   return Array.isArray(saved) ? saved.filter((c): c is string => typeof c === "string") : []
 }
 
+/** The columns collapsed to their name and count, saved in the widget's options (#169). */
+export function readCollapsed(options: Record<string, unknown> | null): string[] {
+  const saved = options?.collapsed
+  return Array.isArray(saved) ? saved.filter((c): c is string => typeof c === "string") : []
+}
+
+/** Each column's limit of cards (WIP), saved in the widget's options: a whole number above 0 (#169). */
+export function readLimits(options: Record<string, unknown> | null): Record<string, number> {
+  const saved = options?.limits
+  const limits: Record<string, number> = {}
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return limits
+  for (const [status, limit] of Object.entries(saved)) if (Number.isInteger(limit) && (limit as number) > 0) limits[status] = limit as number
+  return limits
+}
+
 /** `columns` with `status` moved by `delta` places, kept within the board. */
 export function moveColumn(columns: readonly string[], status: string, delta: -1 | 1): string[] {
   const from = columns.indexOf(status)

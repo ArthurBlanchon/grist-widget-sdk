@@ -43,8 +43,9 @@ of the table.
   "No status" (when a row has none), then its choices in their order, a
   choice no row uses included, then any status that is not a choice, marked
   "Not a choice"; a saved name that is neither a choice nor used is left out.
-- **AC-2** Given a card, when it is moved to the next column (right arrow
-  key, or drag and drop), its row's Status becomes that column's. A drag
+- **AC-2** Given a card, when it is moved to the next column (Alt with the
+  right arrow key, Space then the right arrow key, or drag and drop), its
+  row's Status becomes that column's. A drag
   carries the card's title as data, so it starts in Chrome on Android.
 - **AC-3** Given a card, when it is clicked, its row becomes the selected
   row, so linked widgets follow.
@@ -126,6 +127,22 @@ of the table.
 - **AC-26** Given a search or a filter, the same person finds it again when
   the widget next opens in their browser. It is never saved in the widget's
   options, so no one else's board changes.
+- **AC-27** Given a board, Tab stops once in each column's cards: one card
+  per column takes the focus, the selected one when it is there. The up and
+  down arrow keys go from card to card, left and right to the nearest card
+  in the next column with cards, Home and End to the column's first and
+  last.
+- **AC-28** Given a focused card, Space picks it up and a screen reader is
+  told how to move it. The arrow keys then move it, each move saved and
+  told: left and right to the next column, up and down within its column
+  when Position is mapped. Space or Enter drops it there; Escape puts it
+  back where it was picked up.
+- **AC-29** Given a column, its collapse button narrows it to its name and
+  count, and the button opens it again. The collapsed columns are saved in
+  the widget's options: the board opens the same way for everyone.
+- **AC-30** Given a limit set for a column in the widget's settings, its
+  count shows as "n / limit", flagged once there are more cards than the
+  limit. A move into it is never blocked.
 
 ## Standard criteria
 
@@ -138,7 +155,7 @@ The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-
 
 ## Out of scope
 
-- Swimlanes (a second grouping), WIP limits (planned: #169).
+- Swimlanes, a second grouping (planned: #169).
 - Attachments on a card. In the panel, an Attachments or a Reference List
   column is shown, not edited: Grist's own record card does it.
 

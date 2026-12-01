@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
-import App, { widget } from "./App"
+import App, { Settings, widget } from "./App"
 import { expectVolume, VOLUME_TIMEOUT_MS } from "@shared/testing"
 import { demo } from "./demo"
 
@@ -389,6 +389,108 @@ describe("Kanban board", () => {
     expect(JSON.stringify(emulator.state.widgetOptions ?? {})).not.toMatch(/Léa|search/)
   })
 
+  it("AC-27 makes one card per column a Tab stop, the selected one where it is (#169)", async () => {
+    setupPlaced()
+    await screen.findByRole("button", { name: /First/ })
+    const stops = (name: string) =>
+      within(column(name))
+        .queryAllByRole("button", { name: /, in / })
+        .filter((b) => b.tabIndex === 0)
+        .map((b) => b.getAttribute("aria-label")!.split(",")[0])
+    // Row 1, "Second", is the selected row.
+    expect(stops("To do")).toEqual(["Second"])
+    expect(stops("Doing")).toEqual(["Elsewhere"])
+  })
+
+  it("AC-27 moves the focus with the arrow keys, Home and End, without moving a card (#169)", async () => {
+    const { emulator } = setupPlaced()
+    const first = await screen.findByRole("button", { name: /First/ })
+    first.focus()
+    const focused = () => document.activeElement!.getAttribute("aria-label")!.split(",")[0]
+    fireEvent.keyDown(first, { key: "ArrowDown" })
+    expect(focused()).toBe("Second")
+    fireEvent.keyDown(document.activeElement!, { key: "End" })
+    expect(focused()).toBe("Third")
+    fireEvent.keyDown(document.activeElement!, { key: "Home" })
+    expect(focused()).toBe("First")
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" })
+    expect(focused()).toBe("Elsewhere")
+    // Review and Done have no cards: the focus stays.
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" })
+    expect(focused()).toBe("Elsewhere")
+    // The card focused is its column's Tab stop.
+    expect(screen.getByRole("button", { name: /Elsewhere/ }).tabIndex).toBe(0)
+    expect(row(emulator, 2).Status).toBe("To do")
+    expect(row(emulator, 4).Status).toBe("Doing")
+  })
+
+  it("AC-28 picks a card up with Space, moves it with the arrow keys, and drops it with Space (#169)", async () => {
+    const { emulator } = setupPlaced()
+    const third = await screen.findByRole("button", { name: /Third/ })
+    third.focus()
+    fireEvent.keyDown(third, { key: " " })
+    expect(screen.getByText(/Third picked up/)).toBeInTheDocument()
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" })
+    await waitFor(() => expect(titlesIn("To do")).toEqual(["First", "Third", "Second"]))
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" })
+    await waitFor(() => expect(row(emulator, 3).Status).toBe("Doing"))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /Third, in Doing/ })))
+    fireEvent.keyDown(document.activeElement!, { key: " " })
+    expect(screen.getByText("Third dropped in Doing")).toBeInTheDocument()
+    // Dropped: the arrow keys move the focus again, not the card.
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" })
+    expect(row(emulator, 3).Status).toBe("Doing")
+  })
+
+  it("AC-28 puts a picked-up card back where it was with Escape (#169)", async () => {
+    const { emulator } = setupPlaced()
+    const third = await screen.findByRole("button", { name: /Third/ })
+    third.focus()
+    fireEvent.keyDown(third, { key: " " })
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" })
+    await waitFor(() => expect(row(emulator, 3).Status).toBe("Doing"))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /Third, in Doing/ })))
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" })
+    await waitFor(() => expect(row(emulator, 3)).toMatchObject({ Status: "To do", Position: 3 }))
+    expect(screen.getByText("Third put back in To do")).toBeInTheDocument()
+  })
+
+  it("AC-29 collapses a column to its name and count, saved in the widget's options (#169)", async () => {
+    const { emulator } = setupPlaced()
+    await screen.findByRole("button", { name: /First/ })
+    fireEvent.click(screen.getByRole("button", { name: "Collapse To do" }))
+    await waitFor(() => expect(emulator.state.widgetOptions.collapsed).toEqual(["To do"]))
+    expect(within(column("To do")).queryByRole("button", { name: /First/ })).toBeNull()
+    expect(within(column("To do")).getByText("3")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Expand To do" })).toHaveAttribute("aria-expanded", "false")
+    fireEvent.click(screen.getByRole("button", { name: "Expand To do" }))
+    await waitFor(() => expect(emulator.state.widgetOptions.collapsed).toEqual([]))
+    expect(within(column("To do")).getByRole("button", { name: /First/ })).toBeInTheDocument()
+  })
+
+  it("AC-30 shows a column's count against its limit, flagged once passed, without blocking a move (#169)", async () => {
+    const { emulator } = setupPlaced()
+    await act(() => emulator.setOptions({ limits: { "To do": 2, Doing: 3 } }))
+    expect(within(column("To do")).getByText("3 / 2")).toHaveAttribute("title", "Over its limit of 2")
+    expect(within(column("Doing")).getByText("1 / 3")).not.toHaveAttribute("title")
+    fireEvent.keyDown(await screen.findByRole("button", { name: /Elsewhere/ }), { key: "ArrowLeft", altKey: true })
+    await waitFor(() => expect(row(emulator, 4).Status).toBe("To do"))
+    expect(within(column("To do")).getByText("4 / 2")).toBeInTheDocument()
+  })
+
+  it("AC-30 sets a column's limit in the widget's settings (#169)", async () => {
+    const doc = choiceDoc(placedRows)
+    const { emulator } = renderWithGrist(<Settings />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+    emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes" })
+    const toDo = await screen.findByLabelText("Limit for To do")
+    fireEvent.change(toDo, { target: { value: "4" } })
+    fireEvent.blur(toDo)
+    await waitFor(() => expect(emulator.state.widgetOptions.limits).toEqual({ "To do": 4 }))
+    fireEvent.change(toDo, { target: { value: "" } })
+    fireEvent.blur(toDo)
+    await waitFor(() => expect(emulator.state.widgetOptions.limits).toEqual({}))
+  })
+
   it("AC-13 orders each column's cards by the Position column (#166)", async () => {
     setupPlaced()
     await screen.findByRole("button", { name: /First/ })
@@ -461,7 +563,7 @@ describe("Kanban board", () => {
   it("AC-16 shows a move at once, and puts the card back with a message when Grist refuses it (#166)", async () => {
     const { emulator } = setupPlaced(placedRows, true)
     const second = await screen.findByRole("button", { name: /Second/ })
-    fireEvent.keyDown(second, { key: "ArrowRight" })
+    fireEvent.keyDown(second, { key: "ArrowRight", altKey: true })
     // Refused on a read-only document: back in its column, and said.
     expect(await screen.findByRole("alert")).toHaveTextContent(/could not be saved/)
     await waitFor(() => expect(titlesIn("To do")).toContain("Second"))
@@ -486,10 +588,10 @@ describe("Kanban board", () => {
     expect(within(column("Doing")).getByText("Ask Léa")).toBeInTheDocument()
   })
 
-  it("AC-2 moves a card to the next column with the right arrow key", async () => {
+  it("AC-2 moves a card to the next column with Alt and the right arrow key", async () => {
     const { emulator } = renderWithGrist(<App />, { widget, rows })
     await act(() => emulator.setOptions({ columns: ["To do", "Doing", "Done"] }))
-    fireEvent.keyDown(await screen.findByRole("button", { name: /Ship it/ }), { key: "ArrowRight" })
+    fireEvent.keyDown(await screen.findByRole("button", { name: /Ship it/ }), { key: "ArrowRight", altKey: true })
     await waitFor(() => expect(rowsOf(emulator)[1]).toMatchObject({ Status: "Doing" }))
   })
 
@@ -498,7 +600,7 @@ describe("Kanban board", () => {
     await act(() => emulator.setOptions({ columns: ["To do", "Doing", "Done"] }))
     const card = await screen.findByRole("button", { name: /Ship it/ })
     card.focus()
-    fireEvent.keyDown(card, { key: "ArrowRight" })
+    fireEvent.keyDown(card, { key: "ArrowRight", altKey: true })
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ship it, in Doing" })))
     expect(screen.getByText("Ship it moved to Doing")).toBeInTheDocument()
   })
@@ -578,7 +680,7 @@ describe("Kanban board", () => {
     renderWithGrist(<App />, { widget, rows: many })
     const mover = await screen.findByRole("button", { name: "Mover, in To do" })
     // The columns come in the rows' order: Doing, then To do.
-    fireEvent.keyDown(mover, { key: "ArrowLeft" })
+    fireEvent.keyDown(mover, { key: "ArrowLeft", altKey: true })
     expect(await within(column("Doing")).findByRole("button", { name: "Mover, in Doing" })).toBeInTheDocument()
   })
 })

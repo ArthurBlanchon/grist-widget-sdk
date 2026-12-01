@@ -24,6 +24,9 @@ cards.
 | Status | Choice, Text | yes | the card's column; moving a card writes it. A Choice column's choices are the columns, in their order and colours |
 | Notes | Text | no | a few lines under the title |
 | Position | Numeric | no | the card's place in its column, smallest first; moving a card writes it |
+| Fields | Any, several columns | no | more of the row on the card, each shown by its type |
+| Due | Date, DateTime | no | the card's due date; a card past it is marked overdue |
+| Color | Choice | no | the card's colour, from this column's choice; without it, from its Status choice |
 
 ## Access
 
@@ -85,6 +88,18 @@ that column.
 - **AC-16** Given a move, the card shows in its new place at once. If Grist
   refuses the change, the card goes back where it was and the widget says
   the change could not be saved.
+- **AC-17** Given columns mapped to Fields, each card shows their values
+  under its notes, in the order mapped, each by its column's type: a Choice
+  or a Choice List as chips in the choices' colours, a Reference by the text
+  it shows, a Toggle as a box ticked or not, a date or a number as the
+  person's language writes it. Each value is named by its column for a
+  screen reader. An empty value takes no room.
+- **AC-18** Given a mapped Due, each card shows its due date. A card due
+  before today is marked "Overdue", unless it is in the board's last column,
+  where finished work goes.
+- **AC-19** Given a Choice Status whose choices have colours, each card has
+  a stripe in its status's colour. Given a mapped Color, a Choice column,
+  the stripe takes that column's choice colour instead.
 
 ## Standard criteria
 
@@ -97,13 +112,14 @@ The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-
 
 ## Out of scope
 
-- Swimlanes (a second grouping), WIP limits, card colours (planned: #166 to
-  #169).
-- Creating or deleting rows from the board: Grist's own table does it.
-- Card fields beyond Title and Notes.
+- Swimlanes (a second grouping), WIP limits (planned: #169).
+- Creating, editing or deleting rows from the board: Grist's own table and
+  its record cards do it (planned: #167).
+- Attachments on a card.
 
 ## Demo data
 
 A team's tasks: about ten rows across "To do", "Doing", "Review" and
-"Done", some with notes, each with its Position in its column. The Status
-choices have their own colours.
+"Done", some with notes, each with its Position in its column, an owner
+(Choice), a priority (Choice, which colours the cards), a due date, some
+past, and an estimate in days. The Status choices have their own colours.

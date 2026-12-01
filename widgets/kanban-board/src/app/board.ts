@@ -46,3 +46,33 @@ export function mappingCollisions(mappings: Record<string, unknown> | null | und
   }
   return [...byColumn].filter(([, fields]) => fields.length > 1).map(([column, fields]) => ({ column, fields }))
 }
+
+/** A card's place: its row id and its Position, when it has one. */
+export type Placed = { id: number; position: number | null }
+
+/** A column's cards in their order: by Position (cards without one last), then as the rows come. */
+export function inOrder<T extends Placed>(cards: readonly T[]): T[] {
+  return cards
+    .map((card, i) => ({ card, i }))
+    .sort((a, b) => (a.card.position ?? Number.POSITIVE_INFINITY) - (b.card.position ?? Number.POSITIVE_INFINITY) || a.i - b.i)
+    .map(({ card }) => card)
+}
+
+/**
+ * The Position for a card put before `beforeId` in `column` (its cards in
+ * order, the moved card left out), or at its end when `beforeId` is null: a
+ * number between its neighbours', so no other row is rewritten. Cards
+ * without a Position sort last, so a card put among them goes after the
+ * last one that has one.
+ */
+export function positionAt(column: readonly Placed[], beforeId: number | null): number {
+  const found = beforeId === null ? -1 : column.findIndex((c) => c.id === beforeId)
+  const at = found < 0 ? column.length : found
+  const prev = column[at - 1]?.position ?? null
+  const next = column[at]?.position ?? null
+  if (prev !== null && next !== null) return (prev + next) / 2
+  if (prev !== null) return prev + 1
+  if (next !== null) return next - 1
+  const known = column.map((c) => c.position).filter((p): p is number => p !== null)
+  return known.length > 0 ? Math.max(...known) + 1 : 1
+}

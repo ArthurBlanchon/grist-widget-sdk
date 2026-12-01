@@ -490,12 +490,6 @@ function npmPublishTimes(cwd) {
   }
 }
 
-function printList(title, items) {
-  if (items.length === 0) return
-  console.log(`\n${title}`)
-  for (const item of items) console.log(`  ${item}`)
-}
-
 function cmdProtect(argv) {
   const dryRun = argv.includes("--dry-run")
   let result
@@ -553,19 +547,29 @@ function cmdRelease(argv) {
 
 function cmdUpgrade(argv) {
   const args = parseArgs(argv)
+  const json = args.json === true
   const cwd = process.cwd()
   const refusal = upgradeRefusal(cwd, { cliVersion: cliPkg.version, templateDir: TEMPLATE_DIR, force: args.force === true })
   if (refusal) {
+    if (json) console.log(JSON.stringify({ status: "refused", reason: refusal.reason, message: refusal.message }))
     console.error(refusal.message)
     process.exit(1)
   }
 
-  const report = runUpgrade({
-    cwd,
-    templateDir: TEMPLATE_DIR,
-    cliVersion: cliPkg.version,
-    publishedAt: npmPublishTimes(cwd),
-  })
+  let report
+  try {
+    report = runUpgrade({
+      cwd,
+      templateDir: TEMPLATE_DIR,
+      cliVersion: cliPkg.version,
+      publishedAt: npmPublishTimes(cwd),
+    })
+  } catch (err) {
+    if (!json) throw err
+    console.log(JSON.stringify({ status: "failed", message: String(err?.message ?? err) }))
+    console.error(err?.stack ?? String(err))
+    process.exit(1)
+  }
   const changed =
     report.written.length +
       report.deleted.length +
@@ -575,50 +579,79 @@ function cmdUpgrade(argv) {
       report.codemods.length >
     0
 
+  // The printout, as lines: shown as it is, or carried as `text` with --json.
+  const out = []
+  const list = (title, items) => {
+    if (items.length === 0) return
+    out.push("", title, ...items.map((item) => `  ${item}`))
+  }
   const from = report.fromVersion && report.fromVersion !== cliPkg.version ? ` (from ${report.fromVersion})` : ""
   if (!changed) {
-    console.log(`Already on create-grist-widget ${cliPkg.version}'s template: nothing to change.`)
+    out.push(`Already on create-grist-widget ${cliPkg.version}'s template: nothing to change.`)
   } else {
-    console.log(`Upgraded to create-grist-widget ${cliPkg.version}'s template${from}.`)
+    out.push(`Upgraded to create-grist-widget ${cliPkg.version}'s template${from}.`)
   }
-  printList("Template files rewritten:", report.written)
-  printList("Deleted (earlier templates wrote them, nothing uses them now):", report.deleted)
-  printList(
+  list("Template files rewritten:", report.written)
+  list("Deleted (earlier templates wrote them, nothing uses them now):", report.deleted)
+  list(
     "Kept: earlier templates wrote these, but a file of yours still refers to them (delete them once it doesn't):",
     report.keptRetired.map(({ file, by }) => `${file}  (by ${by.join(", ")})`)
   )
-  printList(
+  list(
     "Switched to grist-widget-sdk's compiler settings, keeping these types:",
     report.tsconfigs.map(({ file, types }) => `${file}  (types: ${types.join(", ") || "none"})`)
   )
-  printList(
-    "Not switched to grist-widget-sdk's compiler settings (could not be read; do it by hand):",
-    report.tsconfigsUnreadable
-  )
-  printList("package.json:", report.packageChanges)
-  printList("pnpm age exceptions removed (old enough now that pnpm no longer needs them):", report.ageRemoved)
-  printList("pnpm age exceptions kept (their publish time could not be looked up):", report.ageUnknown)
-  printList(
+  list("Not switched to grist-widget-sdk's compiler settings (could not be read; do it by hand):", report.tsconfigsUnreadable)
+  list("package.json:", report.packageChanges)
+  list("pnpm age exceptions removed (old enough now that pnpm no longer needs them):", report.ageRemoved)
+  list("pnpm age exceptions kept (their publish time could not be looked up):", report.ageUnknown)
+  list(
     "Deprecated grist-widget-sdk names rewritten in your code:",
     report.codemods.map(({ file, changes }) => `${file}: ${changes.join("; ")}`)
   )
-  printList(
+  list(
     `SDK names left for you to change (${RENAMED_NAMES_URL}):`,
     report.sdkNamesLeft.map(({ file, line, name, hint }) => `${file}:${line}  ${name}: ${hint}`)
   )
-  if (!changed) return
-
-  console.log("\nNext:")
-  // Only what pnpm-lock.yaml records: dependencies, packageManager, age exceptions.
-  const lockfileChanges = report.packageChanges.filter((c) => /^(dependencies|devDependencies|packageManager)\b/.test(c))
-  if (lockfileChanges.length || report.ageRemoved.length) {
-    console.log("  pnpm install                                # update pnpm-lock.yaml")
+  if (changed) {
+    out.push("", "Next:")
+    // Only what pnpm-lock.yaml records: dependencies, packageManager, age exceptions.
+    const lockfileChanges = report.packageChanges.filter((c) => /^(dependencies|devDependencies|packageManager)\b/.test(c))
+    if (lockfileChanges.length || report.ageRemoved.length) {
+      out.push("  pnpm install                                # update pnpm-lock.yaml")
+    }
+    out.push("  pnpm typecheck && pnpm lint && pnpm test")
+    out.push("  git diff                                    # review, then commit and push dev")
+    out.push(
+      "",
+      `Anything a template change needs beyond these files is in the changelog entries${from ? ` after ${report.fromVersion}` : ""}:`,
+      `  ${CLI_CHANGELOG_URL}`
+    )
   }
-  console.log("  pnpm typecheck && pnpm lint && pnpm test")
-  console.log("  git diff                                    # review, then commit and push dev")
+
+  if (!json) {
+    console.log(out.join("\n"))
+    return
+  }
+  // One line, for create-grist-widget update and other tools: the report as data, and the printout.
   console.log(
-    `\nAnything a template change needs beyond these files is in the changelog entries${from ? ` after ${report.fromVersion}` : ""}:` +
-      `\n  ${CLI_CHANGELOG_URL}`
+    JSON.stringify({
+      status: changed ? "upgraded" : "current",
+      from: report.fromVersion ?? null,
+      to: cliPkg.version,
+      written: report.written,
+      deleted: report.deleted,
+      keptRetired: report.keptRetired,
+      packageChanges: report.packageChanges,
+      ageRemoved: report.ageRemoved,
+      ageUnknown: report.ageUnknown,
+      codemods: report.codemods,
+      tsconfigs: report.tsconfigs,
+      tsconfigsUnreadable: report.tsconfigsUnreadable,
+      sdkNamesLeft: report.sdkNamesLeft,
+      changelog: CLI_CHANGELOG_URL,
+      text: out.join("\n"),
+    })
   )
 }
 

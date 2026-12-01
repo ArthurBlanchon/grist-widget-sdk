@@ -66,8 +66,9 @@ read from the columns' settings, which only full access reads.
   timeline's dates are in French.
 - **AC-10** Given a title that is HTML, it is shown as text.
 - **AC-11** Given no task with dates, the widget says so.
-- **AC-12** Given more than 50 tasks, the chart shows the first 50 in the
-  section's order, with a button that shows the next ones.
+- **AC-12** Given many tasks, every one is on the chart, reached by
+  scrolling it; only the rows in view, and a margin around them, are drawn,
+  so a long table keeps the chart quick.
 - **AC-13** Given a default scale in the widget's configuration, the chart
   opens on it (weeks when none is set). Grist's "Open configuration" and the
   widget's settings icon open the same Settings view, the SDK's, which

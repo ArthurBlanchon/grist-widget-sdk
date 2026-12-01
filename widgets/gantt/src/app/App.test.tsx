@@ -7,7 +7,7 @@ import { GristWidgetApp } from "grist-widget-sdk/app"
 
 import App, { readDefaultScale, Settings, widget, writeDates } from "./App"
 import { readableOn } from "./colors"
-import { expectVolume, VOLUME_TIMEOUT_MS } from "@shared/testing"
+import { expectVolume, VOLUME_NODES, VOLUME_TIMEOUT_MS } from "@shared/testing"
 import { demo } from "./demo"
 
 beforeAll(installJsdomStubs)
@@ -183,15 +183,33 @@ describe("Gantt chart", () => {
     expect(await screen.findByText(/No tasks to show/)).toBeInTheDocument()
   })
 
-  it("AC-12 shows the first 50 tasks, and the next ones on demand", async () => {
-    const many = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, Title: `Task ${i + 1}`, Start: day(3, 2), End: day(3, 6), Group: "G", Sequence: "S", Status: null }))
+  it("AC-12 puts every task on the chart, and draws only the rows in view", async () => {
+    const many = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, Title: `Task ${i + 1}`, Start: day(3, 2), End: day(3, 6), Group: "G", Sequence: `S${i + 1}`, Status: null }))
     setup(ALL, many)
-    expect(await screen.findByText(/200 tasks .* 50 shown/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "Show 50 more (150 not shown)" }))
-    expect(await screen.findByText(/100 shown/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "Show 50 more (100 not shown)" }))
-    fireEvent.click(await screen.findByRole("button", { name: "Show 50 more (50 not shown)" }))
-    await waitFor(() => expect(screen.queryByText(/shown/)).not.toBeInTheDocument())
+    expect(await screen.findByText(/200 tasks · 200 rows · 1 group/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /more/ })).not.toBeInTheDocument()
+    // The first rows are drawn, the last ones aren't until the chart is scrolled to them.
+    expect(screen.getAllByText("S1")).not.toHaveLength(0)
+    expect(screen.queryByText("S200")).not.toBeInTheDocument()
+    const chart = document.querySelector<HTMLElement>(".gantt")!
+    Object.defineProperty(chart, "clientHeight", { configurable: true, value: 600 })
+    chart.scrollTop = 200 * 36
+    fireEvent.scroll(chart)
+    expect(await screen.findAllByText("S200")).not.toHaveLength(0)
+    expect(screen.queryByText("S1")).not.toBeInTheDocument()
+    // The sidebar and the timeline draw the same rows, so they stay side by side.
+    const sidebar = document.querySelector('[data-roadmap-ui="gantt-sidebar"]')!
+    const keys = (inSidebar: boolean) =>
+      [...document.querySelectorAll("[data-gantt-row]")].filter((e) => sidebar.contains(e) === inSidebar).map((e) => e.getAttribute("data-gantt-row"))
+    expect(keys(true)).toEqual(keys(false))
+    expect(keys(true).at(-1)).toMatch(/-S200$/)
+  })
+
+  it("AC-12 sizes the chart's row to its content, at least, so Firefox draws the timeline below the view", async () => {
+    setup(ALL)
+    await screen.findByText("Survey")
+    // An implicit `auto` row stops at the view's height in Firefox: the timeline below stayed grey.
+    expect(document.querySelector<HTMLElement>(".gantt")!.style.gridTemplateRows).toBe("minmax(max-content, auto)")
   })
 })
 
@@ -274,5 +292,22 @@ describe("AC-13 the default scale, set in the Settings view", () => {
 it("AC-volume renders 5,000 rows within the DOM budget", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)
 
 it("AC-volume holds with a distinct group and row for every task", () => expectVolume(<App />, widget, demo, { unique: ["Group", "Team"] }), VOLUME_TIMEOUT_MS)
+
+it("AC-volume holds with 1,000 tasks one after another on one row", async () => {
+  // One team's tasks over years, none overlapping: one sub-row, spread along the timeline.
+  const rows = Array.from({ length: 1000 }, (_, i) => ({ id: i + 1, Title: `Task ${i + 1}`, Start: day(1, 1) + i * 86_400, End: day(1, 1) + i * 86_400, Group: "G", Sequence: "Team", Status: null }))
+  setup(ALL, rows)
+  expect(await screen.findByText(/1,?000 tasks · 1 rows · 1 groups/)).toBeInTheDocument()
+  // As in a browser: the chart is 1,000 px wide, scrolled somewhere along the timeline.
+  const chart = document.querySelector<HTMLElement>(".gantt")!
+  Object.defineProperty(chart, "clientWidth", { configurable: true, value: 1000 })
+  Object.defineProperty(chart, "clientHeight", { configurable: true, value: 600 })
+  chart.scrollLeft = 5000
+  fireEvent.scroll(chart)
+  await waitFor(() => expect(document.body.getElementsByTagName("*").length).toBeLessThanOrEqual(VOLUME_NODES))
+  // Bars are drawn around the view, not along the whole timeline.
+  expect(screen.queryByText("Task 1")).not.toBeInTheDocument()
+  expect(screen.queryByText("Task 1000")).not.toBeInTheDocument()
+}, VOLUME_TIMEOUT_MS)
 
 it("AC-volume holds on the day scale", () => expectVolume(<App />, widget, demo, { widgetOptions: { defaultScale: "daily" } }), VOLUME_TIMEOUT_MS)

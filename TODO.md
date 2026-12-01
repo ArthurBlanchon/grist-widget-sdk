@@ -59,13 +59,6 @@ Each item is one pull request; the plan says when each milestone is done.
   ([ADR 0026](./docs/decisions/0026-one-maintenance-model.md), decision 5,
   setting aside [ADR 0011](./docs/decisions/0011-reference-widgets-retired.md)'s
   deletion).
-- [ ] **ADR 0026's work**
-  ([ADR 0026](./docs/decisions/0026-one-maintenance-model.md)), one pull
-  request each, in this order, each with its own go (ADR 0012). Each step that changes the CLI or
-  the template reaches the six reference widgets through `upgrade` first.
-  - [ ] `upgrade --json`, read by `update` for the pull request's "left to
-    change by hand" list, in place of `upgrade`'s printed text (the #152
-    review's nit).
 - [ ] **recharts 3.11 adds 16 KB gzip to the Chart builder** (227 to 243 KB,
   over its 240 KB budget), measured on 2026-11-29 with nothing else changed.
   `pnpm-workspace.yaml` holds it on `~3.10.1`. Find what 3.11 pulls in (a

@@ -1,11 +1,22 @@
 import "@testing-library/jest-dom/vitest"
-import { afterEach, describe, expect, it, vi } from "vitest"
-import { act, cleanup, fireEvent, renderWithGrist, screen, waitFor, within } from "grist-widget-sdk/emulator/testing"
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import { act, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
 import App, { widget } from "./App"
 import { expectVolume, VOLUME_TIMEOUT_MS } from "@shared/testing"
 import { demo } from "./demo"
+
+// Radix measures with ResizeObserver, and the side panel is a modal <dialog>: jsdom has neither.
+beforeAll(() => {
+  installJsdomStubs()
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.setAttribute("open", "")
+  }
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.removeAttribute("open")
+  }
+})
 
 afterEach(() => {
   cleanup()
@@ -256,7 +267,7 @@ describe("Kanban board", () => {
   it("AC-20 opens the selected card from its Open button, and Escape closes it without writing (#167)", async () => {
     const { emulator } = setupFields()
     fireEvent.click(await card(/Book the room/))
-    fireEvent.click(await screen.findByRole("button", { name: "Open Book the room" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Open the card" }))
     const dialog = await screen.findByRole("dialog", { name: "Book the room" })
     fireEvent.change(within(dialog).getByLabelText("Notes"), { target: { value: "Not saved" } })
     fireEvent.keyDown(dialog, { key: "Escape" })

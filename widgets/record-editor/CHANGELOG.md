@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.2.5 (2026-12-01)
+
+- Nothing changes in how it works: its form is now shared with the Kanban board's side panel, so a fix to one reaches both.
+
 ## 0.2.4 (2026-11-28)
 
 - A ChoiceList whose first choice is "E" (a grade, say) shows its choices: the form took the cell for a formula error and showed none selected.

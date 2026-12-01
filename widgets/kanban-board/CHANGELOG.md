@@ -2,6 +2,13 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.7.0 (2026-12-01)
+
+- Open a card to see and edit its whole row: press Enter on it, double-click it, or use the Open button under the selected card. A side panel shows every column of the row, each edited by its type, as in the Record editor; a formula column is shown, not edited. Save writes only what you changed; Escape or Cancel closes without writing.
+- "Add a card" at the foot of each column adds a row with that column's status, at the column's end when Position is mapped. The new card is selected, and the box stays open for the next one.
+- Delete a card from its panel: the widget asks first, then removes its row from the table.
+- On a document open read-only, the panel shows the row without letting it change, and there is no "Add a card" or "Delete".
+
 ## 0.6.0 (2026-12-01)
 
 - Cards can show more of the row: map columns to Fields and each card shows their values under its notes, each by its type. Choices show in their colours, references by their shown text, toggles as a ticked or empty box, dates and numbers as your language writes them. An empty value takes no room.

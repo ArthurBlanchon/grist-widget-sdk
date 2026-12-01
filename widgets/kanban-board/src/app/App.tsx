@@ -13,6 +13,7 @@ import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { reportUrl } from "@shared/report-url"
 
+import { CardPanel } from "./card-panel"
 import { asDate, cardField, CardFields, dateText, isEmpty, spoken } from "./card-fields"
 import { boardColumns, inOrder, mappingCollisions, moveColumn, neighbour, positionAt, readOrder } from "./board"
 import { messages } from "./messages"
@@ -60,6 +61,10 @@ export default function App() {
   const [dragged, setDragged] = useState<number | null>(null)
   const [newColumn, setNewColumn] = useState("")
   const [error, setError] = useState<string | null>(null)
+  // The selected card's row, open in the side panel; a column's "Add a card" box, and its title.
+  const [panelOpen, setPanelOpen] = useState(false)
+  const [addingIn, setAddingIn] = useState<string | null>(null)
+  const [newTitle, setNewTitle] = useState("")
 
   const [listed, setListed] = useState<Record<string, number>>({})
   const fromRows = useMemo<Card[]>(
@@ -226,6 +231,24 @@ export default function App() {
     focusAfterMove.current = null
   }, [cards])
 
+  /** Selects the card and opens its row in the side panel. */
+  function openCard(card: Card) {
+    void w.setCursorPosition({ rowId: card.id })
+    setPanelOpen(true)
+  }
+
+  /** A new row in `status`'s column, at its end, then selected; the box stays open for the next. */
+  function addCard(e: FormEvent, status: string) {
+    e.preventDefault()
+    const title = newTitle.trim()
+    if (!title) return
+    setNewTitle("")
+    void save(async () => {
+      const id = await w.addRecord(hasPosition ? { Title: title, Status: status, Position: positionAt(columnCards(status), null) } : { Title: title, Status: status })
+      await w.setCursorPosition({ rowId: id })
+    })
+  }
+
   /** From the "Move to…" menu: another column ("col:<status>"), or the top or bottom of its own. */
   function moveFromMenu(card: Card, choice: string) {
     if (!choice) return
@@ -238,6 +261,11 @@ export default function App() {
   }
 
   function onCardKey(e: KeyboardEvent, card: Card) {
+    if (e.key === "Enter") {
+      e.preventDefault()
+      openCard(card)
+      return
+    }
     // Alt with up or down: the card's place in its column, kept in the Position column.
     if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown") && hasPosition) {
       e.preventDefault()
@@ -385,6 +413,7 @@ export default function App() {
                           aria-describedby="card-hint"
                           aria-pressed={w.record?.id === card.id}
                           onClick={() => void w.setCursorPosition({ rowId: card.id })}
+                        onDoubleClick={() => openCard(card)}
                           onKeyDown={(e) => onCardKey(e, card)}
                           onDragStart={(e) => {
                             setDragged(card.id)
@@ -429,26 +458,33 @@ export default function App() {
                             ) : null}
                           </CardContent>
                         </Card>
-                        {w.record?.id === card.id && !w.readOnly ? (
-                          <NativeSelect
-                            aria-label={t("moveTo", { title: card.title })}
-                            value=""
-                            className="h-7 text-xs"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            onChange={(e) => moveFromMenu(card, e.target.value)}
-                          >
-                            <NativeSelectOption value="">{t("moveToPlaceholder")}</NativeSelectOption>
-                            {hasPosition && j > 0 ? <NativeSelectOption value="top">{t("moveToTop")}</NativeSelectOption> : null}
-                            {hasPosition && j < shown.length - 1 ? <NativeSelectOption value="bottom">{t("moveToBottom")}</NativeSelectOption> : null}
-                            {columns
-                              .slice(0, COLUMNS_SHOWN)
-                              .filter((other) => other !== status)
-                              .map((other) => (
-                                <NativeSelectOption key={other} value={`col:${other}`}>
-                                  {other || t("noStatus")}
-                                </NativeSelectOption>
-                              ))}
-                          </NativeSelect>
+                        {w.record?.id === card.id ? (
+                          <div className="flex gap-2">
+                            {w.readOnly ? null : (
+                              <NativeSelect
+                                aria-label={t("moveTo", { title: card.title })}
+                                value=""
+                                className="h-7 min-w-0 flex-1 text-xs"
+                                onKeyDown={(e) => e.stopPropagation()}
+                                onChange={(e) => moveFromMenu(card, e.target.value)}
+                              >
+                                <NativeSelectOption value="">{t("moveToPlaceholder")}</NativeSelectOption>
+                                {hasPosition && j > 0 ? <NativeSelectOption value="top">{t("moveToTop")}</NativeSelectOption> : null}
+                                {hasPosition && j < shown.length - 1 ? <NativeSelectOption value="bottom">{t("moveToBottom")}</NativeSelectOption> : null}
+                                {columns
+                                  .slice(0, COLUMNS_SHOWN)
+                                  .filter((other) => other !== status)
+                                  .map((other) => (
+                                    <NativeSelectOption key={other} value={`col:${other}`}>
+                                      {other || t("noStatus")}
+                                    </NativeSelectOption>
+                                  ))}
+                              </NativeSelect>
+                            )}
+                            <Button size="sm" variant="outline" aria-label={t("openCard")} onClick={() => openCard(card)}>
+                              {t("open")}
+                            </Button>
+                          </div>
                         ) : null}
                       </li>
                     )
@@ -470,6 +506,39 @@ export default function App() {
                     })}
                   </Button>
                 ) : null}
+                {w.readOnly ? null : addingIn === status ? (
+                  <form className="flex gap-2" onSubmit={(e) => addCard(e, status)}>
+                    <Input
+                      autoFocus
+                      aria-label={t("newCard", { status: label })}
+                      placeholder={t("newCardPlaceholder")}
+                      value={newTitle}
+                      onChange={(e) => setNewTitle(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") setAddingIn(null)
+                      }}
+                      onBlur={(e) => {
+                        if (!newTitle.trim() && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) setAddingIn(null)
+                      }}
+                      className="h-8"
+                    />
+                    <Button type="submit" size="sm" variant="secondary" disabled={!newTitle.trim()}>
+                      {t("add")}
+                    </Button>
+                  </form>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="justify-start text-muted-foreground"
+                    onClick={() => {
+                      setNewTitle("")
+                      setAddingIn(status)
+                    }}
+                  >
+                    {t("addCard")}
+                  </Button>
+                )}
               </section>
             )
           })}
@@ -480,6 +549,26 @@ export default function App() {
           ) : null}
         </div>
       )}
+      {panelOpen && w.record ? (
+        <CardPanel
+          key={w.record.id}
+          title={fromRows.find((c) => c.id === w.record?.id)?.title ?? t("untitled")}
+          rowId={w.record.id}
+          tableId={tableId}
+          columns={[...tableColumns.values()]}
+          readOnly={w.readOnly}
+          fetchRows={w.fetchRows}
+          version={w.records}
+          onClose={() => setPanelOpen(false)}
+          onSave={(cells) => w.table.update({ id: w.record!.id, fields: cells })}
+          onDelete={async () => {
+            const title = fromRows.find((c) => c.id === w.record?.id)?.title ?? ""
+            await w.table.destroy(w.record!.id)
+            setAnnouncement(t("deleted", { title }))
+          }}
+          t={t}
+        />
+      ) : null}
     </main>
   )
 }

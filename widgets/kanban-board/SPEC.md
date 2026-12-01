@@ -4,6 +4,7 @@ title: Kanban board
 category: visualisation
 status: beta
 access: full
+bundle-kb: 135
 ---
 
 # Kanban board
@@ -35,6 +36,11 @@ cards.
 the widget's options. Adding a column on a Choice Status adds the choice to
 that column. Cards are added, edited and deleted from the board, each a row
 of the table.
+
+## Size
+
+About 130 KB of JavaScript (gzip). The virtualized columns (TanStack
+Virtual, MIT) are about 11 KB of it; budget 135 KB.
 
 ## Acceptance criteria
 

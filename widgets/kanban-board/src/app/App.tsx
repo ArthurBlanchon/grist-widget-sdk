@@ -214,9 +214,13 @@ export default function App() {
               >
                 <header className="flex items-center gap-1">
                   <h2 className="flex min-w-0 flex-1 items-center gap-1 text-sm font-semibold">
-                    <span className="truncate rounded-sm px-1" style={choiceColors(styles.get(status))}>
-                      {label}
-                    </span>
+                    {choiceColors(styles.get(status)) ? (
+                      <span className="truncate rounded-sm px-1" style={choiceColors(styles.get(status))}>
+                        {label}
+                      </span>
+                    ) : (
+                      <span className="truncate">{label}</span>
+                    )}
                     {outsideChoices(status) ? (
                       <Badge variant="outline" title={t("notAChoiceHint")}>
                         {t("notAChoice")}

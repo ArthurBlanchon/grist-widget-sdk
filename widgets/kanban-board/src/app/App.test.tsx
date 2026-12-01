@@ -124,6 +124,20 @@ function setupFields(mappings: Record<string, string | string[]> = {}, readOnly 
   return result
 }
 const card = (title: RegExp) => screen.findByRole("button", { name: title })
+/** Cards in two lanes, Ops and Sales, and one in none (#169). */
+function setupLanes() {
+  const doc = choiceDoc([
+    { id: 1, Title: "Fix the printer", Status: "To do", Notes: null, Lane: "Ops" },
+    { id: 2, Title: "Call Acme", Status: "To do", Notes: null, Lane: "Sales" },
+    { id: 3, Title: "Order paper", Status: "Doing", Notes: null, Lane: "Ops" },
+    { id: 4, Title: "Unassigned", Status: "Doing", Notes: null, Lane: null },
+  ])
+  doc.tables.Table1!.columns!.Lane = { type: "Choice", label: "Team", widgetOptions: { choices: ["Ops", "Sales"] } }
+  const result = renderWithGrist(<App />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+  result.emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes", Lane: "Lane" })
+  return result
+}
+const cell = (name: string) => screen.getByRole("region", { name })
 const searchBox = () => screen.getByRole("searchbox", { name: "Search the cards" })
 const filterBy = () => screen.getByRole("combobox", { name: "Filter by" })
 /** The titles of the cards the board shows, in every column. */
@@ -489,6 +503,45 @@ describe("Kanban board", () => {
     fireEvent.change(toDo, { target: { value: "" } })
     fireEvent.blur(toDo)
     await waitFor(() => expect(emulator.state.widgetOptions.limits).toEqual({}))
+  })
+
+  it("AC-31 groups the cards in a row per lane across the columns, the column headers once (#169)", async () => {
+    setupLanes()
+    await card(/Fix the printer/)
+    expect(screen.getAllByRole("group", { name: /^(Lane |No lane)/ }).map((g) => g.getAttribute("aria-label"))).toEqual(["No lane", "Lane Ops", "Lane Sales"])
+    expect(within(cell("To do, Ops")).getByRole("button", { name: /Fix the printer/ })).toBeInTheDocument()
+    expect(within(cell("To do, Sales")).getByRole("button", { name: /Call Acme/ })).toBeInTheDocument()
+    expect(within(cell("Doing, No lane")).getByRole("button", { name: /Unassigned/ })).toBeInTheDocument()
+    expect(within(cell("Doing, Sales")).queryAllByRole("button", { name: /, in / })).toHaveLength(0)
+    // Each column's name and count once, above the lanes.
+    expect(screen.getAllByRole("button", { name: "Collapse To do" })).toHaveLength(1)
+    expect(within(screen.getByRole("group", { name: "Doing" })).getByText("2")).toBeInTheDocument()
+  })
+
+  it("AC-32 moves a card dragged to another lane's column into that lane and column (#169)", async () => {
+    const { emulator } = setupLanes()
+    fireEvent.dragStart(await card(/Call Acme/))
+    fireEvent.dragOver(cell("Doing, Ops"))
+    fireEvent.drop(cell("Doing, Ops"))
+    await waitFor(() => expect(row(emulator, 2)).toMatchObject({ Status: "Doing", Lane: "Ops" }))
+    expect(await within(cell("Doing, Ops")).findByRole("button", { name: /Call Acme/ })).toBeInTheDocument()
+  })
+
+  it("AC-32 moves a card to another lane from its Move to menu (#169)", async () => {
+    const { emulator } = setupLanes()
+    fireEvent.click(await card(/Call Acme/))
+    fireEvent.change(await screen.findByRole("combobox", { name: "Move Call Acme to" }), { target: { value: "lane:Ops" } })
+    await waitFor(() => expect(row(emulator, 2)).toMatchObject({ Status: "To do", Lane: "Ops" }))
+  })
+
+  it("AC-32 adds a card in a lane's column with that lane and status (#169)", async () => {
+    const { emulator } = setupLanes()
+    await card(/Call Acme/)
+    fireEvent.click(within(cell("Doing, Sales")).getByRole("button", { name: "Add a card" }))
+    const box = within(cell("Doing, Sales")).getByRole("textbox", { name: "Title of the new card in Doing, Sales" })
+    fireEvent.change(box, { target: { value: "Send the quote" } })
+    fireEvent.submit(box)
+    await waitFor(() => expect(rowsOf(emulator).find((r) => r.Title === "Send the quote")).toMatchObject({ Status: "Doing", Lane: "Sales" }))
   })
 
   it("AC-13 orders each column's cards by the Position column (#166)", async () => {

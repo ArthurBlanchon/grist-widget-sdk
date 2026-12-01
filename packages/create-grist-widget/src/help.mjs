@@ -16,9 +16,10 @@ Usage:
                                                  request into dev (with gh). --min-age-days only waits
                                                  longer. --try (sdk-update.yml): commits kept local,
                                                  no origin check, no push
-  create-grist-widget upgrade [--force]          Bring the template's files up to this CLI's
+  create-grist-widget upgrade [--force] [--json] Bring the template's files up to this CLI's
                                                  (run it on dev, in a widget: pnpm exec create-grist-widget upgrade);
-                                                 --force overwrites a src/main.tsx or file of the widget's own
+                                                 --force overwrites a src/main.tsx or file of the widget's own;
+                                                 --json prints its report as one JSON line
   create-grist-widget demo [--port <n>]          Open the widget in a real Grist on this machine
                                                  (needs Docker; in a widget: pnpm demo)
   create-grist-widget demo --save                Write public/demo/: the widget's demo page and

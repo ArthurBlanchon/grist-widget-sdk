@@ -420,7 +420,11 @@ export default function App() {
                             {dueField && due ? (
                               <span className="flex items-center gap-1 text-xs text-muted-foreground">
                                 <span title={dueField.label}>{dateText(due, dueField.type, locale)}</span>
-                                {overdue(card, due) ? <Badge variant="destructive">{t("overdue")}</Badge> : null}
+                                {overdue(card, due) ? (
+                                  <Badge variant="outline" className="border-destructive text-destructive">
+                                    {t("overdue")}
+                                  </Badge>
+                                ) : null}
                               </span>
                             ) : null}
                           </CardContent>

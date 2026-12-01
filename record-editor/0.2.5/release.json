@@ -1,0 +1,8 @@
+{
+  "slug": "record-editor",
+  "version": "0.2.5",
+  "commit": "667c046a73e06d1ba246369e2b9b4f3fa1188362",
+  "released": "2026-12-01T14:21:01.680Z",
+  "changes": "- Nothing changes in how it works: its form is now shared with the Kanban board's side panel, so a fix to one reaches both.",
+  "changelog": "CHANGELOG.md"
+}

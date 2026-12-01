@@ -1,0 +1,8 @@
+{
+  "slug": "kanban-board",
+  "version": "0.7.0",
+  "commit": "667c046a73e06d1ba246369e2b9b4f3fa1188362",
+  "released": "2026-12-01T14:21:00.238Z",
+  "changes": "- Open a card to see and edit its whole row: press Enter on it, double-click it, or use the Open button under the selected card. A side panel shows every column of the row, each edited by its type, as in the Record editor; a formula column is shown, not edited. Save writes only what you changed; Escape or Cancel closes without writing.\n- \"Add a card\" at the foot of each column adds a row with that column's status, at the column's end when Position is mapped. The new card is selected, and the box stays open for the next one.\n- Delete a card from its panel: the widget asks first, then removes its row from the table.\n- On a document open read-only, the panel shows the row without letting it change, and there is no \"Add a card\" or \"Delete\".",
+  "changelog": "CHANGELOG.md"
+}

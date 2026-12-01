@@ -21,25 +21,31 @@ cards.
 | Column | Type | Required | Use |
 | --- | --- | --- | --- |
 | Title | Text | yes | the card's title |
-| Status | Choice, Text | yes | the card's column; moving a card writes it |
+| Status | Choice, Text | yes | the card's column; moving a card writes it. A Choice column's choices are the columns, in their order and colours |
 | Notes | Text | no | a few lines under the title |
 
 ## Access
 
 `full`: moving a card writes its Status, and the column order is saved in
-the widget's options.
+the widget's options. Adding a column on a Choice Status adds the choice to
+that column.
 
 ## Acceptance criteria
 
 - **AC-1** Given rows with statuses, when the widget opens, each row is a
   card in the column of its status, the columns in the saved order first,
-  then in the order rows use them.
+  then in the order rows use them. Given a Choice Status, the columns are
+  "No status" (when a row has none), then its choices in their order, a
+  choice no row uses included, then any status that is not a choice, marked
+  "Not a choice"; a saved name that is neither a choice nor used is left out.
 - **AC-2** Given a card, when it is moved to the next column (right arrow
   key, or drag and drop), its row's Status becomes that column's.
 - **AC-3** Given a card, when it is clicked, its row becomes the selected
   row, so linked widgets follow.
 - **AC-4** Given a new column name, when it is added, an empty column with
-  that name appears, and the order is saved in the widget's options.
+  that name appears, and the order is saved in the widget's options. Given a
+  Choice Status, the name is added to its choices, the colours already set
+  kept, so the cards moved there hold a valid value.
 - **AC-5** Given two columns, when one is moved right, the saved order
   changes and the board follows it.
 - **AC-6** Given a browser that prefers French, the widget's text is in
@@ -56,6 +62,12 @@ the widget's options.
   in its new column, and a screen reader is told where it went. A card's
   name, as a screen reader reads it, holds its title, its notes and its
   column.
+- **AC-11** Given a Choice Status whose choices have colours in Grist, each
+  column's name is shown in its choice's colours, the text black or white,
+  whichever reads, when the choice sets none.
+- **AC-12** Given two of the widget's fields mapped to the same column, the
+  widget says so: Grist can't tell which field a write to that column is
+  for, and drops it.
 
 ## Standard criteria
 
@@ -68,11 +80,12 @@ The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-
 
 ## Out of scope
 
-- Swimlanes (a second grouping), WIP limits, card colours.
+- Swimlanes (a second grouping), WIP limits, card colours (planned: #166 to
+  #169).
 - Creating or deleting rows from the board: Grist's own table does it.
 - Card fields beyond Title and Notes.
 
 ## Demo data
 
 A team's tasks: about ten rows across "To do", "Doing", "Review" and
-"Done", some with notes.
+"Done", some with notes. The Status choices have their own colours.

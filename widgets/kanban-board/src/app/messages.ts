@@ -19,6 +19,9 @@ export const messages = defineMessages({
     cardHint: "Press the left or right arrow key to move the card to the next column.",
     untitled: "Untitled",
     saveFailed: "The change could not be saved: {error}",
+    notAChoice: "Not a choice",
+    notAChoiceHint: "This value is not one of the Status column's choices: add it to them in Grist, or move these cards.",
+    mappingCollision: "{fields} are mapped to the same column, {column}: Grist can't tell which one a change is for, and drops it. Map each to a column of its own (Creator panel, Widget).",
   },
   fr: {
     title: "Tableau",
@@ -38,5 +41,8 @@ export const messages = defineMessages({
     cardHint: "Appuyez sur la flèche gauche ou droite pour déplacer la carte dans la colonne voisine.",
     untitled: "Sans titre",
     saveFailed: "La modification n'a pas pu être enregistrée : {error}",
+    notAChoice: "Hors des choix",
+    notAChoiceHint: "Cette valeur n'est pas un des choix de la colonne Statut : ajoutez-la aux choix dans Grist, ou déplacez ces cartes.",
+    mappingCollision: "{fields} sont associés à la même colonne, {column} : Grist ne sait pas à laquelle s'adresse une modification, et l'ignore. Associez chacun à sa propre colonne (panneau Créateur, Widget).",
   },
 })

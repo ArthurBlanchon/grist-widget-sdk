@@ -32,3 +32,17 @@ export function neighbour(columns: readonly string[], status: string, delta: -1 
   const i = columns.indexOf(status) + delta
   return i >= 0 && i < columns.length ? columns[i] : null
 }
+
+/**
+ * Columns of the document that two of the widget's fields are mapped to at
+ * once, with those fields. Reads work either way, but Grist can't tell which
+ * field a write to that column is for, and drops it without an error.
+ */
+export function mappingCollisions(mappings: Record<string, unknown> | null | undefined): { column: string; fields: string[] }[] {
+  const byColumn = new Map<string, string[]>()
+  for (const [field, column] of Object.entries(mappings ?? {})) {
+    if (typeof column !== "string" || !column) continue
+    byColumn.set(column, [...(byColumn.get(column) ?? []), field])
+  }
+  return [...byColumn].filter(([, fields]) => fields.length > 1).map(([column, fields]) => ({ column, fields }))
+}

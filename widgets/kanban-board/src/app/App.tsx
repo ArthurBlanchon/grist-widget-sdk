@@ -567,182 +567,182 @@ export default function App() {
                     {limit !== undefined ? `${total} / ${limit}` : total}
                   </Badge>
                   {isCollapsed ? null : (
-                  <>
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    aria-label={t("moveColumnLeft", { name: label })}
-                    disabled={index === 0}
-                    onClick={() => void saveOrder(moveColumn(columns, status, -1))}
-                  >
-                    ‹
-                  </Button>
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    aria-label={t("moveColumnRight", { name: label })}
-                    disabled={index === columns.length - 1}
-                    onClick={() => void saveOrder(moveColumn(columns, status, 1))}
-                  >
-                    ›
-                  </Button>
-                  </>
+                    <>
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={t("moveColumnLeft", { name: label })}
+                        disabled={index === 0}
+                        onClick={() => void saveOrder(moveColumn(columns, status, -1))}
+                      >
+                        ‹
+                      </Button>
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={t("moveColumnRight", { name: label })}
+                        disabled={index === columns.length - 1}
+                        onClick={() => void saveOrder(moveColumn(columns, status, 1))}
+                      >
+                        ›
+                      </Button>
+                    </>
                   )}
                 </header>
                 {isCollapsed ? null : (
-                <>
-                <ul className="flex min-h-16 flex-col gap-2 overflow-y-auto">
-                  {listedHere.map((card, j, shown) => {
-                    const due = dueField ? asDate(card.due, dueField.type) : null
-                    const color = stripe(card)
-                    return (
-                      <li key={card.id} className="flex flex-col gap-2">
-                        {dragged !== null && hasPosition && dropAt?.status === status && dropAt.beforeId === card.id ? indicator : null}
-                        <Card
-                          role="button"
-                          tabIndex={card.id === stopId ? 0 : -1}
-                          draggable
-                          ref={(el: HTMLDivElement | null) => {
-                            if (el) cardRefs.current.set(card.id, el)
-                            else cardRefs.current.delete(card.id)
-                          }}
-                          aria-label={cardName(card, label, due)}
-                          style={color ? { borderLeftColor: color } : undefined}
-                          aria-describedby="card-hint"
-                          aria-pressed={w.record?.id === card.id}
-                          onClick={() => void w.setCursorPosition({ rowId: card.id })}
-                        onDoubleClick={() => openCard(card)}
-                          onKeyDown={(e) => onCardKey(e, card)}
-                          onFocus={() => {
-                            setFocusedId(card.id)
-                            if (grabbed && grabbed.id !== card.id) setGrabbed(null)
-                          }}
-                          data-grabbed={grabbed?.id === card.id ? "" : undefined}
-                          onDragStart={(e) => {
-                            setDragged(card.id)
-                            // A drag carries data, or Chrome on Android doesn't start it.
-                            e.dataTransfer?.setData("text/plain", card.title)
-                            if (e.dataTransfer) e.dataTransfer.effectAllowed = "move"
-                          }}
-                          onDragEnd={() => {
-                            setDragged(null)
-                            setDropAt(null)
-                          }}
-                          onDragOver={(e) => {
-                            if (!hasPosition) return
-                            e.preventDefault()
-                            e.stopPropagation()
-                            if (card.id === dragged) return
-                            // The upper half puts the dragged card before this one; the lower, after it
-                            // (before the next card that isn't the dragged one).
-                            const box = e.currentTarget.getBoundingClientRect()
-                            const before = e.clientY < box.top + box.height / 2
-                            const rest = shown.filter((c) => c.id !== dragged)
-                            const beforeId = before ? card.id : (rest[rest.findIndex((c) => c.id === card.id) + 1]?.id ?? null)
-                            if (dropAt?.status !== status || dropAt.beforeId !== beforeId) setDropAt({ status, beforeId })
-                          }}
-                          className={`${color ? "border-l-4 " : ""}cursor-grab gap-0 py-0 transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-primary data-grabbed:shadow-lg data-grabbed:ring-2 data-grabbed:ring-ring`}
-                        >
-                          <CardContent className="flex flex-col gap-1 p-3">
-                            <span className="text-sm font-medium">{card.title}</span>
-                            {card.notes ? (
-                              <span className="line-clamp-3 text-xs text-muted-foreground">{card.notes}</span>
-                            ) : null}
-                            <CardFields fields={cardFields} values={card.fields} locale={locale} yes={t("yes")} no={t("no")} />
-                            {dueField && due ? (
-                              <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                                <span title={dueField.label}>{dateText(due, dueField.type, locale)}</span>
-                                {overdue(card, due) ? (
-                                  <Badge variant="outline" className="border-destructive text-destructive">
-                                    {t("overdue")}
-                                  </Badge>
+                  <>
+                    <ul className="flex min-h-16 flex-col gap-2 overflow-y-auto">
+                      {listedHere.map((card, j, shown) => {
+                        const due = dueField ? asDate(card.due, dueField.type) : null
+                        const color = stripe(card)
+                        return (
+                          <li key={card.id} className="flex flex-col gap-2">
+                            {dragged !== null && hasPosition && dropAt?.status === status && dropAt.beforeId === card.id ? indicator : null}
+                            <Card
+                              role="button"
+                              tabIndex={card.id === stopId ? 0 : -1}
+                              draggable
+                              ref={(el: HTMLDivElement | null) => {
+                                if (el) cardRefs.current.set(card.id, el)
+                                else cardRefs.current.delete(card.id)
+                              }}
+                              aria-label={cardName(card, label, due)}
+                              style={color ? { borderLeftColor: color } : undefined}
+                              aria-describedby="card-hint"
+                              aria-pressed={w.record?.id === card.id}
+                              onClick={() => void w.setCursorPosition({ rowId: card.id })}
+                            onDoubleClick={() => openCard(card)}
+                              onKeyDown={(e) => onCardKey(e, card)}
+                              onFocus={() => {
+                                setFocusedId(card.id)
+                                if (grabbed && grabbed.id !== card.id) setGrabbed(null)
+                              }}
+                              data-grabbed={grabbed?.id === card.id ? "" : undefined}
+                              onDragStart={(e) => {
+                                setDragged(card.id)
+                                // A drag carries data, or Chrome on Android doesn't start it.
+                                e.dataTransfer?.setData("text/plain", card.title)
+                                if (e.dataTransfer) e.dataTransfer.effectAllowed = "move"
+                              }}
+                              onDragEnd={() => {
+                                setDragged(null)
+                                setDropAt(null)
+                              }}
+                              onDragOver={(e) => {
+                                if (!hasPosition) return
+                                e.preventDefault()
+                                e.stopPropagation()
+                                if (card.id === dragged) return
+                                // The upper half puts the dragged card before this one; the lower, after it
+                                // (before the next card that isn't the dragged one).
+                                const box = e.currentTarget.getBoundingClientRect()
+                                const before = e.clientY < box.top + box.height / 2
+                                const rest = shown.filter((c) => c.id !== dragged)
+                                const beforeId = before ? card.id : (rest[rest.findIndex((c) => c.id === card.id) + 1]?.id ?? null)
+                                if (dropAt?.status !== status || dropAt.beforeId !== beforeId) setDropAt({ status, beforeId })
+                              }}
+                              className={`${color ? "border-l-4 " : ""}cursor-grab gap-0 py-0 transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-primary data-grabbed:shadow-lg data-grabbed:ring-2 data-grabbed:ring-ring`}
+                            >
+                              <CardContent className="flex flex-col gap-1 p-3">
+                                <span className="text-sm font-medium">{card.title}</span>
+                                {card.notes ? (
+                                  <span className="line-clamp-3 text-xs text-muted-foreground">{card.notes}</span>
                                 ) : null}
-                              </span>
+                                <CardFields fields={cardFields} values={card.fields} locale={locale} yes={t("yes")} no={t("no")} />
+                                {dueField && due ? (
+                                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                                    <span title={dueField.label}>{dateText(due, dueField.type, locale)}</span>
+                                    {overdue(card, due) ? (
+                                      <Badge variant="outline" className="border-destructive text-destructive">
+                                        {t("overdue")}
+                                      </Badge>
+                                    ) : null}
+                                  </span>
+                                ) : null}
+                              </CardContent>
+                            </Card>
+                            {w.record?.id === card.id ? (
+                              <div className="flex gap-2">
+                                {w.readOnly ? null : (
+                                  <NativeSelect
+                                    aria-label={t("moveTo", { title: card.title })}
+                                    value=""
+                                    className="h-7 min-w-0 flex-1 text-xs"
+                                    onKeyDown={(e) => e.stopPropagation()}
+                                    onChange={(e) => moveFromMenu(card, e.target.value)}
+                                  >
+                                    <NativeSelectOption value="">{t("moveToPlaceholder")}</NativeSelectOption>
+                                    {hasPosition && j > 0 ? <NativeSelectOption value="top">{t("moveToTop")}</NativeSelectOption> : null}
+                                    {hasPosition && j < shown.length - 1 ? <NativeSelectOption value="bottom">{t("moveToBottom")}</NativeSelectOption> : null}
+                                    {columns
+                                      .slice(0, COLUMNS_SHOWN)
+                                      .filter((other) => other !== status)
+                                      .map((other) => (
+                                        <NativeSelectOption key={other} value={`col:${other}`}>
+                                          {other || t("noStatus")}
+                                        </NativeSelectOption>
+                                      ))}
+                                  </NativeSelect>
+                                )}
+                                <Button size="sm" variant="outline" aria-label={t("openCard")} onClick={() => openCard(card)}>
+                                  {t("open")}
+                                </Button>
+                              </div>
                             ) : null}
-                          </CardContent>
-                        </Card>
-                        {w.record?.id === card.id ? (
-                          <div className="flex gap-2">
-                            {w.readOnly ? null : (
-                              <NativeSelect
-                                aria-label={t("moveTo", { title: card.title })}
-                                value=""
-                                className="h-7 min-w-0 flex-1 text-xs"
-                                onKeyDown={(e) => e.stopPropagation()}
-                                onChange={(e) => moveFromMenu(card, e.target.value)}
-                              >
-                                <NativeSelectOption value="">{t("moveToPlaceholder")}</NativeSelectOption>
-                                {hasPosition && j > 0 ? <NativeSelectOption value="top">{t("moveToTop")}</NativeSelectOption> : null}
-                                {hasPosition && j < shown.length - 1 ? <NativeSelectOption value="bottom">{t("moveToBottom")}</NativeSelectOption> : null}
-                                {columns
-                                  .slice(0, COLUMNS_SHOWN)
-                                  .filter((other) => other !== status)
-                                  .map((other) => (
-                                    <NativeSelectOption key={other} value={`col:${other}`}>
-                                      {other || t("noStatus")}
-                                    </NativeSelectOption>
-                                  ))}
-                              </NativeSelect>
-                            )}
-                            <Button size="sm" variant="outline" aria-label={t("openCard")} onClick={() => openCard(card)}>
-                              {t("open")}
-                            </Button>
-                          </div>
-                        ) : null}
-                      </li>
-                    )
-                  })}
-                  {dragged !== null && dropAt?.status === status && dropAt.beforeId === null && (hasPosition || inColumn.every((c) => c.id !== dragged)) ? indicator : null}
-                  {inColumn.length === 0 ? <li className="text-xs text-muted-foreground">{filtering ? t("noMatch") : t("noCards")}</li> : null}
-                </ul>
-                {inColumn.length > (listed[status] ?? CARDS_SHOWN) ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-auto whitespace-normal"
-                    onClick={() => setListed((l) => ({ ...l, [status]: (l[status] ?? CARDS_SHOWN) + CARDS_SHOWN }))}
-                  >
-                    {t("moreCards", {
-                      n: Math.min(CARDS_SHOWN, inColumn.length - (listed[status] ?? CARDS_SHOWN)),
-                      // The selected card past the cut is shown already.
-                      left: inColumn.filter((c, j) => j >= (listed[status] ?? CARDS_SHOWN) && c.id !== w.record?.id).length,
-                    })}
-                  </Button>
-                ) : null}
-                {w.readOnly ? null : addingIn === status ? (
-                  <form className="flex gap-2" onSubmit={(e) => addCard(e, status)}>
-                    <Input
-                      autoFocus
-                      aria-label={t("newCard", { status: label })}
-                      placeholder={t("newCardPlaceholder")}
-                      value={newTitle}
-                      onChange={(e) => setNewTitle(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Escape") setAddingIn(null)
-                      }}
-                      onBlur={(e) => {
-                        if (!newTitle.trim() && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) setAddingIn(null)
-                      }}
-                      className="h-8"
-                    />
-                    <Button type="submit" size="sm" variant="secondary" disabled={!newTitle.trim()}>
-                      {t("add")}
-                    </Button>
-                  </form>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="justify-start text-muted-foreground"
-                    onClick={() => {
-                      setNewTitle("")
-                      setAddingIn(status)
-                    }}
-                  >
-                    {t("addCard")}
-                  </Button>
-                )}
-                </>
+                          </li>
+                        )
+                      })}
+                      {dragged !== null && dropAt?.status === status && dropAt.beforeId === null && (hasPosition || inColumn.every((c) => c.id !== dragged)) ? indicator : null}
+                      {inColumn.length === 0 ? <li className="text-xs text-muted-foreground">{filtering ? t("noMatch") : t("noCards")}</li> : null}
+                    </ul>
+                    {inColumn.length > (listed[status] ?? CARDS_SHOWN) ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-auto whitespace-normal"
+                        onClick={() => setListed((l) => ({ ...l, [status]: (l[status] ?? CARDS_SHOWN) + CARDS_SHOWN }))}
+                      >
+                        {t("moreCards", {
+                          n: Math.min(CARDS_SHOWN, inColumn.length - (listed[status] ?? CARDS_SHOWN)),
+                          // The selected card past the cut is shown already.
+                          left: inColumn.filter((c, j) => j >= (listed[status] ?? CARDS_SHOWN) && c.id !== w.record?.id).length,
+                        })}
+                      </Button>
+                    ) : null}
+                    {w.readOnly ? null : addingIn === status ? (
+                      <form className="flex gap-2" onSubmit={(e) => addCard(e, status)}>
+                        <Input
+                          autoFocus
+                          aria-label={t("newCard", { status: label })}
+                          placeholder={t("newCardPlaceholder")}
+                          value={newTitle}
+                          onChange={(e) => setNewTitle(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") setAddingIn(null)
+                          }}
+                          onBlur={(e) => {
+                            if (!newTitle.trim() && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) setAddingIn(null)
+                          }}
+                          className="h-8"
+                        />
+                        <Button type="submit" size="sm" variant="secondary" disabled={!newTitle.trim()}>
+                          {t("add")}
+                        </Button>
+                      </form>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="justify-start text-muted-foreground"
+                        onClick={() => {
+                          setNewTitle("")
+                          setAddingIn(status)
+                        }}
+                      >
+                        {t("addCard")}
+                      </Button>
+                    )}
+                  </>
                 )}
               </section>
             )

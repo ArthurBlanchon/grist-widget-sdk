@@ -2,6 +2,13 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.9.0 (2026-12-01)
+
+- The keyboard goes through the board faster: Tab stops once in each column, on its selected or last focused card. The arrow keys go from card to card and from column to column; Home and End go to a column's first and last card.
+- Moving a card from the keyboard: press Space to pick it up, the arrow keys to move it (each move saved), and Space or Enter to drop it. Escape puts it back where it was. Alt with an arrow key still moves a card at once. **The arrow keys alone no longer move a card**: they move the focus.
+- Collapse a column to its name and count with the button before its name. The board remembers it for everyone, in the widget's options.
+- A limit of cards per column (work in progress), set in the widget's settings ("Open configuration"). The column's count shows as "n / limit", flagged once it holds more. A move is never blocked.
+
 ## 0.8.0 (2026-12-01)
 
 - Search the cards: the board shows only those whose title, notes, fields or due date hold the text, whatever its case and accents.

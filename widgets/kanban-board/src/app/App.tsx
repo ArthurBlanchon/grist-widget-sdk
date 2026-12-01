@@ -11,13 +11,14 @@ import { Button } from "@shared/ui/button"
 import { Card, CardContent } from "@shared/ui/card"
 import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
+import { Switch } from "@shared/ui/switch"
 import { reportUrl } from "@shared/report-url"
 
 import { CardList } from "./card-list"
 import { CardPanel } from "./card-panel"
 import { fold, NO_VIEW, useRememberedView } from "./view"
 import { asDate, cardField, CardFields, dateText, isEmpty, spoken } from "./card-fields"
-import { boardColumns, inOrder, mappingCollisions, moveColumn, neighbour, positionAt, readCollapsed, readLimits, readOrder } from "./board"
+import { boardColumns, inOrder, mappingCollisions, moveColumn, neighbour, positionAt, readCollapsed, readHidden, readLimits, readOrder } from "./board"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -152,6 +153,9 @@ export default function App() {
   // On a Choice column, a saved name that is no longer a choice, and that no row uses, has nothing to show.
   const kept = isChoice ? order.filter((name) => choices.includes(name) || statuses.includes(name)) : order
   const columns = boardColumns(kept, [...(statuses.includes("") ? [""] : []), ...choices, ...statuses])
+  // Columns hidden in the widget's settings (#179): not shown, nor their cards, nor offered as a move.
+  const hidden = readHidden(w.widgetOptions)
+  const shownColumns = columns.filter((status) => !hidden.includes(status))
   const outsideChoices = (status: string) => isChoice && status !== "" && !choices.includes(status)
   const collisions = mappingCollisions(w.mappings)
   // Past its due date, unless in the last column, where finished work goes. A Date is a day: due today isn't late.
@@ -209,7 +213,8 @@ export default function App() {
   /** A column's cards the person's view lets through, in the board's order. */
   const shownCards = (status: string, lane: string | null = null) =>
     columnCards(status).filter((c) => (lane === null || c.lane === lane) && (!filtering || matches(c)))
-  const shownCount = filtering ? cards.filter(matches).length : cards.length
+  const inShownColumn = (card: Card) => !hidden.includes(card.status)
+  const shownCount = cards.filter((c) => inShownColumn(c) && (!filtering || matches(c))).length
 
   async function save(write: () => Promise<unknown>): Promise<boolean> {
     setError(null)
@@ -340,7 +345,7 @@ export default function App() {
   const [focusedId, setFocusedId] = useState<number | null>(null)
   const collapsed = readCollapsed(w.widgetOptions)
   const limits = readLimits(w.widgetOptions)
-  const visibleColumns = columns.slice(0, COLUMNS_SHOWN)
+  const visibleColumns = shownColumns.slice(0, COLUMNS_SHOWN)
   /** The cards a column (in a lane) lists: those the person's view lets through; none in a collapsed column. */
   const listedCards = (status: string, lane: string | null = null) => (collapsed.includes(status) ? [] : shownCards(status, lane))
   /** The card of a column that Tab stops on: the one last focused, else the selected one, else the first. */
@@ -382,7 +387,7 @@ export default function App() {
       void moveCard(card, card.status, beforeId)
       return
     }
-    const target = neighbour(columns, card.status, key === "ArrowLeft" ? -1 : 1)
+    const target = neighbour(shownColumns, card.status, key === "ArrowLeft" ? -1 : 1)
     if (target === null) return
     focusAfterMove.current = { id: card.id, status: target }
     setAnnouncement(t("moved", { title: card.title, status: target || t("noStatus") }))
@@ -499,7 +504,7 @@ export default function App() {
               variant="ghost"
               aria-label={t("moveColumnLeft", { name: label })}
               disabled={index === 0}
-              onClick={() => void saveOrder(moveColumn(columns, status, -1))}
+              onClick={() => void saveOrder(moveColumn(columns, status, -1, hidden))}
             >
               ‹
             </Button>
@@ -507,8 +512,8 @@ export default function App() {
               size="icon-xs"
               variant="ghost"
               aria-label={t("moveColumnRight", { name: label })}
-              disabled={index === columns.length - 1}
-              onClick={() => void saveOrder(moveColumn(columns, status, 1))}
+              disabled={index === shownColumns.length - 1}
+              onClick={() => void saveOrder(moveColumn(columns, status, 1, hidden))}
             >
               ›
             </Button>
@@ -728,7 +733,7 @@ export default function App() {
         <div className="flex items-baseline gap-2">
           <h1 className="text-lg font-medium">{t("title")}</h1>
           <span className="text-xs text-muted-foreground">
-            {filtering ? t("shownOf", { shown: shownCount, n: cards.length }) : t("cardCount", { n: cards.length })}
+            {shownCount < cards.length ? t("shownOf", { shown: shownCount, n: cards.length }) : t("cardCount", { n: cards.length })}
           </span>
         </div>
         <form className="flex gap-2" onSubmit={addColumn}>
@@ -828,6 +833,8 @@ export default function App() {
 
       {cards.length === 0 && columns.length === 0 ? (
         <p className="m-auto max-w-sm text-center text-sm text-muted-foreground">{t("empty")}</p>
+      ) : shownColumns.length === 0 ? (
+        <p className="m-auto max-w-sm text-center text-sm text-muted-foreground">{t("allHidden")}</p>
       ) : hasLanes ? (
         // Swimlanes: the columns' headers once, then a row of cells per lane.
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto">
@@ -842,9 +849,9 @@ export default function App() {
                 {columnHeader(status, index)}
               </div>
             ))}
-            {columns.length > COLUMNS_SHOWN ? (
+            {shownColumns.length > COLUMNS_SHOWN ? (
               <p role="status" className="w-56 shrink-0 self-start text-xs text-muted-foreground">
-                {t("moreColumns", { n: columns.length - COLUMNS_SHOWN })}
+                {t("moreColumns", { n: shownColumns.length - COLUMNS_SHOWN })}
               </p>
             ) : null}
           </div>
@@ -866,9 +873,9 @@ export default function App() {
       ) : (
         <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto">
           {visibleColumns.map((status, index) => cellSection(status, index, null))}
-          {columns.length > COLUMNS_SHOWN ? (
+          {shownColumns.length > COLUMNS_SHOWN ? (
             <p role="status" className="w-56 shrink-0 self-start text-xs text-muted-foreground">
-              {t("moreColumns", { n: columns.length - COLUMNS_SHOWN })}
+              {t("moreColumns", { n: shownColumns.length - COLUMNS_SHOWN })}
             </p>
           ) : null}
         </div>
@@ -935,6 +942,17 @@ export function Settings() {
   const statuses = (w.mappedRecords ?? []).map((row) => row.Status ?? "")
   const columns = boardColumns(readOrder(w.widgetOptions), [...(statuses.includes("") ? [""] : []), ...choices, ...statuses])
   const limits = readLimits(w.widgetOptions)
+  const hidden = readHidden(w.widgetOptions)
+  const locked = w.readOnly || w.optionsIssue !== null
+
+  async function saveOptions(patch: Record<string, unknown>) {
+    setError(null)
+    try {
+      await w.patchWidgetOptions(patch)
+    } catch (err) {
+      setError(t("saveFailed", { error: err instanceof Error ? err.message : String(err) }))
+    }
+  }
 
   async function saveLimit(status: string) {
     if (!(status in drafts)) return
@@ -948,31 +966,34 @@ export function Settings() {
       delete rest[status]
       return rest
     })
-    setError(null)
-    try {
-      await w.patchWidgetOptions({ limits: next })
-    } catch (err) {
-      setError(t("saveFailed", { error: err instanceof Error ? err.message : String(err) }))
-    }
+    await saveOptions({ limits: next })
   }
 
   return (
     <div className="flex max-w-xs flex-col gap-2 text-sm">
-      <h2 className="font-medium">{t("limitsTitle")}</h2>
+      <h2 className="font-medium">{t("columnsTitle")}</h2>
       <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-        {t("limitsHint")}
+        {t("hiddenHint")} {t("limitsHint")}
       </p>
       {columns.slice(0, COLUMNS_SHOWN).map((status) => {
         const name = status || t("noStatus")
+        const shown = !hidden.includes(status)
         return (
-          <label key={status} className="flex items-center justify-between gap-2">
-            <span className="truncate">{name}</span>
+          <div key={status} className="flex items-center gap-2">
+            <span className={`${shown ? "" : "text-muted-foreground "}flex-1 truncate`}>{name}</span>
+            <Switch
+              aria-label={t("showColumn", { name })}
+              aria-describedby={`${id}-hint`}
+              checked={shown}
+              disabled={locked}
+              onCheckedChange={(on) => void saveOptions({ hidden: on ? hidden.filter((c) => c !== status) : [...hidden, status] })}
+            />
             <Input
               aria-label={t("limitFor", { name })}
               aria-describedby={`${id}-hint`}
               inputMode="numeric"
               className="h-8 w-20"
-              disabled={w.readOnly || w.optionsIssue !== null}
+              disabled={locked}
               value={drafts[status] ?? (limits[status] !== undefined ? String(limits[status]) : "")}
               onChange={(e) => setDrafts((d) => ({ ...d, [status]: e.target.value }))}
               onBlur={() => void saveLimit(status)}
@@ -980,7 +1001,7 @@ export function Settings() {
                 if (e.key === "Enter") void saveLimit(status)
               }}
             />
-          </label>
+          </div>
         )
       })}
       {error ? (

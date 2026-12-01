@@ -162,6 +162,12 @@ Virtual, MIT) are about 11 KB of it; budget 135 KB.
 - **AC-32** Given lanes, a card dragged to a column of another lane, or
   given another lane in its "Move to…" menu, gets that lane and that
   column's status. "Add a card" in a lane's column adds the row with both.
+- **AC-33** Given columns hidden in the widget's settings, the board shows
+  neither them nor their cards, and the header says how many cards it shows
+  of how many. "Move to…" and the keyboard's moves skip them, and moving a
+  column left or right steps over them. The settings list every column with
+  a switch; the hidden ones are saved in the widget's options, the same for
+  everyone.
 
 ## Standard criteria
 

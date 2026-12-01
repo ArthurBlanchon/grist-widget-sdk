@@ -1,0 +1,8 @@
+{
+  "slug": "kanban-board",
+  "version": "0.4.0",
+  "commit": "a4c5027e787ceb4158c6e7c2a206625f6f87a8fb",
+  "released": "2026-12-01T11:54:57.166Z",
+  "changes": "- When Status is a Choice column, its choices are the board's columns, in the order and colours set in Grist. A choice no card uses yet has its column too, so you can drop a card into it.\n- A status that isn't one of the choices gets its own column, marked \"Not a choice\". Cards without a status get a \"No status\" column.\n- \"Add column\" on a Choice column adds the choice to the column in Grist, so the cards moved there hold a valid value.\n- The widget warns when two of its fields are mapped to the same column. Grist would silently drop the changes to that column.",
+  "changelog": "CHANGELOG.md"
+}

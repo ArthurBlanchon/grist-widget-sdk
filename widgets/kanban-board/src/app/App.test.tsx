@@ -570,6 +570,40 @@ describe("Kanban board", () => {
     await waitFor(() => expect(rowsOf(emulator).find((r) => r.Title === "Send the quote")).toMatchObject({ Status: "Doing", Lane: "Sales" }))
   })
 
+  it("AC-33 hides the columns hidden in the settings, with their cards, and skips them (#179)", async () => {
+    const { emulator } = setupPlaced()
+    await act(() => emulator.setOptions({ hidden: ["Doing"] }))
+    await screen.findByRole("button", { name: /First/ })
+    expect(screen.queryByRole("region", { name: "Doing" })).toBeNull()
+    expect(screen.queryByRole("button", { name: /Elsewhere/ })).toBeNull()
+    expect(screen.getByText("3 of 4 cards shown")).toBeInTheDocument()
+    // "Move to…" doesn't offer it.
+    const menu = await screen.findByRole("combobox", { name: "Move Second to" })
+    expect([...menu.querySelectorAll("option")].map((o) => o.value)).not.toContain("col:Doing")
+    // Alt and the right arrow key step over it.
+    fireEvent.keyDown(screen.getByRole("button", { name: /First/ }), { key: "ArrowRight", altKey: true })
+    await waitFor(() => expect(row(emulator, 2).Status).toBe("Review"))
+  })
+
+  it("AC-33 moves a column past the hidden ones (#179)", async () => {
+    const { emulator } = setupPlaced()
+    await act(() => emulator.setOptions({ hidden: ["Doing"] }))
+    fireEvent.click(await screen.findByRole("button", { name: "Move column To do right" }))
+    await waitFor(() => expect(emulator.state.widgetOptions.columns).toEqual(["Doing", "Review", "To do", "Done"]))
+  })
+
+  it("AC-33 hides and shows a column from the widget's settings (#179)", async () => {
+    const { emulator } = renderWithGrist(<Settings />, { widget, emulator: { document: choiceDoc(placedRows), widgetInteraction: { access_level: "full" } } })
+    emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes" })
+    const doing = await screen.findByRole("switch", { name: "Show Doing" })
+    expect(doing).toBeChecked()
+    fireEvent.click(doing)
+    await waitFor(() => expect(emulator.state.widgetOptions.hidden).toEqual(["Doing"]))
+    expect(screen.getByRole("switch", { name: "Show Doing" })).not.toBeChecked()
+    fireEvent.click(screen.getByRole("switch", { name: "Show Doing" }))
+    await waitFor(() => expect(emulator.state.widgetOptions.hidden).toEqual([]))
+  })
+
   it("AC-13 orders each column's cards by the Position column (#166)", async () => {
     setupPlaced()
     await screen.findByRole("button", { name: /First/ })

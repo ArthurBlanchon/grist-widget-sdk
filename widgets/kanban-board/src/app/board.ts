@@ -22,6 +22,12 @@ export function readCollapsed(options: Record<string, unknown> | null): string[]
   return Array.isArray(saved) ? saved.filter((c): c is string => typeof c === "string") : []
 }
 
+/** The columns hidden from the board, saved in the widget's options. */
+export function readHidden(options: Record<string, unknown> | null): string[] {
+  const saved = options?.hidden
+  return Array.isArray(saved) ? saved.filter((c): c is string => typeof c === "string") : []
+}
+
 /** Each column's limit of cards (WIP), saved in the widget's options: a whole number above 0 (#169). */
 export function readLimits(options: Record<string, unknown> | null): Record<string, number> {
   const saved = options?.limits
@@ -31,11 +37,16 @@ export function readLimits(options: Record<string, unknown> | null): Record<stri
   return limits
 }
 
-/** `columns` with `status` moved by `delta` places, kept within the board. */
-export function moveColumn(columns: readonly string[], status: string, delta: -1 | 1): string[] {
+/**
+ * `columns` with `status` moved one place left (-1) or right (1) among those
+ * the board shows, over any `hidden` ones on the way, kept within the board.
+ */
+export function moveColumn(columns: readonly string[], status: string, delta: -1 | 1, hidden: readonly string[] = []): string[] {
   const from = columns.indexOf(status)
-  const to = from + delta
-  if (from < 0 || to < 0 || to >= columns.length) return [...columns]
+  if (from < 0) return [...columns]
+  let to = from + delta
+  while (to >= 0 && to < columns.length && hidden.includes(columns[to]!)) to += delta
+  if (to < 0 || to >= columns.length) return [...columns]
   const next = [...columns]
   next.splice(from, 1)
   next.splice(to, 0, status)

@@ -6,13 +6,9 @@ import { useT } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
-import { Input } from "@shared/ui/input"
-import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
-import { Switch } from "@shared/ui/switch"
-import { Textarea } from "@shared/ui/textarea"
 
-import { display, fieldOf, fromForm, sameValue, toForm, type Field, type FormValue } from "@shared/grist-fields"
-import { fromStored } from "@shared/stored"
+import { fieldOf, fromForm, sameValue, toForm, type Field, type FormValue } from "@shared/grist-fields"
+import { FieldRow, refKey, useRefOptions } from "@shared/record-form"
 import { reportUrl } from "@shared/report-url"
 import { messages } from "./messages"
 
@@ -26,7 +22,6 @@ export const widget = defineGristWidget({
   columns: [{ name: "Fields", allowMultiple: true, title: "Fields of the form" }],
 })
 
-type Option = { id: number; label: string }
 type Drafts = Record<string, Record<string, FormValue>>
 
 const NEW = "new"
@@ -41,7 +36,6 @@ export default function App() {
   const fieldIds = useMemo(() => (Array.isArray(mapped) ? mapped : mapped ? [mapped] : []), [mapped])
 
   const [columns, setColumns] = useState<Map<string, GristColumnInfo> | null>(null)
-  const [options, setOptions] = useState<Record<string, Option[]>>({})
   const [drafts, setDrafts] = useState<Drafts>({})
   // New was pressed while this row (or none) was selected; selecting another row leaves the new row's form.
   const [newFrom, setNewFrom] = useState<number | null | undefined>(undefined)
@@ -68,32 +62,7 @@ export default function App() {
   )
 
   // The rows each Ref field can point to, labelled by the column the reference shows.
-  const refKey = fields
-    .filter((f) => f.kind === "ref")
-    .map((f) => `${f.refTable}:${f.visibleCol ?? ""}`)
-    .join("|")
-  useEffect(() => {
-    let live = true
-    for (const f of fields) {
-      if (f.kind !== "ref" || !f.refTable) continue
-      const key = `${f.refTable}:${f.visibleCol ?? ""}`
-      const visible = f.visibleCol
-      fetchRows(f.refTable).then(
-        (rows) =>
-          live &&
-          setOptions((o) => ({
-            ...o,
-            [key]: rows.map((r) => ({ id: r.id, label: (visible ? display(fromStored(r[visible])) : "") || `#${r.id}` })),
-          })),
-        () => undefined,
-      )
-    }
-    return () => {
-      live = false
-    }
-    // refKey stands for the Ref fields' targets: refetch only when they change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchRows, refKey])
+  const options = useRefOptions(fetchRows, fields)
 
   const record = w.record
   // Grist sends a reference as the text its column shows, not the row id:
@@ -216,10 +185,10 @@ export default function App() {
             key={f.colId}
             field={f}
             value={value(f)}
-            options={f.refTable ? options[`${f.refTable}:${f.visibleCol ?? ""}`] : undefined}
+            options={f.refTable ? options[refKey(f)] : undefined}
             error={p && !p.ok ? t(p.error) : null}
             onChange={(v) => edit(f.colId, v)}
-            t={t}
+            labels={{ none: t("none"), readOnly: t("readOnly") }}
           />
         ))}
         {error ? (
@@ -238,125 +207,5 @@ export default function App() {
         </Button>
       </footer>
     </form>
-  )
-}
-
-type T = ReturnType<typeof useT<keyof (typeof messages)["en"]>>
-
-function FieldRow({
-  field: f,
-  value,
-  options,
-  error,
-  onChange,
-  t,
-}: {
-  field: Field
-  value: FormValue
-  options: Option[] | undefined
-  error: string | null
-  onChange: (v: FormValue) => void
-  t: T
-}) {
-  const id = `field-${f.colId}`
-  const errorId = `${id}-error`
-  const common = { id, "aria-invalid": error ? true : undefined, "aria-describedby": error ? errorId : undefined }
-  const text = typeof value === "string" ? value : ""
-
-  let control
-  switch (f.kind) {
-    case "bool":
-      control = <Switch id={id} checked={value === true} onCheckedChange={(c) => onChange(c === true)} />
-      break
-    case "longText":
-      control = <Textarea {...common} value={text} onChange={(e) => onChange(e.target.value)} />
-      break
-    case "number":
-    case "int":
-      control = <Input {...common} inputMode={f.kind === "int" ? "numeric" : "decimal"} value={text} onChange={(e) => onChange(e.target.value)} />
-      break
-    case "date":
-      control = <Input {...common} type="date" value={text} onChange={(e) => onChange(e.target.value)} />
-      break
-    case "datetime":
-      control = <Input {...common} type="datetime-local" value={text} onChange={(e) => onChange(e.target.value)} />
-      break
-    case "choice": {
-      const choices = text && !f.choices.includes(text) ? [...f.choices, text] : f.choices
-      control = (
-        <NativeSelect {...common} value={text} onChange={(e) => onChange(e.target.value)}>
-          <NativeSelectOption value="">{t("none")}</NativeSelectOption>
-          {choices.map((c) => (
-            <NativeSelectOption key={c} value={c}>
-              {c}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      )
-      break
-    }
-    case "choiceList": {
-      const chosen = Array.isArray(value) ? value : []
-      const choices = [...f.choices, ...chosen.filter((c) => !f.choices.includes(c))]
-      control = (
-        <div role="group" aria-labelledby={`${id}-label`} className="flex flex-wrap gap-1">
-          {choices.map((c) => {
-            const on = chosen.includes(c)
-            return (
-              <Button
-                key={c}
-                type="button"
-                size="sm"
-                variant={on ? "secondary" : "outline"}
-                aria-pressed={on}
-                onClick={() => onChange(on ? chosen.filter((x) => x !== c) : [...chosen, c])}
-              >
-                {c}
-              </Button>
-            )
-          })}
-        </div>
-      )
-      break
-    }
-    case "ref": {
-      const list = options ?? (text ? [{ id: Number(text), label: `#${text}` }] : [])
-      control = (
-        <NativeSelect {...common} value={text} onChange={(e) => onChange(e.target.value)}>
-          <NativeSelectOption value="">{t("none")}</NativeSelectOption>
-          {list.map((o) => (
-            <NativeSelectOption key={o.id} value={String(o.id)}>
-              {o.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      )
-      break
-    }
-    case "readonly":
-      control = <Input id={id} readOnly value={text} title={t("readOnly")} className="bg-muted" />
-      break
-    default:
-      control = <Input {...common} value={text} onChange={(e) => onChange(e.target.value)} />
-  }
-
-  return (
-    <div className="flex flex-col gap-1">
-      {f.kind === "choiceList" ? (
-        <span id={`${id}-label`} className="text-sm font-medium">
-          {f.label}
-        </span>
-      ) : (
-        <label htmlFor={id} className="text-sm font-medium">
-          {f.label}
-        </label>
-      )}
-      {control}
-      {error ? (
-        <p id={errorId} className="text-xs text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </div>
   )
 }

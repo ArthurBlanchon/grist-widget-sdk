@@ -291,22 +291,7 @@ export default function App() {
   const cardRefs = useRef(new Map<number, HTMLElement>())
   const focusAfterMove = useRef<{ id: number; status: string } | null>(null)
 
-  /** Focuses a card; one a long column hasn't rendered is rendered first, and focused once it is. */
-  function focusCard(id: number) {
-    const el = cardRefs.current.get(id)
-    if (el) el.focus()
-    else setFocusTarget(id)
-  }
-
   const [announcement, setAnnouncement] = useState("")
-  useEffect(() => {
-    const pending = focusAfterMove.current
-    if (!pending) return
-    const moved = cards.find((c) => c.id === pending.id)
-    if (moved?.status !== pending.status) return
-    focusCard(moved.id)
-    focusAfterMove.current = null
-  }, [cards])
 
   /** Selects the card and opens its row in the side panel. */
   function openCard(card: Card) {
@@ -356,10 +341,33 @@ export default function App() {
   const collapsed = readCollapsed(w.widgetOptions)
   const limits = readLimits(w.widgetOptions)
   const visibleColumns = columns.slice(0, COLUMNS_SHOWN)
-  /** The cards a column (in a lane) lists: those the person's view lets through, the first 50 or more, and the selected one. */
+  /** The cards a column (in a lane) lists: those the person's view lets through; none in a collapsed column. */
   const listedCards = (status: string, lane: string | null = null) => (collapsed.includes(status) ? [] : shownCards(status, lane))
   /** The card of a column that Tab stops on: the one last focused, else the selected one, else the first. */
   const tabStop = (list: readonly Card[]) => (list.find((c) => c.id === focusedId) ?? list.find((c) => c.id === w.record?.id) ?? list[0])?.id
+
+  /**
+   * Focuses a card. One a long column hasn't rendered yet is rendered, then
+   * focused; one no column lists (collapsed, past the 20 shown, out of the
+   * person's view) can't be, and isn't waited for.
+   */
+  function focusCard(id: number) {
+    const el = cardRefs.current.get(id)
+    if (el) return el.focus()
+    const card = cards.find((c) => c.id === id)
+    if (card && visibleColumns.includes(card.status) && listedCards(card.status, laneOf(card)).some((c) => c.id === id)) setFocusTarget(id)
+  }
+
+  useEffect(() => {
+    const pending = focusAfterMove.current
+    if (!pending) return
+    const moved = cards.find((c) => c.id === pending.id)
+    if (moved?.status !== pending.status) return
+    focusCard(moved.id)
+    focusAfterMove.current = null
+    // When the cards change: focusCard reads them, and a move is done once they say so.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cards])
 
   /** One step of a card from the keyboard: up or down its column (with Position), left or right a column. */
   function step(card: Card, key: string) {
@@ -555,6 +563,7 @@ export default function App() {
               items={listedHere}
               keep={[w.record?.id, stopId, focusTarget].filter((id): id is number => typeof id === "number")}
               bounded={lane !== null}
+              scrollToId={w.record?.id ?? null}
               after={
                 <>
                   {dragged !== null && here(dropAt) && dropAt!.beforeId === null && (hasPosition || inColumn.every((c) => c.id !== dragged)) ? indicator : null}

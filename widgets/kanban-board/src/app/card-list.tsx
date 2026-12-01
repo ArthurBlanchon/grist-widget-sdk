@@ -1,4 +1,4 @@
-import { useCallback, useRef, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, type ReactNode } from "react"
 
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual"
 
@@ -19,6 +19,8 @@ type Props<T extends { id: number }> = {
   after?: ReactNode
   /** Without a height of its own (a lane's row), a long list is held to one. */
   bounded?: boolean
+  /** The card selected in Grist: a long list scrolls it into view when the selection changes. */
+  scrollToId?: number | null
 }
 
 /** A column's cards: every one up to 50; past them, a list that renders the cards in view as it scrolls. */
@@ -37,7 +39,7 @@ export function CardList<T extends { id: number }>(props: Props<T>) {
   return <VirtualList {...props} />
 }
 
-function VirtualList<T extends { id: number }>({ items, keep, render, after, bounded }: Props<T>) {
+function VirtualList<T extends { id: number }>({ items, keep, render, after, bounded, scrollToId }: Props<T>) {
   const scroller = useRef<HTMLDivElement>(null)
   const kept = keep.map((id) => items.findIndex((item) => item.id === id)).filter((i) => i >= 0)
   const keptKey = kept.join(",")
@@ -47,7 +49,7 @@ function VirtualList<T extends { id: number }>({ items, keep, render, after, bou
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [keptKey],
   )
-  // The React Compiler leaves this component unmemoized (TanStack Virtual's functions change on each render): it re-renders as it scrolls.
+  // TanStack Virtual's functions change on each render, so the hooks lint warns that they can't be memoized: none is.
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: items.length,
@@ -60,6 +62,14 @@ function VirtualList<T extends { id: number }>({ items, keep, render, after, bou
     // A frame not laid out (hidden, or a test's jsdom) measures 0: the estimate holds until it is.
     measureElement: (el) => el.getBoundingClientRect().height || ESTIMATE,
   })
+  // A card selected in Grist (from another section, or after a move) comes into view, if it isn't already.
+  const selected = scrollToId == null ? -1 : items.findIndex((item) => item.id === scrollToId)
+  useEffect(() => {
+    if (selected >= 0) virtualizer.scrollToIndex(selected, { align: "auto" })
+    // Only when the selection changes: a list that scrolls on its own isn't pulled back to it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollToId])
+
   // No height to fill yet, the virtualizer renders nothing: the first cards and those kept stand in, at their estimated places.
   const measured = virtualizer.getVirtualItems()
   const rows =
@@ -78,6 +88,9 @@ function VirtualList<T extends { id: number }>({ items, keep, render, after, bou
           <li
             key={row.key}
             data-index={row.index}
+            // The list holds only the cards in view: each says its place among all of them.
+            aria-setsize={items.length}
+            aria-posinset={row.index + 1}
             ref={virtualizer.measureElement}
             className="absolute inset-x-0 top-0 flex flex-col gap-2"
             style={{ transform: `translateY(${row.start}px)` }}

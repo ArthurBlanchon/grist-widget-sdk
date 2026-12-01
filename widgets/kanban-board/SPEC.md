@@ -70,8 +70,9 @@ Virtual, MIT) are about 11 KB of it; budget 135 KB.
   will appear here.
 - **AC-9** Given a column of more than 50 cards, it renders the cards as
   they scroll into view, every one reachable without a "Show more": the card
-  selected in Grist and the card Tab stops on are always rendered, and the
-  keyboard reaches any card.
+  selected in Grist and the card Tab stops on are always rendered, the
+  selected card is scrolled into view when the selection changes, and the
+  keyboard reaches any card. A screen reader hears the column's full count.
   Given more than 20 statuses, the board shows the first 20 columns and says
   how many more there are.
 - **AC-10** Given a card moved with the arrow keys, the keyboard stays on it

@@ -134,6 +134,10 @@ function layOut(height = 400) {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
     return sized(this, 288)
   })
+  // Its content's height, the list's computed one: how far it can scroll.
+  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return sized(this, Number.parseFloat((this.firstElementChild as HTMLElement | null)?.style.height ?? "") || 0)
+  })
 }
 const tasks = (n: number) => Array.from({ length: n }, (_, i) => ({ Title: `Task ${i + 1}`, Status: "To do", Notes: null }))
 /** Cards in two lanes, Ops and Sales, and one in none (#169). */
@@ -753,6 +757,40 @@ describe("Kanban board", () => {
     // The first cards, out of view and neither selected nor the Tab stop, are gone.
     expect(within(column("To do")).queryByRole("button", { name: "Task 1, in To do" })).toBeNull()
     expect(rendered().length).toBeLessThan(25)
+  })
+
+  it("AC-9 scrolls a long column to the card selected in Grist, and gives its full count (#169)", async () => {
+    layOut()
+    const scrollTo = vi.fn()
+    HTMLElement.prototype.scrollTo = scrollTo
+    try {
+      const { emulator } = renderWithGrist(<App />, { widget, rows: tasks(120) })
+      await screen.findByRole("button", { name: "Task 1, in To do" })
+      act(() => emulator.selectRow(100))
+      await within(column("To do")).findByRole("button", { name: "Task 100, in To do" })
+      // Task 100 is the 100th: about 99 cards of 96 px and their gaps down (the virtualizer scrolls on the next frame).
+      await waitFor(() => expect(scrollTo.mock.calls.some(([to]) => (to as { top: number }).top > 90 * 104)).toBe(true))
+      const item = within(column("To do")).getByRole("button", { name: "Task 100, in To do" }).closest("li")!
+      expect(item).toHaveAttribute("aria-setsize", "120")
+      expect(item).toHaveAttribute("aria-posinset", "100")
+    } finally {
+      delete (HTMLElement.prototype as { scrollTo?: unknown }).scrollTo
+    }
+  })
+
+  it("AC-27 doesn't wait to focus a card moved into a collapsed column (#169)", async () => {
+    const { emulator } = setupPlaced()
+    await act(() => emulator.setOptions({ collapsed: ["Doing"] }))
+    const first = await screen.findByRole("button", { name: /First/ })
+    first.focus()
+    fireEvent.keyDown(first, { key: "ArrowRight", altKey: true })
+    await waitFor(() => expect(row(emulator, 2).Status).toBe("Doing"))
+    // Opened again, the column doesn't take the focus from the button that opened it.
+    const expand = screen.getByRole("button", { name: "Expand Doing" })
+    expand.focus()
+    fireEvent.click(expand)
+    expect(await within(column("Doing")).findByRole("button", { name: /First/ })).toBeInTheDocument()
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Collapse Doing" }))
   })
 
   it("AC-9 takes the keyboard to any card of a long column (#169)", async () => {

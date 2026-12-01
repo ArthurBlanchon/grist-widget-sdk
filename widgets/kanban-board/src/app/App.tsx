@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react"
 
-import { defineGristWidget } from "grist-widget-sdk"
+import { defineGristWidget, normalizeGristChoiceListEntries, type GristColumnInfo } from "grist-widget-sdk"
+import { gristModifyColumnAction } from "grist-widget-sdk/actions"
+
+import { choiceColors, choiceStyles } from "@shared/choice-colors"
 
 import { useT } from "@shared/i18n"
 import { Badge } from "@shared/ui/badge"
@@ -9,7 +12,7 @@ import { Card, CardContent } from "@shared/ui/card"
 import { Input } from "@shared/ui/input"
 import { reportUrl } from "@shared/report-url"
 
-import { boardColumns, moveColumn, neighbour, readOrder } from "./board"
+import { boardColumns, mappingCollisions, moveColumn, neighbour, readOrder } from "./board"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -51,11 +54,37 @@ export default function App() {
       })),
     [w.mappedRecords, t],
   )
-  const order = readOrder(w.widgetOptions)
-  const columns = boardColumns(
-    order,
-    cards.map((c) => c.status),
+  // The Status column itself: a Choice column's choices give the board its columns, in their order and colours.
+  const tableId = w.currentTableId
+  const statusColId = typeof w.mappings.Status === "string" ? w.mappings.Status : null
+  const { listColumns, applyActions } = w
+  const [statusColumn, setStatusColumn] = useState<GristColumnInfo | null>(null)
+  const [schemaVersion, setSchemaVersion] = useState(0)
+  useEffect(() => {
+    if (!tableId || !statusColId) return
+    let live = true
+    listColumns(tableId).then(
+      (cols) => live && setStatusColumn(cols.find((c) => c.colId === statusColId) ?? null),
+      () => live && setStatusColumn(null),
+    )
+    return () => {
+      live = false
+    }
+  }, [listColumns, tableId, statusColId, schemaVersion])
+  const isChoice = statusColumn?.type === "Choice"
+  const choices = useMemo(
+    () => (isChoice ? normalizeGristChoiceListEntries(statusColumn?.widgetOptions).map((c) => c.value) : []),
+    [isChoice, statusColumn],
   )
+  const styles = useMemo(() => choiceStyles(isChoice ? statusColumn?.widgetOptions : undefined), [isChoice, statusColumn])
+
+  const order = readOrder(w.widgetOptions)
+  const statuses = cards.map((c) => c.status)
+  // On a Choice column, a saved name that is no longer a choice, and that no row uses, has nothing to show.
+  const kept = isChoice ? order.filter((name) => choices.includes(name) || statuses.includes(name)) : order
+  const columns = boardColumns(kept, [...(statuses.includes("") ? [""] : []), ...choices, ...statuses])
+  const outsideChoices = (status: string) => isChoice && status !== "" && !choices.includes(status)
+  const collisions = mappingCollisions(w.mappings)
 
   async function save(write: () => Promise<unknown>) {
     setError(null)
@@ -81,6 +110,19 @@ export default function App() {
     const name = newColumn.trim()
     if (!name || columns.includes(name)) return
     setNewColumn("")
+    // On a Choice column, the new column is a new choice: cards moved there hold a valid value.
+    if (isChoice && tableId && statusColId && !choices.includes(name)) {
+      const options = statusColumn?.widgetOptions ?? {}
+      const stored = Array.isArray(options.choices) ? options.choices : choices
+      void save(async () => {
+        await applyActions([
+          gristModifyColumnAction(tableId, statusColId, { widgetOptions: JSON.stringify({ ...options, choices: [...stored, name] }) }),
+        ])
+        setSchemaVersion((v) => v + 1)
+        await w.patchWidgetOptions({ columns: [...columns, name] })
+      })
+      return
+    }
     void saveOrder([...columns, name])
   }
 
@@ -134,6 +176,11 @@ export default function App() {
           {error}
         </p>
       ) : null}
+      {collisions.map(({ column, fields }) => (
+        <p key={column} role="alert" className="text-sm text-destructive">
+          {t("mappingCollision", { column, fields: fields.join(", ") })}
+        </p>
+      ))}
 
       <p id="card-hint" className="sr-only">
         {t("cardHint")}
@@ -166,7 +213,16 @@ export default function App() {
                 }}
               >
                 <header className="flex items-center gap-1">
-                  <h2 className="flex-1 truncate text-sm font-semibold">{label}</h2>
+                  <h2 className="flex min-w-0 flex-1 items-center gap-1 text-sm font-semibold">
+                    <span className="truncate rounded-sm px-1" style={choiceColors(styles.get(status))}>
+                      {label}
+                    </span>
+                    {outsideChoices(status) ? (
+                      <Badge variant="outline" title={t("notAChoiceHint")}>
+                        {t("notAChoice")}
+                      </Badge>
+                    ) : null}
+                  </h2>
                   <Badge variant="secondary">{inColumn.length}</Badge>
                   <Button
                     size="icon-xs"

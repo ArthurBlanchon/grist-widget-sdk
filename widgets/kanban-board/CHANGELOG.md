@@ -2,6 +2,13 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.4.0 (2026-12-01)
+
+- When Status is a Choice column, its choices are the board's columns, in the order and colours set in Grist. A choice no card uses yet has its column too, so you can drop a card into it.
+- A status that isn't one of the choices gets its own column, marked "Not a choice". Cards without a status get a "No status" column.
+- "Add column" on a Choice column adds the choice to the column in Grist, so the cards moved there hold a valid value.
+- The widget warns when two of its fields are mapped to the same column. Grist would silently drop the changes to that column.
+
 ## 0.3.4 (2026-11-28)
 
 - Built with the latest version of grist-widget-sdk: nothing changes on screen.

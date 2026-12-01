@@ -6,6 +6,13 @@ export const demo: GristWidgetDemo = {
     Tasks: {
       columns: { Title: "Text", Status: "Choice", Notes: "Text" },
       choices: { Status: ["To do", "Doing", "Review", "Done"] },
+      choiceColors: {
+        Status: {
+          Doing: { fillColor: "#DBEAFE", textColor: "#1E3A8A" },
+          Review: { fillColor: "#FEF3C7", textColor: "#78350F" },
+          Done: { fillColor: "#DCFCE7", textColor: "#14532D" },
+        },
+      },
       rows: [
         { Title: "Write the launch brief", Status: "Done", Notes: "Shared with marketing on Monday." },
         { Title: "Pick the venue", Status: "Done", Notes: "" },
@@ -20,5 +27,4 @@ export const demo: GristWidgetDemo = {
       ],
     },
   },
-  options: { columns: ["To do", "Doing", "Review", "Done"] },
 }

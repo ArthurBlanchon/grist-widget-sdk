@@ -59,6 +59,14 @@ Each item is one pull request; the plan says when each milestone is done.
   ([ADR 0026](./docs/decisions/0026-one-maintenance-model.md), decision 5,
   setting aside [ADR 0011](./docs/decisions/0011-reference-widgets-retired.md)'s
   deletion).
+- [ ] **The Map is at 398 KB of its 400 KB budget** since maplibre-gl 6.19
+  (it brought in `zustand`, +3 KB, #156). The next MapLibre minor will
+  likely cross it: decide the budget, or what to trim, before it does.
+- [ ] **recharts 3.11 adds 16 KB gzip to the Chart builder** (227 to 243 KB,
+  over its 240 KB budget), measured on 2026-11-29 with nothing else changed.
+  `pnpm-workspace.yaml` holds it on `~3.10.1`. Find what 3.11 pulls in (a
+  new default import, a lost tree-shake), then take it, with a budget change
+  if the weight is worth it, or keep the hold and say why.
 - [ ] **The catalog's widgets declare `languages: ["en", "fr"]`** once the
   SDK release with it is out ([ADR 0021](./docs/decisions/0021-chrome-language.md)),
   so their chrome matches their messages: a patch release of each.

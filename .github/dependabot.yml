@@ -36,6 +36,15 @@ updates:
           - "@vitejs/*"
         update-types:
           - "major"
+      # @testing-library/jest-dom 8 accepts vitest >=5 <6 only: a vitest
+      # major proposed on its own would fail the peers check (#156's review).
+      vitest:
+        patterns:
+          - "vitest"
+          - "@vitest/*"
+          - "@testing-library/jest-dom"
+        update-types:
+          - "major"
     ignore:
       # TypeScript 7 (the native port) ships without the JS compiler API that
       # typescript-eslint and tsup's d.ts build depend on: #146 failed lint,
@@ -61,6 +70,11 @@ updates:
       # Take both by hand, together (see the github-actions entry below).
       - dependency-name: "@changesets/cli"
         update-types: ["version-update:semver-major"]
+      # recharts 3.11 adds 16 KB gzip to the Chart builder, over its budget
+      # (#143, #156): held on 3.10 in pnpm-workspace.yaml until TODO.md's
+      # item is settled. Drop this entry with that hold.
+      - dependency-name: "recharts"
+        versions: [">=3.11.0"]
 
   - package-ecosystem: "github-actions"
     directories:

@@ -43,6 +43,8 @@ theirs.
   French), a widget that declares none included: the size budget reads
   97.9 KB of 100 KB after it. A third
   language would need the budget looked at, or dictionaries loaded apart.
+  (2026-11-29: the template reached 100.4 KB with a tailwind-merge patch,
+  and the budget went to 105 KB, `scripts/ci/size-budget.mjs`, #156.)
 - The catalog widgets declare `languages: ["en", "fr"]` in the release after
   the SDK's, so their chrome matches their messages.
 - `renderWithGrist` passes the declaration's languages to the chrome, so a

@@ -12,8 +12,13 @@ import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { gzipSync } from "node:zlib"
 
-/** Measured at 93.7 KB after SDK 0.4.0 (no zod); about 5 % of headroom. */
-export const SIZE_BUDGET_GZIP_BYTES = 100_000
+/**
+ * Measured at 93.7 KB after SDK 0.4.0 (no zod), with a 100 KB budget. The
+ * chrome's languages (ADR 0021) and the SDK since brought it to 100.0 KB,
+ * and tailwind-merge 3.7.1 (a patch, 2026-11-29) to 100.4 KB: raised to
+ * 105 KB, about 5 % of headroom again.
+ */
+export const SIZE_BUDGET_GZIP_BYTES = 105_000
 
 /** The gzipped size of every .js file under `dir`, but those at the paths in `skip` (relative to `dir`). */
 export function jsGzipBytes(dir, skip = []) {

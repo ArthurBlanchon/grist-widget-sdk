@@ -4,7 +4,7 @@ import type { GristWidgetDemo } from "grist-widget-sdk"
 export const demo: GristWidgetDemo = {
   tables: {
     Tasks: {
-      columns: { Title: "Text", Status: "Choice", Notes: "Text" },
+      columns: { Title: "Text", Status: "Choice", Notes: "Text", Position: "Numeric" },
       choices: { Status: ["To do", "Doing", "Review", "Done"] },
       choiceColors: {
         Status: {
@@ -14,16 +14,16 @@ export const demo: GristWidgetDemo = {
         },
       },
       rows: [
-        { Title: "Write the launch brief", Status: "Done", Notes: "Shared with marketing on Monday." },
-        { Title: "Pick the venue", Status: "Done", Notes: "" },
-        { Title: "Draft the invitation", Status: "Review", Notes: "Waiting for Léa's comments." },
-        { Title: "Book the caterer", Status: "Review", Notes: "Two quotes to compare." },
-        { Title: "Order the badges", Status: "Doing", Notes: "" },
-        { Title: "Set up registrations", Status: "Doing", Notes: "Form ready, payment page to test." },
-        { Title: "Plan the seating", Status: "To do", Notes: "" },
-        { Title: "Brief the speakers", Status: "To do", Notes: "Send the timetable first." },
-        { Title: "Print the programme", Status: "To do", Notes: "" },
-        { Title: "Write the thank-you note", Status: "To do", Notes: "" },
+        { Title: "Write the launch brief", Status: "Done", Notes: "Shared with marketing on Monday.", Position: 1 },
+        { Title: "Pick the venue", Status: "Done", Notes: "", Position: 2 },
+        { Title: "Draft the invitation", Status: "Review", Notes: "Waiting for Léa's comments.", Position: 1 },
+        { Title: "Book the caterer", Status: "Review", Notes: "Two quotes to compare.", Position: 2 },
+        { Title: "Order the badges", Status: "Doing", Notes: "", Position: 1 },
+        { Title: "Set up registrations", Status: "Doing", Notes: "Form ready, payment page to test.", Position: 2 },
+        { Title: "Plan the seating", Status: "To do", Notes: "", Position: 1 },
+        { Title: "Brief the speakers", Status: "To do", Notes: "Send the timetable first.", Position: 2 },
+        { Title: "Print the programme", Status: "To do", Notes: "", Position: 3 },
+        { Title: "Write the thank-you note", Status: "To do", Notes: "", Position: 4 },
       ],
     },
   },

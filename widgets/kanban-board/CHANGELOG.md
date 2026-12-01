@@ -2,6 +2,14 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.5.0 (2026-12-01)
+
+- Cards keep an order within their column when you map a Position column (a number). Drop a card above or below another and it goes exactly there, shown by a line while you drag. Its new Position falls between its neighbours', so no other row changes.
+- Alt with the up or down arrow moves a card within its column from the keyboard.
+- The selected card has a "Move to…" menu: another column, or the top or bottom of its own. It works with a finger on every browser, including those where dragging doesn't.
+- A moved card shows in its new place at once. If Grist refuses the change, it goes back and the widget says why.
+- Dragging now starts on Chrome for Android.
+
 ## 0.4.0 (2026-12-01)
 
 - When Status is a Choice column, its choices are the board's columns, in the order and colours set in Grist. A choice no card uses yet has its column too, so you can drop a card into it.

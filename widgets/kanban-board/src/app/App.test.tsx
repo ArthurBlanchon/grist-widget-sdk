@@ -59,6 +59,33 @@ const choiceRows: GristReplicaRow[] = [
 ]
 const columnNames = () => screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))
 
+/** Rows with a Position column: the order within a column (#166). */
+const placedRows: GristReplicaRow[] = [
+  { id: 1, Title: "Second", Status: "To do", Notes: null, Position: 2 },
+  { id: 2, Title: "First", Status: "To do", Notes: null, Position: 1 },
+  { id: 3, Title: "Third", Status: "To do", Notes: null, Position: 3 },
+  { id: 4, Title: "Elsewhere", Status: "Doing", Notes: null, Position: 1 },
+]
+function setupPlaced(rows: GristReplicaRow[] = placedRows, readOnly = false) {
+  const doc = choiceDoc(rows)
+  doc.tables.Table1!.columns!.Position = { type: "Numeric" }
+  const result = renderWithGrist(<App />, { widget, readOnly, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+  result.emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes", Position: "Position" })
+  return result
+}
+const titlesIn = (name: string) =>
+  within(column(name))
+    .queryAllByRole("button", { name: /, in / })
+    .map((b) => b.getAttribute("aria-label")!.split(",")[0])
+/** A dragover at a height on the page (jsdom's DragEvent leaves clientY out). */
+function dragOverAt(el: HTMLElement, clientY: number) {
+  const event = new Event("dragover", { bubbles: true, cancelable: true })
+  Object.defineProperty(event, "clientY", { value: clientY })
+  fireEvent(el, event)
+}
+const row = (emulator: { state: { tables: Map<string, { rows: Record<string, unknown>[] }> } }, id: number) =>
+  emulator.state.tables.get("Table1")!.rows.find((r) => r.id === id)!
+
 describe("Kanban board", () => {
   it("AC-1 takes a Choice column's choices as the columns, in their order, an unused one included (#165)", async () => {
     setupChoice(choiceRows)
@@ -105,6 +132,93 @@ describe("Kanban board", () => {
   it("AC-12 says when two fields are mapped to the same column, whose writes Grist would drop (#165)", async () => {
     setupChoice(choiceRows, { Title: "Title", Status: "Status", Notes: "Title" })
     expect(await screen.findByText(/Title, Notes are mapped to the same column, Title/)).toBeInTheDocument()
+  })
+
+  it("AC-13 orders each column's cards by the Position column (#166)", async () => {
+    setupPlaced()
+    await screen.findByRole("button", { name: /First/ })
+    expect(titlesIn("To do")).toEqual(["First", "Second", "Third"])
+  })
+
+  it("AC-13 puts a card dropped on the upper half of another just before it, between their positions (#166)", async () => {
+    const { emulator } = setupPlaced()
+    const third = await screen.findByRole("button", { name: /Third/ })
+    fireEvent.dragStart(third)
+    // Above the middle of "Second": before it, between First (1) and Second (2).
+    dragOverAt(screen.getByRole("button", { name: /Second/ }), -1)
+    fireEvent.drop(column("To do"))
+    await waitFor(() => expect(row(emulator, 3)).toMatchObject({ Status: "To do", Position: 1.5 }))
+    expect(titlesIn("To do")).toEqual(["First", "Third", "Second"])
+  })
+
+  it("AC-13 puts a card dropped on the lower half of the card above it where it was, not at the end (#166)", async () => {
+    const { emulator } = setupPlaced()
+    fireEvent.dragStart(await screen.findByRole("button", { name: /Third/ }))
+    // Below the middle of "Second", whose next card is the dragged one: after Second, so nothing moves.
+    dragOverAt(screen.getByRole("button", { name: /Second/ }), 1)
+    fireEvent.drop(column("To do"))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(row(emulator, 3)).toMatchObject({ Status: "To do", Position: 3 })
+    // After First: between First (1) and Second (2).
+    fireEvent.dragStart(screen.getByRole("button", { name: /Third/ }))
+    dragOverAt(screen.getByRole("button", { name: /First/ }), 1)
+    fireEvent.drop(column("To do"))
+    await waitFor(() => expect(row(emulator, 3).Position).toBe(1.5))
+  })
+
+  it("AC-13 puts a card dropped on a column's empty space at its end (#166)", async () => {
+    const { emulator } = setupPlaced()
+    fireEvent.dragStart(await screen.findByRole("button", { name: /First/ }))
+    fireEvent.dragOver(column("Doing"))
+    fireEvent.drop(column("Doing"))
+    await waitFor(() => expect(row(emulator, 2)).toMatchObject({ Status: "Doing", Position: 2 }))
+  })
+
+  it("AC-14 moves a card up or down its column with Alt and the arrow keys, and says so (#166)", async () => {
+    const { emulator } = setupPlaced()
+    const third = await screen.findByRole("button", { name: /Third/ })
+    third.focus()
+    fireEvent.keyDown(third, { key: "ArrowUp", altKey: true })
+    await waitFor(() => expect(row(emulator, 3).Position).toBe(1.5))
+    expect(screen.getByText("Third moved up")).toBeInTheDocument()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /Third/ })))
+    fireEvent.keyDown(screen.getByRole("button", { name: /First/ }), { key: "ArrowDown", altKey: true })
+    // After Third (1.5), before Second (2).
+    await waitFor(() => expect(row(emulator, 2).Position).toBe(1.75))
+  })
+
+  it("AC-15 moves the selected card from its Move to menu, to another column or the top of its own (#166)", async () => {
+    const { emulator } = setupPlaced()
+    fireEvent.click(await screen.findByRole("button", { name: /Third/ }))
+    const menu = await screen.findByRole("combobox", { name: "Move Third to" })
+    fireEvent.change(menu, { target: { value: "top" } })
+    await waitFor(() => expect(row(emulator, 3).Position).toBe(0))
+    fireEvent.change(await screen.findByRole("combobox", { name: "Move Third to" }), { target: { value: "col:Review" } })
+    await waitFor(() => expect(row(emulator, 3)).toMatchObject({ Status: "Review" }))
+  })
+
+  it("AC-15 offers no Move to menu on a read-only document", async () => {
+    setupPlaced(placedRows, true)
+    fireEvent.click(await screen.findByRole("button", { name: /Third/ }))
+    expect(screen.queryByRole("combobox", { name: "Move Third to" })).not.toBeInTheDocument()
+  })
+
+  it("AC-16 shows a move at once, and puts the card back with a message when Grist refuses it (#166)", async () => {
+    const { emulator } = setupPlaced(placedRows, true)
+    const second = await screen.findByRole("button", { name: /Second/ })
+    fireEvent.keyDown(second, { key: "ArrowRight" })
+    // Refused on a read-only document: back in its column, and said.
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not be saved/)
+    await waitFor(() => expect(titlesIn("To do")).toContain("Second"))
+    expect(row(emulator, 1).Status).toBe("To do")
+  })
+
+  it("AC-2 a drag carries data, so Chrome on Android starts it (#166)", async () => {
+    setupPlaced()
+    const data = new Map<string, string>()
+    const dataTransfer = { setData: (k: string, v: string) => data.set(k, v), effectAllowed: "", dropEffect: "" }
+    fireEvent.dragStart(await screen.findByRole("button", { name: /First/ }), { dataTransfer })
+    expect(data.get("text/plain")).toBe("First")
   })
 
   it("AC-1 puts each row in its status's column, saved order first", async () => {

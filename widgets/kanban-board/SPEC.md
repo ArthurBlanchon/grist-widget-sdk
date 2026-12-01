@@ -23,10 +23,11 @@ cards.
 | Title | Text | yes | the card's title |
 | Status | Choice, Text | yes | the card's column; moving a card writes it. A Choice column's choices are the columns, in their order and colours |
 | Notes | Text | no | a few lines under the title |
+| Position | Numeric | no | the card's place in its column, smallest first; moving a card writes it |
 
 ## Access
 
-`full`: moving a card writes its Status, and the column order is saved in
+`full`: moving a card writes its Status (and its Position, when mapped), and the column order is saved in
 the widget's options. Adding a column on a Choice Status adds the choice to
 that column.
 
@@ -39,7 +40,8 @@ that column.
   choice no row uses included, then any status that is not a choice, marked
   "Not a choice"; a saved name that is neither a choice nor used is left out.
 - **AC-2** Given a card, when it is moved to the next column (right arrow
-  key, or drag and drop), its row's Status becomes that column's.
+  key, or drag and drop), its row's Status becomes that column's. A drag
+  carries the card's title as data, so it starts in Chrome on Android.
 - **AC-3** Given a card, when it is clicked, its row becomes the selected
   row, so linked widgets follow.
 - **AC-4** Given a new column name, when it is added, an empty column with
@@ -68,6 +70,21 @@ that column.
 - **AC-12** Given two of the widget's fields mapped to the same column, the
   widget says so: Grist can't tell which field a write to that column is
   for, and drops it.
+- **AC-13** Given a mapped Position, each column's cards are in Position
+  order, cards without one last. A card dropped on the upper half of
+  another goes just before it, on the lower half just after it, and on a
+  column's empty space at its end. It gets a Position between its
+  neighbours', so no other row is rewritten.
+- **AC-14** Given a mapped Position and a focused card, Alt with the up or
+  down arrow key moves it one place in its column. The keyboard stays on it,
+  and a screen reader is told.
+- **AC-15** Given the selected card, a "Move to…" menu under it moves it to
+  another column, or to the top or bottom of its own when Position is
+  mapped. It needs no dragging, so it works with a finger on any browser,
+  Firefox on Android included. A read-only document has no such menu.
+- **AC-16** Given a move, the card shows in its new place at once. If Grist
+  refuses the change, the card goes back where it was and the widget says
+  the change could not be saved.
 
 ## Standard criteria
 
@@ -88,4 +105,5 @@ The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-
 ## Demo data
 
 A team's tasks: about ten rows across "To do", "Doing", "Review" and
-"Done", some with notes. The Status choices have their own colours.
+"Done", some with notes, each with its Position in its column. The Status
+choices have their own colours.

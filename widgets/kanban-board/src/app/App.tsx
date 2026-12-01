@@ -13,6 +13,7 @@ import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { reportUrl } from "@shared/report-url"
 
+import { CardList } from "./card-list"
 import { CardPanel } from "./card-panel"
 import { fold, NO_VIEW, useRememberedView } from "./view"
 import { asDate, cardField, CardFields, dateText, isEmpty, spoken } from "./card-fields"
@@ -57,8 +58,7 @@ type DropAt = { status: string; lane: string | null; beforeId: number | null }
 /** A column of the board, in one lane (null: the board has no lanes). */
 const cellKey = (status: string, lane: string | null) => (lane === null ? status : `${lane}\u0000${status}`)
 
-/** Cards a column shows at a time (the selected one always among them), and columns a board shows. */
-const CARDS_SHOWN = 50
+/** Columns a board shows. */
 const COLUMNS_SHOWN = 20
 /** Values a filter shows as buttons; past them, a list. */
 const FILTER_BUTTONS = 8
@@ -77,7 +77,8 @@ export default function App() {
   const [addingIn, setAddingIn] = useState<string | null>(null)
   const [newTitle, setNewTitle] = useState("")
 
-  const [listed, setListed] = useState<Record<string, number>>({})
+  // A card the keyboard goes to that a long column hasn't rendered yet: rendered, then focused.
+  const [focusTarget, setFocusTarget] = useState<number | null>(null)
   const fromRows = useMemo<Card[]>(
     () =>
       (w.mappedRecords ?? []).map((row) => ({
@@ -289,13 +290,21 @@ export default function App() {
   // A card moved from the keyboard keeps the focus in its new column, and the move is announced.
   const cardRefs = useRef(new Map<number, HTMLElement>())
   const focusAfterMove = useRef<{ id: number; status: string } | null>(null)
+
+  /** Focuses a card; one a long column hasn't rendered is rendered first, and focused once it is. */
+  function focusCard(id: number) {
+    const el = cardRefs.current.get(id)
+    if (el) el.focus()
+    else setFocusTarget(id)
+  }
+
   const [announcement, setAnnouncement] = useState("")
   useEffect(() => {
     const pending = focusAfterMove.current
     if (!pending) return
     const moved = cards.find((c) => c.id === pending.id)
     if (moved?.status !== pending.status) return
-    cardRefs.current.get(moved.id)?.focus()
+    focusCard(moved.id)
     focusAfterMove.current = null
   }, [cards])
 
@@ -348,10 +357,7 @@ export default function App() {
   const limits = readLimits(w.widgetOptions)
   const visibleColumns = columns.slice(0, COLUMNS_SHOWN)
   /** The cards a column (in a lane) lists: those the person's view lets through, the first 50 or more, and the selected one. */
-  const listedCards = (status: string, lane: string | null = null) =>
-    collapsed.includes(status)
-      ? []
-      : shownCards(status, lane).filter((card, j) => j < (listed[cellKey(status, lane)] ?? CARDS_SHOWN) || card.id === w.record?.id)
+  const listedCards = (status: string, lane: string | null = null) => (collapsed.includes(status) ? [] : shownCards(status, lane))
   /** The card of a column that Tab stops on: the one last focused, else the selected one, else the first. */
   const tabStop = (list: readonly Card[]) => (list.find((c) => c.id === focusedId) ?? list.find((c) => c.id === w.record?.id) ?? list[0])?.id
 
@@ -433,7 +439,7 @@ export default function App() {
       }
     } else return
     e.preventDefault()
-    if (target !== undefined) cardRefs.current.get(target)?.focus()
+    if (target !== undefined) focusCard(target)
   }
 
   const toggleCollapsed = (status: string) =>
@@ -545,19 +551,35 @@ export default function App() {
         {lane === null ? columnHeader(status, index) : null}
         {isCollapsed ? null : (
           <>
-            <ul className="flex min-h-16 flex-col gap-2 overflow-y-auto">
-              {listedHere.map((card, j, shown) => {
+            <CardList
+              items={listedHere}
+              keep={[w.record?.id, stopId, focusTarget].filter((id): id is number => typeof id === "number")}
+              bounded={lane !== null}
+              after={
+                <>
+                  {dragged !== null && here(dropAt) && dropAt!.beforeId === null && (hasPosition || inColumn.every((c) => c.id !== dragged)) ? indicator : null}
+                  {inColumn.length === 0 ? <li className="text-xs text-muted-foreground">{filtering ? t("noMatch") : t("noCards")}</li> : null}
+                </>
+              }
+              render={(card, j) => {
+                const shown = listedHere
                 const due = dueField ? asDate(card.due, dueField.type) : null
                 const color = stripe(card)
                 return (
-                  <li key={card.id} className="flex flex-col gap-2">
+                  <>
                     {dragged !== null && hasPosition && here(dropAt) && dropAt!.beforeId === card.id ? indicator : null}
                     <Card
                       role="button"
                       tabIndex={card.id === stopId ? 0 : -1}
                       draggable
                       ref={(el: HTMLDivElement | null) => {
-                        if (el) cardRefs.current.set(card.id, el)
+                        if (el) {
+                          cardRefs.current.set(card.id, el)
+                          if (focusTarget === card.id) {
+                            el.focus()
+                            setFocusTarget(null)
+                          }
+                        }
                         else cardRefs.current.delete(card.id)
                       }}
                       aria-label={cardName(card, label, due)}
@@ -648,26 +670,10 @@ export default function App() {
                         </Button>
                       </div>
                     ) : null}
-                  </li>
+                  </>
                 )
-              })}
-              {dragged !== null && here(dropAt) && dropAt!.beforeId === null && (hasPosition || inColumn.every((c) => c.id !== dragged)) ? indicator : null}
-              {inColumn.length === 0 ? <li className="text-xs text-muted-foreground">{filtering ? t("noMatch") : t("noCards")}</li> : null}
-            </ul>
-            {inColumn.length > (listed[key] ?? CARDS_SHOWN) ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-auto whitespace-normal"
-                onClick={() => setListed((l) => ({ ...l, [key]: (l[key] ?? CARDS_SHOWN) + CARDS_SHOWN }))}
-              >
-                {t("moreCards", {
-                  n: Math.min(CARDS_SHOWN, inColumn.length - (listed[key] ?? CARDS_SHOWN)),
-                  // The selected card past the cut is shown already.
-                  left: inColumn.filter((c, j) => j >= (listed[key] ?? CARDS_SHOWN) && c.id !== w.record?.id).length,
-                })}
-              </Button>
-            ) : null}
+              }}
+            />
             {w.readOnly ? null : addingIn === key ? (
               <form className="flex gap-2" onSubmit={(e) => addCard(e, status, lane)}>
                 <Input

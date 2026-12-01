@@ -1,7 +1,7 @@
 {
   "name": "@grist-widgets/kanban-board",
   "private": true,
-  "version": "0.10.0",
+  "version": "0.11.0",
   "type": "module",
   "description": "Move cards between status columns by dragging, or with the arrow keys.",
   "license": "MIT",
@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@grist-widgets/shared": "workspace:*",
+    "@tanstack/react-virtual": "catalog:",
     "grist-widget-sdk": "workspace:^",
     "react": "catalog:",
     "react-dom": "catalog:"

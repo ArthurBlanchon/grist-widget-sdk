@@ -62,8 +62,10 @@ of the table.
   rendered.
 - **AC-8** Given an empty table and no saved columns, a message says rows
   will appear here.
-- **AC-9** Given a column of more than 50 cards, it shows 50 at a time, with a
-  button that shows the next ones; the card selected in Grist is always shown.
+- **AC-9** Given a column of more than 50 cards, it renders the cards as
+  they scroll into view, every one reachable without a "Show more": the card
+  selected in Grist and the card Tab stops on are always rendered, and the
+  keyboard reaches any card.
   Given more than 20 statuses, the board shows the first 20 columns and says
   how many more there are.
 - **AC-10** Given a card moved with the arrow keys, the keyboard stays on it
@@ -165,8 +167,6 @@ The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-
 
 ## Out of scope
 
-- Columns that scroll their own cards without "Show more" (virtualized):
-  planned, #169.
 - Attachments on a card. In the panel, an Attachments or a Reference List
   column is shown, not edited: Grist's own record card does it.
 

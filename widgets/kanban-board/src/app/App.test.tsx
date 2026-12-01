@@ -20,6 +20,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   localStorage.clear()
   vi.unstubAllGlobals()
 })
@@ -124,6 +125,17 @@ function setupFields(mappings: Record<string, string | string[]> = {}, readOnly 
   return result
 }
 const card = (title: RegExp) => screen.findByRole("button", { name: title })
+/** jsdom lays nothing out: a long column's scroll box gets a height, so only the cards in view render. */
+function layOut(height = 400) {
+  const sized = (el: HTMLElement, size: number) => (el.hasAttribute("data-virtual-scroll") ? size : 0)
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return sized(this, height)
+  })
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return sized(this, 288)
+  })
+}
+const tasks = (n: number) => Array.from({ length: n }, (_, i) => ({ Title: `Task ${i + 1}`, Status: "To do", Notes: null }))
 /** Cards in two lanes, Ops and Sales, and one in none (#169). */
 function setupLanes() {
   const doc = choiceDoc([
@@ -722,17 +734,36 @@ describe("Kanban board", () => {
     expect(await screen.findByText(/No rows yet/)).toBeInTheDocument()
   })
 
-  it("AC-9 shows 50 cards of a column at a time, the selected one always among them", async () => {
-    const many = Array.from({ length: 120 }, (_, i) => ({ Title: `Task ${i + 1}`, Status: "To do", Notes: null }))
-    const { emulator } = renderWithGrist(<App />, { widget, rows: many })
+  it("AC-9 renders a long column's cards as they scroll into view, without a Show more (#169)", async () => {
+    layOut()
+    const { emulator } = renderWithGrist(<App />, { widget, rows: tasks(120) })
     await screen.findByRole("button", { name: "Task 1, in To do" })
-    expect(within(column("To do")).getAllByRole("button", { name: /^Task \d+, in To do$/ })).toHaveLength(50)
-    // The selected card is shown even past the 50 first.
+    const rendered = () => within(column("To do")).getAllByRole("button", { name: /^Task \d+, in To do$/ })
+    expect(rendered().length).toBeGreaterThan(3)
+    expect(rendered().length).toBeLessThan(20)
+    expect(screen.queryByRole("button", { name: /^Show/ })).toBeNull()
+    // The selected card is rendered wherever it is.
     act(() => emulator.selectRow(100))
     expect(await within(column("To do")).findByRole("button", { name: "Task 100, in To do" })).toBeInTheDocument()
-    // 70 past the 50, the selected one already shown.
-    fireEvent.click(within(column("To do")).getByRole("button", { name: "Show 50 more (69 not shown)" }))
-    expect(within(column("To do")).getAllByRole("button", { name: /^Task \d+, in To do$/ })).toHaveLength(100)
+    // Scrolled down 60 cards, the cards there come in.
+    const box = column("To do").querySelector("[data-virtual-scroll]") as HTMLElement
+    Object.defineProperty(box, "scrollTop", { configurable: true, value: 60 * 104 })
+    fireEvent.scroll(box)
+    expect(await within(column("To do")).findByRole("button", { name: "Task 61, in To do" })).toBeInTheDocument()
+    // The first cards, out of view and neither selected nor the Tab stop, are gone.
+    expect(within(column("To do")).queryByRole("button", { name: "Task 1, in To do" })).toBeNull()
+    expect(rendered().length).toBeLessThan(25)
+  })
+
+  it("AC-9 takes the keyboard to any card of a long column (#169)", async () => {
+    layOut()
+    renderWithGrist(<App />, { widget, rows: tasks(120) })
+    const first = await screen.findByRole("button", { name: "Task 1, in To do" })
+    first.focus()
+    fireEvent.keyDown(first, { key: "End" })
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("aria-label", "Task 120, in To do"))
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" })
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("aria-label", "Task 119, in To do"))
   })
 
   it("AC-9 keeps a moved card in view, past the 50 of its new column", async () => {

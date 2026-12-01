@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.11.0 (2026-12-01)
+
+- A long column scrolls through all its cards: no more "Show more" past 50. Only the cards in view are drawn, so a board of thousands of rows stays fast. The card selected in Grist, and the card the keyboard is on, are always there: Tab, the arrow keys, Home and End reach any card.
+
 ## 0.10.0 (2026-12-01)
 
 - Swimlanes: map a Lane column (a Choice or a Text column: a team, a client, a priority) and the cards are grouped in rows across the columns, one row per lane, in the choices' order. Each column's name, count and limit show once, above the lanes.

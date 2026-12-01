@@ -59,7 +59,7 @@ export const RULES = {
     LOCKFILE,
   ],
   real_widgets: ["packages/core/", "packages/create-grist-widget/", "scripts/real-widgets/"],
-  size: ["packages/core/", "templates/grist-widget-template-vite/", LOCKFILE],
+  size: ["packages/core/", "templates/grist-widget-template-vite/", "scripts/ci/size-budget.mjs", LOCKFILE],
   // What every catalog widget builds on: a change here runs them all. A
   // change to one widget's folder runs that one (touchedWidgets).
   widgets: [

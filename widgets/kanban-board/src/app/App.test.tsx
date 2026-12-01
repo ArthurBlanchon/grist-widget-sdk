@@ -518,6 +518,16 @@ describe("Kanban board", () => {
     expect(within(screen.getByRole("group", { name: "Doing" })).getByText("2")).toBeInTheDocument()
   })
 
+  it("AC-31 shows no lanes until a row has one or the column has choices (#169)", async () => {
+    const doc = choiceDoc([{ id: 1, Title: "Fix the printer", Status: "To do", Notes: null, Lane: null }])
+    doc.tables.Table1!.columns!.Lane = { type: "Text", label: "Team" }
+    const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+    emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes", Lane: "Lane" })
+    await card(/Fix the printer/)
+    expect(screen.queryByRole("group", { name: "No lane" })).toBeNull()
+    expect(within(column("To do")).getByRole("button", { name: /Fix the printer/ })).toBeInTheDocument()
+  })
+
   it("AC-32 moves a card dragged to another lane's column into that lane and column (#169)", async () => {
     const { emulator } = setupLanes()
     fireEvent.dragStart(await card(/Call Acme/))
@@ -741,3 +751,9 @@ describe("Kanban board", () => {
 it("AC-volume renders 5,000 rows within the DOM budget", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)
 
 it("AC-volume holds with a distinct status for every card", () => expectVolume(<App />, widget, demo, { unique: ["Status"] }), VOLUME_TIMEOUT_MS)
+
+it(
+  "AC-volume holds with a distinct lane for every card (#169)",
+  () => expectVolume(<App />, widget, { ...demo, mapping: { ...demo.mapping, Lane: "Owner" } }, { unique: ["Owner"] }),
+  VOLUME_TIMEOUT_MS,
+)

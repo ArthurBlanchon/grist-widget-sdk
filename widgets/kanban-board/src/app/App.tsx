@@ -135,10 +135,13 @@ export default function App() {
   const laneColumn = laneColId ? tableColumns.get(laneColId) : undefined
   const laneChoices = laneColumn?.type === "Choice" ? normalizeGristChoiceListEntries(laneColumn.widgetOptions).map((c) => c.value) : []
   const laneValues = laneColId ? cards.map((c) => c.lane) : []
-  const lanes = laneColId ? boardColumns([], [...(laneValues.includes("") ? [""] : []), ...laneChoices, ...laneValues]) : []
+  const allLanes = laneColId ? boardColumns([], [...(laneValues.includes("") ? [""] : []), ...laneChoices, ...laneValues]) : []
+  // A Lane no row uses yet, without choices, makes no lanes: the board stays one row.
+  const lanes = allLanes.some((lane) => lane !== "") ? allLanes : []
+  const hasLanes = lanes.length > 0
   const laneLabel = (lane: string) => (lane ? t("lane", { name: lane }) : t("noLane"))
   /** The card's lane on this board: null when it has no lanes. */
-  const laneOf = (card: Card) => (laneColId ? card.lane : null)
+  const laneOf = (card: Card) => (hasLanes ? card.lane : null)
 
   /** The card's stripe: its Color choice's fill when Color is mapped, its status's otherwise. */
   const stripe = (card: Card) => (colorStyles ? (card.color ? colorStyles.get(card.color)?.fillColor : undefined) : styles.get(card.status)?.fillColor)
@@ -248,7 +251,7 @@ export default function App() {
       await w.updateRecord(card.id, {
         Status: status,
         ...(hasPosition ? { Position: position } : {}),
-        ...(laneColId && toLane !== card.lane ? { Lane: toLane } : {}),
+        ...(hasLanes && toLane !== card.lane ? { Lane: toLane } : {}),
       })
       await w.setCursorPosition({ rowId: card.id })
     })
@@ -377,7 +380,7 @@ export default function App() {
     focusAfterMove.current = { id: card.id, status: from.status }
     setAnnouncement(t("putBack", { title: card.title, status: from.status || t("noStatus") }))
     if (card.status === from.status && card.position === from.position && card.lane === from.lane) return
-    void place(card, from.status, from.position, laneColId ? from.lane : null)
+    void place(card, from.status, from.position, hasLanes ? from.lane : null)
   }
 
   function onCardKey(e: KeyboardEvent, card: Card) {
@@ -810,7 +813,7 @@ export default function App() {
 
       {cards.length === 0 && columns.length === 0 ? (
         <p className="m-auto max-w-sm text-center text-sm text-muted-foreground">{t("empty")}</p>
-      ) : laneColId ? (
+      ) : hasLanes ? (
         // Swimlanes: the columns' headers once, then a row of cells per lane.
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto">
           <div className="flex gap-3">

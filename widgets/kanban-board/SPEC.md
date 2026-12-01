@@ -148,6 +148,8 @@ of the table.
   columns, one row per lane: a Choice column's choices in their order, else
   the values in the order rows use them, "No lane" first when a row has
   none. Each column's name, count and limit show once, above the lanes.
+  Until a row has a lane or the column has choices, the board shows no
+  lanes.
 - **AC-32** Given lanes, a card dragged to a column of another lane, or
   given another lane in its "Move to…" menu, gets that lane and that
   column's status. "Add a card" in a lane's column adds the row with both.

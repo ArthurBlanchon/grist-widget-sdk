@@ -11,13 +11,26 @@ import { Button } from "@shared/ui/button"
 import { Card, CardContent } from "@shared/ui/card"
 import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
+import { Switch } from "@shared/ui/switch"
 import { reportUrl } from "@shared/report-url"
 
 import { CardList } from "./card-list"
 import { CardPanel } from "./card-panel"
 import { fold, NO_VIEW, useRememberedView } from "./view"
 import { asDate, cardField, CardFields, dateText, isEmpty, spoken } from "./card-fields"
-import { boardColumns, inOrder, mappingCollisions, moveColumn, neighbour, positionAt, readCollapsed, readLimits, readOrder } from "./board"
+import {
+  boardColumns,
+  inOrder,
+  mappingCollisions,
+  moveColumn,
+  neighbour,
+  positionAt,
+  readCollapsed,
+  readHidden,
+  readLimits,
+  readOrder,
+  withHidden,
+} from "./board"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -151,14 +164,18 @@ export default function App() {
   const statuses = cards.map((c) => c.status)
   // On a Choice column, a saved name that is no longer a choice, and that no row uses, has nothing to show.
   const kept = isChoice ? order.filter((name) => choices.includes(name) || statuses.includes(name)) : order
-  const columns = boardColumns(kept, [...(statuses.includes("") ? [""] : []), ...choices, ...statuses])
+  const allColumns = boardColumns(kept, [...(statuses.includes("") ? [""] : []), ...choices, ...statuses])
+  // The columns hidden in the widget's settings: left off the board, with their cards.
+  const hidden = readHidden(w.widgetOptions)
+  const columns = allColumns.filter((status) => !hidden.includes(status))
+  const hiddenCards = cards.filter((c) => hidden.includes(c.status)).length
   const outsideChoices = (status: string) => isChoice && status !== "" && !choices.includes(status)
   const collisions = mappingCollisions(w.mappings)
   // Past its due date, unless in the last column, where finished work goes. A Date is a day: due today isn't late.
   const now = new Date()
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
   const overdue = (card: Card, due: Date | null) =>
-    due !== null && card.status !== columns[columns.length - 1] && (dueField?.type === "DateTime" ? due < now : due.getTime() < today)
+    due !== null && card.status !== allColumns[allColumns.length - 1] && (dueField?.type === "DateTime" ? due < now : due.getTime() < today)
   /** A card's name for a screen reader: its title, notes and column, then its fields and due date. */
   const cardName = (card: Card, label: string, due: Date | null) => {
     const base = card.notes ? t("cardNotes", { title: card.title, notes: card.notes, status: label }) : t("card", { title: card.title, status: label })
@@ -265,12 +282,19 @@ export default function App() {
     }
   }
   const saveOrder = (next: readonly string[]) => save(() => w.patchWidgetOptions({ columns: next }))
+  /** Moves a shown column one place among the shown ones; the hidden ones keep their places. */
+  const moveShown = (status: string, delta: -1 | 1) => saveOrder(withHidden(allColumns, moveColumn(columns, status, delta), hidden))
 
   function addColumn(e: FormEvent) {
     e.preventDefault()
     const name = newColumn.trim()
     if (!name || columns.includes(name)) return
     setNewColumn("")
+    // A hidden column's name: the column is shown again.
+    if (hidden.includes(name)) {
+      void save(() => w.patchWidgetOptions({ hidden: hidden.filter((h) => h !== name) }))
+      return
+    }
     // On a Choice column, the new column is a new choice: cards moved there hold a valid value.
     if (isChoice && tableId && statusColId && !choices.includes(name)) {
       const options = statusColumn?.widgetOptions ?? {}
@@ -280,11 +304,11 @@ export default function App() {
           gristModifyColumnAction(tableId, statusColId, { widgetOptions: JSON.stringify({ ...options, choices: [...stored, name] }) }),
         ])
         setSchemaVersion((v) => v + 1)
-        await w.patchWidgetOptions({ columns: [...columns, name] })
+        await w.patchWidgetOptions({ columns: [...allColumns, name] })
       })
       return
     }
-    void saveOrder([...columns, name])
+    void saveOrder([...allColumns, name])
   }
 
   // A card moved from the keyboard keeps the focus in its new column, and the move is announced.
@@ -499,7 +523,7 @@ export default function App() {
               variant="ghost"
               aria-label={t("moveColumnLeft", { name: label })}
               disabled={index === 0}
-              onClick={() => void saveOrder(moveColumn(columns, status, -1))}
+              onClick={() => void moveShown(status, -1)}
             >
               ‹
             </Button>
@@ -508,7 +532,7 @@ export default function App() {
               variant="ghost"
               aria-label={t("moveColumnRight", { name: label })}
               disabled={index === columns.length - 1}
-              onClick={() => void saveOrder(moveColumn(columns, status, 1))}
+              onClick={() => void moveShown(status, 1)}
             >
               ›
             </Button>
@@ -730,6 +754,7 @@ export default function App() {
           <span className="text-xs text-muted-foreground">
             {filtering ? t("shownOf", { shown: shownCount, n: cards.length }) : t("cardCount", { n: cards.length })}
           </span>
+          {allColumns.length > columns.length ? <span className="text-xs text-muted-foreground">{t("hiddenCards", { n: hiddenCards })}</span> : null}
         </div>
         <form className="flex gap-2" onSubmit={addColumn}>
           <Input
@@ -918,9 +943,9 @@ function useTableColumns(version = 0): ReadonlyMap<string, GristColumnInfo> {
 }
 
 /**
- * The widget's settings, in Grist's "Open configuration" (#169): a limit of
- * cards per column (work in progress). A column past its limit is flagged on
- * the board; a move is never blocked.
+ * The widget's settings, in Grist's "Open configuration" (#169): each column
+ * shown or hidden on the board, and its limit of cards (work in progress). A
+ * column past its limit is flagged on the board; a move is never blocked.
  */
 export function Settings() {
   const w = widget.useGrist()
@@ -935,6 +960,16 @@ export function Settings() {
   const statuses = (w.mappedRecords ?? []).map((row) => row.Status ?? "")
   const columns = boardColumns(readOrder(w.widgetOptions), [...(statuses.includes("") ? [""] : []), ...choices, ...statuses])
   const limits = readLimits(w.widgetOptions)
+  const hidden = readHidden(w.widgetOptions)
+
+  async function saveHidden(status: string, shown: boolean) {
+    setError(null)
+    try {
+      await w.patchWidgetOptions({ hidden: shown ? hidden.filter((h) => h !== status) : [...hidden, status] })
+    } catch (err) {
+      setError(t("saveFailed", { error: err instanceof Error ? err.message : String(err) }))
+    }
+  }
 
   async function saveLimit(status: string) {
     if (!(status in drafts)) return
@@ -959,14 +994,21 @@ export function Settings() {
   return (
     <div className="flex max-w-xs flex-col gap-2 text-sm">
       <h2 className="font-medium">{t("limitsTitle")}</h2>
+      <p className="text-xs text-muted-foreground">{t("shownHint")}</p>
       <p id={`${id}-hint`} className="text-xs text-muted-foreground">
         {t("limitsHint")}
       </p>
       {columns.slice(0, COLUMNS_SHOWN).map((status) => {
         const name = status || t("noStatus")
         return (
-          <label key={status} className="flex items-center justify-between gap-2">
-            <span className="truncate">{name}</span>
+          <div key={status} className="flex items-center justify-between gap-2">
+            <Switch
+              aria-label={t("showColumn", { name })}
+              checked={!hidden.includes(status)}
+              disabled={w.readOnly || w.optionsIssue !== null}
+              onCheckedChange={(on) => void saveHidden(status, on === true)}
+            />
+            <span className="min-w-0 flex-1 truncate">{name}</span>
             <Input
               aria-label={t("limitFor", { name })}
               aria-describedby={`${id}-hint`}
@@ -980,7 +1022,7 @@ export function Settings() {
                 if (e.key === "Enter") void saveLimit(status)
               }}
             />
-          </label>
+          </div>
         )
       })}
       {error ? (

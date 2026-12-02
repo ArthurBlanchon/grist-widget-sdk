@@ -521,6 +521,40 @@ describe("Kanban board", () => {
     await waitFor(() => expect(emulator.state.widgetOptions.limits).toEqual({}))
   })
 
+  it("AC-33 leaves the columns hidden in the settings off the board, the others moved around them", async () => {
+    const { emulator } = renderWithGrist(<App />, { widget, rows })
+    await screen.findByRole("button", { name: /Ship it/ })
+    await act(() => emulator.setOptions({ columns: ["To do", "Doing", "Done"], hidden: ["Doing"] }))
+    expect(columnNames()).toEqual(["To do", "Done"])
+    expect(screen.queryByRole("button", { name: /Write the spec/ })).toBeNull()
+    expect(screen.getByText("1 cards in hidden columns")).toBeInTheDocument()
+    // A shown column moved: the hidden one keeps its place in the saved order.
+    fireEvent.click(screen.getByRole("button", { name: "Move column Done left" }))
+    await waitFor(() => expect(emulator.state.widgetOptions.columns).toEqual(["Done", "Doing", "To do"]))
+    await waitFor(() => expect(columnNames()).toEqual(["Done", "To do"]))
+    // The keyboard goes from column to column on the board only: past the hidden one.
+    fireEvent.keyDown(screen.getByRole("button", { name: /Ship it/ }), { key: "ArrowLeft", altKey: true })
+    await waitFor(() => expect(rowsOf(emulator).find((r) => r.Title === "Ship it")?.Status).toBe("Done"))
+    // Adding a hidden column's name shows it again.
+    fireEvent.change(screen.getByLabelText("New column name"), { target: { value: "Doing" } })
+    fireEvent.click(screen.getByRole("button", { name: "Add column" }))
+    await waitFor(() => expect(emulator.state.widgetOptions.hidden).toEqual([]))
+    expect(await screen.findByRole("button", { name: /Write the spec/ })).toBeInTheDocument()
+  })
+
+  it("AC-33 hides and shows a column from the widget's settings", async () => {
+    const doc = choiceDoc(placedRows)
+    const { emulator } = renderWithGrist(<Settings />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+    emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes" })
+    const doing = await screen.findByRole("switch", { name: "Show Doing" })
+    expect(doing).toBeChecked()
+    fireEvent.click(doing)
+    await waitFor(() => expect(emulator.state.widgetOptions.hidden).toEqual(["Doing"]))
+    expect(screen.getByRole("switch", { name: "Show Doing" })).not.toBeChecked()
+    fireEvent.click(screen.getByRole("switch", { name: "Show Doing" }))
+    await waitFor(() => expect(emulator.state.widgetOptions.hidden).toEqual([]))
+  })
+
   it("AC-31 groups the cards in a row per lane across the columns, the column headers once (#169)", async () => {
     setupLanes()
     await card(/Fix the printer/)

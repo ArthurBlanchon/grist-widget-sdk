@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.12.0 (2026-12-02)
+
+- Hide columns: in the widget's settings, switch a column off and the board leaves it out, with its cards, for everyone (an archive, a "Done" column grown too long). The header says how many cards the hidden columns hold. Adding a hidden column's name shows it again.
+
 ## 0.11.0 (2026-12-01)
 
 - A long column scrolls through all its cards: no more "Show more" past 50. Only the cards in view are drawn, so a board of thousands of rows stays fast. The card selected in Grist, and the card the keyboard is on, are always there: Tab, the arrow keys, Home and End reach any card.

@@ -32,7 +32,7 @@ cards.
 
 ## Access
 
-`full`: moving a card writes its Status (and its Position and Lane, when mapped), and the column order is saved in
+`full`: moving a card writes its Status (and its Position and Lane, when mapped), and the column order and the hidden columns are saved in
 the widget's options. Adding a column on a Choice Status adds the choice to
 that column. Cards are added, edited and deleted from the board, each a row
 of the table.
@@ -162,6 +162,12 @@ Virtual, MIT) are about 11 KB of it; budget 135 KB.
 - **AC-32** Given lanes, a card dragged to a column of another lane, or
   given another lane in its "Move to…" menu, gets that lane and that
   column's status. "Add a card" in a lane's column adds the row with both.
+- **AC-33** Given a column switched off in the widget's settings, the board
+  leaves it out, with its cards, for everyone: the header says how many
+  cards the hidden columns hold, and the keyboard, the "Move to…" menu and
+  the column moves go over it. A shown column moved keeps the hidden ones in
+  their places; adding a hidden column's name shows it again. The last
+  column, where finished work goes, is the board's last, hidden or not.
 
 ## Standard criteria
 

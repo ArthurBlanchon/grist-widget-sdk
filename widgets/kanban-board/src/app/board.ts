@@ -22,6 +22,18 @@ export function readCollapsed(options: Record<string, unknown> | null): string[]
   return Array.isArray(saved) ? saved.filter((c): c is string => typeof c === "string") : []
 }
 
+/** The columns hidden from the board in the widget's settings, saved in the widget's options. */
+export function readHidden(options: Record<string, unknown> | null): string[] {
+  const saved = options?.hidden
+  return Array.isArray(saved) ? saved.filter((c): c is string => typeof c === "string") : []
+}
+
+/** The board's full order once its shown columns are reordered (`shown`): each hidden column keeps its place. */
+export function withHidden(all: readonly string[], shown: readonly string[], hidden: readonly string[]): string[] {
+  let i = 0
+  return all.map((status) => (hidden.includes(status) ? status : (shown[i++] ?? status)))
+}
+
 /** Each column's limit of cards (WIP), saved in the widget's options: a whole number above 0 (#169). */
 export function readLimits(options: Record<string, unknown> | null): Record<string, number> {
   const saved = options?.limits

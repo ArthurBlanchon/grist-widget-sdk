@@ -1,5 +1,86 @@
 # create-grist-widget
 
+## 0.9.0
+
+### Minor Changes
+
+- a1d5fe3: Two commands check a widget the way the catalog checks its own (ADR 0026):
+  
+  - `create-grist-widget check [<widget dir>...]` runs the widget's build in a real Grist (Docker, a pinned image), on a document made from its declaration. It passes when the widget renders, with no uncaught error. `--axe`, `--themes`, `--strict-console` and `--standard` add the catalog's criteria. `--baseline <gh-pages checkout>` compares the build with its last release, pixel by pixel, and reports the result without failing on it. Playwright and axe-core are optional peer dependencies: install them in the widget (`pnpm add -D playwright axe-core`, then `pnpm exec playwright install chromium`).
+  - `create-grist-widget verify-release <version url> [--channel <url>]... [--version <x.y.z>]` checks a deployed release. The version's folder and the files its page references must answer, each channel must serve the same build, and its metadata must name the version. It tries again for up to `--wait` seconds while GitHub Pages catches up.
+  
+  Existing widgets can run both as they are. The template doesn't call them yet.
+- 06e559a: `create-grist-widget release` opens a pull request into `dev` instead of committing on `dev` (ADR 0026, decision 4). The deploy's first-release reset no longer loses work.
+  
+  - **`pnpm release <patch|minor|major>`**
+    - It runs at `origin/dev`, on `dev` or on a branch made from it, with nothing uncommitted.
+    - It writes the version and the `CHANGELOG.md` entry as before, then commits on a new branch `release/v<version>`.
+    - It pushes that branch and opens its pull request into `dev` with the `gh` CLI. Without `gh`, it prints the link.
+    - Once that pull request is merged, the `dev` → `main` pull request is the release, as before.
+    - Options:
+      - `--branch <name>` names the branch, for an agent kept to branches of its own;
+      - `--no-pr` stops after the commit.
+    - If the push is refused, the commit stays on its branch and git's message is shown.
+    - The changelog takes a pull request merged with a merge commit under its title, as it does a squashed one.
+    - The entry notes, as a comment, the commit the release was made from. `release-check` then fails when a commit reached `dev` after it and isn't in the changelog, which a squash merge of the release's pull request would otherwise hide.
+  - **The first release's reset** (`grist-widget-deploy reset-branches`)
+    - It deletes only what a "Use this template" copy inherits: a branch whose history is unrelated to `main`'s and is a single parentless commit.
+    - A branch made from `main` stays.
+    - `dev` is fast-forwarded to `main`. It is force-reset only when it is such an inherited commit, and is otherwise left as it is.
+    - A `dev` with work on top of an inherited commit, or an orphan branch with a history of its own, is kept too.
+    - It no longer deletes, or force-pushes over, the widget's own work. Its deletes and its reset go out with a lease, so a push made while it runs is never lost.
+    - When `dev` is kept, the deploy's summary says why, and says to bring `main` into it with a pull request.
+  - **`update`** shares the push and pull request code with `release`:
+    - the branch is pushed by its full name;
+    - `--branch` refuses `gh-pages` and names starting with `refs/`, `heads/`, `remotes/` or `origin/`;
+    - the pull request is opened on `origin`'s repository, with `gh pr create --repo`.
+  
+  Existing widgets get the new `pnpm release` as soon as they depend on this version, since the command comes with `create-grist-widget` itself. `pnpm exec create-grist-widget upgrade` brings the template's AGENTS.md up to date. The README is the widget's own: its "Release" steps are worth updating by hand (`pnpm release` now opens a pull request into `dev`, to merge before the `dev` → `main` one).
+- cb35d32: `create-grist-widget update`: one command and one pull request for an SDK update (ADR 0026).
+  
+  - **What it does.** At `origin/dev` and with nothing uncommitted, it:
+    - takes the newest `create-grist-widget` release that is at least 7 days old, with the `grist-widget-sdk` of the same number, neither deprecated, and no higher than npm's `latest`;
+    - on a branch `update/create-grist-widget-<version>`, installs exactly that version of both (`pnpm add`), checks what got installed, and commits;
+    - runs that release's `upgrade` on the clean tree, installs again, and commits;
+    - pushes the branch and opens one pull request into `dev` with the `gh` CLI, listing what is left to change by hand.
+  - **Its options.** `--dry-run` says what it would take; `--no-pr` stops after the commits; `--branch` names the branch; `--min-age-days` makes the wait longer, never shorter than 7 days; `--json` prints one result line.
+  - **On a failure** it puts `dev` back as it was and drops the branch. It never adds a `minimumReleaseAgeExclude` entry: an install that does stops it.
+  - **The template's new `.github/workflows/sdk-update.yml`** checks each day whether a release is available. In a read-only job, it runs `update --try` on `dev`'s code (the same commits, kept local), then `typecheck`, `lint` and `test`. A second job, which runs no package code, opens or updates one issue with the result, shown as text, and closes it once `dev` is on that release.
+  - **The template's Dependabot** no longer updates the two packages; its security alerts still come.
+  
+  Existing widgets can run `pnpm exec create-grist-widget upgrade`. It writes `sdk-update.yml` and the new `dependabot.yml`. Once that change is released to `main` (GitHub runs scheduled workflows, and Dependabot reads its configuration, from the default branch), `pnpm exec create-grist-widget update` replaces the Dependabot pull request and the follow-up `upgrade`. A Dependabot pull request for the two packages that is still open can then be closed.
+- 0abce03: `create-grist-widget upgrade --json` prints its report as one line of JSON. The line holds the files written and deleted, the `package.json` changes, the age exceptions, the codemods, the tsconfigs switched and those it couldn't read (`tsconfigsUnreadable`), the SDK names left to change by hand (`sdkNamesLeft`), and the usual printout as `text`. A refusal prints `{ "status": "refused", "reason", "message" }` and exits 1. A failure prints `{ "status": "failed", "message" }`, with the stack on stderr, and also exits 1. Without `--json`, the printout is the same as before.
+  
+  `create-grist-widget update` now runs the new release's `upgrade --json`, and takes the pull request's "left to change by hand" list from `sdkNamesLeft` and `tsconfigsUnreadable` rather than from the printed text. Each entry is kept to one line. Output that is neither the JSON line nor an older printout stops the update, instead of reporting nothing left. A release whose `upgrade` predates `--json` ignores the flag and prints its text, and `update` reads that text as before.
+  
+  Existing widgets have nothing to do: both commands come with `create-grist-widget` itself.
+- 80d6a09: The template checks a release before and after it (ADR 0026):
+  
+  - **`create-grist-widget release-check`**, a new command, runs on a widget repository's pull request into `main`. It builds the widget as the release does and compares it with the published `v<version>/`. It fails when the build changed and the version didn't, since the merge would publish nothing with every check green. It also fails when commits come after the one that set a new version, since they would be released without their changelog line.
+  - **The template's `ci.yml`** runs it in a new `release` job on pull requests into `main`. The same job runs `create-grist-widget check`, comparing the widget in a real Grist with its last release from `gh-pages`, reported and not failed on.
+  - **The template's `deploy.yml`** has a new read-only `verify` job. It runs `create-grist-widget verify-release --pages <owner/repo> --version <version>` after each release but the first.
+  - **`verify-release`** takes `--pages <owner/repo>` for a repository's GitHub Pages.
+  - **The Grist image** of `check` and `demo` is pinned by digest as well as by version.
+  - **The template** has `playwright` and `axe-core` in its devDependencies, and ignores `grist-check-output/`.
+  - **The deploy's build** now clones `gh-pages` beside the widget, not inside it. Inside, Tailwind read it and took class names from whatever was published, so a release's CSS depended on `gh-pages`. `release-check` refuses a `--site` inside the widget's folder, and defaults to `../site`.
+  - **A new version** must be higher than the newest published one, or `latest/` would move back.
+  - **The `main` ruleset** requires the `release` status as well as `check`.
+  
+  Existing widgets can run `pnpm exec create-grist-widget upgrade`. It rewrites `ci.yml` and `deploy.yml` and adds the two devDependencies. Then, by hand:
+  
+  - add `grist-check-output` to `.gitignore`, which is the widget's file;
+  - in a repository already protected, add `release` to the `main` ruleset's required status checks (Settings → Rules → main), since `protect` doesn't rewrite an existing ruleset.
+  
+  The first release after the upgrade changes the widget's CSS once, since it no longer carries classes from `gh-pages`. So the first pull request into `main` needs a new version, even for a docs change. A Dependabot pull request opened on `main` now fails the release check when it changes the build: close it, and take the update through `dev`.
+
+### Patch Changes
+
+- cb0429e: The deploy refuses a repository named `<owner>.github.io`. That repository is the account's own GitHub Pages site, served at the domain's root. The deploy builds under `/<repo>/…` and writes a root page, which would replace the account's home page. `grist-widget-deploy` now stops before it writes anything (`plan`, `place`, `remove`, `finalize` and `reset-branches`). Its message says to move the widget to a new repository, and to rename this one only if it holds nothing but the widget. `release-check` and `verify-release --pages` refuse such a repository too. Any other name, `someone.github.io` under another account included, works as before.
+  
+  Existing widgets have nothing to do: the check comes with `create-grist-widget` itself.
+- 7104243: The template's dependencies, from the week's routine Dependabot update: `lucide-react` 1.77, `tailwind-merge` 3.7.1, and, among the dev tools, `vitest` 5.1.1, `jsdom` 31.0.1, `typescript-eslint` 8.73, `eslint-plugin-react-refresh` 0.5.8, `axe-core` 4.14.1 and `playwright` 1.65.1. A new scaffold gets them. An existing widget gets them through its own Dependabot pull requests, or `pnpm exec create-grist-widget upgrade` once it is on this release.
+- 03fd517: The template's `@testing-library/jest-dom` moves to 8.0.0, a dev tool its tests use (Dependabot #144). A new scaffold gets it. An existing widget gets it through its own Dependabot pull request, or `pnpm exec create-grist-widget update` once it is on this release; its tests need no change.
+
 ## 0.8.0
 
 ### Minor Changes

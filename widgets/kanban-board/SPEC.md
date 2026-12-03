@@ -4,7 +4,7 @@ title: Kanban board
 category: visualisation
 status: beta
 access: full
-bundle-kb: 135
+bundle-kb: 145
 ---
 
 # Kanban board
@@ -39,8 +39,9 @@ of the table.
 
 ## Size
 
-About 130 KB of JavaScript (gzip). The virtualized columns (TanStack
-Virtual, MIT) are about 11 KB of it; budget 135 KB.
+About 142 KB of JavaScript (gzip). The virtualized columns (TanStack
+Virtual, MIT) are about 11 KB of it, and the card's side panel (shadcn's
+Sheet, a Radix Dialog) about 10 KB; budget 145 KB.
 
 ## Acceptance criteria
 
@@ -56,7 +57,8 @@ Virtual, MIT) are about 11 KB of it; budget 135 KB.
   carries the card's title as data, so it starts in Chrome on Android.
 - **AC-3** Given a card, when it is clicked, its row becomes the selected
   row, so linked widgets follow.
-- **AC-4** Given a new column name, when it is added, an empty column with
+- **AC-4** Given a new column name, typed in the box that "Add column"
+  opens, when it is added, an empty column with
   that name appears, and the order is saved in the widget's options. Given a
   Choice Status, the name is added to its choices, the colours already set
   kept, so the cards moved there hold a valid value.

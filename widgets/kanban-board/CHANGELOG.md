@@ -2,6 +2,13 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.13.0 (2026-12-03)
+
+- A new look. The board sits on a light background, under a header that holds the title, the card count, the search, "Filter by" and "Add column", which now opens its box on demand. A filter has its own bar: the field's name, its values to press, and "Show all cards".
+- Columns have a header of their own. Their moves (‹ ›) show when the pointer or the keyboard is on the column, and always on a touch screen. Icons replace the text arrows.
+- Cards are clearer. Each value has its column's name ("Days 2"), choices are badges in their colours, and the due date has a calendar icon and its month in words, in red once overdue. An empty column shows a dashed "No cards".
+- The card's panel slides in from the side. Its buttons have icons, and Escape, the × or a click beside it closes it.
+
 ## 0.12.0 (2026-12-01)
 
 - Hide columns from the board in the widget's settings (Open configuration): each column has a switch. A hidden column and its cards disappear for everyone, the header says how many cards the board shows of how many, and "Move to…" and the keyboard step over it. The settings list each column on one line, with its switch and its limit of cards.

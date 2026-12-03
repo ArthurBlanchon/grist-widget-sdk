@@ -1,0 +1,8 @@
+{
+  "slug": "kanban-board",
+  "version": "0.15.0",
+  "commit": "8b95c8e499b7ca701971f7c858a7c5ca4b0bdcf8",
+  "released": "2026-12-03T17:01:40.378Z",
+  "changes": "- Status can be a Reference column: the referenced table's rows are the columns, in its order, named as the reference shows them. Moving a card writes its new row, and \"Add column\" adds a row to that table. A table has no colours, so the columns take the theme's in turn (Auto), which the settings can change.",
+  "changelog": "CHANGELOG.md"
+}

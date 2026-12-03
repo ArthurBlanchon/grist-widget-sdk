@@ -22,7 +22,7 @@ cards.
 | Column | Type | Required | Use |
 | --- | --- | --- | --- |
 | Title | Text | yes | the card's title |
-| Status | Choice, Text | yes | the card's column; moving a card writes it. A Choice column's choices are the columns, in their order and colours |
+| Status | Choice, Text, Ref | yes | the card's column; moving a card writes it. A Choice column's choices are the columns, in their order and colours; a Reference column's table gives them, one per row |
 | Notes | Text | no | a few lines under the title |
 | Position | Numeric | no | the card's place in its column, smallest first; moving a card writes it |
 | Fields | Any, several columns | no | more of the row on the card, each shown by its type |
@@ -175,6 +175,11 @@ Sheet, a Radix Dialog) about 10 KB; budget 145 KB.
   column left or right steps over them. The settings list every column with
   a switch; the hidden ones are saved in the widget's options, the same for
   everyone.
+- **AC-34** Given a Reference Status, the columns are the referenced
+  table's rows, in its order, each named by the text the reference shows,
+  "No status" first when a card has none. A move writes the row's
+  reference, and adding a column adds a row to the referenced table. The
+  columns take the theme's colours in turn, as a table has no colours.
 
 ## Standard criteria
 

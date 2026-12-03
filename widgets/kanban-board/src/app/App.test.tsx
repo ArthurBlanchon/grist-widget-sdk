@@ -146,6 +146,35 @@ function setupLanes() {
   return result
 }
 const cell = (name: string) => screen.getByRole("region", { name })
+/** A Status that is a Reference to a table of stages (#184). */
+function setupRef() {
+  const doc: GristReplicaDocument = {
+    generatedAt: "1970-01-01T00:00:00.000Z",
+    docName: "Tasks",
+    mode: "schema+data",
+    tables: {
+      Table1: {
+        columns: { Title: { type: "Text" }, Status: { type: "Ref:Stages", label: "Stage", visibleColRef: 90 }, Notes: { type: "Text" } },
+        rows: [
+          { id: 1, Title: "Sketch the logo", Status: 2, Notes: null },
+          { id: 2, Title: "Unsorted", Status: 0, Notes: null },
+          { id: 3, Title: "Print the flyers", Status: 3, Notes: null },
+        ],
+      },
+      Stages: {
+        columns: { Name: { type: "Text", label: "Name", colRef: 90 } },
+        rows: [
+          { id: 1, Name: "Backlog" },
+          { id: 2, Name: "Building" },
+          { id: 3, Name: "Shipped" },
+        ],
+      },
+    },
+  }
+  const result = renderWithGrist(<App />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+  result.emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes" })
+  return result
+}
 const searchBox = () => screen.getByRole("searchbox", { name: "Search the cards" })
 const filterBy = () => screen.getByRole("combobox", { name: "Filter by" })
 /** The titles of the cards the board shows, in every column. */
@@ -636,6 +665,35 @@ describe("Kanban board", () => {
     expect(screen.getByRole("switch", { name: "Show Doing" })).not.toBeChecked()
     fireEvent.click(screen.getByRole("switch", { name: "Show Doing" }))
     await waitFor(() => expect(emulator.state.widgetOptions.hidden).toEqual([]))
+  })
+
+  it("AC-34 takes a Reference Status's rows as the columns, in the table's order (#184)", async () => {
+    setupRef()
+    await screen.findByRole("region", { name: "Backlog" })
+    expect(columnNames()).toEqual(["No status", "Backlog", "Building", "Shipped"])
+    expect(within(column("Building")).getByRole("button", { name: /Sketch the logo/ })).toBeInTheDocument()
+    expect(within(column("No status")).getByRole("button", { name: /Unsorted/ })).toBeInTheDocument()
+    // A table has no colours: the theme's, in turn.
+    expect(column("Backlog").className).toMatch(/bg-category-\d/)
+  })
+
+  it("AC-34 writes the referenced row when a card moves (#184)", async () => {
+    const { emulator } = setupRef()
+    // The columns come from the referenced table, once read: Backlog has no card.
+    await screen.findByRole("region", { name: "Backlog" })
+    fireEvent.keyDown(screen.getByRole("button", { name: /Sketch the logo/ }), { key: "ArrowRight", altKey: true })
+    await waitFor(() => expect(row(emulator, 1).Status).toBe(3))
+    expect(await within(column("Shipped")).findByRole("button", { name: /Sketch the logo/ })).toBeInTheDocument()
+  })
+
+  it("AC-34 adds a column as a row of the referenced table (#184)", async () => {
+    const { emulator } = setupRef()
+    await screen.findByRole("region", { name: "Backlog" })
+    fireEvent.click(screen.getByRole("button", { name: "Add column" }))
+    fireEvent.change(screen.getByLabelText("New column name"), { target: { value: "Archived" } })
+    fireEvent.click(screen.getByRole("button", { name: "Add" }))
+    await waitFor(() => expect(emulator.state.tables.get("Stages")!.rows.map((r) => r.Name)).toEqual(["Backlog", "Building", "Shipped", "Archived"]))
+    expect(await screen.findByRole("region", { name: "Archived" })).toBeInTheDocument()
   })
 
   it("AC-13 orders each column's cards by the Position column (#166)", async () => {

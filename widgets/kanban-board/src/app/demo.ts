@@ -8,6 +8,7 @@ export const demo: GristWidgetDemo = {
       choices: { Status: ["To do", "Doing", "Review", "Done"], Owner: ["Léa", "Sam", "Noor"], Priority: ["High", "Normal", "Low"] },
       choiceColors: {
         Status: {
+          "To do": { fillColor: "#EDE9FE", textColor: "#4C1D95" },
           Doing: { fillColor: "#DBEAFE", textColor: "#1E3A8A" },
           Review: { fillColor: "#FEF3C7", textColor: "#78350F" },
           Done: { fillColor: "#DCFCE7", textColor: "#14532D" },

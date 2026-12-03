@@ -2,6 +2,13 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.14.0 (2026-12-03)
+
+- Coloured columns. Each column is tinted with its status's colour in Grist, with a dot by its name; a status without colour is grey. When no status has a colour (a Text or Reference status, or choices left uncoloured), the columns take six colours of the theme in turn. Tints stay faint in Grist's dark theme.
+- Choose a column's colour in the widget's settings: Auto (the default, as above), one of the six colours, or none. Saved for everyone.
+- A gear in the header opens the settings: columns shown, colours and limits.
+- Cards are white on their column's tint, with a soft shadow that lifts on hover, and a short colour bar at their top (their status's or their Color's) instead of the side stripe. The due date is a small chip with a calendar. The selected card has a lighter ring.
+
 ## 0.13.0 (2026-12-03)
 
 - A new look. The board sits on a light background, under a header that holds the title, the card count, the search, "Filter by" and "Add column", which now opens its box on demand. A filter has its own bar: the field's name, its values to press, and "Show all cards".

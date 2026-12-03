@@ -16,6 +16,15 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* A colour taken from data, a Grist choice's: the widget sets --data for the light theme and
+   --data-dark for the dark one, since Grist's choice colours are made for light backgrounds. */
+@utility bg-data {
+    background-color: var(--data);
+    &:is(.dark *) {
+        background-color: var(--data-dark);
+    }
+}
+
 @theme inline {
     --font-heading: var(--font-sans);
     --font-sans: 'Geist Variable', sans-serif;
@@ -32,6 +41,12 @@
     --color-chart-3: var(--chart-3);
     --color-chart-2: var(--chart-2);
     --color-chart-1: var(--chart-1);
+    --color-category-1: var(--category-1);
+    --color-category-2: var(--category-2);
+    --color-category-3: var(--category-3);
+    --color-category-4: var(--category-4);
+    --color-category-5: var(--category-5);
+    --color-category-6: var(--category-6);
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
@@ -100,6 +115,14 @@
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
     --sidebar-ring: oklch(0.708 0 0);
+    /* Categories: hues that tell groups apart (a Kanban column whose status has no colour of
+       its own in Grist). Used whole for a mark, and at 10 to 15% for a tint. */
+    --category-1: oklch(0.62 0.15 255);
+    --category-2: oklch(0.72 0.15 75);
+    --category-3: oklch(0.66 0.14 155);
+    --category-4: oklch(0.64 0.18 15);
+    --category-5: oklch(0.6 0.16 300);
+    --category-6: oklch(0.68 0.11 205);
 }
 
 .dark {
@@ -136,6 +159,12 @@
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0 0);
+    --category-1: oklch(0.7 0.14 255);
+    --category-2: oklch(0.78 0.14 75);
+    --category-3: oklch(0.72 0.13 155);
+    --category-4: oklch(0.7 0.16 15);
+    --category-5: oklch(0.68 0.15 300);
+    --category-6: oklch(0.75 0.1 205);
 }
 
 @layer base {

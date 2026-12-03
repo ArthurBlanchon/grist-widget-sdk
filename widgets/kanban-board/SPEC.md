@@ -82,8 +82,13 @@ Sheet, a Radix Dialog) about 10 KB; budget 145 KB.
   name, as a screen reader reads it, holds its title, its notes and its
   column.
 - **AC-11** Given a Choice Status whose choices have colours in Grist, each
-  column's name is shown in its choice's colours, the text black or white,
-  whichever reads, when the choice sets none.
+  column is tinted with its choice's fill, with a dot by its name in the
+  choice's text colour (its fill when it sets none); a choice without a
+  colour is grey. Given statuses with no colour at all (a Text or a
+  Reference status, or choices left uncoloured), the columns take the
+  theme's categories in turn, so they still tell apart. That is Auto, the
+  default: the widget's settings set a column to one of the theme's six
+  colours, or to none, saved in the widget's options for everyone.
 - **AC-12** Given two of the widget's fields mapped to the same column, the
   widget says so: Grist can't tell which field a write to that column is
   for, and drops it.
@@ -112,8 +117,8 @@ Sheet, a Radix Dialog) about 10 KB; budget 145 KB.
   before today is marked "Overdue", unless it is in the board's last column,
   where finished work goes.
 - **AC-19** Given a Choice Status whose choices have colours, each card has
-  a stripe in its status's colour. Given a mapped Color, a Choice column,
-  the stripe takes that column's choice colour instead.
+  a colour bar at its top, in its status's colour. Given a mapped Color, a
+  Choice column, the bar takes that column's choice colour instead.
 - **AC-20** Given a card, Enter, a double click or its "Open" button opens a
   side panel with every column of its row, each edited by its type, as the
   Record editor does; a formula column is shown, not edited. Save writes the

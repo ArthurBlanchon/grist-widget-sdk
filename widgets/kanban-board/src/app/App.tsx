@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type Keybo
 import { defineGristWidget, normalizeGristChoiceListEntries, type GristColumnInfo } from "grist-widget-sdk"
 import { gristModifyColumnAction } from "grist-widget-sdk/actions"
 
-import { choiceColors, choiceStyles } from "@shared/choice-colors"
+import { choiceStyles } from "@shared/choice-colors"
 
 import { detectLocale, useT } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
@@ -14,9 +14,10 @@ import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { Switch } from "@shared/ui/switch"
 import { reportUrl } from "@shared/report-url"
-import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, XIcon } from "lucide-react"
+import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, SettingsIcon, XIcon } from "lucide-react"
 
 import { CardList } from "./card-list"
+import { CATEGORIES, columnPaint, readColours, type ColumnColour } from "./colours"
 import { CardPanel } from "./card-panel"
 import { fold, NO_VIEW, useRememberedView } from "./view"
 import { asDate, cardField, CardFields, dateText, isEmpty, spoken } from "./card-fields"
@@ -160,6 +161,9 @@ export default function App() {
   // Columns hidden in the widget's settings (#179): not shown, nor their cards, nor offered as a move.
   const hidden = readHidden(w.widgetOptions)
   const shownColumns = columns.filter((status) => !hidden.includes(status))
+  // Each column's colour: Auto (Grist's choice colours, else the theme's categories), or set in the settings.
+  const colours = readColours(w.widgetOptions)
+  const columnColour = (status: string) => columnPaint(status, { styles, columns, colours })
   const outsideChoices = (status: string) => isChoice && status !== "" && !choices.includes(status)
   const collisions = mappingCollisions(w.mappings)
   // Past its due date, unless in the last column, where finished work goes. A Date is a day: due today isn't late.
@@ -462,6 +466,17 @@ export default function App() {
   const toggleCollapsed = (status: string) =>
     void save(() => w.patchWidgetOptions({ collapsed: collapsed.includes(status) ? collapsed.filter((c) => c !== status) : [...collapsed, status] }))
 
+  /** The dot by a column's name, in its colour. */
+  const dotProps = (status: string) => {
+    const { dot } = columnColour(status)
+    return { className: `size-2.5 shrink-0 rounded-full ${dot.className ?? ""}`, style: dot.style }
+  }
+  /** A column's box, tinted in its colour. */
+  const tintProps = (status: string, size: string) => {
+    const { tint } = columnColour(status)
+    return { className: `${size} ${tint.className ?? ""}`, style: tint.style }
+  }
+
   /** A column's header: collapse, name, count against its limit, and its moves. */
   function columnHeader(status: string, index: number) {
     const label = status || t("noStatus")
@@ -480,14 +495,9 @@ export default function App() {
         >
           {isCollapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}
         </Button>
-        <h2 className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
-          {choiceColors(styles.get(status)) ? (
-            <span className="truncate rounded-md px-1.5 py-0.5" style={choiceColors(styles.get(status))}>
-              {label}
-            </span>
-          ) : (
-            <span className="truncate">{label}</span>
-          )}
+        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold">
+          <span aria-hidden="true" data-slot="column-dot" {...dotProps(status)} />
+          <span className="truncate">{label}</span>
           {outsideChoices(status) ? (
             <Badge variant="outline" title={t("notAChoiceHint")}>
               {t("notAChoice")}
@@ -547,7 +557,7 @@ export default function App() {
       <section
         key={key}
         aria-label={label}
-        className={`${isCollapsed ? (lane === null ? "w-auto" : "w-44") : "w-72"} flex shrink-0 flex-col rounded-xl border bg-muted/50`}
+        {...tintProps(status, `${isCollapsed ? (lane === null ? "w-auto" : "w-44") : "w-72"} flex shrink-0 flex-col rounded-xl`)}
         onDragOver={(e) => {
           e.preventDefault()
           if (e.dataTransfer) e.dataTransfer.dropEffect = "move"
@@ -602,7 +612,6 @@ export default function App() {
                         else cardRefs.current.delete(card.id)
                       }}
                       aria-label={cardName(card, label, due)}
-                      style={color ? { borderLeftColor: color } : undefined}
                       aria-describedby="card-hint"
                       aria-pressed={w.record?.id === card.id}
                       onClick={() => void w.setCursorPosition({ rowId: card.id })}
@@ -636,16 +645,19 @@ export default function App() {
                         const beforeId = before ? card.id : (rest[rest.findIndex((c) => c.id === card.id) + 1]?.id ?? null)
                         if (!here(dropAt) || dropAt!.beforeId !== beforeId) setDropAt({ status, lane, beforeId })
                       }}
-                      className={`${color ? "border-l-4 " : ""}cursor-grab gap-0 rounded-lg py-0 shadow-xs transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-primary data-grabbed:shadow-lg data-grabbed:ring-2 data-grabbed:ring-ring`}
+                      className={`cursor-grab gap-0 rounded-lg py-0 shadow-sm transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-primary/40 data-grabbed:shadow-lg data-grabbed:ring-2 data-grabbed:ring-ring`}
                     >
-                      <CardContent className="flex flex-col gap-1.5 p-3">
+                      <CardContent className="flex flex-col gap-2 p-3">
+                        {color ? <span aria-hidden="true" data-slot="card-colour" className="h-1.5 w-10 rounded-full" style={{ backgroundColor: color }} /> : null}
                         <span className="text-sm leading-snug font-medium">{card.title}</span>
                         {card.notes ? <span className="line-clamp-2 text-xs text-muted-foreground">{card.notes}</span> : null}
                         <CardFields fields={cardFields} values={card.fields} locale={locale} yes={t("yes")} no={t("no")} />
                         {dueField && due ? (
-                          <span className={`${overdue(card, due) ? "text-destructive" : "text-muted-foreground"} flex items-center gap-1 text-xs`}>
-                            <CalendarIcon aria-hidden="true" className="size-3.5" />
-                            <span title={dueField.label}>{dateText(due, dueField.type, locale)}</span>
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant="outline" className={overdue(card, due) ? "border-destructive text-destructive" : "text-muted-foreground"}>
+                              <CalendarIcon aria-hidden="true" />
+                              <span title={dueField.label}>{dateText(due, dueField.type, locale)}</span>
+                            </Badge>
                             {overdue(card, due) ? (
                               <Badge variant="outline" className="border-destructive text-destructive">
                                 {t("overdue")}
@@ -735,7 +747,7 @@ export default function App() {
   }
 
   return (
-    <main className="flex h-svh min-h-0 flex-col bg-muted/30 text-foreground">
+    <main className="flex h-svh min-h-0 flex-col bg-background text-foreground">
       <header className="flex flex-wrap items-center gap-2 border-b bg-background px-4 py-2.5">
         <div className="mr-auto flex items-baseline gap-2">
           <h1 className="text-base font-medium">{t("title")}</h1>
@@ -789,6 +801,12 @@ export default function App() {
             <PlusIcon />
             {/* A narrow widget keeps the icon; the name stays for a screen reader. */}
             <span className="max-sm:sr-only">{t("addColumn")}</span>
+          </Button>
+        )}
+        {w.readOnly ? null : (
+          <Button variant="ghost" size="icon-sm" title={t("settings")} aria-expanded={w.configurationOpen} onClick={w.openConfiguration}>
+            <SettingsIcon aria-hidden="true" />
+            <span className="sr-only">{t("settings")}</span>
           </Button>
         )}
       </header>
@@ -877,7 +895,7 @@ export default function App() {
                 key={status}
                 role="group"
                 aria-label={status || t("noStatus")}
-                className={`${collapsed.includes(status) ? "w-44" : "w-72"} shrink-0 rounded-xl border bg-muted/50 px-2 py-1.5`}
+                {...tintProps(status, `${collapsed.includes(status) ? "w-44" : "w-72"} shrink-0 rounded-xl px-2 py-1.5`)}
               >
                 {columnHeader(status, index)}
               </div>
@@ -976,7 +994,17 @@ export function Settings() {
   const columns = boardColumns(readOrder(w.widgetOptions), [...(statuses.includes("") ? [""] : []), ...choices, ...statuses])
   const limits = readLimits(w.widgetOptions)
   const hidden = readHidden(w.widgetOptions)
+  const colours = readColours(w.widgetOptions)
+  const styles = choiceStyles(statusColumn?.type === "Choice" ? statusColumn.widgetOptions : undefined)
   const locked = w.readOnly || w.optionsIssue !== null
+  const setColour = (status: string, colour: ColumnColour | null) => {
+    const next = { ...colours }
+    if (colour) next[status] = colour
+    else delete next[status]
+    void saveOptions({ colours: next })
+  }
+
+  const dotOf = (status: string) => columnPaint(status, { styles, columns, colours }).dot
 
   async function saveOptions(patch: Record<string, unknown>) {
     setError(null)
@@ -1006,34 +1034,61 @@ export function Settings() {
     <div className="flex max-w-xs flex-col gap-2 text-sm">
       <h2 className="font-medium">{t("columnsTitle")}</h2>
       <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-        {t("hiddenHint")} {t("limitsHint")}
+        {t("hiddenHint")} {t("limitsHint")} {t("colourHint")}
       </p>
       {columns.slice(0, COLUMNS_SHOWN).map((status) => {
         const name = status || t("noStatus")
         const shown = !hidden.includes(status)
         return (
-          <div key={status} className="flex items-center gap-2">
-            <span className={`${shown ? "" : "text-muted-foreground "}flex-1 truncate`}>{name}</span>
-            <Switch
-              aria-label={t("showColumn", { name })}
-              aria-describedby={`${id}-hint`}
-              checked={shown}
-              disabled={locked}
-              onCheckedChange={(on) => void saveOptions({ hidden: on ? hidden.filter((c) => c !== status) : [...hidden, status] })}
-            />
-            <Input
-              aria-label={t("limitFor", { name })}
-              aria-describedby={`${id}-hint`}
-              inputMode="numeric"
-              className="h-8 w-20"
-              disabled={locked}
-              value={drafts[status] ?? (limits[status] !== undefined ? String(limits[status]) : "")}
-              onChange={(e) => setDrafts((d) => ({ ...d, [status]: e.target.value }))}
-              onBlur={() => void saveLimit(status)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void saveLimit(status)
-              }}
-            />
+          <div key={status} className="flex flex-col gap-1.5 rounded-lg border p-2">
+            <div className="flex items-center gap-2">
+              <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${dotOf(status).className ?? ""}`} style={dotOf(status).style} />
+              <span className={`${shown ? "" : "text-muted-foreground "}flex-1 truncate`}>{name}</span>
+              <Switch
+                aria-label={t("showColumn", { name })}
+                aria-describedby={`${id}-hint`}
+                checked={shown}
+                disabled={locked}
+                onCheckedChange={(on) => void saveOptions({ hidden: on ? hidden.filter((c) => c !== status) : [...hidden, status] })}
+              />
+              <Input
+                aria-label={t("limitFor", { name })}
+                aria-describedby={`${id}-hint`}
+                placeholder={t("limitPlaceholder")}
+                inputMode="numeric"
+                className="h-8 w-20"
+                disabled={locked}
+                value={drafts[status] ?? (limits[status] !== undefined ? String(limits[status]) : "")}
+                onChange={(e) => setDrafts((d) => ({ ...d, [status]: e.target.value }))}
+                onBlur={() => void saveLimit(status)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void saveLimit(status)
+                }}
+              />
+            </div>
+            <div role="group" aria-label={t("colourOf", { name })} className="flex flex-wrap items-center gap-1">
+              <Button size="xs" variant={colours[status] ? "outline" : "secondary"} aria-pressed={!colours[status]} disabled={locked} onClick={() => setColour(status, null)}>
+                {t("colourAuto")}
+              </Button>
+              {CATEGORIES.map((c) => (
+                <Button
+                  key={c.id}
+                  size="icon-xs"
+                  variant="outline"
+                  aria-pressed={colours[status] === c.id}
+                  aria-label={t(c.name)}
+                  title={t(c.name)}
+                  disabled={locked}
+                  className="aria-pressed:ring-2 aria-pressed:ring-ring"
+                  onClick={() => setColour(status, c.id)}
+                >
+                  <span aria-hidden="true" className={`size-3 rounded-full ${c.dot}`} />
+                </Button>
+              ))}
+              <Button size="xs" variant={colours[status] === "none" ? "secondary" : "outline"} aria-pressed={colours[status] === "none"} disabled={locked} onClick={() => setColour(status, "none")}>
+                {t("colourNone")}
+              </Button>
+            </div>
           </div>
         )
       })}

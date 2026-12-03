@@ -97,7 +97,9 @@ overrides:
   "js-yaml@>=4.0.0 <4.3.2": ^4.3.2
   "compression@<1.8.2": ^1.8.2
   "@babel/core@<7.29.1": ^7.29.13
-  "minimatch@>=7.0.0 <11.0.1": ^11.0.5
+  # 11.0.8 fixes GHSA-cf2h-pxjq-68xw (quadratic compile time), GHSA-c859-jr93-m5j4 (escape())
+  # and GHSA-hqmv-qgp3-jx75 (pattern cache memory); eslint's config-array still asks for 11.0.5.
+  "minimatch@>=7.0.0 <11.0.8": ^11.0.8
   # jsdom 31 parses with parse5 8.1 (its tokenizer gained flushCharacters);
   # without this, parse5-parser-stream kept linking the 8.0.1 already in the
   # graph and every jsdom test crashed at startup.

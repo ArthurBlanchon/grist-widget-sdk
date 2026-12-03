@@ -7,16 +7,8 @@ import App, { Settings, widget } from "./App"
 import { expectVolume, VOLUME_TIMEOUT_MS } from "@shared/testing"
 import { demo } from "./demo"
 
-// Radix measures with ResizeObserver, and the side panel is a modal <dialog>: jsdom has neither.
-beforeAll(() => {
-  installJsdomStubs()
-  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
-    this.setAttribute("open", "")
-  }
-  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
-    this.removeAttribute("open")
-  }
-})
+// Radix measures with ResizeObserver, which jsdom lacks.
+beforeAll(() => installJsdomStubs())
 
 afterEach(() => {
   cleanup()
@@ -193,8 +185,9 @@ describe("Kanban board", () => {
 
   it("AC-4 adds a new column to the Choice column's choices, so its cards hold a valid value (#165)", async () => {
     const { emulator } = setupChoice(choiceRows)
-    fireEvent.change(await screen.findByLabelText("New column name"), { target: { value: "Blocked" } })
-    fireEvent.click(screen.getByRole("button", { name: "Add column" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Add column" }))
+    fireEvent.change(screen.getByLabelText("New column name"), { target: { value: "Blocked" } })
+    fireEvent.click(screen.getByRole("button", { name: "Add" }))
     await waitFor(() => {
       const options = emulator.state.tables.get("Table1")!.columns.Status!.widgetOptions
       const parsed = typeof options === "string" ? JSON.parse(options) : options
@@ -240,7 +233,8 @@ describe("Kanban board", () => {
     setupFields({ Fields: ["Estimate", "Due"] })
     const room = within(await card(/Book the room/))
     expect(room.getByTitle("Estimate")).toHaveTextContent("1,5")
-    expect(room.getByTitle("Due")).toHaveTextContent("20/11/2026")
+    // The month in words: 20 nov. 2026.
+    expect(room.getByTitle("Due")).toHaveTextContent(new Date(Date.UTC(2026, 10, 20)).toLocaleDateString("fr", { timeZone: "UTC", dateStyle: "medium" }))
   })
 
   it("AC-18 marks a card due before today as overdue, but not in the last column (#167)", async () => {
@@ -249,7 +243,7 @@ describe("Kanban board", () => {
     try {
       setupFields({ Due: "Due" })
       const room = within(await card(/Book the room/))
-      expect(room.getByTitle("Due")).toHaveTextContent(new Date(Date.UTC(2026, 10, 20)).toLocaleDateString("en", { timeZone: "UTC" }))
+      expect(room.getByTitle("Due")).toHaveTextContent(new Date(Date.UTC(2026, 10, 20)).toLocaleDateString("en", { timeZone: "UTC", dateStyle: "medium" }))
       expect(room.getByText("Overdue")).toBeInTheDocument()
       expect(within(await card(/Send the invitations/)).queryByText("Overdue")).toBeNull()
       // Done is the board's last column: finished work isn't overdue.
@@ -739,8 +733,9 @@ describe("Kanban board", () => {
 
   it("AC-4 adds an empty column and saves the order", async () => {
     const { emulator } = renderWithGrist(<App />, { widget, rows })
-    fireEvent.change(await screen.findByRole("textbox", { name: "New column name" }), { target: { value: "Review" } })
-    fireEvent.click(screen.getByRole("button", { name: "Add column" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Add column" }))
+    fireEvent.change(screen.getByRole("textbox", { name: "New column name" }), { target: { value: "Review" } })
+    fireEvent.click(screen.getByRole("button", { name: "Add" }))
     expect(await screen.findByRole("region", { name: "Review" })).toBeInTheDocument()
     expect(emulator.state.widgetOptions.columns).toEqual(["Doing", "To do", "Done", "Review"])
   })

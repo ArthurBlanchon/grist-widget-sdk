@@ -6,6 +6,7 @@ import { gristModifyColumnAction } from "grist-widget-sdk/actions"
 import { choiceColors, choiceStyles } from "@shared/choice-colors"
 
 import { detectLocale, useT } from "@shared/i18n"
+import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 import { Card, CardContent } from "@shared/ui/card"
@@ -13,6 +14,7 @@ import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { Switch } from "@shared/ui/switch"
 import { reportUrl } from "@shared/report-url"
+import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, XIcon } from "lucide-react"
 
 import { CardList } from "./card-list"
 import { CardPanel } from "./card-panel"
@@ -77,6 +79,8 @@ export default function App() {
   const [panelOpen, setPanelOpen] = useState(false)
   const [addingIn, setAddingIn] = useState<string | null>(null)
   const [newTitle, setNewTitle] = useState("")
+  // The header's "Add column" box, open.
+  const [addingColumn, setAddingColumn] = useState(false)
 
   // A card the keyboard goes to that a long column hasn't rendered yet: rendered, then focused.
   const [focusTarget, setFocusTarget] = useState<number | null>(null)
@@ -466,7 +470,7 @@ export default function App() {
     const limit = limits[status]
     const over = limit !== undefined && total > limit
     return (
-      <header className="flex items-center gap-1">
+      <header className="group/column flex items-center gap-1">
         <Button
           size="icon-xs"
           variant="ghost"
@@ -474,11 +478,11 @@ export default function App() {
           aria-expanded={!isCollapsed}
           onClick={() => toggleCollapsed(status)}
         >
-          {isCollapsed ? "▸" : "▾"}
+          {isCollapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}
         </Button>
-        <h2 className="flex min-w-0 flex-1 items-center gap-1 text-sm font-semibold">
+        <h2 className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
           {choiceColors(styles.get(status)) ? (
-            <span className="truncate rounded-sm px-1" style={choiceColors(styles.get(status))}>
+            <span className="truncate rounded-md px-1.5 py-0.5" style={choiceColors(styles.get(status))}>
               {label}
             </span>
           ) : (
@@ -498,7 +502,8 @@ export default function App() {
           {limit !== undefined ? `${total} / ${limit}` : total}
         </Badge>
         {isCollapsed ? null : (
-          <>
+          // The column's moves: shown on hover or focus, always on a touch screen.
+          <div className="flex opacity-0 transition-opacity group-hover/column:opacity-100 group-focus-within/column:opacity-100 pointer-coarse:opacity-100">
             <Button
               size="icon-xs"
               variant="ghost"
@@ -506,7 +511,7 @@ export default function App() {
               disabled={index === 0}
               onClick={() => void saveOrder(moveColumn(columns, status, -1, hidden))}
             >
-              ‹
+              <ChevronLeftIcon />
             </Button>
             <Button
               size="icon-xs"
@@ -515,9 +520,9 @@ export default function App() {
               disabled={index === shownColumns.length - 1}
               onClick={() => void saveOrder(moveColumn(columns, status, 1, hidden))}
             >
-              ›
+              <ChevronRightIcon />
             </Button>
-          </>
+          </div>
         )}
       </header>
     )
@@ -542,7 +547,7 @@ export default function App() {
       <section
         key={key}
         aria-label={label}
-        className={`${isCollapsed ? (lane === null ? "w-auto" : "w-44") : "w-72"} flex shrink-0 flex-col gap-2 rounded-lg border bg-muted/40 p-3`}
+        className={`${isCollapsed ? (lane === null ? "w-auto" : "w-44") : "w-72"} flex shrink-0 flex-col rounded-xl border bg-muted/50`}
         onDragOver={(e) => {
           e.preventDefault()
           if (e.dataTransfer) e.dataTransfer.dropEffect = "move"
@@ -561,9 +566,9 @@ export default function App() {
           if (card) void moveCard(card, status, beforeId, lane)
         }}
       >
-        {lane === null ? columnHeader(status, index) : null}
+        {lane === null ? <div className={`${isCollapsed ? "" : "border-b "}px-2 py-1.5`}>{columnHeader(status, index)}</div> : null}
         {isCollapsed ? null : (
-          <>
+          <div className="flex min-h-0 flex-1 flex-col gap-2 p-2">
             <CardList
               items={listedHere}
               keep={[w.record?.id, stopId, focusTarget].filter((id): id is number => typeof id === "number")}
@@ -572,7 +577,7 @@ export default function App() {
               after={
                 <>
                   {dragged !== null && here(dropAt) && dropAt!.beforeId === null && (hasPosition || inColumn.every((c) => c.id !== dragged)) ? indicator : null}
-                  {inColumn.length === 0 ? <li className="text-xs text-muted-foreground">{filtering ? t("noMatch") : t("noCards")}</li> : null}
+                  {inColumn.length === 0 ? <li className="rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">{filtering ? t("noMatch") : t("noCards")}</li> : null}
                 </>
               }
               render={(card, j) => {
@@ -631,14 +636,15 @@ export default function App() {
                         const beforeId = before ? card.id : (rest[rest.findIndex((c) => c.id === card.id) + 1]?.id ?? null)
                         if (!here(dropAt) || dropAt!.beforeId !== beforeId) setDropAt({ status, lane, beforeId })
                       }}
-                      className={`${color ? "border-l-4 " : ""}cursor-grab gap-0 py-0 transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-primary data-grabbed:shadow-lg data-grabbed:ring-2 data-grabbed:ring-ring`}
+                      className={`${color ? "border-l-4 " : ""}cursor-grab gap-0 rounded-lg py-0 shadow-xs transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-primary data-grabbed:shadow-lg data-grabbed:ring-2 data-grabbed:ring-ring`}
                     >
-                      <CardContent className="flex flex-col gap-1 p-3">
-                        <span className="text-sm font-medium">{card.title}</span>
-                        {card.notes ? <span className="line-clamp-3 text-xs text-muted-foreground">{card.notes}</span> : null}
+                      <CardContent className="flex flex-col gap-1.5 p-3">
+                        <span className="text-sm leading-snug font-medium">{card.title}</span>
+                        {card.notes ? <span className="line-clamp-2 text-xs text-muted-foreground">{card.notes}</span> : null}
                         <CardFields fields={cardFields} values={card.fields} locale={locale} yes={t("yes")} no={t("no")} />
                         {dueField && due ? (
-                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <span className={`${overdue(card, due) ? "text-destructive" : "text-muted-foreground"} flex items-center gap-1 text-xs`}>
+                            <CalendarIcon aria-hidden="true" className="size-3.5" />
                             <span title={dueField.label}>{dateText(due, dueField.type, locale)}</span>
                             {overdue(card, due) ? (
                               <Badge variant="outline" className="border-destructive text-destructive">
@@ -718,111 +724,138 @@ export default function App() {
                   setAddingIn(key)
                 }}
               >
+                <PlusIcon />
                 {t("addCard")}
               </Button>
             )}
-          </>
+          </div>
         )}
       </section>
     )
   }
 
   return (
-    <main className="flex h-svh min-h-0 flex-col gap-3 bg-background p-4 text-foreground">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-baseline gap-2">
-          <h1 className="text-lg font-medium">{t("title")}</h1>
+    <main className="flex h-svh min-h-0 flex-col bg-muted/30 text-foreground">
+      <header className="flex flex-wrap items-center gap-2 border-b bg-background px-4 py-2.5">
+        <div className="mr-auto flex items-baseline gap-2">
+          <h1 className="text-base font-medium">{t("title")}</h1>
           <span className="text-xs text-muted-foreground">
             {shownCount < cards.length ? t("shownOf", { shown: shownCount, n: cards.length }) : t("cardCount", { n: cards.length })}
           </span>
         </div>
-        <form className="flex gap-2" onSubmit={addColumn}>
-          <Input
-            aria-label={t("newColumn")}
-            placeholder={t("newColumn")}
-            value={newColumn}
-            onChange={(e) => setNewColumn(e.target.value)}
-            className="h-8 w-44"
-          />
-          <Button type="submit" size="sm" variant="secondary" disabled={!newColumn.trim()}>
-            {t("addColumn")}
-          </Button>
-        </form>
-      </header>
-
-      <div className="flex flex-wrap items-center gap-2">
         <Input
           type="search"
           aria-label={t("search")}
           placeholder={t("searchPlaceholder")}
           value={view.search}
           onChange={(e) => setView({ ...view, search: e.target.value })}
-          className="h-8 w-48"
+          className="h-8 w-44"
         />
         {filterable.length > 0 ? (
-          <NativeSelect
-            aria-label={t("filterBy")}
-            value={filterField?.colId ?? ""}
-            onChange={(e) => setView({ ...view, filter: e.target.value ? { colId: e.target.value, values: [] } : null })}
-            className="h-8 w-40"
-          >
-            <NativeSelectOption value="">{t("noFilter")}</NativeSelectOption>
-            {filterable.map((f) => (
-              <NativeSelectOption key={f.colId} value={f.colId}>
-                {f.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        ) : null}
-        {filterField && filterValues.length > FILTER_BUTTONS ? (
-          <NativeSelect
-            aria-label={filterField.label}
-            value={chosen[0] ?? ""}
-            onChange={(e) => setView({ ...view, filter: { colId: filterField.colId, values: e.target.value ? [e.target.value] : [] } })}
-            className="h-8 w-40"
-          >
-            <NativeSelectOption value="">{t("allValues")}</NativeSelectOption>
-            {filterValues.map((v) => (
-              <NativeSelectOption key={v} value={v}>
-                {v}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        ) : filterField ? (
-          <div role="group" aria-label={filterField.label} className="flex flex-wrap gap-1">
-            {filterValues.map((v) => {
-              const on = chosen.includes(v)
-              return (
-                <Button
-                  key={v}
-                  size="xs"
-                  variant={on ? "secondary" : "outline"}
-                  aria-pressed={on}
-                  onClick={() => setView({ ...view, filter: { colId: filterField.colId, values: on ? chosen.filter((x) => x !== v) : [...chosen, v] } })}
-                >
-                  {v}
-                </Button>
-              )
-            })}
+          <div className="w-40">
+            <NativeSelect
+              aria-label={t("filterBy")}
+              value={filterField?.colId ?? ""}
+              onChange={(e) => setView({ ...view, filter: e.target.value ? { colId: e.target.value, values: [] } : null })}
+            >
+              <NativeSelectOption value="">{t("noFilter")}</NativeSelectOption>
+              {filterable.map((f) => (
+                <NativeSelectOption key={f.colId} value={f.colId}>
+                  {f.label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
           </div>
         ) : null}
-        {filtering ? (
-          <Button size="xs" variant="ghost" onClick={() => setView(NO_VIEW)}>
-            {t("showAll")}
+        {addingColumn ? (
+          <form className="flex gap-2" onSubmit={addColumn}>
+            <Input
+              autoFocus
+              aria-label={t("newColumn")}
+              placeholder={t("newColumn")}
+              value={newColumn}
+              onChange={(e) => setNewColumn(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setAddingColumn(false)
+              }}
+              className="h-8 w-40"
+            />
+            <Button type="submit" size="sm" disabled={!newColumn.trim()}>
+              {t("add")}
+            </Button>
+          </form>
+        ) : (
+          <Button size="sm" variant="outline" onClick={() => setAddingColumn(true)}>
+            <PlusIcon />
+            {/* A narrow widget keeps the icon; the name stays for a screen reader. */}
+            <span className="max-sm:sr-only">{t("addColumn")}</span>
           </Button>
-        ) : null}
-      </div>
+        )}
+      </header>
 
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
+      {filterField || filtering ? (
+        <div className="flex flex-wrap items-center gap-1.5 border-b bg-background px-4 py-2">
+          {filterField ? (
+            <>
+              <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{filterField.label}</span>
+              {filterValues.length > FILTER_BUTTONS ? (
+                <div className="w-40">
+                  <NativeSelect
+                    aria-label={filterField.label}
+                    value={chosen[0] ?? ""}
+                    onChange={(e) => setView({ ...view, filter: { colId: filterField.colId, values: e.target.value ? [e.target.value] : [] } })}
+                  >
+                    <NativeSelectOption value="">{t("allValues")}</NativeSelectOption>
+                    {filterValues.map((v) => (
+                      <NativeSelectOption key={v} value={v}>
+                        {v}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </div>
+              ) : (
+                <div role="group" aria-label={filterField.label} className="flex flex-wrap gap-1">
+                  {filterValues.map((v) => {
+                    const on = chosen.includes(v)
+                    return (
+                      <Button
+                        key={v}
+                        size="xs"
+                        variant={on ? "secondary" : "outline"}
+                        aria-pressed={on}
+                        onClick={() => setView({ ...view, filter: { colId: filterField.colId, values: on ? chosen.filter((x) => x !== v) : [...chosen, v] } })}
+                      >
+                        {v}
+                      </Button>
+                    )
+                  })}
+                </div>
+              )}
+            </>
+          ) : null}
+          {filtering ? (
+            <Button size="xs" variant="ghost" className="ml-auto" onClick={() => setView(NO_VIEW)}>
+              <XIcon />
+              {t("showAll")}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
-      {collisions.map(({ column, fields }) => (
-        <p key={column} role="alert" className="text-sm text-destructive">
-          {t("mappingCollision", { column, fields: fields.join(", ") })}
-        </p>
-      ))}
+
+      {error || collisions.length > 0 ? (
+        <div className="flex flex-col gap-2 px-4 pt-3">
+          {error ? (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : null}
+          {collisions.map(({ column, fields }) => (
+            <Alert key={column} variant="destructive">
+              <AlertDescription>{t("mappingCollision", { column, fields: fields.join(", ") })}</AlertDescription>
+            </Alert>
+          ))}
+        </div>
+      ) : null}
 
       <p id="card-hint" className="sr-only">
         {t("cardHint")}
@@ -837,14 +870,14 @@ export default function App() {
         <p className="m-auto max-w-sm text-center text-sm text-muted-foreground">{t("allHidden")}</p>
       ) : hasLanes ? (
         // Swimlanes: the columns' headers once, then a row of cells per lane.
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-4">
           <div className="flex gap-3">
             {visibleColumns.map((status, index) => (
               <div
                 key={status}
                 role="group"
                 aria-label={status || t("noStatus")}
-                className={`${collapsed.includes(status) ? "w-44" : "w-72"} shrink-0 rounded-lg border bg-muted/40 p-3`}
+                className={`${collapsed.includes(status) ? "w-44" : "w-72"} shrink-0 rounded-xl border bg-muted/50 px-2 py-1.5`}
               >
                 {columnHeader(status, index)}
               </div>
@@ -871,7 +904,7 @@ export default function App() {
           ) : null}
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto">
+        <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-4">
           {visibleColumns.map((status, index) => cellSection(status, index, null))}
           {shownColumns.length > COLUMNS_SHOWN ? (
             <p role="status" className="w-56 shrink-0 self-start text-xs text-muted-foreground">

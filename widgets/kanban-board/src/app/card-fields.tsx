@@ -1,7 +1,10 @@
 import type { GristColumnInfo } from "grist-widget-sdk"
 
+import { SquareCheckIcon, SquareIcon } from "lucide-react"
+
 import { cellText } from "@shared/cell-text"
 import { choiceColors, choiceStyles, type ChoiceStyle } from "@shared/choice-colors"
+import { Badge } from "@shared/ui/badge"
 
 /** A column shown on the cards: its name, its type, and its choices' colours. */
 export type CardField = { colId: string; label: string; type: string; styles: Map<string, ChoiceStyle> }
@@ -24,11 +27,11 @@ export function isEmpty(value: unknown): boolean {
   return value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0)
 }
 
-/** A date as the person's language writes it: a Date's day as stored, a DateTime's in their own time. */
+/** A date as the person's language writes it, its month in words: a Date's day as stored, a DateTime's in their own time. */
 export function dateText(date: Date, type: string, locale: string): string {
   return type === "DateTime"
     ? date.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })
-    : date.toLocaleDateString(locale, { timeZone: "UTC" })
+    : date.toLocaleDateString(locale, { timeZone: "UTC", dateStyle: "medium" })
 }
 
 /** The value as a screen reader hears it after its column's name. */
@@ -38,12 +41,12 @@ export function spoken(field: CardField, value: unknown, locale: string, yes: st
   return date ? dateText(date, field.type, locale) : cellText(value, locale)
 }
 
+/** A choice as a badge, in its colours from Grist when it has some. */
 function Chip({ value, style }: { value: string; style: ChoiceStyle | undefined }) {
-  const colors = choiceColors(style)
   return (
-    <span className={colors ? "rounded-sm px-1" : "rounded-sm bg-muted px-1"} style={colors}>
+    <Badge variant="secondary" style={choiceColors(style)}>
       {value}
-    </span>
+    </Badge>
   )
 }
 
@@ -64,15 +67,14 @@ export function CardFields({
   const shown = fields.map((field, i) => ({ field, value: values[i] })).filter(({ value }) => !isEmpty(value))
   if (shown.length === 0) return null
   return (
-    <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
       {shown.map(({ field, value }) => {
         let content
         if (typeof value === "boolean") {
+          const Icon = value ? SquareCheckIcon : SquareIcon
           content = (
             <>
-              <span role="img" aria-label={`${field.label}: ${value ? yes : no}`}>
-                {value ? "☑" : "☐"}
-              </span>
+              <Icon role="img" aria-hidden={false} aria-label={`${field.label}: ${value ? yes : no}`} className="size-3.5 text-muted-foreground" />
               <span aria-hidden="true">{field.label}</span>
             </>
           )
@@ -81,7 +83,13 @@ export function CardFields({
         } else if (field.type === "ChoiceList" && Array.isArray(value)) {
           content = value.map((v) => <Chip key={String(v)} value={cellText(v, locale)} style={field.styles.get(String(v))} />)
         } else {
-          content = spoken(field, value, locale, yes, no)
+          // A number, a reference or a text after its column's name, as a form's label reads.
+          content = (
+            <>
+              <span className="text-muted-foreground">{field.label}</span>
+              <span>{spoken(field, value, locale, yes, no)}</span>
+            </>
+          )
         }
         return (
           <span key={field.colId} title={field.label} className="flex flex-wrap items-center gap-1">

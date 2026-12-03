@@ -91,6 +91,11 @@ updates:
       - "/templates/grist-widget-template-vite/.github/workflows"
     schedule:
       interval: "weekly"
+    # ADR 0006: Actions too are pinned at versions at least 7 days old, as the
+    # npm entry below. Without this, a release tagged 7 days before the weekly
+    # run passed by timing alone (#163). Security updates ignore it.
+    cooldown:
+      default-days: 7
     ignore:
       # changesets/action's majors are tied to @changesets/cli's (v2 requires
       # CLI 3, and renamed every input release.yml uses). A PR bumping it

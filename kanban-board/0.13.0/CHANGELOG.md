@@ -1,0 +1,101 @@
+# Changelog
+
+What changed in each version, for the people using the widget. Newest first.
+
+## 0.13.0 (2026-12-03)
+
+- A new look. The board sits on a light background, under a header that holds the title, the card count, the search, "Filter by" and "Add column", which now opens its box on demand. A filter has its own bar: the field's name, its values to press, and "Show all cards".
+- Columns have a header of their own. Their moves (‹ ›) show when the pointer or the keyboard is on the column, and always on a touch screen. Icons replace the text arrows.
+- Cards are clearer. Each value has its column's name ("Days 2"), choices are badges in their colours, and the due date has a calendar icon and its month in words, in red once overdue. An empty column shows a dashed "No cards".
+- The card's panel slides in from the side. Its buttons have icons, and Escape, the × or a click beside it closes it.
+
+## 0.12.0 (2026-12-01)
+
+- Hide columns from the board in the widget's settings (Open configuration): each column has a switch. A hidden column and its cards disappear for everyone, the header says how many cards the board shows of how many, and "Move to…" and the keyboard step over it. The settings list each column on one line, with its switch and its limit of cards.
+
+## 0.11.0 (2026-12-01)
+
+- A long column scrolls through all its cards: no more "Show more" past 50. Only the cards in view are drawn, so a board of thousands of rows stays fast. The card selected in Grist, and the card the keyboard is on, are always there: Tab, the arrow keys, Home and End reach any card.
+
+## 0.10.0 (2026-12-01)
+
+- Swimlanes: map a Lane column (a Choice or a Text column: a team, a client, a priority) and the cards are grouped in rows across the columns, one row per lane, in the choices' order. Each column's name, count and limit show once, above the lanes.
+- Drag a card to another lane's column, or choose the lane in its "Move to…" menu: it gets that lane and that column's status. "Add a card" in a lane's column adds the row with both.
+- A Lane column no row uses yet, without choices, makes no lanes: the board stays as it was. The board shows the first 20 lanes and says how many more there are.
+
+## 0.9.0 (2026-12-01)
+
+- The keyboard goes through the board faster: Tab stops once in each column, on its selected or last focused card. The arrow keys go from card to card and from column to column; Home and End go to a column's first and last card.
+- Moving a card from the keyboard: press Space to pick it up, the arrow keys to move it (each move saved), and Space or Enter to drop it. Escape puts it back where it was. Alt with an arrow key still moves a card at once. **The arrow keys alone no longer move a card**: they move the focus.
+- Collapse a column to its name and count with the button before its name. The board remembers it for everyone, in the widget's options.
+- A limit of cards per column (work in progress), set in the widget's settings ("Open configuration"). The column's count shows as "n / limit", flagged once it holds more. A move is never blocked.
+
+## 0.8.0 (2026-12-01)
+
+- Search the cards: the board shows only those whose title, notes, fields or due date hold the text, whatever its case and accents.
+- Filter by a Choice or Choice List among the fields on the cards, or the Color column: press its values to show the cards with any of them. Past eight values, a list takes one value instead.
+- The board says how many cards it shows of how many, with a button that shows them all again. A search and a filter add to the section's own filters.
+- Your search and filter come back when you reopen the board in the same browser. They are yours alone: they're never saved in the widget's options, so no one else's board changes.
+
+## 0.7.0 (2026-12-01)
+
+- Open a card to see and edit its whole row: press Enter on it, double-click it, or use the Open button under the selected card. A side panel shows every column of the row, each edited by its type, as in the Record editor; a formula column is shown, not edited. Save writes only what you changed; Escape or Cancel closes without writing.
+- "Add a card" at the foot of each column adds a row with that column's status, at the column's end when Position is mapped. The new card is selected, and the box stays open for the next one.
+- Delete a card from its panel: the widget asks first, then removes its row from the table.
+- On a document open read-only, the panel shows the row without letting it change, and there is no "Add a card" or "Delete".
+
+## 0.6.0 (2026-12-01)
+
+- Cards can show more of the row: map columns to Fields and each card shows their values under its notes, each by its type. Choices show in their colours, references by their shown text, toggles as a ticked or empty box, dates and numbers as your language writes them. An empty value takes no room.
+- Map a Due date and each card shows it, marked "Overdue" once it has passed, unless the card is in the board's last column.
+- Each card has a coloured stripe: its status's colour, or, when you map a Color column (a Choice column, a priority for instance), that choice's colour.
+
+## 0.5.0 (2026-12-01)
+
+- Cards keep an order within their column when you map a Position column (a number). Drop a card above or below another and it goes exactly there, shown by a line while you drag. Its new Position falls between its neighbours', so no other row changes.
+- Alt with the up or down arrow moves a card within its column from the keyboard.
+- The selected card has a "Move to…" menu: another column, or the top or bottom of its own. It works with a finger on every browser, including those where dragging doesn't.
+- A moved card shows in its new place at once. If Grist refuses the change, it goes back and the widget says why.
+- Dragging now starts on Chrome for Android.
+
+## 0.4.0 (2026-12-01)
+
+- When Status is a Choice column, its choices are the board's columns, in the order and colours set in Grist. A choice no card uses yet has its column too, so you can drop a card into it.
+- A status that isn't one of the choices gets its own column, marked "Not a choice". Cards without a status get a "No status" column.
+- "Add column" on a Choice column adds the choice to the column in Grist, so the cards moved there hold a valid value.
+- The widget warns when two of its fields are mapped to the same column. Grist would silently drop the changes to that column.
+
+## 0.3.4 (2026-11-28)
+
+- Built with the latest version of grist-widget-sdk: nothing changes on screen.
+
+## 0.3.3 (2026-11-21)
+
+- No more linking alert ("Widget linking") in a section that follows no other, or that no section follows: the widget works either way.
+
+## 0.3.2 (2026-11-21)
+
+- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on "The Grist plugin did not load". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else.
+
+## 0.3.1 (2026-11-16)
+
+- Moving a card with the arrow keys keeps the keyboard on it in its new column, and a screen reader says where it went: before, the focus jumped back to the top of the board.
+- A screen reader reads a card's notes along with its title and column.
+
+## 0.3.0 (2026-11-16)
+
+- "Report a problem": when a change fails to save, or if the widget ever stops working, a link opens this widget's bug form, filled in with its name and version. Nothing is sent from your document: you write what you choose.
+- If the widget stops working, it says so, with a button to reload it, instead of showing an empty panel.
+
+## 0.2.0 (2026-11-16)
+
+- A column of many cards shows them 50 at a time, with a button for the next ones (the card selected in Grist is always shown): the board stays quick with thousands of rows.
+
+## 0.1.1 (2026-11-15)
+
+- The widget's page carries a Content Security Policy: only its own code and Grist's plugin API run in it, which keeps a document's content from running anything there.
+- Its options now carry their version, so a later version can change how it keeps them without losing yours.
+
+## 0.1.0 (2026-11-14)
+
+First release. Move cards between status columns by dragging, or with the arrow keys.

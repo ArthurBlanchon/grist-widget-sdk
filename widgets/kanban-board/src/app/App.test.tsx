@@ -174,13 +174,50 @@ describe("Kanban board", () => {
     expect(within(column("Doing")).queryByText("Not a choice")).not.toBeInTheDocument()
   })
 
-  it("AC-11 shows each column's name in its choice's colours, readable on its fill (#165)", async () => {
+  it("AC-11 tints each column in its choice's colour, a dot by its name in the choice's text colour (#165)", async () => {
     setupChoice(choiceRows)
-    const doing = within(await screen.findByRole("region", { name: "Doing" })).getByText("Doing")
-    expect(doing).toHaveStyle({ backgroundColor: "#2563EB", color: "#FFFFFF" })
-    // No text colour set: black or white, whichever reads on the fill.
-    expect(within(column("Done")).getByText("Done")).toHaveStyle({ backgroundColor: "#FDE68A", color: "rgb(0, 0, 0)" })
-    expect(within(column("To do")).getByText("To do").getAttribute("style")).toBeNull()
+    const doing = await screen.findByRole("region", { name: "Doing" })
+    const dot = (region: HTMLElement) => region.querySelector<HTMLElement>("[data-slot=column-dot]")!
+    // #2563EB, see-through: a tint behind the cards, fainter in the dark theme.
+    expect(doing.className).toContain("bg-data")
+    expect(doing.style.getPropertyValue("--data")).toBe("#2563EB73")
+    expect(doing.style.getPropertyValue("--data-dark")).toBe("#2563EB24")
+    // The dot: the text colour on light, the fill on dark; no text colour set, the fill on both.
+    expect(dot(doing).style.getPropertyValue("--data")).toBe("#FFFFFF")
+    expect(dot(doing).style.getPropertyValue("--data-dark")).toBe("#2563EB")
+    expect(dot(column("Done")).style.getPropertyValue("--data")).toBe("#FDE68A")
+    // A choice without a colour is grey.
+    expect(column("To do").getAttribute("style")).toBeNull()
+    expect(column("To do").className).toContain("bg-muted")
+  })
+
+  it("AC-11 takes a column's colour from the settings, a category or none, over Auto", async () => {
+    const { emulator } = setupChoice(choiceRows)
+    await screen.findByRole("region", { name: "Doing" })
+    await act(() => emulator.setOptions({ colours: { Doing: "category-3", Done: "none", Review: "not a colour" } }))
+    expect(column("Doing").className).toContain("bg-category-3")
+    expect(column("Doing").style.getPropertyValue("--data")).toBe("")
+    expect(column("Done").className).toContain("bg-muted")
+    // A value the widget doesn't know is Auto.
+    expect(column("Review").className).not.toContain("bg-category")
+  })
+
+  it("AC-11 sets a column's colour in the widget's settings", async () => {
+    const { emulator } = renderWithGrist(<Settings />, { widget, emulator: { document: choiceDoc(choiceRows), widgetInteraction: { access_level: "full" } } })
+    emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes" })
+    const doing = within(await screen.findByRole("group", { name: "Colour of Doing" }))
+    expect(doing.getByRole("button", { name: "Auto" })).toHaveAttribute("aria-pressed", "true")
+    fireEvent.click(doing.getByRole("button", { name: "Green" }))
+    await waitFor(() => expect(emulator.state.widgetOptions.colours).toEqual({ Doing: "category-3" }))
+    fireEvent.click(within(screen.getByRole("group", { name: "Colour of Doing" })).getByRole("button", { name: "Auto" }))
+    await waitFor(() => expect(emulator.state.widgetOptions.colours).toEqual({}))
+  })
+
+  it("AC-11 gives statuses without any colour the theme's categories, in turn", async () => {
+    renderWithGrist(<App />, { widget, rows })
+    await screen.findByRole("region", { name: "To do" })
+    const tints = ["Doing", "To do", "Done"].map((name) => column(name).className.match(/bg-category-\d/)?.[0])
+    expect(tints).toEqual(["bg-category-1", "bg-category-2", "bg-category-3"])
   })
 
   it("AC-4 adds a new column to the Choice column's choices, so its cards hold a valid value (#165)", async () => {
@@ -255,19 +292,22 @@ describe("Kanban board", () => {
     }
   })
 
-  it("AC-19 gives each card a stripe in its status's colour (#167)", async () => {
+  /** The colour of the bar at the top of a card, or null without one. */
+  const bar = async (title: RegExp) => (await card(title)).querySelector<HTMLElement>("[data-slot=card-colour]")?.style.backgroundColor ?? null
+
+  it("AC-19 gives each card a colour bar in its status's colour (#167)", async () => {
     setupFields()
     // Doing is #2563EB in the Status choices; To do has no colour.
-    expect((await card(/Send the invitations/)).style.borderLeftColor).toBe("rgb(37, 99, 235)")
-    expect((await card(/Book the room/)).style.borderLeftColor).toBe("")
+    expect(await bar(/Send the invitations/)).toBe("rgb(37, 99, 235)")
+    expect(await bar(/Book the room/)).toBeNull()
   })
 
-  it("AC-19 takes the stripe from the mapped Color column instead (#167)", async () => {
+  it("AC-19 takes the bar's colour from the mapped Color column instead (#167)", async () => {
     setupFields({ Color: "Priority" })
-    expect((await card(/Book the room/)).style.borderLeftColor).toBe("rgb(220, 38, 38)")
-    expect((await card(/Send the invitations/)).style.borderLeftColor).toBe("rgb(163, 230, 53)")
-    // No priority: no stripe, though its status has a colour.
-    expect((await card(/Pay the caterer/)).style.borderLeftColor).toBe("")
+    expect(await bar(/Book the room/)).toBe("rgb(220, 38, 38)")
+    expect(await bar(/Send the invitations/)).toBe("rgb(163, 230, 53)")
+    // No priority: no bar, though its status has a colour.
+    expect(await bar(/Pay the caterer/)).toBeNull()
   })
 
   it("AC-20 opens a card's row in a side panel with Enter, every column edited by its type (#167)", async () => {

@@ -86,8 +86,8 @@ overrides:
   # with no change to any file under apps/www. Pinned to match
   # packages/core's own declared range so the two can never disagree again.
   zod: ^4.6.7
-  # Security fixes for development-only dependencies of apps/www (eslint,
-  # eslint-config-next, serve): each selector targets only the vulnerable
+  # Security fixes for development-only dependencies (eslint, eslint-config-next,
+  # serve, api-extractor, across the workspace): each selector targets only the vulnerable
   # range, so nothing else in the graph moves. None of these is published
   # or shipped to a widget. Drop an entry once its parent requires the fixed
   # version itself (`pnpm why <name>`). deepmerge (via shadcn) has no fixed
@@ -98,7 +98,9 @@ overrides:
   "compression@<1.8.2": ^1.8.2
   "@babel/core@<7.29.1": ^7.29.13
   # 11.0.8 fixes GHSA-cf2h-pxjq-68xw (quadratic compile time), GHSA-c859-jr93-m5j4 (escape())
-  # and GHSA-hqmv-qgp3-jx75 (pattern cache memory); eslint's config-array still asks for 11.0.5.
+  # and GHSA-hqmv-qgp3-jx75 (pattern cache memory). Several still ask for older ones: eslint
+  # (^10.2.5), @eslint/config-array (^10.2.4), @microsoft/api-extractor (10.2.3), @ts-morph/common
+  # (^10.0.1). Drop it only when `pnpm why minimatch` shows no request below 11.0.8.
   "minimatch@>=7.0.0 <11.0.8": ^11.0.8
   # jsdom 31 parses with parse5 8.1 (its tokenizer gained flushCharacters);
   # without this, parse5-parser-stream kept linking the 8.0.1 already in the

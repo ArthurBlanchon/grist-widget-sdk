@@ -61,8 +61,10 @@ engineStrict: true
 minimumReleaseAge: 10080
 
 overrides:
-  '@types/react': ^19.2.14
-  '@types/react-dom': ^19.2.3
+  # One copy of React's types for the whole workspace, at the catalog's versions: kept equal to
+  # the catalog entries above, or a Dependabot bump of them never reaches the lockfile (#182).
+  '@types/react': ^19.3.3
+  '@types/react-dom': ^19.3.0
   # packages/core's peer range (`>=18`) is wide by design (published-package
   # compatibility, see Batch P notes), but that means nothing pins which
   # exact patch pnpm resolves it against -- and a workspace member with a

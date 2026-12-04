@@ -86,6 +86,12 @@ overrides:
   # with no change to any file under apps/www. Pinned to match
   # packages/core's own declared range so the two can never disagree again.
   zod: ^4.6.7
+  # A security fix in what a widget ships: DOMPurify, in the Mermaid diagram through mermaid
+  # (^3.4.17). 3.5.0 fixes GHSA-hrxw-jjj6-2g2j (high) and GHSA-qm7q-q8h9-jg8q (moderate),
+  # both bypasses of SAFE_FOR_TEMPLATES, a mode mermaid never sets and a diagram can't set
+  # (sanitizeDirective drops dompurifyConfig): defence in depth. Drop it once mermaid
+  # requires ^3.5.0 itself (`pnpm why dompurify`).
+  "dompurify@<3.5.0": ^3.5.0
   # Security fixes for development-only dependencies (eslint, eslint-config-next,
   # serve, api-extractor, across the workspace): each selector targets only the vulnerable
   # range, so nothing else in the graph moves. None of these is published

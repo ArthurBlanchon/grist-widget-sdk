@@ -4,7 +4,8 @@ What changed in each version, for the people using the widget. Newest first.
 
 ## 0.3.5 (2026-12-04)
 
-- Ships DOMPurify 3.5, which mermaid uses to clean the text of a diagram. It fixes two flaws of a cleaning mode mermaid never turns on, so no diagram was exposed: a precaution. Nothing changes on screen.
+- Ships DOMPurify 3.5, which mermaid uses to clean the text of a diagram. It fixes two flaws of a cleaning mode mermaid never turns on, so no diagram was exposed: a precaution.
+- Built with the latest versions of the libraries it uses (Vite, and the catalog's shared theme). Nothing changes on screen.
 
 ## 0.3.4 (2026-11-28)
 

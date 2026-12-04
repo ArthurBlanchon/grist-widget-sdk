@@ -62,7 +62,8 @@ minimumReleaseAge: 10080
 
 overrides:
   # One copy of React's types for the whole workspace, at the catalog's versions: kept equal to
-  # the catalog entries above, or a Dependabot bump of them never reaches the lockfile (#182).
+  # the catalog entries above and the ranges packages/core, apps/www and the template declare,
+  # or a Dependabot bump of them never reaches the lockfile (#182). TODO.md: a check for it.
   '@types/react': ^19.3.3
   '@types/react-dom': ^19.3.0
   # packages/core's peer range (`>=18`) is wide by design (published-package

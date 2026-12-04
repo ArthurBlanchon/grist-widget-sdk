@@ -102,6 +102,10 @@ overrides:
   # (^10.2.5), @eslint/config-array (^10.2.4), @microsoft/api-extractor (10.2.3), @ts-morph/common
   # (^10.0.1). Drop it only when `pnpm why minimatch` shows no request below 11.0.8.
   "minimatch@>=7.0.0 <11.0.8": ^11.0.8
+  # Shipped in the Mermaid diagram widget, through mermaid (^3.4.17). 3.5.0 fixes
+  # GHSA-hrxw-jjj6-2g2j (high) and GHSA-qm7q-q8h9-jg8q (moderate), both bypasses of
+  # SAFE_FOR_TEMPLATES, a mode mermaid never sets: defence in depth, not an exposure.
+  "dompurify@<3.5.0": ^3.5.0
   # jsdom 31 parses with parse5 8.1 (its tokenizer gained flushCharacters);
   # without this, parse5-parser-stream kept linking the 8.0.1 already in the
   # graph and every jsdom test crashed at startup.

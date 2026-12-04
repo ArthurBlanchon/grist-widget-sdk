@@ -73,6 +73,20 @@ Each item is one pull request; the plan says when each milestone is done.
 - [ ] **One click on "Report a problem" inside Grist** on `/widgets/<slug>/dev/`
   before the next widget release: whether Grist's iframe sandbox lets the
   link open its tab. Done when checked, or the link works around it.
+- [ ] **The real-Grist check's dark frame sometimes changes size** on a
+  build that didn't change: `dark: resized 421×737 → 421×773`, seen on
+  bulk-editor, attachment-viewer and kanban-board (#172, #176, #178), each
+  `unchanged` on a re-run. The frame is sized by Grist's layout after the
+  reload into dark mode: wait for that layout to settle before the
+  screenshot, so a resize means a change.
+- [ ] **cross-spawn 7.1.0 against GHSA-ghv9-86vm-4v8m** (critical, Windows
+  batch files; via shadcn's CLI and eslint, dev tooling only): installable
+  from 2026-12-05 18:48 UTC, past the 7-day `minimumReleaseAge`. An
+  override `"cross-spawn@>=7.0.0 <7.1.0": ^7.1.0`, on the maintainer's go
+  of 2026-12-03, with its independent review.
+- [ ] **The six reference widgets onto 0.9.0** (`upgrade-reference-widgets`,
+  now `create-grist-widget update`): from 2026-12-10, once 0.9.0 is past
+  the 7-day age their `pnpm-workspace.yaml` enforces.
 - [ ] **Gantt's comparison with its last release reads ~0.2 % changed** on
   an identical build (the timeline scrolls to "today" on mount, by layout
   timing): make that scroll deterministic in the next Gantt change, so

@@ -29,8 +29,40 @@ The reasoning behind 0.4.0, and what it left for later, is the
     requiring one approval. A decision record first: it changes ADR 0012's
     merge flow;
   - Maintained rises on its own once the repository is 90 days old.
+- **Agents on `/dev/` on their own** ([ADR 0027](./docs/decisions/0027-widget-release-train.md),
+  "Later"): an agent merging any catalog widget or `_shared/` change,
+  majors and raised access included, with the train as the only review.
+  A record of its own, once all four are in place:
+  1. `/dev/` on an origin of its own (a separate Cloudflare Pages project
+     or a subdomain). This also comes before any widget keeps a key in the
+     person's browser (M7's wave 3);
+  2. the released tree built apart from `main`'s code (Cloudflare deployed
+     from Actions with a checked artifact, or `/dev/` in its own project);
+  3. the `widgets` and `npm` environments' only reviewer a second GitHub
+     account of the maintainer's, which no agent session holds;
+  4. `check-widgets` refusing build configuration in a widget: PostCSS and
+     Tailwind config files, `@plugin`/`@config` in its CSS.
+
+  Items 1 to 3 are the maintainer's. Item 4 is a pull request, on the go.
 
 ## 1. The plan to 0.8.0: the production-grade AI widget factory
+
+- [ ] **The widget release train** ([ADR 0027](./docs/decisions/0027-widget-release-train.md)),
+  once accepted, in its order, each on the maintainer's go:
+  1. changesets for the widgets (`privatePackages`, the SDK and `_shared`
+     as development dependencies, changelogs in the catalog's form), and
+     `check-widgets` requiring a changeset, and a major for a breaking
+     declaration;
+  2. `release.yml`: the train-time changesets and the per-widget summary
+     in the Version Packages pull request; `unreleased-widgets` removed;
+  3. `release-widgets` in its own workflow and the `widgets` environment,
+     each version built from the commit that set it; `/dev/` built apart,
+     released copies checked, unreleased versions left out;
+  4. the hook refusing deployment approvals;
+  5. `AGENTS.md`, `widgets/AGENTS.md`, `releasing.md` and the skills.
+
+  The `widgets` environment itself is the maintainer's. Done when a train
+  has shipped a widget through it. Until then, ADR 0012 holds as written.
 
 From the [plan to 0.8.0](./docs/planning/2026-11-15-plan-0.8.md) §4, in
 its order: M5, then M7 (M1 to M4 and M6 are done).

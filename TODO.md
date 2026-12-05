@@ -157,12 +157,19 @@ Each item is one pull request; the plan says when each milestone is done.
   `unchanged` on a re-run. The frame is sized by Grist's layout after the
   reload into dark mode: wait for that layout to settle before the
   screenshot, so a resize means a change.
-- [ ] **cross-spawn 7.1.1 against GHSA-w3gc-668g-rf8f** (high, published
-  after 7.1.0; dev tooling only, via eslint): installable from 2026-12-05
-  23:09 UTC. The override moves from `<7.1.0` to `<7.1.1`, `^7.1.1`.
 - [ ] **minimatch 11.0.10 against GHSA-3924-r96c-gp9w** (low; dev tooling
   only, via typescript-estree): installable from 2026-12-07 19:39 UTC. The
   override moves from `<11.0.8` to `<11.0.10`, `^11.0.10`.
+  A security fix in `pnpm-workspace.yaml`: the maintainer's go, after an
+  independent review.
+- [ ] **cross-spawn in the template and the reference widgets:** the
+  override acts in this repository only. The template's development
+  dependencies (eslint, shadcn) bring cross-spawn into every scaffolded
+  widget, and the template and the six reference widgets lock 7.0.6
+  (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f, on
+  Windows). Refresh their lockfiles on `dev` (`pnpm update cross-spawn`),
+  or add an override to the template, which needs the go and a changeset
+  saying "Existing widgets can …".
 - [ ] **The six reference widgets onto 0.9.0** (`upgrade-reference-widgets`,
   now `create-grist-widget update`): from 2026-12-10, once 0.9.0 is past
   the 7-day age their `pnpm-workspace.yaml` enforces.

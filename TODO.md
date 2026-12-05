@@ -29,24 +29,24 @@ The reasoning behind 0.4.0, and what it left for later, is the
     requiring one approval. A decision record first: it changes ADR 0012's
     merge flow;
   - Maintained rises on its own once the repository is 90 days old.
-- **Agents on `/dev/` on their own** ([ADR 0027](./docs/decisions/0027-widget-release-train.md),
-  "Later"): an agent merging any catalog widget or `_shared/` change,
-  majors and raised access included, with the train as the only review.
-  A record of its own, once all four are in place:
-  1. `/dev/` on an origin of its own (a separate Cloudflare Pages project
-     or a subdomain). This also comes before any widget keeps a key in the
-     person's browser (M7's wave 3);
-  2. the released tree built apart from `main`'s code (Cloudflare deployed
-     from Actions with a checked artifact, or `/dev/` in its own project);
-  3. the `widgets` and `npm` environments' only reviewer a second GitHub
-     account of the maintainer's, which no agent session holds;
-  4. the widgets' build configuration closed mechanically, all that the
-     build executes: `_shared/vite.ts`, `csp.mjs` and `plugin-api*`, each
-     widget's `vite.config.ts` and `package.json` scripts, and PostCSS and
-     Tailwind configuration files and `@plugin`/`@config` in a widget's
-     CSS, which `check-widgets` would refuse.
+- **Continuous delivery, the maintainer's setup** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md),
+  once accepted; it takes up ADR 0027's "Later"). Once each, in the ADR's
+  order:
+  1. an identity of the agents' own (a GitHub App or a machine account)
+     that the cloud sessions use, or, if they can't, a second account of
+     the maintainer's for their approvals;
+  2. `main`'s ruleset requiring a code owner's review (the `CODEOWNERS`
+     file itself is a pull request);
+  3. the review workflow's API key, as a secret;
+  4. a second Cloudflare Pages project for `/dev/`, and the deploy token
+     for the released tree built in Actions;
+  5. a hosted Grist account for the smoke run, and its API key;
+  6. the `npm` and `widgets` environments' rules: only a Version Packages
+     merge on `main`, no reviewer.
 
-  Items 1 to 3 are the maintainer's. Item 4 is a pull request, on the go.
+  The pull requests (`CODEOWNERS`, the review check, the isolation,
+  `check-widgets` closing the build configuration, the gates, the
+  rollback, the digest) follow each step, in section 1.
 
 ## 1. The widget release train
 
@@ -73,6 +73,18 @@ The reasoning behind 0.4.0, and what it left for later, is the
   The `widgets` environment and its Cloudflare deploy hook are the
   maintainer's. Done when a train has shipped a widget through it. Until
   then, ADR 0012 and today's release job hold as written.
+- [ ] **Continuous delivery** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md)),
+  once accepted, step by step as the maintainer's setup lands (section 0):
+  1. `CODEOWNERS` for the guardrails;
+  2. the independent review as a required check, under its own identity;
+  3. the isolation: `/dev/` on its own origin, the released tree built in
+     Actions, `check-widgets` closing the widgets' build configuration;
+  4. ADR 0027's train with automatic gates (24 hours on `/dev/`, 72 more
+     with a notice for what can hurt a document, `hold`) and automatic
+     rollback, with the rollback runbook;
+  5. the daily digest; the skills and `AGENTS.md` without the go.
+
+  Done when a change has gone from issue to release with no go typed.
 
 ## 2. The plan to 0.8.0: the production-grade AI widget factory
 

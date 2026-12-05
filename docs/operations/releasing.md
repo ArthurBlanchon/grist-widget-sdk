@@ -120,9 +120,9 @@ publish ([ADR 0028](../decisions/0028-continuous-delivery.md), decision 2):
 | Job | Holds | Runs |
 | --- | --- | --- |
 | `version-build` | a read-only token | `pnpm install`, `changeset version`, and `scripts/release/notes.mjs` for the pull request's body: a patch and the body, archived with their sha256 |
-| `version-pr` | `contents` and `pull-requests: write` (or `CHANGESET_PUSH_TOKEN`) | nothing installed: checks the archive's digest, applies the patch only if it changes nothing but the two packages' `package.json` and `CHANGELOG.md` and deletes changesets, pushes `changeset-release/main`, opens or updates the pull request |
+| `version-pr` | `contents` and `pull-requests: write` (or `CHANGESET_PUSH_TOKEN`) | nothing installed: checks the archive's digest, applies the patch only if it changes nothing but the two packages' `package.json` (their `version`, raised, and nothing else) and `CHANGELOG.md` and deletes changesets, pushes `changeset-release/main`, opens or updates the pull request |
 | `publish-build` | a read-only token | `pnpm install`, the SDK's build, `pnpm pack` of each package (its `prepack` included) and its release notes |
-| `publish` | npm's OIDC token, `contents: write` | nothing installed: checks the archive's digest, that it holds exactly the two tarballs, each named and versioned as the merged commit's `package.json`, then `npm publish <tarball> --ignore-scripts`, the tags (`<name>@<version>`, on the commit) and the GitHub Releases |
+| `publish` | npm's OIDC token, `contents: write` | nothing installed: checks the archive's digest, that it holds exactly the two tarballs, each with every entry under `package/` once, files and directories only, and a manifest whose name, version, scripts, `bin`, entry points and dependencies are the merged commit's. Then `npm publish <tarball> --ignore-scripts`, the tags (`<name>@<version>`, on the commit) and the GitHub Releases |
 
 A re-run of `publish` publishes only what npm doesn't have, and creates
 only the tags and releases that are missing.

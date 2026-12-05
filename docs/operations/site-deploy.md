@@ -101,13 +101,20 @@ its `package.json`, in the pull request that changes it. Then:
      added as an archive, with its sha256 and the `widgets-dist` commit it
      started from.
    - The `release-widgets` job holds the write token, installs nothing and
-     runs no code of the repository's
+     runs no code of the repository's but `scripts/widgets/release-check.mjs`
+     (Node's built-ins only), from the commit
      ([ADR 0028](../decisions/0028-continuous-delivery.md), decision 2). It
-     checks the digest, then that the archive holds only regular files under
-     a new `<slug>/<x.y.z>/` or a `<slug>/demo/demo.grist` and `demo.json`,
-     no routing file, and nothing under a version the branch has. It adds
-     them and pushes, and fails if the branch moved since the build read it:
-     run the workflow again.
+     checks the digest, then that the archive holds only:
+     - regular files, no dotfile and no routing file;
+     - under `<slug>/<x.y.z>/`, where `x.y.z` is the version the commit's
+       `widgets/<slug>/package.json` declares and the branch doesn't have,
+       with a `release.json` naming that slug, version and commit;
+     - or a declared widget's `demo/demo.grist` and `demo.json`.
+
+     It adds them and pushes, and fails if the branch moved since the build
+     read it: run the workflow again.
+   - `widgets-dist` must exist: the release fails without it. Recreate it
+     from its history rather than empty, since a version is never rebuilt.
 2. **A version is never rebuilt or replaced.** A change merged without a
    new version publishes nothing.
 3. **Both origins serve them.** `build-site.mjs` copies the branch to

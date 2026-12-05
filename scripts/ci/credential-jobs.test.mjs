@@ -52,6 +52,9 @@ test("a write permission, a secret or an environment is a credential; a read tok
   // The workflow's write permission, unless the job sets its own.
   assert.equal(holdsCredential(job("    steps: []\n"), "permissions:\n  contents: write\n"), true)
   assert.equal(holdsCredential(job("    permissions:\n      contents: read\n"), "permissions: write-all\n"), false)
+  // Flow-style permissions, and secrets in the workflow's env.
+  assert.equal(holdsCredential(job("    permissions: { contents: write }\n"), top), true)
+  assert.equal(holdsCredential(job("    steps: []\n"), "env:\n  T: ${{ secrets.T }}\n"), true)
   // A comment grants nothing.
   assert.equal(holdsCredential(job("    # contents: write, later\n"), top), false)
 })
@@ -59,6 +62,8 @@ test("a write permission, a secret or an environment is a credential; a read tok
 test("installs, package runners and the repository's code are refused; the runner's tools aren't", () => {
   assert.deepEqual(forbiddenRuns(job("      - run: git push origin HEAD\n      - run: gh api repos/x/pulls\n      - run: node -e 'console.log(1)'\n      - run: tar -xzf a.tgz")), [])
   assert.deepEqual(forbiddenRuns(job("      - run: node scripts/widgets/labels-sync.mjs < l.json")), [])
+  assert.deepEqual(forbiddenRuns(job("      - run: node src/scripts/widgets/release-check.mjs a b c d")), [])
+  assert.deepEqual(forbiddenRuns(job("      - run: node -e 'const fs = require(\"fs\"); require(\"node:path\")'")), [])
   assert.deepEqual(forbiddenRuns(job("      - run: npm publish ./a.tgz --access public --ignore-scripts\n      - run: npm view a version")), [])
   for (const bad of [
     "      - run: pnpm install --frozen-lockfile",
@@ -73,9 +78,21 @@ test("installs, package runners and the repository's code are refused; the runne
     "      - run: ./scripts/x.sh",
     "      - uses: ./.github/actions/setup",
     "      - uses: changesets/action@abc # v2",
+    "      - uses: actions/github-script@abc # v8",
+    "      - run: node -e \"import('./scripts/widgets/release.mjs')\"",
+    "      - run: node -e \"require('./scripts/widgets/release.mjs')\"",
+    "      - run: node -e 'require(process.argv[1])' x.js",
+    "      - run: node --import ./x.mjs -e 1",
+    "      - run: NODE_OPTIONS=--require=./x.js node -e 1",
+    "      - run: make release",
+    "      - run: python3 scripts/x.py",
+    "      - run: git -c core.hooksPath=.githooks commit -m x",
   ]) {
     assert.notDeepEqual(forbiddenRuns(job(bad)), [], bad)
   }
+  // A sparse-checkout list names files, not commands; a run after it is still read.
+  assert.deepEqual(forbiddenRuns(job("        with:\n          sparse-checkout: |\n            scripts/widgets/release.mjs\n          path: src\n      - run: git status")), [])
+  assert.notDeepEqual(forbiddenRuns(job("          sparse-checkout: |\n            scripts/a.mjs\n      - run: ./scripts/a.mjs")), [])
   // A comment may name what the job doesn't run.
   assert.deepEqual(forbiddenRuns(job("      # no pnpm install here\n      - run: git status")), [])
 })
@@ -86,6 +103,7 @@ test("a workflow is read job by job, and an unexpected layout fails rather than 
   assert.deepEqual(jobs.map((j) => j.name), ["a", "b"])
   assert.throws(() => splitJobs("on: push\n"), /jobs/)
   assert.throws(() => splitJobs("jobs:\n  a:\n    runs-on: x\nenv:\n  A: 1\n"), /top-level/)
+  assert.throws(() => splitJobs("jobs:\n  a:\n    runs-on: x\n  b: { runs-on: y }\n"), /block/)
 })
 
 test("an import of a computed name is reported", () => {

@@ -90,10 +90,12 @@ jobs:
   #     secret, and hands on what it added to widgets-dist as an archive,
   #     with its sha256 and the widgets-dist commit it started from;
   #   - `release-widgets` installs nothing and runs no code of the
-  #     repository's. It checks the digest and what the archive holds (new
-  #     version directories and demo documents only, regular files only,
-  #     nothing under a version widgets-dist has), adds it, and pushes
-  #     widgets-dist, failing if the branch moved since.
+  #     repository's but scripts/widgets/release-check.mjs (Node's built-ins
+  #     only), from the commit. It checks the digest and what the archive
+  #     holds: regular files only, under a version the commit declares and
+  #     widgets-dist doesn't have, or a declared widget's demo document, no
+  #     routing file. Then it adds them and pushes widgets-dist, failing if
+  #     the branch moved since. widgets-dist must exist.
   release-build:
     runs-on: ubuntu-latest
     permissions:
@@ -162,51 +164,54 @@ jobs:
           artifact-ids: ${{ needs.release-build.outputs.artifact }}
           path: ${{ runner.temp }}/in
 
-      - name: The archive is the one release-build made, and holds only new releases
+      - name: The archive is the one release-build made
         run: |
           set -euo pipefail
           file="$RUNNER_TEMP/in/widgets-release.tgz"
           [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$DIGEST" ] || { echo "::error::widgets-release.tgz is not the archive release-build made"; exit 1; }
-          new="$RUNNER_TEMP/new"
-          mkdir "$new"
-          tar -C "$new" -xzf "$file" --no-same-owner --no-same-permissions
-          odd=$(find "$new" -mindepth 1 ! -type f ! -type d)
-          [ -z "$odd" ] || { echo "::error::the archive holds something other than files and directories:"; echo "$odd"; exit 1; }
-          # <slug>/<x.y.z>/..., or <slug>/demo/demo.grist and demo.json.
-          bad=$(cd "$new" && find . -type f | sed 's#^\./##' | grep -vE '^[a-z0-9][a-z0-9-]*/([0-9]+\.[0-9]+\.[0-9]+/[A-Za-z0-9._@+/-]+|demo/demo\.(grist|json))$' || true)
-          [ -z "$bad" ] || { echo "::error::the archive holds paths outside a new version or a demo:"; echo "$bad"; exit 1; }
-          # Routing files come from the site's own scripts only (scripts/build-site.mjs).
-          routing=$(cd "$new" && find . \( -name _headers -o -name _redirects -o -name _worker.js -o -name _routes.json -o -name functions \) || true)
-          [ -z "$routing" ] || { echo "::error::a release may not hold a routing file:"; echo "$routing"; exit 1; }
-          echo "count=$(find "$new" -type f | wc -l)" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/new"
+          tar -C "$RUNNER_TEMP/new" -xzf "$file" --no-same-owner --no-same-permissions
 
-      - name: Checkout widgets-dist # zizmor: ignore[artipacked] -- this job pushes widgets-dist, runs no code of the repository's and uploads no artefact
+      # The versions the commit declares, and the checker, from the commit
+      # itself: nothing of the archive decides what it may add.
+      - name: The commit's declared versions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+          sparse-checkout: |
+            widgets/*/package.json
+            scripts/widgets/release-check.mjs
+            scripts/widgets/dist.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Checkout widgets-dist # zizmor: ignore[artipacked] -- this job pushes widgets-dist, runs no code of the repository's but the built-ins-only checker, and uploads no artefact
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: widgets-dist
           path: widgets-dist
 
       - name: Add the new releases and push widgets-dist
-        working-directory: widgets-dist
         run: |
           set -euo pipefail
-          [ "$(git rev-parse HEAD)" = "$BASE" ] || { echo "::error::widgets-dist moved since release-build read it ($BASE): run this workflow again"; exit 1; }
-          if [ "$count" = 0 ]; then
+          # Only regular files under a version the commit declares and
+          # widgets-dist doesn't have, with its release.json naming this
+          # commit, or a declared widget's demo document; no routing file
+          # (scripts/widgets/release-check.mjs, Node's built-ins only).
+          accepted=$(node src/scripts/widgets/release-check.mjs "$RUNNER_TEMP/new" widgets-dist src/widgets "$GITHUB_SHA")
+          if [ -z "$accepted" ]; then
             echo "Every declared widget version and demo is released."
             exit 0
           fi
-          new="$RUNNER_TEMP/new"
-          # A released version is never changed: its directory must not exist.
-          versions=$(cd "$new" && find . -mindepth 2 -maxdepth 2 -type d | sed 's#^\./##' | grep -E '/[0-9]+\.[0-9]+\.[0-9]+$' || true)
-          for v in $versions; do
-            [ ! -e "$v" ] || { echo "::error::$v is released already: a version is never rebuilt"; exit 1; }
-          done
-          cp -R "$new"/. .
+          cd widgets-dist
+          [ "$(git rev-parse HEAD)" = "$BASE" ] || { echo "::error::widgets-dist moved since release-build read it ($BASE): run this workflow again"; exit 1; }
+          cp -R "$RUNNER_TEMP/new"/. .
           git add -A
           git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit --no-verify -q -m "Release $(echo $versions) $(cd "$new" && find . -path '*/demo/demo.json' | cut -d/ -f2 | sed 's/$/ demo/' | tr '\n' ' ')" -m "From $GITHUB_SHA."
-          git push origin HEAD:widgets-dist
+            commit --no-verify -q -m "Release $(echo $accepted)" -m "From $GITHUB_SHA."
+          git push --no-verify origin HEAD:widgets-dist
+          echo "Released: $(echo $accepted)" >> "$GITHUB_STEP_SUMMARY"
 
   build:
     needs: release-widgets

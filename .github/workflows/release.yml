@@ -162,6 +162,20 @@ jobs:
           [ -z "$bad" ] || { echo "::error::the Version Packages patch touches more than versions, changelogs and changesets:"; echo "$bad"; exit 1; }
           git diff --cached --raw | awk '$2 != "100644" && $2 != "000000" { found = 1 } END { exit found }' || { echo "::error::the patch sets a file mode other than 100644"; exit 1; }
           git diff --cached --quiet && { echo "::error::the patch is empty"; exit 1; }
+          # In each package.json, only the version changes, and goes up.
+          for f in packages/core/package.json packages/create-grist-widget/package.json; do
+            git show "HEAD:$f" > "$RUNNER_TEMP/before.json"
+            node -e '
+              const fs = require("fs")
+              const [before, after, file] = process.argv.slice(1)
+              const a = JSON.parse(fs.readFileSync(before, "utf8"))
+              const b = JSON.parse(fs.readFileSync(after, "utf8"))
+              const plain = /^\d+\.\d+\.\d+$/
+              const up = (x, y) => { const p = x.split(".").map(Number), q = y.split(".").map(Number); return q[0] > p[0] || (q[0] === p[0] && (q[1] > p[1] || (q[1] === p[1] && q[2] >= p[2]))) }
+              if (!plain.test(b.version) || !up(a.version, b.version)) { console.error(`${file}: version ${a.version} -> ${b.version}`); process.exit(1) }
+              if (JSON.stringify({ ...a, version: null }) !== JSON.stringify({ ...b, version: null })) { console.error(`${file}: the patch changes more than its version`); process.exit(1) }
+            ' "$RUNNER_TEMP/before.json" "$f" "$f"
+          done
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit --no-verify -q -m "chore(release): version packages"
           git push --force origin "HEAD:refs/heads/$BRANCH"
@@ -302,20 +316,45 @@ jobs:
           tar -C "$out" -xzf "$file" --no-same-owner
           [ -z "$(find "$out" -mindepth 1 ! -type f)" ] || { echo "::error::the artifact holds something other than files"; exit 1; }
           for dir in core create-grist-widget; do
-            read -r name version < <(node -e 'const p = require(process.argv[1]); console.log(p.name, p.version)' "$GITHUB_WORKSPACE/src/packages/$dir/package.json")
+            read -r name version < <(node -e 'const p = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(p.name, p.version)' "$GITHUB_WORKSPACE/src/packages/$dir/package.json")
             [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$name: version '$version' is not x.y.z"; exit 1; }
             tarball="$out/$name-$version.tgz"
             [ -f "$tarball" ] || { echo "::error::no $name-$version.tgz in the artifact"; exit 1; }
             [ -f "$out/$name.notes.md" ] || { echo "::error::no release notes for $name"; exit 1; }
-            # The manifest npm will read: its name and version must be the commit's.
+            # npm strips each entry's first directory and keeps the last
+            # package.json it reads: every entry under package/, each once,
+            # and only files and directories.
+            entries=$(tar -tzf "$tarball")
+            [ -z "$(printf '%s\n' "$entries" | grep -v '^package/' || true)" ] || { echo "::error::$name: an entry outside package/"; exit 1; }
+            [ -z "$(printf '%s\n' "$entries" | sed 's#/$##' | sort | uniq -d)" ] || { echo "::error::$name: an entry twice"; exit 1; }
+            [ -z "$(tar -tvzf "$tarball" | grep -v '^[-d]' || true)" ] || { echo "::error::$name: an entry that is neither a file nor a directory"; exit 1; }
+            # The manifest npm will read: its name and version, and what runs
+            # or installs with it, must be the commit's.
             tar -xOzf "$tarball" package/package.json > "$RUNNER_TEMP/manifest.json"
             node -e '
-              const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))
-              if (m.name !== process.argv[2] || m.version !== process.argv[3]) {
-                console.error(`the tarball is ${m.name}@${m.version}, not ${process.argv[2]}@${process.argv[3]}`)
+              const fs = require("fs")
+              const [manifest, source, name, version] = process.argv.slice(1)
+              const m = JSON.parse(fs.readFileSync(manifest, "utf8"))
+              const c = JSON.parse(fs.readFileSync(source, "utf8"))
+              if (m.name !== name || m.version !== version) {
+                console.error(`the tarball is ${m.name}@${m.version}, not ${name}@${version}`)
                 process.exit(1)
               }
-            ' "$RUNNER_TEMP/manifest.json" "$name" "$version"
+              // Packing drops the pack-time scripts (prepack, prepublishOnly):
+              // every script left must be the commit's, as written there.
+              for (const [k, v] of Object.entries(m.scripts ?? {})) {
+                if (c.scripts?.[k] !== v) {
+                  console.error(`${name}: the tarball'"'"'s script ${k} is not the commit'"'"'s`)
+                  process.exit(1)
+                }
+              }
+              for (const key of ["bin", "main", "exports", "dependencies", "peerDependencies", "optionalDependencies", "bundleDependencies", "bundledDependencies"]) {
+                if (JSON.stringify(m[key] ?? null) !== JSON.stringify(c[key] ?? null)) {
+                  console.error(`${name}: the tarball'"'"'s ${key} is not the commit'"'"'s`)
+                  process.exit(1)
+                }
+              }
+            ' "$RUNNER_TEMP/manifest.json" "$GITHUB_WORKSPACE/src/packages/$dir/package.json" "$name" "$version"
           done
           # Nothing else is published.
           [ "$(find "$out" -name '*.tgz' | wc -l)" = 2 ] || { echo "::error::the artifact holds other tarballs"; exit 1; }
@@ -327,7 +366,7 @@ jobs:
           # Out of the checkout, so no .npmrc of the repository's is read.
           cd "$RUNNER_TEMP"
           for dir in core create-grist-widget; do
-            read -r name version < <(node -e 'const p = require(process.argv[1]); console.log(p.name, p.version)' "$GITHUB_WORKSPACE/src/packages/$dir/package.json")
+            read -r name version < <(node -e 'const p = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(p.name, p.version)' "$GITHUB_WORKSPACE/src/packages/$dir/package.json")
             tag="$name@$version"
             # A re-run after a partial failure publishes only what npm doesn't have.
             if [ -n "$(npm view "$tag" version 2>/dev/null)" ]; then

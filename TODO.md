@@ -91,7 +91,9 @@ The reasoning behind 0.4.0, and what it left for later, is the
      request run or loaded, the agent step holding only the model's key,
      a structured verdict stored by commit and by patch, fails closed;
   4. the isolation: `/dev/` on its own origin, the released tree built in
-     Actions, `check-widgets` refusing `@plugin`/`@config`;
+     Actions (the routing-file check then out of the build's own process,
+     which a widget's Vite config can outlive), `check-widgets` refusing
+     `@plugin`/`@config`;
   5. ADR 0027's train (the item above);
   6. the train cut from a commit that waited its time and checked as
      built, the 72-hour class with a notice, the hold, the security path,

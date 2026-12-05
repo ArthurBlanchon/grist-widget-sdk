@@ -24,32 +24,35 @@ The reasoning behind 0.4.0, and what it left for later, is the
     the changesets already do;
   - Code-Review and Branch-Protection stay low while every change is
     authored and merged by the same account, agents included. ADR 0028's
-    step 1 (the agents' own identity, code owners' review on the
-    guardrails, no bypass) raises Branch-Protection; Code-Review stays
-    partial by design, since delivery merges on the automated review;
+    step 2 (the agents' own identity, pinned checks, no bypass) raises
+    Branch-Protection in part, without a required approval on `main`;
+    Code-Review stays partial by design, since delivery merges on the
+    automated review;
   - Maintained rises on its own once the repository is 90 days old.
 - **Continuous delivery, the maintainer's setup** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md),
-  once accepted; it is the record ADR 0027's "Later" calls for). Once
-  each, in the ADR's order:
-  1. an identity of the agents' own with `write` access only (a GitHub
-     App, or a machine account invited as a collaborator), used by the
-     cloud sessions instead of the owner account. Check first that the
-     cloud sessions can use it: if they can't, ADR 0028 doesn't apply
+  once accepted; it is the record ADR 0027's "Later" calls for). Each item
+  at the step that needs it (section 1):
+  1. the owner account's tokens revoked from every agent surface (cloud
+     sessions, local Claude Code, browser and computer-use agents, the
+     claude.ai GitHub integration), and an identity of the agents' own
+     with `write` access, without the `workflows`, `administration`,
+     `secrets`, `variables` or `environments` permission. Check first that
+     the cloud sessions can use it: if they can't, ADR 0028 doesn't apply
      (or the repository moves to an organization);
-  2. a release App (the Version Packages pull request, `widgets-dist`)
-     and a review App, their keys as environment secrets only `main`'s
-     workflows reach, and the model's API key;
-  3. the rulesets, with no bypass actor: `main` with every required check
-     pinned to its integration; `changeset-release/**` for the release App
-     only; `widgets-dist` and `gh-pages` without deletion or force push,
-     updated only by the release App or the deploy workflow;
-  4. the hold: a repository variable only the owner account can set;
+  2. a release App and a check App, their keys as environment secrets only
+     `main`'s release and check jobs reach, and the model's API key;
+  3. the rulesets: `main` with `gate` from GitHub Actions and the other
+     required checks from the check App, no bypass actor;
+     `changeset-release/**` and `widgets-dist` with the release App as
+     their one bypass actor; `gh-pages` without deletion or force push;
+  4. the hold: a repository variable;
   5. a second Cloudflare Pages project for `/dev/`, and the deploy token
      for the released tree built in Actions;
   6. a hosted Grist account for the smoke run, and its API key;
-  7. the `npm` and `widgets` environments: no reviewer, `main` only.
+  7. only once step 6 has landed: the `npm` and `widgets` environments'
+     reviewers removed.
 
-## 1. The widget release train
+## 1. The release train, then continuous delivery
 
 - [ ] **The widget release train** ([ADR 0027](./docs/decisions/0027-widget-release-train.md)),
   once accepted, in its order, each on the maintainer's go:
@@ -74,23 +77,33 @@ The reasoning behind 0.4.0, and what it left for later, is the
   The `widgets` environment and its Cloudflare deploy hook are the
   maintainer's. Done when a train has shipped a widget through it. Until
   then, ADR 0012 and today's release job hold as written.
+- [ ] **Credentials apart from merged code** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md),
+  decision 2): today, merged code runs next to write credentials in
+  `release-widgets` (`contents: write`), `version-pr`, `publish` (npm
+  OIDC), the template canary (its deploy key), and the site build, which
+  copies the docs' output, routing files included, into the deploy. Since
+  agents already merge docs and widget patches, this matters now,
+  whatever ADR 0028 becomes. Builds in jobs without credentials, artifacts
+  checked by run ID and digest, pushes and publishes in jobs that run only
+  guardrail code, routing files only from guardrail code. On the go
+  (`.github/`, `scripts/`).
 - [ ] **Continuous delivery** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md)),
   once accepted, step by step, each only after the one before and after
   the maintainer's setup it needs (section 0):
-  1. the `guardrails` check (delivery listed by path, author and content,
-     everything else the maintainer's approval of the head, versions only
-     in the release App's pull request) and the test check, run from the
-     base branch and pinned;
-  2. the independent review as a required check: `pull_request_target`,
-     its own App, nothing from the pull request run or loaded, a
-     structured verdict that fails closed;
-  3. the isolation: `/dev/` on its own origin, the released tree built in
+  1. credentials apart from merged code (the item above);
+  2. the check App, and the `guardrails` and `tests` checks: computed from
+     the base branch, run again on a review, delivery listed by author,
+     path and content (dependencies by registry, integrity and age),
+     versions only in the release App's pull requests;
+  3. the independent review as a required check: nothing from the pull
+     request run or loaded, the agent step holding only the model's key,
+     a structured verdict stored by commit and by patch, fails closed;
+  4. the isolation: `/dev/` on its own origin, the released tree built in
      Actions, `check-widgets` refusing `@plugin`/`@config`;
-  4. ADR 0027's train (the item above);
-  5. the train cut from a ready commit and checked as built, the waits
-     (24 hours, 72 with a notice for what can hurt a document, a new
-     dependency or what runs on others' machines), the hold, the security
-     path, the rollback and its runbook, the digest; then `AGENTS.md`, the
+  5. ADR 0027's train (the item above);
+  6. the train cut from a commit that waited its time and checked as
+     built, the 72-hour class with a notice, the hold, the security path,
+     the rollback and its runbook, the digest; then `AGENTS.md`, the
      skills and the amended records.
 
   Done when a change has gone from issue to release with no go typed.

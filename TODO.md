@@ -23,32 +23,36 @@ The reasoning behind 0.4.0, and what it left for later, is the
     questionnaire; "passing" is in reach with what `SECURITY.md`, CI and
     the changesets already do;
   - Code-Review and Branch-Protection stay low while every change is
-    authored and merged by the same account, agents included. Raising them
-    takes a second identity for the agents (a machine account or a GitHub
-    App) whose pull requests the maintainer approves, then `main`'s ruleset
-    requiring one approval. A decision record first: it changes ADR 0012's
-    merge flow;
+    authored and merged by the same account, agents included. ADR 0028's
+    step 2 (the agents' own identity, pinned checks, no bypass) raises
+    Branch-Protection in part, without a required approval on `main`;
+    Code-Review stays partial by design, since delivery merges on the
+    automated review;
   - Maintained rises on its own once the repository is 90 days old.
-- **Agents on `/dev/` on their own** ([ADR 0027](./docs/decisions/0027-widget-release-train.md),
-  "Later"): an agent merging any catalog widget or `_shared/` change,
-  majors and raised access included, with the train as the only review.
-  A record of its own, once all four are in place:
-  1. `/dev/` on an origin of its own (a separate Cloudflare Pages project
-     or a subdomain). This also comes before any widget keeps a key in the
-     person's browser (M7's wave 3);
-  2. the released tree built apart from `main`'s code (Cloudflare deployed
-     from Actions with a checked artifact, or `/dev/` in its own project);
-  3. the `widgets` and `npm` environments' only reviewer a second GitHub
-     account of the maintainer's, which no agent session holds;
-  4. the widgets' build configuration closed mechanically, all that the
-     build executes: `_shared/vite.ts`, `csp.mjs` and `plugin-api*`, each
-     widget's `vite.config.ts` and `package.json` scripts, and PostCSS and
-     Tailwind configuration files and `@plugin`/`@config` in a widget's
-     CSS, which `check-widgets` would refuse.
+- **Continuous delivery, the maintainer's setup** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md),
+  once accepted; it is the record ADR 0027's "Later" calls for). Each item
+  at the step that needs it (section 1):
+  1. the owner account's tokens revoked from every agent surface (cloud
+     sessions, local Claude Code, browser and computer-use agents, the
+     claude.ai GitHub integration), and an identity of the agents' own
+     with `write` access, without the `workflows`, `administration`,
+     `secrets`, `variables` or `environments` permission. Check first that
+     the cloud sessions can use it: if they can't, ADR 0028 doesn't apply
+     (or the repository moves to an organization);
+  2. a release App and a check App, their keys as environment secrets only
+     `main`'s release and check jobs reach, and the model's API key;
+  3. the rulesets: `main` with `gate` from GitHub Actions and the other
+     required checks from the check App, no bypass actor;
+     `changeset-release/**` and `widgets-dist` with the release App as
+     their one bypass actor; `gh-pages` without deletion or force push;
+  4. the hold: a repository variable;
+  5. a second Cloudflare Pages project for `/dev/`, and the deploy token
+     for the released tree built in Actions;
+  6. a hosted Grist account for the smoke run, and its API key;
+  7. only once step 6 has landed: the `npm` and `widgets` environments'
+     reviewers removed.
 
-  Items 1 to 3 are the maintainer's. Item 4 is a pull request, on the go.
-
-## 1. The widget release train
+## 1. The release train, then continuous delivery
 
 - [ ] **The widget release train** ([ADR 0027](./docs/decisions/0027-widget-release-train.md)),
   once accepted, in its order, each on the maintainer's go:
@@ -73,6 +77,36 @@ The reasoning behind 0.4.0, and what it left for later, is the
   The `widgets` environment and its Cloudflare deploy hook are the
   maintainer's. Done when a train has shipped a widget through it. Until
   then, ADR 0012 and today's release job hold as written.
+- [ ] **Credentials apart from merged code** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md),
+  decision 2): today, merged code runs next to write credentials in
+  `release-widgets` (`contents: write`), `version-pr`, `publish` (npm
+  OIDC), the template canary (its deploy key), and the site build, which
+  copies the docs' output, routing files included, into the deploy. Since
+  agents already merge docs and widget patches, this matters now,
+  whatever ADR 0028 becomes. Builds in jobs without credentials, artifacts
+  checked by run ID and digest, pushes and publishes in jobs that run only
+  guardrail code, routing files only from guardrail code. On the go
+  (`.github/`, `scripts/`).
+- [ ] **Continuous delivery** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md)),
+  once accepted, step by step, each only after the one before and after
+  the maintainer's setup it needs (section 0):
+  1. credentials apart from merged code (the item above);
+  2. the check App, and the `guardrails` and `tests` checks: computed from
+     the base branch, run again on a review, delivery listed by author,
+     path and content (dependencies by registry, integrity and age),
+     versions only in the release App's pull requests;
+  3. the independent review as a required check: nothing from the pull
+     request run or loaded, the agent step holding only the model's key,
+     a structured verdict stored by commit and by patch, fails closed;
+  4. the isolation: `/dev/` on its own origin, the released tree built in
+     Actions, `check-widgets` refusing `@plugin`/`@config`;
+  5. ADR 0027's train (the item above);
+  6. the train cut from a commit that waited its time and checked as
+     built, the 72-hour class with a notice, the hold, the security path,
+     the rollback and its runbook, the digest; then `AGENTS.md`, the
+     skills and the amended records.
+
+  Done when a change has gone from issue to release with no go typed.
 
 ## 2. The plan to 0.8.0: the production-grade AI widget factory
 

@@ -37,6 +37,7 @@ link it from where the decision is applied.
 | [0025](./0025-widget-hosting-growth.md) | Hosting that holds at 100 widgets (proposed) |
 | [0026](./0026-one-maintenance-model.md) | One way to maintain a widget, in the catalog or in its own repository |
 | [0027](./0027-widget-release-train.md) | Catalog widgets ship by an approved train; `main` is `/dev/` |
+| [0028](./0028-continuous-delivery.md) | Continuous delivery: approval by design, not by go |
 
 The plans in [`docs/planning/`](../planning/) and
 [`docs/history/`](../history/) hold the reasoning in full. The design

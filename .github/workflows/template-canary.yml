@@ -92,15 +92,15 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       published: ${{ steps.tag.outputs.published }}
-      # The commit checked, once found on main: the canary job checks out
-      # this output, never the event's head_sha directly.
-      sha: ${{ steps.tag.outputs.sha }}
+      # The versions on the commit checked: what its release published, or
+      # what is already live when the run only updated the Version Packages
+      # pull request. Read through the API: no job checks the commit out.
+      sdk_version: ${{ steps.tag.outputs.sdk_version }}
+      cli_version: ${{ steps.tag.outputs.cli_version }}
     steps:
-      # No checkout: the commit's package.json comes through the API. The
-      # guard is the compare below: the commit must be on main. Handing the
-      # canary job the sha as an output only keeps OpenSSF Scorecard's
-      # Dangerous-Workflow check, which reads the checkout's `ref:` text,
-      # from flagging it; dropping the compare would drop the guard.
+      # No checkout: the commit's package.json comes through the API, and
+      # no job checks the commit out (only its versions are handed on). The
+      # guard is the compare below: the commit must be on main.
       - id: tag
         env:
           EVENT: ${{ github.event_name }}
@@ -116,8 +116,16 @@ jobs:
             identical|behind) ;;
             *) echo "::error::${HEAD_SHA} is not on main (compare: ${STATUS}): the canary only checks what main released."; exit 1 ;;
           esac
-          echo "sha=${HEAD_SHA}" >> "$GITHUB_OUTPUT"
-          VERSION="$(gh api -H "Accept: application/vnd.github.raw" "repos/${REPO}/contents/packages/create-grist-widget/package.json?ref=${HEAD_SHA}" | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")"
+          version_of() {
+            gh api -H "Accept: application/vnd.github.raw" "repos/${REPO}/contents/$1/package.json?ref=${HEAD_SHA}" | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version"
+          }
+          VERSION="$(version_of packages/create-grist-widget)"
+          SDK_VERSION="$(version_of packages/core)"
+          for v in "$VERSION" "$SDK_VERSION"; do
+            [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected version '$v'"; exit 1; }
+          done
+          echo "cli_version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "sdk_version=${SDK_VERSION}" >> "$GITHUB_OUTPUT"
           TAG="create-grist-widget@${VERSION}"
           # The peeled line (^{}) is the commit for an annotated tag; a
           # lightweight tag has only the plain one.
@@ -161,19 +169,16 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Read the package versions on the triggering commit
+      - name: The registry's extras and pnpm's version, from main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The commit whose release.yml run triggered this one (or the
-          # dispatched ref): its package.json versions are what that release
-          # just published -- or what is already live, when the run only
-          # opened/updated the Version Packages PR.
-          ref: ${{ needs.released.outputs.sha }}
+          # The workflow's own commit (main's), not the release's: a job of
+          # a workflow_run that runs code checked out at the event's commit
+          # can poison main's Actions cache (CodeQL). The versions come from
+          # the `released` job.
           path: .release-src
           sparse-checkout: |
             package.json
-            packages/core/package.json
-            packages/create-grist-widget/package.json
             LICENSE
             scripts/template-repo-extras.mjs
             packages/create-grist-widget/src/deploy.mjs
@@ -191,6 +196,9 @@ jobs:
           package_json_file: .release-src/package.json
 
       - name: Wait until npm actually serves those versions
+        env:
+          SDK_VERSION: ${{ needs.released.outputs.sdk_version }}
+          CLI_VERSION: ${{ needs.released.outputs.cli_version }}
         # Found live on 0.3.17: ~30s after `changeset publish` succeeded,
         # `npm view create-grist-widget version` still answered 0.3.16, so
         # dev was refreshed with the *previous* release; seconds later the
@@ -199,8 +207,6 @@ jobs:
         # ERR_PNPM_NO_MATCHING_VERSION for grist-widget-sdk@^0.3.17 and this
         # job sat in its 10-minute URL poll. Both took ~100s to show up.
         run: |
-          SDK_VERSION="$(node -p "require('./.release-src/packages/core/package.json').version")"
-          CLI_VERSION="$(node -p "require('./.release-src/packages/create-grist-widget/package.json').version")"
           echo "== waiting for npm to serve grist-widget-sdk@$SDK_VERSION, and create-grist-widget@$CLI_VERSION (or newer) as latest"
           for i in $(seq 1 40); do  # 40 * 15s = 10min
             SDK_SEEN="$(npm view "grist-widget-sdk@$SDK_VERSION" version 2>/dev/null || true)"

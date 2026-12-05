@@ -96,7 +96,12 @@ jobs:
   #     widgets-dist doesn't have, or a declared widget's demo document, no
   #     routing file. Then it adds them and pushes widgets-dist, failing if
   #     the branch moved since. widgets-dist must exist.
+  #
+  # Both run on main only: a dispatch from another branch would otherwise
+  # release what that branch declares, without a pull request. The build and
+  # deploy below need them, so such a dispatch does nothing.
   release-build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -151,6 +156,7 @@ jobs:
 
   release-widgets:
     needs: release-build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write

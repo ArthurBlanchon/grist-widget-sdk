@@ -43,28 +43,41 @@ export function splitJobs(workflow) {
 /**
  * A job's text without its comment lines, which may name what the job must
  * not run, and without the paths of its `sparse-checkout: |` lists, which
- * name files to check out, not commands.
+ * name files to check out, not commands. A list is a YAML key's block, never
+ * a line inside another block (a `run: |`'s lines stay code).
  */
 function code(text) {
   const out = []
-  let list = -1
+  let block = null // { indent, keep }: the block scalar the lines are in
   for (const line of text.split("\n")) {
     const indent = line.length - line.trimStart().length
-    if (list >= 0 && line.trim() && indent > list) continue
-    list = -1
+    if (block && (!line.trim() || indent > block.indent)) {
+      // A shell comment in a run block runs nothing either.
+      if (block.keep && !line.trim().startsWith("#")) out.push(line)
+      continue
+    }
+    block = null
     if (line.trim().startsWith("#")) continue
-    const m = /^(\s*)sparse-checkout:\s*\|\s*$/.exec(line)
-    if (m) list = m[1].length
+    const m = /^(\s*)(-\s+)?([A-Za-z0-9_-]+):\s*[|>][-+0-9]*\s*$/.exec(line)
+    if (m) block = { indent: m[1].length + (m[2]?.length ?? 0), keep: m[3] !== "sparse-checkout" }
     out.push(line)
   }
   return out.join("\n")
 }
 
-/** Whether a job holds a credential: a write permission (its own, or the workflow's it inherits), a secret or an environment. */
+/**
+ * Whether a job holds a credential: a write permission (its own, or the
+ * workflow's it inherits), a secret or an environment. A job with no
+ * `permissions:` at either level gets the repository's default token, which
+ * may write: it counts as holding one.
+ */
 export function holdsCredential(job, top) {
   const text = code(job.text)
+  const topText = code(top)
   const ownPermissions = /^ {4}permissions:/m.test(text)
-  return WRITE.test(text) || (!ownPermissions && WRITE.test(code(top))) || /\bsecrets\./.test(text) || /\bsecrets\./.test(code(top)) || /^ {4}environment:/m.test(text) || /^ {4}secrets:\s*inherit/m.test(text)
+  const topPermissions = /^permissions:/m.test(topText)
+  if (!ownPermissions && !topPermissions) return true
+  return WRITE.test(text) || (!ownPermissions && WRITE.test(topText)) || /\bsecrets\./.test(text) || /\bsecrets\./.test(topText) || /^ {4}environment:/m.test(text) || /^ {4}secrets:\s*inherit/m.test(text)
 }
 
 /** What a credential-holding job runs that it may not, as messages. */
@@ -93,9 +106,22 @@ export function forbiddenRuns(job) {
   forbid(/\bNODE_OPTIONS\b[^\n]*/g, "NODE_OPTIONS")
   forbid(/\bimport\s*\([^\n]*/g, "an import()")
   for (const m of text.matchAll(/\brequire\s*\(([^)]*)\)/g)) {
-    if (!/^\s*["'](node:)?[a-z_]+["']\s*$/.test(m[1])) found.push(`a require of anything but a built-in: ${m[0]}`)
+    const builtin = /^\s*["'](?:node:)?([a-z_]+)["']\s*$/.exec(m[1])?.[1]
+    if (!builtin) found.push(`a require of anything but a built-in: ${m[0]}`)
+    // Built-ins that load or run other code.
+    else if (["module", "vm", "child_process", "worker_threads", "inspector", "repl", "wasi"].includes(builtin)) {
+      found.push(`a built-in that loads or runs code: ${m[0]}`)
+    }
   }
   forbid(/(^|[\s;&|(])(bash|sh|source|\.)\s+\S*scripts\/[^\n]*/g, "a shell script of the repository's")
+  // A file run from what the job downloaded or checked out, at a command's
+  // start: given to a shell, or by its path ($RUNNER_TEMP, the workspace,
+  // the home directory, ./ or ../).
+  forbid(/(^|run:|[;&|]|\$\()[ \t]*(bash|sh|zsh|dash|source|\.)[ \t]+(?!-c\b)[^\s-][^\n]*/gm, "a shell running a file")
+  forbid(/(^|run:|[;&|]|\$\()[ \t]*"?\$\{?(RUNNER_TEMP|GITHUB_WORKSPACE|HOME)\b[^\n]*/gm, "a file run from the runner's disk")
+  forbid(/(^|run:|[;&|]|\$\()[ \t]*\.\.?\/[^\n]*/gm, "a file run by its path")
+  // tar's options that run a program.
+  forbid(/\btar\b[^\n]*(\s-I\b|\s-F\b|--use-compress-program|--to-command|--checkpoint-action|--info-script|--new-volume-script)[^\n]*/g, "tar running a program")
   // At a command's start: a line's, or after run:, ;, &, | or (.
   forbid(/(^|run:|[;&|(])[ \t]*\.?\/?scripts\/\S+\.(sh|mjs|cjs|js|ts)\b[^\n]*/gm, "a script of the repository's run directly")
   forbid(/^\s*-?\s*uses:\s*\.\/[^\n]*/gm, "a local action or workflow")

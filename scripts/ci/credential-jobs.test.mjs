@@ -57,6 +57,8 @@ test("a write permission, a secret or an environment is a credential; a read tok
   assert.equal(holdsCredential(job("    steps: []\n"), "env:\n  T: ${{ secrets.T }}\n"), true)
   // A comment grants nothing.
   assert.equal(holdsCredential(job("    # contents: write, later\n"), top), false)
+  // No permissions at either level: the repository's default token, which may write.
+  assert.equal(holdsCredential(job("    steps: []\n"), "on: push\n"), true)
 })
 
 test("installs, package runners and the repository's code are refused; the runner's tools aren't", () => {
@@ -87,12 +89,25 @@ test("installs, package runners and the repository's code are refused; the runne
     "      - run: make release",
     "      - run: python3 scripts/x.py",
     "      - run: git -c core.hooksPath=.githooks commit -m x",
+    "      - run: node -e 'require(\"module\").createRequire(__filename)(\"./x.js\")'",
+    "      - run: node -e 'require(\"vm\").runInThisContext(s)'",
+    "      - run: node -e 'require(\"node:child_process\").execSync(c)'",
+    '      - run: bash "$RUNNER_TEMP/in/x"',
+    "      - run: |\n          set -e\n          sh run.sh",
+    '      - run: |\n          "$RUNNER_TEMP/in/tool" --go',
+    "      - run: cd x && ./configure",
+    "      - run: tar -I ./x -xf a.tgz",
+    "      - run: tar --to-command=sh -xzf a.tgz",
   ]) {
     assert.notDeepEqual(forbiddenRuns(job(bad)), [], bad)
   }
   // A sparse-checkout list names files, not commands; a run after it is still read.
   assert.deepEqual(forbiddenRuns(job("        with:\n          sparse-checkout: |\n            scripts/widgets/release.mjs\n          path: src\n      - run: git status")), [])
   assert.notDeepEqual(forbiddenRuns(job("          sparse-checkout: |\n            scripts/a.mjs\n      - run: ./scripts/a.mjs")), [])
+  // A line that reads like a sparse-checkout list inside a run block is code.
+  assert.notDeepEqual(forbiddenRuns(job("      - run: |\n          echo sparse-checkout: |\n          sparse-checkout: |\n            pnpm install")), [])
+  // A shell's -c, and tar's own reading, run no file.
+  assert.deepEqual(forbiddenRuns(job("      - run: bash -c 'git status'\n      - run: tar -C out -xzf a.tgz --no-same-owner")), [])
   // A comment may name what the job doesn't run.
   assert.deepEqual(forbiddenRuns(job("      # no pnpm install here\n      - run: git status")), [])
 })

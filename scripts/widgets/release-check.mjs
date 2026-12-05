@@ -8,7 +8,8 @@
 //   - regular files and directories, no routing file (scripts/site/routing.mjs);
 //   - <slug>/<x.y.z>/... for the version the commit declares for <slug>
 //     (widgets/<slug>/package.json), which widgets-dist doesn't have yet,
-//     with a release.json naming that slug, version and commit;
+//     with an index.html, and a release.json naming that slug, version and
+//     commit;
 //   - <slug>/demo/demo.grist and demo.json, for a declared widget.
 // Prints the versions and demos it accepts, one per line. Node's built-ins,
 // and dist.mjs, only (scripts/ci/credential-jobs.mjs).
@@ -60,7 +61,9 @@ export function checkRelease({ archive, dist, declared, commit }) {
   }
   for (const sv of versions) {
     const [slug, version] = sv.split("@")
-    if (existsSync(join(dist, slug, version))) problems.push(`${slug}/${version}: released already, and a version is never rebuilt`)
+    // Released as dist.mjs's releasedVersions reads it: with its index.html.
+    if (existsSync(join(dist, slug, version, "index.html"))) problems.push(`${slug}/${version}: released already, and a version is never rebuilt`)
+    if (!existsSync(join(archive, slug, version, "index.html"))) problems.push(`${slug}/${version}: no index.html, so it wouldn't count as released`)
     const meta = join(archive, slug, version, "release.json")
     let release = null
     try {

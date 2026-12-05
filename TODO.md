@@ -82,7 +82,10 @@ The reasoning behind 0.4.0, and what it left for later, is the
   the maintainer's setup it needs (section 0):
   1. credentials apart from merged code: done (builds without credentials,
      pushes and publishes that install nothing, held by
-     `scripts/ci/credential-jobs.test.mjs`);
+     `scripts/ci/credential-jobs.test.mjs`). Left for later steps: the
+     Cloudflare build still runs merged code in the same process as its
+     routing check (step 4), and a widget's demo document isn't tied to
+     its commit (step 6);
   2. the check App, and the `guardrails` and `tests` checks: computed from
      the base branch, run again on a review, delivery listed by author,
      path and content (dependencies by registry, integrity and age),

@@ -19,7 +19,11 @@ function setup(files, distDirs = []) {
     mkdirSync(dirname(join(archive, path)), { recursive: true })
     writeFileSync(join(archive, path), content)
   }
-  for (const d of distDirs) mkdirSync(join(dist, d), { recursive: true })
+  // A released version, as dist.mjs reads it: its directory and index.html.
+  for (const d of distDirs) {
+    mkdirSync(join(dist, d), { recursive: true })
+    writeFileSync(join(dist, d, "index.html"), "")
+  }
   return { root, archive, dist }
 }
 
@@ -62,5 +66,15 @@ test("routing files, dotfiles, symlinks, other paths and unknown demos are refus
   for (const re of [/_redirects: a routing file/, /\.env: a dotfile/, /_worker\.js: a routing file/, /nope is not a declared widget/, /map\/README\.md: neither/, /link: neither a file nor a directory/]) {
     assert.match(problems, re)
   }
+  rmSync(root, { recursive: true })
+})
+
+test("a version is released when widgets-dist has its index.html, and needs one in the archive", () => {
+  // A directory left without index.html is not a release: it is built again.
+  const { root, archive, dist } = setup({ "map/1.2.0/index.html": "", "map/1.2.0/release.json": release("map", "1.2.0") })
+  mkdirSync(join(dist, "map", "1.2.0"), { recursive: true })
+  assert.deepEqual(checkRelease({ archive, dist, declared, commit: COMMIT }).problems, [])
+  rmSync(join(archive, "map", "1.2.0", "index.html"))
+  assert.match(checkRelease({ archive, dist, declared, commit: COMMIT }).problems.join("\n"), /map\/1\.2\.0: no index\.html/)
   rmSync(root, { recursive: true })
 })

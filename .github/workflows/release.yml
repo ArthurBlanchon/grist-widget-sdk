@@ -322,10 +322,13 @@ jobs:
             [ -f "$tarball" ] || { echo "::error::no $name-$version.tgz in the artifact"; exit 1; }
             [ -f "$out/$name.notes.md" ] || { echo "::error::no release notes for $name"; exit 1; }
             # npm strips each entry's first directory and keeps the last
-            # package.json it reads: every entry under package/, each once,
-            # and only files and directories.
+            # package.json it reads: every entry under package/, written one
+            # way only (no empty, `.` or `..` segment, no backslash, so that
+            # package/./package.json can't hide behind package/package.json),
+            # each once, and only files and directories.
             entries=$(tar -tzf "$tarball")
             [ -z "$(printf '%s\n' "$entries" | grep -v '^package/' || true)" ] || { echo "::error::$name: an entry outside package/"; exit 1; }
+            [ -z "$(printf '%s\n' "$entries" | sed 's#/$##' | grep -E '//|(^|/)\.\.?(/|$)|\\' || true)" ] || { echo "::error::$name: an entry whose path isn't written the one way"; exit 1; }
             [ -z "$(printf '%s\n' "$entries" | sed 's#/$##' | sort | uniq -d)" ] || { echo "::error::$name: an entry twice"; exit 1; }
             [ -z "$(tar -tvzf "$tarball" | grep -v '^[-d]' || true)" ] || { echo "::error::$name: an entry that is neither a file nor a directory"; exit 1; }
             # The manifest npm will read: its name and version, and what runs
@@ -372,6 +375,19 @@ jobs:
             if [ -n "$(npm view "$tag" version 2>/dev/null)" ]; then
               echo "$tag is on npm already"
             else
+              # What npm itself reads from the tarball, apart from GNU tar's
+              # reading above: the same name and version. Nothing runs.
+              npm publish "$out/$name-$version.tgz" --dry-run --json --ignore-scripts > "$RUNNER_TEMP/dry-run.json"
+              node -e '
+                const fs = require("fs")
+                const [file, name, version] = process.argv.slice(1)
+                const r = JSON.parse(fs.readFileSync(file, "utf8"))
+                const got = r[name] ?? r
+                if (got.name !== name || got.version !== version) {
+                  console.error(`npm reads the tarball as ${got.name}@${got.version}, not ${name}@${version}`)
+                  process.exit(1)
+                }
+              ' "$RUNNER_TEMP/dry-run.json" "$name" "$version"
               npm publish "$out/$name-$version.tgz" --access public --ignore-scripts
             fi
             if gh api "repos/$REPO/git/ref/tags/$tag" >/dev/null 2>&1; then

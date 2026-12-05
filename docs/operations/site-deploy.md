@@ -107,9 +107,16 @@ its `package.json`, in the pull request that changes it. Then:
      checks the digest, then that the archive holds only:
      - regular files, no dotfile and no routing file;
      - under `<slug>/<x.y.z>/`, where `x.y.z` is the version the commit's
-       `widgets/<slug>/package.json` declares and the branch doesn't have,
-       with a `release.json` naming that slug, version and commit;
-     - or a declared widget's `demo/demo.grist` and `demo.json`.
+       `widgets/<slug>/package.json` declares and the branch doesn't have
+       (no `index.html` there), with an `index.html` and a `release.json`
+       naming that slug, version and commit;
+     - or a declared widget's `demo/demo.grist` and `demo.json`. Nothing
+       ties these to the commit yet: build code can replace a served demo
+       document, as before ADR 0028. Step 6 (a train checked as built)
+       closes it.
+
+     Both jobs run on `main` only: a dispatch from another branch releases
+     nothing.
 
      It adds them and pushes, and fails if the branch moved since the build
      read it: run the workflow again.

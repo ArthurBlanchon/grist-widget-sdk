@@ -23,30 +23,30 @@ The reasoning behind 0.4.0, and what it left for later, is the
     questionnaire; "passing" is in reach with what `SECURITY.md`, CI and
     the changesets already do;
   - Code-Review and Branch-Protection stay low while every change is
-    authored and merged by the same account, agents included. Raising them
-    takes a second identity for the agents (a machine account or a GitHub
-    App) whose pull requests the maintainer approves, then `main`'s ruleset
-    requiring one approval. A decision record first: it changes ADR 0012's
-    merge flow;
+    authored and merged by the same account, agents included. ADR 0028's
+    step 1 (the agents' own identity, code owners' review on the
+    guardrails, no bypass) raises Branch-Protection; Code-Review stays
+    partial by design, since delivery merges on the automated review;
   - Maintained rises on its own once the repository is 90 days old.
 - **Continuous delivery, the maintainer's setup** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md),
-  once accepted; it takes up ADR 0027's "Later"). Once each, in the ADR's
-  order:
-  1. an identity of the agents' own (a GitHub App or a machine account)
-     that the cloud sessions use, or, if they can't, a second account of
-     the maintainer's for their approvals;
-  2. `main`'s ruleset requiring a code owner's review (the `CODEOWNERS`
-     file itself is a pull request);
-  3. the review workflow's API key, as a secret;
+  once accepted; it is the record ADR 0027's "Later" calls for). Once
+  each, in the ADR's order:
+  1. an identity of the agents' own with `write` access only (a GitHub
+     App, or a machine account invited as a collaborator), used by the
+     cloud sessions instead of the owner account. Check first that the
+     cloud sessions can use it: if they can't, ADR 0028 doesn't apply
+     (or the repository moves to an organization);
+  2. `main`'s ruleset: no bypass actor, a code owner's review, stale
+     approvals dismissed, the most recent push approved, the review check
+     required from its App (`CODEOWNERS` narrowed and the `guardrails`
+     check are pull requests, first);
+  3. the review's GitHub App and the model's API key, as environment
+     secrets only `main`'s workflows reach;
   4. a second Cloudflare Pages project for `/dev/`, and the deploy token
      for the released tree built in Actions;
   5. a hosted Grist account for the smoke run, and its API key;
-  6. the `npm` and `widgets` environments' rules: only a Version Packages
-     merge on `main`, no reviewer.
-
-  The pull requests (`CODEOWNERS`, the review check, the isolation,
-  `check-widgets` closing the build configuration, the gates, the
-  rollback, the digest) follow each step, in section 1.
+  6. the `npm` and `widgets` environments: no reviewer, `main` only, and
+     the agents' token for the Version Packages pull request.
 
 ## 1. The widget release train
 
@@ -74,15 +74,21 @@ The reasoning behind 0.4.0, and what it left for later, is the
   maintainer's. Done when a train has shipped a widget through it. Until
   then, ADR 0012 and today's release job hold as written.
 - [ ] **Continuous delivery** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md)),
-  once accepted, step by step as the maintainer's setup lands (section 0):
-  1. `CODEOWNERS` for the guardrails;
-  2. the independent review as a required check, under its own identity;
+  once accepted, step by step, each only after the one before and after
+  the maintainer's setup it needs (section 0):
+  1. `CODEOWNERS` narrowed to the guardrails, and the `guardrails` check
+     (shared files' content, versions only in the Version Packages pull
+     request, tests not skipped or dropped);
+  2. the independent review as a required check: `pull_request_target`,
+     its own App, nothing from the pull request run or loaded, a
+     structured verdict that fails closed;
   3. the isolation: `/dev/` on its own origin, the released tree built in
-     Actions, `check-widgets` closing the widgets' build configuration;
-  4. ADR 0027's train with automatic gates (24 hours on `/dev/`, 72 more
-     with a notice for what can hurt a document, `hold`) and automatic
-     rollback, with the rollback runbook;
-  5. the daily digest; the skills and `AGENTS.md` without the go.
+     Actions, `check-widgets` refusing `@plugin`/`@config`;
+  4. ADR 0027's train (the item above);
+  5. the automatic gates (24 hours, 72 with a notice for what can hurt a
+     document or runs on others' machines, `hold` read from its events),
+     the security path, the rollback and its runbook, the digest; then
+     `AGENTS.md`, the skills and the amended records.
 
   Done when a change has gone from issue to release with no go typed.
 

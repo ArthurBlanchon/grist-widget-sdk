@@ -4,8 +4,8 @@
 - **Date:** 2026-12-05
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): a catalog widget's merge is no
-    longer a release, and raising a widget's version is the Version
-    Packages row (decision 6). What an agent merges on its own is
+    longer a release. Changing a widget's version, or a pending changeset,
+    is the maintainer's (decision 6). What an agent merges on its own is
     otherwise unchanged.
   - [ADR 0013](./0013-widget-channels.md): `/dev/` is where every change
     waits for its release.
@@ -52,7 +52,7 @@ at train time from ADR 0026's own comparison, not from each SDK pull
 request. External widgets keep ADR 0026's way unchanged.
 
 The maintainer also asked whether agents could then develop on `/dev/`
-entirely on their own. Two reviews of this record (#192) showed that this
+entirely on their own. Three reviews of this record (#192) showed that this
 can't be made safe on today's infrastructure:
 
 - **One build.** Cloudflare Pages builds the site in one run, which builds
@@ -62,16 +62,18 @@ can't be made safe on today's infrastructure:
 - **One origin.** `/dev/` and the released widgets share
   `gristwidgets.com`, and so the browser's storage, in the same Grist host.
   Code on `/dev/` can read what a released widget keeps there.
-- **Open policies.** Four widgets' policies already allow any outbound
-  origin (`connect-src grist` in Attachment viewer, File uploader and
-  Signature pad; `img-src https:` in Document template): a code change
-  alone can send data out.
+- **Any widget's code can send data out.** A Content Security Policy
+  doesn't stop a frame from navigating itself, or from opening a window,
+  to an address that carries the data. Four widgets' policies allow any
+  origin outright as well: `connect-src grist` in Attachment viewer, File
+  uploader and Signature pad, and `https:` for images, styles, fonts,
+  frames and media in Document template.
 - **One account.** Agents act through the maintainer's account, so GitHub
   can't tell an agent's approval of a deployment from the maintainer's.
 
 This record therefore takes the train now (decisions 1 to 8), and leaves
-the agents' autonomy for a later record once those four are dealt with
-(Later, below).
+the agents' autonomy for a later record once those are dealt with (Later,
+below).
 
 ## Decision
 
@@ -82,48 +84,72 @@ only with the release train, which the maintainer reviews and approves.**
    what a widget does adds a changeset for that widget
    (`@grist-widgets/<slug>`: patch, minor or major, and its changelog line
    for the people using it). It doesn't touch the widget's `version`. "If
-   in doubt between a minor and a major, it is a major" still holds, and
-   `check-widgets` requires a major changeset when the widget's declaration,
-   against its last release, loses, renames or retypes a column, or raises
-   its access.
+   in doubt between a minor and a major, it is a major" still holds.
+   `check-widgets` requires a pending major changeset whenever the widget's
+   declaration, against its last release, loses, renames or retypes a
+   column, or raises its access.
 2. **One train, reviewed and approved.** The Version Packages pull request
-   carries the npm packages and the widgets. For each widget it shows its
-   new version and its `CHANGELOG.md` entry, its access and CSP
-   differences from its last release, and, for a widget whose policy allows
-   any outbound origin, its source diff since that release.
-   - **Its merge is the maintainer's go,** given after reading it and
-     trying each widget at `/widgets/<slug>/dev/`. The trial uses a
-     document of throwaway data, never one with real data: `/dev/` runs
-     unreleased code. It also uses a browser profile that has never opened
-     a released widget, since `/dev/` shares their origin. The go names the
-     pull request's head commit, and the merge is made with it (`sha`), so
-     a later rewrite by changesets/action can't slip in.
-   - **The release then runs in a GitHub environment, `widgets`,** whose
-     only reviewer is the maintainer, as `publish` runs in `npm`. It runs
-     only when the run's own commit is that merge, and the maintainer
-     checks so before approving.
-   - **Each version is built from the commit that set it.** That commit is
-     the one that wrote its `version` line, checked out apart, never the
-     run's latest `main`. A widget change merged after the train can then
-     never enter a version already approved.
+   carries the npm packages and the widgets. For each widget it shows:
+   - its new version and its `CHANGELOG.md` entry;
+   - its declaration's differences from its last release (columns, access,
+     options read) and its CSP's;
+   - a link to the diff of everything its bundle is built from since that
+     release (`widgets/<slug>/`, `widgets/_shared/`, the SDK, the
+     lockfile), in the job's summary, since a pull request's body can't
+     hold it.
+
+   **Its merge is the maintainer's go,** given after reading it and trying
+   each widget at `/widgets/<slug>/dev/`. The trial uses a document of
+   throwaway data, never one with real data: `/dev/` runs unreleased code.
+   It also uses a browser profile that has never opened a released widget,
+   since `/dev/` shares their origin. The go names the pull request's head
+   commit, and the merge is made with it (`sha`).
+
+   **The release builds the commit that was approved, not `main`.** The
+   repository squashes merges and doesn't require a pull request to be up
+   to date. The merge commit can therefore hold changes merged on `main`
+   after the review.
+   - The release reads the merged pull request's head, the commit the go
+     named, and builds every version from it.
+   - It records that commit next to each version in `widgets-dist`.
+   - Anything merged on `main` meanwhile stays on `/dev/`, with its
+     changeset pending, for the next train.
+
+   **It runs in a GitHub environment, `widgets`,** whose only reviewer is
+   the maintainer, as `publish` runs in `npm`. It runs only on a Version
+   Packages merge, and the maintainer checks that before approving.
+   - A failed run is re-run: it builds the same recorded commit, never a
+     later one.
+   - A refused release is undone by reverting the train's merge on `main`
+     (the maintainer's go). That puts its changesets back. Code that
+     shouldn't ship on the next train is reverted with it.
 3. **Changesets, configured for private, bundled widgets.** The widgets
    leave `.changeset/config.json`'s `ignore` list, which gains
-   `privatePackages: { version: true, tag: false }`. Each widget lists
-   `grist-widget-sdk` and `@grist-widgets/shared` as development
+   `privatePackages: { version: true, tag: false }` and keeps the other
+   private packages out: `@grist-widgets/shared` and `www`. Each widget
+   lists `grist-widget-sdk` and `@grist-widgets/shared` as development
    dependencies (they are bundled), so a release of the SDK raises no
-   widget by itself. `_shared` stays ignored.
+   widget by itself.
 4. **Builds that change without a changeset get one at train time.** A
    dependency, `_shared/` or SDK update changes widgets' builds with no
    changeset of theirs.
    - **The comparison.** In `release.yml`, before changesets/action, a
-     read-only job with no secrets builds the widgets and compares each
-     with its last release (ADR 0026's comparison). It hands on only slugs,
-     each checked against `^[a-z0-9-]+$` and the folders of `widgets/`.
+     read-only job with no secrets builds each widget whose declared
+     version is in `widgets-dist`. It compares the build with the release
+     of that same version (ADR 0026's comparison). A widget whose declared
+     version isn't released yet (a train waiting for approval) is skipped.
+     The job hands on only slugs, each checked against `^[a-z0-9-]+$` and
+     the folders of `widgets/`.
    - **The changesets.** The version step then writes a patch changeset
      ("built with updated libraries") for each such widget that has none
-     pending, then runs `changeset version`. It runs no package code. Those
-     changesets therefore land in the Version Packages pull request itself,
-     where the maintainer reads them, never on `main`.
+     pending, and runs `changeset version`. Those changesets therefore land
+     in the Version Packages pull request itself, where the maintainer
+     reads them, never on `main`.
+   - **What runs with the write token:** no widget build and none of the
+     widgets' dependencies. Only the changesets tooling runs (its CLI, the
+     formatter and a changelog function), as in today's `version-pr` job.
+     A changelog function of our own lives in `scripts/` and uses Node's
+     built-ins only.
    - The "Unreleased widget changes" pull request and its daily workflow
      retire.
 5. **Released versions stay immutable, `/dev/` is the only moving
@@ -139,27 +165,40 @@ only with the release train, which the maintainer reviews and approves.**
      runs the same code, and the agents' merge rights stay those of today
      (decision 6). Separating the two is for Later.
    - On `main`, a version declared but not yet in `widgets-dist` is left
-     out of the site, and its last release is served instead. A release
-     waiting for approval, or refused, then stalls neither site.
-   - `release-widgets` leaves the site deploy's chain, and a push to
-     `widgets-dist` rebuilds both origins.
+     out of the site, its last release served instead. A widget with no
+     release yet is left out of the site and the catalog until its first.
+     A release waiting for approval, or refused, then stalls neither site.
+   - `release-widgets` leaves the site deploy's chain. Once it has pushed
+     to `widgets-dist`, it starts both deploys itself: GitHub Pages' by a
+     `workflow_dispatch` (which `GITHUB_TOKEN` may start), and Cloudflare's
+     by a deploy hook kept as a secret of the `widgets` environment. Its
+     concurrency group is its own, never cancelled, so a routine run can't
+     displace a release waiting for approval.
 6. **Who merges what: ADR 0012's table, with the release moved.**
    - **What an agent merges on its own doesn't change.** That is a green
      pull request changing a catalog widget with a patch or minor changeset,
      on ADR 0012's terms (no column removed, renamed or retyped, no higher
      `access`, no new outbound host, options read as before), or
-     `widgets/_shared/` without breaking a widget.
+     `widgets/_shared/` without breaking a widget. Those terms are read
+     against the pull request's base, so a second breaking change is caught
+     even while a major is already pending.
    - **A major changeset, a raised access, a new outbound host or a changed
      Content Security Policy** keeps the maintainer's go, as today.
-   - **Any pull request that raises a widget's `version` is the Version
-     Packages row:** the maintainer's go, whatever `check-widgets` says of
-     it.
+   - **The maintainer's go also covers:**
+     - any pull request that changes a widget's `version` line, whichever
+       way, which `check-widgets` refuses outside the Version Packages pull
+       request;
+     - any pull request that removes, moves or lowers a pending changeset
+       it didn't add.
    - **The rest of the table is unchanged.**
    - What changes is what an agent's merge means: it reaches `/dev/`, not
      the people using the widget. "A catalog widget's merge is a release"
      leaves `AGENTS.md`.
 7. **A security fix runs the train at once.** `changeset version` takes
    every pending changeset, so a fix can't ship on its own terms:
+   - the fix's pull request adds a patch changeset for each widget whose
+     build it changes (a fix in the SDK, `_shared/` or a dependency), found
+     by the comparison run on it;
    - the train runs as soon as the fix is merged, and the maintainer
      reviews all that is pending with it;
    - a widget changeset that isn't ready can be set aside: moved out of
@@ -169,7 +208,9 @@ only with the release train, which the maintainer reviews and approves.**
      reverted from `main` first. For example, a widget's security fix
      can't ship while a major of the same widget is pending: the major
      would carry it to `/v<major+1>/`;
-   - a security train skips decision 4's train-time changesets.
+   - a security train skips decision 4's train-time changesets. The fix's
+     own changesets stand in for them, and widgets set aside aren't
+     rebuilt.
 8. **An agent never approves a deployment.** Agents act through the
    maintainer's account, so GitHub can't tell an agent's approval from the
    maintainer's. The approval is therefore a rule agents keep. A hook in
@@ -179,11 +220,12 @@ only with the release train, which the maintainer reviews and approves.**
    session that doesn't load this repository's settings. A lock is for
    Later.
 
-This applies once its implementation has merged (below), in this order:
-the changesets' configuration and `check-widgets` (decisions 1, 3), then
-the release workflow and the site build (2, 4, 5), the hook (8), and last
-the rules and skills that speak of versions (6). Until then ADR 0012's
-table holds as written.
+This applies once its implementation has merged (below). Decisions 1 to 5
+land in one pull request: the widgets in changesets without the new release
+job would raise each version twice, and publish without the `widgets`
+environment. The hook (8) and the rules and skills that speak of versions
+(6) follow. Until the first of these merges, ADR 0012's table and today's
+release job hold as written.
 
 ## Later: agents on `/dev/` on their own
 
@@ -205,44 +247,49 @@ only once all four of these are in place:
    agent session ever holds (or an identity of the agents' own, then
    listed nowhere).
 4. **The widgets' build configuration closed mechanically.** That means
-   whatever the build executes: `_shared/vite.ts`, `csp.mjs`, `plugin-api*`,
-   each widget's `vite.config.ts` and `package.json` scripts, and also
-   PostCSS and Tailwind configuration files and `@plugin`/`@config` in a
-   widget's CSS, which `check-widgets` would refuse.
+   whatever the build executes:
+   - `_shared/vite.ts`, `csp.mjs` and `plugin-api*`;
+   - each widget's `vite.config.ts` and `package.json` scripts;
+   - PostCSS and Tailwind configuration files, and `@plugin`/`@config` in
+     a widget's CSS, which `check-widgets` would refuse.
 
-Even then, a widget whose policy allows any outbound origin keeps a review
-of its code: its source diff in the train, or the per-pull-request go.
+Even then, a Content Security Policy doesn't stop a widget from navigating
+its frame to an address that carries data. The train's diff stays the
+review of what a widget can send out, and that record says how much of it
+the maintainer reads.
 
 ## Consequences
 
 - **Implementation, each on the maintainer's go,** in the order above:
-  - `.changeset/config.json` (decision 3), and the widgets' changelogs in
-    the catalog's `## x.y.z (date)` form (a changelog function of our own,
-    or `check-widgets` reading changesets' form);
-  - the widgets' `package.json`: the SDK and `_shared` as development
-    dependencies;
-  - `check-widgets`: a widget's changed source needs a changeset, and a
-    breaking declaration needs a major (decision 1);
-  - `release.yml`: the train-time comparison and changesets (decision 4),
-    and the Version Packages pull request's per-widget summary
-    (decision 2); the `unreleased-widgets` workflow removed;
-  - `deploy-apps.yml`, `scripts/widgets/release.mjs` and `build-site.mjs`.
-    `release-widgets` moves to its own workflow and the `widgets`
-    environment, runs only on the train's merge and builds each version
-    from the commit that set it. `/dev/` is built apart in Actions, the
-    released copies are checked, unreleased versions are left out, and a
-    push to `widgets-dist` triggers a rebuild (decisions 2 and 5);
+  - one pull request for decisions 1 to 5:
+    - `.changeset/config.json` (decision 3), and the widgets' changelogs
+      in the catalog's `## x.y.z (date)` form;
+    - the widgets' `package.json`: the SDK and `_shared` as development
+      dependencies;
+    - `check-widgets`: a widget's changed source needs a changeset, a
+      breaking declaration needs a major, and a `version` changes only in
+      the Version Packages pull request;
+    - `release.yml`: the train-time comparison and changesets, and the
+      per-widget summary; the `unreleased-widgets` workflow removed;
+    - `deploy-apps.yml`, `scripts/widgets/release.mjs` and
+      `build-site.mjs`: `release-widgets` in its own workflow and the
+      `widgets` environment, built from the approved head with that commit
+      recorded, `/dev/` built apart in Actions, released copies checked,
+      unreleased versions left out, both deploys started after a release;
   - the hook in `.claude/settings.json` (decision 8);
   - `AGENTS.md`, `widgets/AGENTS.md`, `docs/operations/releasing.md` and
     the skills that version a widget (`new-widget`, `fix-issue`,
     `release-widgets`, `catalog-upgrade`);
-  - the `widgets` environment in the repository's settings: the
-    maintainer's.
+  - the statuses of ADRs 0004, 0012, 0013 and 0026, and their rows in this
+    folder's README: "amended by 0027";
+  - the `widgets` environment and its Cloudflare deploy hook, in the
+    repository's settings: the maintainer's.
 - **Fewer, larger releases.** A widget ships with the train, weekly or on
   demand, with all its changes since the last one under one version.
 - **The maintainer reviews twice, as today plus once per train:** a
   widget's major, access or host change in its pull request, and each
-  train as a whole, its changelogs, differences, comparisons and `/dev/`.
+  train as a whole, with its changelogs, differences, diffs, comparisons
+  and `/dev/`.
 - **`/dev/` must never be installed, nor tried on real data.** Its page
   outside Grist already says so. A badge inside the widget when it is
   served from `/dev/` would make it plainer (an SDK change, its own go).

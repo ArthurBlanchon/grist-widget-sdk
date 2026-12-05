@@ -87,6 +87,12 @@ Each item is one pull request; the plan says when each milestone is done.
 - [ ] **The six reference widgets onto 0.9.0** (`upgrade-reference-widgets`,
   now `create-grist-widget update`): from 2026-12-10, once 0.9.0 is past
   the 7-day age their `pnpm-workspace.yaml` enforces.
+- [ ] **The `@types/react` overrides drift from the catalog** with each
+  Dependabot bump: Dependabot moves the catalog and the manifests, never
+  `overrides`, so the lockfile stays behind with CI green (#182, #191).
+  `catalog:` is refused in this workspace's overrides
+  (`ERR_PNPM_CATALOG_IN_OVERRIDES`): a check in `scripts/ci/` that fails
+  when they differ, on the maintainer's go (it touches `scripts/`).
 - [ ] **Gantt's comparison with its last release reads ~0.2 % changed** on
   an identical build (the timeline scrolls to "today" on mount, by layout
   timing): make that scroll deterministic in the next Gantt change, so

@@ -125,13 +125,18 @@ jobs:
     permissions:
       contents: write        # push the Version Packages branch
       pull-requests: write   # open/update the "Version Packages" PR
+    # The release App's key, as a secret of this environment, which only main
+    # deploys to (ADR 0028, decision 1; docs/operations/guardrails.md). Once
+    # the App exists (the RELEASE_APP_ID variable), it pushes the branch and
+    # opens the pull request, and changeset-release/** accepts no other
+    # pusher. Until then, CHANGESET_PUSH_TOKEN or GITHUB_TOKEN, as before:
+    # pushes with GITHUB_TOKEN park the pull request's CI as
+    # "action_required" (docs/operations/releasing.md).
+    environment: release
     env:
       BRANCH: changeset-release/main
       REPO: ${{ github.repository }}
       DIGEST: ${{ needs.version-build.outputs.digest }}
-      # Without CHANGESET_PUSH_TOKEN, pushes with GITHUB_TOKEN park the pull
-      # request's CI as "action_required" (docs/operations/releasing.md).
-      GH_TOKEN: ${{ secrets.CHANGESET_PUSH_TOKEN || github.token }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -146,10 +151,25 @@ jobs:
           mkdir "$RUNNER_TEMP/patch"
           tar -C "$RUNNER_TEMP/patch" -xzf "$file" --no-same-owner body.md version.patch
           [ -z "$(find "$RUNNER_TEMP/patch" -mindepth 1 ! -type f)" ] || { echo "::error::the artifact holds something other than two files"; exit 1; }
+      - name: The token maker, from the commit
+        if: vars.RELEASE_APP_ID != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: release-app
+          sparse-checkout: scripts/guardrails/github-app.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: The release App's token
+        id: app
+        if: vars.RELEASE_APP_ID != ''
+        env:
+          APP_ID: ${{ vars.RELEASE_APP_ID }}
+          APP_KEY: ${{ secrets.RELEASE_APP_KEY }}
+        run: node release-app/scripts/guardrails/github-app.mjs token contents=write pull-requests=write
       - name: Checkout # zizmor: ignore[artipacked] -- this job pushes changeset-release/main, runs no code of the repository's and uploads no artefact
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ secrets.CHANGESET_PUSH_TOKEN || github.token }}
+          token: ${{ steps.app.outputs.token || secrets.CHANGESET_PUSH_TOKEN || github.token }}
       - name: Push the Version Packages commit
         run: |
           set -euo pipefail
@@ -180,6 +200,8 @@ jobs:
             commit --no-verify -q -m "chore(release): version packages"
           git push --force origin "HEAD:refs/heads/$BRANCH"
       - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || secrets.CHANGESET_PUSH_TOKEN || github.token }}
         run: |
           set -euo pipefail
           body="$RUNNER_TEMP/patch/body.md"

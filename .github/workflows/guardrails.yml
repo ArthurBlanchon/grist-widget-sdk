@@ -1,0 +1,111 @@
+name: guardrails
+
+# ADR 0028, decision 3: the `guardrails` and `tests` checks, which main's
+# ruleset requires from the check App (docs/operations/guardrails.md).
+#   - `guardrails`: what is delivery is listed (by author, path and content,
+#     dependencies by registry, integrity and age); anything else needs the
+#     maintainer's approving review of the head commit; a `version` moves
+#     only in the release App's pull requests (scripts/guardrails/classify.mjs).
+#   - `tests`: no test marker added, no fewer test calls, every acceptance
+#     criterion named by a test (scripts/guardrails/tests-check.mjs).
+#
+# Both are computed from the base branch, reading the pull request as data:
+# pull_request_target and workflow_run run this file and its scripts as main
+# has them, the checkout is main's, and the pull request's commits are only
+# fetched as objects and read with `git cat-file`, never checked out, built,
+# installed or run.
+#
+# Two jobs, so that the App's key never meets the pull request's data more
+# than as text (ADR 0028, decision 2):
+#   - `compute` holds a read-only token and no secret;
+#   - `post` holds the check App's key (the `checks` environment, main
+#     only), installs nothing and runs only scripts/guardrails/post-checks.mjs
+#     (Node's built-ins only), which checks the result's shape and posts it.
+#     A result missing or malformed is posted as a failure.
+# Until the check App exists (no CHECK_APP_ID variable), `post` is skipped
+# and `compute`'s own status reports the result.
+
+on:
+  # zizmor: ignore[dangerous-triggers] -- the point: run from the base
+  # branch. Nothing from the pull request is checked out or run; its commits
+  # are read as git objects, its metadata through the API.
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  # zizmor: ignore[dangerous-triggers] -- a review: review-relay.yml's run,
+  # taken from the default branch; the pull request is looked up again by
+  # its head commit, and its reviews read from the API.
+  workflow_run:
+    workflows: ["review relay"]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: guardrails-${{ github.event.pull_request.number || github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  compute:
+    if: github.event_name == 'pull_request_target' || github.event.workflow_run.event == 'pull_request_review'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      head: ${{ steps.run.outputs.head }}
+      result: ${{ steps.run.outputs.result }}
+    steps:
+      # The base branch: this workflow's own commit, never the pull request's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - id: run
+        name: Compute the checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/guardrails/run.mjs "${PR:-$SHA}"
+      - name: Report (red unless both pass)
+        env:
+          HEAD_SHA: ${{ steps.run.outputs.head }}
+          RESULT: ${{ steps.run.outputs.result }}
+        run: |
+          [ -n "$HEAD_SHA" ] || { echo "No open pull request to check."; exit 0; }
+          node -e '
+            const r = JSON.parse(Buffer.from(process.env.RESULT, "base64").toString())
+            for (const [name, c] of Object.entries(r)) console.log(`${name}: ${c.conclusion}, ${c.title}`)
+            if (Object.values(r).some((c) => c.conclusion !== "success")) process.exit(1)
+          '
+
+  post:
+    needs: compute
+    if: always() && vars.CHECK_APP_ID != '' && needs.compute.outputs.head != ''
+    runs-on: ubuntu-latest
+    # The check App's key, as a secret of this environment, which only main
+    # deploys to (docs/operations/guardrails.md, setup).
+    environment: checks
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/guardrails/post-checks.mjs
+            scripts/guardrails/github-app.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Post the checks as the check App
+        env:
+          APP_ID: ${{ vars.CHECK_APP_ID }}
+          APP_KEY: ${{ secrets.CHECK_APP_KEY }}
+          HEAD_SHA: ${{ needs.compute.outputs.head }}
+          RESULT: ${{ needs.compute.outputs.result }}
+        run: node scripts/guardrails/post-checks.mjs

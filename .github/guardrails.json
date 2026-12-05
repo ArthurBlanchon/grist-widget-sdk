@@ -1,0 +1,7 @@
+{
+  "$comment": "ADR 0028, decision 3: who the guardrails check knows, read from the base branch (scripts/guardrails/). A change here is a guardrail. releaseAuthors: the release App's bot login once it exists (docs/operations/guardrails.md); until then, the Version Packages pull request's author.",
+  "maintainer": "ArthurBlanchon",
+  "agents": ["ai-agent-b"],
+  "dependabot": "dependabot[bot]",
+  "releaseAuthors": ["github-actions[bot]"]
+}

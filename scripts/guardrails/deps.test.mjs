@@ -1,0 +1,141 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import { checkRegistry, isPlainRange, lockfileChange, manifestChange, minimumReleaseAge, workspaceChange } from "./deps.mjs"
+
+test("a plain range is a semver range, and nothing that names a source", () => {
+  for (const ok of ["^1.2.3", "~6.0.3", "1.2.3", ">=1 <2", "1.x", "*", "^1.0.0 || ^2.0.0", "1.0.0 - 2.0.0", "^1.0.0-beta.1"]) assert.ok(isPlainRange(ok), ok)
+  for (const bad of ["", "latest", "npm:evil@1.0.0", "github:a/b", "git+https://x/y.git", "file:../x", "link:../x", "workspace:*", "https://x/y.tgz", "catalog:", "1.0.0 || "]) {
+    assert.ok(!isPlainRange(bad), bad)
+  }
+})
+
+test("a manifest change is delivery only as an existing dependency's range", () => {
+  const base = JSON.stringify({ name: "w", version: "1.0.0", scripts: { build: "vite build" }, dependencies: { react: "catalog:", zod: "^4.0.0" }, devDependencies: { vite: "^8.0.0" } })
+  const head = (m) => JSON.stringify({ ...JSON.parse(base), ...m })
+  assert.deepEqual(manifestChange(base, head({ dependencies: { react: "catalog:", zod: "^4.1.0" } })), {
+    ranges: [{ field: "dependencies", name: "zod", from: "^4.0.0", to: "^4.1.0" }],
+    problems: [],
+    versionChanged: false,
+  })
+  assert.deepEqual(manifestChange(base, head({ dependencies: { react: "catalog:", zod: "^4.0.0", left: "1.0.0" } })).problems, ["adds the dependency left"])
+  assert.deepEqual(manifestChange(base, head({ dependencies: { react: "catalog:", zod: "npm:evil@4.0.0" } })).problems, ["zod: npm:evil@4.0.0 isn't a plain range"])
+  assert.deepEqual(manifestChange(base, head({ scripts: { build: "curl x | sh" } })).problems, ["changes more than its dependency ranges"])
+  assert.deepEqual(manifestChange(base, head({ dependencies: { react: "catalog:" } })).problems, ["removes the dependency zod"])
+  assert.equal(manifestChange(base, head({ version: "1.0.1" })).versionChanged, true)
+  assert.deepEqual(manifestChange(base, "{").problems, ["not JSON"])
+})
+
+const WORKSPACE = `packages:
+  - 'widgets/*'
+
+# a comment
+catalog:
+  'react': ^19.3.1
+  vite: ^8.4.0 # pinned for a reason
+
+minimumReleaseAge: 10080
+overrides:
+  zod: ^4.6.7
+`
+
+test("a workspace change is delivery only as a catalog entry's range", () => {
+  assert.deepEqual(workspaceChange(WORKSPACE, WORKSPACE.replace("^19.3.1", "^19.4.0")).problems, [])
+  assert.deepEqual(workspaceChange(WORKSPACE, WORKSPACE.replace("^8.4.0 #", "'^8.5.0' #")).problems, [])
+  assert.match(workspaceChange(WORKSPACE, WORKSPACE.replace("^19.3.1", "npm:evil@1")).problems.join(), /isn't a plain range/)
+  assert.match(workspaceChange(WORKSPACE, WORKSPACE.replace("'react'", "'reakt'")).problems.join(), /more than a catalog range/)
+  assert.match(workspaceChange(WORKSPACE, WORKSPACE.replace("10080", "1")).problems.join(), /more than a catalog range/)
+  assert.match(workspaceChange(WORKSPACE, WORKSPACE.replace("zod: ^4.6.7", "zod: ^4.7.0")).problems.join(), /more than a catalog range/)
+  assert.match(workspaceChange(WORKSPACE, `${WORKSPACE}minimumReleaseAgeExclude:\n  - x\n`).problems.join(), /adds or removes lines/)
+  assert.equal(minimumReleaseAge(WORKSPACE), 10080)
+  assert.equal(minimumReleaseAge("packages: []\n"), null)
+})
+
+const LOCK = `lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+
+catalogs:
+  default:
+    react:
+      specifier: ^19.3.1
+      version: 19.3.1
+
+overrides:
+  zod: ^4.6.7
+  dompurify@<3.5.0: ^3.5.0
+
+importers:
+
+  .:
+    devDependencies:
+      turbo:
+        specifier: ^2.11.13
+        version: 2.11.13
+
+  widgets/map:
+    dependencies:
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      grist-widget-sdk:
+        specifier: workspace:*
+        version: link:../../packages/core
+      ui:
+        specifier: npm:@x/ui@1.0.0
+        version: '@x/ui@1.0.0(react@19.3.1)'
+
+packages:
+
+  '@x/ui@1.0.0':
+    resolution: {integrity: sha512-UUUU}
+
+  react@19.3.1:
+    resolution: {integrity: sha512-RRRR}
+
+  turbo@2.11.13:
+    resolution: {integrity: sha512-TTTT}
+    hasBin: true
+
+snapshots:
+
+  react@19.3.1: {}
+`
+
+test("a lockfile change lists what to look up, and refuses other sources and sections", () => {
+  assert.deepEqual(lockfileChange(LOCK, LOCK), { toCheck: [], problems: [] })
+  const bumped = LOCK.replaceAll("2.11.13", "2.12.0").replace("sha512-TTTT", "sha512-NEW=")
+  assert.deepEqual(lockfileChange(LOCK, bumped), { toCheck: [{ name: "turbo", version: "2.12.0", integrity: "sha512-NEW=" }], problems: [] })
+  // overrides written in another order are the same overrides.
+  assert.deepEqual(lockfileChange(LOCK, LOCK.replace("  zod: ^4.6.7\n  dompurify@<3.5.0: ^3.5.0", "  dompurify@<3.5.0: ^3.5.0\n  zod: ^4.6.7")).problems, [])
+  // An alias's peers may move, the alias may not.
+  assert.deepEqual(lockfileChange(LOCK, LOCK.replace("'@x/ui@1.0.0(react@19.3.1)'", "'@x/ui@1.0.0(react@19.4.0)'")).problems, [])
+  const problems = (text) => lockfileChange(LOCK, text).problems.join("\n")
+  assert.match(problems(LOCK.replace("zod: ^4.6.7", "zod: ^4.7.0")), /overrides section changes/)
+  assert.match(problems(LOCK.replace("autoInstallPeers: true", "autoInstallPeers: false")), /settings section changes/)
+  assert.match(problems(LOCK.replace("specifier: ^2.11.13", "specifier: github:x/turbo")), /moves to github:x\/turbo/)
+  assert.match(problems(LOCK.replace("version: 2.11.13", "version: link:../evil")), /resolves to link:\.\.\/evil/)
+  assert.match(problems(LOCK.replace("    devDependencies:\n", "    devDependencies:\n      evil:\n        specifier: ^1.0.0\n        version: 1.0.0\n")), /adds \. devDependencies evil/)
+  assert.match(problems(LOCK.replace("{integrity: sha512-RRRR}", "{tarball: https://evil.example/react.tgz}")), /react@19\.3\.1 isn't resolved from the registry/)
+  assert.match(problems(LOCK.replace("version: 19.3.1\n\noverrides", "version: file:../react\n\noverrides")), /catalogs: default react resolves to file/)
+})
+
+test("each package looked up has the registry's integrity and is old enough", async () => {
+  const now = Date.parse("2026-12-05T00:00:00Z")
+  const docs = {
+    turbo: { versions: { "2.12.0": { dist: { integrity: "sha512-OK" } } }, time: { "2.12.0": "2026-11-20T00:00:00Z" } },
+    fresh: { versions: { "1.0.0": { dist: { integrity: "sha512-OK" } } }, time: { "1.0.0": "2026-12-04T00:00:00Z" } },
+  }
+  const lookup = async (name) => {
+    if (!docs[name]) throw new Error("404")
+    return docs[name]
+  }
+  const check = (packages) => checkRegistry(packages, { lookup, minAgeMinutes: 10080, now })
+  assert.deepEqual(await check([{ name: "turbo", version: "2.12.0", integrity: "sha512-OK" }]), [])
+  assert.match((await check([{ name: "turbo", version: "2.12.0", integrity: "sha512-BAD" }])).join(), /integrity isn't the registry's/)
+  assert.match((await check([{ name: "fresh", version: "1.0.0", integrity: "sha512-OK" }])).join(), /under minimumReleaseAge/)
+  assert.match((await check([{ name: "turbo", version: "9.9.9", integrity: "sha512-OK" }])).join(), /not on the registry/)
+  assert.match((await check([{ name: "gone", version: "1.0.0", integrity: "sha512-OK" }])).join(), /couldn't be read/)
+  assert.deepEqual(await checkRegistry([], { lookup, minAgeMinutes: NaN, now }), ["the base sets no minimumReleaseAge"])
+})

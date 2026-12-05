@@ -21,11 +21,11 @@ test("every job that holds a credential runs only the guardrails' own code", () 
     }
   }
   // The checks find the jobs that hold one; if a rename hides them, this says so.
-  for (const known of ["release.yml:version-pr", "release.yml:publish", "deploy-apps.yml:release-widgets", "deploy-apps.yml:deploy", "template-canary.yml:canary", "labels.yml:sync", "unreleased-widgets.yml:write"]) {
+  for (const known of ["release.yml:version-pr", "release.yml:publish", "deploy-apps.yml:release-widgets", "deploy-apps.yml:deploy", "template-canary.yml:canary", "labels.yml:sync", "unreleased-widgets.yml:write", "guardrails.yml:post", "owner-actions.yml:report"]) {
     assert.ok(credentialJobs.includes(known), `${known} holds a credential`)
   }
   // And the jobs that build hold none.
-  for (const builder of ["release.yml:version-build", "release.yml:publish-build", "deploy-apps.yml:release-build", "deploy-apps.yml:build", "template-canary.yml:scaffold", "labels.yml:list", "unreleased-widgets.yml:find"]) {
+  for (const builder of ["release.yml:version-build", "release.yml:publish-build", "deploy-apps.yml:release-build", "deploy-apps.yml:build", "template-canary.yml:scaffold", "labels.yml:list", "unreleased-widgets.yml:find", "guardrails.yml:compute", "review-relay.yml:relay"]) {
     assert.ok(!credentialJobs.includes(builder), `${builder} holds no credential`)
   }
 })

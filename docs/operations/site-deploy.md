@@ -100,7 +100,9 @@ its `package.json`, in the pull request that changes it. Then:
    - It builds with a read-only token and no secret, and hands on what it
      added as an archive, with its sha256 and the `widgets-dist` commit it
      started from.
-   - The `release-widgets` job holds the write token, installs nothing and
+   - The `release-widgets` job holds the write token (the release App's,
+     through the `release` environment, once it exists:
+     [guardrails.md](./guardrails.md#the-maintainers-setup)), installs nothing and
      runs no code of the repository's but `scripts/widgets/release-check.mjs`
      (Node's built-ins only), from the commit
      ([ADR 0028](../decisions/0028-continuous-delivery.md), decision 2). It

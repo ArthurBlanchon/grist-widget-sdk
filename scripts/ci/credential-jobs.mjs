@@ -19,6 +19,8 @@ export const BUILTINS_ONLY = [
   "scripts/widgets/dist.mjs",
   "scripts/widgets/labels-sync.mjs",
   "scripts/widgets/release-check.mjs",
+  "scripts/guardrails/github-app.mjs",
+  "scripts/guardrails/post-checks.mjs",
 ]
 
 const WRITE = /^\s*(actions|attestations|checks|contents|deployments|discussions|id-token|issues|packages|pages|pull-requests|repository-projects|security-events|statuses):\s*write\b|permissions:\s*write-all\b|permissions:\s*\{[^}\n]*\bwrite\b/m

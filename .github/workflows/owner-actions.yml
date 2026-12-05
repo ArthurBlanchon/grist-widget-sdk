@@ -1,0 +1,73 @@
+name: owner actions
+
+# ADR 0028, decision 1: the owner account's tokens are revoked from every
+# agent surface, and this reports every approval, merge or push the owner
+# account makes, so a token left behind shows. Each one adds a comment to the
+# issue labelled `owner-activity`, which the maintainer reads to tell their
+# own actions from anyone else's.
+#   - A push (a merge into main included) runs this file as the pushed
+#     commit has it: a push that removes it from its branch goes unreported,
+#     which GitHub's security log of the account still shows.
+#   - A review starts review-relay.yml, whose run starts this file from the
+#     default branch, with the reviewer as its triggering actor.
+# The job holds `issues: write`, installs nothing and runs nothing but its
+# own steps (scripts/ci/credential-jobs.mjs).
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["**"]
+  # zizmor: ignore[dangerous-triggers] -- a review: review-relay.yml's run,
+  # taken from the default branch; it reads the event's actor and nothing
+  # of the pull request's.
+  workflow_run:
+    workflows: ["review relay"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/guardrails.json
+          sparse-checkout-cone-mode: false
+      - name: Report an action of the owner account
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PUSHER: ${{ github.actor }}
+          REF: ${{ github.ref }}
+          AFTER: ${{ github.event.after }}
+          COMPARE: ${{ github.event.compare }}
+          REVIEWER: ${{ github.event.workflow_run.triggering_actor.login }}
+          REVIEW_EVENT: ${{ github.event.workflow_run.event }}
+          REVIEWED: ${{ github.event.workflow_run.head_sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          owner=$(jq -r .maintainer .github/guardrails.json)
+          if [ "$EVENT" = push ]; then
+            actor="$PUSHER"
+            what="pushed \`$AFTER\` to \`$REF\` ($COMPARE)"
+          elif [ "$REVIEW_EVENT" = pull_request_review ]; then
+            actor="$REVIEWER"
+            what="reviewed the pull request whose head is \`$REVIEWED\`"
+          else
+            exit 0
+          fi
+          [ "$actor" = "$owner" ] || { echo "Not the owner account: nothing to report."; exit 0; }
+          issue=$(gh api "repos/$REPO/issues?labels=owner-activity&state=all&per_page=1" --jq '.[0].number // empty')
+          if [ -z "$issue" ]; then
+            gh api "repos/$REPO/labels" -f name=owner-activity -f color=5319e7 -f description="Actions of the owner account (ADR 0028)" >/dev/null 2>&1 || true
+            issue=$(gh api "repos/$REPO/issues" -f title="Owner account activity" -f "labels[]=owner-activity" \
+              -f body="Every approval, merge or push the owner account makes is added here (ADR 0028, decision 1). One that isn't the maintainer's own means a token of theirs is still on an agent surface: revoke it." --jq .number)
+          fi
+          gh api "repos/$REPO/issues/$issue/comments" -f body="The owner account $what. Run: $RUN" --jq .html_url

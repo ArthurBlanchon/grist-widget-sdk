@@ -160,6 +160,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    # The release App's key, as a secret of this environment, which only main
+    # deploys to (ADR 0028, decision 1; docs/operations/guardrails.md). Once
+    # the App exists (the RELEASE_APP_ID variable), it pushes widgets-dist,
+    # which accepts no other pusher; until then, GITHUB_TOKEN.
+    environment: release
     env:
       BASE: ${{ needs.release-build.outputs.base }}
       DIGEST: ${{ needs.release-build.outputs.digest }}
@@ -188,14 +193,24 @@ jobs:
             widgets/*/package.json
             scripts/widgets/release-check.mjs
             scripts/widgets/dist.mjs
+            scripts/guardrails/github-app.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
+
+      - name: The release App's token
+        id: app
+        if: vars.RELEASE_APP_ID != ''
+        env:
+          APP_ID: ${{ vars.RELEASE_APP_ID }}
+          APP_KEY: ${{ secrets.RELEASE_APP_KEY }}
+        run: node src/scripts/guardrails/github-app.mjs token contents=write
 
       - name: Checkout widgets-dist # zizmor: ignore[artipacked] -- this job pushes widgets-dist, runs no code of the repository's but the built-ins-only checker, and uploads no artefact
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: widgets-dist
           path: widgets-dist
+          token: ${{ steps.app.outputs.token || github.token }}
 
       - name: Add the new releases and push widgets-dist
         run: |

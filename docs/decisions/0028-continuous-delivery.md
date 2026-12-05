@@ -1,6 +1,6 @@
 # 0028. Continuous delivery: approval by design, not by go
 
-- **Status:** proposed
+- **Status:** accepted, on the maintainer's go of 2026-12-05 on #193
 - **Date:** 2026-12-05
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): the maintainer's go in a session

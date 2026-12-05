@@ -157,11 +157,12 @@ Each item is one pull request; the plan says when each milestone is done.
   `unchanged` on a re-run. The frame is sized by Grist's layout after the
   reload into dark mode: wait for that layout to settle before the
   screenshot, so a resize means a change.
-- [ ] **cross-spawn 7.1.0 against GHSA-ghv9-86vm-4v8m** (critical, Windows
-  batch files; via shadcn's CLI and eslint, dev tooling only): installable
-  from 2026-12-05 18:48 UTC, past the 7-day `minimumReleaseAge`. An
-  override `"cross-spawn@>=7.0.0 <7.1.0": ^7.1.0`, on the maintainer's go
-  of 2026-12-03, with its independent review.
+- [ ] **cross-spawn 7.1.1 against GHSA-w3gc-668g-rf8f** (high, published
+  after 7.1.0; dev tooling only, via eslint): installable from 2026-12-05
+  23:09 UTC. The override moves from `<7.1.0` to `<7.1.1`, `^7.1.1`.
+- [ ] **minimatch 11.0.10 against GHSA-3924-r96c-gp9w** (low; dev tooling
+  only, via typescript-estree): installable from 2026-12-07 19:39 UTC. The
+  override moves from `<11.0.8` to `<11.0.10`, `^11.0.10`.
 - [ ] **The six reference widgets onto 0.9.0** (`upgrade-reference-widgets`,
   now `create-grist-widget update`): from 2026-12-10, once 0.9.0 is past
   the 7-day age their `pnpm-workspace.yaml` enforces.

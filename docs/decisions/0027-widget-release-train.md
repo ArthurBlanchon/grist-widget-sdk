@@ -1,6 +1,6 @@
 # 0027. Catalog widgets ship by an approved train; `main` is `/dev/`
 
-- **Status:** proposed
+- **Status:** accepted, on the maintainer's go of 2026-12-05 on #192
 - **Date:** 2026-12-05
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): a catalog widget's merge is no

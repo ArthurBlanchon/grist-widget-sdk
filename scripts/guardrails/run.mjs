@@ -38,6 +38,16 @@ async function apiList(path) {
   }
 }
 
+/**
+ * A package's registry URL. The name comes from the pull request's lockfile,
+ * so it must be an npm name (lower case, at most one scope) before it goes
+ * into a URL; anything else throws, which the check reports as a guardrail.
+ */
+export function registryUrl(name) {
+  if (!/^(@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/.test(name) || name.length > 214) throw new Error("not an npm package name")
+  return `https://registry.npmjs.org/${name.replaceAll("/", "%2f")}`
+}
+
 /** The registry's document for a package, cached for the run. */
 const documents = new Map()
 async function lookup(name) {
@@ -45,7 +55,7 @@ async function lookup(name) {
     documents.set(
       name,
       (async () => {
-        const res = await fetch(`https://registry.npmjs.org/${name.replace("/", "%2f")}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(60_000) })
+        const res = await fetch(registryUrl(name), { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(60_000) })
         if (!res.ok) throw new Error(`${res.status}`)
         return res.json()
       })(),

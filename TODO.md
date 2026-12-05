@@ -29,8 +29,52 @@ The reasoning behind 0.4.0, and what it left for later, is the
     requiring one approval. A decision record first: it changes ADR 0012's
     merge flow;
   - Maintained rises on its own once the repository is 90 days old.
+- **Agents on `/dev/` on their own** ([ADR 0027](./docs/decisions/0027-widget-release-train.md),
+  "Later"): an agent merging any catalog widget or `_shared/` change,
+  majors and raised access included, with the train as the only review.
+  A record of its own, once all four are in place:
+  1. `/dev/` on an origin of its own (a separate Cloudflare Pages project
+     or a subdomain). This also comes before any widget keeps a key in the
+     person's browser (M7's wave 3);
+  2. the released tree built apart from `main`'s code (Cloudflare deployed
+     from Actions with a checked artifact, or `/dev/` in its own project);
+  3. the `widgets` and `npm` environments' only reviewer a second GitHub
+     account of the maintainer's, which no agent session holds;
+  4. the widgets' build configuration closed mechanically, all that the
+     build executes: `_shared/vite.ts`, `csp.mjs` and `plugin-api*`, each
+     widget's `vite.config.ts` and `package.json` scripts, and PostCSS and
+     Tailwind configuration files and `@plugin`/`@config` in a widget's
+     CSS, which `check-widgets` would refuse.
 
-## 1. The plan to 0.8.0: the production-grade AI widget factory
+  Items 1 to 3 are the maintainer's. Item 4 is a pull request, on the go.
+
+## 1. The widget release train
+
+- [ ] **The widget release train** ([ADR 0027](./docs/decisions/0027-widget-release-train.md)),
+  once accepted, in its order, each on the maintainer's go:
+  1. one pull request for decisions 1 to 5, since the widgets in changesets
+     without the new release job would raise each version twice:
+     - changesets for the widgets (`privatePackages`, `www` and `_shared`
+       ignored, the SDK and `_shared` as development dependencies,
+       changelogs in the catalog's form);
+     - `check-widgets` requiring a changeset, a major for a breaking
+       declaration, and no `version` change outside the Version Packages
+       pull request;
+     - `release.yml`: the train-time changesets and the per-widget summary;
+       `unreleased-widgets` removed;
+     - `release-widgets` in its own workflow and the `widgets` environment,
+       built from the approved head with that commit recorded, both
+       deploys started after it; `/dev/` built apart, released copies
+       checked, unreleased versions left out;
+  2. the hook refusing deployment approvals;
+  3. `AGENTS.md`, `widgets/AGENTS.md`, `releasing.md` and the skills, and
+     the amended records' statuses.
+
+  The `widgets` environment and its Cloudflare deploy hook are the
+  maintainer's. Done when a train has shipped a widget through it. Until
+  then, ADR 0012 and today's release job hold as written.
+
+## 2. The plan to 0.8.0: the production-grade AI widget factory
 
 From the [plan to 0.8.0](./docs/planning/2026-11-15-plan-0.8.md) §4, in
 its order: M5, then M7 (M1 to M4 and M6 are done).
@@ -167,7 +211,7 @@ Each item is one pull request; the plan says when each milestone is done.
   amendment: the agent merges a catalog patch or minor update when it is
   green and compared with the last releases.
 
-## 2. After 0.8.0
+## 3. After 0.8.0
 
 - **1.0.0:** the API report's baseline reset, the deprecate-first rule in
   force, the `emulator` entry's unexported implementation types settled.
@@ -184,7 +228,7 @@ Each item is one pull request; the plan says when each milestone is done.
   header draws only the months near the view): an upstream update is a
   merge by hand, noted in `widgets/_shared/kibo-ui/`.
 
-## 3. Later, if they still matter
+## 4. Later, if they still matter
 
 From the earlier backlog (`docs/history/TASKS.md`, `docs/history/2026-08-09-execution-plan.md`),
 kept only where still relevant after the 0.4.0 review:

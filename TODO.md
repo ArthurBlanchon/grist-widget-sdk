@@ -36,17 +36,18 @@ The reasoning behind 0.4.0, and what it left for later, is the
      cloud sessions instead of the owner account. Check first that the
      cloud sessions can use it: if they can't, ADR 0028 doesn't apply
      (or the repository moves to an organization);
-  2. `main`'s ruleset: no bypass actor, a code owner's review, stale
-     approvals dismissed, the most recent push approved, the review check
-     required from its App (`CODEOWNERS` narrowed and the `guardrails`
-     check are pull requests, first);
-  3. the review's GitHub App and the model's API key, as environment
-     secrets only `main`'s workflows reach;
-  4. a second Cloudflare Pages project for `/dev/`, and the deploy token
+  2. a release App (the Version Packages pull request, `widgets-dist`)
+     and a review App, their keys as environment secrets only `main`'s
+     workflows reach, and the model's API key;
+  3. the rulesets, with no bypass actor: `main` with every required check
+     pinned to its integration; `changeset-release/**` for the release App
+     only; `widgets-dist` and `gh-pages` without deletion or force push,
+     updated only by the release App or the deploy workflow;
+  4. the hold: a repository variable only the owner account can set;
+  5. a second Cloudflare Pages project for `/dev/`, and the deploy token
      for the released tree built in Actions;
-  5. a hosted Grist account for the smoke run, and its API key;
-  6. the `npm` and `widgets` environments: no reviewer, `main` only, and
-     the agents' token for the Version Packages pull request.
+  6. a hosted Grist account for the smoke run, and its API key;
+  7. the `npm` and `widgets` environments: no reviewer, `main` only.
 
 ## 1. The widget release train
 
@@ -76,19 +77,21 @@ The reasoning behind 0.4.0, and what it left for later, is the
 - [ ] **Continuous delivery** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md)),
   once accepted, step by step, each only after the one before and after
   the maintainer's setup it needs (section 0):
-  1. `CODEOWNERS` narrowed to the guardrails, and the `guardrails` check
-     (shared files' content, versions only in the Version Packages pull
-     request, tests not skipped or dropped);
+  1. the `guardrails` check (delivery listed by path, author and content,
+     everything else the maintainer's approval of the head, versions only
+     in the release App's pull request) and the test check, run from the
+     base branch and pinned;
   2. the independent review as a required check: `pull_request_target`,
      its own App, nothing from the pull request run or loaded, a
      structured verdict that fails closed;
   3. the isolation: `/dev/` on its own origin, the released tree built in
      Actions, `check-widgets` refusing `@plugin`/`@config`;
   4. ADR 0027's train (the item above);
-  5. the automatic gates (24 hours, 72 with a notice for what can hurt a
-     document or runs on others' machines, `hold` read from its events),
-     the security path, the rollback and its runbook, the digest; then
-     `AGENTS.md`, the skills and the amended records.
+  5. the train cut from a ready commit and checked as built, the waits
+     (24 hours, 72 with a notice for what can hurt a document, a new
+     dependency or what runs on others' machines), the hold, the security
+     path, the rollback and its runbook, the digest; then `AGENTS.md`, the
+     skills and the amended records.
 
   Done when a change has gone from issue to release with no go typed.
 

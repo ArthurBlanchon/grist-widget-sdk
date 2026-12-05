@@ -5,19 +5,29 @@ name: release
 # scoped to an exact `repo + workflow file` pair (npm's UI allows ONE trusted
 # workflow file per package), so everything that publishes lives in this file.
 #
-# ── Three jobs, on every push to main ─────────────────────────────────────
-#   plan        Reads what the push asks for (scripts/release/release-plan.mjs):
-#               pending changesets, and published packages whose version
-#               isn't on npm yet. Read-only.
-#   version-pr  Changesets pending: opens or updates the "Version Packages"
-#               pull request. No environment, so no approval: it never waits.
-#   publish     A version not on npm yet, i.e. the Version Packages pull
-#               request just merged: `changeset publish` over OIDC (tag:
-#               latest), git tags and GitHub Releases. Only this job uses the
-#               `npm` environment, so a release takes one approval, and a
-#               push with nothing to publish leaves no run waiting for one
-#               (plan to 0.8.0, M1; a waiting run used to block every later
-#               one, the Version Packages pull request included).
+# ── Five jobs, on every push to main ──────────────────────────────────────
+#   plan           Reads what the push asks for (scripts/release/release-plan.mjs):
+#                  pending changesets, and published packages whose version
+#                  isn't on npm yet. Read-only.
+#   version-build  Changesets pending: `changeset version`, handed on as a
+#   version-pr     patch, then pushed to changeset-release/main and the
+#                  "Version Packages" pull request opened or updated. No
+#                  environment, so no approval: it never waits.
+#   publish-build  A version not on npm yet, i.e. the Version Packages pull
+#   publish        request just merged: the packages packed, then published
+#                  over OIDC (tag: latest), with their git tags and GitHub
+#                  Releases. Only `publish` uses the `npm` environment, so a
+#                  release takes one approval, and a push with nothing to
+#                  publish leaves no run waiting for one (plan to 0.8.0, M1).
+#
+# Credentials never meet merged code (ADR 0028, decision 2). A *-build job
+# installs, builds and runs the repository's code with a read-only token
+# and no secret, and hands on an artifact with its sha256 as a job output.
+# The job after it holds the credential (a write token, npm's OIDC token)
+# and installs nothing: it runs these steps, the runner's own tools (git,
+# gh, npm, tar) and Node's built-ins, checks the artifact's digest, checks
+# what it holds (the files a patch touches, each tarball's name and
+# version), and only then pushes or publishes it.
 #
 #   One-time npm setup (see docs/operations/releasing.md): after 0.2.0 was claimed manually,
 #   add a Trusted Publisher for the package pointing at repo + this file.
@@ -57,24 +67,22 @@ jobs:
         name: What this push asks for
         run: node scripts/release/release-plan.mjs
 
-  version-pr:
+  # `changeset version` and the pull request's body, with no credential.
+  version-build:
     needs: plan
     if: needs.plan.outputs.version_pr == 'true'
     runs-on: ubuntu-latest
-    # A newer push to main supersedes this one's Version Packages update.
     concurrency:
-      group: release-version-pr
+      group: release-version-build
       cancel-in-progress: true
     permissions:
-      contents: write        # commit the Version Packages branch
-      pull-requests: write   # open/update the "Version Packages" PR
+      contents: read
+    outputs:
+      digest: ${{ steps.pack.outputs.digest }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      # No credentials left in .git/config: changesets/action pushes the
-      # Version Packages commit through the GitHub API with its
-      # `github-token` input (push-with-git-cli: false), not with git.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -83,24 +91,144 @@ jobs:
           cache: pnpm
       - name: Install deps
         run: pnpm install --frozen-lockfile
-      # The plan runs this job only with changesets pending, so the action
-      # versions and never publishes. publish-script only shapes the PR's
-      # body (which otherwise tells the reader to publish by hand). The token
-      # falls back to GITHUB_TOKEN without CHANGESET_PUSH_TOKEN (see the
-      # publish job's notes), and the Version Packages PR's CI then waits
-      # for a re-run.
-      - name: Version Packages pull request
-        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+      - name: Version the packages
+        run: pnpm run version-packages
+      - name: The patch and the pull request's body
+        id: pack
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/version-pr"
+          mkdir -p "$out"
+          node scripts/release/notes.mjs version-pr > "$out/body.md"
+          git add -A
+          git diff --cached --binary > "$out/version.patch"
+          git diff --cached --stat
+          tar -C "$out" -czf "$RUNNER_TEMP/version-pr.tgz" body.md version.patch
+          echo "digest=$(sha256sum "$RUNNER_TEMP/version-pr.tgz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          version-script: pnpm run version-packages
-          publish-script: pnpm run release
-          commit-message: "chore(release): version packages"
-          pr-title: "chore(release): version packages"
-          github-token: ${{ secrets.CHANGESET_PUSH_TOKEN || secrets.GITHUB_TOKEN }}
+          name: version-pr
+          path: ${{ runner.temp }}/version-pr.tgz
+          retention-days: 7
+          if-no-files-found: error
 
-  publish:
+  # Pushes the patch to changeset-release/main and opens or updates the pull
+  # request. Installs nothing and runs no code of the repository's.
+  version-pr:
+    needs: version-build
+    runs-on: ubuntu-latest
+    # A newer push to main supersedes this one's Version Packages update.
+    concurrency:
+      group: release-version-pr
+      cancel-in-progress: true
+    permissions:
+      contents: write        # push the Version Packages branch
+      pull-requests: write   # open/update the "Version Packages" PR
+    env:
+      BRANCH: changeset-release/main
+      REPO: ${{ github.repository }}
+      DIGEST: ${{ needs.version-build.outputs.digest }}
+      # Without CHANGESET_PUSH_TOKEN, pushes with GITHUB_TOKEN park the pull
+      # request's CI as "action_required" (docs/operations/releasing.md).
+      GH_TOKEN: ${{ secrets.CHANGESET_PUSH_TOKEN || github.token }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          # This run's artifact, by the id version-build uploaded.
+          artifact-ids: ${{ needs.version-build.outputs.artifact }}
+          path: ${{ runner.temp }}/in
+      - name: The artifact is the one version-build made
+        run: |
+          set -euo pipefail
+          file="$RUNNER_TEMP/in/version-pr.tgz"
+          [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$DIGEST" ] || { echo "::error::version-pr.tgz is not the artifact version-build made"; exit 1; }
+          mkdir "$RUNNER_TEMP/patch"
+          tar -C "$RUNNER_TEMP/patch" -xzf "$file" --no-same-owner body.md version.patch
+          [ -z "$(find "$RUNNER_TEMP/patch" -mindepth 1 ! -type f)" ] || { echo "::error::the artifact holds something other than two files"; exit 1; }
+      - name: Checkout # zizmor: ignore[artipacked] -- this job pushes changeset-release/main, runs no code of the repository's and uploads no artefact
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.CHANGESET_PUSH_TOKEN || github.token }}
+      - name: Push the Version Packages commit
+        run: |
+          set -euo pipefail
+          git apply --index "$RUNNER_TEMP/patch/version.patch"
+          # The patch changes versions and changelogs, and consumes changesets: nothing else.
+          bad=$(git diff --cached --name-status --no-renames | awk -F'\t' '
+            $1 == "M" && $2 ~ /^packages\/(core|create-grist-widget)\/(package\.json|CHANGELOG\.md)$/ { next }
+            $1 == "D" && $2 ~ /^\.changeset\/[^\/]+\.md$/ && tolower($2) != ".changeset/readme.md" { next }
+            { print }')
+          [ -z "$bad" ] || { echo "::error::the Version Packages patch touches more than versions, changelogs and changesets:"; echo "$bad"; exit 1; }
+          git diff --cached --raw | awk '$2 != "100644" && $2 != "000000" { found = 1 } END { exit found }' || { echo "::error::the patch sets a file mode other than 100644"; exit 1; }
+          git diff --cached --quiet && { echo "::error::the patch is empty"; exit 1; }
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --no-verify -q -m "chore(release): version packages"
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+      - name: Open or update the pull request
+        run: |
+          set -euo pipefail
+          body="$RUNNER_TEMP/patch/body.md"
+          pr=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh api -X PATCH "repos/$REPO/pulls/$pr" -F "body=@$body" --jq .html_url
+          else
+            gh api "repos/$REPO/pulls" -f title="chore(release): version packages" -f head="$BRANCH" -f base=main -F "body=@$body" --jq .html_url
+          fi
+
+  # The tarballs npm will get and their release notes, with no credential.
+  publish-build:
     needs: plan
     if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.pack.outputs.digest }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install deps
+        run: pnpm install --frozen-lockfile
+      - name: Build the SDK (published artifact)
+        run: pnpm --filter grist-widget-sdk build
+      - name: Pack each package, with its release notes
+        id: pack
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/npm"
+          mkdir -p "$out"
+          # pnpm pack, as changeset publish did: it runs prepack (the
+          # template embedded into create-grist-widget) and resolves any
+          # workspace: range to a version.
+          for dir in packages/core packages/create-grist-widget; do
+            (cd "$dir" && pnpm pack --pack-destination "$out")
+            name=$(node -p "require('./$dir/package.json').name")
+            node scripts/release/notes.mjs release "$dir" > "$out/$name.notes.md"
+          done
+          ls -l "$out"
+          tar -C "$out" -czf "$RUNNER_TEMP/npm.tgz" .
+          echo "digest=$(sha256sum "$RUNNER_TEMP/npm.tgz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/npm.tgz
+          retention-days: 30
+          if-no-files-found: error
+
+  # Publishes the tarballs over OIDC, then tags and releases. Installs
+  # nothing and runs no code of the repository's, the packages' lifecycle
+  # scripts included.
+  publish:
+    needs: [plan, publish-build]
     runs-on: ubuntu-latest
     # One publish at a time, never cancelled half-way.
     concurrency:
@@ -114,59 +242,39 @@ jobs:
     # one-time setup): one approval per release.
     environment: npm
     permissions:
-      contents: write        # push tags, create releases
+      contents: write        # create tags and releases
       id-token: write        # OIDC Trusted Publishing
-      # `workflows` is NOT a valid key here -- it's a GitHub Apps
-      # installation-level permission, not one of the fixed set of scopes the
-      # GITHUB_TOKEN's `permissions:` block accepts (actions, checks, contents,
-      # deployments, id-token, issues, packages, pages, pull-requests,
-      # security-events, statuses, ...). Adding it doesn't grant anything --
-      # it makes the whole workflow file invalid, failing every run at
-      # parse time with zero jobs scheduled, found live: worse than the
-      # problem it was meant to fix, since that took down npm publishing too,
-      # not just the git tag push. Reverted.
-      #
-      # The actual, narrower problem this can't fix: the default GITHUB_TOKEN
-      # can never create or update a ref (branch or tag) whose history
-      # introduces .github/workflows/*.yml changes, and there is no
-      # `permissions:` setting that lifts this for GITHUB_TOKEN specifically --
-      # found live, create-grist-widget@0.3.2's git tag push after a release
-      # that happened to land near deploy-apps.yml's introduction. npm
-      # publishing itself is unaffected either way (OIDC Trusted Publishing
-      # doesn't go through this token). The fix is a credential other than
-      # GITHUB_TOKEN: changesets/action v2 pushes the Version Packages commit
-      # and the release tags through the GitHub API with its `github-token`
-      # input, which this job's "Version PR or publish" step sets to CHANGESET_PUSH_TOKEN when
-      # that secret exists -- a fine-grained PAT with
-      # Contents, Pull requests and Workflows read/write on this repo only (see
-      # docs/operations/releasing.md). It also makes the Version Packages PR's own CI start on
-      # its own: anything pushed with GITHUB_TOKEN gets its runs parked as
-      # "action_required" (found live on 0.3.16's Version Packages PR, whose
-      # CI needed a manual re-run). Without the secret, both fall back to
-      # GITHUB_TOKEN, i.e. the previous behavior.
+      # `workflows` is not a valid key here: it is a GitHub App permission,
+      # and adding it makes the whole file invalid (found live). GITHUB_TOKEN
+      # can't create a tag whose history introduces .github/workflows/
+      # changes (found live on create-grist-widget@0.3.2); the tags are made
+      # with CHANGESET_PUSH_TOKEN when that secret exists
+      # (docs/operations/releasing.md). npm publishing doesn't go through it.
+    env:
+      REPO: ${{ github.repository }}
+      DIGEST: ${{ needs.publish-build.outputs.digest }}
+      GH_TOKEN: ${{ secrets.CHANGESET_PUSH_TOKEN || github.token }}
     steps:
-      # No credentials left in .git/config: changesets/action pushes the
-      # Version Packages commit and the tags through the GitHub API with its
-      # `github-token` input (push-with-git-cli: false), not with git.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          # The versions to publish, from the commit itself, not from the artifact.
+          sparse-checkout: |
+            packages/core/package.json
+            packages/create-grist-widget/package.json
+          sparse-checkout-cone-mode: false
           persist-credentials: false
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+          path: src
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           registry-url: "https://registry.npmjs.org"
-          cache: pnpm
 
       # Trusted Publishing (OIDC) needs npm >= 11.5, which Node 24 bundles
       # (Node 22's is older). Taking it from Node rather than `npm install -g`
       # keeps npm itself out of an ad-hoc, unlocked install; the check below
       # fails the release before publishing if a Node 24 ever ships an older
-      # npm, or npm 12 (whose `npm info --json` output @changesets/cli once
-      # misread).
+      # npm, or npm 12.
       - name: npm supports Trusted Publishing
         run: |
           node -e '
@@ -178,27 +286,63 @@ jobs:
             console.log(`npm ${process.argv[1]}`)
           ' "$(npm --version)"
 
-      - name: Install deps
-        run: pnpm install --frozen-lockfile
-
-      - name: Build the SDK (published artifact)
-        run: pnpm --filter grist-widget-sdk build
-
-      # changesets/action v2 (requires @changesets/cli 3): inputs are
-      # kebab-case and renamed from v1 (version/publish/commit/title), the
-      # token is read ONLY from `github-token` (the GITHUB_TOKEN env var is
-      # ignored), and commits + tags go through the GitHub API by default
-      # (push-with-git-cli: false), so no `git push` -- and no pre-push hook
-      # -- is involved. Published packages are detected via the
-      # CHANGESETS_OUTPUT file the action exports, which `pnpm run release`
-      # -> `changeset publish` inherits.
-      # The plan job runs this only when a version isn't on npm, so there are
-      # no changesets here and the action publishes.
-      - name: Publish
-        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          version-script: pnpm run version-packages
-          publish-script: pnpm run release
-          commit-message: "chore(release): version packages"
-          pr-title: "chore(release): version packages"
-          github-token: ${{ secrets.CHANGESET_PUSH_TOKEN || secrets.GITHUB_TOKEN }}
+          # This run's artifact, by the id publish-build uploaded.
+          artifact-ids: ${{ needs.publish-build.outputs.artifact }}
+          path: ${{ runner.temp }}/in
+
+      - name: The artifact is the one publish-build made, and holds these versions
+        run: |
+          set -euo pipefail
+          file="$RUNNER_TEMP/in/npm.tgz"
+          [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$DIGEST" ] || { echo "::error::npm.tgz is not the artifact publish-build made"; exit 1; }
+          out="$RUNNER_TEMP/npm"
+          mkdir "$out"
+          tar -C "$out" -xzf "$file" --no-same-owner
+          [ -z "$(find "$out" -mindepth 1 ! -type f)" ] || { echo "::error::the artifact holds something other than files"; exit 1; }
+          for dir in core create-grist-widget; do
+            read -r name version < <(node -e 'const p = require(process.argv[1]); console.log(p.name, p.version)' "$GITHUB_WORKSPACE/src/packages/$dir/package.json")
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$name: version '$version' is not x.y.z"; exit 1; }
+            tarball="$out/$name-$version.tgz"
+            [ -f "$tarball" ] || { echo "::error::no $name-$version.tgz in the artifact"; exit 1; }
+            [ -f "$out/$name.notes.md" ] || { echo "::error::no release notes for $name"; exit 1; }
+            # The manifest npm will read: its name and version must be the commit's.
+            tar -xOzf "$tarball" package/package.json > "$RUNNER_TEMP/manifest.json"
+            node -e '
+              const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))
+              if (m.name !== process.argv[2] || m.version !== process.argv[3]) {
+                console.error(`the tarball is ${m.name}@${m.version}, not ${process.argv[2]}@${process.argv[3]}`)
+                process.exit(1)
+              }
+            ' "$RUNNER_TEMP/manifest.json" "$name" "$version"
+          done
+          # Nothing else is published.
+          [ "$(find "$out" -name '*.tgz' | wc -l)" = 2 ] || { echo "::error::the artifact holds other tarballs"; exit 1; }
+
+      - name: Publish, tag and release
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/npm"
+          # Out of the checkout, so no .npmrc of the repository's is read.
+          cd "$RUNNER_TEMP"
+          for dir in core create-grist-widget; do
+            read -r name version < <(node -e 'const p = require(process.argv[1]); console.log(p.name, p.version)' "$GITHUB_WORKSPACE/src/packages/$dir/package.json")
+            tag="$name@$version"
+            # A re-run after a partial failure publishes only what npm doesn't have.
+            if [ -n "$(npm view "$tag" version 2>/dev/null)" ]; then
+              echo "$tag is on npm already"
+            else
+              npm publish "$out/$name-$version.tgz" --access public --ignore-scripts
+            fi
+            if gh api "repos/$REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+              echo "tag $tag exists already"
+            else
+              gh api "repos/$REPO/git/refs" -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" --jq .ref
+            fi
+            if gh api "repos/$REPO/releases/tags/$tag" >/dev/null 2>&1; then
+              echo "release $tag exists already"
+            else
+              gh api "repos/$REPO/releases" -f "tag_name=$tag" -f "name=$tag" -F "body=@$out/$name.notes.md" --jq .html_url
+            fi
+          done

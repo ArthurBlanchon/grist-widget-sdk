@@ -68,6 +68,15 @@ It also writes:
   actually serves (`scripts/site/check-headers.mjs`), after each deploy and
   weekly.
 
+**Routing files come from this script only**
+([ADR 0028](../decisions/0028-continuous-delivery.md), decision 2). A
+`_headers`, `_redirects`, `_routes.json` or `_worker.js` decides what every
+path of the origin answers, the released widgets' included, and so does a
+`functions/` directory at the repository's root on Cloudflare Pages. The
+build fails when the repository has a `functions/`, or when any of these is
+in what the docs, the widgets, grist-static or the template preview built,
+at any depth (`scripts/site/routing.mjs`); it then writes `_headers` itself.
+
 ### grist-static
 
 The site serves one pinned grist-static version. The build downloads its
@@ -82,13 +91,23 @@ would weigh on every install. A new version is a change to
 A catalog widget (`widgets/<slug>/`) is released by raising the `version` in
 its `package.json`, in the pull request that changes it. Then:
 
-1. **On the push to main,** the `release-widgets` job of `deploy-apps.yml`
+1. **On the push to main,** the `release-build` job of `deploy-apps.yml`
    builds each declared version that the `widgets-dist` branch doesn't have
    (`scripts/widgets/release.mjs`) into `widgets-dist/<slug>/<version>/`,
    with a `release.json` and the widget's `CHANGELOG.md` (from each widget's
-   next version: the versions released before it stay as they were), and
-   pushes the branch. It refuses a version whose changelog has no entry for
-   it.
+   next version: the versions released before it stay as they were). It
+   refuses a version whose changelog has no entry for it.
+   - It builds with a read-only token and no secret, and hands on what it
+     added as an archive, with its sha256 and the `widgets-dist` commit it
+     started from.
+   - The `release-widgets` job holds the write token, installs nothing and
+     runs no code of the repository's
+     ([ADR 0028](../decisions/0028-continuous-delivery.md), decision 2). It
+     checks the digest, then that the archive holds only regular files under
+     a new `<slug>/<x.y.z>/` or a `<slug>/demo/demo.grist` and `demo.json`,
+     no routing file, and nothing under a version the branch has. It adds
+     them and pushes, and fails if the branch moved since the build read it:
+     run the workflow again.
 2. **A version is never rebuilt or replaced.** A change merged without a
    new version publishes nothing.
 3. **Both origins serve them.** `build-site.mjs` copies the branch to

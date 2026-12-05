@@ -84,15 +84,29 @@ jobs:
   # what a Grist document loads never changes under it. The build below, and
   # Cloudflare's build of the same push, serve every released version
   # (scripts/build-site.mjs, docs/operations/site-deploy.md).
-  release-widgets:
+  #
+  # Two jobs, so that the code that builds can't push (ADR 0028, decision 2):
+  #   - `release-build` installs and builds with a read-only token and no
+  #     secret, and hands on what it added to widgets-dist as an archive,
+  #     with its sha256 and the widgets-dist commit it started from;
+  #   - `release-widgets` installs nothing and runs no code of the
+  #     repository's. It checks the digest and what the archive holds (new
+  #     version directories and demo documents only, regular files only,
+  #     nothing under a version widgets-dist has), adds it, and pushes
+  #     widgets-dist, failing if the branch moved since.
+  release-build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      base: ${{ steps.release.outputs.base }}
+      digest: ${{ steps.release.outputs.digest }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      - name: Checkout # zizmor: ignore[artipacked] -- this job pushes widgets-dist, and uploads no artefact
+      - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -106,31 +120,93 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter grist-widget-sdk build
 
-      - name: Release the widget versions widgets-dist doesn't have, and their demos
+      - name: Build the widget versions widgets-dist doesn't have, and their demos
+        id: release
         run: |
           set -euo pipefail
           dist="$RUNNER_TEMP/widgets-dist"
-          if git ls-remote --exit-code --heads origin widgets-dist >/dev/null; then
-            git fetch --depth=1 origin widgets-dist
-            git worktree add "$dist" FETCH_HEAD
-            git -C "$dist" switch -c widgets-dist
-          else
-            git worktree add --orphan -b widgets-dist "$dist"
-          fi
+          git fetch --depth=1 origin widgets-dist
+          git worktree add --detach "$dist" FETCH_HEAD
+          echo "base=$(git -C "$dist" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           added=$(node scripts/widgets/release.mjs "$dist")
           # Each widget's demo document, made in a real Grist (Docker) when
           # missing or when its title, access or columns changed.
           demos=$(node scripts/widgets/demos.mjs "$dist")
-          if [ -z "$added$demos" ]; then
+          echo "Released: ${added:-none}. Demos: ${demos:-none}." | tee -a "$GITHUB_STEP_SUMMARY"
+          # What changed in the checkout, and only that, as the archive.
+          git -C "$dist" add -A
+          git -C "$dist" diff --cached --name-only --no-renames -z > "$RUNNER_TEMP/changed"
+          tar -C "$dist" --null -T "$RUNNER_TEMP/changed" -czf "$RUNNER_TEMP/widgets-release.tgz"
+          echo "digest=$(sha256sum "$RUNNER_TEMP/widgets-release.tgz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: widgets-release
+          path: ${{ runner.temp }}/widgets-release.tgz
+          retention-days: 30
+          if-no-files-found: error
+
+  release-widgets:
+    needs: release-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      BASE: ${{ needs.release-build.outputs.base }}
+      DIGEST: ${{ needs.release-build.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          # This run's artifact, by the id release-build uploaded.
+          artifact-ids: ${{ needs.release-build.outputs.artifact }}
+          path: ${{ runner.temp }}/in
+
+      - name: The archive is the one release-build made, and holds only new releases
+        run: |
+          set -euo pipefail
+          file="$RUNNER_TEMP/in/widgets-release.tgz"
+          [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$DIGEST" ] || { echo "::error::widgets-release.tgz is not the archive release-build made"; exit 1; }
+          new="$RUNNER_TEMP/new"
+          mkdir "$new"
+          tar -C "$new" -xzf "$file" --no-same-owner --no-same-permissions
+          odd=$(find "$new" -mindepth 1 ! -type f ! -type d)
+          [ -z "$odd" ] || { echo "::error::the archive holds something other than files and directories:"; echo "$odd"; exit 1; }
+          # <slug>/<x.y.z>/..., or <slug>/demo/demo.grist and demo.json.
+          bad=$(cd "$new" && find . -type f | sed 's#^\./##' | grep -vE '^[a-z0-9][a-z0-9-]*/([0-9]+\.[0-9]+\.[0-9]+/[A-Za-z0-9._@+/-]+|demo/demo\.(grist|json))$' || true)
+          [ -z "$bad" ] || { echo "::error::the archive holds paths outside a new version or a demo:"; echo "$bad"; exit 1; }
+          # Routing files come from the site's own scripts only (scripts/build-site.mjs).
+          routing=$(cd "$new" && find . \( -name _headers -o -name _redirects -o -name _worker.js -o -name _routes.json -o -name functions \) || true)
+          [ -z "$routing" ] || { echo "::error::a release may not hold a routing file:"; echo "$routing"; exit 1; }
+          echo "count=$(find "$new" -type f | wc -l)" >> "$GITHUB_ENV"
+
+      - name: Checkout widgets-dist # zizmor: ignore[artipacked] -- this job pushes widgets-dist, runs no code of the repository's and uploads no artefact
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: widgets-dist
+          path: widgets-dist
+
+      - name: Add the new releases and push widgets-dist
+        working-directory: widgets-dist
+        run: |
+          set -euo pipefail
+          [ "$(git rev-parse HEAD)" = "$BASE" ] || { echo "::error::widgets-dist moved since release-build read it ($BASE): run this workflow again"; exit 1; }
+          if [ "$count" = 0 ]; then
             echo "Every declared widget version and demo is released."
             exit 0
           fi
-          echo "Released: ${added:-none}. Demos: ${demos:-none}."
-          git -C "$dist" add -A
-          git -C "$dist" -c user.name="github-actions[bot]" \
+          new="$RUNNER_TEMP/new"
+          # A released version is never changed: its directory must not exist.
+          versions=$(cd "$new" && find . -mindepth 2 -maxdepth 2 -type d | sed 's#^\./##' | grep -E '/[0-9]+\.[0-9]+\.[0-9]+$' || true)
+          for v in $versions; do
+            [ ! -e "$v" ] || { echo "::error::$v is released already: a version is never rebuilt"; exit 1; }
+          done
+          cp -R "$new"/. .
+          git add -A
+          git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "Release $(echo "$added $demos" | tr '\n' ' ')" -m "From $GITHUB_SHA."
-          git -C "$dist" push origin HEAD:widgets-dist
+            commit --no-verify -q -m "Release $(echo $versions) $(cd "$new" && find . -path '*/demo/demo.json' | cut -d/ -f2 | sed 's/$/ demo/' | tr '\n' ' ')" -m "From $GITHUB_SHA."
+          git push origin HEAD:widgets-dist
 
   build:
     needs: release-widgets

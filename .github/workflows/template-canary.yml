@@ -28,8 +28,7 @@ name: Template canary
 # main by hand; that manual step was flagged non-negotiable to close once
 # the template is the front door (a forgotten promotion would silently start
 # every "Use this template" user on a stale pinned SDK, and nothing would
-# notice), so `canary/latest` is retired -- deleted by this workflow the
-# first time it runs after this comment was written.
+# notice), so `canary/latest` is retired, and was deleted.
 #
 # Deliberately NOT `npm create grist-widget`'s own fresh `git init` pushed
 # straight over dev: found live, that replaces dev's entire history with an
@@ -54,7 +53,11 @@ name: Template canary
 #
 # Needs TEMPLATE_CANARY_DEPLOY_KEY: an SSH deploy key (write access)
 # scoped to ONLY arthurblanchon/grist-widget-template -- deliberately not
-# a PAT, so a leak of this secret can't reach any other repo.
+# a PAT, so a leak of this secret can't reach any other repo. The key never
+# meets the code it publishes (ADR 0028, decision 2): `scaffold` runs the
+# CLI and its install with no credential and hands on an archive of both
+# trees; `canary` holds the key, installs nothing, checks the archive's
+# digest and contents, and pushes.
 
 on:
   # zizmor: ignore[dangerous-triggers] -- fired only by this repository's
@@ -128,10 +131,20 @@ jobs:
             echo "::notice::${HEAD_SHA} is not ${TAG} (${TAG_SHA:-no such tag}): nothing was published, the canary is skipped."
           fi
 
-  canary:
+  # Both scaffolds, made with no credential: `npm create grist-widget` runs
+  # the published CLI and installs the scaffold's dependencies, so it never
+  # runs next to the deploy key (ADR 0028, decision 2). What it hands on is
+  # an archive of each scaffold's files, the ones git would track, with its
+  # sha256.
+  scaffold:
     needs: released
     if: needs.released.outputs.published == 'true'
     runs-on: ubuntu-latest
+    outputs:
+      dev_version: ${{ steps.next.outputs.version }}
+      latest_version: ${{ steps.latest.outputs.version }}
+      digest: ${{ steps.pack.outputs.digest }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -142,9 +155,8 @@ jobs:
         # The CLI's own auto-init (git init + commit + `dev` branch) degrades
         # gracefully to a no-op with printed manual instructions when no git
         # identity is configured -- true by default on a fresh Actions
-        # runner. Found live: without this, the scaffold has no commit and
-        # no dev branch at all, so the push step below fails with
-        # "pathspec 'dev' did not match any file(s) known to git".
+        # runner. The list of files handed on below is git's, so a git
+        # repository it must be.
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -218,38 +230,94 @@ jobs:
           echo "version=$NEXT_VERSION" >> "$GITHUB_OUTPUT"
           echo "== dev preview will scaffold create-grist-widget@$NEXT_VERSION"
 
-      - name: Scaffold the dev preview (next, falling back to latest)
+      - name: Determine the latest release
+        id: latest
+        run: |
+          LATEST_VERSION="$(npm view create-grist-widget version)"
+          [[ "$LATEST_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected version '$LATEST_VERSION'"; exit 1; }
+          echo "version=$LATEST_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Scaffold both, and archive what git would track of each
+        id: pack
         env:
           DEV_VERSION: ${{ steps.next.outputs.version }}
+          LATEST_VERSION: ${{ steps.latest.outputs.version }}
         run: |
-          # Scaffold's target directory name IS create-grist-widget's
-          # rawName (they're the same positional arg) -- so use the
-          # reference repo's own name, not a placeholder like "scaffold-dev"
-          # patched up afterward. The CLI's rename step touches four places
-          # (package.json's name, README.md's heading, index.html's <title>,
-          # App.tsx's title prop), all derived from rawName -- an earlier
-          # version of this step only patched package.json afterward, so the
-          # other three still diverged between this step's "scaffold-dev"
-          # and the latest step's "scaffold-latest", still conflict-marking
-          # every merge between dev and main/canary-latest. Using the same
-          # rawName ("$CANARY_REPO") for both scaffolds makes the CLI itself
-          # produce identical content in all four places -- rm'd first since
-          # the CLI refuses a non-empty target, and the latest step below
-          # scaffolds into this same name later in the same job.
-          rm -rf "$CANARY_REPO"
-          npm create grist-widget@"$DEV_VERSION" "$CANARY_REPO"
-          # Stamp the scaffold's version with whichever of next/latest it
-          # used, not the template's static "0.0.1" -- without this,
-          # merging dev -> main here is a silent no-op deploy forever: the
-          # release step skips whenever v<version>/ already exists, and
-          # "0.0.1" never changes.
-          node -e '
-            const fs = require("fs");
-            const p = process.argv[2] + "/package.json";
-            const pkg = JSON.parse(fs.readFileSync(p, "utf8"));
-            pkg.version = process.argv[1];
-            fs.writeFileSync(p, JSON.stringify(pkg, null, 2) + "\n");
-          ' "$DEV_VERSION" "$CANARY_REPO"
+          set -euo pipefail
+          out="$RUNNER_TEMP/trees"
+          mkdir -p "$out"
+          for pair in "dev:$DEV_VERSION" "main:$LATEST_VERSION"; do
+            branch="${pair%%:*}" version="${pair#*:}"
+            # The scaffold's target directory name IS create-grist-widget's
+            # rawName (they're the same positional arg), and the CLI derives
+            # four places from it (package.json's name, README.md's heading,
+            # index.html's <title>, App.tsx's title prop): the reference
+            # repo's own name for both scaffolds, so dev and main never
+            # differ there and their merges stay clean. rm'd first since the
+            # CLI refuses a non-empty target.
+            rm -rf "$CANARY_REPO"
+            npm create grist-widget@"$version" "$CANARY_REPO"
+            # Stamp the scaffold's version with the release it used, not the
+            # template's static "0.0.1": otherwise merging dev -> main there
+            # deploys nothing, since a version already published is skipped.
+            node -e '
+              const fs = require("fs");
+              const p = process.argv[2] + "/package.json";
+              const pkg = JSON.parse(fs.readFileSync(p, "utf8"));
+              pkg.version = process.argv[1];
+              fs.writeFileSync(p, JSON.stringify(pkg, null, 2) + "\n");
+            ' "$version" "$CANARY_REPO"
+            # What the registry requires on top of the scaffold: a license and the install URL.
+            node .release-src/scripts/template-repo-extras.mjs "$CANARY_REPO" "${CANARY_OWNER}/${CANARY_REPO}" .release-src/LICENSE
+            [ -d "$CANARY_REPO/.git" ] || git -C "$CANARY_REPO" init -q
+            git -C "$CANARY_REPO" add -A
+            mkdir "$out/$branch"
+            git -C "$CANARY_REPO" ls-files -z | tar -C "$CANARY_REPO" --null -T - -cf - | tar -C "$out/$branch" -xf -
+          done
+          tar -C "$out" -czf "$RUNNER_TEMP/trees.tgz" dev main
+          echo "digest=$(sha256sum "$RUNNER_TEMP/trees.tgz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: template-trees
+          path: ${{ runner.temp }}/trees.tgz
+          retention-days: 7
+          if-no-files-found: error
+
+  # Holds the deploy key. Installs nothing and runs no code but these steps:
+  # it checks the archive, puts each tree on its branch, pushes, and checks
+  # the live URLs.
+  canary:
+    needs: scaffold
+    runs-on: ubuntu-latest
+    env:
+      DIGEST: ${{ needs.scaffold.outputs.digest }}
+      DEV_VERSION: ${{ needs.scaffold.outputs.dev_version }}
+      LATEST_VERSION: ${{ needs.scaffold.outputs.latest_version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          # This run's artifact, by the id scaffold uploaded.
+          artifact-ids: ${{ needs.scaffold.outputs.artifact }}
+          path: ${{ runner.temp }}/in
+
+      - name: The archive is the one scaffold made, and holds two trees of plain files
+        run: |
+          set -euo pipefail
+          [[ "$DEV_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::unexpected version '$DEV_VERSION'"; exit 1; }
+          [[ "$LATEST_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected version '$LATEST_VERSION'"; exit 1; }
+          file="$RUNNER_TEMP/in/trees.tgz"
+          [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$DIGEST" ] || { echo "::error::trees.tgz is not the archive scaffold made"; exit 1; }
+          trees="$RUNNER_TEMP/trees"
+          mkdir "$trees"
+          tar -C "$trees" -xzf "$file" --no-same-owner --no-same-permissions
+          [ "$(cd "$trees" && ls -A | tr '\n' ' ')" = "dev main " ] || { echo "::error::the archive holds more than dev/ and main/"; exit 1; }
+          odd=$(find "$trees" -mindepth 1 ! -type f ! -type d)
+          [ -z "$odd" ] || { echo "::error::the archive holds something other than files and directories:"; echo "$odd"; exit 1; }
+          # Nothing for git itself: no .git, in any directory.
+          dotgit=$(find "$trees" -name .git)
+          [ -z "$dotgit" ] || { echo "::error::the archive holds a .git:"; echo "$dotgit"; exit 1; }
 
       - name: Setup SSH deploy key
         uses: webfactory/ssh-agent@e83874834305fe9a4a2997156cb26c5de65a8555 # v0.10.0
@@ -261,62 +329,42 @@ jobs:
           mkdir -p ~/.ssh
           ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts
 
-      - name: Clone the reference repo's dev branch
+      - name: Commit + push dev on top of its existing history
         run: |
+          set -euo pipefail
           # A single clone (default branch, main), then decide what to do
           # about dev -- never a second `git clone ... reference-repo` into
           # the same directory as a fallback. Found live: when dev doesn't
           # exist (e.g. deleted by GitHub's "Automatically delete head
           # branches" setting after merging dev -> main), `git clone -b dev`
-          # fails but still leaves reference-repo partially initialized, so
-          # a follow-up `git clone ... reference-repo` fails too ("destination
-          # path already exists and is not an empty directory") -- the
-          # fallback never got a clean shot.
+          # fails but still leaves reference-repo partially initialized.
           git clone --depth 1 "git@github.com:${CANARY_OWNER}/${CANARY_REPO}.git" reference-repo
-          if git -C reference-repo ls-remote --exit-code --heads origin dev >/dev/null 2>&1; then
-            # Explicit dst refspec (dev:dev) is required here -- a plain
-            # `fetch origin dev` only populates FETCH_HEAD, it does not
-            # create a local or remote-tracking `dev` ref. That's harmless
-            # after a normal full clone (an established `origin/*` fetch
-            # refspec plus checkout's remote-branch DWIM paper over it),
-            # but this clone is `--depth 1` with no `--branch` (single-
-            # branch mode), so no such refspec exists and `checkout dev`
-            # right after fails outright: "pathspec 'dev' did not match any
-            # file(s) known to git" -- found live, the very first real
-            # run after this file's previous fix.
-            git -C reference-repo fetch --depth 1 origin dev:dev
-            git -C reference-repo checkout dev
+          cd reference-repo
+          if git ls-remote --exit-code --heads origin dev >/dev/null 2>&1; then
+            # Explicit dst refspec (dev:dev): this clone is `--depth 1` with
+            # no `--branch` (single-branch mode), so a plain `fetch origin
+            # dev` creates no `dev` ref to check out (found live).
+            git fetch --depth 1 origin dev:dev
+            git checkout -q dev
           else
             echo "== dev branch not found on ${CANARY_REPO} -- creating it fresh off main"
-            git -C reference-repo checkout -b dev
+            git checkout -q -b dev
           fi
-
-      - name: Overlay the dev scaffold onto the reference repo's tracked files
-        run: |
-          # Replace every tracked file with the fresh scaffold's, but keep
-          # reference-repo's own .git (and thus its real history) intact --
-          # this is what keeps dev a fast-forward of its own past, instead
-          # of an unrelated git init replacing it outright.
-          find reference-repo -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          find "$CANARY_REPO" -mindepth 1 -maxdepth 1 ! -name .git -exec cp -r {} reference-repo/ \;
-          # What the registry requires on top of the scaffold: a license and the install URL.
-          node .release-src/scripts/template-repo-extras.mjs reference-repo "${CANARY_OWNER}/${CANARY_REPO}" .release-src/LICENSE
-
-      - name: Commit + push dev on top of its existing history
-        env:
-          DEV_VERSION: ${{ steps.next.outputs.version }}
-        working-directory: reference-repo
-        run: |
+          # Replace every tracked file with the scaffold's, keeping the
+          # repository's own .git and thus its real history: dev stays a
+          # fast-forward of its own past, so GitHub can still compare it
+          # with main.
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -R "$RUNNER_TEMP/trees/dev/." .
           git add -A
-          git commit -q -m "canary: refresh dev preview @ create-grist-widget@${DEV_VERSION}" || {
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --no-verify -q -m "canary: refresh dev preview @ create-grist-widget@${DEV_VERSION}" || {
             echo "== no changes vs. dev's current tip -- nothing to push"
             exit 0
           }
-          git push origin dev
+          git push --no-verify origin dev
 
       - name: Poll the live URLs and assert real content
-        env:
-          DEV_VERSION: ${{ steps.next.outputs.version }}
         run: |
           DEV_URL="https://${CANARY_OWNER}.github.io/${CANARY_REPO}/dev/"
           LATEST_URL="https://${CANARY_OWNER}.github.io/${CANARY_REPO}/latest/"
@@ -324,16 +372,11 @@ jobs:
 
           echo "== waiting for $DEV_URL to pick up this push (self-reload snippet as the freshness marker)"
           # 90 attempts * 15s = ~22min: when dev didn't exist and was just
-          # recreated (e.g. deleted by "Automatically delete head branches"
-          # after a merge), this push also triggers grist-widget-template's
-          # own deploy.yml as a *separate* run to rebuild and republish
-          # /dev/ from scratch -- slower than a plain re-push to an
-          # already-live dev, which the previous, tighter 10min budget
-          # assumed. Cache-bust every request (a query param + no-cache
-          # header): GitHub Pages is CDN-backed, so a bare repeated curl can
-          # keep hitting a stale cached response for a while after a fresh
-          # publish -- same defense the self-reload snippet's own internal
-          # polling already uses (fetch(..., { cache: "no-store" })).
+          # recreated, this push also triggers grist-widget-template's own
+          # deploy.yml as a separate run to rebuild /dev/ from scratch.
+          # Cache-bust every request (a query param + no-cache header):
+          # GitHub Pages is CDN-backed, so a bare repeated curl can keep
+          # hitting a stale cached response for a while after a publish.
           BODY=""
           for i in $(seq 1 90); do
             BODY="$(curl -s -H 'Cache-Control: no-cache' "${DEV_URL}?cb=$(date +%s)" || true)"
@@ -361,46 +404,16 @@ jobs:
 
           echo "== OK -- create-grist-widget@${DEV_VERSION} scaffolds a working, deployable widget"
 
-      - name: Scaffold the latest release candidate
-        id: latest
-        run: |
-          LATEST_VERSION="$(npm view create-grist-widget version)"
-          [[ "$LATEST_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected version '$LATEST_VERSION'"; exit 1; }
-          # Same rawName ("$CANARY_REPO") as the dev scaffold above, so the
-          # CLI's rename step produces identical package.json/README.md/
-          # index.html/App.tsx content in both -- rm'd first since the dev
-          # step above already scaffolded into this same directory name.
-          rm -rf "$CANARY_REPO"
-          npm create grist-widget@"$LATEST_VERSION" "$CANARY_REPO"
-          node -e '
-            const fs = require("fs");
-            const p = process.argv[2] + "/package.json";
-            const pkg = JSON.parse(fs.readFileSync(p, "utf8"));
-            pkg.version = process.argv[1];
-            fs.writeFileSync(p, JSON.stringify(pkg, null, 2) + "\n");
-          ' "$LATEST_VERSION" "$CANARY_REPO"
-          echo "version=$LATEST_VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: Clone the reference repo's main branch
-        run: |
-          git clone --depth 1 --branch main "git@github.com:${CANARY_OWNER}/${CANARY_REPO}.git" reference-repo-latest
-          git -C reference-repo-latest config user.name "github-actions[bot]"
-          git -C reference-repo-latest config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-      - name: Overlay the latest scaffold onto main's tracked files
-        run: |
-          find reference-repo-latest -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          find "$CANARY_REPO" -mindepth 1 -maxdepth 1 ! -name .git -exec cp -r {} reference-repo-latest/ \;
-          # What the registry requires on top of the scaffold: a license and the install URL.
-          node .release-src/scripts/template-repo-extras.mjs reference-repo-latest "${CANARY_OWNER}/${CANARY_REPO}" .release-src/LICENSE
-
       - name: Commit + force-push main -- promotion is automatic, not a manual PR
-        env:
-          LATEST_VERSION: ${{ steps.latest.outputs.version }}
-        working-directory: reference-repo-latest
         run: |
+          set -euo pipefail
+          git clone --depth 1 --branch main "git@github.com:${CANARY_OWNER}/${CANARY_REPO}.git" reference-repo-latest
+          cd reference-repo-latest
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -R "$RUNNER_TEMP/trees/main/." .
           git add -A
-          git commit -q -m "canary: refresh main @ create-grist-widget@${LATEST_VERSION}" || {
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --no-verify -q -m "canary: refresh main @ create-grist-widget@${LATEST_VERSION}" || {
             echo "== main already matches @latest -- nothing to push"
             exit 0
           }
@@ -408,25 +421,9 @@ jobs:
           # reference repo (see the header comment above), rebuilt fresh off
           # @latest every run -- same as any real scaffolded widget's own
           # main once its first-release guard has run.
-          git push --force origin HEAD:main
-
-      - name: Delete the retired canary/latest branch, if it still exists
-        run: |
-          # `-C reference-repo-latest`, not a bare `git push <url>` from the
-          # job's own $GITHUB_WORKSPACE -- this job never runs
-          # actions/checkout (nothing here needs this repo's own source), so
-          # the workspace root isn't a git repository at all, and even a
-          # push given a full URL still needs *some* local .git to run from.
-          # Found live: the very first run of this step "succeeded" by
-          # falling into the `|| echo` fallback on a masked
-          # "fatal: not a git repository" error, never actually deleting the
-          # branch it claimed to.
-          git -C reference-repo-latest push origin --delete canary/latest || \
-            echo "== canary/latest already gone -- nothing to delete"
+          git push --no-verify --force origin HEAD:main
 
       - name: Wait for the promoted main to actually deploy, and assert gh-pages exists
-        env:
-          LATEST_VERSION: ${{ steps.latest.outputs.version }}
         run: |
           VERSION_URL="https://${CANARY_OWNER}.github.io/${CANARY_REPO}/v${LATEST_VERSION}/"
           LATEST_URL="https://${CANARY_OWNER}.github.io/${CANARY_REPO}/latest/"

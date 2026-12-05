@@ -1,0 +1,96 @@
+import assert from "node:assert/strict"
+import { readdirSync, readFileSync } from "node:fs"
+import { dirname, join, posix } from "node:path"
+import { test } from "node:test"
+
+import { BUILTINS_ONLY, forbiddenRuns, holdsCredential, importsOf, splitJobs } from "./credential-jobs.mjs"
+
+const ROOT = new URL("../../", import.meta.url)
+const WORKFLOWS = new URL(".github/workflows/", ROOT)
+
+const job = (text) => ({ name: "j", text })
+
+test("every job that holds a credential runs only the guardrails' own code", () => {
+  const credentialJobs = []
+  for (const file of readdirSync(WORKFLOWS).filter((f) => /\.ya?ml$/.test(f))) {
+    const { top, jobs } = splitJobs(readFileSync(new URL(file, WORKFLOWS), "utf8"))
+    for (const j of jobs) {
+      if (!holdsCredential(j, top)) continue
+      credentialJobs.push(`${file}:${j.name}`)
+      assert.deepEqual(forbiddenRuns(j), [], `${file}, job ${j.name}`)
+    }
+  }
+  // The checks find the jobs that hold one; if a rename hides them, this says so.
+  for (const known of ["release.yml:version-pr", "release.yml:publish", "deploy-apps.yml:release-widgets", "deploy-apps.yml:deploy", "template-canary.yml:canary", "labels.yml:sync", "unreleased-widgets.yml:write"]) {
+    assert.ok(credentialJobs.includes(known), `${known} holds a credential`)
+  }
+  // And the jobs that build hold none.
+  for (const builder of ["release.yml:version-build", "release.yml:publish-build", "deploy-apps.yml:release-build", "deploy-apps.yml:build", "template-canary.yml:scaffold", "labels.yml:list", "unreleased-widgets.yml:find"]) {
+    assert.ok(!credentialJobs.includes(builder), `${builder} holds no credential`)
+  }
+})
+
+test("each script a credential-holding job may run imports only Node's built-ins and the others of the list", () => {
+  for (const script of BUILTINS_ONLY) {
+    const { specs, problems } = importsOf(readFileSync(new URL(script, ROOT), "utf8"))
+    assert.deepEqual(problems, [], script)
+    for (const spec of specs) {
+      if (spec.startsWith("node:")) continue
+      const target = posix.normalize(posix.join(dirname(script), spec))
+      assert.ok(spec.startsWith(".") && BUILTINS_ONLY.includes(target), `${script} imports ${spec}`)
+    }
+  }
+})
+
+test("a write permission, a secret or an environment is a credential; a read token isn't", () => {
+  const top = "permissions:\n  contents: read\n"
+  assert.equal(holdsCredential(job("    permissions:\n      contents: write\n"), top), true)
+  assert.equal(holdsCredential(job("    permissions:\n      id-token: write\n"), top), true)
+  assert.equal(holdsCredential(job("    environment: npm\n"), top), true)
+  assert.equal(holdsCredential(job("      - run: x\n        env:\n          K: ${{ secrets.KEY }}\n"), top), true)
+  assert.equal(holdsCredential(job("    permissions:\n      contents: read\n    env:\n      GH_TOKEN: ${{ github.token }}\n"), top), false)
+  // The workflow's write permission, unless the job sets its own.
+  assert.equal(holdsCredential(job("    steps: []\n"), "permissions:\n  contents: write\n"), true)
+  assert.equal(holdsCredential(job("    permissions:\n      contents: read\n"), "permissions: write-all\n"), false)
+  // A comment grants nothing.
+  assert.equal(holdsCredential(job("    # contents: write, later\n"), top), false)
+})
+
+test("installs, package runners and the repository's code are refused; the runner's tools aren't", () => {
+  assert.deepEqual(forbiddenRuns(job("      - run: git push origin HEAD\n      - run: gh api repos/x/pulls\n      - run: node -e 'console.log(1)'\n      - run: tar -xzf a.tgz")), [])
+  assert.deepEqual(forbiddenRuns(job("      - run: node scripts/widgets/labels-sync.mjs < l.json")), [])
+  assert.deepEqual(forbiddenRuns(job("      - run: npm publish ./a.tgz --access public --ignore-scripts\n      - run: npm view a version")), [])
+  for (const bad of [
+    "      - run: pnpm install --frozen-lockfile",
+    "      - uses: pnpm/action-setup@abc # v6",
+    "      - run: npm ci",
+    "      - run: npm create grist-widget@1.0.0 x",
+    "      - run: npx something",
+    "      - run: npm publish ./a.tgz",
+    "      - run: node scripts/widgets/release.mjs dist",
+    '      - run: out=$(node "scripts/widgets/labels.mjs")',
+    "      - run: bash scripts/check-changeset.sh",
+    "      - run: ./scripts/x.sh",
+    "      - uses: ./.github/actions/setup",
+    "      - uses: changesets/action@abc # v2",
+  ]) {
+    assert.notDeepEqual(forbiddenRuns(job(bad)), [], bad)
+  }
+  // A comment may name what the job doesn't run.
+  assert.deepEqual(forbiddenRuns(job("      # no pnpm install here\n      - run: git status")), [])
+})
+
+test("a workflow is read job by job, and an unexpected layout fails rather than slips past", () => {
+  const { top, jobs } = splitJobs("on: push\npermissions: {}\njobs:\n  a:\n    runs-on: x\n  b:\n    runs-on: y\n")
+  assert.match(top, /permissions/)
+  assert.deepEqual(jobs.map((j) => j.name), ["a", "b"])
+  assert.throws(() => splitJobs("on: push\n"), /jobs/)
+  assert.throws(() => splitJobs("jobs:\n  a:\n    runs-on: x\nenv:\n  A: 1\n"), /top-level/)
+})
+
+test("an import of a computed name is reported", () => {
+  assert.deepEqual(importsOf('import fs from "node:fs"\nimport { a } from "./a.mjs"').specs, ["node:fs", "./a.mjs"])
+  assert.deepEqual(importsOf("const m = await import(name)").problems, ["an import() of a computed name"])
+  assert.deepEqual(importsOf('import { createRequire } from "node:module"').problems, ["createRequire, or a require of a computed name"])
+  assert.equal(join("a", "b"), "a/b")
+})

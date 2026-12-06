@@ -170,7 +170,18 @@ check says so in its summary.
 
 ## The maintainer's setup
 
-Three steps, with no App: one deploy key.
+Three steps, with no App: one deploy key. Before them, one setting:
+
+0. **Allow `pull_request_target`.** GitHub restricts this trigger on
+   public repositories by default, and `guardrails.yml` runs on it: until
+   the repository's Actions policy allows it (Settings, Actions, General),
+   every `guardrails` run ends in `startup_failure`, with GitHub's
+   annotation "GitHub restricts pull_request_target on public repositories
+   by default. To allow the event trigger, configure an Actions policy."
+   (first seen on #198, 2026-12-06). Allow it for this repository's own
+   workflows; `guardrails.yml` checks out and runs only `main`'s code.
+   Do it before step 2, or `main` can't take a pull request: its ruleset
+   requires checks that never start.
 
 1. **The agents' identity.**
    - Check that the owner account's tokens are revoked from every agent

@@ -37,15 +37,19 @@ The reasoning behind 0.4.0, and what it left for later, is the
      sessions, local Claude Code, browser and computer-use agents, the
      claude.ai GitHub integration), and an identity of the agents' own
      with `write` access, without the `workflows`, `administration`,
-     `secrets`, `variables` or `environments` permission. Check first that
-     the cloud sessions can use it: if they can't, ADR 0028 doesn't apply
-     (or the repository moves to an organization);
+     `secrets`, `variables` or `environments` permission. The identity
+     (`ai-agent-b`) exists and the cloud sessions use it, but they push
+     through the Claude GitHub App, which holds `workflows`: until they
+     push without it (or the repository moves to an organization), a
+     forged check stays possible, and what only the check guards rests on
+     the agents' rules ([guardrails.md, "A forged check"](./docs/operations/guardrails.md#what-the-checks-cant-stop));
   2. no GitHub App (the maintainer's direction of 2026-12-06): the
      `widgets-dist` deploy key in its environment, for `main` only (step 3
      of [the guardrails' setup](./docs/operations/guardrails.md#the-maintainers-setup));
      no model's API key (ADR 0029);
   3. the rulesets: `main` with `gate`, `guardrails-main` and `tests-main`
-     from GitHub Actions, the code owner's review (`.github/`, `scripts/`),
+     from GitHub Actions, the code owner's review (every path that is a
+     guardrail by its path, `.github/CODEOWNERS`),
      no bypass actor; `widgets-dist` and `gh-pages`
      pushed by that deploy key only (step 2 there:
      `scripts/guardrails/rulesets.mjs main | branches` writes them);

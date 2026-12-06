@@ -120,28 +120,93 @@ export function mergedTip(line, head) {
   return parents[0]
 }
 
-/** The paths CODEOWNERS must give the maintainer: what decides the checks. */
-export const OWNED = ["/.github/", "/scripts/"]
+/**
+ * Paths that must resolve to the maintainer alone in the base's CODEOWNERS:
+ * what the checks run and read, and a new file where they live (so a
+ * directory's rule can't be dropped).
+ */
+export const SENTINELS = [
+  ".github/CODEOWNERS",
+  ".github/guardrails.json",
+  ".github/workflows/guardrails.yml",
+  ".github/workflows/new.yml",
+  "scripts/guardrails/run.mjs",
+  "scripts/guardrails/classify.mjs",
+  "scripts/new.mjs",
+]
+
+/** CODEOWNERS' rules, in order: `[{ line, pattern, owners }]`. */
+export function codeownersRules(text) {
+  return String(text)
+    .split("\n")
+    .map((raw, i) => ({ line: i + 1, text: raw.trim() }))
+    .filter(({ text }) => text && !text.startsWith("#"))
+    .map(({ line, text }) => {
+      const [pattern, ...rest] = text.split(/\s+/)
+      // A comment may follow the owners (were GitHub to read it as owners,
+      // its errors API would report them).
+      const end = rest.findIndex((t) => t.startsWith("#"))
+      return { line, pattern, owners: end === -1 ? rest : rest.slice(0, end) }
+    })
+}
+
+/**
+ * A CODEOWNERS pattern as a regular expression on a path, as GitHub reads
+ * it (gitignore's syntax, without `!` or `[ ]`): a leading `/`, or a `/`
+ * inside, anchors it at the root; a trailing `/` matches what is under a
+ * directory; `*` and `?` stay within a name, `**` crosses them; a pattern
+ * also matches what is under a directory it names.
+ */
+export function codeownersPattern(pattern) {
+  let p = pattern
+  const dir = p.endsWith("/")
+  if (dir) p = p.slice(0, -1)
+  const anchored = p.includes("/")
+  if (p.startsWith("/")) p = p.slice(1)
+  let re = ""
+  for (let i = 0; i < p.length; i++) {
+    const c = p[i]
+    if (c === "*" && p[i + 1] === "*") {
+      if (p[i + 2] === "/") {
+        re += "(?:.*/)?"
+        i += 2
+      } else {
+        re += ".*"
+        i += 1
+      }
+    } else if (c === "*") re += "[^/]*"
+    else if (c === "?") re += "[^/]"
+    else re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&")
+  }
+  return new RegExp(`${anchored ? "^" : "(?:^|/)"}${re}${dir ? "/" : "(?:$|/)"}`)
+}
+
+/** A path's owners: those of the last rule that matches it (none: `[]`). */
+export function codeownersOf(rules, path) {
+  let owners = []
+  for (const rule of rules) if ((rule.re ??= codeownersPattern(rule.pattern)).test(path)) owners = rule.owners
+  return owners
+}
 
 /**
  * What keeps the base's CODEOWNERS from holding the checks' own code:
  * `text` is the file at the base's tip (null if missing), `errors` the
- * errors GitHub's API reports in it. Every rule must name the maintainer
- * alone (a rule with no owner, or another, would lift or share their
- * review), and each of OWNED must be one.
+ * errors GitHub's API reports in it. A rule names the maintainer alone or
+ * no one (no one: the check decides there); another owner would share
+ * their review. Each of SENTINELS must be the maintainer's.
  */
 export function codeownersProblems(text, maintainer, errors = []) {
   if (text === null) return [".github/CODEOWNERS isn't on the base branch"]
   const problems = errors.map((e) => `GitHub reports an error in .github/CODEOWNERS, line ${e.line}: ${e.kind ?? e.message}`)
-  const rules = text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith("#"))
-    .map((line) => line.split(/\s+/))
-  for (const [pattern, ...owners] of rules) {
-    if (owners.length !== 1 || owners[0] !== `@${maintainer}`) problems.push(`${pattern} isn't the maintainer's alone`)
+  const rules = codeownersRules(text)
+  const mine = `@${maintainer}`
+  for (const { line, pattern, owners } of rules) {
+    if (owners.length && (owners.length !== 1 || owners[0] !== mine)) problems.push(`line ${line}, ${pattern}, names another owner than the maintainer`)
   }
-  for (const path of OWNED) if (!rules.some(([pattern]) => pattern === path)) problems.push(`${path} has no rule`)
+  for (const path of SENTINELS) {
+    const owners = codeownersOf(rules, path)
+    if (owners.length !== 1 || owners[0] !== mine) problems.push(`${path} isn't the maintainer's`)
+  }
   return problems.map((p) => p.replace(/[\u0000-\u001f\u007f]/g, "?"))
 }
 

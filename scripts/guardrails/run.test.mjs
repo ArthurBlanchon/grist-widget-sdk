@@ -1,7 +1,19 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { checkRun, codeownersProblems, mergedTip, parseRawDiff, registryUrl, testsResult, withCodeowners } from "./run.mjs"
+import {
+  checkRun,
+  codeownersOf,
+  codeownersPattern,
+  codeownersProblems,
+  codeownersRules,
+  mergedTip,
+  parseRawDiff,
+  registryUrl,
+  SENTINELS,
+  testsResult,
+  withCodeowners,
+} from "./run.mjs"
 
 test("git's -z raw diff, a path with spaces or newlines kept whole, with its mode", () => {
   const z = (a, b, st) => `:${a} ${b} ${"1".repeat(40)} ${"2".repeat(40)} ${st}`
@@ -54,15 +66,42 @@ test("fewer tests fail unless the maintainer approved the head commit", () => {
   assert.equal(testsResult(["x.test.ts: 2 fewer test calls"], true, head).conclusion, "success")
 })
 
+test("CODEOWNERS patterns match as GitHub reads them, the last match winning", () => {
+  const matches = (pattern, path) => codeownersPattern(pattern).test(path)
+  assert.ok(matches("*", "a/b/c.ts") && matches("*", "x"))
+  assert.ok(matches("/docs/", "docs/a/b.md") && !matches("/docs/", "x/docs/a.md") && !matches("/docs/", "docs"))
+  // A trailing / alone doesn't anchor it; one inside does.
+  assert.ok(matches("docs/", "x/docs/a.md") && !matches("a/docs/", "x/a/docs/y.md"))
+  assert.ok(matches(".github/", "a/b/.github/x.yml") && matches(".github/", ".github/x.yml"))
+  assert.ok(matches("AGENTS.md", "AGENTS.md") && matches("AGENTS.md", "a/b/AGENTS.md") && !matches("AGENTS.md", "a/xAGENTS.md"))
+  assert.ok(matches("/TODO.md", "TODO.md") && !matches("/TODO.md", "a/TODO.md"))
+  assert.ok(matches("/widgets/*/src/", "widgets/map/src/a/b.tsx") && !matches("/widgets/*/src/", "widgets/a/b/src/x.ts"))
+  assert.ok(matches("/widgets/_shared/csp.*", "widgets/_shared/csp.ts") && !matches("/widgets/_shared/csp.*", "widgets/_shared/cspx.ts"))
+  assert.ok(matches("/a/**/b.ts", "a/b.ts") && matches("/a/**/b.ts", "a/x/y/b.ts"))
+  assert.ok(matches("/a.b", "a.b") && !matches("/a.b", "axb"), "a dot is a dot")
+  const rules = codeownersRules("* @me\n/docs/\n/docs/decisions/ @me # a comment\n")
+  assert.deepEqual(codeownersOf(rules, "src/x.ts"), ["@me"])
+  assert.deepEqual(codeownersOf(rules, "docs/x.md"), [])
+  assert.deepEqual(codeownersOf(rules, "docs/decisions/x.md"), ["@me"])
+  assert.deepEqual(codeownersOf(codeownersRules(""), "x"), [])
+})
+
 test("CODEOWNERS must give the checks' code to the maintainer alone, with no error from GitHub", () => {
-  const good = "# comment\n/.github/ @me\n/scripts/ @me\n"
+  const good = "# comment\n* @me\n/docs/\n"
   assert.deepEqual(codeownersProblems(good, "me"), [])
+  assert.deepEqual(codeownersProblems("/.github/ @me\n/scripts/ @me\n", "me"), [])
   assert.deepEqual(codeownersProblems(null, "me"), [".github/CODEOWNERS isn't on the base branch"])
-  assert.deepEqual(codeownersProblems("/.github/ @me\n", "me"), ["/scripts/ has no rule"])
-  // A rule with no owner lifts the review; another owner shares it.
-  assert.deepEqual(codeownersProblems(`${good}/scripts/guardrails/\n`, "me"), ["/scripts/guardrails/ isn't the maintainer's alone"])
-  assert.deepEqual(codeownersProblems("/.github/ @me @other\n/scripts/ @me\n", "me"), ["/.github/ isn't the maintainer's alone"])
-  assert.deepEqual(codeownersProblems(good, "renamed"), ["/.github/ isn't the maintainer's alone", "/scripts/ isn't the maintainer's alone"])
+  // A directory with no rule, or one that takes the owner away, lifts the review.
+  assert.deepEqual(codeownersProblems("/.github/ @me\n", "me"), ["scripts/guardrails/run.mjs isn't the maintainer's", "scripts/guardrails/classify.mjs isn't the maintainer's", "scripts/new.mjs isn't the maintainer's"])
+  assert.deepEqual(codeownersProblems(`${good}/.github/workflows/\n`, "me"), [".github/workflows/guardrails.yml isn't the maintainer's", ".github/workflows/new.yml isn't the maintainer's"])
+  assert.deepEqual(codeownersProblems(`${good}/scripts/guardrails/run.mjs\n`, "me"), ["scripts/guardrails/run.mjs isn't the maintainer's"])
+  // Another owner shares it, wherever the rule.
+  assert.deepEqual(codeownersProblems(`${good}/catalog/ @other\n`, "me"), ["line 4, /catalog/, names another owner than the maintainer"])
+  assert.deepEqual(codeownersProblems("* @me @other\n", "me"), [
+    "line 1, *, names another owner than the maintainer",
+    ...SENTINELS.map((p) => `${p} isn't the maintainer's`),
+  ])
+  assert.deepEqual(codeownersProblems(good, "renamed"), ["line 2, *, names another owner than the maintainer", ...SENTINELS.map((p) => `${p} isn't the maintainer's`)])
   assert.deepEqual(codeownersProblems(good, "me", [{ line: 2, kind: "Unknown owner" }]), ["GitHub reports an error in .github/CODEOWNERS, line 2: Unknown owner"])
 })
 

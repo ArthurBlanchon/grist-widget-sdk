@@ -1,12 +1,82 @@
-# What decides the `guardrails` and `tests` checks (ADR 0028, decision 3):
-# the workflows, their configuration and this file (.github/), and the
-# scripts they run (scripts/). main's ruleset requires the code owner's
-# review, so a pull request that changes them needs the maintainer's
-# approval, whatever the checks say. GitHub reads this file from the pull
-# request's base branch.
+# The maintainer's review, which main's ruleset requires (ADR 0028,
+# decision 3; docs/operations/guardrails.md). GitHub reads this file from
+# the pull request's base branch, and the last matching line wins.
 #
-# Every other path has no owner here: the `guardrails` check decides what
-# else needs the maintainer's approval (docs/operations/guardrails.md).
-# scripts/guardrails/codeowners.test.mjs holds both.
-/.github/ @ArthurBlanchon
-/scripts/ @ArthurBlanchon
+# Every path a change to which is always a guardrail is the maintainer's:
+# GitHub then requires their review whatever the `guardrails` check says,
+# even if a check of that name were forged. The paths where a change can
+# be delivery have no owner here: there, the check decides (by author,
+# content, dependencies, criteria). scripts/guardrails/codeowners.test.mjs
+# holds that the two match the check's own rules.
+
+# Everything, a new file included.
+* @ArthurBlanchon
+
+# Where a change can be delivery: no owner.
+/TODO.md
+/package.json
+/pnpm-lock.yaml
+/pnpm-workspace.yaml
+/.changeset/*.md
+/apps/www/content/
+/apps/www/package.json
+/catalog/
+/docs/
+/packages/*/package.json
+/packages/*/tests/
+/templates/grist-widget-template-vite/package.json
+/templates/grist-widget-template-vite/pnpm-workspace.yaml
+/widgets/*/src/
+/widgets/*/SPEC.md
+/widgets/*/package.json
+/widgets/_shared/
+
+# Inside those, what is a guardrail by its path: the maintainer's again.
+/.changeset/README.md @ArthurBlanchon
+/docs/decisions/ @ArthurBlanchon
+/docs/operations/ @ArthurBlanchon
+/packages/create-grist-widget/tests/age-exceptions.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/check.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/codemods.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/demo-page.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/demo.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/manifest.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/package-manager.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/protect.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/protection-check.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/release-check.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/release.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/template-only.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/update.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/upgrade.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/verify-release.test.mjs @ArthurBlanchon
+/widgets/_shared/testing.test.ts @ArthurBlanchon
+/widgets/_shared/vite.ts @ArthurBlanchon
+/widgets/_shared/testing.ts @ArthurBlanchon
+/widgets/_shared/csp.* @ArthurBlanchon
+/widgets/_shared/plugin-api* @ArthurBlanchon
+/widgets/_shared/components.json @ArthurBlanchon
+/widgets/_shared/eslint.config.* @ArthurBlanchon
+/widgets/_shared/tsconfig*.json @ArthurBlanchon
+/widgets/_shared/lib/no-elk.ts @ArthurBlanchon
+
+# Anywhere: what sets what agents, tools and the package manager do.
+AGENTS.md @ArthurBlanchon
+CLAUDE.md @ArthurBlanchon
+AGENTS.local.md @ArthurBlanchon
+CLAUDE.local.md @ArthurBlanchon
+.claude/ @ArthurBlanchon
+.github/ @ArthurBlanchon
+.githooks/ @ArthurBlanchon
+.husky/ @ArthurBlanchon
+.vscode/ @ArthurBlanchon
+.devcontainer/ @ArthurBlanchon
+.mcp.json @ArthurBlanchon
+.npmrc @ArthurBlanchon
+.yarnrc @ArthurBlanchon
+.yarnrc.yml @ArthurBlanchon
+.pnpmfile.cjs @ArthurBlanchon
+.gitattributes @ArthurBlanchon
+.gitmodules @ArthurBlanchon
+.nvmrc @ArthurBlanchon
+.node-version @ArthurBlanchon

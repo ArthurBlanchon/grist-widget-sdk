@@ -1,12 +1,16 @@
 // .github/CODEOWNERS and the `guardrails` workflow (ADR 0028, decision 3).
 // The workflow runs on `pull_request` and `pull_request_review`, as the pull
 // request's merge commit has it, and its checker as main's tip has it.
-// CODEOWNERS gives `.github/` and `scripts/` to the maintainer, and main's
-// ruleset requires the code owner's review, so a pull request that changes
-// them needs their approval whatever the check says. This holds that:
-//   - every file the workflow runs or reads is owned;
-//   - nothing owned is delivery, so CODEOWNERS asks no review the check
-//     wouldn't;
+// CODEOWNERS gives the maintainer every path where a change is always a
+// guardrail, and main's ruleset requires the code owner's review: there,
+// their approval is needed whatever a check of that name says. This holds
+// that:
+//   - every file the workflow runs or reads is the maintainer's;
+//   - a tracked file is owned exactly when a change to it is a guardrail
+//     whatever the change (added, changed, removed, any text), so CODEOWNERS
+//     asks no review the check wouldn't, and misses no path the check
+//     guards by its path alone;
+//   - a new file that CODEOWNERS gives the maintainer is a guardrail too;
 //   - no workflow runs on `pull_request_target`.
 
 import assert from "node:assert/strict"
@@ -15,38 +19,21 @@ import { readdirSync, readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import { sortChanges } from "./classify.mjs"
-import { codeownersProblems } from "./run.mjs"
+import { codeownersOf, codeownersProblems, codeownersRules } from "./run.mjs"
 
 const ROOT = new URL("../../", import.meta.url)
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8")
 const config = JSON.parse(read(".github/guardrails.json"))
 
-/** CODEOWNERS' rules: `[{ pattern, owners }]`. */
-function codeowners(text) {
-  return text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith("#"))
-    .map((line) => {
-      const [pattern, ...owners] = line.split(/\s+/)
-      return { pattern, owners }
-    })
-}
-
-const rules = codeowners(read(".github/CODEOWNERS"))
-// Only root directories (`/dir/`), whose matching is plain: a path is owned
-// when it starts with one.
-const owned = (path) => rules.some(({ pattern }) => path.startsWith(pattern.slice(1)))
+const rules = codeownersRules(read(".github/CODEOWNERS"))
+const owned = (path) => codeownersOf(rules, path).length > 0
 
 const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" }).split("\0").filter(Boolean)
 
-test("CODEOWNERS names the maintainer for root directories only", () => {
-  // As the check reads it on main: otherwise nothing is delivery.
+test("CODEOWNERS names the maintainer or no one, as the check reads it on main", () => {
+  // Otherwise nothing is delivery.
   assert.deepEqual(codeownersProblems(read(".github/CODEOWNERS"), config.maintainer), [])
-  for (const { pattern, owners } of rules) {
-    assert.match(pattern, /^\/[a-z0-9._-]+\/$/, pattern)
-    assert.deepEqual(owners, [`@${config.maintainer}`], pattern)
-  }
+  for (const { pattern, owners } of rules) assert.ok(owners.length === 0 || owners.join() === `@${config.maintainer}`, pattern)
 })
 
 test("every file the guardrails workflow runs or reads is owned", () => {
@@ -62,14 +49,42 @@ test("every file the guardrails workflow runs or reads is owned", () => {
   for (const file of readdirSync(new URL(".github/workflows/", ROOT))) assert.ok(owned(`.github/workflows/${file}`), file)
 })
 
-test("nothing owned is delivery: CODEOWNERS asks no review the check wouldn't", () => {
+const trackedSet = new Set(tracked)
+const texts = new Map()
+const text = (p) => {
+  if (!trackedSet.has(p)) return null
+  if (!texts.has(p)) texts.set(p, read(p))
+  return texts.get(p)
+}
+/** Whether a change to `path` (`status`, with `content` as its text) is a guardrail. */
+function guardrail(path, status, content) {
+  const side = (own) => (p) => (p === path ? own : text(p))
+  const files = [{ status, path, mode: status === "D" ? "000000" : "100644" }]
+  const basePaths = status === "A" ? tracked.filter((p) => p !== path) : tracked
+  const read = { base: side(status === "A" ? null : content), head: side(status === "D" ? null : content) }
+  return !sortChanges({ files, read, basePaths, releaseAuthor: false }).delivery
+}
+/** Whether every change to `path` is a guardrail: added, changed, removed, with its text or another. */
+const always = (path) => ["A", "M", "D"].every((status) => [text(path) ?? "", ""].every((content) => guardrail(path, status, content)))
+
+test("a tracked file is owned exactly when every change to it is a guardrail", () => {
   const ownedFiles = tracked.filter(owned)
-  assert.ok(ownedFiles.length > 10)
-  const text = (p) => (tracked.includes(p) ? read(p) : null)
-  for (const path of ownedFiles) {
-    const { delivery } = sortChanges({ files: [{ status: "M", path, mode: "100644" }], read: { base: text, head: text }, basePaths: tracked, releaseAuthor: false })
-    assert.equal(delivery, false, `${path} is delivery but owned`)
-  }
+  assert.ok(ownedFiles.length > 100 && ownedFiles.length < tracked.length)
+  const asksMore = tracked.filter((p) => owned(p) && !always(p))
+  const misses = tracked.filter((p) => !owned(p) && always(p))
+  assert.deepEqual(asksMore, [], "owned, but a change to it can be delivery: give it no owner")
+  assert.deepEqual(misses, [], "every change to it is a guardrail, but it has no owner: give it the maintainer")
+})
+
+test("a new file CODEOWNERS gives the maintainer is a guardrail", () => {
+  const dirs = new Set(["", ...tracked.map((p) => p.split("/").slice(0, -1).join("/"))])
+  const names = ["new.md", "new.ts", "new.test.ts", "new.json", "new.yaml", "package.json", "SPEC.md"]
+  const paths = [...dirs].flatMap((d) => names.map((n) => (d ? `${d}/${n}` : n))).filter((p) => !trackedSet.has(p))
+  assert.ok(paths.some((p) => !owned(p)) && paths.some(owned))
+  assert.deepEqual(
+    paths.filter((p) => owned(p) && !guardrail(p, "A", "")),
+    [],
+  )
 })
 
 test("no workflow runs on pull_request_target; guardrails runs on pull requests and reviews only", () => {

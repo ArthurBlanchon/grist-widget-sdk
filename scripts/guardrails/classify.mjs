@@ -100,9 +100,15 @@ export function testsGuarded(path, texts, guarded, read = () => null) {
   return false
 }
 
-/** The relative imports of a module's source. */
-export const relativeImports = (source) =>
-  [...(source ?? "").matchAll(/(?:\bfrom\s*|^\s*import\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)["'](\.{1,2}\/[^"']+)["']/gm)].map((m) => m[1])
+/** The relative imports of a module's source (remembered: the tests ask for the same sources many times). */
+const importsSeen = new Map()
+export function relativeImports(source) {
+  const text = source ?? ""
+  if (!importsSeen.has(text)) {
+    importsSeen.set(text, [...text.matchAll(/(?:\bfrom\s*|^\s*import\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)["'](\.{1,2}\/[^"']+)["']/gm)].map((m) => m[1]))
+  }
+  return [...importsSeen.get(text)]
+}
 
 /**
  * Every file `roots` import, themselves included, following relative imports

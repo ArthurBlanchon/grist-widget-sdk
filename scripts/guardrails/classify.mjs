@@ -218,7 +218,7 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
       const change = manifestChange(read.base(path), read.head(path))
       if (change.versionChanged && !releaseAuthor) {
         // A catalog widget's release raises its version in an agent's pull
-        // request until ADR 0027's train lands (ADR 0028, step 5): the
+        // request until ADR 0027's train lands (ADR 0029, step 3): the
         // maintainer approves it. A published package's moves only in the
         // Version Packages pull request.
         let isPrivate = false
@@ -379,7 +379,7 @@ export async function guardrailsCheck({ pr, reviews, files, read, basePaths, tip
       conclusion: "success",
       title: "Delivery",
       summary:
-        "Every change is on ADR 0028's list of delivery, by an author it lists. Until the maintainer's setup of ADR 0029's step 2 is in place, AGENTS.md's \"Who merges what\" decides. After it, delivery merges with no go, except that, until ADR 0027's train lands, a catalog widget's breaking change, raised access, new outbound host or security fix needs the maintainer's approval: its merge is still its release.",
+        "Every change is on ADR 0028's list of delivery, by an author it lists. This isn't merge authority: AGENTS.md's \"Who merges what\" decides (ADR 0029, decision 4), and npm-facing code (packages/, the template) needs the maintainer until it says otherwise.",
     }
   }
   const why = `It needs the maintainer's approval because:\n\n${lines(reasons)}`

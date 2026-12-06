@@ -13,7 +13,7 @@ link it from where the decision is applied.
 | [0001](./0001-two-site-origins.md) | Two independent origins for the site |
 | [0002](./0002-real-grist-only.md) | Widgets render only in a real Grist |
 | [0003](./0003-widgets-use-the-sdk.md) | Widgets read Grist only through the SDK, from one package |
-| [0004](./0004-release-train.md) | One version, one weekly train, published from main only |
+| [0004](./0004-release-train.md) | One version, one weekly train, published from main only (amended by 0029: no weekly cadence) |
 | [0005](./0005-one-declaration.md) | One declaration, and a provider always |
 | [0006](./0006-dependency-age.md) | A minimum age for every dependency |
 | [0007](./0007-widget-factory.md) | This repository is a widget factory |
@@ -36,8 +36,8 @@ link it from where the decision is applied.
 | [0024](./0024-release-0.8-before-m5-m7.md) | 0.8.0 ships once the refactoring is done; M5 and M7 follow it |
 | [0025](./0025-widget-hosting-growth.md) | Hosting that holds at 100 widgets (proposed) |
 | [0026](./0026-one-maintenance-model.md) | One way to maintain a widget, in the catalog or in its own repository |
-| [0027](./0027-widget-release-train.md) | Catalog widgets ship by an approved train; `main` is `/dev/` |
-| [0028](./0028-continuous-delivery.md) | Continuous delivery: approval by design, not by go |
+| [0027](./0027-widget-release-train.md) | Catalog widgets ship by an approved train; `main` is `/dev/` (amended by 0029) |
+| [0028](./0028-continuous-delivery.md) | Continuous delivery: approval by design, not by go (amended by 0029) |
 | [0029](./0029-releases-on-demand.md) | Releases on the maintainer's decision; models through their subscription only (proposed) |
 
 The plans in [`docs/planning/`](../planning/) and

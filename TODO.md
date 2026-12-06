@@ -91,7 +91,7 @@ The reasoning behind 0.4.0, and what it left for later, is the
      `scripts/ci/credential-jobs.test.mjs`). Left for later steps: the
      Cloudflare build still runs merged code in the same process as its
      routing check (step 4), and a widget's demo document isn't tied to
-     its commit (step 5);
+     its commit (step 3);
   2. the `guardrails` and `tests` checks, reported by GitHub Actions with
      no App: computed from the base branch, run again on a review,
      delivery listed by author, path and content (dependencies by
@@ -102,21 +102,24 @@ The reasoning behind 0.4.0, and what it left for later, is the
      workflows and scripts; done once the maintainer's setup (section 0,
      items 1 to 3) is in place, a guardrail pull request has merged on an
      approval instead of a go, and `AGENTS.md`'s "Who merges what" says
-     so (delivery by the agent, npm-facing code included; guardrails and
-     releases by the maintainer's approval);
-  3. ADR 0027's train (the item above), with the release review: before
-     the maintainer approves a release, a fresh session reviews everything
-     since the last release and posts it on the release pull request
-     (`independent-review.md`, `releasing.md`, the `release-train` and
-     `release-widgets` skills, `upkeep.md`);
+     so (guardrails, npm-facing code and widget releases by the
+     maintainer's approval in GitHub; ADR 0029, decision 4);
+  3. ADR 0027's train (the item above), npm and the catalog released
+     apart, checked as built and shipped as checked (reproducible from its
+     commit, the checks on the artifact built from its head, that artifact
+     published by run ID and digest), with the release review: before the
+     maintainer approves a release, a fresh session reviews everything it
+     ships since the last release and posts it on the release pull
+     request (`independent-review.md`, `releasing.md`, the
+     `release-train` and `release-widgets` skills, `upkeep.md`);
   4. the isolation: `/dev/` on its own origin, the released tree built in
      Actions (the routing-file check then out of the build's own process,
      which a widget's Vite config can outlive), `check-widgets` refusing
-     `@plugin`/`@config`;
+     `@plugin`/`@config`. Then `AGENTS.md`: npm-facing code merges as
+     delivery (ADR 0029, decision 4);
   5. after each release, the live checks (site headers, hosted Grist, the
      template canary), the revert release's pull request opened on a
-     confirmed failure, the digest, and the release's checks run on the
-     artifact it ships.
+     confirmed failure, and the digest.
 
   Done when a change has gone from issue to release with only the
   maintainer's release approval.

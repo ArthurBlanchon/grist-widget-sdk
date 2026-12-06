@@ -1,6 +1,8 @@
 # 0027. Catalog widgets ship by an approved train; `main` is `/dev/`
 
-- **Status:** accepted, on the maintainer's go of 2026-12-05 on #192
+- **Status:** accepted, on the maintainer's go of 2026-12-05 on #192;
+  amended by [ADR 0029](./0029-releases-on-demand.md): the npm packages
+  and the catalog are released apart, each when the maintainer decides
 - **Date:** 2026-12-05
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): a catalog widget's merge is no

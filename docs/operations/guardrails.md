@@ -162,14 +162,13 @@ to the issue `ownerActivityIssue` names in `.github/guardrails.json` (until
 it is set, the oldest issue labelled `owner-activity`), and mentions the
 maintainer, so they get an email that a deleted comment doesn't take back.
 
-**A green `guardrails-main` isn't merge authority yet.** Until the setup
-below is in place, `AGENTS.md`'s "Who merges what" still decides. After it
-([ADR 0029](../decisions/0029-releases-on-demand.md)), delivery merges with
-no go, npm-facing code included, since nothing reaches npm or a widget's
-users before the maintainer releases it. Until ADR 0027's train lands, a
-catalog widget's merge is still its release: its breaking change, raised
-access, new outbound host or security fix needs the maintainer's
-approval. The check says so in its summary.
+**A green `guardrails-main` isn't merge authority.** `AGENTS.md`'s "Who
+merges what" decides, and only it: not the check's result, nor a reading of
+whether the setup below is in place. [ADR 0029](../decisions/0029-releases-on-demand.md)
+(decision 4) says what it becomes: at step 2, the maintainer's approval in
+GitHub instead of a go, on a guardrail and on npm-facing code; at step 4,
+once the release review (step 3) and the isolation have landed,
+npm-facing code merges as delivery. The check says so in its summary.
 
 ## The maintainer's setup
 
@@ -384,7 +383,8 @@ The threat model of step 2.
     workflows (ADR 0028, decision 1).
 - **A test made weaker but not fewer.**
   - **What protects it:** nothing here: `tests` counts calls and markers.
-  - **What is left:** the review's (ADR 0028, decision 4).
+  - **What is left:** the release review (ADR 0029, decision 3): until
+    then, nothing reads it on `main`.
 - **The owner's token left on an agent surface.**
   - **What protects it:** `owner-actions.yml` reports every push and review
     the owner account makes, with a mention that emails the maintainer, to
@@ -400,4 +400,5 @@ The threat model of step 2.
 - **An outside contribution re-pushed by an agent as its own.**
   - **What protects it:** nothing here: the author is the agents'
     identity.
-  - **What is left:** the review's (ADR 0028, Consequences).
+  - **What is left:** the release review (ADR 0029, decision 3): until
+    then, nothing reads it on `main`.

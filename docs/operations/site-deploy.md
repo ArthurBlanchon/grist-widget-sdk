@@ -112,8 +112,8 @@ its `package.json`, in the pull request that changes it. Then:
        naming that slug, version and commit;
      - or a declared widget's `demo/demo.grist` and `demo.json`. Nothing
        ties these to the commit yet: build code can replace a served demo
-       document, as before ADR 0028. ADR 0029's step 5 (the release's
-       checks run on the artifact it ships) closes it.
+       document, as before ADR 0028. ADR 0029's step 3 (checked as
+       built, shipped as checked) closes it.
 
      Both jobs run on `main` only: a dispatch from another branch releases
      nothing.

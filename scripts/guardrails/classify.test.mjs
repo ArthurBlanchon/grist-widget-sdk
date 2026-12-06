@@ -48,7 +48,7 @@ test("source, specs that keep their criteria, added changesets and docs are deli
   assert.equal(sorted.delivery, true)
 })
 
-test("npm-facing code, a widget's page and the site's code are delivery (ADR 0030)", () => {
+test("npm-facing code and a widget's page are delivery (ADR 0030)", () => {
   const sorted = reasons({
     "packages/core/src/sdk/x.ts": "export {}\n",
     "packages/core/api/grist-widget-sdk.api.md": "\n",
@@ -62,8 +62,6 @@ test("npm-facing code, a widget's page and the site's code are delivery (ADR 003
     "templates/grist-widget-template-vite/README.md": "\n",
     "widgets/map/index.html": "\n",
     "widgets/map/public/x.geojson": "{}\n",
-    "apps/www/components/x.tsx": "\n",
-    "apps/www/app/page.tsx": "\n",
   })
   assert.deepEqual(sorted.reasons, [])
 })
@@ -79,8 +77,11 @@ test("what builds stays a guardrail around them: configuration, packages' script
     "widgets/map/CHANGELOG.md": "\n",
     "widgets/map/eslint.config.js": "\n",
     "widgets/newone/index.html": "\n",
+    // The site's code runs in the build that places the released widgets.
+    "apps/www/components/x.tsx": "\n",
+    "apps/www/app/page.tsx": "\n",
   })
-  assert.equal(sorted.reasons.length, 9)
+  assert.equal(sorted.reasons.length, 11)
 })
 
 test("guardrails: the build, what a script imports, workflows, scripts, records", () => {
@@ -259,18 +260,23 @@ test("tests of _shared's guarded files are guardrails; other _shared tests are d
   delete BASE["widgets/_shared/lib/format.ts"]
 })
 
-test("a CLI module a script or a configuration file imports is a guardrail, and so are its tests", () => {
+test("a module a script, a configuration file or the site's code imports is a guardrail, and so are its tests; data it imports isn't", () => {
   BASE["packages/core/vitest.config.ts"] = 'import { s } from "./src/setup"\n'
   BASE["packages/core/src/setup.ts"] = "export const s = 1\n"
+  BASE["apps/www/components/cli-help.tsx"] = 'import { HELP } from "../../../packages/create-grist-widget/src/usage.mjs"\n'
+  BASE["packages/create-grist-widget/src/usage.mjs"] = "export const HELP = 1\n"
+  BASE["apps/www/lib/api.ts"] = 'import reference from "../../../packages/core/api/reference.json"\n'
+  BASE["packages/core/api/reference.json"] = "{}\n"
   const sorted = reasons({
     "packages/core/src/setup.ts": "\n",
+    "packages/create-grist-widget/src/usage.mjs": "\n",
+    "packages/core/api/reference.json": "{ }\n",
     "packages/create-grist-widget/tests/demo-page.test.mjs": 'import { d } from "../src/demo-page.mjs"\n',
     "packages/create-grist-widget/tests/help.test.mjs": 'import { h } from "../src/help.mjs"\n',
   })
-  assert.equal(sorted.reasons.length, 2)
-  assert.doesNotMatch(sorted.reasons.join(), /help\.test/)
-  delete BASE["packages/core/vitest.config.ts"]
-  delete BASE["packages/core/src/setup.ts"]
+  assert.equal(sorted.reasons.length, 3)
+  assert.doesNotMatch(sorted.reasons.join(), /help\.test|reference\.json/)
+  for (const p of ["packages/core/vitest.config.ts", "packages/core/src/setup.ts", "apps/www/components/cli-help.tsx", "packages/create-grist-widget/src/usage.mjs", "apps/www/lib/api.ts", "packages/core/api/reference.json"]) delete BASE[p]
 })
 
 test("a symlink or a submodule is a guardrail at any path", () => {

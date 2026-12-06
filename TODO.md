@@ -49,8 +49,9 @@ The reasoning behind 0.4.0, and what it left for later, is the
      forged check stays possible, and ADR 0012's go governs what only the
      check guards ([guardrails.md, "A forged check"](./docs/operations/guardrails.md#what-the-checks-cant-stop));
   2. no GitHub App (the maintainer's direction of 2026-12-06): the
-     `widgets-dist` deploy key in its environment, for `main` only (step 3
-     of [the guardrails' setup](./docs/operations/guardrails.md#the-maintainers-setup));
+     `widgets-dist` deploy key in its environment, for `main` only, with the
+     maintainer as its required reviewer (step 3 of
+     [the guardrails' setup](./docs/operations/guardrails.md#the-maintainers-setup); ADR 0030);
      no model's API key (ADR 0029);
   3. the rulesets: `main` with `gate`, `guardrails-main` and `tests-main`
      from GitHub Actions, the code owner's review (every path that is a

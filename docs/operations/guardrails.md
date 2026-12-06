@@ -43,18 +43,23 @@ anything not a regular file, such as a symlink or a submodule):
     `packages/core/api/`, and the template's `src/`, `public/`,
     `index.html` and `README.md`, except for what builds, checks, packs or
     deploys:
-    - what a script in `scripts/` or a package's `scripts/`, or a
-      `*.config.*` file, imports: today the CLI's `check`, `deploy`,
-      `demo`, `demo-page` (which writes into the site's `_headers`) and
-      `grist-local`;
+    - what a script in `scripts/` or a package's `scripts/`, a
+      `*.config.*` file or the site's code imports: today the CLI's
+      `check`, `deploy`, `demo`, `demo-page` (which writes into the site's
+      `_headers`), `grist-local` and `help`. Imports are read as written: a
+      module a shell script runs by its path, or one imported through a
+      path built at run time (`join`), isn't followed, and data a module
+      imports (JSON) isn't code. CI runs those in jobs that hold no
+      credential, and the release review reads them;
     - the tests of all these, and of `_shared`'s guarded files: a test that
       imports one, names its path, runs a guarded `bin/`, or is named after
       one.
   - A widget's `SPEC.md` that keeps every `**AC-n**`.
   - Added `.changeset/*.md` files.
-  - The site's pages and code (`apps/www/content/`, `app/`, `components/`
-    and `lib/`; its configuration files are guarded), `docs/` outside
-    `decisions/` and `operations/`, and `catalog/`.
+  - The site's pages (`apps/www/content/`; its code and configuration run
+    in the build that places the released widgets, and are guarded until
+    ADR 0028's decision 9 builds them apart), `docs/` outside `decisions/`
+    and `operations/`, and `catalog/`.
   - `TODO.md`, when only whole top-level items are removed (an item and
     its indented lines), and nothing else.
   - Dependency ranges (`scripts/guardrails/deps.mjs`):
@@ -142,7 +147,7 @@ to the check are:
   `package.json`;
 - `pnpm-lock.yaml`, the `pnpm-workspace.yaml` files, the root
   `package.json` and `TODO.md`;
-- `apps/www/content/`, `app/`, `components/` and `lib/`, `catalog/`,
+- `apps/www/content/`, `catalog/`,
   `docs/` outside `decisions/` and `operations/`, and the changesets
   (`.changeset/*.md`).
 
@@ -233,7 +238,10 @@ push there: not with `GITHUB_TOKEN`, an agent's token or the owner's. The
 job checks the archive with a checkout that holds no credential; the key is
 checked out on its own only for the push, which runs nothing but git.
 Cloudflare's build of gristwidgets.com, which reads `widgets-dist`, then
-serves only what the release job pushed. A direct change to it (withdrawing
+serves only what the release job pushed, as long as nothing else in the
+same build changes the copy (the MDX pages and the dependencies run there
+too, [ADR 0030](../decisions/0030-process-and-releases.md), until ADR 0028's
+decision 9 builds the released tree apart). A direct change to it (withdrawing
 a version, say) is the maintainer's: they lift the ruleset for it.
 
 **`owner-actions.yml`** adds every push and review made by the owner account
@@ -324,7 +332,10 @@ public repositories since 2026-12-02. Leave that block in place.
      deploy key through.
    - Settings, Environments: configure `widgets-dist` (GitHub creates it
      the first time the release job names it; create it if it isn't
-     there): deployment branches `main` only, no reviewer. Add the private
+     there): deployment branches `main` only, and you as its required
+     reviewer, with "Prevent self-review" on ([ADR 0029](../decisions/0029-releases-on-demand.md),
+     decision 1): a widget's release is then your approval of that job,
+     outside any check, while a check can be forged. Add the private
      key there as the secret `WIDGETS_DIST_DEPLOY_KEY`, then delete both
      files.
    - Check that the `github-pages` and `npm` environments deploy from

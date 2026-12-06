@@ -51,15 +51,18 @@ const ANYWHERE_GUARDED = [
  * The roots of the guarded import closure: what builds, checks, packs or
  * deploys, in CI, in a release or in the site's build (which also places the
  * released widgets): the catalog's build, every script, the packages' own
- * scripts, and every `*.config.*` file. What they import is a guardrail too,
- * wherever it is (ADR 0030): an npm-facing module a script runs is the
- * process's, not only the package's.
+ * scripts, every `*.config.*` file, and the site's code, which that build
+ * runs. What they import is a guardrail too, wherever it is (ADR 0030): an
+ * npm-facing module a script runs is the process's, not only the package's.
+ * Imports are read as written: a module a shell script runs by its path, or
+ * an import built with `join`, isn't followed (`guardrails.md`).
  */
 export const closureRoots = (basePaths) => [
   "widgets/_shared/vite.ts",
   ...basePaths.filter((p) => /\.(m?js|cjs|tsx?|mts)$/.test(p) && SHARED_GUARDED.some((re) => re.test(p))),
   ...basePaths.filter((p) => /^(packages\/[^/]+\/)?scripts\/.+\.(m?js|cjs|ts|mts)$/.test(p)),
   ...basePaths.filter((p) => /(^|\/)[^/]+\.config\.(m?js|cjs|ts|mts)$/.test(p)),
+  ...basePaths.filter((p) => /^apps\/www\/(app|components|lib)\/.+\.(m?js|cjs|tsx?|mts)$/.test(p)),
 ]
 
 /**
@@ -102,9 +105,11 @@ export function relativeImports(source) {
 }
 
 /**
- * Every file `roots` import, themselves included, following relative imports
- * through `read` (the base's text). An import is tried as written, then with
- * the usual extensions.
+ * Every module `roots` import, themselves included, following relative
+ * imports through `read` (the base's text). An import is tried as written,
+ * then with the usual extensions. Data a module imports (JSON, CSS) isn't
+ * code that runs, and isn't in it: `packages/core/api/reference.json`, which
+ * the site renders, stays the SDK's.
  */
 export function importClosure(roots, read) {
   const seen = new Set()
@@ -113,7 +118,7 @@ export function importClosure(roots, read) {
     const file = queue.shift()
     if (seen.has(file)) continue
     const text = read(file)
-    if (text === null) continue
+    if (text === null || !/\.(m?js|cjs|tsx?|mts|jsx)$/.test(file)) continue
     seen.add(file)
     for (const spec of relativeImports(text)) {
       const target = posix.normalize(posix.join(dirname(file), spec))
@@ -281,9 +286,10 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
       if (status !== "A") why("a changeset changed or removed (only an added one is delivery)")
       continue
     }
-    // The site's pages and their code (ADR 0030); its build configuration is
-    // a `*.config.*` file, guarded above.
-    if (/^apps\/www\/(content|app|components|lib)\//.test(path) || path.startsWith("catalog/")) continue
+    // The site's pages (ADR 0030). Its code runs in the build that places
+    // the released widgets, so it stays a guardrail until ADR 0028's
+    // decision 9 builds them apart.
+    if (path.startsWith("apps/www/content/") || path.startsWith("catalog/")) continue
     if (path.startsWith("docs/")) {
       if (/^docs\/(decisions|operations)\//.test(path)) why("a decision or a procedure")
       continue

@@ -17,15 +17,13 @@
 * @ArthurBlanchon
 
 # Where a change can be delivery: no owner. npm-facing code, the site's
-# pages and code, the widgets' code and pages. Packages and widgets by name:
+# pages (not its code, which runs in the build that places the released
+# widgets), the widgets' code and pages. Packages and widgets by name:
 # a new one (its manifest, its install scripts) is the maintainer's until
 # its first pull request, which adds its lines here.
 /TODO.md
 /.changeset/*.md
-/apps/www/app/
-/apps/www/components/
 /apps/www/content/
-/apps/www/lib/
 /catalog/
 /docs/
 /packages/core/README.md
@@ -93,8 +91,8 @@
 
 # Inside those, what is a guardrail whatever the edit: the maintainer's
 # again. That is, what builds or checks the catalog or runs in CI (the CLI
-# modules scripts/ imports among them), and the tests that name or import
-# it.
+# modules scripts/ and the site's code import among them), and the tests
+# that name or import it.
 /.changeset/README.md @ArthurBlanchon
 /docs/decisions/ @ArthurBlanchon
 /docs/operations/ @ArthurBlanchon
@@ -105,6 +103,7 @@
 /packages/create-grist-widget/src/demo-page.mjs @ArthurBlanchon
 /packages/create-grist-widget/src/deploy.mjs @ArthurBlanchon
 /packages/create-grist-widget/src/grist-local.mjs @ArthurBlanchon
+/packages/create-grist-widget/src/help.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/check.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/demo-page.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/demo.test.mjs @ArthurBlanchon

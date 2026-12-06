@@ -77,20 +77,15 @@ The reasoning behind 0.4.0, and what it left for later, is the
   The `widgets` environment and its Cloudflare deploy hook are the
   maintainer's. Done when a train has shipped a widget through it. Until
   then, ADR 0012 and today's release job hold as written.
-- [ ] **Credentials apart from merged code** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md),
-  decision 2): today, merged code runs next to write credentials in
-  `release-widgets` (`contents: write`), `version-pr`, `publish` (npm
-  OIDC), the template canary (its deploy key), and the site build, which
-  copies the docs' output, routing files included, into the deploy. Since
-  agents already merge docs and widget patches, this matters now,
-  whatever ADR 0028 becomes. Builds in jobs without credentials, artifacts
-  checked by run ID and digest, pushes and publishes in jobs that run only
-  guardrail code, routing files only from guardrail code. On the go
-  (`.github/`, `scripts/`).
 - [ ] **Continuous delivery** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md)),
   once accepted, step by step, each only after the one before and after
   the maintainer's setup it needs (section 0):
-  1. credentials apart from merged code (the item above);
+  1. credentials apart from merged code: done (builds without credentials,
+     pushes and publishes that install nothing, held by
+     `scripts/ci/credential-jobs.test.mjs`). Left for later steps: the
+     Cloudflare build still runs merged code in the same process as its
+     routing check (step 4), and a widget's demo document isn't tied to
+     its commit (step 6);
   2. the check App, and the `guardrails` and `tests` checks: computed from
      the base branch, run again on a review, delivery listed by author,
      path and content (dependencies by registry, integrity and age),
@@ -99,7 +94,9 @@ The reasoning behind 0.4.0, and what it left for later, is the
      request run or loaded, the agent step holding only the model's key,
      a structured verdict stored by commit and by patch, fails closed;
   4. the isolation: `/dev/` on its own origin, the released tree built in
-     Actions, `check-widgets` refusing `@plugin`/`@config`;
+     Actions (the routing-file check then out of the build's own process,
+     which a widget's Vite config can outlive), `check-widgets` refusing
+     `@plugin`/`@config`;
   5. ADR 0027's train (the item above);
   6. the train cut from a commit that waited its time and checked as
      built, the 72-hour class with a notice, the hold, the security path,

@@ -41,6 +41,7 @@ import { demoPageHtml, GRIST_STATIC_VERSION } from "../packages/create-grist-wid
 import { copyGristStatic } from "./site/grist-static.mjs"
 import { siteHeaders } from "./site/headers.mjs"
 import { redirectFiles } from "./site/redirects.mjs"
+import { projectFunctions, routingFiles } from "./site/routing.mjs"
 import { assess, measure } from "./site/budget.mjs"
 import { writeSiteCatalog } from "./widgets/catalog.mjs"
 import { declaredVersions, latestVersion, majorChannels, RELEASE_BRANCH, releasedVersions, unreleased } from "./widgets/dist.mjs"
@@ -256,6 +257,14 @@ function buildTemplatePreview() {
   return outDir
 }
 
+// Routing files come from this script only (scripts/site/routing.mjs, ADR
+// 0028): a `functions/` in the repository would be compiled into the origin
+// by Cloudflare Pages, whatever this build does.
+if (projectFunctions(repoRoot).length) {
+  console.error("::error::the repository has a functions/ directory, which Cloudflare Pages would serve. Refusing to build.")
+  process.exit(1)
+}
+
 console.log(
   `Building site\n  SITE_BASE        ${siteBase || "(domain root)"}\n` +
     `  grist-static base     ${gristStaticBase}\n` +
@@ -328,6 +337,15 @@ for (const file of ["catalog.json", "grist-widgets.json"]) {
   }
 }
 writeSiteCatalog(join(outDir, "widgets"), siteUrl, { channels: catalogChannels })
+
+// Every routing file in ./site is written below, by this script. One in what
+// the docs, the widgets, grist-static or the template preview built would
+// decide what every path of the origin answers: refused.
+const routing = routingFiles(outDir)
+if (routing.length) {
+  console.error(`::error::the built site holds routing files only this script may write: ${routing.join(", ")}. Refusing to publish.`)
+  process.exit(1)
+}
 
 // GitHub Pages runs everything through Jekyll by default, which silently drops
 // any top-level directory starting with `_` — including Next's own `_next/`

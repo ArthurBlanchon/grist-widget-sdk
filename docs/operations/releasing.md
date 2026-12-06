@@ -23,7 +23,7 @@ always scaffolds with `grist-widget-sdk` x.y.z.
 already exists on the registry** — there's no npm package settings page to
 attach a Trusted Publisher to until the name has been claimed at least once.
 Skipping this for a brand-new package fails with a confusing
-`npm error code E404` from inside `changeset publish` the first time CI tries
+`npm error code E404` from the `publish` job the first time CI tries
 to publish it (hit for real with `create-grist-widget`'s first release,
 2026-07-12 — see CHANGELOG). Any future new publishable package needs the
 same two steps:
@@ -101,18 +101,36 @@ Two changelogs, two audiences:
 
 `.github/workflows/release.yml` runs on every push to `main`. Its `plan` job
 reads what the push asks for (`scripts/release/release-plan.mjs`), and at
-most one of the two others runs:
+most one of the two paths runs:
 
-1. **With pending changesets** → `version-pr` opens or updates a **"Version
-   Packages" PR**. It bumps `packages/core/package.json` and writes the new
+1. **With pending changesets** → the **"Version Packages" PR** is opened or
+   updated. It bumps `packages/core/package.json` and writes the new
    version's entries into `packages/core/CHANGELOG.md`, consuming the
    changeset files. It has no environment, so it never waits for anyone.
 2. **Merge the Version PR** → a published package's version is no longer
-   on npm and no changeset is pending, so `publish` runs: it **publishes to npm over OIDC** and creates
-   the git tag and GitHub Release. It is the only job in the `npm`
-   environment, whose required reviewer is the maintainer: **one approval
-   per release**, at
+   on npm and no changeset is pending, so the packages are **published to
+   npm over OIDC**, and the git tags and GitHub Releases created. The
+   `publish` job is the only one in the `npm` environment, whose required
+   reviewer is the maintainer: **one approval per release**, at
    Actions → the run → *Review deployments*.
+
+Each path is two jobs, so that the credentials never meet the code they
+publish ([ADR 0028](../decisions/0028-continuous-delivery.md), decision 2):
+
+| Job | Holds | Runs |
+| --- | --- | --- |
+| `version-build` | a read-only token | `pnpm install`, `changeset version`, and `scripts/release/notes.mjs` for the pull request's body: a patch and the body, archived with their sha256 |
+| `version-pr` | `contents` and `pull-requests: write` (or `CHANGESET_PUSH_TOKEN`) | nothing installed: checks the archive's digest, applies the patch only if it changes nothing but the two packages' `package.json` (their `version`, raised, and nothing else) and `CHANGELOG.md` and deletes changesets, pushes `changeset-release/main`, opens or updates the pull request |
+| `publish-build` | a read-only token | `pnpm install`, the SDK's build, `pnpm pack` of each package (its `prepack` included) and its release notes |
+| `publish` | npm's OIDC token, `contents: write` | nothing installed: checks the archive's digest, that it holds exactly the two tarballs, each with every entry under `package/` once and written one way (no empty, `.` or `..` segment), files and directories only, and a manifest whose name, version, scripts, `bin`, entry points and dependencies are the merged commit's. Then npm's own reading of the tarball (`npm publish --dry-run --json --ignore-scripts`) must give the same name and version, and `npm publish <tarball> --ignore-scripts`, the tags (`<name>@<version>`, on the commit) and the GitHub Releases |
+
+A re-run of `publish` publishes only what npm doesn't have, and creates
+only the tags and releases that are missing.
+
+`scripts/ci/credential-jobs.test.mjs` holds every workflow to this: a job
+with a write permission, a secret or an environment installs nothing, runs
+no package manager, and runs only the scripts it lists, which import
+nothing but Node's built-ins.
 
 A push with nothing to version or publish (most of them) runs `plan` alone
 and leaves nothing waiting.
@@ -120,7 +138,7 @@ and leaves nothing waiting.
 **A publish left behind.** If the `publish` run of the Version Packages
 merge is rejected or fails, and a changeset is merged before it is redone,
 later pushes only version: their checkout has changesets, from which
-changesets/action never publishes. `plan` warns ("not on npm, but
+nothing publishes. `plan` warns ("not on npm, but
 changesets are pending"). Re-run the failed `publish` job of the merge
 commit's run (Actions → that run → Re-run failed jobs): its checkout has no
 changeset, so it publishes the version npm doesn't have. Before 2026-11-15 one job did both, in the `npm`
@@ -156,8 +174,8 @@ version already replaced. Before merging it:
 
 ### `CHANGESET_PUSH_TOKEN` (optional — makes bot pushes run CI)
 
-`release.yml` pushes commits on its own (the Version Packages branch, then
-the release tags). Pushed with the default `GITHUB_TOKEN`, GitHub parks
+`release.yml` pushes on its own: the Version Packages branch, then the
+release tags. Pushed with the default `GITHUB_TOKEN`, GitHub parks
 every CI run they trigger as **action_required** — the PR shows only
 the Cloudflare check until someone re-runs the runs by hand from the
 Actions tab, and unapproved runs expire as failures after 30 days.
@@ -222,7 +240,12 @@ deploy. Then it does two things on
 
 Needs `TEMPLATE_CANARY_DEPLOY_KEY`: an SSH deploy key with write access,
 scoped to *only* that one reference repo (not a PAT — a leaked deploy key
-can't reach anything else). To rotate it: generate a new keypair
+can't reach anything else). The key never meets the CLI it checks: the
+`scaffold` job runs both `npm create grist-widget` (the CLI and the
+scaffold's install) with no credential and hands on an archive of each
+scaffold's tracked files; the `canary` job holds the key, installs nothing,
+checks the archive's digest, that it holds plain files and no `.git`, and
+pushes. To rotate it: generate a new keypair
 (`ssh-keygen -t ed25519 -f canary_key -N ""`), replace the deploy key on
 `grist-widget-template` (Settings → Deploy keys), update the
 `TEMPLATE_CANARY_DEPLOY_KEY` secret here, then delete the local keypair

@@ -4,6 +4,11 @@ name: Labels
 # a widget:<slug> per catalog widget, the area:* labels and the kinds the
 # issue forms set. Created or updated on main when a widget comes or its
 # title changes; never deleted.
+#
+# Two jobs, so that the catalog's code never runs next to the token that
+# writes labels (ADR 0028, decision 2): `list` reads the catalog with no
+# credential, and `sync` checks each label and writes it with
+# scripts/widgets/labels-sync.mjs, which imports only Node's built-ins.
 
 on:
   push:
@@ -11,6 +16,7 @@ on:
     paths:
       - "widgets/*/SPEC.md"
       - "scripts/widgets/labels.mjs"
+      - "scripts/widgets/labels-sync.mjs"
       - "scripts/widgets/check-widgets.mjs"
       - ".github/workflows/labels.yml"
   workflow_dispatch:
@@ -23,13 +29,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  sync:
+  list:
     # main's own script only, a manual run from another branch included.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      issues: write
+    outputs:
+      labels: ${{ steps.list.outputs.labels }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,7 +48,26 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - run: node scripts/widgets/labels.mjs --sync
+      - id: list
+        run: echo "labels=$(node scripts/widgets/labels.mjs --compact)" >> "$GITHUB_OUTPUT"
+
+  sync:
+    needs: list
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/widgets/labels-sync.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: printf '%s' "$LABELS" | node scripts/widgets/labels-sync.mjs
         env:
+          LABELS: ${{ needs.list.outputs.labels }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

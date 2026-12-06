@@ -2,13 +2,12 @@
 // The repository's issue labels, from the catalog (plan 0.8, M5 item 14):
 // a `widget:<slug>` per catalog widget, the `area:*` labels, and the kinds
 // the issue forms set. `node scripts/widgets/labels.mjs` prints them as
-// JSON; `--sync` creates or updates each with `gh label create --force`
-// (the labels workflow runs it on main). The catalog is the labels' source:
+// JSON, on one line with `--compact`; labels-sync.mjs creates or updates
+// each, in a job of its own (the labels workflow, on main). The catalog is the labels' source:
 // a run resets the colour and description of every label it knows, an edit
 // made by hand included. A label is never deleted here: an issue may still
 // carry one of a retired widget.
 
-import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -55,14 +54,7 @@ export const allLabels = (dir = WIDGETS_DIR) => [...KIND_LABELS, ...AREA_LABELS,
 
 function main() {
   const labels = allLabels()
-  if (!process.argv.includes("--sync")) {
-    console.log(JSON.stringify(labels, null, 2))
-    return
-  }
-  for (const l of labels) {
-    execFileSync("gh", ["label", "create", l.name, "--color", l.color, "--description", l.description, "--force"], { stdio: "inherit" })
-  }
-  console.log(`labels: ${labels.length} created or updated`)
+  console.log(process.argv.includes("--compact") ? JSON.stringify(labels) : JSON.stringify(labels, null, 2))
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) main()

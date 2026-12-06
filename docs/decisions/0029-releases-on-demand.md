@@ -3,7 +3,10 @@
 - **Status:** accepted, on the maintainer's go of 2026-12-06 on #200;
   amended on the maintainer's go of 2026-12-06 on #201: the release
   review (decision 3) applies from then, ahead of step 3
-  (`independent-review.md`)
+  (`independent-review.md`); amended by
+  [ADR 0030](./0030-process-and-releases.md): npm-facing code is delivery
+  now, not from step 4 (decision 4), and the release review also reads
+  `.github/` and `scripts/` (decision 3)
 - **Date:** 2026-12-06
 - **Amends:**
   - [ADR 0028](./0028-continuous-delivery.md):

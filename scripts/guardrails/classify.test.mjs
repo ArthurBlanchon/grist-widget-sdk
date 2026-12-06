@@ -14,6 +14,8 @@ const BASE = {
   "packages/create-grist-widget/src/protect.mjs": 'import { x } from "./release.mjs"\n',
   "packages/create-grist-widget/src/release.mjs": "export const x = 1\n",
   "packages/create-grist-widget/src/help.mjs": "export {}\n",
+  "packages/create-grist-widget/src/demo-page.mjs": "export const d = 1\n",
+  "scripts/build-site.mjs": 'import { d } from "../packages/create-grist-widget/src/demo-page.mjs"\n',
   "TODO.md": "# TODO\n\n- [ ] one\n- [ ] two\n",
   "package.json": JSON.stringify({ name: "root", private: true, scripts: { test: "turbo test" }, devDependencies: { turbo: "^2.11.0" } }),
 }
@@ -46,18 +48,42 @@ test("source, specs that keep their criteria, added changesets and docs are deli
   assert.equal(sorted.delivery, true)
 })
 
-test("npm-facing code is a guardrail until ADR 0029's step 4", () => {
+test("npm-facing code, a widget's page and the site's code are delivery (ADR 0030)", () => {
   const sorted = reasons({
     "packages/core/src/sdk/x.ts": "export {}\n",
+    "packages/core/api/grist-widget-sdk.api.md": "\n",
+    "packages/core/README.md": "\n",
     "packages/create-grist-widget/src/help.mjs": "export const h = 1\n",
+    "packages/create-grist-widget/src/protect.mjs": "\n",
+    "packages/create-grist-widget/src/release.mjs": "\n",
+    "packages/create-grist-widget/bin/create-grist-widget.mjs": "\n",
+    "packages/create-grist-widget/tests/protect.test.mjs": 'import { p } from "../src/protect.mjs"\n',
     "templates/grist-widget-template-vite/src/app/App.tsx": "\n",
+    "templates/grist-widget-template-vite/README.md": "\n",
+    "widgets/map/index.html": "\n",
+    "widgets/map/public/x.geojson": "{}\n",
+    "apps/www/components/x.tsx": "\n",
+    "apps/www/app/page.tsx": "\n",
   })
-  assert.equal(sorted.delivery, false)
-  assert.equal(sorted.reasons.length, 3)
-  for (const r of sorted.reasons) assert.match(r, /npm-facing code: the maintainer's approval until ADR 0029's step 4$/)
+  assert.deepEqual(sorted.reasons, [])
 })
 
-test("guardrails: the build, the CLI's security modules and what they import, workflows, scripts, records", () => {
+test("what builds stays a guardrail around them: configuration, packages' scripts, a new widget's page", () => {
+  const sorted = reasons({
+    "packages/core/tsup.config.ts": "\n",
+    "packages/core/scripts/api-report.mjs": "\n",
+    "packages/core/tsconfig/app.json": "{}\n",
+    "packages/core/CHANGELOG.md": "\n",
+    "templates/grist-widget-template-vite/vite.config.ts": "\n",
+    "apps/www/next.config.mjs": "\n",
+    "widgets/map/CHANGELOG.md": "\n",
+    "widgets/map/eslint.config.js": "\n",
+    "widgets/newone/index.html": "\n",
+  })
+  assert.equal(sorted.reasons.length, 9)
+})
+
+test("guardrails: the build, what a script imports, workflows, scripts, records", () => {
   const sorted = reasons({
     "widgets/_shared/vite.ts": "\n",
     "widgets/_shared/lib/paths.ts": "\n",
@@ -65,9 +91,7 @@ test("guardrails: the build, the CLI's security modules and what they import, wo
     "widgets/_shared/testing.ts": "\n",
     "widgets/_shared/plugin-api/grist-plugin-api.js": "\n",
     "widgets/_shared/tsconfig.json": "{}\n",
-    "packages/create-grist-widget/src/protect.mjs": "\n",
-    "packages/create-grist-widget/src/release.mjs": "\n",
-    "packages/create-grist-widget/bin/create-grist-widget.mjs": "\n",
+    "packages/create-grist-widget/src/demo-page.mjs": "\n",
     "widgets/map/vite.config.ts": "\n",
     "widgets/newone/src/App.tsx": "\n",
     "widgets/map/SPEC.md": "## Acceptance criteria\n\n- **AC-1** one\n",
@@ -88,9 +112,7 @@ test("guardrails: the build, the CLI's security modules and what they import, wo
     "widgets/_shared/testing.ts",
     "widgets/_shared/plugin-api/grist-plugin-api.js",
     "widgets/_shared/tsconfig.json",
-    "packages/create-grist-widget/src/protect.mjs",
-    "packages/create-grist-widget/src/release.mjs",
-    "packages/create-grist-widget/bin/create-grist-widget.mjs",
+    "packages/create-grist-widget/src/demo-page.mjs",
     "widgets/map/vite.config.ts",
     "widgets/newone/src/App.tsx",
     "widgets/map/SPEC.md",
@@ -105,7 +127,7 @@ test("guardrails: the build, the CLI's security modules and what they import, wo
   ]) {
     assert.ok(paths.includes(p), p)
   }
-  assert.equal(paths.length, 20)
+  assert.equal(paths.length, 18)
   assert.match(sorted.reasons.find((r) => r.includes("SPEC.md")), /removes AC-2/)
 })
 
@@ -237,16 +259,18 @@ test("tests of _shared's guarded files are guardrails; other _shared tests are d
   delete BASE["widgets/_shared/lib/format.ts"]
 })
 
-test("the CLI's update and install planning are security modules", () => {
-  BASE["packages/create-grist-widget/src/update.mjs"] = "export {}\n"
-  BASE["packages/create-grist-widget/src/package-manager.mjs"] = "export {}\n"
+test("a CLI module a script or a configuration file imports is a guardrail, and so are its tests", () => {
+  BASE["packages/core/vitest.config.ts"] = 'import { s } from "./src/setup"\n'
+  BASE["packages/core/src/setup.ts"] = "export const s = 1\n"
   const sorted = reasons({
-    "packages/create-grist-widget/src/update.mjs": "\n",
-    "packages/create-grist-widget/src/package-manager.mjs": "\n",
+    "packages/core/src/setup.ts": "\n",
+    "packages/create-grist-widget/tests/demo-page.test.mjs": 'import { d } from "../src/demo-page.mjs"\n',
+    "packages/create-grist-widget/tests/help.test.mjs": 'import { h } from "../src/help.mjs"\n',
   })
   assert.equal(sorted.reasons.length, 2)
-  delete BASE["packages/create-grist-widget/src/update.mjs"]
-  delete BASE["packages/create-grist-widget/src/package-manager.mjs"]
+  assert.doesNotMatch(sorted.reasons.join(), /help\.test/)
+  delete BASE["packages/core/vitest.config.ts"]
+  delete BASE["packages/core/src/setup.ts"]
 })
 
 test("a symlink or a submodule is a guardrail at any path", () => {
@@ -274,10 +298,9 @@ test("instruction files, tool settings and package configuration are guardrails 
   assert.equal(sorted.reasons.length, 10)
 })
 
-test("the scripts CI runs, the CLI's deploy, what they import, and the tests of guarded code are guardrails", () => {
-  BASE["scripts/widgets/check.mjs"] = 'import { r } from "../../widgets/_shared/report.mjs"\n'
+test("the scripts CI runs, what they import, and the tests of guarded code are guardrails", () => {
+  BASE["scripts/widgets/check.mjs"] = 'import { r } from "../../widgets/_shared/report.mjs"\nimport "../../packages/create-grist-widget/src/protection-check.mjs"\n'
   BASE["widgets/_shared/report.mjs"] = "export const r = 1\n"
-  BASE["packages/create-grist-widget/bin/grist-widget-deploy.mjs"] = 'import "../src/protection-check.mjs"\n'
   BASE["packages/create-grist-widget/src/protection-check.mjs"] = "export {}\n"
   BASE["packages/create-grist-widget/tests/deploy-imports.test.mjs"] = 'const entry = "src/protection-check.mjs"\n'
   BASE["packages/create-grist-widget/tests/protect.test.mjs"] = "\n"
@@ -294,9 +317,8 @@ test("the scripts CI runs, the CLI's deploy, what they import, and the tests of 
     "widgets/_shared/report.mjs",
     "packages/create-grist-widget/src/protection-check.mjs",
     "packages/create-grist-widget/tests/deploy-imports.test.mjs",
-    "packages/create-grist-widget/tests/protect.test.mjs",
   ])
-  for (const p of ["scripts/widgets/check.mjs", "widgets/_shared/report.mjs", "packages/create-grist-widget/bin/grist-widget-deploy.mjs", "packages/create-grist-widget/src/protection-check.mjs"]) delete BASE[p]
+  for (const p of ["scripts/widgets/check.mjs", "widgets/_shared/report.mjs", "packages/create-grist-widget/src/protection-check.mjs"]) delete BASE[p]
   for (const p of ["deploy-imports", "protect", "help"]) delete BASE[`packages/create-grist-widget/tests/${p}.test.mjs`]
 })
 
@@ -328,12 +350,15 @@ test("what is guarded is read at the base branch's tip too: an old branch can't 
   delete BASE["widgets/_shared/lib/extra.ts"]
 })
 
-test("a test that reaches guarded code through what it imports, or runs the bin, is a guardrail", () => {
+test("a test that reaches guarded code through what it imports is a guardrail; one that runs an unguarded bin isn't", () => {
+  BASE["scripts/smoke/run.mjs"] = 'import "../../packages/create-grist-widget/src/protect.mjs"\n'
   BASE["packages/create-grist-widget/src/update.mjs"] = 'import "./protect.mjs"\n'
   BASE["packages/create-grist-widget/tests/update.test.mjs"] = 'import "../src/update.mjs"\n'
   BASE["packages/create-grist-widget/tests/cli.test.mjs"] = 'const cli = "bin/create-grist-widget.mjs"\n'
   const sorted = reasons({ "packages/create-grist-widget/tests/update.test.mjs": "\n", "packages/create-grist-widget/tests/cli.test.mjs": "\n" })
-  assert.equal(sorted.reasons.length, 2)
+  assert.equal(sorted.reasons.length, 1)
+  assert.match(sorted.reasons[0], /update\.test/)
+  delete BASE["scripts/smoke/run.mjs"]
   for (const p of ["src/update.mjs", "tests/update.test.mjs", "tests/cli.test.mjs"]) delete BASE[`packages/create-grist-widget/${p}`]
 })
 

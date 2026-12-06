@@ -37,19 +37,19 @@ maintainer's go. Two rows: the stricter one applies.
 
 | A green pull request that… | Merged by |
 | --- | --- |
-| Changes a catalog widget without changing its version, as a patch or a minor would (no column removed, renamed or retyped, no higher `access`, no new outbound host, options read as before) | The agent |
-| Changes `widgets/_shared/` without breaking a widget | The agent |
-| Changes the docs site's pages, `docs/` outside `decisions/`, `catalog/`, `TODO.md` | The agent |
+| Changes the SDK's, the CLI's or the template's code, README, API report or tests | The agent |
+| Changes a catalog widget (its code, spec with its criteria kept, page, public files) without changing its version, breaking or not ([ADR 0030](./docs/decisions/0030-process-and-releases.md)): its release review weighs it | The agent |
+| Changes `widgets/_shared/` outside what builds or checks the catalog | The agent |
+| Changes the docs site's pages and code (not its configuration), `docs/` outside `decisions/` and `operations/`, `catalog/`, `TODO.md` | The agent |
 | Adds or fixes tests (never skips, deletes or weakens one) | The agent |
-| Bumps a dependency by a patch or a minor | The agent |
+| Moves an existing dependency's range, by any amount, within what the `guardrails` check allows | The agent |
 | Changes or first declares a catalog widget's version: its release ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)) | The maintainer's go |
-| Changes a catalog widget in a breaking way, raises its access, or adds an outbound host | The maintainer's go |
-| Changes `packages/core/`, `packages/create-grist-widget/` or the template | The maintainer's go |
-| Changes what CI, `gate`, a release or a deploy runs: `.github/`, `scripts/`, `.githooks/`, `turbo.json`, the root `package.json`, `pnpm-workspace.yaml`, `apps/www`'s build configuration | The maintainer's go |
-| Bumps a dependency by a major | The maintainer's go |
-| Fixes a security problem, or touches an advisory or `SECURITY.md` | The maintainer's go |
-| Changes `AGENTS.md` files, `.claude/` or `docs/decisions/` | The maintainer's go |
 | Is the Version Packages pull request (an npm release) | The maintainer's go |
+| Changes who merges or what CI, `gate`, a release or a deploy runs: `.github/`, `scripts/`, `.githooks/`, `turbo.json`, the root `package.json`'s scripts, `pnpm-workspace.yaml`'s settings, the package manager's configuration | The maintainer's go |
+| Changes what builds, checks, packs or deploys: a `*.config.*` file, a package's `scripts/` or TypeScript or lint configuration, `widgets/_shared/`'s build and check files, a module these or `scripts/` import, and the tests that exercise them (`.github/CODEOWNERS` lists them) | The maintainer's go |
+| Adds a dependency, a package or a widget | The maintainer's go |
+| Fixes a security problem, or touches an advisory or `SECURITY.md` | The maintainer's go |
+| Changes `AGENTS.md` files, `.claude/`, `docs/decisions/` or `docs/operations/` | The maintainer's go |
 
 **A go** is the maintainer's own message, typed in the session you work in,
 naming the pull request or the work item; its scope is fixed when it is

@@ -90,8 +90,8 @@ AGENTS.md and docs/decisions/ first.
 
 - For the npm packages it releases: diff packages/,
   templates/grist-widget-template-vite/, pnpm-lock.yaml,
-  pnpm-workspace.yaml, the root package.json and LICENSE between the
-  highest grist-widget-sdk@ tag and the head.
+  pnpm-workspace.yaml, the root package.json, LICENSE, .github/ and
+  scripts/ between the highest grist-widget-sdk@ tag and the head.
 - For each catalog widget whose version it raises: find that widget's
   last release in the widgets-dist branch (its highest version there) and
   the commit its release.json names. Check that this commit is an ancestor
@@ -99,7 +99,7 @@ AGENTS.md and docs/decisions/ first.
   widgets/<slug>/package.json (git log -S); if not, say so and use that
   first appearance instead. Then diff widgets/<slug>/, widgets/_shared/,
   packages/core/, pnpm-lock.yaml, pnpm-workspace.yaml (all of it:
-  catalog, overrides, allowBuilds) and scripts/widgets/ between that
+  catalog, overrides, allowBuilds), .github/ and scripts/ between that
   commit and the head.
 - For a widget with no release yet: review its whole directory, and
   widgets/_shared/, packages/core/ and the catalog as they stand at the
@@ -108,7 +108,10 @@ AGENTS.md and docs/decisions/ first.
 Check correctness and security in depth: what can break, for whom, and how
 an attacker or a confused agent could misuse it, and whether each new
 version (patch, minor, major) matches what changed for the people using
-it. Return a concise verdict: each finding with its severity (blocking /
+it. Most of it merged with no one but an agent reading it (ADR 0030):
+name every change that removes, renames or retypes a column, raises
+access, adds an outbound host (the CSP), reads options differently or
+changes a public API. Return a concise verdict: each finding with its severity (blocking /
 should fix / nit), file and line, the concrete failure, and a suggested
 fix; or "no finding" with what you checked.
 ```

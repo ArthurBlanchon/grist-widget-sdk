@@ -13,16 +13,6 @@ import { checkRegistry, lockfileChange, manifestChange, minimumReleaseAge, raise
 import { criteria } from "./tests-check.mjs"
 
 /**
- * The CLI's security modules (ADR 0028, decision 3): the guardrails of every
- * widget repository made with it. `update` (the 7-day age on SDK updates)
- * and `package-manager` (installs with pnpm, for its age check) are
- * stricter than the ADR's list.
- */
-export const CLI_SECURITY = ["protect", "deploy", "age-exceptions", "release-check", "verify-release", "upgrade", "update", "package-manager"].map(
-  (m) => `packages/create-grist-widget/src/${m}.mjs`,
-)
-
-/**
  * widgets/_shared/'s files that build or check the catalog rather than ship
  * in it: vite.ts (and what it imports), testing.ts, the CSP, the plugin API,
  * shadcn's configuration, and _shared's own package, lint and TypeScript
@@ -58,26 +48,24 @@ const ANYWHERE_GUARDED = [
 ]
 
 /**
- * The roots of the guarded import closure: the CLI's security modules, its
- * entry, and its deploy (which runs next to a write token in every widget
- * repository),
- * the catalog's build, and every script CI, a release or a deploy runs.
- * What they import is a guardrail too.
+ * The roots of the guarded import closure: what builds, checks, packs or
+ * deploys, in CI, in a release or in the site's build (which also places the
+ * released widgets): the catalog's build, every script, the packages' own
+ * scripts, and every `*.config.*` file. What they import is a guardrail too,
+ * wherever it is (ADR 0030): an npm-facing module a script runs is the
+ * process's, not only the package's.
  */
 export const closureRoots = (basePaths) => [
   "widgets/_shared/vite.ts",
   ...basePaths.filter((p) => /\.(m?js|cjs|tsx?|mts)$/.test(p) && SHARED_GUARDED.some((re) => re.test(p))),
-  ...CLI_SECURITY,
-  "packages/create-grist-widget/bin/grist-widget-deploy.mjs",
-  // Its entry: what it imports runs in the process that runs `protect` and `upgrade`.
-  "packages/create-grist-widget/bin/create-grist-widget.mjs",
-  ...basePaths.filter((p) => /^scripts\/.+\.(m?js|cjs|ts|mts)$/.test(p)),
+  ...basePaths.filter((p) => /^(packages\/[^/]+\/)?scripts\/.+\.(m?js|cjs|ts|mts)$/.test(p)),
+  ...basePaths.filter((p) => /(^|\/)[^/]+\.config\.(m?js|cjs|ts|mts)$/.test(p)),
 ]
 
 /**
  * Whether a package's test (or a `widgets/_shared/*.test.*`) tests guarded
  * code: what it imports reaches a guarded module, it names one by its path
- * in the package (as deploy-imports.test.mjs does) or runs the package's
+ * in the package (as deploy-imports.test.mjs does) or runs a guarded
  * `bin/`, or it is named after one. `read` gives the base's text of what it
  * imports.
  */
@@ -91,7 +79,7 @@ export function testsGuarded(path, texts, guarded, read = () => null) {
   if (stems.has(stem(m[2]))) return true
   for (const text of texts) {
     if (text === null) continue
-    if (mine.some((rel) => text.includes(rel)) || /\bbin\//.test(text)) return true
+    if (mine.some((rel) => text.includes(rel)) || (mine.some((rel) => rel.startsWith("bin/")) && /\bbin\//.test(text))) return true
     for (const spec of relativeImports(text)) {
       const target = posix.normalize(posix.join(dirname(path), spec))
       const files = ["", ".ts", ".tsx", ".mts", ".mjs", ".js"].map((x) => target + x)
@@ -257,10 +245,12 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
       continue
     }
     if (guarded.has(path)) {
-      why("a guardrail's code (the CLI's security modules and deploy, the catalog's build, the scripts CI runs, and what they import)")
+      why("a guardrail's code (what builds, checks, packs or deploys: the catalog's build, the scripts, the configuration files, and what they import)")
       continue
     }
-    if ((m = /^widgets\/([a-z0-9][a-z0-9-]*)\/src\//.exec(path))) {
+    // A widget's code and what it serves (ADR 0030): it reaches its users
+    // only through a release.
+    if ((m = /^widgets\/([a-z0-9][a-z0-9-]*)\/(src\/|public\/|index\.html$)/.exec(path))) {
       if (!baseHas.has(`widgets/${m[1]}/package.json`)) why("a widget the base doesn't have (a new widget's first pull request)")
       continue
     }
@@ -282,19 +272,18 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
       why("tests a guardrail's code")
       continue
     }
-    // npm-facing code keeps the maintainer's approval until ADR 0029's step 4
-    // (the release review and the isolation): until then a widget's release
-    // bundles main's SDK, and /dev/ runs it on the released widgets' origin.
-    if (/^packages\/[^/]+\/src\//.test(path) || path.startsWith("templates/grist-widget-template-vite/src/")) {
-      why("npm-facing code: the maintainer's approval until ADR 0029's step 4")
-      continue
-    }
+    // npm-facing code (ADR 0030): it reaches npm only through a release,
+    // which the maintainer approves after a review of everything it ships.
+    if (/^packages\/[^/]+\/(src|bin)\//.test(path) || /^packages\/[^/]+\/README\.md$/.test(path) || path.startsWith("packages/core/api/")) continue
+    if (/^templates\/grist-widget-template-vite\/(src\/|public\/|README\.md$|index\.html$)/.test(path)) continue
     if (/^packages\/[^/]+\/tests\//.test(path)) continue
     if (/^\.changeset\/[^/]+\.md$/.test(path) && path !== ".changeset/README.md") {
       if (status !== "A") why("a changeset changed or removed (only an added one is delivery)")
       continue
     }
-    if (path.startsWith("apps/www/content/") || path.startsWith("catalog/")) continue
+    // The site's pages and their code (ADR 0030); its build configuration is
+    // a `*.config.*` file, guarded above.
+    if (/^apps\/www\/(content|app|components|lib)\//.test(path) || path.startsWith("catalog/")) continue
     if (path.startsWith("docs/")) {
       if (/^docs\/(decisions|operations)\//.test(path)) why("a decision or a procedure")
       continue
@@ -394,7 +383,7 @@ export async function guardrailsCheck({ pr, reviews, files, read, basePaths, tip
       conclusion: "success",
       title: "Delivery",
       summary:
-        "Every change is on ADR 0028's list of delivery, by an author it lists. This isn't merge authority: AGENTS.md's \"Who merges what\" decides (ADR 0029, decision 4), and its table is the whole list. For example, a dependency's major, or a widget's breaking change or new outbound host, needs the maintainer's go.",
+        "Every change is on ADR 0028's list of delivery, by an author it lists. This isn't merge authority: AGENTS.md's \"Who merges what\" decides (ADR 0029, decision 4), and its table is the whole list. For example, a security fix needs the maintainer's go.",
     }
   }
   const why = `It needs the maintainer's approval because:\n\n${lines(reasons)}`

@@ -21,7 +21,7 @@ link it from where the decision is applied.
 | [0009](./0009-install-urls.md) | Install URLs on gristwidgets.com |
 | [0010](./0010-api-keys.md) | API keys never go in widget options |
 | [0011](./0011-reference-widgets-retired.md) | The six reference widgets are retired, not released again (amended by 0026: deletion set aside for now) |
-| [0012](./0012-merge-authority.md) | Who merges what (amended by 0029: every release is the maintainer's) |
+| [0012](./0012-merge-authority.md) | Who merges what (amended by 0029: every release is the maintainer's; by 0030: the releases and the process are theirs, the rest the agents') |
 | [0013](./0013-widget-channels.md) | A catalog widget's channels: one per major, and dev |
 | [0014](./0014-catalog-lists.md) | The catalog's lists, and an id per major in Grist's |
 | [0015](./0015-widget-licences.md) | The licences a catalog widget may ship |
@@ -37,8 +37,9 @@ link it from where the decision is applied.
 | [0025](./0025-widget-hosting-growth.md) | Hosting that holds at 100 widgets (proposed) |
 | [0026](./0026-one-maintenance-model.md) | One way to maintain a widget, in the catalog or in its own repository |
 | [0027](./0027-widget-release-train.md) | Catalog widgets ship by an approved train; `main` is `/dev/` (amended by 0029) |
-| [0028](./0028-continuous-delivery.md) | Continuous delivery: approval by design, not by go (amended by 0029) |
-| [0029](./0029-releases-on-demand.md) | Releases on the maintainer's decision; models through their subscription only |
+| [0028](./0028-continuous-delivery.md) | Continuous delivery: approval by design, not by go (amended by 0029 and 0030) |
+| [0029](./0029-releases-on-demand.md) | Releases on the maintainer's decision; models through their subscription only (amended by 0030) |
+| [0030](./0030-process-and-releases.md) | The maintainer approves the releases and the repository's process; agents merge the rest |
 
 The plans in [`docs/planning/`](../planning/) and
 [`docs/history/`](../history/) hold the reasoning in full. The design

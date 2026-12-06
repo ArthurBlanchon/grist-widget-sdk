@@ -27,13 +27,13 @@ The reasoning behind 0.4.0, and what it left for later, is the
     step 2 (the agents' own identity, pinned checks, no bypass) raises
     Branch-Protection in part, without a required approval on `main`;
     Code-Review stays partial by design, since delivery merges with no
-    approval (npm-facing code too, once ADR 0029's step 4 lands);
+    approval (npm-facing code too, ADR 0030);
   - Maintained rises on its own once the repository is 90 days old.
 - **A new widget's lines in `.github/CODEOWNERS`** (the maintainer's go:
   `.claude/skills/new-widget` and `widgets/AGENTS.md`): say that a new
-  widget's first pull request adds its `src/`, `SPEC.md` and
-  `package.json` there with no owner, as a new test of the CLI's guarded
-  code adds its own with the maintainer's, or `codeowners.test.mjs` fails.
+  widget's first pull request adds its `src/`, `index.html`, `SPEC.md` and
+  `package.json` there with no owner, as a new test of guarded code adds
+  its own with the maintainer's, or `codeowners.test.mjs` fails.
 - **Continuous delivery, the maintainer's setup** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md),
   as [ADR 0029](./docs/decisions/0029-releases-on-demand.md) amends it:
   releases on the maintainer's decision, no model in CI). Each item at the
@@ -113,8 +113,8 @@ The reasoning behind 0.4.0, and what it left for later, is the
      workflows and scripts; done once the maintainer's setup (section 0,
      items 1 to 3) is in place, a guardrail pull request has merged on an
      approval instead of a go, and `AGENTS.md`'s "Who merges what" says
-     so (guardrails, npm-facing code and widget releases by the
-     maintainer's approval in GitHub; ADR 0029, decision 4);
+     so (guardrails and releases by the maintainer's approval in GitHub;
+     ADR 0029, decision 4, and ADR 0030);
   3. ADR 0027's train (the item above), npm and the catalog released
      apart, checked as built and shipped as checked (reproducible from its
      commit, the checks on the artifact built from its head, that artifact
@@ -126,10 +126,10 @@ The reasoning behind 0.4.0, and what it left for later, is the
      the released tree built in
      Actions (the routing-file check then out of the build's own process,
      which a widget's Vite config can outlive), `check-widgets` refusing
-     `@plugin`/`@config`. Then `AGENTS.md` and the classifier: npm-facing
-     code merges as delivery (ADR 0029, decision 4), with a test that a
-     change reaching the CLI's security modules through an import added
-     at the base branch's tip stays a guardrail;
+     `@plugin`/`@config`. npm-facing code is already delivery (ADR 0030):
+     the isolation removes the two risks that record accepts until then
+     (`/dev/` on the released widgets' origin, the site's build placing
+     the released copies), so it comes next once step 2 is set up;
   5. after each release, the live checks (site headers, hosted Grist, the
      template canary), the revert release's pull request opened on a
      confirmed failure, and the digest.

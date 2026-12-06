@@ -10,14 +10,16 @@ table, read row by row for what the pull request touches, the stricter row
 winning: the agent merges only what a row gives it, and everything else
 waits for the maintainer's go, after an
 [independent review](../../../docs/operations/independent-review.md).
-On top of the table, these always need the go, whatever their version:
-- **a change to what the spec says:** an existing `AC-n` changed or
-  removed, or a fix that contradicts `SPEC.md`. That is a request, not a
-  bug: it goes back to `proposed` ([ADR 0020](../../../docs/decisions/0020-agents-on-issues.md));
-- **a change to how a widget handles data:** how it renders, sanitises or
-  links it (`httpUrl()`, HTML, `href`/`src`), its CSP (`csp:` in the
-  spec's front matter), or what data leaves it;
-- **a security fix.**
+On top of the table:
+- **a change to what the spec says** (an existing `AC-n` changed or
+  removed, or a fix that contradicts `SPEC.md`) is a request, not a bug:
+  it goes back to `proposed` ([ADR 0020](../../../docs/decisions/0020-agents-on-issues.md));
+- **a change to how a widget handles data** (how it renders, sanitises or
+  links it: `httpUrl()`, HTML, `href`/`src`; its CSP, `csp:` in the spec's
+  front matter; what data leaves it) merges as the table says, and its
+  pull request says so in its first line, for the release review
+  ([ADR 0030](../../../docs/decisions/0030-process-and-releases.md));
+- **a security fix** needs the go.
 
 The widget's rules are `widgets/AGENTS.md`'s; a fix never relaxes one.
 **Calls:** `triage-issue` first if the issue isn't `reproduced`;

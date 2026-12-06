@@ -23,7 +23,10 @@
   Claude GitHub App, which holds it. Until it is, a forged check stays
   possible, so the check alone approves nothing: ADR 0012 and `AGENTS.md`'s
   "Who merges what" govern what only the check guards, since a rule that
-  an agent merely keeps doesn't count (`guardrails.md`, "A forged check")
+  an agent merely keeps doesn't count (`guardrails.md`, "A forged check");
+  amended by [ADR 0030](./0030-process-and-releases.md): decision 3's
+  delivery takes in npm-facing code, the widgets' pages and the site's
+  code; what builds, checks, packs or deploys stays a guardrail
 - **Date:** 2026-12-05
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): the maintainer's go in a session

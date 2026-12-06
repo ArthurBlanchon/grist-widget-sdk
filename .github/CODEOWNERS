@@ -3,84 +3,116 @@
 # reads this file from the pull request's base branch, and the last
 # matching line wins.
 #
-# Every path a change to which is always a guardrail is the maintainer's:
-# GitHub then requires their review whatever the `guardrails` check says,
-# even if a check of that name were forged. The paths where a change can
-# be delivery have no owner here: there, the check decides (by author,
-# content, dependencies, criteria). scripts/guardrails/codeowners.test.mjs
-# holds that the two match the check's own rules.
+# ADR 0030: the maintainer approves the releases and the repository's
+# process (who merges, what CI, a release or a deploy runs, what builds and
+# checks, what agents are told); agents merge the rest. Every path a change
+# to which is always a guardrail is the maintainer's: GitHub then requires
+# their review whatever the `guardrails` check says, even if a check of
+# that name were forged. The paths where a change can be delivery have no
+# owner here: there, the check decides (by author, content, dependencies,
+# criteria). scripts/guardrails/codeowners.test.mjs holds that the two
+# match the check's own rules.
 
 # Everything, a new file included.
 * @ArthurBlanchon
 
-# Where a change can be delivery: no owner. Packages and widgets by name:
+# Where a change can be delivery: no owner. npm-facing code, the site's
+# pages and code, the widgets' code and pages. Packages and widgets by name:
 # a new one (its manifest, its install scripts) is the maintainer's until
 # its first pull request, which adds its lines here.
 /TODO.md
 /.changeset/*.md
+/apps/www/app/
+/apps/www/components/
 /apps/www/content/
+/apps/www/lib/
 /catalog/
 /docs/
+/packages/core/README.md
+/packages/core/api/
+/packages/core/src/
 /packages/core/tests/
+/packages/create-grist-widget/README.md
+/packages/create-grist-widget/bin/
+/packages/create-grist-widget/src/
 /packages/create-grist-widget/tests/
+/templates/grist-widget-template-vite/README.md
+/templates/grist-widget-template-vite/index.html
+/templates/grist-widget-template-vite/public/
+/templates/grist-widget-template-vite/src/
 /widgets/_shared/
+/widgets/attachment-viewer/index.html
 /widgets/attachment-viewer/src/
 /widgets/attachment-viewer/SPEC.md
+/widgets/bulk-editor/index.html
 /widgets/bulk-editor/src/
 /widgets/bulk-editor/SPEC.md
+/widgets/chart-builder/index.html
 /widgets/chart-builder/src/
 /widgets/chart-builder/SPEC.md
+/widgets/document-template/index.html
 /widgets/document-template/src/
 /widgets/document-template/SPEC.md
+/widgets/duplicate-finder/index.html
 /widgets/duplicate-finder/src/
 /widgets/duplicate-finder/SPEC.md
+/widgets/file-uploader/index.html
 /widgets/file-uploader/src/
 /widgets/file-uploader/SPEC.md
+/widgets/gantt/index.html
 /widgets/gantt/src/
 /widgets/gantt/SPEC.md
+/widgets/grouped-view/index.html
 /widgets/grouped-view/src/
 /widgets/grouped-view/SPEC.md
+/widgets/kanban-board/index.html
 /widgets/kanban-board/src/
 /widgets/kanban-board/SPEC.md
+/widgets/mail-merge/index.html
 /widgets/mail-merge/src/
 /widgets/mail-merge/SPEC.md
+/widgets/map/index.html
+/widgets/map/public/
 /widgets/map/src/
 /widgets/map/SPEC.md
+/widgets/mermaid-diagram/index.html
 /widgets/mermaid-diagram/src/
 /widgets/mermaid-diagram/SPEC.md
+/widgets/record-editor/index.html
 /widgets/record-editor/src/
 /widgets/record-editor/SPEC.md
+/widgets/record-selector/index.html
 /widgets/record-selector/src/
 /widgets/record-selector/SPEC.md
+/widgets/schema-viewer/index.html
 /widgets/schema-viewer/src/
 /widgets/schema-viewer/SPEC.md
+/widgets/signature-pad/index.html
 /widgets/signature-pad/src/
 /widgets/signature-pad/SPEC.md
 
 # Inside those, what is a guardrail whatever the edit: the maintainer's
-# again. That is, what builds or checks the catalog or runs in CI, and the
-# tests that name or import it.
+# again. That is, what builds or checks the catalog or runs in CI (the CLI
+# modules scripts/ imports among them), and the tests that name or import
+# it.
 /.changeset/README.md @ArthurBlanchon
 /docs/decisions/ @ArthurBlanchon
 /docs/operations/ @ArthurBlanchon
 /packages/core/tests/docs/snippets.test.ts @ArthurBlanchon
-/packages/create-grist-widget/tests/age-exceptions.test.mjs @ArthurBlanchon
+/packages/core/tests/sdk/api-reference.test.ts @ArthurBlanchon
+/packages/create-grist-widget/src/check.mjs @ArthurBlanchon
+/packages/create-grist-widget/src/demo.mjs @ArthurBlanchon
+/packages/create-grist-widget/src/demo-page.mjs @ArthurBlanchon
+/packages/create-grist-widget/src/deploy.mjs @ArthurBlanchon
+/packages/create-grist-widget/src/grist-local.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/check.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/codemods.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/demo-page.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/demo.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/deploy-identity.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/deploy-imports.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/deploy-reset.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/manifest.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/package-manager.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/protect.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/protection-check.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/release-check.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/release.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/retired.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/template-only.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/update.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/upgrade.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/upgrade-json.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/user-site.test.mjs @ArthurBlanchon

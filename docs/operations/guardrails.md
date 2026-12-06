@@ -24,8 +24,10 @@ anything not a regular file, such as a symlink or a submodule):
 
 - its author is the agents' identity or `dependabot[bot]`, as listed in
   `.github/guardrails.json`, and its head branch is in this repository;
-- it changes only the following:
-  - `widgets/<slug>/src/`, for a widget the base has.
+- it changes only the following (ADR 0030: the releases and the
+  repository's process are the maintainer's, the rest the agents'):
+  - `widgets/<slug>/src/`, `public/` and `index.html`, for a widget the
+    base has.
   - `widgets/_shared/`, except for:
     - `vite.ts` and what it imports, and what any script in `scripts/`
       imports (`report.mjs`, which `check-widgets` runs, for one);
@@ -36,22 +38,23 @@ anything not a regular file, such as a symlink or a submodule):
     - `_shared`'s own `package.json` (outside its ranges), `eslint.config.*`
       and `tsconfig*.json`. These three are stricter than the ADR's list:
       they set how every widget is built and checked.
-  - `packages/*/src/` and `packages/*/tests/`, except for:
-    - the CLI's security modules (`protect`, `deploy`, `age-exceptions`,
-      `release-check`, `verify-release`, `upgrade`, and, stricter than the
-      ADR, `update` and `package-manager`), its entry
-      (`bin/create-grist-widget.mjs`) and deploy
-      (`bin/grist-widget-deploy.mjs`), and what they import: today, the
-      whole CLI;
-    - what any script in `scripts/` imports (`demo-page.mjs`, which writes
-      into the site's `_headers`, for one);
+  - npm-facing code, which reaches npm only through a release:
+    `packages/*/src/`, `bin/`, `tests/` and `README.md`,
+    `packages/core/api/`, and the template's `src/`, `public/`,
+    `index.html` and `README.md`, except for what builds, checks, packs or
+    deploys:
+    - what a script in `scripts/` or a package's `scripts/`, or a
+      `*.config.*` file, imports: today the CLI's `check`, `deploy`,
+      `demo`, `demo-page` (which writes into the site's `_headers`) and
+      `grist-local`;
     - the tests of all these, and of `_shared`'s guarded files: a test that
-      imports one, names its path, or is named after it.
-  - The template's `src/`.
+      imports one, names its path, runs a guarded `bin/`, or is named after
+      one.
   - A widget's `SPEC.md` that keeps every `**AC-n**`.
   - Added `.changeset/*.md` files.
-  - `apps/www/content/`, `docs/` outside `decisions/` and `operations/`,
-    and `catalog/`.
+  - The site's pages and code (`apps/www/content/`, `app/`, `components/`
+    and `lib/`; its configuration files are guarded), `docs/` outside
+    `decisions/` and `operations/`, and `catalog/`.
   - `TODO.md`, when only whole top-level items are removed (an item and
     its indented lines), and nothing else.
   - Dependency ranges (`scripts/guardrails/deps.mjs`):
@@ -124,20 +127,24 @@ gives no owner to the paths where a change can be delivery: there, the
 check decides, from the change's author and content. The paths it leaves
 to the check are:
 
-- `widgets/<slug>/src/`, `SPEC.md` and `package.json`, for each widget
-  by name, so a new widget or package (its manifest runs its install
+- `widgets/<slug>/src/`, `index.html`, `SPEC.md` and `package.json` (and
+  the map's `public/`), for each widget by name, so a new widget or package (its manifest runs its install
   scripts) stays the maintainer's until its first pull request adds its
   lines;
 - `widgets/_shared/`, apart from what builds or checks the catalog (the
   plugin API, and `report.mjs`, which `check-widgets` runs, among them),
   and the tests named after it;
-- `packages/<name>/tests/`, apart from the tests that name or import guarded
-  code (the CLI's security modules and deploy, the docs' snippets check);
-  and the packages' and the template's `package.json`;
+- `packages/<name>/src/`, `bin/`, `tests/` and `README.md`, and
+  `packages/core/api/`, apart from the CLI modules a script imports and the
+  tests that name or import guarded code (those, the docs' snippets check,
+  the API reference's test); the template's `src/`, `public/`,
+  `index.html` and `README.md`; and the packages' and the template's
+  `package.json`;
 - `pnpm-lock.yaml`, the `pnpm-workspace.yaml` files, the root
   `package.json` and `TODO.md`;
-- `apps/www/content/`, `catalog/`, `docs/` outside `decisions/` and
-  `operations/`, and the changesets (`.changeset/*.md`).
+- `apps/www/content/`, `app/`, `components/` and `lib/`, `catalog/`,
+  `docs/` outside `decisions/` and `operations/`, and the changesets
+  (`.changeset/*.md`).
 
 What sets what agents and tools do (`AGENTS.md`, `.claude/`, `.github/`
 and the rest of the first rule above, a `CODEOWNERS` file, and a new
@@ -239,12 +246,11 @@ maintainer, so they get an email that a deleted comment doesn't take back.
 **A green `guardrails-main` isn't merge authority.** `AGENTS.md`'s "Who
 merges what" decides, and only it: not the check's result, nor a reading of
 whether the setup below is in place. [ADR 0029](../decisions/0029-releases-on-demand.md)
-(decision 4) says what it becomes: at step 2, the maintainer's approval in
-GitHub instead of a go, on a guardrail and on npm-facing code
-(`packages/*/src/`, the template's `src/`, which the check holds as a
-guardrail until then); at step 4,
-once the release review (step 3) and the isolation have landed,
-npm-facing code merges as delivery. The check says so in its summary.
+(decision 4) says what it becomes at step 2: the maintainer's approval in
+GitHub instead of a go, on a guardrail. npm-facing code is delivery from
+[ADR 0030](../decisions/0030-process-and-releases.md), not from step 4:
+it reaches no one but through a release, which the maintainer approves
+after reading its review. The check says so in its summary.
 
 ## The maintainer's setup
 

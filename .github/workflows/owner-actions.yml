@@ -1,0 +1,109 @@
+name: owner actions
+
+# ADR 0028, decision 1: the owner account's tokens are revoked from every
+# agent surface, and this reports every approval, merge or push the owner
+# account makes, so a token left behind shows. Each one adds a comment to the
+# issue labelled `owner-activity`, which the maintainer reads to tell their
+# own actions from anyone else's.
+#   - A push (a merge into main included) runs this file as the pushed
+#     commit has it: a push that removes it from its branch goes unreported,
+#     which GitHub's security log of the account still shows.
+#   - A review starts review-relay.yml, whose run starts this file from the
+#     default branch, with the reviewer as its actor.
+#   - Once a day, from the default branch, it lists the owner account's
+#     activity of the last 25 hours from GitHub's API (pushes, merges, force
+#     pushes, branch and tag changes) and its reviews: what the two above
+#     miss (a `[skip ci]` message, more than three tags at once, a branch
+#     without either workflow) shows there, at most a day later.
+# The job holds `issues: write`, installs nothing and runs nothing but its
+# own steps (scripts/ci/credential-jobs.mjs).
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["**"]
+  # zizmor: ignore[dangerous-triggers] -- a review: review-relay.yml's run,
+  # taken from the default branch; it reads the event's actor and nothing
+  # of the pull request's.
+  workflow_run:
+    workflows: ["review relay"]
+    types: [completed]
+  schedule:
+    - cron: "17 5 * * *"
+
+permissions: {}
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Report an action of the owner account
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PUSHER: ${{ github.actor }}
+          REF: ${{ github.ref }}
+          AFTER: ${{ github.event.after }}
+          COMPARE: ${{ github.event.compare }}
+          REVIEWER: ${{ github.event.workflow_run.actor.login }}
+          RERUN_BY: ${{ github.event.workflow_run.triggering_actor.login }}
+          REVIEW_EVENT: ${{ github.event.workflow_run.event }}
+          REVIEWED: ${{ github.event.workflow_run.head_sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # The maintainer as the default branch names them, never as the
+          # pushed commit does.
+          config=$(gh api "repos/$REPO/contents/.github/guardrails.json" -H "Accept: application/vnd.github.raw+json" 2>/dev/null) \
+            || { echo "No .github/guardrails.json on the default branch yet: nothing to compare with."; exit 0; }
+          owner=$(printf '%s' "$config" | jq -r .maintainer)
+          if [ "$EVENT" = push ]; then
+            actor="$PUSHER"
+            what="pushed \`$AFTER\` to \`$REF\` ($COMPARE)"
+          elif [ "$EVENT" = workflow_run ] && [ "$REVIEW_EVENT" = pull_request_review ]; then
+            actor="$REVIEWER"
+            what="reviewed the pull request whose head is \`$REVIEWED\`"
+            # A re-run of the relay: whoever re-ran it, too.
+            if [ "$RERUN_BY" = "$owner" ] && [ "$REVIEWER" != "$owner" ]; then
+              actor="$owner"
+              what="re-ran the review relay of \`$REVIEWED\` (reviewed by $REVIEWER)"
+            fi
+          elif [ "$EVENT" = schedule ]; then
+            actor="$owner"
+            export OWNER="$owner"
+            SINCE=$(date -u -d '25 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+            export SINCE
+            activity=$(gh api "repos/$REPO/activity?actor=$owner&time_period=week&per_page=100" \
+              --jq '.[] | select(.timestamp >= env.SINCE) | "- \(.timestamp): \(.activity_type) of `\(.ref)`, now `\(.after)`"')
+            reviews=""
+            for n in $(gh api "repos/$REPO/pulls?state=all&sort=updated&direction=desc&per_page=100" --jq '.[] | select(.updated_at >= env.SINCE) | .number'); do
+              found=$(gh api "repos/$REPO/pulls/$n/reviews?per_page=100" \
+                --jq ".[] | select(.user.login == env.OWNER and .submitted_at >= env.SINCE) | \"- \\(.submitted_at): \\(.state) review of #$n at \\(.commit_id)\"")
+              [ -z "$found" ] || reviews+="$found"$'\n'
+            done
+            [ -n "$activity$reviews" ] || { echo "No activity of the owner account since $SINCE."; exit 0; }
+            what="did this since $SINCE (the day's list, which repeats what was reported one by one):
+          $activity
+          $reviews"
+          else
+            exit 0
+          fi
+          [ "$actor" = "$owner" ] || { echo "Not the owner account: nothing to report."; exit 0; }
+          # The issue the maintainer named in guardrails.json on the default
+          # branch; until then, the oldest one with the label, so a newer one
+          # can't take the reports.
+          issue=$(printf '%s' "$config" | jq -r '.ownerActivityIssue // empty')
+          [ -z "$issue" ] || [[ "$issue" =~ ^[0-9]+$ ]] || { echo "::error::ownerActivityIssue isn't an issue number"; exit 1; }
+          [ -n "$issue" ] || issue=$(gh api "repos/$REPO/issues?labels=owner-activity&state=all&sort=created&direction=asc&per_page=1" --jq '.[0].number // empty')
+          if [ -z "$issue" ]; then
+            gh api "repos/$REPO/labels" -f name=owner-activity -f color=5319e7 -f description="Actions of the owner account (ADR 0028)" >/dev/null 2>&1 || true
+            issue=$(gh api "repos/$REPO/issues" -f title="Owner account activity" -f "labels[]=owner-activity" \
+              -f body="Every approval, merge or push the owner account makes is added here (ADR 0028, decision 1). One that isn't the maintainer's own means a token of theirs is still on an agent surface: revoke it." --jq .number)
+          fi
+          # The mention sends the maintainer an email, which a deleted or
+          # edited comment doesn't take back.
+          gh api "repos/$REPO/issues/$issue/comments" -f body="@$owner: the owner account $what. Run: $RUN" --jq .html_url

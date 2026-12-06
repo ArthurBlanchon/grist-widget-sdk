@@ -1,0 +1,23 @@
+name: review relay
+
+# A review runs no check from the base branch by itself: GitHub runs a
+# pull_request_review workflow from the pull request's own merge commit, so
+# a pull request could change it. This one does nothing and holds nothing;
+# its run, once complete, starts guardrails-rerun.yml and owner-actions.yml through
+# workflow_run, which GitHub always takes from the default branch (ADR 0028,
+# decision 3: the check runs again when the maintainer reviews). Those
+# workflows read the pull request and its reviews from the API again, so
+# whatever this run says carries no weight; a pull request that removes this
+# file only keeps its checks from re-running, which keeps them red.
+
+on:
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions: {}
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "A review changed; guardrails.yml checks the pull request again."

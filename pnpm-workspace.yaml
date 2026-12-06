@@ -105,6 +105,11 @@ overrides:
   "brace-expansion@<1.1.21": ^1.1.21
   "js-yaml@>=4.0.0 <4.3.2": ^4.3.2
   "compression@<1.8.2": ^1.8.2
+  # 7.1.2 fixes GHSA-ghv9-86vm-4v8m (critical: argument injection through batch files on
+  # Windows), GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f (high), and 7.1.1's `%~dp0`
+  # regression for batch files. Reached through shadcn's CLI and eslint, whose ranges already
+  # allow it: a floor, dropped once `pnpm why cross-spawn` resolves 7.1.2+ without it.
+  "cross-spawn@>=7.0.0 <7.1.2": ^7.1.2
   "@babel/core@<7.29.1": ^7.29.13
   # 11.0.8 fixes GHSA-cf2h-pxjq-68xw (quadratic compile time), GHSA-c859-jr93-m5j4 (escape())
   # and GHSA-hqmv-qgp3-jx75 (pattern cache memory). Several still ask for older ones: eslint

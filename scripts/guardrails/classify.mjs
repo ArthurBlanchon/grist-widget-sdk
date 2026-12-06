@@ -9,7 +9,7 @@
 
 import { dirname, posix } from "node:path"
 
-import { checkRegistry, lockfileChange, manifestChange, minimumReleaseAge, workspaceChange } from "./deps.mjs"
+import { checkRegistry, lockfileChange, manifestChange, minimumReleaseAge, raisesVersion, workspaceChange } from "./deps.mjs"
 import { criteria } from "./tests-check.mjs"
 
 /**
@@ -305,6 +305,36 @@ export function approvedHead(reviews, maintainer, headSha) {
 }
 
 /**
+ * What a Version Packages pull request may change, as release.yml's
+ * `version-pr` writes it: the two published packages' `package.json`
+ * (their `version`, raised, and nothing else) and `CHANGELOG.md`, and
+ * changesets deleted. Returns what it changes beyond that.
+ */
+export function beyondVersionPackages(files, read) {
+  const out = []
+  for (const { status, path, mode } of files) {
+    const why = (text) => out.push(`${code(path)}: ${text}`)
+    if (mode !== undefined && status !== "D" && mode !== "100644") why(`mode ${oneLine(mode)}`)
+    else if (/^packages\/(core|create-grist-widget)\/CHANGELOG\.md$/.test(path) && status === "M") continue
+    else if (/^\.changeset\/[^/]+\.md$/.test(path) && path !== ".changeset/README.md" && status === "D") continue
+    else if (/^packages\/(core|create-grist-widget)\/package\.json$/.test(path) && status === "M") {
+      let base
+      let head
+      try {
+        base = JSON.parse(read.base(path))
+        head = JSON.parse(read.head(path))
+      } catch {
+        why("not JSON")
+        continue
+      }
+      if (JSON.stringify({ ...base, version: null }) !== JSON.stringify({ ...head, version: null })) why("changes more than its version")
+      else if (!raisesVersion(base.version, head.version)) why(`moves its version from ${oneLine(base.version)} to ${oneLine(head.version)}, not up`)
+    } else why(status === "D" ? "removed" : status === "A" ? "added" : "changed")
+  }
+  return out
+}
+
+/**
  * The `guardrails` check for a pull request: `{ conclusion, title, summary }`.
  * - `pr`: the REST pull request (user, head, base);
  * - `reviews`: the REST reviews, oldest first;
@@ -315,8 +345,18 @@ export async function guardrailsCheck({ pr, reviews, files, read, basePaths, tip
   const author = pr.user?.login
   const headSha = pr.head?.sha
   const sameRepo = pr.head?.repo?.full_name === pr.base?.repo?.full_name
-  // The Version Packages pull request: its bot, from its own branch.
+  // The Version Packages pull request: its bot, from its own branch, with
+  // only what release.yml writes. Anything more from that author and branch
+  // (which an agent can push to) is refused, whatever the approval.
   const releaseAuthor = sameRepo && config.releaseAuthors.includes(author) && pr.head?.ref === "changeset-release/main"
+  const beyond = releaseAuthor ? beyondVersionPackages(files, read) : []
+  if (beyond.length) {
+    return {
+      conclusion: "failure",
+      title: "Refused: the Version Packages pull request changes more than release.yml writes",
+      summary: beyond.map((l) => `- ${l}`).join("\n"),
+    }
+  }
   const sorted = sortChanges({ files, read, basePaths, releaseAuthor, tip })
   const reasons = [...sorted.reasons]
   if (sorted.checks.length || sorted.edges.length) {

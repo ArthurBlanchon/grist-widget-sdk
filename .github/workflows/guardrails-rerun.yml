@@ -45,9 +45,11 @@ jobs:
           [ -n "$run" ] || { echo "No guardrails run for $HEAD_SHA (a newer push has its own)."; exit 0; }
           # A run still going may have read the reviews before this one: wait
           # for it (a run takes a minute or two), then re-run it.
+          done=""
           for _ in $(seq 60); do
-            [ "$(gh api "repos/$REPO/actions/runs/$run" --jq .status)" = completed ] && break
+            [ "$(gh api "repos/$REPO/actions/runs/$run" --jq .status)" = completed ] && { done=1; break; }
             sleep 15
           done
+          [ -n "$done" ] || { echo "::error::guardrails run $run didn't finish in 15 minutes: re-run it from the Actions tab"; exit 1; }
           gh api -X POST "repos/$REPO/actions/runs/$run/rerun" >/dev/null
           echo "Re-ran $run for $HEAD_SHA."

@@ -48,6 +48,13 @@ function compare(a, b) {
   return comparePre(a.pre, b.pre)
 }
 
+/** Whether `to` is a plain version above `from`. */
+export function raisesVersion(from, to) {
+  const a = parseVersion(String(from ?? ""))
+  const b = parseVersion(String(to ?? ""))
+  return Boolean(a && b && compare(b, a) > 0)
+}
+
 const ver = (major, minor, patch, pre = []) => ({ v: [major, minor, patch], pre })
 /** The lowest version of a range's upper bound, as npm writes it: `<2.0.0-0`. */
 const below = (major, minor, patch) => ver(major, minor, patch, ["0"])
@@ -390,9 +397,10 @@ export function lockfileChange(baseText, headText) {
   for (const name of new Set([...Object.keys(a), ...Object.keys(b)])) {
     if (!free.has(name) && !same(name)) problems.push(`its ${name} section changes`)
   }
+  const catalogs = directEntries(b.catalogs)
   for (const section of ["importers", "catalogs"]) {
     const from = directEntries(a[section])
-    const to = directEntries(b[section])
+    const to = section === "catalogs" ? catalogs : directEntries(b[section])
     for (const [id, entry] of Object.entries(to)) {
       const was = from[id]
       if (!was) {
@@ -404,13 +412,23 @@ export function lockfileChange(baseText, headText) {
       }
       // A version's peers, in parentheses, may move with the packages they
       // name; the version itself only to a registry version, which its
-      // specifier allows (for `catalog:`, the catalog's entry is checked).
+      // specifier allows: a plain range, or `catalog:` whose entry gives
+      // the same version. Nothing else (`workspace:`, `link:`, `npm:`...)
+      // may move to a registry version.
       const version = (entry.version ?? "").replace(/\(.*$/, "")
       const moved = version !== (was.version ?? "").replace(/\(.*$/, "") || was.specifier !== entry.specifier
-      if (moved && !PLAIN_VERSION.test(version)) {
+      if (!moved) continue
+      const catalog = /^catalog:(.*)$/.exec(entry.specifier ?? "")
+      if (!PLAIN_VERSION.test(version)) {
         problems.push(`${section}: ${id} resolves to ${version}, not a registry version`)
-      } else if (moved && isPlainRange(entry.specifier) && !satisfies(version, entry.specifier)) {
-        problems.push(`${section}: ${id} resolves to ${version}, which ${entry.specifier} doesn't allow`)
+      } else if (isPlainRange(entry.specifier)) {
+        if (!satisfies(version, entry.specifier)) problems.push(`${section}: ${id} resolves to ${version}, which ${entry.specifier} doesn't allow`)
+      } else if (catalog && section === "importers") {
+        const name = id.split(" ").slice(2).join(" ")
+        const listed = (catalogs[`${catalog[1] || "default"} ${name}`]?.version ?? "").replace(/\(.*$/, "")
+        if (listed !== version) problems.push(`${section}: ${id} resolves to ${version}, not its catalog's ${listed || "entry"}`)
+      } else {
+        problems.push(`${section}: ${id} resolves to ${version} through ${entry.specifier}, which can't move to a registry version`)
       }
     }
   }
@@ -445,13 +463,21 @@ export function lockfileChange(baseText, headText) {
     const name = target.startsWith("@") ? target.replace(/^(@[^@/]+\/[^@]+)@.*$/, "$1") : target.replace(/@.*$/, "")
     ;(overrides[name] ??= []).push(unquote(m[2]))
   }
+  // The base's snapshots by key without peers, for one looked up by its
+  // version alone (a linear pass, whatever the lockfile's size).
+  const byVersion = new Map()
+  for (const k of Object.keys(graphFrom)) {
+    const bare = k.replace(/\(.*$/, "")
+    if (!byVersion.has(bare)) byVersion.set(bare, [])
+    byVersion.get(bare).push(graphFrom[k])
+  }
   const edges = []
   for (const [key, deps] of Object.entries(graphTo)) {
     const [parent, rest] = splitKey(key)
     const parentVersion = rest.replace(/\(.*$/, "")
     for (const [dep, value] of Object.entries(deps)) {
       // Unchanged but for its peers, which are snapshots of their own.
-      const was = graphFrom[key]?.[dep] ?? graphFrom[Object.keys(graphFrom).find((k) => k.replace(/\(.*$/, "") === key.replace(/\(.*$/, "") && graphFrom[k][dep] !== undefined) ?? ""]?.[dep]
+      const was = graphFrom[key]?.[dep] ?? byVersion.get(key.replace(/\(.*$/, ""))?.find((d) => d[dep] !== undefined)?.[dep]
       if (was !== undefined && was.replace(/\(.*$/, "") === value.replace(/\(.*$/, "")) continue
       const version = value.replace(/\(.*$/, "")
       if (!PLAIN_VERSION.test(version)) {

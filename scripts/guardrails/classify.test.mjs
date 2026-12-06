@@ -193,7 +193,26 @@ test("a release author moves a published version only from the Version Packages 
   assert.doesNotMatch((await check(from("changeset-release/main"))).title, /^Refused/)
   assert.match((await check(from("some-branch"))).title, /^Refused/)
   assert.match((await check(pr("release[bot]"))).title, /^Refused/)
+  // On that branch, only what release.yml writes: anything more is refused.
+  BASE["packages/core/CHANGELOG.md"] = "# grist-widget-sdk\n"
+  BASE[".changeset/brave-fox.md"] = "---\n'grist-widget-sdk': minor\n---\n\nX.\n"
+  const release = {
+    "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.10.0" }),
+    "packages/core/CHANGELOG.md": "# grist-widget-sdk\n\n## 0.10.0\n",
+    ".changeset/brave-fox.md": null,
+  }
+  const vp = (head) => guardrailsCheck({ pr: from("changeset-release/main"), reviews: [review("m", "APPROVED")], ...change(head), config: CONFIG, lookup })
+  assert.equal((await vp(release)).conclusion, "success")
+  const smuggled = await vp({ ...release, "widgets/map/src/App.tsx": "x\n", "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), version: "9.0.0" }) })
+  assert.match(smuggled.title, /^Refused: the Version Packages pull request changes more/)
+  assert.match(smuggled.summary, /widgets\/map\/src\/App\.tsx.*added[\s\S]*widgets\/map\/package\.json.*changed/)
+  const down = await vp({ ...release, "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.8.0" }) })
+  assert.match(down.summary, /from 0\.9\.0 to 0\.8\.0, not up/)
+  const more = await vp({ ...release, "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.10.0", bin: "x" }) })
+  assert.match(more.summary, /changes more than its version/)
   delete BASE["packages/core/package.json"]
+  delete BASE["packages/core/CHANGELOG.md"]
+  delete BASE[".changeset/brave-fox.md"]
 })
 
 test("tests of _shared's guarded files are guardrails; other _shared tests are delivery", () => {

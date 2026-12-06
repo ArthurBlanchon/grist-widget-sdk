@@ -121,6 +121,15 @@ test("a lockfile change lists what to look up, and refuses other sources and sec
   assert.match(problems(LOCK.replace("version: 19.3.1\n\noverrides", "version: file:../react\n\noverrides")), /catalogs: default react resolves to file/)
   // An importer's version that its specifier doesn't allow: pinned back.
   assert.match(problems(LOCK.replace("version: 2.11.13", "version: 2.10.0").replace("turbo@2.11.13:", "turbo@2.10.0:")), /resolves to 2\.10\.0, which \^2\.11\.13 doesn't allow/)
+  // A workspace link swapped for a registry release, with no range changed.
+  const swapped = LOCK.replace("version: link:../../packages/core", "version: 0.8.0").replace("packages:\n", "packages:\n\n  grist-widget-sdk@0.8.0:\n    resolution: {integrity: sha512-OLD=}\n")
+  assert.match(problems(swapped), /widgets\/map dependencies grist-widget-sdk resolves to 0\.8\.0 through workspace:\*, which can't move/)
+  // A catalog: importer away from its catalog's version.
+  const away = LOCK.replace("specifier: 'catalog:'\n        version: 19.3.1", "specifier: 'catalog:'\n        version: 19.0.0").replace("packages:\n", "packages:\n\n  react@19.0.0:\n    resolution: {integrity: sha512-OLD=}\n")
+  assert.match(problems(away), /widgets\/map dependencies react resolves to 19\.0\.0, not its catalog's 19\.3\.1/)
+  // ...but with its catalog's entry, it moves.
+  const both = LOCK.replaceAll("19.3.1", "19.4.0").replace("specifier: ^19.4.0", "specifier: ^19.3.1")
+  assert.deepEqual(lockfileChange(LOCK, both).problems, [])
 })
 
 const GRAPH = (dep) => `${LOCK.replace("snapshots:\n\n  react@19.3.1: {}\n", "")}

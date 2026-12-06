@@ -74,6 +74,10 @@ GitHub, and can stop anything with a hold.**
    - **No identity but the owner** has the `workflows`, `administration`,
      `secrets`, `variables` or `environments` permission. An agent then
      can't add or change a workflow, which is what reports the checks.
+     The one exception is `widgets-dist`'s deploy key (below): a write
+     deploy key can push any branch no ruleset covers, workflows
+     included. It lives only in an environment for `main`, and only the
+     release job's last step, after its checks, holds it.
    - **The rulesets:**
      - `main`: a pull request, and `gate`, `guardrails`, `tests` and
        `review` from GitHub Actions, with no bypass actor;
@@ -156,7 +160,12 @@ GitHub, and can stop anything with a hold.**
      skipping or failing marker added (`.skip`, `.only`, `.todo`,
      `skipIf`, `fails`), fewer test calls, and fewer `AC-n` tests than
      criteria. It misses tests made in loops or `it.each`, and weaker
-     assertions or criteria: those are the review's (decision 4).
+     assertions or criteria: those are the review's (decision 4). A test
+     removed on purpose (an SDK major dropping names, a criterion
+     retired, calls folded into one `it.each`) passes with the
+     maintainer's approving review of the head commit, as a guardrail
+     does (amended at step 2: with no bypass on `main`'s ruleset, it
+     could never merge otherwise).
 4. **The independent review is a required check that the pull request
    can't reach.**
    - **It runs from the base branch's workflow, prompt and settings.** It
@@ -353,8 +362,9 @@ doesn't count.
     can't undo what has already run. The 72-hour wait with a notice is
     the only human window for it.
   - An agent that re-pushes an outside contribution as its own work is
-    seen only by the automated review, unless its commits keep their
-    fork's history.
+    seen only by the automated review: the check reads the pull
+    request's author and head repository, not where its commits came
+    from.
 
   The maintainer accepts these by accepting this record.
 - **Setup is the maintainer's,** each item at the step that needs it:

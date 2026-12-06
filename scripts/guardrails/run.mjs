@@ -18,7 +18,7 @@ import { execFileSync } from "node:child_process"
 import { appendFileSync, readFileSync } from "node:fs"
 import { pathToFileURL } from "node:url"
 
-import { guardrailsCheck } from "./classify.mjs"
+import { approvedHead, guardrailsCheck } from "./classify.mjs"
 import { testsCheck } from "./tests-check.mjs"
 
 const git = (args, options = {}) =>
@@ -100,6 +100,21 @@ export function checkRun(pr, { headSha, baseRef, defaultBranch }) {
 }
 
 /**
+ * The `tests` check from its problems. A test removed on purpose (an SDK
+ * major dropping deprecated names, a criterion retired, calls folded into
+ * one `it.each`) passes with the maintainer's approving review of the head
+ * commit, as a guardrail does.
+ */
+export function testsResult(problems, approved, head) {
+  if (!problems.length) {
+    return { conclusion: "success", title: "No test skipped, removed or missing a criterion", summary: "Compared with the base, statically (ADR 0028, decision 3)." }
+  }
+  const summary = problems.map((p) => `- ${p.replace(/[\u0000-\u001f\u007f]/g, " ")}`).join("\n")
+  if (approved) return { conclusion: "success", title: `Fewer or skipped tests, approved by the maintainer at ${String(head).slice(0, 7)}`, summary }
+  return { conclusion: "failure", title: `Fewer or skipped tests: needs the maintainer's approving review of ${String(head).slice(0, 7)}`, summary }
+}
+
+/**
  * git's `diff --raw -z --no-renames`: `[{ status, path, mode }]`, `mode` the
  * new one (000000 for a deletion), so a symlink or a submodule is seen.
  */
@@ -148,9 +163,7 @@ async function main() {
     guardrails = { conclusion: "failure", title: "The check couldn't run", summary: String(e.message) }
   }
   const { problems } = testsCheck({ files, read, headPaths: paths(head) })
-  const tests = problems.length
-    ? { conclusion: "failure", title: "Fewer or skipped tests", summary: problems.map((p) => `- ${p.replace(/[\r\n]/g, " ")}`).join("\n") }
-    : { conclusion: "success", title: "No test skipped, removed or missing a criterion", summary: "Compared with the base, statically (ADR 0028, decision 3)." }
+  const tests = testsResult(problems, approvedHead(reviews, config.maintainer, head), head)
 
   const result = { guardrails, tests }
   if (out) appendFileSync(out, `result=${Buffer.from(JSON.stringify(result)).toString("base64")}\n`)

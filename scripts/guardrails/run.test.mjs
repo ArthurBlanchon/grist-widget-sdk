@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { checkRun, parseRawDiff, registryUrl } from "./run.mjs"
+import { checkRun, parseRawDiff, registryUrl, testsResult } from "./run.mjs"
 
 test("git's -z raw diff, a path with spaces or newlines kept whole, with its mode", () => {
   const z = (a, b, st) => `:${a} ${b} ${"1".repeat(40)} ${"2".repeat(40)} ${st}`
@@ -30,4 +30,14 @@ test("a run checks only its own head commit, of a pull request into the default 
   assert.throws(() => checkRun(pr(sha, "evil"), run), /only for a pull request into main/)
   assert.throws(() => checkRun(pr(), { ...run, defaultBranch: "" }), /only for a pull request into/)
   assert.throws(() => checkRun(pr(), { ...run, headSha: "" }), /no head commit/)
+})
+
+test("fewer tests fail unless the maintainer approved the head commit", () => {
+  const head = "a".repeat(40)
+  assert.equal(testsResult([], false, head).conclusion, "success")
+  const red = testsResult(["x.test.ts: 2 fewer test calls\n"], false, head)
+  assert.equal(red.conclusion, "failure")
+  assert.match(red.title, /needs the maintainer's approving review of aaaaaaa/)
+  assert.doesNotMatch(red.summary, /\n$/)
+  assert.equal(testsResult(["x.test.ts: 2 fewer test calls"], true, head).conclusion, "success")
 })

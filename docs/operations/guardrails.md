@@ -87,6 +87,10 @@ compares the head with the base. It fails when:
 - the changed test files hold fewer test calls;
 - a widget the pull request touches has a criterion that no test names.
 
+As for `guardrails`, the maintainer's approving review of the head commit
+lifts it: a test removed on purpose (an SDK major dropping names, a
+criterion retired, calls folded into one `it.each`) can merge that way.
+
 ## How they run
 
 `.github/workflows/guardrails.yml` runs on `pull_request_target`, for a pull
@@ -119,7 +123,8 @@ request's head is still the reviewed commit, it waits for that commit's
 latest `guardrails` run to finish, then re-runs it, so the checks read the
 reviews again. A re-run runs the commit of `main` its first run ran, so it
 fails once `main` has moved, and GitHub refuses one after 30 days: then
-update the branch, which gives a fresh run.
+update the branch, which gives a fresh run. Updating moves the head, so a
+guardrail needs the maintainer's approval again, of the new head.
 
 GitHub Actions reports the checks itself, with no App. Nothing else can
 report a green check of those names from GitHub Actions:
@@ -145,7 +150,9 @@ nothing uses). Only the `widgets-dist` environment holds the key, for `main`
 alone, and only `deploy-apps.yml`'s `release-widgets` job names that
 environment. So no other branch, and no older version of a workflow (which a
 dispatch from a branch would run, and which names no such environment), can
-push there: not with `GITHUB_TOKEN`, an agent's token or the owner's.
+push there: not with `GITHUB_TOKEN`, an agent's token or the owner's. The
+job checks the archive with a checkout that holds no credential; the key is
+checked out on its own only for the push, which runs nothing but git.
 Cloudflare's build of gristwidgets.com, which reads `widgets-dist`, then
 serves only what the release job pushed. A direct change to it (withdrawing
 a version, say) is the maintainer's: they lift the ruleset for it.
@@ -275,6 +282,10 @@ The threat model of step 2.
   - **What is left:** a workflow that grants either, or that names a job
     like these. It would be a guardrail change, which an agent can't push
     without the `workflows` permission, and the test refuses the first.
+    The defence holds only while every workflow version anyone pushes,
+    the maintainer's branches included, grants neither (the history so
+    far does not) and sets its permissions at the top: a branch is a
+    version a dispatch can run.
 - **A malicious package in a Dependabot update.**
   - **What protects it:** every package added or changed must:
     - come from the registry;
@@ -300,8 +311,9 @@ The threat model of step 2.
     - a run fails unless its checkout is `main`'s tip now, so a review's
       re-run after `main` moved fails, and updating the branch gives a
       fresh run with the current classifier.
-  - **What is left:** nothing. The cost: a pull request is updated, and
-    its CI runs again, whenever `main` moved before its merge.
+  - **What is left:** nothing. The cost: a pull request is updated, its
+    CI runs again and a guardrail is approved again, whenever `main` moved
+    before its merge.
 - **A push to `widgets-dist` by anyone but the release job.** That
   includes an older version of `deploy-apps.yml` dispatched from an
   agent's branch, which pushes as `github-actions[bot]`.
@@ -309,6 +321,17 @@ The threat model of step 2.
     only, and only `main`'s release job, through its environment, holds
     it.
   - **What is left:** until step 3 of the setup, the agents' rules.
+- **The deploy key used elsewhere.** A write deploy key isn't held to the
+  `workflows` permission: it could push a branch carrying a workflow that
+  grants `checks: write`, and report a `guardrails-main` check for any
+  commit.
+  - **What protects it:** the key is in an environment for `main` alone,
+    which only `release-widgets` names; it is checked out after the
+    archive's check, for a push that runs nothing but git, and removed
+    when the job ends. `main`'s code (a guardrail) decides what that job
+    runs.
+  - **What is left:** a guardrail change to that job, approved by the
+    maintainer.
 - **An older workflow version dispatched from a branch** (its file as that
   branch has it, which needs no `workflows` permission when the branch
   starts from an old commit).

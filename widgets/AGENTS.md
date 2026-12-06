@@ -104,7 +104,7 @@ fails without it). Follow semver from the person's side:
 
 Every release is the maintainer's decision
 ([ADR 0029](../docs/decisions/0029-releases-on-demand.md)): a pull request
-that raises a widget's version merges on their go, and once ADR 0028's step
+that changes a widget's version merges on their go, and once ADR 0028's step
 2 is set up, on their approving review of its head commit in GitHub (it is
 a guardrail), until ADR 0027's train takes the versions over
 ([guardrails](../docs/operations/guardrails.md)). A change can merge

@@ -170,8 +170,11 @@ version already replaced. Before merging it:
    includes it.
 2. Read the Version Packages PR's changelog entries: they are what widget
    owners read when upgrading.
-3. Merge it. A day later, the reference widgets take the release
-   (`TODO.md`).
+3. Bring it up to date with `main`, post its release review
+   ([independent-review.md](./independent-review.md#the-release-review)),
+   and wait for the maintainer's go naming the reviewed head.
+4. Merge it while its head is that commit and contains `main`'s tip. A day
+   later, the reference widgets take the release (`TODO.md`).
 
 ### `CHANGESET_PUSH_TOKEN`: stays unset
 

@@ -107,7 +107,7 @@ The reasoning behind 0.4.0, and what it left for later, is the
   3. ADR 0027's train (the item above), npm and the catalog released
      apart, checked as built and shipped as checked (reproducible from its
      commit, the checks on the artifact built from its head, that artifact
-     published by run ID and digest; then `releasing.md`, the
+     published by run ID and digest), then `releasing.md`, the
      `release-train` and `release-widgets` skills and `upkeep.md` for the
      train's mechanics. The release review already applies
      (`independent-review.md`, #201);

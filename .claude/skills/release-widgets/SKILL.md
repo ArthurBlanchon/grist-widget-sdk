@@ -1,6 +1,6 @@
 ---
 name: release-widgets
-description: Release the catalog widgets of grist-widget-sdk whose build changed since their last release - the versions raised, the changelogs written, one pull request, then each release checked live on its channels. Use for the monthly widget release, for a security fix (on the maintainer's go), or when asked to release, publish or ship catalog widgets.
+description: Release the catalog widgets of grist-widget-sdk whose build changed since their last release - the versions raised, the changelogs written, one pull request, then each release checked live on its channels. Use to prepare the monthly widget release (the maintainer merges), for a security fix (on the maintainer's go), or when asked to release, publish or ship catalog widgets.
 ---
 
 # Release catalog widgets
@@ -64,8 +64,10 @@ version `widgets-dist` doesn't have, once, for good
 4. **One pull request** with every widget released this time. Its body
    lists the widgets, their versions and why. CI checks them all in a real
    Grist and compares each with its last release: read those lines, and
-   say for every change on screen whether it is intended. Post the
-   release review on it, then ask the maintainer for their go.
+   say for every change on screen whether it is intended. Bring it up to
+   date with `main`, post the release review on it, then ask the
+   maintainer for a go naming the reviewed head; merge only while the
+   head is that commit and contains `main`'s tip.
 5. **After the merge, check each release is served** on both origins
    (`pnpm exec create-grist-widget verify-release
    https://gristwidgets.com/widgets/<slug>/<version>/ --channel

@@ -65,7 +65,9 @@ screen.
    changelog line is written there, for the people using the widget, never
    pasted from the issue. **A security fix** doesn't wait for that run:
    prepare its release pull request at once (`release-widgets`) and tell
-   the maintainer (ADR 0029, decision 6). For the SDK or the CLI:
+   the maintainer (ADR 0029, decision 6); an undisclosed vulnerability is
+   fixed in the advisory's private fork, never in a public pull request
+   (`SECURITY.md`). For the SDK or the CLI:
    `pnpm changeset`.
 6. **Run the checks for what changed:** the widget's `test`, `typecheck`,
    `lint` and `build`, `node scripts/widgets/check-widgets.mjs <slug>`, and

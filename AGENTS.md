@@ -37,12 +37,12 @@ maintainer's go. Two rows: the stricter one applies.
 
 | A green pull request that… | Merged by |
 | --- | --- |
-| Changes a catalog widget without raising its version, as a patch or a minor would (no column removed, renamed or retyped, no higher `access`, no new outbound host, options read as before) | The agent |
+| Changes a catalog widget without changing its version, as a patch or a minor would (no column removed, renamed or retyped, no higher `access`, no new outbound host, options read as before) | The agent |
 | Changes `widgets/_shared/` without breaking a widget | The agent |
 | Changes the docs site's pages, `docs/` outside `decisions/`, `catalog/`, `TODO.md` | The agent |
 | Adds or fixes tests (never skips, deletes or weakens one) | The agent |
 | Bumps a dependency by a patch or a minor | The agent |
-| Raises or first declares a catalog widget's version: its release ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)) | The maintainer's go |
+| Changes or first declares a catalog widget's version: its release ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)) | The maintainer's go |
 | Changes a catalog widget in a breaking way, raises its access, or adds an outbound host | The maintainer's go |
 | Changes `packages/core/`, `packages/create-grist-widget/` or the template | The maintainer's go |
 | Changes what CI, `gate`, a release or a deploy runs: `.github/`, `scripts/`, `.githooks/`, `turbo.json`, the root `package.json`, `pnpm-workspace.yaml`, `apps/www`'s build configuration | The maintainer's go |

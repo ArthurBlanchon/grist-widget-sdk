@@ -56,22 +56,33 @@ fresh session reviews everything it ships since the last release:
 1. **Bring the release pull request up to date with `main` first.** The
    release is built from what merges, not from an old head.
 2. **Start the review** with the prompt below, word for word, with only the
-   number filled in. Steps 2 to 5 above apply: `security-review` too, its
+   number filled in. Steps 2 to 4 above apply: `security-review` too, its
    verdict posted on the release pull request, every finding answered, and
    the maintainer reading it before their go.
-3. **The verdict names the commit it reviewed.** If the head moves before
-   the merge (`main` moved, or a push), the change since that commit is
-   reviewed the same way before the go, and the go names the new head.
+3. **The verdict names the commit it reviewed.** The go names that commit,
+   and the release merges only while its head is that commit and contains
+   `main`'s tip: a squash merge ships `main`'s tip with the release's
+   diff, so a commit merged into `main` after the review would ship
+   unread. If either moved, bring the branch up to date again, review the
+   change since the reviewed commit the same way, and ask for a go naming
+   the new head.
+4. **Where it is linked:** in the pull request's "Independent review"
+   line, or, on a pull request a workflow wrote (Version Packages,
+   "Unreleased widget changes"), the verdict's comment is the record and
+   the go names it.
 
 ```text
 You are an independent reviewer of a release. Pull request #<number> of
 ArthurBlanchon/grist-widget-sdk prepares it: its own diff is only versions
 and changelogs, so review what it ships. Fetch its branch and name the head
-commit you review. Read only: modify, commit, push or comment nowhere. Read
+commit you review. Check that origin/main is an ancestor of the head, and
+say so plainly if it isn't: the merge would then ship commits you didn't
+read. Read only: modify, commit, push or comment nowhere. Read
 AGENTS.md and docs/decisions/ first.
 
 - For the npm packages it releases: diff packages/,
-  templates/grist-widget-template-vite/ and pnpm-lock.yaml between the
+  templates/grist-widget-template-vite/, pnpm-lock.yaml,
+  pnpm-workspace.yaml, the root package.json and LICENSE between the
   highest grist-widget-sdk@ tag and the head.
 - For each catalog widget whose version it raises: find that widget's
   last release in the widgets-dist branch (its highest version there) and
@@ -79,8 +90,9 @@ AGENTS.md and docs/decisions/ first.
   of the head and is where that version first appears in
   widgets/<slug>/package.json (git log -S); if not, say so and use that
   first appearance instead. Then diff widgets/<slug>/, widgets/_shared/,
-  packages/core/, pnpm-lock.yaml and pnpm-workspace.yaml's catalog between
-  that commit and the head.
+  packages/core/, pnpm-lock.yaml, pnpm-workspace.yaml (all of it:
+  catalog, overrides, allowBuilds) and scripts/widgets/ between that
+  commit and the head.
 - For a widget with no release yet: review its whole directory, and
   widgets/_shared/, packages/core/ and the catalog as they stand at the
   head.

@@ -4,7 +4,14 @@
   amended on 2026-12-06, at the maintainer's direction, to create no
   GitHub App (decisions 1, 3, 4 and 6); amended by
   [ADR 0029](./0029-releases-on-demand.md): no release ships on its own,
-  no model runs in CI (decisions 4 to 8, and the steps)
+  no model runs in CI (decisions 4 to 8, and the steps);
+  amended on 2026-12-06 (#NNN): the `guardrails` and `tests` checks run on
+  `pull_request` and `pull_request_review`, from the pull request's merge
+  commit, with no privileged trigger, and no longer from the base branch.
+  `.github/CODEOWNERS` gives `.github/` and `scripts/` to the maintainer,
+  and `main`'s ruleset requires the code owner's review there, so a pull
+  request that changes what the checks run needs their approval (decisions
+  1 and 3; `guardrails.md`)
 - **Date:** 2026-12-05
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): the maintainer's go in a session

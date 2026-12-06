@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { checkRun, parseRawDiff, registryUrl, testsResult } from "./run.mjs"
+import { checkRun, mergedTip, parseRawDiff, registryUrl, testsResult } from "./run.mjs"
 
 test("git's -z raw diff, a path with spaces or newlines kept whole, with its mode", () => {
   const z = (a, b, st) => `:${a} ${b} ${"1".repeat(40)} ${"2".repeat(40)} ${st}`
@@ -30,6 +30,18 @@ test("a run checks only its own head commit, of a pull request into the default 
   assert.throws(() => checkRun(pr(sha, "evil"), run), /only for a pull request into main/)
   assert.throws(() => checkRun(pr(), { ...run, defaultBranch: "" }), /only for a pull request into/)
   assert.throws(() => checkRun(pr(), { ...run, headSha: "" }), /no head commit/)
+})
+
+test("a run reads the merge commit of its own head into main's tip, nothing else", () => {
+  const [merge, tip, head] = ["a", "b", "d"].map((c) => c.repeat(40))
+  const other = "c".repeat(40)
+  assert.equal(mergedTip(`${merge} ${tip} ${head}\n`, head), tip)
+  // The head checked out itself (one parent), a merge of another head, or
+  // an octopus: no result.
+  assert.throws(() => mergedTip(`${head} ${tip}\n`, head), /isn't the merge commit/)
+  assert.throws(() => mergedTip(`${merge} ${tip} ${other}\n`, head), /isn't the merge commit/)
+  assert.throws(() => mergedTip(`${merge} ${tip} ${head} ${other}\n`, head), /isn't the merge commit/)
+  assert.throws(() => mergedTip(`${merge} x ${head}\n`, head), /isn't the merge commit/)
 })
 
 test("fewer tests fail unless the maintainer approved the head commit", () => {

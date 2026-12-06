@@ -4,18 +4,22 @@
 //   BASE_REF: the base branch the event names; DEFAULT_BRANCH: the default
 //
 // Computes the `guardrails` and `tests` checks of a pull request (ADR 0028,
-// decision 3), from the base branch's checkout this runs in. It reads the
-// pull request as data: its metadata and reviews from GitHub's API (gh,
-// with a read-only GH_TOKEN), its commits fetched as git objects and
-// read with `git cat-file`, never checked out, and the registry for the
-// packages its lockfile adds. It runs none of the pull request.
+// decision 3), in a checkout of its merge commit (`pull_request` or
+// `pull_request_review`): the first parent is the base branch's tip, the
+// second the pull request's head. It reads the pull request as data: its
+// metadata and reviews from GitHub's API (gh, with a read-only GH_TOKEN),
+// its files with `git cat-file`, and the registry for the packages its
+// lockfile adds. It installs, builds and runs none of it. What runs is this
+// directory, as the merge commit has it: a pull request that changes it
+// needs the maintainer's review (.github/CODEOWNERS), and
+// `.github/guardrails.json` is read from the base branch's tip.
 //
 // Writes `result` (base64 JSON: { guardrails, tests }, each { conclusion,
 // title, summary }) to GITHUB_OUTPUT, and both checks to the step summary.
 // Node's built-ins, and the runner's git and gh.
 
 import { execFileSync } from "node:child_process"
-import { appendFileSync, readFileSync } from "node:fs"
+import { appendFileSync } from "node:fs"
 import { pathToFileURL } from "node:url"
 
 import { approvedHead, guardrailsCheck } from "./classify.mjs"
@@ -100,6 +104,20 @@ export function checkRun(pr, { headSha, baseRef, defaultBranch }) {
 }
 
 /**
+ * The base branch's tip a merge commit merges `head` into, from
+ * `git rev-list --parents -n 1`'s line: two parents, the second `head`.
+ * Anything else (a checkout of another commit, a merge of another head)
+ * throws.
+ */
+export function mergedTip(line, head) {
+  const parents = String(line).trim().split(" ").slice(1)
+  if (parents.length !== 2 || !parents.every((p) => /^[0-9a-f]{40}$/.test(p)) || parents[1] !== head) {
+    throw new Error(`this run's checkout isn't the merge commit of ${head}`)
+  }
+  return parents[0]
+}
+
+/**
  * The `tests` check from its problems. A test removed on purpose (an SDK
  * major dropping deprecated names, a criterion retired, calls folded into
  * one `it.each`) passes with the maintainer's approving review of the head
@@ -138,21 +156,22 @@ async function main() {
   const head = process.env.HEAD_SHA
   const out = process.env.GITHUB_OUTPUT
 
-  // This run's checkout is the base branch's tip its event saw. It must be
-  // the tip now: a re-run after main moved on would read the pull request
-  // with an older classifier, and miss what main guards since. Updating
-  // the branch (a push) gives a fresh run.
-  const tipSha = git(["rev-parse", "HEAD"]).trim()
+  // This run's checkout is the merge commit of the head into the base
+  // branch's tip its event saw. Its second parent must be this run's head,
+  // and its first the tip now: a re-run after main moved on would read the
+  // pull request with an older classifier, and miss what main guards since.
+  // Updating the branch (a push) gives a fresh run.
+  const tipSha = mergedTip(git(["rev-list", "--parents", "-n", "1", "HEAD"]), head)
   const current = (await api(`/repos/${repo}/git/ref/heads/${process.env.DEFAULT_BRANCH}`)).object.sha
   if (current !== tipSha) throw new Error(`${process.env.DEFAULT_BRANCH} is at ${current} now, not this run's ${tipSha}: update the branch for a fresh run`)
 
-  // The pull request's commits, as objects only.
-  git(["fetch", "--no-tags", "--quiet", "origin", head])
   const mergeBase = git(["merge-base", tipSha, head]).trim()
   const files = parseRawDiff(git(["diff", "--raw", "--no-abbrev", "--no-renames", "--no-ext-diff", "--no-textconv", "-z", mergeBase, head]))
   const read = { base: reader(mergeBase), head: reader(head) }
   const reviews = await apiList(`/repos/${repo}/pulls/${pr.number}/reviews`)
-  const config = JSON.parse(readFileSync(".github/guardrails.json", "utf8"))
+  // The base branch's, never the pull request's.
+  const config = JSON.parse(reader(tipSha)(".github/guardrails.json") ?? "null")
+  if (!config) throw new Error(".github/guardrails.json isn't on the base branch")
 
   let guardrails
   try {

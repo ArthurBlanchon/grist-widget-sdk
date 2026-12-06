@@ -1,8 +1,9 @@
 # 0029. Releases on the maintainer's decision; models through their subscription only
 
 - **Status:** accepted, on the maintainer's go of 2026-12-06 on #200;
-  amended on 2026-12-06 (#201): the release review (decision 3) applies
-  from then, ahead of step 3 (`independent-review.md`)
+  amended on the maintainer's go of 2026-12-06 on #201: the release
+  review (decision 3) applies from then, ahead of step 3
+  (`independent-review.md`)
 - **Date:** 2026-12-06
 - **Amends:**
   - [ADR 0028](./0028-continuous-delivery.md):

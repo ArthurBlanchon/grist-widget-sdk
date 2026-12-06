@@ -4,7 +4,18 @@
   amended on 2026-12-06, at the maintainer's direction, to create no
   GitHub App (decisions 1, 3, 4 and 6); amended by
   [ADR 0029](./0029-releases-on-demand.md): no release ships on its own,
-  no model runs in CI (decisions 4 to 8, and the steps)
+  no model runs in CI (decisions 4 to 8, and the steps);
+  amended on 2026-12-06 (#202): the `guardrails` and `tests` checks run on
+  `pull_request` and `pull_request_review`, with no privileged trigger:
+  their workflow as the pull request's merge commit has it, their checker
+  as `main`'s tip has it, which reads the pull request as data. So decision
+  1's "workflows that run from `main` (`pull_request_target`,
+  `workflow_run`)" and decision 3's "a review starts a workflow whose run
+  re-runs the check" no longer hold: a review runs the check itself.
+  `.github/CODEOWNERS` gives `.github/` and `scripts/` to the maintainer,
+  and `main`'s ruleset requires the code owner's review there, so a pull
+  request that changes the workflows needs their approval; the check fails
+  closed when CODEOWNERS isn't in force on `main` (`guardrails.md`)
 - **Date:** 2026-12-05
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): the maintainer's go in a session

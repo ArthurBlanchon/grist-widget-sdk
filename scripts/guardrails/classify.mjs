@@ -3,9 +3,9 @@
 // commit. A `version` moves only in the Version Packages pull request
 // (its author is in .github/guardrails.json's releaseAuthors).
 //
-// The `guardrails` check runs this from the base branch, on the pull request
-// read as data: the paths it changes, and the base's and the head's text of
-// each. It runs none of it. Node's built-ins only.
+// The `guardrails` check runs this as the base branch's tip has it, on the
+// pull request read as data: the paths it changes, and the base's and the
+// head's text of each. It runs none of it. Node's built-ins only.
 
 import { dirname, posix } from "node:path"
 

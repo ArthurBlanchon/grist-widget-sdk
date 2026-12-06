@@ -4,18 +4,25 @@
 //   BASE_REF: the base branch the event names; DEFAULT_BRANCH: the default
 //
 // Computes the `guardrails` and `tests` checks of a pull request (ADR 0028,
-// decision 3), from the base branch's checkout this runs in. It reads the
-// pull request as data: its metadata and reviews from GitHub's API (gh,
-// with a read-only GH_TOKEN), its commits fetched as git objects and
-// read with `git cat-file`, never checked out, and the registry for the
-// packages its lockfile adds. It runs none of the pull request.
+// decision 3), in a checkout of its merge commit (`pull_request` or
+// `pull_request_review`): the first parent is the base branch's tip, the
+// second the pull request's head. It reads the pull request as data: its
+// metadata and reviews from GitHub's API (gh, with a read-only GH_TOKEN),
+// its files with `git cat-file`, and the registry for the packages its
+// lockfile adds. It installs, builds and runs none of it. This script runs
+// as the base branch's tip has it (guardrails.yml runs it from a worktree of
+// the merge commit's first parent), and reads `.github/guardrails.json` and
+// `.github/CODEOWNERS` there too. CODEOWNERS is the second lock: a pull
+// request that changes `.github/` or `scripts/` needs the maintainer's
+// review in GitHub; if the base's CODEOWNERS doesn't hold that, or GitHub
+// reports errors in it, no pull request is delivery.
 //
 // Writes `result` (base64 JSON: { guardrails, tests }, each { conclusion,
 // title, summary }) to GITHUB_OUTPUT, and both checks to the step summary.
 // Node's built-ins, and the runner's git and gh.
 
 import { execFileSync } from "node:child_process"
-import { appendFileSync, readFileSync } from "node:fs"
+import { appendFileSync } from "node:fs"
 import { pathToFileURL } from "node:url"
 
 import { approvedHead, guardrailsCheck } from "./classify.mjs"
@@ -100,6 +107,60 @@ export function checkRun(pr, { headSha, baseRef, defaultBranch }) {
 }
 
 /**
+ * The base branch's tip a merge commit merges `head` into, from
+ * `git rev-list --parents -n 1`'s line: two parents, the second `head`.
+ * Anything else (a checkout of another commit, a merge of another head)
+ * throws.
+ */
+export function mergedTip(line, head) {
+  const parents = String(line).trim().split(" ").slice(1)
+  if (parents.length !== 2 || !parents.every((p) => /^[0-9a-f]{40}$/.test(p)) || parents[1] !== head) {
+    throw new Error(`this run's checkout isn't the merge commit of ${head}`)
+  }
+  return parents[0]
+}
+
+/** The paths CODEOWNERS must give the maintainer: what decides the checks. */
+export const OWNED = ["/.github/", "/scripts/"]
+
+/**
+ * What keeps the base's CODEOWNERS from holding the checks' own code:
+ * `text` is the file at the base's tip (null if missing), `errors` the
+ * errors GitHub's API reports in it. Every rule must name the maintainer
+ * alone (a rule with no owner, or another, would lift or share their
+ * review), and each of OWNED must be one.
+ */
+export function codeownersProblems(text, maintainer, errors = []) {
+  if (text === null) return [".github/CODEOWNERS isn't on the base branch"]
+  const problems = errors.map((e) => `GitHub reports an error in .github/CODEOWNERS, line ${e.line}: ${e.kind ?? e.message}`)
+  const rules = text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#"))
+    .map((line) => line.split(/\s+/))
+  for (const [pattern, ...owners] of rules) {
+    if (owners.length !== 1 || owners[0] !== `@${maintainer}`) problems.push(`${pattern} isn't the maintainer's alone`)
+  }
+  for (const path of OWNED) if (!rules.some(([pattern]) => pattern === path)) problems.push(`${path} has no rule`)
+  return problems.map((p) => p.replace(/[\u0000-\u001f\u007f]/g, "?"))
+}
+
+/**
+ * The `guardrails` result once CODEOWNERS is checked: with a problem, the
+ * pull request is a guardrail, whatever it changes.
+ */
+export function withCodeowners(result, problems, approved, head) {
+  if (!problems.length) return result
+  const sha = String(head).slice(0, 7)
+  const summary = `CODEOWNERS on the base branch doesn't hold the checks' own code, so nothing is delivery:\n\n${problems.map((p) => `- ${p}`).join("\n")}\n\n${result.summary}`
+  // A failure stays one (a refusal, a check that couldn't run, a guardrail
+  // not approved): only a success needs the approval too.
+  if (result.conclusion !== "success") return { ...result, summary }
+  if (approved) return { conclusion: "success", title: `CODEOWNERS not in force; approved by the maintainer at ${sha}`, summary }
+  return { conclusion: "failure", title: `CODEOWNERS not in force on the base: needs the maintainer's approving review of ${sha}`, summary }
+}
+
+/**
  * The `tests` check from its problems. A test removed on purpose (an SDK
  * major dropping deprecated names, a criterion retired, calls folded into
  * one `it.each`) passes with the maintainer's approving review of the head
@@ -138,30 +199,35 @@ async function main() {
   const head = process.env.HEAD_SHA
   const out = process.env.GITHUB_OUTPUT
 
-  // This run's checkout is the base branch's tip its event saw. It must be
-  // the tip now: a re-run after main moved on would read the pull request
-  // with an older classifier, and miss what main guards since. Updating
-  // the branch (a push) gives a fresh run.
-  const tipSha = git(["rev-parse", "HEAD"]).trim()
+  // This run's checkout is the merge commit of the head into the base
+  // branch's tip its event saw. Its second parent must be this run's head,
+  // and its first the tip now: a re-run after main moved on would read the
+  // pull request with an older classifier, and miss what main guards since.
+  // Updating the branch (a push) gives a fresh run.
+  const tipSha = mergedTip(git(["rev-list", "--parents", "-n", "1", "HEAD"]), head)
   const current = (await api(`/repos/${repo}/git/ref/heads/${process.env.DEFAULT_BRANCH}`)).object.sha
   if (current !== tipSha) throw new Error(`${process.env.DEFAULT_BRANCH} is at ${current} now, not this run's ${tipSha}: update the branch for a fresh run`)
 
-  // The pull request's commits, as objects only.
-  git(["fetch", "--no-tags", "--quiet", "origin", head])
   const mergeBase = git(["merge-base", tipSha, head]).trim()
   const files = parseRawDiff(git(["diff", "--raw", "--no-abbrev", "--no-renames", "--no-ext-diff", "--no-textconv", "-z", mergeBase, head]))
   const read = { base: reader(mergeBase), head: reader(head) }
   const reviews = await apiList(`/repos/${repo}/pulls/${pr.number}/reviews`)
-  const config = JSON.parse(readFileSync(".github/guardrails.json", "utf8"))
+  // The base branch's, never the pull request's.
+  const atTip = reader(tipSha)
+  const config = JSON.parse(atTip(".github/guardrails.json") ?? "null")
+  if (!config) throw new Error(".github/guardrails.json isn't on the base branch")
+  const { errors } = await api(`/repos/${repo}/codeowners/errors?ref=${tipSha}`)
+  const owners = codeownersProblems(atTip(".github/CODEOWNERS"), config.maintainer, errors)
 
   let guardrails
   try {
     // The base branch's tip too: the pull request merges into it.
-    const tip = { read: reader(tipSha), paths: paths(tipSha) }
+    const tip = { read: atTip, paths: paths(tipSha) }
     guardrails = await guardrailsCheck({ pr, reviews, files, read, basePaths: paths(mergeBase), tip, config, lookup })
   } catch (e) {
     guardrails = { conclusion: "failure", title: "The check couldn't run", summary: String(e.message) }
   }
+  guardrails = withCodeowners(guardrails, owners, approvedHead(reviews, config.maintainer, head), head)
   const { problems } = testsCheck({ files, read, headPaths: paths(head) })
   const tests = testsResult(problems, approvedHead(reviews, config.maintainer, head), head)
 

@@ -9,35 +9,41 @@ name: guardrails
 #   - `tests`: no test marker added, no fewer test calls, every acceptance
 #     criterion named by a test (scripts/guardrails/tests-check.mjs).
 #
-# Both are computed from the base branch, reading the pull request as data:
-# pull_request_target runs this file and its scripts as main has them, the
-# checkout is main's, and the pull request's commits are only fetched as
-# objects and read with `git cat-file`, never checked out, built, installed
-# or run.
+# Both run with no privileged trigger: on `pull_request` and
+# `pull_request_review`, from the pull request's merge commit, with a
+# read-only token and no secret. The pull request's own files are read as
+# data with `git cat-file`. Only this file runs as the merge commit has it;
+# scripts/guardrails/, `.github/guardrails.json` and `.github/CODEOWNERS`
+# are main's tip's.
+#   - A pull request that changes this file, or adds a workflow, changes
+#     `.github/`, which `.github/CODEOWNERS` gives to the maintainer with
+#     `scripts/`: main's ruleset then requires their review, whatever this
+#     check says (GitHub reads CODEOWNERS from the base branch). The check
+#     fails closed if main's CODEOWNERS doesn't hold that.
+#   - A review runs this file again, which reads the reviews again: no relay,
+#     no workflow_run.
 #
 # The checks main's ruleset requires are `guardrails-main` and `tests-main`,
-# from GitHub Actions. No one else can report a check of these names:
+# from GitHub Actions. No one else can report a green check of these names
+# for a commit that can merge without the maintainer:
 #   - this workflow runs only for a pull request into the default branch
-#     (`branches:` below), and each check job fails, never skips, unless the
-#     event's base is the default branch: a pull request into another branch,
-#     whose base could carry changed scripts, gets no green check;
+#     (`branches:` below; a review of any other pull request runs it too,
+#     and fails), and each check job fails, never skips, unless the event's
+#     base is the default branch;
 #   - each result is computed for the event's own head commit, and fails if
-#     the pull request has moved on (scripts/guardrails/run.mjs);
-#   - the agents can't change a workflow (they hold no `workflows`
+#     the pull request has moved on or main has (scripts/guardrails/run.mjs);
+#   - a job of these names from any other workflow, or this one changed, is
+#     a change under `.github/` at the pull request's head: the maintainer's
+#     review (CODEOWNERS);
+#   - the agents can't push a workflow change (they hold no `workflows`
 #     permission), and no workflow grants `checks: write` or
 #     `statuses: write` (scripts/ci/credential-jobs.test.mjs).
-#
-# A review runs review-relay.yml, whose run starts guardrails-rerun.yml from
-# the default branch: it re-runs this pull request's latest run, which reads
-# the reviews again.
-
 on:
-  # zizmor: ignore[dangerous-triggers] -- the point: run from the base
-  # branch. Nothing from the pull request is checked out or run; its commits
-  # are read as git objects, its metadata through the API.
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review, edited]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
 
 permissions: {}
 
@@ -55,7 +61,9 @@ jobs:
     outputs:
       result: ${{ steps.run.outputs.result }}
     steps:
-      # The base branch: this workflow's own commit, never the pull request's.
+      # The pull request's merge commit, whose first parent is main's tip and
+      # whose second is the head: run.mjs checks both. Nothing in it is
+      # installed, built or run: it is the data.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -63,6 +71,9 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+          # Read nothing of the pull request's (its package.json's
+          # packageManager would turn caching on).
+          package-manager-cache: false
       - id: run
         name: Compute the checks
         env:
@@ -71,7 +82,12 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: node scripts/guardrails/run.mjs "$PR"
+        # The checker as main's tip has it (the merge commit's first
+        # parent), never the pull request's: an agent's change to it is
+        # judged by main's, and CODEOWNERS is a second lock.
+        run: |
+          git -c core.hooksPath=/dev/null worktree add --quiet --detach "$RUNNER_TEMP/base" HEAD^1
+          node "$RUNNER_TEMP/base/scripts/guardrails/run.mjs" "$PR"
 
   # One job per check, named as main's ruleset requires them. Each is red
   # unless the result says success; a result missing fails closed.

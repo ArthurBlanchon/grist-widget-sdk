@@ -45,7 +45,8 @@ The reasoning behind 0.4.0, and what it left for later, is the
      of [the guardrails' setup](./docs/operations/guardrails.md#the-maintainers-setup));
      no model's API key (ADR 0029);
   3. the rulesets: `main` with `gate`, `guardrails-main` and `tests-main`
-     from GitHub Actions, no bypass actor; `widgets-dist` and `gh-pages`
+     from GitHub Actions, the code owner's review (`.github/`, `scripts/`),
+     no bypass actor; `widgets-dist` and `gh-pages`
      pushed by that deploy key only (step 2 there:
      `scripts/guardrails/rulesets.mjs main | branches` writes them);
   4. a second Cloudflare Pages project for `/dev/`, and the deploy token
@@ -93,7 +94,8 @@ The reasoning behind 0.4.0, and what it left for later, is the
      routing check (step 4), and a widget's demo document isn't tied to
      its commit (step 3);
   2. the `guardrails` and `tests` checks, reported by GitHub Actions with
-     no App: computed from the base branch, run again on a review,
+     no App and no privileged trigger: run on the pull request and on a
+     review, what they run held by CODEOWNERS' review,
      delivery listed by author, path and content (dependencies by
      registry, integrity and age), versions only in the Version Packages
      pull request, `widgets-dist` pushed only by the release job's deploy

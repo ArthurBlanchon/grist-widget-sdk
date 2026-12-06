@@ -1,3 +1,12 @@
-# Default owner for everything not matched below.
-# See https://docs.github.com/articles/about-code-owners
-* @ArthurBlanchon
+# What decides the `guardrails` and `tests` checks (ADR 0028, decision 3):
+# the workflows, their configuration and this file (.github/), and the
+# scripts they run (scripts/). main's ruleset requires the code owner's
+# review, so a pull request that changes them needs the maintainer's
+# approval, whatever the checks say. GitHub reads this file from the pull
+# request's base branch.
+#
+# Every other path has no owner here: the `guardrails` check decides what
+# else needs the maintainer's approval (docs/operations/guardrails.md).
+# scripts/guardrails/codeowners.test.mjs holds both.
+/.github/ @ArthurBlanchon
+/scripts/ @ArthurBlanchon

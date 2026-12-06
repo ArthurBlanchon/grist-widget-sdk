@@ -8,8 +8,8 @@ name: owner actions
 #   - A push (a merge into main included) runs this file as the pushed
 #     commit has it: a push that removes it from its branch goes unreported,
 #     which GitHub's security log of the account still shows.
-#   - A review starts review-relay.yml, whose run starts this file from the
-#     default branch, with the reviewer as its actor.
+#   - A review runs guardrails.yml, whose run, once complete, starts this
+#     file from the default branch, with the reviewer as its actor.
 #   - Once a day, from the default branch, it lists the owner account's
 #     activity of the last 25 hours from GitHub's API (pushes, merges, force
 #     pushes, branch and tag changes) and its reviews: what the two above
@@ -22,11 +22,11 @@ on:
   push:
     branches: ["**"]
     tags: ["**"]
-  # zizmor: ignore[dangerous-triggers] -- a review: review-relay.yml's run,
+  # zizmor: ignore[dangerous-triggers] -- a review: guardrails.yml's run,
   # taken from the default branch; it reads the event's actor and nothing
   # of the pull request's.
   workflow_run:
-    workflows: ["review relay"]
+    workflows: ["guardrails"]
     types: [completed]
   schedule:
     - cron: "17 5 * * *"
@@ -67,10 +67,10 @@ jobs:
           elif [ "$EVENT" = workflow_run ] && [ "$REVIEW_EVENT" = pull_request_review ]; then
             actor="$REVIEWER"
             what="reviewed the pull request whose head is \`$REVIEWED\`"
-            # A re-run of the relay: whoever re-ran it, too.
+            # A re-run of the review's run: whoever re-ran it, too.
             if [ "$RERUN_BY" = "$owner" ] && [ "$REVIEWER" != "$owner" ]; then
               actor="$owner"
-              what="re-ran the review relay of \`$REVIEWED\` (reviewed by $REVIEWER)"
+              what="re-ran the guardrails run of a review of \`$REVIEWED\` (reviewed by $REVIEWER)"
             fi
           elif [ "$EVENT" = schedule ]; then
             actor="$owner"

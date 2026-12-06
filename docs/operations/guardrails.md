@@ -93,15 +93,36 @@ criterion retired, calls folded into one `it.each`) can merge that way.
 
 ## How they run
 
-`.github/workflows/guardrails.yml` runs on `pull_request_target`, for a pull
-request into `main` only, so the workflow and its scripts run as `main` has
-them. The pull request is only
-data:
+`.github/workflows/guardrails.yml` runs on `pull_request`, for a pull
+request into `main`, and on `pull_request_review`. It uses no privileged
+trigger: it runs from the pull request's merge commit, with a read-only token
+and no secret, so it can change nothing. The pull request is data:
 
 - its metadata and reviews come from the API;
-- its commits are fetched as git objects and read with `git cat-file`.
+- its files are read with `git cat-file`, at its merge-base and its head;
+- `.github/guardrails.json` is read from `main`'s tip.
 
-Nothing in it is checked out, installed or run.
+Nothing in it is installed, built or run. The workflow file runs as the
+merge commit has it; the checker, `scripts/guardrails/`, runs from a
+worktree of the merge commit's first parent, `main`'s tip, so an agent's
+change to it is judged by `main`'s, as a guardrail.
+
+Two locks, then, on what decides the checks:
+
+- **`main`'s checker** classifies `.github/` and `scripts/` as guardrails;
+- **CODEOWNERS:** `.github/CODEOWNERS` gives `.github/` and `scripts/` to the
+  maintainer, and `main`'s ruleset requires the code owner's review there,
+  whatever the checks say. That is what holds a change to the workflow file
+  itself, or a new workflow (a fork's included), since those run as the
+  pull request has them. GitHub reads CODEOWNERS from the base branch, so a
+  pull request can't change who reviews it, and a push dismisses the
+  review.
+
+The check fails closed when CODEOWNERS isn't in force on `main`: if the
+file at `main`'s tip doesn't give both paths to the maintainer alone, or
+GitHub's API reports errors in it (an unknown owner, a renamed login), no
+pull request is delivery. `codeowners.test.mjs` holds that every file the
+check runs or reads is owned, and that nothing owned is delivery.
 
 The workflow has three jobs:
 
@@ -117,24 +138,29 @@ checkout of `main` is still `main`'s tip: update the branch for a fresh run.
 Each check job also fails, never skips, unless the pull request's base is
 `main`.
 
-After a review, `review-relay.yml` runs, and its run starts
-`guardrails-rerun.yml` from the default branch. While an open pull
-request's head is still the reviewed commit, it waits for that commit's
-latest `guardrails` run to finish, then re-runs it, so the checks read the
-reviews again. A re-run runs the commit of `main` its first run ran, so it
-fails once `main` has moved, and GitHub refuses one after 30 days: then
-update the branch, which gives a fresh run. Updating moves the head, so a
-guardrail needs the maintainer's approval again, of the new head.
+A review (submitted, edited or dismissed) runs the workflow again, which
+reads the reviews again, with no relay. Its run, like a
+push's, fails once `main` has moved: then update the branch, which gives a
+fresh run. Updating moves the head, so a guardrail needs the maintainer's
+approval again, of the new head.
+
+A review can't be filtered by branch: a review of a pull request into
+another branch runs the workflow too, and its checks fail (a skipped check
+would count as passing). If that pull request's head is also the head of a
+pull request into `main`, the red result can be the latest there. Re-run the
+latest `pull_request` run of the pull request into `main`, or push to it.
 
 GitHub Actions reports the checks itself, with no App. Nothing else can
 report a green check of those names from GitHub Actions:
 
-- the workflow runs only for a pull request into `main`, and each check
-  fails unless its base is `main`. A pull request into another branch,
-  whose base could carry changed scripts, never gets a green check. The
-  names are new with this change, so the commits before it, whose workflow
-  had no such filter, report other names;
+- the workflow runs only for a pull request into `main` (a review of
+  another pull request runs it too), and each check fails unless its base
+  is `main`. A pull request into another branch, whose base could carry
+  changed scripts, never gets a green check;
 - each result is for the run's own head commit;
+- a job of those names in another workflow, or this one changed, is a
+  change under `.github/` at the pull request's head, which needs the
+  code owner's review;
 - the agents can't change a workflow, since they hold no `workflows`
   permission;
 - no workflow grants `checks: write` or `statuses: write`, and every
@@ -158,6 +184,8 @@ serves only what the release job pushed. A direct change to it (withdrawing
 a version, say) is the maintainer's: they lift the ruleset for it.
 
 **`owner-actions.yml`** adds every push and review made by the owner account
+(a review through the `guardrails` run it started, by `workflow_run` from
+the default branch, which reads only its actor and holds `issues: write`)
 to the issue `ownerActivityIssue` names in `.github/guardrails.json` (until
 it is set, the oldest issue labelled `owner-activity`), and mentions the
 maintainer, so they get an email that a deleted comment doesn't take back.
@@ -174,18 +202,9 @@ npm-facing code merges as delivery. The check says so in its summary.
 
 ## The maintainer's setup
 
-Three steps, with no App: one deploy key. Before them, one setting:
-
-0. **Allow `pull_request_target`.** GitHub restricts this trigger on
-   public repositories by default, and `guardrails.yml` runs on it: until
-   the repository's Actions policy allows it (Settings, Actions, General),
-   every `guardrails` run ends in `startup_failure`, with GitHub's
-   annotation "GitHub restricts pull_request_target on public repositories
-   by default. To allow the event trigger, configure an Actions policy."
-   (first seen on #198, 2026-12-06). Allow it for this repository's own
-   workflows; `guardrails.yml` checks out and runs only `main`'s code.
-   Do it before step 2, or `main` can't take a pull request: its ruleset
-   requires checks that never start.
+Three steps, with no App: one deploy key. No Actions policy is needed: no
+workflow runs on `pull_request_target`, which GitHub blocks by default on
+public repositories since 2026-12-02. Leave that block in place.
 
 1. **The agents' identity.**
    - Check that the owner account's tokens are revoked from every agent
@@ -220,6 +239,18 @@ Three steps, with no App: one deploy key. Before them, one setting:
    From then on:
    - `main` requires `gate`, `guardrails-main` and `tests-main` from GitHub
      Actions, with no bypass, on a branch up to date with `main`;
+   - `main` requires your review of a pull request that changes `.github/`
+     or `scripts/` (CODEOWNERS), and a push dismisses it;
+
+   Then check, as the agents' identity, what this rests on, before relying
+   on it:
+   1. open a pull request that changes a file in `scripts/` (a comment
+      will do): GitHub must block its merge with "Code owner review
+      required", even with `required_approving_review_count` at 0. Close it;
+   2. approve a guardrail pull request: the `guardrails-main` and
+      `tests-main` of the review's run must land on its head commit, and
+      count there as the latest (the pull request turns mergeable). If they
+      don't, say so on an issue: the re-run needs another way.
    - `widgets-dist` and `gh-pages` take pushes from a deploy key only.
 
    Do step 3 first, or the next release can't push `widgets-dist`.
@@ -267,11 +298,15 @@ The threat model of step 2.
     one (ADR 0029), and decision 2 (credentials never meet merged code)
     bound it.
 - **A guardrail check edited by the pull request it checks.**
-  - **What protects it:** the workflow and its scripts run as `main` has
-    them, and a change to `scripts/`, `.github/` or `.github/guardrails.json`
-    is itself a guardrail.
+  - **What protects it:** the checker and its configuration run and are
+    read as `main`'s tip has them, never the pull request's. The workflow
+    file runs as the pull request has it, but a change to it (or a new
+    workflow) is under `.github/`, which needs the maintainer's review by
+    CODEOWNERS, whatever the check says. A push dismisses that review, and
+    the check fails closed when `main`'s CODEOWNERS isn't in force.
   - **What is left:** nothing, as long as only the owner holds the
-    `workflows` and `administration` permissions.
+    `workflows` and `administration` permissions, and the ruleset requires
+    the code owner's review (step 2 of the setup checks it).
 - **A lockfile edited by hand.**
   - **What protects it:** beyond its packages, every dependency the graph
     (`snapshots`) adds or moves must be:
@@ -296,7 +331,10 @@ The threat model of step 2.
   - **What protects it:**
     - `main` takes the checks only from GitHub Actions;
     - the only Actions jobs of those names are this workflow's, which runs
-      only for a pull request into `main` and fails otherwise;
+      only for a pull request into `main` and fails otherwise. Another
+      workflow with a job of those names, a fork's included, is a change
+      under `.github/` at the head it reports on: that head can't merge
+      without the code owner's review;
     - each result is for the run's own head commit, so re-running an old
       run can't turn another commit green;
     - no workflow holds `checks: write` or `statuses: write`.
@@ -318,20 +356,21 @@ The threat model of step 2.
   - **What is left:** a package that is malicious and still unreported
     after seven days.
 - **An approval taken over by a later push.**
-  - **What protects it:** the approval must be of the head commit, and
-    every push recomputes the check.
+  - **What protects it:** the approval must be of the head commit, every
+    push recomputes the check, and a push dismisses the code owner's
+    review.
   - **What is left:** nothing.
-- **The review relay removed or changed by a pull request.**
-  - **What protects it:** only the relay's run reaches the check. The
-    re-run reads the reviews from the API again.
-  - **What is left:** the check doesn't re-run and stays red. A re-run from
-    the Actions tab, or the next push, brings it back.
+- **The re-run on a review removed by a pull request.**
+  - **What protects it:** a review runs `guardrails.yml` as the pull
+    request's merge commit has it; one that drops the `pull_request_review`
+    trigger changes `.github/`, which needs the code owner's review.
+  - **What is left:** nothing more than for any guardrail.
 - **A classifier fixed on `main` after a pull request's first run.**
   - **What protects it:**
     - `main` requires a branch to be up to date before it merges;
-    - a run fails unless its checkout is `main`'s tip now, so a review's
-      re-run after `main` moved fails, and updating the branch gives a
-      fresh run with the current classifier.
+    - a run fails unless the merge commit it checks out merges into
+      `main`'s tip now, so a review's run after `main` moved fails, and
+      updating the branch gives a fresh run with the current classifier.
   - **What is left:** nothing. The cost: a pull request is updated, its
     CI runs again and a guardrail is approved again, whenever `main` moved
     before its merge.
@@ -397,7 +436,8 @@ The threat model of step 2.
     - what the one-by-one reports miss shows only in the day's list, at
       most a day later: a push or merge whose message says `[skip ci]`,
       more than three tags pushed at once, a branch without the workflow
-      or without `review-relay.yml`;
+      or a review of a pull request whose `guardrails.yml` doesn't run on
+      reviews;
     - the owner account's security log shows all of it.
 - **An outside contribution re-pushed by an agent as its own.**
   - **What protects it:** nothing here: the author is the agents'

@@ -12,9 +12,10 @@ import { pathToFileURL } from "node:url"
 export const ACTIONS_APP = 15368
 
 /**
- * main: a pull request, and `gate`, `guardrails-main` and `tests-main` from GitHub
- * Actions (a commit status of the same name doesn't count), no bypass, no
- * deletion, no force push. No `review` check: models run only in sessions (ADR 0029).
+ * main: a pull request, the code owner's review where CODEOWNERS names one,
+ * and `gate`, `guardrails-main` and `tests-main` from GitHub Actions (a
+ * commit status of the same name doesn't count), no bypass, no deletion, no
+ * force push. No `review` check: models run only in sessions (ADR 0029).
  */
 export function mainRuleset() {
   return {
@@ -30,8 +31,13 @@ export function mainRuleset() {
         type: "pull_request",
         parameters: {
           allowed_merge_methods: ["merge", "squash", "rebase"],
-          dismiss_stale_reviews_on_push: false,
-          require_code_owner_review: false,
+          // .github/CODEOWNERS gives the maintainer `.github/` and
+          // `scripts/`, what decides the checks: their review is required
+          // there, for the head as it is (a push dismisses it), whatever
+          // the checks say. Every other path has no owner, so no review
+          // is required by this rule (docs/operations/guardrails.md).
+          dismiss_stale_reviews_on_push: true,
+          require_code_owner_review: true,
           // As the ruleset has it today.
           require_extra_approval_for_unattributed_changes: true,
           require_last_push_approval: false,

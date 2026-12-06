@@ -1,6 +1,6 @@
 # 0029. Releases on the maintainer's decision; models through their subscription only
 
-- **Status:** proposed
+- **Status:** accepted, on the maintainer's go of 2026-12-06 on #200
 - **Date:** 2026-12-06
 - **Amends:**
   - [ADR 0028](./0028-continuous-delivery.md):

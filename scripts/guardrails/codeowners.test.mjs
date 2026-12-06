@@ -6,10 +6,10 @@
 // their approval is needed whatever a check of that name says. This holds
 // that:
 //   - every file the workflow runs or reads is the maintainer's;
-//   - a tracked file is owned exactly when a change to it is a guardrail
-//     whatever the change (added, changed, removed, any text), so CODEOWNERS
-//     asks no review the check wouldn't, and misses no path the check
-//     guards by its path alone;
+//   - a tracked file is owned exactly when every change to it, from its
+//     text on the base, is a guardrail (left as it is, emptied, edited,
+//     removed), so CODEOWNERS asks no review the check wouldn't, and misses
+//     no path the check guards whatever the edit;
 //   - a new file that CODEOWNERS gives the maintainer is a guardrail too;
 //   - no workflow runs on `pull_request_target`.
 
@@ -56,16 +56,28 @@ const text = (p) => {
   if (!texts.has(p)) texts.set(p, read(p))
   return texts.get(p)
 }
-/** Whether a change to `path` (`status`, with `content` as its text) is a guardrail. */
-function guardrail(path, status, content) {
+/** Whether a change to `path` (`status`, from `base` to `head`, null for none) is a guardrail. */
+function guardrail(path, status, base, head) {
   const side = (own) => (p) => (p === path ? own : text(p))
   const files = [{ status, path, mode: status === "D" ? "000000" : "100644" }]
   const basePaths = status === "A" ? tracked.filter((p) => p !== path) : tracked
-  const read = { base: side(status === "A" ? null : content), head: side(status === "D" ? null : content) }
-  return !sortChanges({ files, read, basePaths, releaseAuthor: false }).delivery
+  return !sortChanges({ files, read: { base: side(base), head: side(head) }, basePaths, releaseAuthor: false }).delivery
 }
-/** Whether every change to `path` is a guardrail: added, changed, removed, with its text or another. */
-const always = (path) => ["A", "M", "D"].every((status) => [text(path) ?? "", ""].every((content) => guardrail(path, status, content)))
+/**
+ * Whether every change to a tracked file is a guardrail, from its text on
+ * the base (the only one GitHub and the check see): left as it is (what
+ * its path alone decides), emptied, edited, or removed. One of them as
+ * delivery is enough to leave it to the check.
+ */
+function always(path) {
+  const base = text(path)
+  return [
+    ["M", base, base],
+    ["M", base, ""],
+    ["M", base, `${base}\n`],
+    ["D", base, null],
+  ].every(([status, from, to]) => guardrail(path, status, from, to))
+}
 
 test("a tracked file is owned exactly when every change to it is a guardrail", () => {
   const ownedFiles = tracked.filter(owned)
@@ -82,7 +94,7 @@ test("a new file CODEOWNERS gives the maintainer is a guardrail", () => {
   const paths = [...dirs].flatMap((d) => names.map((n) => (d ? `${d}/${n}` : n))).filter((p) => !trackedSet.has(p))
   assert.ok(paths.some((p) => !owned(p)) && paths.some(owned))
   assert.deepEqual(
-    paths.filter((p) => owned(p) && !guardrail(p, "A", "")),
+    paths.filter((p) => owned(p) && !guardrail(p, "A", null, "")),
     [],
   )
 })

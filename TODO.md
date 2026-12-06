@@ -41,8 +41,8 @@ The reasoning behind 0.4.0, and what it left for later, is the
      (`ai-agent-b`) exists and the cloud sessions use it, but they push
      through the Claude GitHub App, which holds `workflows`: until they
      push without it (or the repository moves to an organization), a
-     forged check stays possible, and what only the check guards rests on
-     the agents' rules ([guardrails.md, "A forged check"](./docs/operations/guardrails.md#what-the-checks-cant-stop));
+     forged check stays possible, and ADR 0012's go governs what only the
+     check guards ([guardrails.md, "A forged check"](./docs/operations/guardrails.md#what-the-checks-cant-stop));
   2. no GitHub App (the maintainer's direction of 2026-12-06): the
      `widgets-dist` deploy key in its environment, for `main` only (step 3
      of [the guardrails' setup](./docs/operations/guardrails.md#the-maintainers-setup));

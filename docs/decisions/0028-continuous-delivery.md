@@ -21,8 +21,9 @@
   `scripts/`. Decision 1's "no identity but the owner has the `workflows`
   [...] permission" isn't met: the agents' identity pushes through the
   Claude GitHub App, which holds it. Until it is, a forged check stays
-  possible, and what only the check guards rests on the agents' rules
-  (`guardrails.md`, "A forged check")
+  possible, so the check alone approves nothing: ADR 0012 and `AGENTS.md`'s
+  "Who merges what" govern what only the check guards, since a rule that
+  an agent merely keeps doesn't count (`guardrails.md`, "A forged check")
 - **Date:** 2026-12-05
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): the maintainer's go in a session

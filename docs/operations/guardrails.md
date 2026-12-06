@@ -125,10 +125,12 @@ check decides, from the change's author and content. The paths it leaves
 to the check are:
 
 - `widgets/<slug>/src/`, `SPEC.md` and `package.json`;
-- `widgets/_shared/`, apart from what builds or checks the catalog, and
-  the tests named after it;
-- `packages/*/tests/`, apart from the CLI's tests named after its guarded
-  modules; and the packages' and the template's `package.json`;
+- `widgets/_shared/`, apart from what builds or checks the catalog (the
+  plugin API, and `report.mjs`, which `check-widgets` runs, among them),
+  and the tests named after it;
+- `packages/*/tests/`, apart from the tests that name or import guarded
+  code (the CLI's security modules and deploy, the docs' snippets check);
+  and the packages' and the template's `package.json`;
 - `pnpm-lock.yaml`, the `pnpm-workspace.yaml` files, the root
   `package.json` and `TODO.md`;
 - `apps/www/content/`, `catalog/`, `docs/` outside `decisions/` and
@@ -140,10 +142,12 @@ GitHub matches CODEOWNERS' patterns by case, the check doesn't: an
 `agents.md` under a path left to the check rests on the check.
 
 `codeowners.test.mjs` holds that a tracked file is owned exactly when every
-change to it is a guardrail (added, changed or removed, with any text), and
-that a new file CODEOWNERS gives the maintainer is a guardrail: CODEOWNERS
-asks no review the check wouldn't, and leaves to the check only what it
-must read. A change to the check's rules that moves a path from one side to
+change to it from its text on `main` is a guardrail (left as it is,
+emptied, edited or removed), and that a new file CODEOWNERS gives the
+maintainer is a guardrail: CODEOWNERS asks no review the check wouldn't,
+and leaves to the check only what it must read. It matches CODEOWNERS'
+patterns as GitHub documents them (a wildcard in the last name, as in
+`docs/*`, stays at that level). A change to the check's rules that moves a path from one side to
 the other fails that test until CODEOWNERS follows.
 
 The check fails closed when CODEOWNERS isn't in force on `main`: if a rule
@@ -389,7 +393,14 @@ The threat model of step 2.
     review of every path that is a guardrail by its path, whatever the
     check says. What it would let through:
     - a dependency change the check refuses (a major, a package too young,
-      a lockfile edited by hand, `minimumReleaseAge` lowered);
+      a lockfile edited by hand);
+    - any other change to a `package.json` (its `scripts`, `bin`,
+      `exports`, `files`, `packageManager` or `pnpm` fields; the root's
+      scripts are what CI runs), or to a `pnpm-workspace.yaml` outside its
+      catalog (`minimumReleaseAge`, `minimumReleaseAgeExclude`,
+      `onlyBuiltDependencies`, `packages`);
+    - a symlink, a submodule or any file that isn't a regular one, on a
+      path left to the check: CODEOWNERS can't see a file's mode;
     - a catalog widget's version raised: its release;
     - a widget's `SPEC.md` criterion removed, or a spec added or removed;
     - `TODO.md` changed beyond whole items removed;
@@ -399,10 +410,12 @@ The threat model of step 2.
     - a pull request by another author, or from a fork, and fewer tests
       (`tests-main`).
 
-    Until the identity loses `workflows`, those rest on the agents' rules
-    (no workflow change without the maintainer's go, `AGENTS.md`), on the
-    workflow run left in the Actions tab, and on the release review (ADR
-    0029).
+    This is not an accepted way to deliver. ADR 0028 counts no rule that
+    an agent merely keeps, and its decision 1 isn't met: until the agents
+    push without `workflows`, ADR 0012 and `AGENTS.md`'s "Who merges what"
+    govern these changes, as they do today, and the check is a second
+    lock, not the approval. The workflow run stays in the Actions tab, and
+    the release review (ADR 0029) reads what ships.
 - **A malicious package in a Dependabot update.**
   - **What protects it:** every package added or changed must:
     - come from the registry;

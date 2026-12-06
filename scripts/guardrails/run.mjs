@@ -132,6 +132,8 @@ export const SENTINELS = [
   ".github/workflows/new.yml",
   "scripts/guardrails/run.mjs",
   "scripts/guardrails/classify.mjs",
+  "scripts/guardrails/deps.mjs",
+  "scripts/guardrails/tests-check.mjs",
   "scripts/new.mjs",
 ]
 
@@ -154,8 +156,10 @@ export function codeownersRules(text) {
  * A CODEOWNERS pattern as a regular expression on a path, as GitHub reads
  * it (gitignore's syntax, without `!` or `[ ]`): a leading `/`, or a `/`
  * inside, anchors it at the root; a trailing `/` matches what is under a
- * directory; `*` and `?` stay within a name, `**` crosses them; a pattern
- * also matches what is under a directory it names.
+ * directory; `*` and `?` stay within a name, `**` crosses them. A pattern
+ * whose last name has no wildcard also matches what is under a directory
+ * of that name; one with a wildcard there matches that level only
+ * (GitHub's `docs/*` owns `docs/a.md`, not `docs/b/c.md`).
  */
 export function codeownersPattern(pattern) {
   let p = pattern
@@ -163,6 +167,8 @@ export function codeownersPattern(pattern) {
   if (dir) p = p.slice(0, -1)
   const anchored = p.includes("/")
   if (p.startsWith("/")) p = p.slice(1)
+  const last = p.split("/").at(-1)
+  const descends = dir || last === "**" || !/[*?]/.test(last)
   let re = ""
   for (let i = 0; i < p.length; i++) {
     const c = p[i]
@@ -178,7 +184,7 @@ export function codeownersPattern(pattern) {
     else if (c === "?") re += "[^/]"
     else re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&")
   }
-  return new RegExp(`${anchored ? "^" : "(?:^|/)"}${re}${dir ? "/" : "(?:$|/)"}`)
+  return new RegExp(`${anchored ? "^" : "(?:^|/)"}${re}${dir ? "/" : descends ? "(?:$|/)" : "$"}`)
 }
 
 /** A path's owners: those of the last rule that matches it (none: `[]`). */

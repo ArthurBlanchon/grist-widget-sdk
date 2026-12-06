@@ -31,30 +31,41 @@
 /widgets/*/package.json
 /widgets/_shared/
 
-# Inside those, what is a guardrail by its path: the maintainer's again.
+# Inside those, what is a guardrail whatever the edit: the maintainer's
+# again. That is, what builds or checks the catalog or runs in CI, and the
+# tests that name or import it.
 /.changeset/README.md @ArthurBlanchon
 /docs/decisions/ @ArthurBlanchon
 /docs/operations/ @ArthurBlanchon
+/packages/core/tests/docs/snippets.test.ts @ArthurBlanchon
 /packages/create-grist-widget/tests/age-exceptions.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/check.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/codemods.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/demo-page.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/demo.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/deploy-identity.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/deploy-imports.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/deploy-reset.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/manifest.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/package-manager.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/protect.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/protection-check.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/release-check.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/release.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/retired.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/template-only.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/update.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/upgrade.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/upgrade-json.test.mjs @ArthurBlanchon
+/packages/create-grist-widget/tests/user-site.test.mjs @ArthurBlanchon
 /packages/create-grist-widget/tests/verify-release.test.mjs @ArthurBlanchon
 /widgets/_shared/testing.test.ts @ArthurBlanchon
 /widgets/_shared/vite.ts @ArthurBlanchon
 /widgets/_shared/testing.ts @ArthurBlanchon
 /widgets/_shared/csp.* @ArthurBlanchon
 /widgets/_shared/plugin-api* @ArthurBlanchon
+/widgets/_shared/plugin-api/ @ArthurBlanchon
+/widgets/_shared/report.mjs @ArthurBlanchon
 /widgets/_shared/components.json @ArthurBlanchon
 /widgets/_shared/eslint.config.* @ArthurBlanchon
 /widgets/_shared/tsconfig*.json @ArthurBlanchon

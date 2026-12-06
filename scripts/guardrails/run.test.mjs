@@ -77,6 +77,14 @@ test("CODEOWNERS patterns match as GitHub reads them, the last match winning", (
   assert.ok(matches("/TODO.md", "TODO.md") && !matches("/TODO.md", "a/TODO.md"))
   assert.ok(matches("/widgets/*/src/", "widgets/map/src/a/b.tsx") && !matches("/widgets/*/src/", "widgets/a/b/src/x.ts"))
   assert.ok(matches("/widgets/_shared/csp.*", "widgets/_shared/csp.ts") && !matches("/widgets/_shared/csp.*", "widgets/_shared/cspx.ts"))
+  // A wildcard in the last name matches that level only, as GitHub documents
+  // (`docs/*` owns docs/getting-started.md, not docs/build-app/troubleshooting.md).
+  assert.ok(matches("docs/*", "docs/getting-started.md") && !matches("docs/*", "docs/build-app/troubleshooting.md"))
+  assert.ok(matches("/widgets/_shared/plugin-api*", "widgets/_shared/plugin-api.mjs"))
+  assert.ok(!matches("/widgets/_shared/plugin-api*", "widgets/_shared/plugin-api/grist-plugin-api.js"))
+  assert.ok(matches("/widgets/_shared/plugin-api/", "widgets/_shared/plugin-api/grist-plugin-api.js"))
+  assert.ok(matches("*.js", "a/b/c.js") && !matches("*.js", "a/b.js/c.ts"))
+  assert.ok(matches("**/logs", "a/b/logs/x.txt") && matches("/a/**", "a/b/c.ts"))
   assert.ok(matches("/a/**/b.ts", "a/b.ts") && matches("/a/**/b.ts", "a/x/y/b.ts"))
   assert.ok(matches("/a.b", "a.b") && !matches("/a.b", "axb"), "a dot is a dot")
   const rules = codeownersRules("* @me\n/docs/\n/docs/decisions/ @me # a comment\n")
@@ -92,7 +100,15 @@ test("CODEOWNERS must give the checks' code to the maintainer alone, with no err
   assert.deepEqual(codeownersProblems("/.github/ @me\n/scripts/ @me\n", "me"), [])
   assert.deepEqual(codeownersProblems(null, "me"), [".github/CODEOWNERS isn't on the base branch"])
   // A directory with no rule, or one that takes the owner away, lifts the review.
-  assert.deepEqual(codeownersProblems("/.github/ @me\n", "me"), ["scripts/guardrails/run.mjs isn't the maintainer's", "scripts/guardrails/classify.mjs isn't the maintainer's", "scripts/new.mjs isn't the maintainer's"])
+  assert.deepEqual(
+    codeownersProblems("/.github/ @me\n", "me"),
+    SENTINELS.filter((p) => p.startsWith("scripts/")).map((p) => `${p} isn't the maintainer's`),
+  )
+  // `.github/*` doesn't reach .github/workflows/ on GitHub.
+  assert.deepEqual(codeownersProblems("* @me\n/.github/\n/.github/* @me\n", "me"), [
+    ".github/workflows/guardrails.yml isn't the maintainer's",
+    ".github/workflows/new.yml isn't the maintainer's",
+  ])
   assert.deepEqual(codeownersProblems(`${good}/.github/workflows/\n`, "me"), [".github/workflows/guardrails.yml isn't the maintainer's", ".github/workflows/new.yml isn't the maintainer's"])
   assert.deepEqual(codeownersProblems(`${good}/scripts/guardrails/run.mjs\n`, "me"), ["scripts/guardrails/run.mjs isn't the maintainer's"])
   // Another owner shares it, wherever the rule.

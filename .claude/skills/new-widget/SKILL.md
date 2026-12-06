@@ -9,7 +9,10 @@ description: Build a new catalog widget of grist-widget-sdk from an accepted wid
 promise: its install URL is served for good once released
 ([ADR 0012](../../../docs/decisions/0012-merge-authority.md),
 [ADR 0013](../../../docs/decisions/0013-widget-channels.md)). Its pull
-request gets an [independent review](../../../docs/operations/independent-review.md).
+request gets an [independent review](../../../docs/operations/independent-review.md)
+and, since its first merge is its first release, the
+[release review](../../../docs/operations/independent-review.md#the-release-review):
+the go is given after it and names the head it read.
 **Calls:** `triage-issue` if the request isn't `accepted`; `fix-issue`'s
 proof standard for every criterion.
 

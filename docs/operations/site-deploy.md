@@ -128,7 +128,8 @@ Then:
    - `widgets-dist` must exist: the release fails without it. Recreate it
      from its history rather than empty, since a version is never rebuilt.
 2. **A version is never rebuilt or replaced.** A change merged without a
-   new version publishes nothing.
+   new version publishes no version (the served demo document may still
+   change, below).
 3. **Both origins serve them.** `build-site.mjs` copies the branch to
    `/widgets/<slug>/<version>/`, the newest version of each major to
    `/widgets/<slug>/v<major>/` and the newest of all to

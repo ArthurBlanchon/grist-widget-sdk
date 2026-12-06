@@ -7,8 +7,8 @@ description: Release the catalog widgets of grist-widget-sdk whose build changed
 
 **Merge authority:** every release is the maintainer's decision
 ([ADR 0029](../../../docs/decisions/0029-releases-on-demand.md)): the agent
-prepares the pull request and merges it only on the maintainer's go naming
-it, after a [release review](../../../docs/operations/independent-review.md#the-release-review)
+prepares the pull request and merges it only on the maintainer's go given
+after, and naming the head read by, a [release review](../../../docs/operations/independent-review.md#the-release-review)
 of everything each widget's build takes in since its last release (its
 directory, `widgets/_shared/`, `packages/core`, `pnpm-lock.yaml` and
 `pnpm-workspace.yaml`'s catalog), not only the diff. A scheduled run
@@ -68,7 +68,9 @@ version `widgets-dist` doesn't have, once, for good
    date with `main`, post the release review on it, then ask the
    maintainer for a go naming the reviewed head; merge only while the
    head is that commit and contains `main`'s tip.
-5. **After the merge, check each release is served** on both origins
+5. **After the merge, close the issues** whose fixes it ships (their pull
+   requests said "Refs #n"), each with one comment naming the version.
+   Then **check each release is served** on both origins
    (`pnpm exec create-grist-widget verify-release
    https://gristwidgets.com/widgets/<slug>/<version>/ --channel
    …/v<major>/ --channel …/latest/ --version <version>` does the first

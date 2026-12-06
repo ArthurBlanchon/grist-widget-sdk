@@ -75,7 +75,8 @@ screen.
    the rest.
 7. **The pull request opens with the problem**, not a list of changes:
    what the person saw, why, what changes, and the proof (the test red then
-   green, the e2e lines). "Fixes #n" in the body.
+   green, the e2e lines). "Fixes #n" in the body, or "Refs #n" for a
+   catalog widget (step 10).
 8. **Watch it, don't poll it:** subscribe to the pull request's activity
    and end the turn. Fix a red check by reproducing it first. Never reply
    on GitHub to a comment you may not act on: that is how agents end up
@@ -87,6 +88,7 @@ screen.
    `--admin`, never past a red check. Otherwise, stop at a green pull
    request and ask for the go.
 10. **After the merge:** the issue closes with the pull request ("Fixes
-    #n", which ADR 0020 allows); for a widget, say on the issue in one
-    comment that the fix is on `/dev/` and ships with the widget's next
-    release.
+    #n", which ADR 0020 allows), except for a widget: its pull request says
+    "Refs #n", since the fix reaches the install URL only at the next
+    release. Say on the issue in one comment that the fix is on `/dev/`
+    and ships with that release; `release-widgets` closes it then.

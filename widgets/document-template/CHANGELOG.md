@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.2.5 (2026-11-30)
+
+- (To write: what changed for the people using the widget.)
+
 ## 0.2.4 (2026-11-28)
 
 - Built with the latest version of grist-widget-sdk: nothing changes on screen.

@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.2.6 (2026-12-04)
+
+- (To write: what changed for the people using the widget.)
+
 ## 0.2.5 (2026-12-01)
 
 - Nothing changes in how it works: its form is now shared with the Kanban board's side panel, so a fix to one reaches both.

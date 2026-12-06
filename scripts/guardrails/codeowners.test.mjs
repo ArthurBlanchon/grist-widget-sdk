@@ -66,13 +66,16 @@ function guardrail(path, status, base, head) {
 /**
  * Whether every change to a tracked file is a guardrail, from its text on
  * the base (the only one GitHub and the check see): left as it is (what
- * its path alone decides), emptied, edited, or removed. One of them as
+ * its path alone decides), added again (GitHub can't tell an added file
+ * from a changed one), emptied, edited, or removed. One of them as
  * delivery is enough to leave it to the check.
  */
-function always(path) {
-  const base = text(path)
+function always(path, base = text(path)) {
   return [
     ["M", base, base],
+    // The file's text stays readable at the base, so what imports it is
+    // still in the guarded closure.
+    ["A", base, base],
     ["M", base, ""],
     ["M", base, `${base}\n`],
     ["D", base, null],
@@ -86,6 +89,23 @@ test("a tracked file is owned exactly when every change to it is a guardrail", (
   const misses = tracked.filter((p) => !owned(p) && always(p))
   assert.deepEqual(asksMore, [], "owned, but a change to it can be delivery: give it no owner")
   assert.deepEqual(misses, [], "every change to it is a guardrail, but it has no owner: give it the maintainer")
+})
+
+test("a pending changeset leaves no file the check guards without an owner", () => {
+  // main often holds one until the Version Packages pull request: only adding
+  // it is delivery, and it must stay without an owner.
+  const path = ".changeset/calm-cats-run.md"
+  assert.equal(owned(path), false)
+  assert.equal(always(path, '---\n"grist-widget-sdk": patch\n---\n\nA fix.\n'), false)
+})
+
+test("a new file where the check's path rules guard it is the maintainer's", () => {
+  const dirs = ["", "docs/history", "apps/www/content/docs", "widgets/map/src", "packages/core/tests/unit", "widgets/_shared"]
+  const anywhere = ["AGENTS.md", "CLAUDE.md", "CLAUDE.local.md", ".claude/x.md", ".github/x.yml", ".githooks/pre-commit", ".npmrc", ".mcp.json", ".nvmrc"]
+  const shared = ["vite.ts", "testing.ts", "csp.new.ts", "plugin-api.new.mjs", "plugin-api-v2/x.js", "plugin-api/new.js", "eslint.config.ts", "tsconfig.new.json", "components.json"]
+  const paths = [...dirs.flatMap((d) => anywhere.map((n) => (d ? `${d}/${n}` : n))), ...shared.map((n) => `widgets/_shared/${n}`)].filter((p) => !trackedSet.has(p))
+  for (const p of paths) assert.ok(guardrail(p, "A", null, ""), `${p} isn't a guardrail`)
+  assert.deepEqual(paths.filter((p) => !owned(p)), [])
 })
 
 test("a new file CODEOWNERS gives the maintainer is a guardrail", () => {

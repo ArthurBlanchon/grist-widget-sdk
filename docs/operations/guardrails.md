@@ -422,9 +422,9 @@ The threat model of step 2.
     - a catalog widget's version raised: its release;
     - a widget's `SPEC.md` criterion removed, or a spec added or removed;
     - `TODO.md` changed beyond whole items removed;
-    - a test of guarded code that imports it, rather than being named
-      after it; a new widget's first pull request; a changeset changed
-      or removed;
+    - a new test of guarded code, or an import of it added to a test
+      that had none (the tests that already name or import it are the
+      maintainer's); a changeset changed or removed;
     - a pull request by another author, or from a fork, and fewer tests
       (`tests-main`).
 

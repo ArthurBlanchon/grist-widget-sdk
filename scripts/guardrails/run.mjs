@@ -12,10 +12,13 @@
 // lockfile adds. It installs, builds and runs none of it. This script runs
 // as the base branch's tip has it (guardrails.yml runs it from a worktree of
 // the merge commit's first parent), and reads `.github/guardrails.json` and
-// `.github/CODEOWNERS` there too. CODEOWNERS is the second lock: a pull
-// request that changes `.github/` or `scripts/` needs the maintainer's
-// review in GitHub; if the base's CODEOWNERS doesn't hold that, or GitHub
-// reports errors in it, no pull request is delivery.
+// `.github/CODEOWNERS` there too. CODEOWNERS is the second lock, once
+// main's ruleset requires the code owner's review: a pull request that
+// changes a path where every change is a guardrail (`.github/` and
+// `scripts/` among them) needs the maintainer's review in GitHub. If the
+// base's CODEOWNERS doesn't hold the checks' own files, GitHub reports
+// errors in it, or main requires the checks without that review, no pull
+// request is delivery.
 //
 // Writes `result` (base64 JSON: { guardrails, tests }, each { conclusion,
 // title, summary }) to GITHUB_OUTPUT, and both checks to the step summary.

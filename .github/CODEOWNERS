@@ -114,7 +114,7 @@
 /widgets/_shared/testing.ts @ArthurBlanchon
 /widgets/_shared/csp.* @ArthurBlanchon
 /widgets/_shared/plugin-api* @ArthurBlanchon
-/widgets/_shared/plugin-api/ @ArthurBlanchon
+/widgets/_shared/plugin-api*/ @ArthurBlanchon
 /widgets/_shared/report.mjs @ArthurBlanchon
 /widgets/_shared/components.json @ArthurBlanchon
 /widgets/_shared/eslint.config.* @ArthurBlanchon

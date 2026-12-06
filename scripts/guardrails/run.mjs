@@ -146,22 +146,28 @@ export const SENTINELS = [
 /** The checks main's ruleset requires once the setup's step 2 is in place. */
 export const REQUIRED_CHECKS = ["guardrails-main", "tests-main"]
 
+/** GitHub Actions' App: the only source main takes the checks from. */
+export const ACTIONS_APP = 15368
+
 /**
  * What keeps main's rules from enforcing CODEOWNERS where they rely on it:
  * `rules` is GitHub's list of the rules in force on the branch. Once they
- * require the checks, they must require the code owner's review of the head
- * as it is (a push dismisses it). Until then the checks decide nothing that
- * AGENTS.md's "Who merges what" doesn't already, and there is no problem.
+ * require the checks, they must take them from GitHub Actions alone (a
+ * commit status of the same name could be posted by anyone who may write
+ * one), and require the code owner's review of the head as it is (a push
+ * dismisses it). Until then the checks decide nothing that AGENTS.md's "Who
+ * merges what" doesn't already, and there is no problem.
  */
 export function rulesetProblems(rules) {
-  const required = rules
-    .filter((r) => r.type === "required_status_checks")
-    .flatMap((r) => r.parameters?.required_status_checks ?? [])
-    .map((c) => c.context)
-  if (!REQUIRED_CHECKS.some((name) => required.includes(name))) return []
+  const required = rules.filter((r) => r.type === "required_status_checks").flatMap((r) => r.parameters?.required_status_checks ?? [])
+  const ours = required.filter((c) => REQUIRED_CHECKS.includes(c.context))
+  if (!ours.length) return []
+  const problems = ours.filter((c) => c.integration_id !== ACTIONS_APP).map((c) => `main's rules take ${c.context} from any source, not GitHub Actions alone`)
   const reviews = rules.filter((r) => r.type === "pull_request").map((r) => r.parameters ?? {})
-  if (reviews.some((p) => p.require_code_owner_review === true && p.dismiss_stale_reviews_on_push === true)) return []
-  return ["main's rules require the checks but not the code owner's review, with a push dismissing it"]
+  if (!reviews.some((p) => p.require_code_owner_review === true && p.dismiss_stale_reviews_on_push === true)) {
+    problems.push("main's rules require the checks but not the code owner's review, with a push dismissing it")
+  }
+  return problems.map((p) => p.replace(/[\u0000-\u001f\u007f]/g, "?"))
 }
 
 /** CODEOWNERS' rules, in order: `[{ line, pattern, owners }]`. */

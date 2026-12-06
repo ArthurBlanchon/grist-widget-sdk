@@ -19,7 +19,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import { sortChanges } from "./classify.mjs"
-import { codeownersOf, codeownersProblems, codeownersRules } from "./run.mjs"
+import { codeownersOf, codeownersPattern, codeownersProblems, codeownersRules } from "./run.mjs"
 
 const ROOT = new URL("../../", import.meta.url)
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8")
@@ -101,11 +101,35 @@ test("a pending changeset leaves no file the check guards without an owner", () 
 
 test("a new file where the check's path rules guard it is the maintainer's", () => {
   const dirs = ["", "docs/history", "apps/www/content/docs", "widgets/map/src", "packages/core/tests/unit", "widgets/_shared"]
-  const anywhere = ["AGENTS.md", "CLAUDE.md", "CLAUDE.local.md", ".claude/x.md", ".github/x.yml", ".githooks/pre-commit", ".npmrc", ".mcp.json", ".nvmrc"]
+  const anywhere = [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "CLAUDE.local.md",
+    ".claude/x.md",
+    ".github/x.yml",
+    ".githooks/pre-commit",
+    ".npmrc",
+    ".mcp.json",
+    ".nvmrc",
+    "CODEOWNERS",
+    "package.json",
+    "pnpm-workspace.yaml",
+    "pnpm-lock.yaml",
+  ]
   const shared = ["vite.ts", "testing.ts", "csp.new.ts", "plugin-api.new.mjs", "plugin-api-v2/x.js", "plugin-api/new.js", "eslint.config.ts", "tsconfig.new.json", "components.json"]
   const paths = [...dirs.flatMap((d) => anywhere.map((n) => (d ? `${d}/${n}` : n))), ...shared.map((n) => `widgets/_shared/${n}`)].filter((p) => !trackedSet.has(p))
   for (const p of paths) assert.ok(guardrail(p, "A", null, ""), `${p} isn't a guardrail`)
   assert.deepEqual(paths.filter((p) => !owned(p)), [])
+})
+
+test("every rule with no owner matches a tracked file", () => {
+  // A widget retired, its lines kept, would leave a slug made again later to
+  // the check alone.
+  const stale = rules.filter((r) => r.owners.length === 0 && !tracked.some((p) => codeownersPattern(r.pattern).test(p)))
+  assert.deepEqual(
+    stale.map((r) => r.pattern),
+    [],
+  )
 })
 
 test("a new file CODEOWNERS gives the maintainer is a guardrail", () => {

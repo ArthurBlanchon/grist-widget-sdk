@@ -125,6 +125,7 @@ test("CODEOWNERS must give the checks' code to the maintainer alone, with no err
 
 test("once main requires the checks, it must require the code owner's review, a push dismissing it", () => {
   const checks = (...names) => ({ type: "required_status_checks", parameters: { required_status_checks: names.map((context) => ({ context, integration_id: 15368 })) } })
+  const anySource = (...names) => ({ type: "required_status_checks", parameters: { required_status_checks: names.map((context) => ({ context })) } })
   const review = (owner, dismiss) => ({ type: "pull_request", parameters: { require_code_owner_review: owner, dismiss_stale_reviews_on_push: dismiss } })
   const problem = ["main's rules require the checks but not the code owner's review, with a push dismissing it"]
   // Today's rules: the checks aren't required, so they decide nothing yet.
@@ -135,6 +136,11 @@ test("once main requires the checks, it must require the code owner's review, a 
   assert.deepEqual(rulesetProblems([review(true, false), checks("guardrails-main")]), problem)
   assert.deepEqual(rulesetProblems([review(false, true), checks("tests-main")]), problem)
   assert.deepEqual(rulesetProblems([checks("guardrails-main")]), problem)
+  // A check taken from any source could be a commit status anyone may post.
+  assert.deepEqual(rulesetProblems([review(true, true), anySource("guardrails-main"), checks("tests-main")]), [
+    "main's rules take guardrails-main from any source, not GitHub Actions alone",
+  ])
+  assert.deepEqual(rulesetProblems([review(true, true), anySource("gate")]), [])
 })
 
 test("with CODEOWNERS not in force, nothing is delivery, and no failure turns green", () => {

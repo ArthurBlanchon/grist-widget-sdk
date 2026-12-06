@@ -29,6 +29,11 @@ The reasoning behind 0.4.0, and what it left for later, is the
     Code-Review stays partial by design, since delivery merges with no
     approval (npm-facing code too, once ADR 0029's step 4 lands);
   - Maintained rises on its own once the repository is 90 days old.
+- **A new widget's lines in `.github/CODEOWNERS`** (the maintainer's go:
+  `.claude/skills/new-widget` and `widgets/AGENTS.md`): say that a new
+  widget's first pull request adds its `src/`, `SPEC.md` and
+  `package.json` there with no owner, as a new test of the CLI's guarded
+  code adds its own with the maintainer's, or `codeowners.test.mjs` fails.
 - **Continuous delivery, the maintainer's setup** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md),
   as [ADR 0029](./docs/decisions/0029-releases-on-demand.md) amends it:
   releases on the maintainer's decision, no model in CI). Each item at the

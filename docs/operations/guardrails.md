@@ -18,9 +18,9 @@ the maintainer's approval in GitHub. This page covers:
 A pull request is **delivery** when both hold (a path that sets what agents
 or tools do is a guardrail first, wherever it is: an `AGENTS.md` or
 `CLAUDE.md`, a `.claude/`, `.github/` or `.githooks/` directory, `.mcp.json`,
-`.npmrc` and other package-manager or git configuration, an added or removed
-`package.json`, workspace or lockfile, and anything not a regular file, such
-as a symlink or a submodule):
+`.npmrc` and other package-manager or git configuration, a `CODEOWNERS`
+file, an added or removed `package.json`, workspace or lockfile, and
+anything not a regular file, such as a symlink or a submodule):
 
 - its author is the agents' identity or `dependabot[bot]`, as listed in
   `.github/guardrails.json`, and its head branch is in this repository;
@@ -113,11 +113,11 @@ Two locks, then, on what decides the checks:
 - **CODEOWNERS:** `.github/CODEOWNERS` gives the maintainer every path
   where a change is a guardrail by its path alone (`.github/` and
   `scripts/` among them), and `main`'s ruleset requires the code owner's
-  review there from step 2 of the setup, whatever the checks say. That is what holds a change to
-  the workflow file itself, or a new workflow (a fork's included), since
-  those run as the pull request has them. GitHub reads CODEOWNERS from the
-  base branch, so a pull request can't change who reviews it, and a push
-  dismisses the review.
+  review there from step 2 of the setup, whatever the checks say. That is
+  what holds a change to the workflow file itself, or a new workflow (a
+  fork's included), since those run as the pull request has them. GitHub
+  reads CODEOWNERS from the base branch, so a pull request can't change who
+  reviews it, and a push dismisses the review.
 
 CODEOWNERS starts from `* @maintainer`, so a new file is theirs too, then
 gives no owner to the paths where a change can be delivery: there, the
@@ -140,7 +140,10 @@ to the check are:
   `operations/`, and the changesets (`.changeset/*.md`).
 
 What sets what agents and tools do (`AGENTS.md`, `.claude/`, `.github/`
-and the rest of the first rule above) is the maintainer's wherever it is.
+and the rest of the first rule above, a `CODEOWNERS` file, and a new
+`package.json`, workspace or lockfile) is the maintainer's wherever it is.
+The manifests, workspaces and lockfile there are have no owner: a change
+within their dependencies can be delivery.
 GitHub matches CODEOWNERS' patterns by case, the check doesn't: an
 `agents.md` under a path left to the check rests on the check.
 
@@ -150,8 +153,10 @@ emptied, edited or removed), and that a new file CODEOWNERS gives the
 maintainer is a guardrail: CODEOWNERS asks no review the check wouldn't,
 and leaves to the check only what it must read. It matches CODEOWNERS'
 patterns as GitHub documents them (a wildcard in the last name, as in
-`docs/*`, stays at that level). A change to the check's rules that moves a path from one side to
-the other fails that test until CODEOWNERS follows.
+`docs/*`, stays at that level). A change to the check's rules that moves a
+path from one side to the other fails that test until CODEOWNERS follows,
+and so does a new widget, package or test of guarded code, until its
+first pull request adds its lines.
 
 The check fails closed when CODEOWNERS isn't in force on `main`: if a rule
 of the file at `main`'s tip names anyone but the maintainer, if the check's
@@ -191,7 +196,9 @@ pull request into `main`, the red result can be the latest there. Re-run the
 latest `pull_request` run of the pull request into `main`, or push to it.
 
 GitHub Actions reports the checks itself, with no App. Nothing else can
-report a green check of those names from GitHub Actions:
+report a green check of those names from GitHub Actions, while no identity
+but the owner holds the `workflows` permission (not met today: see "A
+forged check" below):
 
 - the workflow runs only for a pull request into `main` (a review of
   another pull request runs it too), and each check fails unless its base
@@ -201,14 +208,13 @@ report a green check of those names from GitHub Actions:
 - a job of those names in another workflow, or this one changed, is a
   change under `.github/` at the pull request's head, which needs the
   code owner's review;
-- the agents can't change a workflow, since they hold no `workflows`
-  permission;
 - no workflow grants `checks: write` or `statuses: write`, and every
   workflow sets its permissions at the top. `credential-jobs.test.mjs`
   holds this.
 
 `main` requires the checks from GitHub Actions, so a commit status of the
-same name doesn't count.
+same name doesn't count; the check fails closed if `main`'s rules take
+them from any other source.
 
 **`widgets-dist`** takes pushes only from its deploy key. Its ruleset lets
 nothing else create, update, delete or force-push it (nor `gh-pages`, which

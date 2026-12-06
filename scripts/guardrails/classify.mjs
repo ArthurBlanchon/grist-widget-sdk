@@ -45,12 +45,15 @@ const SHARED_GUARDED = [
 /**
  * Paths that set what agents and tools do, wherever they are: instruction
  * files Claude Code loads (nested ones included), tool and editor settings,
- * and package-manager configuration. Always guardrails (ADR 0012).
+ * package-manager configuration, and who reviews (CODEOWNERS). Always
+ * guardrails (ADR 0012).
  */
 const ANYWHERE_GUARDED = [
   /(^|\/)(AGENTS|CLAUDE)(\.local)?\.md$/i,
   /(^|\/)\.(claude|github|githooks|husky|vscode|devcontainer)\//i,
   /(^|\/)\.mcp\.json$/i,
+  // Who reviews: GitHub reads CODEOWNERS from .github/, the root or docs/.
+  /(^|\/)CODEOWNERS$/i,
   /(^|\/)\.(npmrc|yarnrc(\.yml)?|pnpmfile\.cjs|gitattributes|gitmodules|nvmrc|node-version)$/i,
 ]
 

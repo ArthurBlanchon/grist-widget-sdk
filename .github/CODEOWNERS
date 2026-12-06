@@ -17,69 +17,45 @@
 # a new one (its manifest, its install scripts) is the maintainer's until
 # its first pull request, which adds its lines here.
 /TODO.md
-/package.json
-/pnpm-lock.yaml
-/pnpm-workspace.yaml
 /.changeset/*.md
 /apps/www/content/
-/apps/www/package.json
 /catalog/
 /docs/
-/packages/core/package.json
 /packages/core/tests/
-/packages/create-grist-widget/package.json
 /packages/create-grist-widget/tests/
-/templates/grist-widget-template-vite/package.json
-/templates/grist-widget-template-vite/pnpm-workspace.yaml
 /widgets/_shared/
 /widgets/attachment-viewer/src/
 /widgets/attachment-viewer/SPEC.md
-/widgets/attachment-viewer/package.json
 /widgets/bulk-editor/src/
 /widgets/bulk-editor/SPEC.md
-/widgets/bulk-editor/package.json
 /widgets/chart-builder/src/
 /widgets/chart-builder/SPEC.md
-/widgets/chart-builder/package.json
 /widgets/document-template/src/
 /widgets/document-template/SPEC.md
-/widgets/document-template/package.json
 /widgets/duplicate-finder/src/
 /widgets/duplicate-finder/SPEC.md
-/widgets/duplicate-finder/package.json
 /widgets/file-uploader/src/
 /widgets/file-uploader/SPEC.md
-/widgets/file-uploader/package.json
 /widgets/gantt/src/
 /widgets/gantt/SPEC.md
-/widgets/gantt/package.json
 /widgets/grouped-view/src/
 /widgets/grouped-view/SPEC.md
-/widgets/grouped-view/package.json
 /widgets/kanban-board/src/
 /widgets/kanban-board/SPEC.md
-/widgets/kanban-board/package.json
 /widgets/mail-merge/src/
 /widgets/mail-merge/SPEC.md
-/widgets/mail-merge/package.json
 /widgets/map/src/
 /widgets/map/SPEC.md
-/widgets/map/package.json
 /widgets/mermaid-diagram/src/
 /widgets/mermaid-diagram/SPEC.md
-/widgets/mermaid-diagram/package.json
 /widgets/record-editor/src/
 /widgets/record-editor/SPEC.md
-/widgets/record-editor/package.json
 /widgets/record-selector/src/
 /widgets/record-selector/SPEC.md
-/widgets/record-selector/package.json
 /widgets/schema-viewer/src/
 /widgets/schema-viewer/SPEC.md
-/widgets/schema-viewer/package.json
 /widgets/signature-pad/src/
 /widgets/signature-pad/SPEC.md
-/widgets/signature-pad/package.json
 
 # Inside those, what is a guardrail whatever the edit: the maintainer's
 # again. That is, what builds or checks the catalog or runs in CI, and the
@@ -121,7 +97,8 @@
 /widgets/_shared/tsconfig*.json @ArthurBlanchon
 /widgets/_shared/lib/no-elk.ts @ArthurBlanchon
 
-# Anywhere: what sets what agents, tools and the package manager do.
+# Anywhere: what sets what agents, tools and the package manager do, and
+# who reviews (a CODEOWNERS file anywhere GitHub reads one).
 AGENTS.md @ArthurBlanchon
 CLAUDE.md @ArthurBlanchon
 AGENTS.local.md @ArthurBlanchon
@@ -133,6 +110,10 @@ CLAUDE.local.md @ArthurBlanchon
 .vscode/ @ArthurBlanchon
 .devcontainer/ @ArthurBlanchon
 .mcp.json @ArthurBlanchon
+CODEOWNERS @ArthurBlanchon
+package.json @ArthurBlanchon
+pnpm-workspace.yaml @ArthurBlanchon
+pnpm-lock.yaml @ArthurBlanchon
 .npmrc @ArthurBlanchon
 .yarnrc @ArthurBlanchon
 .yarnrc.yml @ArthurBlanchon
@@ -141,3 +122,32 @@ CLAUDE.local.md @ArthurBlanchon
 .gitmodules @ArthurBlanchon
 .nvmrc @ArthurBlanchon
 .node-version @ArthurBlanchon
+
+# The manifests, workspaces and lockfile there are: no owner, since a change
+# within their dependencies can be delivery. A new one, anywhere, is the
+# maintainer's (above).
+/apps/www/package.json
+/package.json
+/packages/core/package.json
+/packages/create-grist-widget/package.json
+/pnpm-lock.yaml
+/pnpm-workspace.yaml
+/templates/grist-widget-template-vite/package.json
+/templates/grist-widget-template-vite/pnpm-workspace.yaml
+/widgets/_shared/package.json
+/widgets/attachment-viewer/package.json
+/widgets/bulk-editor/package.json
+/widgets/chart-builder/package.json
+/widgets/document-template/package.json
+/widgets/duplicate-finder/package.json
+/widgets/file-uploader/package.json
+/widgets/gantt/package.json
+/widgets/grouped-view/package.json
+/widgets/kanban-board/package.json
+/widgets/mail-merge/package.json
+/widgets/map/package.json
+/widgets/mermaid-diagram/package.json
+/widgets/record-editor/package.json
+/widgets/record-selector/package.json
+/widgets/schema-viewer/package.json
+/widgets/signature-pad/package.json

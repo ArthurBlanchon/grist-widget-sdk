@@ -1,0 +1,387 @@
+# The guardrails and tests checks
+
+[ADR 0028](../decisions/0028-continuous-delivery.md), step 2 (decisions 1
+and 3): which pull requests are delivery, and which are guardrails that need
+the maintainer's approval in GitHub. This page covers:
+
+- what the two checks decide;
+- how they run;
+- the maintainer's setup;
+- what the checks can't stop.
+
+## What the checks decide
+
+`main`'s ruleset requires them as `guardrails-main` and `tests-main`.
+
+**`guardrails`**, from `scripts/guardrails/classify.mjs`.
+
+A pull request is **delivery** when both hold (a path that sets what agents
+or tools do is a guardrail first, wherever it is: an `AGENTS.md` or
+`CLAUDE.md`, a `.claude/`, `.github/` or `.githooks/` directory, `.mcp.json`,
+`.npmrc` and other package-manager or git configuration, an added or removed
+`package.json`, workspace or lockfile, and anything not a regular file, such
+as a symlink or a submodule):
+
+- its author is the agents' identity or `dependabot[bot]`, as listed in
+  `.github/guardrails.json`, and its head branch is in this repository;
+- it changes only the following:
+  - `widgets/<slug>/src/`, for a widget the base has.
+  - `widgets/_shared/`, except for:
+    - `vite.ts` and what it imports, and what any script in `scripts/`
+      imports (`report.mjs`, which `check-widgets` runs, for one);
+    - `testing.ts`;
+    - `csp.*`;
+    - `plugin-api*`;
+    - `components.json`;
+    - `_shared`'s own `package.json` (outside its ranges), `eslint.config.*`
+      and `tsconfig*.json`. These three are stricter than the ADR's list:
+      they set how every widget is built and checked.
+  - `packages/*/src/` and `packages/*/tests/`, except for:
+    - the CLI's security modules (`protect`, `deploy`, `age-exceptions`,
+      `release-check`, `verify-release`, `upgrade`, and, stricter than the
+      ADR, `update` and `package-manager`), its entry
+      (`bin/create-grist-widget.mjs`) and deploy
+      (`bin/grist-widget-deploy.mjs`), and what they import: today, the
+      whole CLI;
+    - what any script in `scripts/` imports (`demo-page.mjs`, which writes
+      into the site's `_headers`, for one);
+    - the tests of all these, and of `_shared`'s guarded files: a test that
+      imports one, names its path, or is named after it.
+  - The template's `src/`.
+  - A widget's `SPEC.md` that keeps every `**AC-n**`.
+  - Added `.changeset/*.md` files.
+  - `apps/www/content/`, `docs/` outside `decisions/` and `operations/`,
+    and `catalog/`.
+  - `TODO.md`, when only whole top-level items are removed (an item and
+    its indented lines), and nothing else.
+  - Dependency ranges (`scripts/guardrails/deps.mjs`):
+    - In a `package.json`: an existing dependency's range, moved to another
+      plain range or `catalog:`, with nothing else changed.
+    - In `pnpm-workspace.yaml`: a catalog entry's range, with nothing else
+      changed.
+    - In `pnpm-lock.yaml`:
+      - no section changes apart from `importers`, `catalogs`, `packages`
+        and `snapshots` (`overrides` may only be written in another order);
+      - no direct dependency added, aliased, or moved to anything that
+        isn't a registry version;
+      - every package is resolved by integrity;
+      - every package it adds or changes is checked against the registry:
+        the same integrity, and published longer ago than the base's
+        `minimumReleaseAge`.
+
+A pull request that isn't delivery is a **guardrail**. It passes once the
+maintainer's latest decisive review (approve, or request changes) approves
+its head commit. A new push needs a new approval.
+
+A pull request that changes a published package's `version` fails, whatever
+the approval, unless its author is in `releaseAuthors`: the Version Packages
+pull request's author, `github-actions[bot]`. A catalog widget's `version`
+(a private package) is raised in the release's pull request until ADR 0027's
+train lands (ADR 0028, step 5): that makes it a guardrail, which the
+maintainer approves.
+
+**`tests`**, from `scripts/guardrails/tests-check.mjs`. It is static and
+compares the head with the base. It fails when:
+
+- a test file gains a skipping or failing marker;
+- the changed test files hold fewer test calls;
+- a widget the pull request touches has a criterion that no test names.
+
+As for `guardrails`, the maintainer's approving review of the head commit
+lifts it: a test removed on purpose (an SDK major dropping names, a
+criterion retired, calls folded into one `it.each`) can merge that way.
+
+## How they run
+
+`.github/workflows/guardrails.yml` runs on `pull_request_target`, for a pull
+request into `main` only, so the workflow and its scripts run as `main` has
+them. The pull request is only
+data:
+
+- its metadata and reviews come from the API;
+- its commits are fetched as git objects and read with `git cat-file`.
+
+Nothing in it is checked out, installed or run.
+
+The workflow has three jobs:
+
+- **`compute`** holds a read-only token and computes both results.
+- **`guardrails-main`** and **`tests-main`** are named as `main`'s ruleset
+  requires them. Each is red unless its result is a success, and a missing
+  result fails.
+
+A result is computed for the run's own head commit, from its event: if the
+pull request has moved on (a re-run of an old run, or a push since), the run
+fails, and the latest run gives the result. It also fails unless its
+checkout of `main` is still `main`'s tip: update the branch for a fresh run.
+Each check job also fails, never skips, unless the pull request's base is
+`main`.
+
+After a review, `review-relay.yml` runs, and its run starts
+`guardrails-rerun.yml` from the default branch. While an open pull
+request's head is still the reviewed commit, it waits for that commit's
+latest `guardrails` run to finish, then re-runs it, so the checks read the
+reviews again. A re-run runs the commit of `main` its first run ran, so it
+fails once `main` has moved, and GitHub refuses one after 30 days: then
+update the branch, which gives a fresh run. Updating moves the head, so a
+guardrail needs the maintainer's approval again, of the new head.
+
+GitHub Actions reports the checks itself, with no App. Nothing else can
+report a green check of those names from GitHub Actions:
+
+- the workflow runs only for a pull request into `main`, and each check
+  fails unless its base is `main`. A pull request into another branch,
+  whose base could carry changed scripts, never gets a green check. The
+  names are new with this change, so the commits before it, whose workflow
+  had no such filter, report other names;
+- each result is for the run's own head commit;
+- the agents can't change a workflow, since they hold no `workflows`
+  permission;
+- no workflow grants `checks: write` or `statuses: write`, and every
+  workflow sets its permissions at the top. `credential-jobs.test.mjs`
+  holds this.
+
+`main` requires the checks from GitHub Actions, so a commit status of the
+same name doesn't count.
+
+**`widgets-dist`** takes pushes only from its deploy key. Its ruleset lets
+nothing else create, update, delete or force-push it (nor `gh-pages`, which
+nothing uses). Only the `widgets-dist` environment holds the key, for `main`
+alone, and only `deploy-apps.yml`'s `release-widgets` job names that
+environment. So no other branch, and no older version of a workflow (which a
+dispatch from a branch would run, and which names no such environment), can
+push there: not with `GITHUB_TOKEN`, an agent's token or the owner's. The
+job checks the archive with a checkout that holds no credential; the key is
+checked out on its own only for the push, which runs nothing but git.
+Cloudflare's build of gristwidgets.com, which reads `widgets-dist`, then
+serves only what the release job pushed. A direct change to it (withdrawing
+a version, say) is the maintainer's: they lift the ruleset for it.
+
+**`owner-actions.yml`** adds every push and review made by the owner account
+to the issue `ownerActivityIssue` names in `.github/guardrails.json` (until
+it is set, the oldest issue labelled `owner-activity`), and mentions the
+maintainer, so they get an email that a deleted comment doesn't take back.
+
+**A green `guardrails-main` isn't merge authority yet.** Until ADR 0028's
+step 6, `AGENTS.md`'s "Who merges what" still decides: a "Delivery" result
+on the SDK, the CLI, the template, a dependency's major, a widget's new
+outbound host or a breaking change still needs the maintainer's go. The
+check says so in its summary.
+
+## The maintainer's setup
+
+Three steps, with no App: one deploy key.
+
+1. **The agents' identity.**
+   - Check that the owner account's tokens are revoked from every agent
+     surface:
+     - cloud sessions;
+     - local Claude Code;
+     - browser and computer-use agents;
+     - the claude.ai GitHub integration.
+   - The agents work as `ai-agent-b`, with `write` access only, and nothing
+     but your account may hold the `workflows`, `administration`,
+     `secrets`, `variables` or `environments` permission.
+   - `.github/guardrails.json` names the agents' identity and the
+     maintainer.
+   - The secret `CHANGESET_PUSH_TOKEN` stays unset: delete it if present
+     ([releasing.md](./releasing.md)). A token with `workflows` is a second
+     identity holding it, and the Version Packages pull request must come
+     from `github-actions[bot]`, on `changeset-release/main`.
+   - From then on, a pull request that changes `.github/workflows/` can't
+     be pushed by an agent: the agents prepare it, and you push the branch
+     they hand you.
+2. **The rulesets.** Apply them with your own `gh`:
+
+   ```bash
+   repo=ArthurBlanchon/grist-widget-sdk
+   # main: replaces today's "Protect default(main) branch" (27233082).
+   node scripts/guardrails/rulesets.mjs main \
+     | gh api -X PUT "repos/$repo/rulesets/27233082" --input -
+   node scripts/guardrails/rulesets.mjs branches \
+     | gh api "repos/$repo/rulesets" --input -
+   ```
+
+   From then on:
+   - `main` requires `gate`, `guardrails-main` and `tests-main` from GitHub
+     Actions, with no bypass, on a branch up to date with `main`;
+   - `widgets-dist` and `gh-pages` take pushes from a deploy key only.
+
+   Do step 3 first, or the next release can't push `widgets-dist`.
+3. **The `widgets-dist` deploy key.**
+   - Make a key pair: `ssh-keygen -t ed25519 -N "" -f widgets-dist`.
+   - Settings, Deploy keys: add `widgets-dist.pub`, with write access.
+     Check it is the repository's only deploy key: the ruleset lets any
+     deploy key through.
+   - Settings, Environments: configure `widgets-dist` (GitHub creates it
+     the first time the release job names it; create it if it isn't
+     there): deployment branches `main` only, no reviewer. Add the private
+     key there as the secret `WIDGETS_DIST_DEPLOY_KEY`, then delete both
+     files.
+   - Check that the `github-pages` and `npm` environments deploy from
+     `main` only, and that Cloudflare Pages' production branch is `main`:
+     an older workflow version dispatched from a branch would otherwise
+     deploy or publish that branch's build.
+   - Optionally, open an issue for the owner account's activity and put its
+     number in `.github/guardrails.json`'s `ownerActivityIssue`.
+   - Check that a branch can't carry a fork's workflow: as the agents'
+     identity, push a branch at a fork pull request's commit that changes
+     a workflow (a harmless one). If GitHub accepts it, delete the branch
+     and note it in the threat model below.
+
+Once step 2 is done, a guardrail pull request needs your approving review
+on GitHub instead of a go typed in a session. The independent review still
+comes first ([independent-review.md](./independent-review.md)), until step 3
+of the ADR makes it a check.
+
+## What the checks can't stop
+
+The threat model of step 2.
+
+- **A guardrail with the wrong label.**
+  - **What protects it:** the delivery list is short and positive. Every
+    path not on it is a guardrail, including any new file outside the
+    listed directories.
+  - **What is left:** delivery code still runs once merged:
+    - in the site build;
+    - in a widget;
+    - from npm, in people's projects.
+
+    The automated review (step 3), the waits (step 6), and decision 2
+    (credentials never meet merged code) bound it.
+- **A guardrail check edited by the pull request it checks.**
+  - **What protects it:** the workflow and its scripts run as `main` has
+    them, and a change to `scripts/`, `.github/` or `.github/guardrails.json`
+    is itself a guardrail.
+  - **What is left:** nothing, as long as only the owner holds the
+    `workflows` and `administration` permissions.
+- **A lockfile edited by hand.**
+  - **What protects it:** beyond its packages, every dependency the graph
+    (`snapshots`) adds or moves must be:
+    - that package, not an alias, link or file;
+    - at a version the lockfile resolves, itself checked on the registry;
+    - declared by its dependent's manifest on the registry, at a version
+      its range (or an override) allows.
+
+    An importer's version must satisfy its specifier, and the file must
+    keep `pnpm`'s own layout (no YAML anchors, tags, nested flows or
+    repeated keys that a reader could take two ways).
+  - **What is left:** a version the ranges allow, older than the one
+    `pnpm` would pick. The gate's frozen install refuses a lockfile that
+    doesn't match the manifests, but not one that picks another allowed
+    version.
+- **A branch started before a guarded import was added.**
+  - **What protects it:** what is guarded is read at the merge-base and at
+    `main`'s tip, which the pull request merges into. `main` requires the
+    branch to be up to date, so the tip read is the one it merges into.
+  - **What is left:** nothing.
+- **A forged check.**
+  - **What protects it:**
+    - `main` takes the checks only from GitHub Actions;
+    - the only Actions jobs of those names are this workflow's, which runs
+      only for a pull request into `main` and fails otherwise;
+    - each result is for the run's own head commit, so re-running an old
+      run can't turn another commit green;
+    - no workflow holds `checks: write` or `statuses: write`.
+  - **What is left:** a workflow that grants either, or that names a job
+    like these. It would be a guardrail change, which an agent can't push
+    without the `workflows` permission, and the test refuses the first.
+    The defence holds only while every workflow version anyone pushes,
+    the maintainer's branches included, grants neither (the history so
+    far does not) and sets its permissions at the top: a branch is a
+    version a dispatch can run.
+- **A malicious package in a Dependabot update.**
+  - **What protects it:** every package added or changed must:
+    - come from the registry;
+    - match the registry's integrity;
+    - be older than `minimumReleaseAge` (seven days).
+
+    The gate's frozen install refuses a lockfile that doesn't match the
+    manifests.
+  - **What is left:** a package that is malicious and still unreported
+    after seven days.
+- **An approval taken over by a later push.**
+  - **What protects it:** the approval must be of the head commit, and
+    every push recomputes the check.
+  - **What is left:** nothing.
+- **The review relay removed or changed by a pull request.**
+  - **What protects it:** only the relay's run reaches the check. The
+    re-run reads the reviews from the API again.
+  - **What is left:** the check doesn't re-run and stays red. A re-run from
+    the Actions tab, or the next push, brings it back.
+- **A classifier fixed on `main` after a pull request's first run.**
+  - **What protects it:**
+    - `main` requires a branch to be up to date before it merges;
+    - a run fails unless its checkout is `main`'s tip now, so a review's
+      re-run after `main` moved fails, and updating the branch gives a
+      fresh run with the current classifier.
+  - **What is left:** nothing. The cost: a pull request is updated, its
+    CI runs again and a guardrail is approved again, whenever `main` moved
+    before its merge.
+- **A push to `widgets-dist` by anyone but the release job.** That
+  includes an older version of `deploy-apps.yml` dispatched from an
+  agent's branch, which pushes as `github-actions[bot]`.
+  - **What protects it:** the ruleset takes pushes from the deploy key
+    only, and only `main`'s release job, through its environment, holds
+    it.
+  - **What is left:** until step 3 of the setup, the agents' rules.
+- **The deploy key used elsewhere.** A write deploy key isn't held to the
+  `workflows` permission: it could push a branch carrying a workflow that
+  grants `checks: write`, and report a `guardrails-main` check for any
+  commit.
+  - **What protects it:** the key is in an environment for `main` alone,
+    which only `release-widgets` names; it is checked out after the
+    archive's check, for a push that runs nothing but git, and removed
+    when the job ends. `main`'s code (a guardrail) decides what that job
+    runs.
+  - **What is left:** a guardrail change to that job, approved by the
+    maintainer.
+- **An older workflow version dispatched from a branch** (its file as that
+  branch has it, which needs no `workflows` permission when the branch
+  starts from an old commit).
+  - **What protects it:**
+    - it can't push `main`, `widgets-dist` or `gh-pages` (rulesets);
+    - it can't publish to npm or deploy Pages: their environments take
+      `main` only (step 3 of the setup checks it), and `npm` has a
+      reviewer;
+    - it reports no check `main` requires: none of those versions has a
+      job of those names.
+  - **What is left:** what its `GITHUB_TOKEN` may do elsewhere: open or
+    comment on issues and pull requests, which is data to the checks.
+- **A Version Packages pull request changed by an agent's push.**
+  - **What protects it:** it may change only what `release.yml` writes,
+    or it is refused; its changelogs aren't delivery, so it always needs
+    the maintainer's approval of its head commit.
+  - **What is left:** nothing more than for any guardrail. Its runs wait
+    for the maintainer (pushed with `GITHUB_TOKEN`): approve them, let
+    them finish, then review ([releasing.md](./releasing.md)).
+- **A fork's workflow made a branch here.** A fork pull request's commits
+  are in this repository (`refs/pull/<n>/head`); a branch pushed at one
+  would run its workflows here, and one granting `checks: write` could
+  report a green check for any commit.
+  - **What protects it:** the agents never make a ref of a commit someone
+    else wrote ([untrusted-input.md](./untrusted-input.md)). Whether GitHub
+    refuses such a push without the `workflows` permission is checked at
+    setup (step 3).
+  - **What is left:** if GitHub accepts it, the agents' rule alone, until
+    the repository moves to an organization, whose rulesets can require
+    workflows (ADR 0028, decision 1).
+- **A test made weaker but not fewer.**
+  - **What protects it:** nothing here: `tests` counts calls and markers.
+  - **What is left:** the review's (ADR 0028, decision 4).
+- **The owner's token left on an agent surface.**
+  - **What protects it:** `owner-actions.yml` reports every push and review
+    the owner account makes, with a mention that emails the maintainer, to
+    the issue the default branch names. Once a day, from the default
+    branch, it also lists the account's activity and reviews of the last
+    25 hours from GitHub's API.
+  - **What is left:**
+    - what the one-by-one reports miss shows only in the day's list, at
+      most a day later: a push or merge whose message says `[skip ci]`,
+      more than three tags pushed at once, a branch without the workflow
+      or without `review-relay.yml`;
+    - the owner account's security log shows all of it.
+- **An outside contribution re-pushed by an agent as its own.**
+  - **What protects it:** nothing here: the author is the agents'
+    identity.
+  - **What is left:** the review's (ADR 0028, Consequences).

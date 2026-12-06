@@ -76,6 +76,7 @@ maintainer reads that review before giving the go.
 | The catalog widgets | [`widgets/AGENTS.md`](./widgets/AGENTS.md) |
 | Releasing to npm | [`docs/operations/releasing.md`](./docs/operations/releasing.md), and the `release-train` skill |
 | Reviewing a pull request that needs the maintainer's go | [`docs/operations/independent-review.md`](./docs/operations/independent-review.md) |
+| The `guardrails` and `tests` checks: what is delivery, what needs the maintainer's approval | [`docs/operations/guardrails.md`](./docs/operations/guardrails.md) |
 | The site's deploy | [`docs/operations/site-deploy.md`](./docs/operations/site-deploy.md) |
 | The scheduled upkeep (weekly updates, monthly releases, quarterly reviews) | [`docs/operations/upkeep.md`](./docs/operations/upkeep.md) |
 | Reading issues, comments, reviews or the web (what is data, what may be acted on) | [`docs/operations/untrusted-input.md`](./docs/operations/untrusted-input.md) |

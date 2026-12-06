@@ -120,7 +120,7 @@ publish ([ADR 0028](../decisions/0028-continuous-delivery.md), decision 2):
 | Job | Holds | Runs |
 | --- | --- | --- |
 | `version-build` | a read-only token | `pnpm install`, `changeset version`, and `scripts/release/notes.mjs` for the pull request's body: a patch and the body, archived with their sha256 |
-| `version-pr` | `contents` and `pull-requests: write` (or `CHANGESET_PUSH_TOKEN`) | nothing installed: checks the archive's digest, applies the patch only if it changes nothing but the two packages' `package.json` (their `version`, raised, and nothing else) and `CHANGELOG.md` and deletes changesets, pushes `changeset-release/main`, opens or updates the pull request |
+| `version-pr` | `contents` and `pull-requests: write` | nothing installed: checks the archive's digest, applies the patch only if it changes nothing but the two packages' `package.json` (their `version`, raised, and nothing else) and `CHANGELOG.md` and deletes changesets, pushes `changeset-release/main`, opens or updates the pull request |
 | `publish-build` | a read-only token | `pnpm install`, the SDK's build, `pnpm pack` of each package (its `prepack` included) and its release notes |
 | `publish` | npm's OIDC token, `contents: write` | nothing installed: checks the archive's digest, that it holds exactly the two tarballs, each with every entry under `package/` once and written one way (no empty, `.` or `..` segment), files and directories only, and a manifest whose name, version, scripts, `bin`, entry points and dependencies are the merged commit's. Then npm's own reading of the tarball (`npm publish --dry-run --json --ignore-scripts`) must give the same name and version, and `npm publish <tarball> --ignore-scripts`, the tags (`<name>@<version>`, on the commit) and the GitHub Releases |
 
@@ -172,29 +172,39 @@ version already replaced. Before merging it:
 3. Merge it. A day later, the reference widgets take the release
    (`TODO.md`).
 
-### `CHANGESET_PUSH_TOKEN` (optional — makes bot pushes run CI)
+### `CHANGESET_PUSH_TOKEN`: stays unset
 
 `release.yml` pushes on its own: the Version Packages branch, then the
-release tags. Pushed with the default `GITHUB_TOKEN`, GitHub parks
-every CI run they trigger as **action_required** — the PR shows only
-the Cloudflare check until someone re-runs the runs by hand from the
-Actions tab, and unapproved runs expire as failures after 30 days.
-`GITHUB_TOKEN` also can't push a tag whose history introduces
-`.github/workflows/` changes (hit on `create-grist-widget@0.3.2`).
+release tags. Pushed with the default `GITHUB_TOKEN`, GitHub parks every CI
+run they trigger as **action_required**: the pull request shows only the
+Cloudflare check until the maintainer approves its runs from the Actions
+tab (unapproved runs expire as failures after 30 days). `GITHUB_TOKEN` also
+can't push a tag whose history introduces `.github/workflows/` changes
+(hit on `create-grist-widget@0.3.2`).
 
-It uses the `CHANGESET_PUSH_TOKEN` secret when it exists and falls back to
-`GITHUB_TOKEN` otherwise, so nothing breaks without it (this repository runs
-without it: approve the Version Packages PR's runs by hand). To set it up:
+The workflow still reads a `CHANGESET_PUSH_TOKEN` secret when one exists,
+but this repository keeps it **unset**, and deletes it if present
+([ADR 0028](../decisions/0028-continuous-delivery.md), decision 1;
+[the maintainer's setup](./guardrails.md#the-maintainers-setup)):
 
-1. GitHub → Settings → Developer settings → **Fine-grained personal access
-   tokens** → Generate new token. Repository access: **only**
-   `ArthurBlanchon/grist-widget-sdk`. Permissions: **Contents**, **Pull
-   requests** and **Workflows**, all *Read and write* — nothing else.
-2. In this repo, Settings → Secrets and variables → Actions, add it as
-   `CHANGESET_PUSH_TOKEN`.
-3. Note the expiry date. **An expired token fails every push** (the release
-   publishes to npm, then its tag push is rejected) — rotate it before then,
-   or delete the secret to fall back to `GITHUB_TOKEN`.
+- a personal access token with **Workflows** write is a second identity
+  able to change what CI runs, which only the maintainer holds;
+- the Version Packages pull request would be opened as the token's user,
+  not `github-actions[bot]`, and the `guardrails-main` check refuses a
+  published package's version from anyone but `releaseAuthors`
+  (`.github/guardrails.json`), from the `changeset-release/main` branch.
+  Releases would stop.
+
+So the maintainer approves the Version Packages pull request's runs by hand,
+in this order ([guardrails.md](./guardrails.md)):
+
+1. approve its waiting runs from the Actions tab, `guardrails` included;
+2. let them finish;
+3. then submit the approving review, which re-runs `guardrails` and turns
+   `guardrails-main` green.
+
+If no `guardrails` run exists for it, close and reopen the pull request:
+that is the maintainer's event, which starts one.
 
 Verify: `npm view grist-widget-sdk version` and the repo's Releases page.
 

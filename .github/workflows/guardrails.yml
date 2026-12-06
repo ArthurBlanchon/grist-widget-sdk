@@ -1,0 +1,110 @@
+name: guardrails
+
+# ADR 0028, decision 3: the `guardrails-main` and `tests-main` checks, which
+# main's ruleset requires from GitHub Actions (docs/operations/guardrails.md).
+#   - `guardrails`: what is delivery is listed (by author, path and content,
+#     dependencies by registry, integrity and age); anything else needs the
+#     maintainer's approving review of the head commit; a `version` moves
+#     only in the Version Packages pull request (scripts/guardrails/classify.mjs).
+#   - `tests`: no test marker added, no fewer test calls, every acceptance
+#     criterion named by a test (scripts/guardrails/tests-check.mjs).
+#
+# Both are computed from the base branch, reading the pull request as data:
+# pull_request_target runs this file and its scripts as main has them, the
+# checkout is main's, and the pull request's commits are only fetched as
+# objects and read with `git cat-file`, never checked out, built, installed
+# or run.
+#
+# The checks main's ruleset requires are `guardrails-main` and `tests-main`,
+# from GitHub Actions. No one else can report a check of these names:
+#   - this workflow runs only for a pull request into the default branch
+#     (`branches:` below), and each check job fails, never skips, unless the
+#     event's base is the default branch: a pull request into another branch,
+#     whose base could carry changed scripts, gets no green check;
+#   - each result is computed for the event's own head commit, and fails if
+#     the pull request has moved on (scripts/guardrails/run.mjs);
+#   - the agents can't change a workflow (they hold no `workflows`
+#     permission), and no workflow grants `checks: write` or
+#     `statuses: write` (scripts/ci/credential-jobs.test.mjs).
+#
+# A review runs review-relay.yml, whose run starts guardrails-rerun.yml from
+# the default branch: it re-runs this pull request's latest run, which reads
+# the reviews again.
+
+on:
+  # zizmor: ignore[dangerous-triggers] -- the point: run from the base
+  # branch. Nothing from the pull request is checked out or run; its commits
+  # are read as git objects, its metadata through the API.
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions: {}
+
+concurrency:
+  group: guardrails-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  compute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      result: ${{ steps.run.outputs.result }}
+    steps:
+      # The base branch: this workflow's own commit, never the pull request's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - id: run
+        name: Compute the checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: node scripts/guardrails/run.mjs "$PR"
+
+  # One job per check, named as main's ruleset requires them. Each is red
+  # unless the result says success; a result missing fails closed.
+  guardrails-main:
+    needs: compute
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Guardrails
+        env:
+          RESULT: ${{ needs.compute.outputs.result }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          [ -n "$DEFAULT_BRANCH" ] && [ "$BASE_REF" = "$DEFAULT_BRANCH" ] || { echo "::error::only a pull request into the default branch is checked"; exit 1; }
+          [ -n "$RESULT" ] || { echo "::error::the check couldn't run: see the compute job"; exit 1; }
+          printf '%s' "$RESULT" | base64 -d | jq -r '.guardrails | "\(.conclusion): \(.title)\n\n\(.summary)"' | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$(printf '%s' "$RESULT" | base64 -d | jq -r .guardrails.conclusion)" = success ]
+
+  tests-main:
+    needs: compute
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Tests
+        env:
+          RESULT: ${{ needs.compute.outputs.result }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          [ -n "$DEFAULT_BRANCH" ] && [ "$BASE_REF" = "$DEFAULT_BRANCH" ] || { echo "::error::only a pull request into the default branch is checked"; exit 1; }
+          [ -n "$RESULT" ] || { echo "::error::the check couldn't run: see the compute job"; exit 1; }
+          printf '%s' "$RESULT" | base64 -d | jq -r '.tests | "\(.conclusion): \(.title)\n\n\(.summary)"' | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$(printf '%s' "$RESULT" | base64 -d | jq -r .tests.conclusion)" = success ]

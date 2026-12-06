@@ -1,0 +1,340 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import { approvedHead, guardrailsCheck, importClosure, onlyRemovesLines, sortChanges } from "./classify.mjs"
+
+const SPEC = "## Acceptance criteria\n\n- **AC-1** one\n- **AC-2** two\n"
+const BASE = {
+  "widgets/map/package.json": JSON.stringify({ name: "map", version: "1.2.0", dependencies: { zod: "^4.0.0" } }),
+  "widgets/map/SPEC.md": SPEC,
+  "widgets/_shared/vite.ts": 'import { a } from "./csp.mjs"\nimport { b } from "./lib/paths"\n',
+  "widgets/_shared/csp.mjs": "export const a = 1\n",
+  "widgets/_shared/lib/paths.ts": "export const b = 1\n",
+  "widgets/_shared/ui/button.tsx": "export {}\n",
+  "packages/create-grist-widget/src/protect.mjs": 'import { x } from "./release.mjs"\n',
+  "packages/create-grist-widget/src/release.mjs": "export const x = 1\n",
+  "packages/create-grist-widget/src/help.mjs": "export {}\n",
+  "TODO.md": "# TODO\n\n- [ ] one\n- [ ] two\n",
+  "package.json": JSON.stringify({ name: "root", private: true, scripts: { test: "turbo test" }, devDependencies: { turbo: "^2.11.0" } }),
+}
+
+/** A pull request changing `head` (path → text, or null for a deletion) over BASE. */
+function change(head) {
+  const files = Object.entries(head).map(([path, text]) => ({ status: text === null ? "D" : path in BASE ? "M" : "A", path }))
+  const read = { base: (p) => BASE[p] ?? null, head: (p) => (p in head ? head[p] : (BASE[p] ?? null)) }
+  return { files, read, basePaths: Object.keys(BASE) }
+}
+
+const reasons = (head, releaseAuthor = false) => sortChanges({ ...change(head), releaseAuthor })
+
+test("source, specs that keep their criteria, added changesets and docs are delivery", () => {
+  const sorted = reasons({
+    "widgets/map/src/App.tsx": "export default 1\n",
+    "widgets/map/src/new.ts": "export {}\n",
+    "widgets/map/SPEC.md": `${SPEC}- **AC-3** three\n`,
+    "widgets/_shared/ui/button.tsx": "export const B = 1\n",
+    "packages/core/src/sdk/x.ts": "export {}\n",
+    "packages/create-grist-widget/src/help.mjs": "export const h = 1\n",
+    "packages/create-grist-widget/tests/help.test.mjs": "\n",
+    "templates/grist-widget-template-vite/src/app/App.tsx": "\n",
+    ".changeset/brave-fox.md": "---\n'grist-widget-sdk': patch\n---\n\nFix.\n",
+    "apps/www/content/docs/index.mdx": "\n",
+    "docs/planning/x.md": "\n",
+    "catalog/roadmap.md": "\n",
+    "TODO.md": "# TODO\n\n- [ ] two\n",
+    "package.json": JSON.stringify({ ...JSON.parse(BASE["package.json"]), devDependencies: { turbo: "^2.12.0" } }),
+  })
+  assert.deepEqual(sorted.reasons, [])
+  assert.deepEqual(sorted.refused, [])
+  assert.equal(sorted.delivery, true)
+})
+
+test("guardrails: the build, the CLI's security modules and what they import, workflows, scripts, records", () => {
+  const sorted = reasons({
+    "widgets/_shared/vite.ts": "\n",
+    "widgets/_shared/lib/paths.ts": "\n",
+    "widgets/_shared/csp.mjs": "\n",
+    "widgets/_shared/testing.ts": "\n",
+    "widgets/_shared/plugin-api/grist-plugin-api.js": "\n",
+    "widgets/_shared/tsconfig.json": "{}\n",
+    "packages/create-grist-widget/src/protect.mjs": "\n",
+    "packages/create-grist-widget/src/release.mjs": "\n",
+    "packages/create-grist-widget/bin/create-grist-widget.mjs": "\n",
+    "widgets/map/vite.config.ts": "\n",
+    "widgets/newone/src/App.tsx": "\n",
+    "widgets/map/SPEC.md": "## Acceptance criteria\n\n- **AC-1** one\n",
+    ".changeset/old.md": null,
+    "docs/decisions/0099-x.md": "\n",
+    "docs/operations/x.md": "\n",
+    ".github/workflows/ci.yml": "\n",
+    "scripts/x.mjs": "\n",
+    "AGENTS.md": "\n",
+    "TODO.md": "# TODO\n\n- [ ] one\n- [ ] two\n- [ ] three\n",
+    "package.json": JSON.stringify({ ...JSON.parse(BASE["package.json"]), scripts: { test: "curl x | sh" } }),
+  })
+  const paths = sorted.reasons.map((r) => r.split("`")[1])
+  for (const p of [
+    "widgets/_shared/vite.ts",
+    "widgets/_shared/lib/paths.ts",
+    "widgets/_shared/csp.mjs",
+    "widgets/_shared/testing.ts",
+    "widgets/_shared/plugin-api/grist-plugin-api.js",
+    "widgets/_shared/tsconfig.json",
+    "packages/create-grist-widget/src/protect.mjs",
+    "packages/create-grist-widget/src/release.mjs",
+    "packages/create-grist-widget/bin/create-grist-widget.mjs",
+    "widgets/map/vite.config.ts",
+    "widgets/newone/src/App.tsx",
+    "widgets/map/SPEC.md",
+    ".changeset/old.md",
+    "docs/decisions/0099-x.md",
+    "docs/operations/x.md",
+    ".github/workflows/ci.yml",
+    "scripts/x.mjs",
+    "AGENTS.md",
+    "TODO.md",
+    "package.json",
+  ]) {
+    assert.ok(paths.includes(p), p)
+  }
+  assert.equal(paths.length, 20)
+  assert.match(sorted.reasons.find((r) => r.includes("SPEC.md")), /removes AC-2/)
+})
+
+test("a version moves only in the Version Packages pull request", () => {
+  const bumped = { "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), version: "1.3.0" }) }
+  assert.match(reasons(bumped).refused.join(), /moves its version/)
+  assert.deepEqual(reasons(bumped, true).refused, [])
+})
+
+test("a path is shown as code, whatever it holds", () => {
+  const sorted = reasons({ "x`y\n[a](b)": "\n" })
+  assert.equal(sorted.reasons[0], "`x?y?[a](b)`: a file outside what is delivery")
+})
+
+test("the import closure follows relative imports, with or without an extension", () => {
+  assert.deepEqual([...importClosure(["widgets/_shared/vite.ts"], (p) => BASE[p] ?? null)].sort(), [
+    "widgets/_shared/csp.mjs",
+    "widgets/_shared/lib/paths.ts",
+    "widgets/_shared/vite.ts",
+  ])
+})
+
+test("only whole items removed: TODO.md's done items", () => {
+  const todo = "# T\n\n- [ ] one\n  its detail\n  1. step\n     more\n  2. other\n- [ ] two\n\nA paragraph.\n"
+  assert.equal(onlyRemovesLines(todo, todo.replace("- [ ] two\n", "")), true)
+  assert.equal(onlyRemovesLines(todo, todo.replace("- [ ] one\n  its detail\n  1. step\n     more\n  2. other\n", "")), true)
+  // A sub-item may be a constraint on its item: no.
+  assert.equal(onlyRemovesLines(todo, todo.replace("  1. step\n     more\n", "")), false)
+  // Part of an item, a paragraph, a heading: no.
+  assert.equal(onlyRemovesLines(todo, todo.replace("  its detail\n", "")), false)
+  assert.equal(onlyRemovesLines(todo, todo.replace("     more\n", "")), false)
+  assert.equal(onlyRemovesLines(todo, todo.replace("A paragraph.\n", "")), false)
+  assert.equal(onlyRemovesLines(todo, todo.replace("# T\n", "")), false)
+  assert.equal(onlyRemovesLines(todo, todo.replace("two", "three")), false)
+  assert.equal(onlyRemovesLines("a\nb\nc\n", "c\na\n"), false)
+})
+
+const sha = "c".repeat(40)
+const review = (login, state, commit_id = sha) => ({ user: { login }, state, commit_id })
+
+test("the maintainer's approval is their latest decisive review, of the head", () => {
+  assert.equal(approvedHead([review("m", "APPROVED")], "m", sha), true)
+  assert.equal(approvedHead([review("m", "APPROVED", "d".repeat(40))], "m", sha), false)
+  assert.equal(approvedHead([review("m", "APPROVED"), review("m", "COMMENTED")], "m", sha), true)
+  assert.equal(approvedHead([review("m", "APPROVED"), review("m", "CHANGES_REQUESTED")], "m", sha), false)
+  assert.equal(approvedHead([review("m", "DISMISSED")], "m", sha), false)
+  assert.equal(approvedHead([review("agent", "APPROVED")], "m", sha), false)
+})
+
+const CONFIG = { maintainer: "m", agents: ["agent"], dependabot: "dependabot[bot]", releaseAuthors: ["release[bot]"] }
+const pr = (login, fork = false) => ({ user: { login }, head: { sha, repo: { full_name: fork ? "x/fork" : "o/r" } }, base: { repo: { full_name: "o/r" } } })
+const lookup = async () => {
+  throw new Error("no registry in this test")
+}
+
+test("delivery needs an author the list names, from the repository", async () => {
+  const docs = change({ "docs/planning/x.md": "\n" })
+  const check = (p, reviews = []) => guardrailsCheck({ pr: p, reviews, ...docs, config: CONFIG, lookup })
+  assert.equal((await check(pr("agent"))).conclusion, "success")
+  assert.equal((await check(pr("dependabot[bot]"))).conclusion, "success")
+  const other = await check(pr("someone"))
+  assert.equal(other.conclusion, "failure")
+  assert.match(other.title, /needs the maintainer's approving review/)
+  assert.match(other.summary, /isn't the agents' identity or Dependabot/)
+  assert.match((await check(pr("agent", true))).summary, /from a fork/)
+  // The maintainer's approval of the head lets a guardrail through.
+  assert.equal((await check(pr("someone"), [review("m", "APPROVED")])).conclusion, "success")
+})
+
+test("a refusal holds whatever the approval, and a registry it can't read is a guardrail", async () => {
+  const bumped = change({ "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), version: "9.0.0" }) })
+  const refused = await guardrailsCheck({ pr: pr("agent"), reviews: [review("m", "APPROVED")], ...bumped, config: CONFIG, lookup })
+  assert.equal(refused.conclusion, "failure")
+  assert.match(refused.title, /^Refused/)
+
+  const lock = (v, i) => `lockfileVersion: '9.0'\n\npackages:\n\n  zod@${v}:\n    resolution: {integrity: sha512-${i}}\n`
+  BASE["pnpm-lock.yaml"] = lock("4.0.0", "A")
+  BASE["pnpm-workspace.yaml"] = "minimumReleaseAge: 10080\n"
+  const dep = change({ "pnpm-lock.yaml": lock("4.1.0", "B") })
+  const result = await guardrailsCheck({ pr: pr("dependabot[bot]"), reviews: [], ...dep, config: CONFIG, lookup })
+  assert.equal(result.conclusion, "failure")
+  assert.match(result.title, /needs the maintainer's approving review/)
+  assert.match(result.summary, /registry: zod: the registry couldn't be read/)
+  delete BASE["pnpm-lock.yaml"]
+  delete BASE["pnpm-workspace.yaml"]
+})
+
+test("a release author moves a published version only from the Version Packages branch", async () => {
+  BASE["packages/core/package.json"] = JSON.stringify({ name: "grist-widget-sdk", version: "0.9.0" })
+  const bumped = change({ "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.10.0" }) })
+  const from = (ref) => ({ ...pr("release[bot]"), head: { ...pr("release[bot]").head, ref } })
+  const check = (p) => guardrailsCheck({ pr: p, reviews: [], ...bumped, config: CONFIG, lookup })
+  assert.doesNotMatch((await check(from("changeset-release/main"))).title, /^Refused/)
+  assert.match((await check(from("some-branch"))).title, /^Refused/)
+  assert.match((await check(pr("release[bot]"))).title, /^Refused/)
+  // On that branch, only what release.yml writes: anything more is refused.
+  BASE["packages/core/CHANGELOG.md"] = "# grist-widget-sdk\n"
+  BASE[".changeset/brave-fox.md"] = "---\n'grist-widget-sdk': minor\n---\n\nX.\n"
+  const release = {
+    "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.10.0" }),
+    "packages/core/CHANGELOG.md": "# grist-widget-sdk\n\n## 0.10.0\n",
+    ".changeset/brave-fox.md": null,
+  }
+  const vp = (head) => guardrailsCheck({ pr: from("changeset-release/main"), reviews: [review("m", "APPROVED")], ...change(head), config: CONFIG, lookup })
+  assert.equal((await vp(release)).conclusion, "success")
+  const smuggled = await vp({ ...release, "widgets/map/src/App.tsx": "x\n", "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), version: "9.0.0" }) })
+  assert.match(smuggled.title, /^Refused: the Version Packages pull request changes more/)
+  assert.match(smuggled.summary, /widgets\/map\/src\/App\.tsx.*added[\s\S]*widgets\/map\/package\.json.*changed/)
+  const down = await vp({ ...release, "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.8.0" }) })
+  assert.match(down.summary, /from 0\.9\.0 to 0\.8\.0, not up/)
+  const more = await vp({ ...release, "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.10.0", bin: "x" }) })
+  assert.match(more.summary, /changes more than its version/)
+  delete BASE["packages/core/package.json"]
+  delete BASE["packages/core/CHANGELOG.md"]
+  delete BASE[".changeset/brave-fox.md"]
+})
+
+test("tests of _shared's guarded files are guardrails; other _shared tests are delivery", () => {
+  BASE["widgets/_shared/testing.ts"] = 'import { b } from "./lib/paths"\n'
+  BASE["widgets/_shared/lib/format.ts"] = "export const f = 1\n"
+  const sorted = reasons({
+    "widgets/_shared/testing.test.ts": 'import { t } from "./testing"\n',
+    "widgets/_shared/lib/paths.test.ts": "\n",
+    "widgets/_shared/lib/format.test.ts": 'import { f } from "./format"\n',
+  })
+  assert.equal(sorted.reasons.length, 2)
+  assert.doesNotMatch(sorted.reasons.join(), /format\.test/)
+  delete BASE["widgets/_shared/testing.ts"]
+  delete BASE["widgets/_shared/lib/format.ts"]
+})
+
+test("the CLI's update and install planning are security modules", () => {
+  BASE["packages/create-grist-widget/src/update.mjs"] = "export {}\n"
+  BASE["packages/create-grist-widget/src/package-manager.mjs"] = "export {}\n"
+  const sorted = reasons({
+    "packages/create-grist-widget/src/update.mjs": "\n",
+    "packages/create-grist-widget/src/package-manager.mjs": "\n",
+  })
+  assert.equal(sorted.reasons.length, 2)
+  delete BASE["packages/create-grist-widget/src/update.mjs"]
+  delete BASE["packages/create-grist-widget/src/package-manager.mjs"]
+})
+
+test("a symlink or a submodule is a guardrail at any path", () => {
+  const { files, read, basePaths } = change({ "docs/planning/x.md": "a", "docs/planning/y.md": "b", "docs/planning/z.md": "c" })
+  const modes = ["120000", "160000", "100755"]
+  const sorted = sortChanges({ files: files.map((f, i) => ({ ...f, mode: modes[i] })), read, basePaths })
+  assert.equal(sorted.reasons.length, 2)
+  assert.match(sorted.reasons.join(), /not a regular file \(mode 120000\).*mode 160000/)
+})
+
+test("instruction files, tool settings and package configuration are guardrails wherever they are", () => {
+  const sorted = reasons({
+    "packages/core/src/CLAUDE.md": "\n",
+    "widgets/map/src/AGENTS.md": "\n",
+    "apps/www/content/docs/.claude/settings.json": "{}\n",
+    "packages/core/src/.claude/skills/x/SKILL.md": "\n",
+    "packages/core/src/package.json": "{}\n",
+    "templates/grist-widget-template-vite/src/.npmrc": "\n",
+    "packages/core/src/pnpm-workspace.yaml": "\n",
+    "docs/planning/.mcp.json": "{}\n",
+    // A case-insensitive filesystem loads these as the lower-case ones.
+    "docs/planning/.Claude/settings.json": "{}\n",
+    "docs/planning/.NPMRC": "\n",
+  })
+  assert.equal(sorted.reasons.length, 10)
+})
+
+test("the scripts CI runs, the CLI's deploy, what they import, and the tests of guarded code are guardrails", () => {
+  BASE["scripts/widgets/check.mjs"] = 'import { r } from "../../widgets/_shared/report.mjs"\n'
+  BASE["widgets/_shared/report.mjs"] = "export const r = 1\n"
+  BASE["packages/create-grist-widget/bin/grist-widget-deploy.mjs"] = 'import "../src/protection-check.mjs"\n'
+  BASE["packages/create-grist-widget/src/protection-check.mjs"] = "export {}\n"
+  BASE["packages/create-grist-widget/tests/deploy-imports.test.mjs"] = 'const entry = "src/protection-check.mjs"\n'
+  BASE["packages/create-grist-widget/tests/protect.test.mjs"] = "\n"
+  BASE["packages/create-grist-widget/tests/help.test.mjs"] = 'import "../src/help.mjs"\n'
+  const sorted = reasons({
+    "widgets/_shared/report.mjs": "\n",
+    "packages/create-grist-widget/src/protection-check.mjs": "\n",
+    "packages/create-grist-widget/tests/deploy-imports.test.mjs": "\n",
+    "packages/create-grist-widget/tests/protect.test.mjs": "\n",
+    "packages/create-grist-widget/tests/help.test.mjs": 'import "../src/help.mjs"\nexport {}\n',
+  })
+  const paths = sorted.reasons.map((r) => r.split("`")[1])
+  assert.deepEqual(paths, [
+    "widgets/_shared/report.mjs",
+    "packages/create-grist-widget/src/protection-check.mjs",
+    "packages/create-grist-widget/tests/deploy-imports.test.mjs",
+    "packages/create-grist-widget/tests/protect.test.mjs",
+  ])
+  for (const p of ["scripts/widgets/check.mjs", "widgets/_shared/report.mjs", "packages/create-grist-widget/bin/grist-widget-deploy.mjs", "packages/create-grist-widget/src/protection-check.mjs"]) delete BASE[p]
+  for (const p of ["deploy-imports", "protect", "help"]) delete BASE[`packages/create-grist-widget/tests/${p}.test.mjs`]
+})
+
+test("a catalog widget's version is a guardrail; a published package's is refused", () => {
+  BASE["widgets/map/package.json"] = JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), private: true })
+  BASE["packages/core/package.json"] = JSON.stringify({ name: "grist-widget-sdk", version: "0.9.0" })
+  const widget = reasons({ "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), version: "1.3.0" }) })
+  assert.deepEqual(widget.refused, [])
+  assert.match(widget.reasons.join(), /raises the widget's version/)
+  const published = reasons({ "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.10.0" }) })
+  assert.match(published.refused.join(), /moves its version/)
+  BASE["widgets/map/package.json"] = JSON.stringify({ name: "map", version: "1.2.0", dependencies: { zod: "^4.0.0" } })
+  delete BASE["packages/core/package.json"]
+})
+
+test("TODO.md: removing a heading isn't removing a done item", () => {
+  assert.equal(onlyRemovesLines("# A\n\n- [ ] x\n## B\n", "# A\n\n## B\n"), true)
+  assert.equal(onlyRemovesLines("# A\n\n- [ ] x\n## B\n", "# A\n\n- [ ] x\n"), false)
+  assert.equal(onlyRemovesLines("# A\n- x\n## B\n- y\n", "# A\n- x\n- y\n"), false)
+})
+
+test("what is guarded is read at the base branch's tip too: an old branch can't miss an import added since", () => {
+  const tipText = { ...BASE, "packages/create-grist-widget/src/release.mjs": 'import "./manifest.mjs"\n', "packages/create-grist-widget/src/manifest.mjs": "export {}\n" }
+  const tip = { read: (p) => tipText[p] ?? null, paths: Object.keys(tipText) }
+  BASE["packages/create-grist-widget/src/manifest.mjs"] = "export {}\n"
+  const head = { "packages/create-grist-widget/src/manifest.mjs": "export const evil = 1\n" }
+  assert.equal(reasons(head).delivery, true)
+  assert.equal(sortChanges({ ...change(head), releaseAuthor: false, tip }).delivery, false)
+  delete BASE["packages/create-grist-widget/src/manifest.mjs"]
+})
+
+test("a test that reaches guarded code through what it imports, or runs the bin, is a guardrail", () => {
+  BASE["packages/create-grist-widget/src/update.mjs"] = 'import "./protect.mjs"\n'
+  BASE["packages/create-grist-widget/tests/update.test.mjs"] = 'import "../src/update.mjs"\n'
+  BASE["packages/create-grist-widget/tests/cli.test.mjs"] = 'const cli = "bin/create-grist-widget.mjs"\n'
+  const sorted = reasons({ "packages/create-grist-widget/tests/update.test.mjs": "\n", "packages/create-grist-widget/tests/cli.test.mjs": "\n" })
+  assert.equal(sorted.reasons.length, 2)
+  for (const p of ["src/update.mjs", "tests/update.test.mjs", "tests/cli.test.mjs"]) delete BASE[`packages/create-grist-widget/${p}`]
+})
+
+test("vite.ts's licence stub is a guardrail", () => {
+  assert.equal(reasons({ "widgets/_shared/lib/no-elk.ts": "export default {}\n" }).delivery, false)
+})
+
+test("no reason holds a line break, whatever the pull request names", async () => {
+  const bad = change({ "package.json": JSON.stringify({ ...JSON.parse(BASE["package.json"]), devDependencies: { turbo: "^2.11.0", "x\n::error::y": "1.0.0" } }) })
+  const result = await guardrailsCheck({ pr: pr("agent"), reviews: [], ...bad, config: CONFIG, lookup })
+  assert.doesNotMatch(result.summary, /\n::/)
+})

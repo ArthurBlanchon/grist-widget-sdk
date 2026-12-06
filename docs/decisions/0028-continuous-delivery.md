@@ -1,6 +1,8 @@
 # 0028. Continuous delivery: approval by design, not by go
 
-- **Status:** accepted, on the maintainer's go of 2026-12-05 on #193
+- **Status:** accepted, on the maintainer's go of 2026-12-05 on #193;
+  amended on 2026-12-06, at the maintainer's direction, to create no
+  GitHub App (decisions 1, 3, 4 and 6)
 - **Date:** 2026-12-05
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): the maintainer's go in a session
@@ -10,9 +12,7 @@
     becomes automatic gates. This is the record its "Later" section calls
     for, and its conditions are this record's steps 1 to 4 (below).
   - [ADR 0004](./0004-release-train.md): the npm packages ship
-    continuously, through the same gates. Its "no bot token" is reversed:
-    a release App pushes the Version Packages pull request, so CI runs on
-    it (decision 6).
+    continuously, through the same gates. Its "no bot token" stands.
   - [Independent review](../operations/independent-review.md) and
     [untrusted input](../operations/untrusted-input.md): the review becomes
     a required check, and its check result is trusted as a check. Its
@@ -54,37 +54,50 @@ GitHub, and can stop anything with a hold.**
      from every agent surface: cloud sessions, local Claude Code sessions,
      browser and computer-use agents, and the claude.ai GitHub
      integration. A workflow reports every approval, merge or push made by
-     the owner account, so a token left behind shows.
+     the owner account, one by one and in a daily list from GitHub's API,
+     so a token left behind shows.
    - **The agents** get an identity of their own with `write` access: a
-     GitHub App, or a machine account with a fine-grained token. They use
+     machine account (`ai-agent-b`), not an App. They use
      it for pushes, pull requests, merges and comments. They also open the
      maintainer's own changes, since GitHub doesn't let anyone approve
      their own pull request.
-   - **A release App** pushes the Version Packages pull request, a revert
-     release's pull request (decision 8) and `widgets-dist`. Only `main`'s
-     release jobs hold its key (decision 2).
-   - **A check App** posts the `guardrails`, `tests` and `review` checks.
-     Only `main`'s check jobs hold its key.
+   - **No GitHub App is created** (amended 2026-12-06: the design stays
+     simple). GitHub Actions is the only other actor:
+     - **the checks** (`guardrails`, `tests` and, at step 3, `review`)
+       are jobs of workflows that run from `main` (`pull_request_target`,
+       `workflow_run`), so GitHub Actions reports them itself;
+     - **no workflow grants `checks: write` or `statuses: write`**, and
+       every workflow sets its permissions at the top. No job can then
+       post a check or a status under another name. A test holds it;
+     - **the release jobs** push the Version Packages pull request and a
+       revert release's pull request (decision 8) with `GITHUB_TOKEN`, as
+       today, and `widgets-dist` with its deploy key (below).
    - **No identity but the owner** has the `workflows`, `administration`,
      `secrets`, `variables` or `environments` permission. An agent then
-     can't add or change a workflow, which is what reports most checks.
+     can't add or change a workflow, which is what reports the checks.
+     The one exception is `widgets-dist`'s deploy key (below): a write
+     deploy key can push any branch no ruleset covers, workflows
+     included. It lives only in an environment for `main`, and only the
+     release job's last step, after its checks, holds it.
    - **The rulesets:**
-     - `main`: a pull request, `gate` from GitHub Actions, and
-       `guardrails`, `tests` and `review` from the check App only, with no
-       bypass actor;
-     - `changeset-release/**` and `widgets-dist`: created and updated only
-       by the release App, as their one bypass actor;
-     - `gh-pages`: no deletion and no force push;
+     - `main`: a pull request, and `gate`, `guardrails`, `tests` and
+       `review` from GitHub Actions, with no bypass actor;
+     - `widgets-dist` and `gh-pages`: created, updated, deleted or
+       force-pushed by a deploy key only, with no other bypass;
      - tags: as today.
 
-     That `widgets-dist` holds only new versions rests on the release
-     job's code (a guardrail) as well as on its ruleset.
+     A ruleset can't name GitHub Actions alone as a branch's pusher, and
+     an older workflow version, dispatched from a branch, pushes as GitHub
+     Actions too. So `widgets-dist` takes its one deploy key, held in an
+     environment for `main` alone, which only the release job names. That
+     `widgets-dist` holds only new versions rests on the release job's
+     code (a guardrail) as well.
    - **If any agent surface keeps the owner's token,** this record doesn't
      apply, and ADR 0012 and 0027 hold. Moving the repository to an
      organization is the other way to get there, with the agents at
      `write` and the maintainer as its owner.
 2. **Credentials never meet merged code.** A job that holds a write token,
-   an App's key, an npm OIDC token or a deploy token:
+   an npm OIDC token or a deploy token:
    - installs no dependency;
    - runs no code but the guardrails' own: workflows, and scripts in
      `scripts/` that use Node's built-ins only.
@@ -106,11 +119,11 @@ GitHub, and can stop anything with a hold.**
    (step 1).
 3. **What is delivery is listed; everything else is a guardrail.** The
    `guardrails` check enforces it. It is computed from the base branch
-   and reads the pull request as data, running none of it, and the check
-   App posts it.
+   and reads the pull request as data, running none of it, and GitHub
+   Actions reports it.
    - **The check runs again** when the pull request changes, and when the
-     maintainer reviews it (through the check App's own webhook, from the
-     base branch).
+     maintainer reviews it (a review starts a workflow whose run re-runs
+     the check, from the base branch).
    - **A pull request is delivery when:**
      - its author is the agents' identity or `dependabot[bot]` (checked by
        identity), and none of its commits came from a fork;
@@ -140,12 +153,20 @@ GitHub, and can stop anything with a hold.**
      commit.** That includes a new direct dependency, a new widget's first
      pull request (a new `vite.config.ts`, `index.html` and package
      names), a criterion removed, and any other author.
-   - **A `version` changes only in the release App's pull requests.**
+   - **A `version` changes only in the Version Packages pull request,**
+     whose author is `github-actions[bot]`. Its changelogs aren't
+     delivery, so it needs the maintainer's approval of its head commit
+     until step 6.
    - **The `tests` check is static.** Compared with the base, it refuses a
      skipping or failing marker added (`.skip`, `.only`, `.todo`,
      `skipIf`, `fails`), fewer test calls, and fewer `AC-n` tests than
      criteria. It misses tests made in loops or `it.each`, and weaker
-     assertions or criteria: those are the review's (decision 4).
+     assertions or criteria: those are the review's (decision 4). A test
+     removed on purpose (an SDK major dropping names, a criterion
+     retired, calls folded into one `it.each`) passes with the
+     maintainer's approving review of the head commit, as a guardrail
+     does (amended at step 2: with no bypass on `main`'s ruleset, it
+     could never merge otherwise).
 4. **The independent review is a required check that the pull request
    can't reach.**
    - **It runs from the base branch's workflow, prompt and settings.** It
@@ -157,7 +178,7 @@ GitHub, and can stop anything with a hold.**
      - `permissions: {}`, and a checkout without persisted credentials.
    - **A separate step turns the verdict into the check.** It parses the
      verdict's structured fields (findings with severities), scans them for
-     secrets, and posts only them, through the check App.
+     secrets, and reports only them, as the `review` job's result.
    - **Verdicts are stored** by head commit and by patch, across pull
      requests. A re-run, a rebase or a new pull request with the same
      change gets the stored verdict. A new commit's review gets the earlier
@@ -194,14 +215,15 @@ GitHub, and can stop anything with a hold.**
    - **The cut.** The train is cut from the newest commit of `main` whose
      changes have all waited their time: 24 hours, or 72 (decision 5).
      `changeset version` runs on that commit, and on nothing newer, in a
-     job without credentials. The release App opens its result as the
-     Version Packages pull request. Code merged after the cut waits for a
-     later train.
-   - **The release App's pull requests are their own class.** They aren't
+     job without credentials. The release job opens its result as the
+     Version Packages pull request, with `GITHUB_TOKEN`, and starts its
+     checks itself (`workflow_dispatch`, which `GITHUB_TOKEN` may start).
+     Code merged after the cut waits for a later train.
+   - **The release job's pull requests are their own class.** They aren't
      delivery under decision 3. They merge when:
-     - their commits are the release App's;
+     - their author is `github-actions[bot]`;
      - they are reproducible: `changeset version` on the cut commit gives
-       their head;
+       their head, whoever pushed to their branch;
      - their review check is green;
      - the checks pass on the artifact built from their head:
        - the real-Grist check (`--standard --axe --themes`);
@@ -215,7 +237,7 @@ GitHub, and can stop anything with a hold.**
        owner account can set (decision 1). It lasts across pull requests.
    - **The release** (ADR 0027, decision 2) runs in the `npm` or `widgets`
      environment with no reviewer. It checks, through the API, that the
-     run's commit merges a release App pull request (never from the
+     run's commit merges such a pull request (never from the
      commit's message), and that no hold is set. It then publishes the
      artifact the checks passed on, matched by run ID and digest.
 7. **A security fix has a short path, decided by a check.**
@@ -246,7 +268,7 @@ GitHub, and can stop anything with a hold.**
    A failure counts only if the same check passes on the previous release
    at the same time, which rules out an outage of hosted Grist. Then:
    - **A widget whose declaration, options version and major match its
-     previous release's** gets a revert release at once. The release App
+     previous release's** gets a revert release at once. The release job
      opens a pull request that versions the previous release's code as a
      new patch, reproducible like a train, with no wait.
    - **Any other widget** has its release held, and the maintainer is
@@ -276,7 +298,7 @@ step lands only once the one before it has:
 | Step | What lands | What it replaces |
 | --- | --- | --- |
 | 1 | Credentials apart from merged code (2) | Nothing: it closes today's exposure |
-| 2 | The identities, the rulesets, the check App, and the `guardrails` and `tests` checks (1, 3) | The go for the guardrails, now the maintainer's approval in GitHub, after an independent review as today |
+| 2 | The identities, the rulesets, and the `guardrails` and `tests` checks (1, 3) | The go for the guardrails, now the maintainer's approval in GitHub, after an independent review as today |
 | 3 | The review as a required check (4) | Nothing yet: the maintainer still reads it before a go |
 | 4 | The isolation (9) | Nothing yet |
 | 5 | ADR 0027's implementation | Nothing yet: each train is still approved by a click (ADR 0027) |
@@ -341,14 +363,15 @@ doesn't count.
     can't undo what has already run. The 72-hour wait with a notice is
     the only human window for it.
   - An agent that re-pushes an outside contribution as its own work is
-    seen only by the automated review, unless its commits keep their
-    fork's history.
+    seen only by the automated review: the check reads the pull
+    request's author and head repository, not where its commits came
+    from.
 
   The maintainer accepts these by accepting this record.
 - **Setup is the maintainer's,** each item at the step that needs it:
   - the owner's tokens revoked from every agent surface;
   - the agents' identity;
-  - the release App and the check App, and the model's API key;
+  - `widgets-dist`'s deploy key, and the model's API key;
   - the rulesets;
   - the hold variable;
   - the second Cloudflare project and its deploy token;

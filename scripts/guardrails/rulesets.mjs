@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+// node scripts/guardrails/rulesets.mjs main
+// node scripts/guardrails/rulesets.mjs branches
+//
+// The rulesets ADR 0028 (decision 1) asks for, as the JSON GitHub's REST API
+// takes. The maintainer applies them (administration is theirs alone):
+// docs/operations/guardrails.md gives the commands. Node's built-ins only.
+
+import { pathToFileURL } from "node:url"
+
+/** GitHub Actions' App: `gate`, `guardrails` and `tests` come from it. */
+export const ACTIONS_APP = 15368
+
+/**
+ * main: a pull request, and `gate`, `guardrails-main` and `tests-main` from GitHub
+ * Actions (a commit status of the same name doesn't count), no bypass, no
+ * deletion, no force push. `review` joins at step 3.
+ */
+export function mainRuleset() {
+  return {
+    name: "Protect default(main) branch",
+    target: "branch",
+    enforcement: "active",
+    conditions: { ref_name: { include: ["~DEFAULT_BRANCH"], exclude: [] } },
+    bypass_actors: [],
+    rules: [
+      { type: "deletion" },
+      { type: "non_fast_forward" },
+      {
+        type: "pull_request",
+        parameters: {
+          allowed_merge_methods: ["merge", "squash", "rebase"],
+          dismiss_stale_reviews_on_push: false,
+          require_code_owner_review: false,
+          // As the ruleset has it today.
+          require_extra_approval_for_unattributed_changes: true,
+          require_last_push_approval: false,
+          required_approving_review_count: 0,
+          required_review_thread_resolution: false,
+          required_reviewers: [],
+        },
+      },
+      {
+        type: "required_status_checks",
+        parameters: {
+          do_not_enforce_on_create: false,
+          // A pull request is checked against main as it is when it
+          // merges: a classifier fix, or an import that guards a file it
+          // changes, applies to it (docs/operations/guardrails.md).
+          strict_required_status_checks_policy: true,
+          required_status_checks: ["gate", "guardrails-main", "tests-main"].map((context) => ({ context, integration_id: ACTIONS_APP })),
+        },
+      },
+    ],
+  }
+}
+
+/**
+ * widgets-dist and gh-pages: no one creates, updates, deletes or
+ * force-pushes them but a deploy key, with no other bypass. The only deploy
+ * key is widgets-dist's, held in the `widgets-dist` environment for `main`
+ * alone, which only deploy-apps.yml's release job names: no other branch,
+ * no older version of a workflow, and no token (the owner's included) can
+ * push there. gh-pages isn't used (Pages deploys from Actions): it stays
+ * shut.
+ */
+export function branchesRuleset() {
+  return {
+    name: "widgets-dist and gh-pages: the release job's deploy key only",
+    target: "branch",
+    enforcement: "active",
+    conditions: { ref_name: { include: ["refs/heads/widgets-dist", "refs/heads/gh-pages"], exclude: [] } },
+    bypass_actors: [{ actor_type: "DeployKey", bypass_mode: "always" }],
+    rules: [{ type: "creation" }, { type: "update" }, { type: "deletion" }, { type: "non_fast_forward" }],
+  }
+}
+
+function main() {
+  const which = process.argv[2]
+  const ruleset = { main: mainRuleset, branches: branchesRuleset }[which]?.()
+  if (!ruleset) {
+    console.error("Usage: node scripts/guardrails/rulesets.mjs main | branches")
+    process.exit(2)
+  }
+  console.log(JSON.stringify(ruleset, null, 2))
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main()

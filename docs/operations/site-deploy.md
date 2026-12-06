@@ -119,7 +119,10 @@ its `package.json`, in the pull request that changes it. Then:
      nothing.
 
      It adds them and pushes, and fails if the branch moved since the build
-     read it: run the workflow again.
+     read it: run the workflow again. It pushes with `widgets-dist`'s
+     deploy key, which only its environment holds, for `main` alone: once
+     the maintainer has applied its ruleset, nothing else can push
+     `widgets-dist` ([guardrails.md](./guardrails.md)).
    - `widgets-dist` must exist: the release fails without it. Recreate it
      from its history rather than empty, since a version is never rebuilt.
 2. **A version is never rebuilt or replaced.** A change merged without a

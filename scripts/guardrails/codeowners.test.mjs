@@ -1,10 +1,9 @@
 // .github/CODEOWNERS and the `guardrails` workflow (ADR 0028, decision 3).
-// The workflow runs on `pull_request` and `pull_request_review`, from the
-// pull request's merge commit: what it runs is the pull request's own
-// `.github/` and `scripts/` when it changes them. CODEOWNERS gives both to
-// the maintainer, and main's ruleset requires the code owner's review, so
-// such a pull request needs their approval whatever the check says. This
-// holds that:
+// The workflow runs on `pull_request` and `pull_request_review`, as the pull
+// request's merge commit has it, and its checker as main's tip has it.
+// CODEOWNERS gives `.github/` and `scripts/` to the maintainer, and main's
+// ruleset requires the code owner's review, so a pull request that changes
+// them needs their approval whatever the check says. This holds that:
 //   - every file the workflow runs or reads is owned;
 //   - nothing owned is delivery, so CODEOWNERS asks no review the check
 //     wouldn't;
@@ -16,6 +15,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import { sortChanges } from "./classify.mjs"
+import { codeownersProblems } from "./run.mjs"
 
 const ROOT = new URL("../../", import.meta.url)
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8")
@@ -41,7 +41,8 @@ const owned = (path) => rules.some(({ pattern }) => path.startsWith(pattern.slic
 const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" }).split("\0").filter(Boolean)
 
 test("CODEOWNERS names the maintainer for root directories only", () => {
-  assert.ok(rules.length > 0)
+  // As the check reads it on main: otherwise nothing is delivery.
+  assert.deepEqual(codeownersProblems(read(".github/CODEOWNERS"), config.maintainer), [])
   for (const { pattern, owners } of rules) {
     assert.match(pattern, /^\/[a-z0-9._-]+\/$/, pattern)
     assert.deepEqual(owners, [`@${config.maintainer}`], pattern)

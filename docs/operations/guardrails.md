@@ -102,14 +102,27 @@ and no secret, so it can change nothing. The pull request is data:
 - its files are read with `git cat-file`, at its merge-base and its head;
 - `.github/guardrails.json` is read from `main`'s tip.
 
-Nothing in it is installed, built or run, except the check itself: the
-workflow and `scripts/guardrails/`, as the merge commit has them. A pull
-request that changes them changes `.github/` or `scripts/`, which
-`.github/CODEOWNERS` gives to the maintainer, and `main`'s ruleset requires
-the code owner's review there. GitHub reads CODEOWNERS from the base branch,
-so the pull request can't change who reviews it, and a push dismisses the
-review. `codeowners.test.mjs` holds that every file the check runs or reads
-is owned, and that nothing owned is delivery.
+Nothing in it is installed, built or run. The workflow file runs as the
+merge commit has it; the checker, `scripts/guardrails/`, runs from a
+worktree of the merge commit's first parent, `main`'s tip, so an agent's
+change to it is judged by `main`'s, as a guardrail.
+
+Two locks, then, on what decides the checks:
+
+- **`main`'s checker** classifies `.github/` and `scripts/` as guardrails;
+- **CODEOWNERS:** `.github/CODEOWNERS` gives `.github/` and `scripts/` to the
+  maintainer, and `main`'s ruleset requires the code owner's review there,
+  whatever the checks say. That is what holds a change to the workflow file
+  itself, or a new workflow (a fork's included), since those run as the
+  pull request has them. GitHub reads CODEOWNERS from the base branch, so a
+  pull request can't change who reviews it, and a push dismisses the
+  review.
+
+The check fails closed when CODEOWNERS isn't in force on `main`: if the
+file at `main`'s tip doesn't give both paths to the maintainer alone, or
+GitHub's API reports errors in it (an unknown owner, a renamed login), no
+pull request is delivery. `codeowners.test.mjs` holds that every file the
+check runs or reads is owned, and that nothing owned is delivery.
 
 The workflow has three jobs:
 
@@ -130,6 +143,12 @@ reads the reviews again, with no relay. Its run, like a
 push's, fails once `main` has moved: then update the branch, which gives a
 fresh run. Updating moves the head, so a guardrail needs the maintainer's
 approval again, of the new head.
+
+A review can't be filtered by branch: a review of a pull request into
+another branch runs the workflow too, and its checks fail (a skipped check
+would count as passing). If that pull request's head is also the head of a
+pull request into `main`, the red result can be the latest there. Re-run the
+latest `pull_request` run of the pull request into `main`, or push to it.
 
 GitHub Actions reports the checks itself, with no App. Nothing else can
 report a green check of those names from GitHub Actions:
@@ -222,6 +241,16 @@ public repositories since 2026-12-02. Leave that block in place.
      Actions, with no bypass, on a branch up to date with `main`;
    - `main` requires your review of a pull request that changes `.github/`
      or `scripts/` (CODEOWNERS), and a push dismisses it;
+
+   Then check, as the agents' identity, what this rests on, before relying
+   on it:
+   1. open a pull request that changes a file in `scripts/` (a comment
+      will do): GitHub must block its merge with "Code owner review
+      required", even with `required_approving_review_count` at 0. Close it;
+   2. approve a guardrail pull request: the `guardrails-main` and
+      `tests-main` of the review's run must land on its head commit, and
+      count there as the latest (the pull request turns mergeable). If they
+      don't, say so on an issue: the re-run needs another way.
    - `widgets-dist` and `gh-pages` take pushes from a deploy key only.
 
    Do step 3 first, or the next release can't push `widgets-dist`.
@@ -269,15 +298,15 @@ The threat model of step 2.
     one (ADR 0029), and decision 2 (credentials never meet merged code)
     bound it.
 - **A guardrail check edited by the pull request it checks.**
-  - **What protects it:** the workflow runs the pull request's own
-    `.github/` and `scripts/` when it changes them, but those are the code
-    owner's: `main`'s ruleset requires the maintainer's review of such a
-    pull request, whatever the check says, from CODEOWNERS as `main` has
-    it. A push dismisses that review. The check's configuration
-    (`.github/guardrails.json`) is read from `main`'s tip.
+  - **What protects it:** the checker and its configuration run and are
+    read as `main`'s tip has them, never the pull request's. The workflow
+    file runs as the pull request has it, but a change to it (or a new
+    workflow) is under `.github/`, which needs the maintainer's review by
+    CODEOWNERS, whatever the check says. A push dismisses that review, and
+    the check fails closed when `main`'s CODEOWNERS isn't in force.
   - **What is left:** nothing, as long as only the owner holds the
-    `workflows` and `administration` permissions, and CODEOWNERS owns
-    what the check runs (`codeowners.test.mjs`).
+    `workflows` and `administration` permissions, and the ruleset requires
+    the code owner's review (step 2 of the setup checks it).
 - **A lockfile edited by hand.**
   - **What protects it:** beyond its packages, every dependency the graph
     (`snapshots`) adds or moves must be:

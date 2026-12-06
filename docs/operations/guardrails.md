@@ -462,7 +462,8 @@ The threat model of step 2.
       a renamed file's code owners at its new path only (step 2 of the
       setup checks it);
     - a catalog widget's version raised: its release;
-    - a widget's `SPEC.md` criterion removed, or a spec added or removed;
+    - a widget's `SPEC.md` criterion removed, its `csp:` changed, or a
+      spec added or removed;
     - `TODO.md` changed beyond whole items removed;
     - a new test of guarded code, or an import of it added to a test
       that had none (the tests that already name or import it are the

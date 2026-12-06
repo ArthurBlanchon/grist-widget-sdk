@@ -57,15 +57,17 @@ very approval the releases rest on.
      `index.html` and `public/` (ADR 0016: the build puts the policy into
      `index.html`, and a page in `public/` ships without it), and the
      template's; and what it allows, its spec's `csp:`, until ADR 0028's
-     decision 9 isolates `/dev/`: a host added there would let code merged
-     unread send out, from `/dev/`, what the released widgets keep in the
-     browser on the same origin (people's keys, ADR 0010);
+     decision 9 isolates `/dev/`: a host added there would widen where
+     code merged unread can send, from `/dev/`, what the released widgets
+     keep in the browser on the same origin (people's keys, ADR 0010).
+     It bounds only the widgets whose policy is narrow ("Consequences");
    - **what builds, checks, packs or deploys:** every `*.config.*` file,
      the packages' `scripts/` and TypeScript and lint configuration,
      `widgets/_shared/`'s build and check files, the site's code
      (`apps/www/` outside `content/`: it runs in the build that places the
      released widgets, until ADR 0028's decision 9 builds them apart), and
-     every module these and `scripts/` import, wherever it is (today the
+     every module these and `scripts/` import by a relative path, as
+     written, wherever it is (today the
      CLI's `check`, `deploy`, `demo`, `demo-page`, `grist-local` and
      `help`), with the tests that exercise them;
    - **what agents are told:** `AGENTS.md` and `CLAUDE.md` anywhere,
@@ -144,9 +146,15 @@ very approval the releases rest on.
   every declared, unreleased version from the commit its run is on, and
   the npm publish runs on any push while a version is unpublished. With
   more merged unread, that matters more: tying each release to its
-  reviewed tree is the first item of `TODO.md`'s section 1. Until then,
-  the maintainer approves a release's environment only for the run of its
-  own merge commit.
+  reviewed tree is the first item of `TODO.md`'s section 1. Until then:
+  - **after a release's merge, agents merge nothing into `main`** until
+    that commit's runs have released it (`deploy-apps` pushed
+    `widgets-dist`, or `release.yml` published to npm) or failed and been
+    looked at (`AGENTS.md`): a newer push would otherwise cancel the
+    pending run and build the release from its own tree;
+  - the maintainer approves the `npm` environment only for the run of the
+    Version Packages merge commit, and `widgets-dist`, once it has a
+    reviewer again (`TODO.md`), only for a release's own merge commit.
 - **The CLI's security modules rest on the npm release review.** A change
   to `protect`, the deploy or the age checks reaches other people's CI,
   with their tokens, only in a release; that release's review is the one
@@ -157,8 +165,13 @@ very approval the releases rest on.
   decision 9 isolates them:
   - **`/dev/` and `/template-preview/`,** on the released widgets'
     origin: in the same Grist host, code there can read what a released
-    widget keeps in the browser's storage. It runs only when someone opens
-    a `/dev/` widget or the template's preview;
+    widget keeps in the browser's storage, and send it out. Guarding a
+    spec's `csp:` (decision 1) bounds only the widgets whose policy
+    allows neither `grist` (any http(s) origin, as `connect-src`) nor
+    `https:`, and a widget's `src/` can make the build emit a page with no
+    policy at all (an HTML or SVG file under `assets/`), which nothing
+    refuses yet (`TODO.md`). It runs only when someone opens a `/dev/`
+    widget or the template's preview;
   - **the site's build,** which assembles the released widgets from
     `widgets-dist` in the same run, on both origins (GitHub Pages and
     Cloudflare Pages build the site apart): the MDX pages and the
@@ -172,10 +185,16 @@ very approval the releases rest on.
     any declared widget, not only one the run releases. A demo written
     then is pushed to `widgets-dist` and served at
     `/widgets/<slug>/demo/` until a release replaces it. Widget code was
-    delivery before this record; the SDK joins it.
+    delivery before this record; the SDK joins it;
+  - **the Actions cache:** code that runs on `main` (CI's tests,
+    `release-build`'s demos) can write entries to `main`'s cache, and
+    `publish-build` and `release-build` restore the pnpm store from it
+    before they build what a release ships. The release review reads the
+    source, not the store. Widget code could already; the SDK joins it.
 
-  The maintainer accepts all three by accepting this record. Accepting a
-  demo only for a widget the run releases, and decision 9's isolation, are
+  The maintainer accepts all four by accepting this record. Accepting a
+  demo only for a widget the run releases, building the releases without
+  the cache, refusing a page with no policy, and decision 9's isolation are
   the next steps to remove them (`TODO.md`).
 - **Until ADR 0028's step 2 is set up,** `AGENTS.md`'s table is the only
   merge authority, and the agents keep it. The check and CODEOWNERS enforce

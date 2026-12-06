@@ -31,7 +31,7 @@ The reasoning behind 0.4.0, and what it left for later, is the
   - Maintained rises on its own once the repository is 90 days old.
 - **A new widget's lines in `.github/CODEOWNERS`** (the maintainer's go:
   `.claude/skills/new-widget` and `widgets/AGENTS.md`): say that a new
-  widget's first pull request adds its `src/`, `index.html`, `SPEC.md` and
+  widget's first pull request adds its `src/`, `SPEC.md` and
   `package.json` there with no owner, as a new test of guarded code adds
   its own with the maintainer's, or `codeowners.test.mjs` fails.
 - **Continuous delivery, the maintainer's setup** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md),
@@ -89,6 +89,16 @@ The reasoning behind 0.4.0, and what it left for later, is the
   Consequences; the maintainer's go, it changes `scripts/`):
   `release-check` refuses a demo for a widget whose version the run
   doesn't release, so code merged unread can't replace a released demo.
+- [ ] **Releases built without the Actions cache** (ADR 0030,
+  Consequences; the maintainer's go, it changes `.github/`): drop
+  `cache: pnpm` from `release.yml`'s `publish-build` and `deploy-apps.yml`'s
+  `release-build`, so what code on `main` writes to the cache can't reach a
+  release.
+- [ ] **No page without the policy in a widget's build** (ADR 0016,
+  ADR 0030; the maintainer's go, it changes `widgets/_shared/`'s checks or
+  `scripts/`): `check-widgets` and `release-check` refuse any HTML, SVG or
+  XML document other than `index.html` in a widget's build, or the site
+  sets a CSP header for `/widgets/:slug/:folder/*`.
 - [ ] **A major of a build or check dependency told apart by the check**
   (ADR 0030, decision 4; the maintainer's go): `deps.mjs` reports a major
   move as a guardrail in `devDependencies`, the root's and `apps/www`'s

@@ -1,11 +1,11 @@
 ---
 name: fix-issue
-description: Fix a reproduced issue of grist-widget-sdk end to end - a failing test first, the fix, the spec and changelog, a pull request that opens with the problem, its independent review where needed, and the merge only within ADR 0012. Use when asked to fix an issue, or to take one labelled `reproduced`.
+description: Fix a reproduced issue of grist-widget-sdk end to end - a failing test first, the fix and the spec, a pull request that opens with the problem, its independent review where needed, and the merge only within AGENTS.md's "Who merges what" (a widget's release is the maintainer's). Use when asked to fix an issue, or to take one labelled `reproduced`.
 ---
 
 # Fix an issue
 
-**Merge authority:** [ADR 0012](../../../docs/decisions/0012-merge-authority.md)'s
+**Merge authority:** [`AGENTS.md`](../../../AGENTS.md)'s "Who merges what"
 table, read row by row for what the pull request touches, the stricter row
 winning: the agent merges only what a row gives it, and everything else
 waits for the maintainer's go, after an
@@ -56,17 +56,27 @@ screen.
 4. **The spec stays true.** A fix makes the widget do what `SPEC.md`
    already says. Adding a criterion the spec lacks is fine; changing or
    removing one is a request (above).
-5. **Release it** when it is a catalog widget: the version raised (a fix is
-   a patch; see `widgets/AGENTS.md`, Releasing) and its `CHANGELOG.md`
-   entry, written for the people using the widget, never pasted from the
-   issue. For the SDK or the CLI: `pnpm changeset`.
+5. **Leave the release to the maintainer** when it is a catalog widget:
+   raise no version. The fix merges under the authority above (the
+   agent's only when no row or rule asks for the go), publishes no
+   version, and the daily "Unreleased widget changes" pull request
+   prepares its release, which is the maintainer's
+   ([ADR 0029](../../../docs/decisions/0029-releases-on-demand.md)). Its
+   changelog line is written there, for the people using the widget, never
+   pasted from the issue. **A security fix** doesn't wait for that run:
+   prepare its release pull request at once (`release-widgets`) and tell
+   the maintainer (ADR 0029, decision 6); an undisclosed vulnerability is
+   fixed in the advisory's private fork, never in a public pull request
+   (`SECURITY.md`). For the SDK or the CLI:
+   `pnpm changeset`.
 6. **Run the checks for what changed:** the widget's `test`, `typecheck`,
    `lint` and `build`, `node scripts/widgets/check-widgets.mjs <slug>`, and
    the real-Grist check; the SDK's own suite for `packages/core`. CI runs
    the rest.
 7. **The pull request opens with the problem**, not a list of changes:
    what the person saw, why, what changes, and the proof (the test red then
-   green, the e2e lines). "Fixes #n" in the body.
+   green, the e2e lines). "Fixes #n" in the body, or "Refs #n" for a
+   catalog widget (step 10).
 8. **Watch it, don't poll it:** subscribe to the pull request's activity
    and end the turn. Fix a red check by reproducing it first. Never reply
    on GitHub to a comment you may not act on: that is how agents end up
@@ -78,5 +88,7 @@ screen.
    `--admin`, never past a red check. Otherwise, stop at a green pull
    request and ask for the go.
 10. **After the merge:** the issue closes with the pull request ("Fixes
-    #n", which ADR 0020 allows); for a widget, check the release is served
-    (`/widgets/<slug>/<version>/`) and say so on the issue in one comment.
+    #n", which ADR 0020 allows), except for a widget: its pull request says
+    "Refs #n", since the fix reaches the install URL only at the next
+    release. Say on the issue in one comment that the fix is on `/dev/`
+    and ships with that release; `release-widgets` closes it then.

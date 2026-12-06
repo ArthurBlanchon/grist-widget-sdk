@@ -1,9 +1,9 @@
 ---
 name: release-train
-description: Prepare and run the weekly npm release of grist-widget-sdk and create-grist-widget (the Version Packages pull request), or an out-of-band security release. Use when asked to release, cut the weekly train, publish to npm, or merge the Version Packages PR.
+description: Prepare and run the npm release of grist-widget-sdk and create-grist-widget (the Version Packages pull request), or an out-of-band security release. Use when asked to release, cut the train, publish to npm, or merge the Version Packages PR.
 ---
 
-# The weekly release train
+# The release train
 
 Background: [`docs/operations/releasing.md`](../../../docs/operations/releasing.md)
 and [ADR 0004](../../../docs/decisions/0004-release-train.md).
@@ -30,7 +30,12 @@ Never publish by hand, and never add a token to make a bot push run CI.
 3. **Get the Version Packages pull request green.** Its CI runs wait for
    approval, because it was pushed with `GITHUB_TOKEN`: ask the maintainer
    to approve them, or re-run them from the Actions tab if you can.
-4. **Ask the maintainer to merge it,** unless they already told you to.
+4. **Post its release review**
+   ([independent-review.md](../../../docs/operations/independent-review.md#the-release-review)):
+   everything the release ships since the last one, not only its diff.
+   Then **ask the maintainer for their go**, naming the reviewed head; a
+   go given before the review, or naming another head, doesn't count. Merge
+   only while the head is that commit and contains `main`'s tip.
    The `publish` job of `release.yml` then waits for the maintainer's
    approval of the `npm` environment (one per release): give them the
    run's link. It publishes both packages over OIDC and tags them.
@@ -48,5 +53,5 @@ Never publish by hand, and never add a token to make a bot push run CI.
    reference widgets onto the release: the `upgrade-reference-widgets`
    skill.
 
-A security fix skips the weekly wait: steps 1 to 5 as soon as the fix is
-merged.
+A security fix doesn't wait for the next release: steps 1 to 5 as soon
+as the fix is merged.

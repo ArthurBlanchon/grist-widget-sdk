@@ -26,8 +26,8 @@ The reasoning behind 0.4.0, and what it left for later, is the
     authored and merged by the same account, agents included. ADR 0028's
     step 2 (the agents' own identity, pinned checks, no bypass) raises
     Branch-Protection in part, without a required approval on `main`;
-    Code-Review stays partial by design, since delivery merges on the
-    automated review;
+    Code-Review stays partial by design, since delivery merges with no
+    approval (npm-facing code too, once ADR 0029's step 4 lands);
   - Maintained rises on its own once the repository is 90 days old.
 - **Continuous delivery, the maintainer's setup** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md),
   as [ADR 0029](./docs/decisions/0029-releases-on-demand.md) amends it:
@@ -107,17 +107,18 @@ The reasoning behind 0.4.0, and what it left for later, is the
   3. ADR 0027's train (the item above), npm and the catalog released
      apart, checked as built and shipped as checked (reproducible from its
      commit, the checks on the artifact built from its head, that artifact
-     published by run ID and digest), with the release review: before the
-     maintainer approves a release, a fresh session reviews everything it
-     ships since the last release and posts it on the release pull
-     request (`independent-review.md`, `releasing.md`, the
-     `release-train` and `release-widgets` skills, `upkeep.md`);
+     published by run ID and digest), then `releasing.md`, the
+     `release-train` and `release-widgets` skills and `upkeep.md` for the
+     train's mechanics. The release review already applies
+     (`independent-review.md`, #201);
   4. the isolation: `/dev/` and `/template-preview/` on their own origin,
      the released tree built in
      Actions (the routing-file check then out of the build's own process,
      which a widget's Vite config can outlive), `check-widgets` refusing
      `@plugin`/`@config`. Then `AGENTS.md` and the classifier: npm-facing
-     code merges as delivery (ADR 0029, decision 4);
+     code merges as delivery (ADR 0029, decision 4), with a test that a
+     change reaching the CLI's security modules through an import added
+     at the base branch's tip stays a guardrail;
   5. after each release, the live checks (site headers, hosted Grist, the
      template canary), the revert release's pull request opened on a
      confirmed failure, and the digest.

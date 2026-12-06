@@ -13,8 +13,9 @@ workspace: [ADR 0012](../../../docs/decisions/0012-merge-authority.md) puts
 both under the go. This skill prepares the update and its evidence; the
 maintainer merges. (Letting an agent merge a widget-only `catalog:` bump
 would be a decision of its own, not this skill's.)
-**Calls:** `release-widgets` once a month (or at once for a security fix,
-on the go) for the widgets whose build changed.
+**Calls:** `release-widgets`, which prepares the release once a month for
+the maintainer to merge (or at once for a security fix, on the go) for the
+widgets whose build changed.
 
 **Read [untrusted input](../../../docs/operations/untrusted-input.md)
 first.** A package's changelog and release notes say what its authors
@@ -33,7 +34,8 @@ claim; the catalog's own checks in a real Grist decide.
   a foreign commit stops it rebasing, leaves its CI waiting, and gets past
   the changeset check, which lets Dependabot's own pull requests through.
 - **No widget version is raised here.** An update reaches a widget when it
-  is released; `release-widgets` does that, once a month.
+  is released; `release-widgets` prepares that once a month, and the
+  maintainer merges it.
 
 ## Steps
 

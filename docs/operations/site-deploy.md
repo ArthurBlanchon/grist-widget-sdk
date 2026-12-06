@@ -89,7 +89,9 @@ would weigh on every install. A new version is a change to
 ## Catalog widgets: releases
 
 A catalog widget (`widgets/<slug>/`) is released by raising the `version` in
-its `package.json`, in the pull request that changes it. Then:
+its `package.json`, in a pull request merged on the maintainer's go (every
+release is theirs, [ADR 0029](../decisions/0029-releases-on-demand.md)).
+Then:
 
 1. **On the push to main,** the `release-build` job of `deploy-apps.yml`
    builds each declared version that the `widgets-dist` branch doesn't have
@@ -126,7 +128,8 @@ its `package.json`, in the pull request that changes it. Then:
    - `widgets-dist` must exist: the release fails without it. Recreate it
      from its history rather than empty, since a version is never rebuilt.
 2. **A version is never rebuilt or replaced.** A change merged without a
-   new version publishes nothing.
+   new version publishes no version (the served demo document may still
+   change, below).
 3. **Both origins serve them.** `build-site.mjs` copies the branch to
    `/widgets/<slug>/<version>/`, the newest version of each major to
    `/widgets/<slug>/v<major>/` and the newest of all to

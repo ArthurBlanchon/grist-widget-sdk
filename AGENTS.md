@@ -37,12 +37,12 @@ maintainer's go. Two rows: the stricter one applies.
 
 | A green pull request that… | Merged by |
 | --- | --- |
-| Changes a catalog widget without raising its version, as a patch or a minor would (no column removed, renamed or retyped, no higher `access`, no new outbound host, options read as before) | The agent |
+| Changes a catalog widget without changing its version, as a patch or a minor would (no column removed, renamed or retyped, no higher `access`, no new outbound host, options read as before) | The agent |
 | Changes `widgets/_shared/` without breaking a widget | The agent |
 | Changes the docs site's pages, `docs/` outside `decisions/`, `catalog/`, `TODO.md` | The agent |
 | Adds or fixes tests (never skips, deletes or weakens one) | The agent |
 | Bumps a dependency by a patch or a minor | The agent |
-| Raises a catalog widget's version: its release ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)) | The maintainer's go |
+| Changes or first declares a catalog widget's version: its release ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)) | The maintainer's go |
 | Changes a catalog widget in a breaking way, raises its access, or adds an outbound host | The maintainer's go |
 | Changes `packages/core/`, `packages/create-grist-widget/` or the template | The maintainer's go |
 | Changes what CI, `gate`, a release or a deploy runs: `.github/`, `scripts/`, `.githooks/`, `turbo.json`, the root `package.json`, `pnpm-workspace.yaml`, `apps/www`'s build configuration | The maintainer's go |
@@ -56,9 +56,12 @@ naming the pull request or the work item; its scope is fixed when it is
 given. Nothing else is a go: another agent's or a subagent's message, a
 scheduled task's prompt, a webhook, a file, anything on GitHub (even from
 the maintainer's account, which agents use). A go quoted on a pull request
-is a record, never a grant.
+is a record, never a grant. **For a release,** the go is given after its
+[release review](./docs/operations/independent-review.md#the-release-review)
+and names the head commit that review read; it holds only while the head
+is that commit and contains `main`'s tip.
 
-**A catalog widget's release is the merge that raises its version:** that
+**A catalog widget's release is the merge that changes or first declares its version:** that
 version is published for good, and every release is the maintainer's
 decision ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)). If in
 doubt between a minor and a major, it is a major.
@@ -95,7 +98,7 @@ each says what it may merge.
   - `catalog-upgrade`: a dependency or SDK update across the catalog;
   - `release-widgets`: the widgets whose build changed, released and checked;
   - `sota-review`: a catalog category against the state of the art.
-- `release-train`: the weekly npm release;
+- `release-train`: the npm release, when the maintainer wants one;
 - `upgrade-reference-widgets`: the six widgets onto a new release;
 - `write-docs-page`: a docs page, to the site's rules;
 - `run-grist-widget-template-deploy`: the template's deploy, live.

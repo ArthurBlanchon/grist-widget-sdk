@@ -57,7 +57,8 @@ maintainer's latest decisive review (approve, or request changes) approves
 its head commit. A new push needs a new approval.
 
 A pull request that changes a `version` in any `package.json` fails, whatever
-the approval, unless its author is in `releaseAuthors` (the release App).
+the approval, unless its author is in `releaseAuthors`: the Version Packages
+pull request's author, `github-actions[bot]`.
 
 **`tests`**, from `scripts/guardrails/tests-check.mjs`. It is static and
 compares the head with the base. It fails when:
@@ -68,37 +69,54 @@ compares the head with the base. It fails when:
 
 ## How they run
 
-`.github/workflows/guardrails.yml` runs on `pull_request_target`, and again
-after a review through `review-relay.yml` and `workflow_run`. Both triggers
-run the workflow as `main` has it. The pull request is only data:
+`.github/workflows/guardrails.yml` runs on `pull_request_target`, so the
+workflow and its scripts run as `main` has them. The pull request is only
+data:
 
 - its metadata and reviews come from the API;
 - its commits are fetched as git objects and read with `git cat-file`.
 
 Nothing in it is checked out, installed or run.
 
-The work is split across two jobs:
+The workflow has three jobs:
 
-- **`compute`** holds a read-only token.
-- **`post`** holds the check App's key and runs only
-  `scripts/guardrails/post-checks.mjs` (Node's built-ins only):
-  - it checks the result's shape and posts it on the head commit;
-  - a missing or malformed result posts a failure;
-  - while there is no `CHECK_APP_ID` variable, it is skipped and
-    `compute`'s own status reports the result.
+- **`compute`** holds a read-only token and computes both results.
+- **`guardrails`** and **`tests`** are named as `main`'s ruleset requires
+  them. Each is red unless its result is a success, and a missing result
+  fails.
 
-The **release App** pushes `changeset-release/main` (the `version-pr` job)
-and `widgets-dist` (`release-widgets`). Its token is made by
-`scripts/guardrails/github-app.mjs`, with Node's built-ins only and for this
-repository only, in jobs that hold the key through the `release`
-environment. Until `RELEASE_APP_ID` exists, both jobs push as before.
+After a review, `review-relay.yml` runs, and its run starts `rerun` from the
+default branch. `rerun` waits for the reviewed commit's latest `guardrails`
+run to finish, then re-runs it, so the checks read the reviews again.
+
+GitHub Actions reports the checks itself, with no App. Nothing else can
+report a check of those names from GitHub Actions:
+
+- the agents can't change a workflow, since they hold no `workflows`
+  permission;
+- no workflow grants `checks: write` or `statuses: write`, and every
+  workflow sets its permissions at the top. `credential-jobs.test.mjs`
+  holds this.
+
+`main` requires the checks from GitHub Actions, so a commit status of the
+same name doesn't count.
+
+**`widgets-dist`** is pushed only by `deploy-apps.yml`'s `release-widgets`
+job. Before it pushes, that job reads GitHub's activity log for the branch:
+
+- every push must be by `github-actions[bot]`, or a commit the maintainer
+  listed in `widgetsDistAccepted` in `.github/guardrails.json`;
+- otherwise every release and deploy stops.
+
+A ruleset can't name GitHub Actions alone as the branch's pusher, so the job
+checks this itself.
 
 **`owner-actions.yml`** adds every push and review made by the owner account
 to the issue labelled `owner-activity`.
 
 ## The maintainer's setup
 
-Do these in order. Each step works without the next.
+Two steps, with no App or secret to create.
 
 1. **The agents' identity.**
    - Check that the owner account's tokens are revoked from every agent
@@ -108,59 +126,30 @@ Do these in order. Each step works without the next.
      - browser and computer-use agents;
      - the claude.ai GitHub integration.
    - The agents work as `ai-agent-b`, with `write` access only, and nothing
-     else may hold the `workflows`, `administration`, `secrets`, `variables`
-     or `environments` permission.
+     but your account may hold the `workflows`, `administration`,
+     `secrets`, `variables` or `environments` permission.
    - `.github/guardrails.json` names the agents' identity and the
      maintainer.
    - From then on, a pull request that changes `.github/workflows/` can't
      be pushed by an agent: the agents prepare it, and you push the branch
      they hand you.
-2. **The check App.**
-   - Create a GitHub App owned by you, with:
-     - no webhook;
-     - repository permission *Checks: read and write*, and nothing else;
-     - installation on this repository only.
-   - Then:
-     - create the `checks` environment, with deployment branches limited to
-       `main`;
-     - add the App's private key there as the secret `CHECK_APP_KEY`;
-     - add the App's id as the repository variable `CHECK_APP_ID`.
-   - The next pull request event posts `guardrails` and `tests` as the App.
-3. **The release App.**
-   - Create a second App with:
-     - no webhook;
-     - *Contents: read and write* and *Pull requests: read and write*;
-     - installation on this repository only.
-   - Then:
-     - create the `release` environment, with deployment branches limited
-       to `main`;
-     - add the App's private key there as the secret `RELEASE_APP_KEY`;
-     - add the App's id as the repository variable `RELEASE_APP_ID`;
-     - in `.github/guardrails.json`, set `releaseAuthors` to the App's bot
-       login (`<app-slug>[bot]`), in a pull request the agents open and you
-       approve.
-   - `CHANGESET_PUSH_TOKEN` can then be deleted.
-4. **The rulesets.** Apply them once both Apps exist, with your own `gh`.
-   The App ids are on each App's settings page.
+2. **The rulesets.** Apply them with your own `gh`:
 
    ```bash
    repo=ArthurBlanchon/grist-widget-sdk
    # main: replaces today's "Protect default(main) branch" (27233082).
-   node scripts/guardrails/rulesets.mjs main --check-app <check App id> \
+   node scripts/guardrails/rulesets.mjs main \
      | gh api -X PUT "repos/$repo/rulesets/27233082" --input -
-   node scripts/guardrails/rulesets.mjs release --release-app <release App id> \
-     | gh api "repos/$repo/rulesets" --input -
-   node scripts/guardrails/rulesets.mjs gh-pages \
+   node scripts/guardrails/rulesets.mjs branches \
      | gh api "repos/$repo/rulesets" --input -
    ```
 
    From then on:
-   - `main` takes `guardrails` and `tests` only from the check App: a
-     commit status of the same name from anyone else doesn't count;
-   - `changeset-release/**` and `widgets-dist` take pushes from the release
-     App only.
+   - `main` requires `gate`, `guardrails` and `tests` from GitHub Actions,
+     with no bypass;
+   - `widgets-dist` and `gh-pages` can't be deleted or force-pushed.
 
-Once step 4 is done, a guardrail pull request needs your approving review
+Once step 2 is done, a guardrail pull request needs your approving review
 on GitHub instead of a go typed in a session. The independent review still
 comes first ([independent-review.md](./independent-review.md)), until step 3
 of the ADR makes it a check.
@@ -187,10 +176,11 @@ The threat model of step 2.
   - **What is left:** nothing, as long as only the owner holds the
     `workflows` and `administration` permissions.
 - **A forged check.**
-  - **What protects it:** the ruleset requires each check from its App.
-    Only `main`'s `post` job holds the App's key, through an environment
-    limited to `main`.
-  - **What is left:** the key, if it leaks from the environment.
+  - **What protects it:** `main` takes the checks only from GitHub Actions.
+    The only Actions jobs of those names are this workflow's, and no
+    workflow holds `checks: write` or `statuses: write`.
+  - **What is left:** a workflow that grants either. It would be a
+    guardrail change, and the test refuses it.
 - **A malicious package in a Dependabot update.**
   - **What protects it:** every package added or changed must:
     - come from the registry;
@@ -206,10 +196,19 @@ The threat model of step 2.
     every push recomputes the check.
   - **What is left:** nothing.
 - **The review relay removed or changed by a pull request.**
-  - **What protects it:** only the relay's run reaches the check. The check
-    reads the reviews from the API again.
-  - **What is left:** the check doesn't re-run, and stays red until the
-    next push.
+  - **What protects it:** only the relay's run reaches the check. The
+    re-run reads the reviews from the API again.
+  - **What is left:** the check doesn't re-run and stays red. A re-run from
+    the Actions tab, or the next push, brings it back.
+- **A push to `widgets-dist` by an agent's token.**
+  - **What protects it:** the release job reads who pushed, and stops
+    every release and deploy until the maintainer has looked.
+  - **What is left:** what was pushed stays on the branch until then. The
+    released site isn't rebuilt from it in the meantime.
+- **A Version Packages pull request changed by an agent's push.**
+  - **What protects it:** its changelogs aren't delivery, so it always
+    needs the maintainer's approval of its head commit.
+  - **What is left:** nothing more than for any guardrail.
 - **A test made weaker but not fewer.**
   - **What protects it:** nothing here: `tests` counts calls and markers.
   - **What is left:** the review's (ADR 0028, decision 4).

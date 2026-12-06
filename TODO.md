@@ -39,15 +39,13 @@ The reasoning behind 0.4.0, and what it left for later, is the
      `secrets`, `variables` or `environments` permission. Check first that
      the cloud sessions can use it: if they can't, ADR 0028 doesn't apply
      (or the repository moves to an organization);
-  2. a release App and a check App, their keys as environment secrets only
-     `main`'s release and check jobs reach (steps 2 and 3 of
-     [the guardrails' setup](./docs/operations/guardrails.md#the-maintainers-setup)),
-     and the model's API key;
-  3. the rulesets: `main` with `gate` from GitHub Actions and the other
-     required checks from the check App, no bypass actor;
-     `changeset-release/**` and `widgets-dist` with the release App as
-     their one bypass actor; `gh-pages` without deletion or force push
-     (step 4 there: `scripts/guardrails/rulesets.mjs` writes them);
+  2. no GitHub App (the maintainer's direction of 2026-12-06): only the
+     model's API key, for step 3;
+  3. the rulesets: `main` with `gate`, `guardrails` and `tests` from GitHub
+     Actions, no bypass actor; `widgets-dist` and `gh-pages` without
+     deletion or force push (step 2 of
+     [the guardrails' setup](./docs/operations/guardrails.md#the-maintainers-setup):
+     `scripts/guardrails/rulesets.mjs main | branches` writes them);
   4. the hold: a repository variable;
   5. a second Cloudflare Pages project for `/dev/`, and the deploy token
      for the released tree built in Actions;
@@ -89,10 +87,11 @@ The reasoning behind 0.4.0, and what it left for later, is the
      Cloudflare build still runs merged code in the same process as its
      routing check (step 4), and a widget's demo document isn't tied to
      its commit (step 6);
-  2. the check App, and the `guardrails` and `tests` checks: computed from
-     the base branch, run again on a review, delivery listed by author,
-     path and content (dependencies by registry, integrity and age),
-     versions only in the release App's pull requests. The code is in
+  2. the `guardrails` and `tests` checks, reported by GitHub Actions with
+     no App: computed from the base branch, run again on a review,
+     delivery listed by author, path and content (dependencies by
+     registry, integrity and age), versions only in the Version Packages
+     pull request, `widgets-dist`'s pushers read from the activity log. The code is in
      [`docs/operations/guardrails.md`](./docs/operations/guardrails.md)'s
      workflows and scripts; done once the maintainer's setup (section 0,
      items 1 to 3) is in place and a guardrail pull request has merged on

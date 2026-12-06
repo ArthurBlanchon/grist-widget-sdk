@@ -100,9 +100,7 @@ its `package.json`, in the pull request that changes it. Then:
    - It builds with a read-only token and no secret, and hands on what it
      added as an archive, with its sha256 and the `widgets-dist` commit it
      started from.
-   - The `release-widgets` job holds the write token (the release App's,
-     through the `release` environment, once it exists:
-     [guardrails.md](./guardrails.md#the-maintainers-setup)), installs nothing and
+   - The `release-widgets` job holds the write token, installs nothing and
      runs no code of the repository's but `scripts/widgets/release-check.mjs`
      (Node's built-ins only), from the commit
      ([ADR 0028](../decisions/0028-continuous-delivery.md), decision 2). It
@@ -121,7 +119,12 @@ its `package.json`, in the pull request that changes it. Then:
      nothing.
 
      It adds them and pushes, and fails if the branch moved since the build
-     read it: run the workflow again.
+     read it: run the workflow again. Before that, GitHub's activity log
+     must show every push to `widgets-dist` made by this workflow
+     (`github-actions[bot]`): a push by anyone else stops every release and
+     deploy until the maintainer lists its commit in
+     `.github/guardrails.json`'s `widgetsDistAccepted`
+     ([guardrails.md](./guardrails.md)).
    - `widgets-dist` must exist: the release fails without it. Recreate it
      from its history rather than empty, since a version is never rebuilt.
 2. **A version is never rebuilt or replaced.** A change merged without a

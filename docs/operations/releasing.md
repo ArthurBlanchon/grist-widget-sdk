@@ -120,7 +120,7 @@ publish ([ADR 0028](../decisions/0028-continuous-delivery.md), decision 2):
 | Job | Holds | Runs |
 | --- | --- | --- |
 | `version-build` | a read-only token | `pnpm install`, `changeset version`, and `scripts/release/notes.mjs` for the pull request's body: a patch and the body, archived with their sha256 |
-| `version-pr` | the release App's token, through the `release` environment (or, until the App exists, `CHANGESET_PUSH_TOKEN` or `GITHUB_TOKEN`) | nothing installed: checks the archive's digest, applies the patch only if it changes nothing but the two packages' `package.json` (their `version`, raised, and nothing else) and `CHANGELOG.md` and deletes changesets, pushes `changeset-release/main`, opens or updates the pull request |
+| `version-pr` | `contents` and `pull-requests: write` (or `CHANGESET_PUSH_TOKEN`) | nothing installed: checks the archive's digest, applies the patch only if it changes nothing but the two packages' `package.json` (their `version`, raised, and nothing else) and `CHANGELOG.md` and deletes changesets, pushes `changeset-release/main`, opens or updates the pull request |
 | `publish-build` | a read-only token | `pnpm install`, the SDK's build, `pnpm pack` of each package (its `prepack` included) and its release notes |
 | `publish` | npm's OIDC token, `contents: write` | nothing installed: checks the archive's digest, that it holds exactly the two tarballs, each with every entry under `package/` once and written one way (no empty, `.` or `..` segment), files and directories only, and a manifest whose name, version, scripts, `bin`, entry points and dependencies are the merged commit's. Then npm's own reading of the tarball (`npm publish --dry-run --json --ignore-scripts`) must give the same name and version, and `npm publish <tarball> --ignore-scripts`, the tags (`<name>@<version>`, on the commit) and the GitHub Releases |
 
@@ -173,11 +173,6 @@ version already replaced. Before merging it:
    (`TODO.md`).
 
 ### `CHANGESET_PUSH_TOKEN` (optional — makes bot pushes run CI)
-
-Once the release App exists
-([guardrails.md](./guardrails.md#the-maintainers-setup), step 3), it pushes
-the Version Packages branch and opens its pull request: a push by an App runs
-CI on its own, and this token can go. Until then:
 
 `release.yml` pushes on its own: the Version Packages branch, then the
 release tags. Pushed with the default `GITHUB_TOKEN`, GitHub parks

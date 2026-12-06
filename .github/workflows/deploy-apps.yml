@@ -160,11 +160,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    # The release App's key, as a secret of this environment, which only main
-    # deploys to (ADR 0028, decision 1; docs/operations/guardrails.md). Once
-    # the App exists (the RELEASE_APP_ID variable), it pushes widgets-dist,
-    # which accepts no other pusher; until then, GITHUB_TOKEN.
-    environment: release
     env:
       BASE: ${{ needs.release-build.outputs.base }}
       DIGEST: ${{ needs.release-build.outputs.digest }}
@@ -193,24 +188,34 @@ jobs:
             widgets/*/package.json
             scripts/widgets/release-check.mjs
             scripts/widgets/dist.mjs
-            scripts/guardrails/github-app.mjs
+            .github/guardrails.json
           sparse-checkout-cone-mode: false
           persist-credentials: false
-
-      - name: The release App's token
-        id: app
-        if: vars.RELEASE_APP_ID != ''
-        env:
-          APP_ID: ${{ vars.RELEASE_APP_ID }}
-          APP_KEY: ${{ secrets.RELEASE_APP_KEY }}
-        run: node src/scripts/guardrails/github-app.mjs token contents=write
 
       - name: Checkout widgets-dist # zizmor: ignore[artipacked] -- this job pushes widgets-dist, runs no code of the repository's but the built-ins-only checker, and uploads no artefact
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: widgets-dist
           path: widgets-dist
-          token: ${{ steps.app.outputs.token || github.token }}
+
+      # Only this job pushes widgets-dist (ADR 0028, decision 1): a push by
+      # anyone else, an agent's token included, stops every release and
+      # deploy here, until the maintainer lists its commit in
+      # .github/guardrails.json's widgetsDistAccepted (a guardrail change, so
+      # it takes their approval). GitHub's activity log says who pushed; the
+      # commits don't. Its ruleset refuses deletion and force pushes
+      # (docs/operations/guardrails.md).
+      - name: Every push to widgets-dist came from this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          accepted=$(jq -c '.widgetsDistAccepted // []' src/.github/guardrails.json)
+          others=$(gh api --paginate "repos/$REPO/activity?ref=refs/heads/widgets-dist&per_page=100" \
+            --jq '.[] | select(.actor.login != "github-actions[bot]") | "\(.after) \(.timestamp) \(.activity_type) by \(.actor.login)"' \
+            | jq -R -r --argjson ok "$accepted" 'select((split(" ")[0]) as $c | $ok | index($c) | not)')
+          [ -z "$others" ] || { echo "::error::widgets-dist was changed by someone other than this workflow:"; echo "$others"; exit 1; }
 
       - name: Add the new releases and push widgets-dist
         run: |

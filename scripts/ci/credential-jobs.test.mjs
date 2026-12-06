@@ -21,12 +21,24 @@ test("every job that holds a credential runs only the guardrails' own code", () 
     }
   }
   // The checks find the jobs that hold one; if a rename hides them, this says so.
-  for (const known of ["release.yml:version-pr", "release.yml:publish", "deploy-apps.yml:release-widgets", "deploy-apps.yml:deploy", "template-canary.yml:canary", "labels.yml:sync", "unreleased-widgets.yml:write", "guardrails.yml:post", "owner-actions.yml:report"]) {
+  for (const known of ["release.yml:version-pr", "release.yml:publish", "deploy-apps.yml:release-widgets", "deploy-apps.yml:deploy", "template-canary.yml:canary", "labels.yml:sync", "unreleased-widgets.yml:write", "guardrails.yml:rerun", "owner-actions.yml:report"]) {
     assert.ok(credentialJobs.includes(known), `${known} holds a credential`)
   }
   // And the jobs that build hold none.
-  for (const builder of ["release.yml:version-build", "release.yml:publish-build", "deploy-apps.yml:release-build", "deploy-apps.yml:build", "template-canary.yml:scaffold", "labels.yml:list", "unreleased-widgets.yml:find", "guardrails.yml:compute", "review-relay.yml:relay"]) {
+  for (const builder of ["release.yml:version-build", "release.yml:publish-build", "deploy-apps.yml:release-build", "deploy-apps.yml:build", "template-canary.yml:scaffold", "labels.yml:list", "unreleased-widgets.yml:find", "guardrails.yml:compute", "guardrails.yml:guardrails", "guardrails.yml:tests", "review-relay.yml:relay"]) {
     assert.ok(!credentialJobs.includes(builder), `${builder} holds no credential`)
+  }
+})
+
+test("no workflow can report a check or a status by itself: the required ones are workflow jobs", () => {
+  // main requires gate, guardrails and tests from GitHub Actions (ADR 0028,
+  // decision 1). A token with checks: write or statuses: write, in a job that
+  // runs a branch's code, could post one of those names as GitHub Actions.
+  for (const file of readdirSync(WORKFLOWS).filter((f) => /\.ya?ml$/.test(f))) {
+    const text = readFileSync(new URL(file, WORKFLOWS), "utf8")
+    assert.doesNotMatch(text, /^\s*(checks|statuses):\s*write\b|write-all|\{[^}\n]*\b(checks|statuses):\s*write/m, file)
+    // Without a top-level permissions:, a job gets the repository's default token, which may write checks.
+    assert.match(text, /^permissions:/m, `${file} sets permissions at the top`)
   }
 })
 

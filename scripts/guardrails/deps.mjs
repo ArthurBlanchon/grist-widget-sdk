@@ -30,7 +30,7 @@ export const DEPENDENCY_FIELDS = ["dependencies", "devDependencies", "optionalDe
 /**
  * What changed between two package.json texts, beside dependency ranges:
  * `{ ranges: [{ field, name, from, to }], problems: [], versionChanged }`.
- * `version` is reported apart: only the release App's pull requests move it.
+ * `version` is reported apart: only the Version Packages pull request moves it.
  */
 export function manifestChange(baseText, headText) {
   const problems = []

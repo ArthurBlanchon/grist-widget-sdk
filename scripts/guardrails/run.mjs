@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node scripts/guardrails/run.mjs <pull request number | head commit>
+// node scripts/guardrails/run.mjs <pull request number>
 //
 // Computes the `guardrails` and `tests` checks of a pull request (ADR 0028,
 // decision 3), from the base branch's checkout this runs in. It reads the
@@ -8,10 +8,9 @@
 // read with `git cat-file`, never checked out, and the registry for the
 // packages its lockfile adds. It runs none of the pull request.
 //
-// Writes `head` (the commit) and `result` (base64 JSON: { guardrails, tests },
-// each { conclusion, title, summary }) to GITHUB_OUTPUT, and both checks to
-// the step summary. Nothing to compute (a commit that is no pull request's
-// head any more) writes no `head`. Node's built-ins only.
+// Writes `result` (base64 JSON: { guardrails, tests }, each { conclusion,
+// title, summary }) to GITHUB_OUTPUT, and both checks to the step summary.
+// Node's built-ins, and the runner's git and gh.
 
 import { execFileSync } from "node:child_process"
 import { appendFileSync, readFileSync } from "node:fs"
@@ -91,26 +90,13 @@ export function parseNameStatus(z) {
   return out
 }
 
-/** The pull request whose head `sha` is, if one is open. */
-async function pullForHead(repo, sha) {
-  const pulls = await api(`/repos/${repo}/commits/${sha}/pulls`)
-  return pulls.find((p) => p.state === "open" && p.head?.sha === sha) ?? null
-}
-
 async function main() {
   const repo = process.env.GITHUB_REPOSITORY
   const arg = process.argv[2] ?? ""
-  let pr
-  if (/^\d+$/.test(arg)) pr = await api(`/repos/${repo}/pulls/${arg}`)
-  else if (/^[0-9a-f]{40}$/.test(arg)) pr = await pullForHead(repo, arg)
-  else throw new Error("Usage: node scripts/guardrails/run.mjs <pull request number | head commit>")
-  if (!pr || pr.state !== "open") {
-    console.log("No open pull request to check.")
-    return
-  }
+  if (!/^\d+$/.test(arg)) throw new Error("Usage: node scripts/guardrails/run.mjs <pull request number>")
+  const pr = await api(`/repos/${repo}/pulls/${arg}`)
   const head = pr.head.sha
   const out = process.env.GITHUB_OUTPUT
-  if (out) appendFileSync(out, `head=${head}\n`)
 
   // The pull request's commits, as objects only.
   git(["fetch", "--no-tags", "--quiet", "origin", head, pr.base.sha])

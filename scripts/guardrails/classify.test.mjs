@@ -101,7 +101,7 @@ test("guardrails: the build, the CLI's security modules and what they import, wo
   assert.match(sorted.reasons.find((r) => r.includes("SPEC.md")), /removes AC-2/)
 })
 
-test("a version moves only in the release App's pull requests", () => {
+test("a version moves only in the Version Packages pull request", () => {
   const bumped = { "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), version: "1.3.0" }) }
   assert.match(reasons(bumped).refused.join(), /moves its version/)
   assert.deepEqual(reasons(bumped, true).refused, [])
@@ -150,7 +150,8 @@ test("delivery needs an author the list names, from the repository", async () =>
   assert.equal((await check(pr("agent"))).conclusion, "success")
   assert.equal((await check(pr("dependabot[bot]"))).conclusion, "success")
   const other = await check(pr("someone"))
-  assert.equal(other.conclusion, "action_required")
+  assert.equal(other.conclusion, "failure")
+  assert.match(other.title, /needs the maintainer's approving review/)
   assert.match(other.summary, /isn't the agents' identity or Dependabot/)
   assert.match((await check(pr("agent", true))).summary, /from a fork/)
   // The maintainer's approval of the head lets a guardrail through.
@@ -161,13 +162,15 @@ test("a refusal holds whatever the approval, and a registry it can't read is a g
   const bumped = change({ "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), version: "9.0.0" }) })
   const refused = await guardrailsCheck({ pr: pr("agent"), reviews: [review("m", "APPROVED")], ...bumped, config: CONFIG, lookup })
   assert.equal(refused.conclusion, "failure")
+  assert.match(refused.title, /^Refused/)
 
   const lock = (v, i) => `lockfileVersion: '9.0'\n\npackages:\n\n  zod@${v}:\n    resolution: {integrity: sha512-${i}}\n`
   BASE["pnpm-lock.yaml"] = lock("4.0.0", "A")
   BASE["pnpm-workspace.yaml"] = "minimumReleaseAge: 10080\n"
   const dep = change({ "pnpm-lock.yaml": lock("4.1.0", "B") })
   const result = await guardrailsCheck({ pr: pr("dependabot[bot]"), reviews: [], ...dep, config: CONFIG, lookup })
-  assert.equal(result.conclusion, "action_required")
+  assert.equal(result.conclusion, "failure")
+  assert.match(result.title, /needs the maintainer's approving review/)
   assert.match(result.summary, /registry: zod: the registry couldn't be read/)
   delete BASE["pnpm-lock.yaml"]
   delete BASE["pnpm-workspace.yaml"]

@@ -1,6 +1,7 @@
 // ADR 0028, decision 3: what is delivery is listed; everything else is a
 // guardrail, which needs the maintainer's approving review of the head
-// commit. A `version` moves only in the release App's pull requests.
+// commit. A `version` moves only in the Version Packages pull request
+// (its author is in .github/guardrails.json's releaseAuthors).
 //
 // The `guardrails` check runs this from the base branch, on the pull request
 // read as data: the paths it changes, and the base's and the head's text of
@@ -100,7 +101,7 @@ export function sortChanges({ files, read, basePaths, releaseAuthor }) {
 
     if (/(^|\/)package\.json$/.test(path) && status === "M") {
       const change = manifestChange(read.base(path), read.head(path))
-      if (change.versionChanged && !releaseAuthor) refused.push(`${code(path)}: moves its version, which only the release App's pull requests do`)
+      if (change.versionChanged && !releaseAuthor) refused.push(`${code(path)}: moves its version, which only the Version Packages pull request does`)
       if (change.problems.length) why(change.problems.join("; "))
       continue
     }
@@ -192,12 +193,12 @@ export async function guardrailsCheck({ pr, reviews, files, read, basePaths, con
   const lines = (list) => list.map((l) => `- ${l}`).join("\n")
   const sha = String(headSha).slice(0, 7)
   if (sorted.refused.length) {
-    return { conclusion: "failure", title: "Refused: a version moved outside the release App's pull requests", summary: lines(sorted.refused) }
+    return { conclusion: "failure", title: "Refused: a version moved outside the Version Packages pull request", summary: lines(sorted.refused) }
   }
   if (!reasons.length) return { conclusion: "success", title: "Delivery", summary: "Every change is on ADR 0028's list of delivery, by an author it lists." }
   const why = `It needs the maintainer's approval because:\n\n${lines(reasons)}`
   if (approvedHead(reviews, config.maintainer, headSha)) {
     return { conclusion: "success", title: `Guardrail, approved by the maintainer at ${sha}`, summary: why }
   }
-  return { conclusion: "action_required", title: `Guardrail: needs the maintainer's approving review of ${sha}`, summary: why }
+  return { conclusion: "failure", title: `Guardrail: needs the maintainer's approving review of ${sha}`, summary: why }
 }

@@ -113,7 +113,7 @@ Two locks, then, on what decides the checks:
 - **CODEOWNERS:** `.github/CODEOWNERS` gives the maintainer every path
   where a change is a guardrail by its path alone (`.github/` and
   `scripts/` among them), and `main`'s ruleset requires the code owner's
-  review there, whatever the checks say. That is what holds a change to
+  review there from step 2 of the setup, whatever the checks say. That is what holds a change to
   the workflow file itself, or a new workflow (a fork's included), since
   those run as the pull request has them. GitHub reads CODEOWNERS from the
   base branch, so a pull request can't change who reviews it, and a push
@@ -124,11 +124,14 @@ gives no owner to the paths where a change can be delivery: there, the
 check decides, from the change's author and content. The paths it leaves
 to the check are:
 
-- `widgets/<slug>/src/`, `SPEC.md` and `package.json`;
+- `widgets/<slug>/src/`, `SPEC.md` and `package.json`, for each widget
+  by name, so a new widget or package (its manifest runs its install
+  scripts) stays the maintainer's until its first pull request adds its
+  lines;
 - `widgets/_shared/`, apart from what builds or checks the catalog (the
   plugin API, and `report.mjs`, which `check-widgets` runs, among them),
   and the tests named after it;
-- `packages/*/tests/`, apart from the tests that name or import guarded
+- `packages/<name>/tests/`, apart from the tests that name or import guarded
   code (the CLI's security modules and deploy, the docs' snippets check);
   and the packages' and the template's `package.json`;
 - `pnpm-lock.yaml`, the `pnpm-workspace.yaml` files, the root
@@ -154,7 +157,12 @@ The check fails closed when CODEOWNERS isn't in force on `main`: if a rule
 of the file at `main`'s tip names anyone but the maintainer, if the check's
 own files (and a new workflow or script) don't resolve to the maintainer
 alone, or if GitHub's API reports errors in it (an unknown owner, a renamed
-login), no pull request is delivery.
+login), no pull request is delivery. So too once `main`'s rules require
+`guardrails-main` or `tests-main` but not the code owner's review, with a
+push dismissing it (a partial setup, or a later edit): CODEOWNERS binds
+only through that rule. Until step 2 of the setup, `main` requires neither
+the checks nor that review, and nothing here is enforced: `AGENTS.md`'s
+"Who merges what" decides.
 
 The workflow has three jobs:
 
@@ -286,7 +294,10 @@ public repositories since 2026-12-02. Leave that block in place.
    on it:
    1. open a pull request that changes a file in `scripts/` (a comment
       will do): GitHub must block its merge with "Code owner review
-      required", even with `required_approving_review_count` at 0. Close it;
+      required", even with `required_approving_review_count` at 0. Then
+      push to it a `git mv` of a record from `docs/decisions/` to `docs/`:
+      if the block goes, a move out of an owned path rests on the check
+      alone, as "A forged check" says. Close it;
    2. approve a guardrail pull request: the `guardrails-main` and
       `tests-main` of the review's run must land on its head commit, and
       count there as the latest (the pull request turns mergeable). If they
@@ -387,20 +398,27 @@ The threat model of step 2.
     (the history so far does not) and set its permissions at the top: a
     branch is a version a dispatch can run.
 
-    **Today the agents' identity can push one** (setup, step 1: the
-    Claude GitHub App holds `workflows`). A forged check lifts only what
-    the check alone guards: CODEOWNERS still requires the maintainer's
-    review of every path that is a guardrail by its path, whatever the
-    check says. What it would let through:
+    **The agents' identity can push one** (setup, step 1: the Claude
+    GitHub App holds `workflows`). Once step 2 of the setup is in place,
+    a forged check lifts only what the check alone guards: CODEOWNERS
+    still requires the maintainer's review of every path that is a
+    guardrail by its path, whatever the check says. (Before step 2,
+    neither is required.) What it would let through:
     - a dependency change the check refuses (a major, a package too young,
       a lockfile edited by hand);
     - any other change to a `package.json` (its `scripts`, `bin`,
-      `exports`, `files`, `packageManager` or `pnpm` fields; the root's
-      scripts are what CI runs), or to a `pnpm-workspace.yaml` outside its
-      catalog (`minimumReleaseAge`, `minimumReleaseAgeExclude`,
-      `onlyBuiltDependencies`, `packages`);
+      `exports`, `files`, `packageManager` or `pnpm` fields), or to a
+      `pnpm-workspace.yaml` outside its catalog (`minimumReleaseAge`,
+      `minimumReleaseAgeExclude`, `onlyBuiltDependencies`, `packages`).
+      A manifest's lifecycle scripts (`preinstall`, `postinstall`,
+      `prepare`, as the root's sets git's hooks) are code run on every
+      `pnpm install`, the maintainer's machine and the agents' included,
+      not only in CI;
     - a symlink, a submodule or any file that isn't a regular one, on a
       path left to the check: CODEOWNERS can't see a file's mode;
+    - a guarded file moved to a path left to the check, if GitHub asks
+      a renamed file's code owners at its new path only (step 2 of the
+      setup checks it);
     - a catalog widget's version raised: its release;
     - a widget's `SPEC.md` criterion removed, or a spec added or removed;
     - `TODO.md` changed beyond whole items removed;

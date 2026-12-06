@@ -10,6 +10,7 @@ import {
   mergedTip,
   parseRawDiff,
   registryUrl,
+  rulesetProblems,
   SENTINELS,
   testsResult,
   withCodeowners,
@@ -108,6 +109,7 @@ test("CODEOWNERS must give the checks' code to the maintainer alone, with no err
   assert.deepEqual(codeownersProblems("* @me\n/.github/\n/.github/* @me\n", "me"), [
     ".github/workflows/guardrails.yml isn't the maintainer's",
     ".github/workflows/new.yml isn't the maintainer's",
+    ".github/actions/new/action.yml isn't the maintainer's",
   ])
   assert.deepEqual(codeownersProblems(`${good}/.github/workflows/\n`, "me"), [".github/workflows/guardrails.yml isn't the maintainer's", ".github/workflows/new.yml isn't the maintainer's"])
   assert.deepEqual(codeownersProblems(`${good}/scripts/guardrails/run.mjs\n`, "me"), ["scripts/guardrails/run.mjs isn't the maintainer's"])
@@ -119,6 +121,20 @@ test("CODEOWNERS must give the checks' code to the maintainer alone, with no err
   ])
   assert.deepEqual(codeownersProblems(good, "renamed"), ["line 2, *, names another owner than the maintainer", ...SENTINELS.map((p) => `${p} isn't the maintainer's`)])
   assert.deepEqual(codeownersProblems(good, "me", [{ line: 2, kind: "Unknown owner" }]), ["GitHub reports an error in .github/CODEOWNERS, line 2: Unknown owner"])
+})
+
+test("once main requires the checks, it must require the code owner's review, a push dismissing it", () => {
+  const checks = (...names) => ({ type: "required_status_checks", parameters: { required_status_checks: names.map((context) => ({ context, integration_id: 15368 })) } })
+  const review = (owner, dismiss) => ({ type: "pull_request", parameters: { require_code_owner_review: owner, dismiss_stale_reviews_on_push: dismiss } })
+  const problem = ["main's rules require the checks but not the code owner's review, with a push dismissing it"]
+  // Today's rules: the checks aren't required, so they decide nothing yet.
+  assert.deepEqual(rulesetProblems([{ type: "deletion" }, review(false, false), checks("gate")]), [])
+  assert.deepEqual(rulesetProblems([review(true, true), checks("gate", "guardrails-main", "tests-main")]), [])
+  // A partial setup, or a later edit, fails closed.
+  assert.deepEqual(rulesetProblems([review(false, false), checks("gate", "guardrails-main", "tests-main")]), problem)
+  assert.deepEqual(rulesetProblems([review(true, false), checks("guardrails-main")]), problem)
+  assert.deepEqual(rulesetProblems([review(false, true), checks("tests-main")]), problem)
+  assert.deepEqual(rulesetProblems([checks("guardrails-main")]), problem)
 })
 
 test("with CODEOWNERS not in force, nothing is delivery, and no failure turns green", () => {

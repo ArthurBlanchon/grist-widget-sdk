@@ -135,7 +135,31 @@ export const SENTINELS = [
   "scripts/guardrails/deps.mjs",
   "scripts/guardrails/tests-check.mjs",
   "scripts/new.mjs",
+  "scripts/ci/new.mjs",
+  "scripts/release/new.mjs",
+  ".github/actions/new/action.yml",
 ]
+
+/** The checks main's ruleset requires once the setup's step 2 is in place. */
+export const REQUIRED_CHECKS = ["guardrails-main", "tests-main"]
+
+/**
+ * What keeps main's rules from enforcing CODEOWNERS where they rely on it:
+ * `rules` is GitHub's list of the rules in force on the branch. Once they
+ * require the checks, they must require the code owner's review of the head
+ * as it is (a push dismisses it). Until then the checks decide nothing that
+ * AGENTS.md's "Who merges what" doesn't already, and there is no problem.
+ */
+export function rulesetProblems(rules) {
+  const required = rules
+    .filter((r) => r.type === "required_status_checks")
+    .flatMap((r) => r.parameters?.required_status_checks ?? [])
+    .map((c) => c.context)
+  if (!REQUIRED_CHECKS.some((name) => required.includes(name))) return []
+  const reviews = rules.filter((r) => r.type === "pull_request").map((r) => r.parameters ?? {})
+  if (reviews.some((p) => p.require_code_owner_review === true && p.dismiss_stale_reviews_on_push === true)) return []
+  return ["main's rules require the checks but not the code owner's review, with a push dismissing it"]
+}
 
 /** CODEOWNERS' rules, in order: `[{ line, pattern, owners }]`. */
 export function codeownersRules(text) {
@@ -288,7 +312,8 @@ async function main() {
   const config = JSON.parse(atTip(".github/guardrails.json") ?? "null")
   if (!config) throw new Error(".github/guardrails.json isn't on the base branch")
   const { errors } = await api(`/repos/${repo}/codeowners/errors?ref=${tipSha}`)
-  const owners = codeownersProblems(atTip(".github/CODEOWNERS"), config.maintainer, errors)
+  const rules = await api(`/repos/${repo}/rules/branches/${encodeURIComponent(process.env.DEFAULT_BRANCH)}?per_page=100`)
+  const owners = [...codeownersProblems(atTip(".github/CODEOWNERS"), config.maintainer, errors), ...rulesetProblems(rules)]
 
   let guardrails
   try {

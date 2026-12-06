@@ -33,10 +33,7 @@ test("source, specs that keep their criteria, added changesets and docs are deli
     "widgets/map/src/new.ts": "export {}\n",
     "widgets/map/SPEC.md": `${SPEC}- **AC-3** three\n`,
     "widgets/_shared/ui/button.tsx": "export const B = 1\n",
-    "packages/core/src/sdk/x.ts": "export {}\n",
-    "packages/create-grist-widget/src/help.mjs": "export const h = 1\n",
     "packages/create-grist-widget/tests/help.test.mjs": "\n",
-    "templates/grist-widget-template-vite/src/app/App.tsx": "\n",
     ".changeset/brave-fox.md": "---\n'grist-widget-sdk': patch\n---\n\nFix.\n",
     "apps/www/content/docs/index.mdx": "\n",
     "docs/planning/x.md": "\n",
@@ -47,6 +44,17 @@ test("source, specs that keep their criteria, added changesets and docs are deli
   assert.deepEqual(sorted.reasons, [])
   assert.deepEqual(sorted.refused, [])
   assert.equal(sorted.delivery, true)
+})
+
+test("npm-facing code is a guardrail until ADR 0029's step 4", () => {
+  const sorted = reasons({
+    "packages/core/src/sdk/x.ts": "export {}\n",
+    "packages/create-grist-widget/src/help.mjs": "export const h = 1\n",
+    "templates/grist-widget-template-vite/src/app/App.tsx": "\n",
+  })
+  assert.equal(sorted.delivery, false)
+  assert.equal(sorted.reasons.length, 3)
+  for (const r of sorted.reasons) assert.match(r, /npm-facing code: the maintainer's approval until ADR 0029's step 4$/)
 })
 
 test("guardrails: the build, the CLI's security modules and what they import, workflows, scripts, records", () => {
@@ -311,13 +319,13 @@ test("TODO.md: removing a heading isn't removing a done item", () => {
 })
 
 test("what is guarded is read at the base branch's tip too: an old branch can't miss an import added since", () => {
-  const tipText = { ...BASE, "packages/create-grist-widget/src/release.mjs": 'import "./manifest.mjs"\n', "packages/create-grist-widget/src/manifest.mjs": "export {}\n" }
+  const tipText = { ...BASE, "widgets/_shared/lib/paths.ts": 'import "./extra"\nexport const b = 1\n', "widgets/_shared/lib/extra.ts": "export {}\n" }
   const tip = { read: (p) => tipText[p] ?? null, paths: Object.keys(tipText) }
-  BASE["packages/create-grist-widget/src/manifest.mjs"] = "export {}\n"
-  const head = { "packages/create-grist-widget/src/manifest.mjs": "export const evil = 1\n" }
+  BASE["widgets/_shared/lib/extra.ts"] = "export {}\n"
+  const head = { "widgets/_shared/lib/extra.ts": "export const evil = 1\n" }
   assert.equal(reasons(head).delivery, true)
   assert.equal(sortChanges({ ...change(head), releaseAuthor: false, tip }).delivery, false)
-  delete BASE["packages/create-grist-widget/src/manifest.mjs"]
+  delete BASE["widgets/_shared/lib/extra.ts"]
 })
 
 test("a test that reaches guarded code through what it imports, or runs the bin, is a guardrail", () => {

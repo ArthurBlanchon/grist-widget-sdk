@@ -273,8 +273,14 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
       why("tests a guardrail's code")
       continue
     }
-    if ((m = /^packages\/[^/]+\/(src|tests)\//.exec(path))) continue
-    if (path.startsWith("templates/grist-widget-template-vite/src/")) continue
+    // npm-facing code keeps the maintainer's approval until ADR 0029's step 4
+    // (the release review and the isolation): until then a widget's release
+    // bundles main's SDK, and /dev/ runs it on the released widgets' origin.
+    if (/^packages\/[^/]+\/src\//.test(path) || path.startsWith("templates/grist-widget-template-vite/src/")) {
+      why("npm-facing code: the maintainer's approval until ADR 0029's step 4")
+      continue
+    }
+    if (/^packages\/[^/]+\/tests\//.test(path)) continue
     if (/^\.changeset\/[^/]+\.md$/.test(path) && path !== ".changeset/README.md") {
       if (status !== "A") why("a changeset changed or removed (only an added one is delivery)")
       continue
@@ -379,7 +385,7 @@ export async function guardrailsCheck({ pr, reviews, files, read, basePaths, tip
       conclusion: "success",
       title: "Delivery",
       summary:
-        "Every change is on ADR 0028's list of delivery, by an author it lists. This isn't merge authority: AGENTS.md's \"Who merges what\" decides (ADR 0029, decision 4), and npm-facing code (packages/, the template) needs the maintainer until it says otherwise.",
+        "Every change is on ADR 0028's list of delivery, by an author it lists. This isn't merge authority: AGENTS.md's \"Who merges what\" decides (ADR 0029, decision 4), and its table is the whole list. For example, a dependency's major, or a widget's breaking change or new outbound host, needs the maintainer's go.",
     }
   }
   const why = `It needs the maintainer's approval because:\n\n${lines(reasons)}`

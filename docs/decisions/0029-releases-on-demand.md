@@ -13,7 +13,11 @@
       (decision 8) is a release like any other;
     - its steps become the five below.
 
-    Decisions 2, 3, 9 and 10 stand.
+    Decisions 2, 3, 9 and 10 stand. Where decision 3 says "until step
+    6", the Version Packages pull request's approval is for good (the
+    environments keep their reviewer); where it leaves weaker tests to the
+    review (decision 4), they wait for the release review (decision 3
+    below). Decision 9's isolation takes in `/template-preview/` too.
   - [ADR 0027](./0027-widget-release-train.md): the npm packages and the
     catalog widgets are released apart, not in one train.
   - [ADR 0004](./0004-release-train.md): no weekly cadence. A release is
@@ -107,15 +111,19 @@ until both have changed.
      - a catalog widget's release (its version raised on `main`) is a
        guardrail, as the `guardrails` check already holds. Its review
        covers what its build takes in (3), not only its diff;
-     - delivery (ADR 0028, decision 3) merges as ADR 0012 has it today:
-       npm-facing code (`packages/`, the template) keeps needing the
-       maintainer, by their approving review in GitHub. A widget's
+     - npm-facing code (`packages/*/src/`, the template's `src/`) is a
+       guardrail until step 4: the `guardrails` check holds it for the
+       maintainer's approving review;
+     - the rest of delivery (ADR 0028, decision 3) merges as ADR 0012 has
+       it today. A widget's
        breaking change, raised access, new outbound host or security fix
        is held at its release by the guardrail above; before that, it
        rests on the agents' rules;
    - **at step 4**, once the release review (step 3) and the isolation
-     have landed: delivery merges with no go, npm-facing code included, since
-     it reaches no one before a release.
+     have landed: npm-facing code is delivery again, and merges with no
+     go, since it then reaches no one before a release: `/dev/` and
+     `/template-preview/`, which run `main`'s code, are on an origin of
+     their own.
 5. **A release that goes wrong** (ADR 0028, decision 8): the live checks
    run after each release, and a confirmed failure opens the revert
    release's pull request at once, and an issue. The maintainer releases
@@ -135,10 +143,14 @@ until both have changed.
 | 1 | Credentials apart from merged code (ADR 0028, decision 2) | Done |
 | 2 | The identities, the rulesets, the `guardrails` and `tests` checks (ADR 0028, decisions 1 and 3) | The go on a guardrail and on npm-facing code: the maintainer's approving review in GitHub |
 | 3 | ADR 0027's train, npm and the catalog released apart, checked as built and shipped as checked (1), with the release review (3) | The approval on each widget release: a widget merge stops being its release |
-| 4 | The isolation of `/dev/` (ADR 0028, decision 9) | The approval on each npm-facing change: it merges as delivery |
+| 4 | The isolation of `/dev/` and `/template-preview/` (ADR 0028, decision 9) | The approval on each npm-facing change: it merges as delivery |
 | 5 | The live checks after a release, the revert's pull request, the digest (ADR 0028, decisions 8 and 10) | Nothing: it tells the maintainer sooner |
 
-Until step 2's setup is in place, ADR 0012 holds as written.
+Until step 2's setup is in place, ADR 0012 holds as written, except that
+every release is the maintainer's from this record's acceptance: a catalog
+widget's raised version needs their go (`AGENTS.md`), and a scheduled run
+(`upkeep.md`, the `release-widgets` skill) prepares a release and tells
+them, never merges it.
 
 ## What stays with the maintainer
 
@@ -178,9 +190,10 @@ Until step 2's setup is in place, ADR 0012 holds as written.
   ships while they are away, a security fix included.
 - **`main` may hold changes no one has read** until the next release
   review: widget source, `_shared` code and dependency updates from step
-  2, npm-facing code from step 4. They reach `/dev/` and the site's
-  build, which hold no credential (ADR 0028, decision 2) and, after step
-  4, can't reach the released widgets' storage. A release review that
+  2, npm-facing code from step 4. They reach `/dev/`,
+  `/template-preview/` and the site's build, which hold no credential
+  (ADR 0028, decision 2) and, after step 4, can't reach the released
+  widgets' storage. A release review that
   finds a problem in them is fixed or reverted on `main` before the
   release.
 - **What no one reads before the release review:**
@@ -200,10 +213,12 @@ Until step 2's setup is in place, ADR 0012 holds as written.
   resumed, never skipped.
 - **Records to update:**
   - with this record: the statuses of ADRs 0004, 0027 and 0028, and their
-    rows in the README;
+    rows in the README; `AGENTS.md`'s widget rows, `upkeep.md` and the
+    `release-widgets` skill (every release is the maintainer's);
   - at step 2: `AGENTS.md`'s "Who merges what" (decision 4);
   - at step 3: `releasing.md`, `independent-review.md` (the release
     review), the skills `release-train` and `release-widgets`, and
     `upkeep.md` (the monthly widget release becomes a prepared release
     pull request, and a notice to the maintainer);
-  - at step 4: `AGENTS.md` again (decision 4).
+  - at step 4: `AGENTS.md` again, and the classifier's npm-facing rule
+    (decision 4).

@@ -112,11 +112,12 @@ The reasoning behind 0.4.0, and what it left for later, is the
      ships since the last release and posts it on the release pull
      request (`independent-review.md`, `releasing.md`, the
      `release-train` and `release-widgets` skills, `upkeep.md`);
-  4. the isolation: `/dev/` on its own origin, the released tree built in
+  4. the isolation: `/dev/` and `/template-preview/` on their own origin,
+     the released tree built in
      Actions (the routing-file check then out of the build's own process,
      which a widget's Vite config can outlive), `check-widgets` refusing
-     `@plugin`/`@config`. Then `AGENTS.md`: npm-facing code merges as
-     delivery (ADR 0029, decision 4);
+     `@plugin`/`@config`. Then `AGENTS.md` and the classifier: npm-facing
+     code merges as delivery (ADR 0029, decision 4);
   5. after each release, the live checks (site headers, hosted Grist, the
      template canary), the revert release's pull request opened on a
      confirmed failure, and the digest.

@@ -77,7 +77,7 @@ A pull request that changes a published package's `version` fails, whatever
 the approval, unless its author is in `releaseAuthors`: the Version Packages
 pull request's author, `github-actions[bot]`. A catalog widget's `version`
 (a private package) is raised in the release's pull request until ADR 0027's
-train lands (ADR 0028, step 5): that makes it a guardrail, which the
+train lands (ADR 0029, step 3): that makes it a guardrail, which the
 maintainer approves.
 
 **`tests`**, from `scripts/guardrails/tests-check.mjs`. It is static and
@@ -166,7 +166,9 @@ maintainer, so they get an email that a deleted comment doesn't take back.
 merges what" decides, and only it: not the check's result, nor a reading of
 whether the setup below is in place. [ADR 0029](../decisions/0029-releases-on-demand.md)
 (decision 4) says what it becomes: at step 2, the maintainer's approval in
-GitHub instead of a go, on a guardrail and on npm-facing code; at step 4,
+GitHub instead of a go, on a guardrail and on npm-facing code
+(`packages/*/src/`, the template's `src/`, which the check holds as a
+guardrail until then); at step 4,
 once the release review (step 3) and the isolation have landed,
 npm-facing code merges as delivery. The check says so in its summary.
 

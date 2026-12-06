@@ -94,8 +94,7 @@ the first).
 
 ## Releasing
 
-Raise the widget's `version` in its `package.json` in the pull request that
-changes it, and add its entry on top of the widget's `CHANGELOG.md`
+To release a widget, raise its `version` in its `package.json`, and add its entry on top of the widget's `CHANGELOG.md`
 (`## x.y.z (date)`, then what changed for the people using it; the check
 fails without it). Follow semver from the person's side:
 - a fix is a patch;
@@ -103,10 +102,14 @@ fails without it). Follow semver from the person's side:
 - a column, access or behaviour change that breaks a document already
   using it is a major.
 
-Once ADR 0028's step 2 is set up, a pull request that raises a widget's
-version is a guardrail: it merges on the maintainer's approving review of its
-head commit in GitHub, until ADR 0027's train takes the versions over
-([guardrails](../docs/operations/guardrails.md)).
+Every release is the maintainer's decision
+([ADR 0029](../docs/decisions/0029-releases-on-demand.md)): a pull request
+that raises a widget's version merges on their go, and once ADR 0028's step
+2 is set up, on their approving review of its head commit in GitHub (it is
+a guardrail), until ADR 0027's train takes the versions over
+([guardrails](../docs/operations/guardrails.md)). A change can merge
+without raising it, as the agent's: it publishes nothing, and the
+"Unreleased widget changes" pull request prepares its release.
 
 On the merge, the release job builds that version once into the
 `widgets-dist` branch. Both origins then serve it at

@@ -16,7 +16,7 @@
   and `main`'s ruleset requires the code owner's review there, so a pull
   request that changes the workflows needs their approval; the check fails
   closed when CODEOWNERS isn't in force on `main` (`guardrails.md`);
-  amended on 2026-12-06 (#PR): CODEOWNERS gives the maintainer every path
+  amended on 2026-12-06 (#203): CODEOWNERS gives the maintainer every path
   where a change is a guardrail by its path alone, not only `.github/` and
   `scripts/`. Decision 1's "no identity but the owner has the `workflows`
   [...] permission" isn't met: the agents' identity pushes through the

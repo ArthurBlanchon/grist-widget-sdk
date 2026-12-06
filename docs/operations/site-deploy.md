@@ -118,7 +118,9 @@ Then:
        built, shipped as checked) closes it.
 
      Both jobs run on `main` only: a dispatch from another branch releases
-     nothing.
+     nothing. `release-widgets` runs only when the build archived something,
+     so a push that releases nothing never asks for the `widgets-dist`
+     environment's approval, and the site deploys without it.
 
      It adds them and pushes, and fails if the branch moved since the build
      read it: run the workflow again. It pushes with `widgets-dist`'s

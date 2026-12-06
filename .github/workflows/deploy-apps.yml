@@ -100,6 +100,11 @@ jobs:
   # Both run on main only: a dispatch from another branch would otherwise
   # release what that branch declares, without a pull request. The build and
   # deploy below need them, so such a dispatch does nothing.
+  #
+  # `release-widgets` runs only when `release-build` archived something: a
+  # push that releases nothing never names the widgets-dist environment, so
+  # its required reviewer, the maintainer, is asked only for a release, and
+  # the site's build goes on without waiting for them.
   release-build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -109,6 +114,7 @@ jobs:
       base: ${{ steps.release.outputs.base }}
       digest: ${{ steps.release.outputs.digest }}
       artifact: ${{ steps.upload.outputs.artifact-id }}
+      changed: ${{ steps.release.outputs.changed }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -143,10 +149,16 @@ jobs:
           # What changed in the checkout, and only that, as the archive.
           git -C "$dist" add -A
           git -C "$dist" diff --cached --name-only --no-renames -z > "$RUNNER_TEMP/changed"
+          if [ ! -s "$RUNNER_TEMP/changed" ]; then
+            echo "Nothing to add to widgets-dist." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           tar -C "$dist" --null -T "$RUNNER_TEMP/changed" -czf "$RUNNER_TEMP/widgets-release.tgz"
           echo "digest=$(sha256sum "$RUNNER_TEMP/widgets-release.tgz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - id: upload
+        if: steps.release.outputs.changed == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: widgets-release
@@ -156,7 +168,7 @@ jobs:
 
   release-widgets:
     needs: release-build
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && needs.release-build.outputs.changed == 'true'
     runs-on: ubuntu-latest
     # widgets-dist takes pushes only from its deploy key (its ruleset), and
     # only this environment holds the key, for main alone: no other branch,
@@ -251,8 +263,15 @@ jobs:
           git fetch --no-tags -q ../widgets-dist "$COMMIT"
           git push --no-verify origin "$COMMIT:refs/heads/widgets-dist"
 
+  # After the release, or without it when there was nothing to release; never
+  # when either failed or was cancelled, nor on a dispatch from another branch
+  # (release-build skipped).
   build:
-    needs: release-widgets
+    needs: [release-build, release-widgets]
+    if: >-
+      !cancelled()
+      && needs.release-build.result == 'success'
+      && (needs.release-widgets.result == 'success' || needs.release-widgets.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -309,6 +328,8 @@ jobs:
 
   deploy:
     needs: build
+    # A skipped release-widgets would otherwise skip this job too.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     permissions:
       pages: write
       id-token: write

@@ -126,7 +126,9 @@ async function main() {
 
   let guardrails
   try {
-    guardrails = await guardrailsCheck({ pr, reviews, files, read, basePaths: paths(mergeBase), config, lookup })
+    // The base branch's tip too: the pull request merges into it.
+    const tip = { read: reader(pr.base.sha), paths: paths(pr.base.sha) }
+    guardrails = await guardrailsCheck({ pr, reviews, files, read, basePaths: paths(mergeBase), tip, config, lookup })
   } catch (e) {
     guardrails = { conclusion: "failure", title: "The check couldn't run", summary: String(e.message) }
   }

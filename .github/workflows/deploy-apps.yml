@@ -158,6 +158,13 @@ jobs:
     needs: release-build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # widgets-dist takes pushes only from its deploy key (its ruleset), and
+    # only this environment holds the key, for main alone: no other branch,
+    # and no older version of this workflow (none names the environment),
+    # can push there (ADR 0028, decision 1; docs/operations/guardrails.md).
+    # Until the maintainer sets the key, the checkout falls back to
+    # GITHUB_TOKEN, which `contents: write` is kept for.
+    environment: widgets-dist
     permissions:
       contents: write
     env:
@@ -188,7 +195,6 @@ jobs:
             widgets/*/package.json
             scripts/widgets/release-check.mjs
             scripts/widgets/dist.mjs
-            .github/guardrails.json
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -197,25 +203,7 @@ jobs:
         with:
           ref: widgets-dist
           path: widgets-dist
-
-      # Only this job pushes widgets-dist (ADR 0028, decision 1): a push by
-      # anyone else, an agent's token included, stops every release and
-      # deploy here, until the maintainer lists its commit in
-      # .github/guardrails.json's widgetsDistAccepted (a guardrail change, so
-      # it takes their approval). GitHub's activity log says who pushed; the
-      # commits don't. Its ruleset refuses deletion and force pushes
-      # (docs/operations/guardrails.md).
-      - name: Every push to widgets-dist came from this workflow
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          accepted=$(jq -c '.widgetsDistAccepted // []' src/.github/guardrails.json)
-          others=$(gh api --paginate "repos/$REPO/activity?ref=refs/heads/widgets-dist&per_page=100" \
-            --jq '.[] | select(.actor.login != "github-actions[bot]") | "\(.after) \(.timestamp) \(.activity_type) by \(.actor.login)"' \
-            | jq -R -r --argjson ok "$accepted" 'select((split(" ")[0]) as $c | $ok | index($c) | not)')
-          [ -z "$others" ] || { echo "::error::widgets-dist was changed by someone other than this workflow:"; echo "$others"; exit 1; }
+          ssh-key: ${{ secrets.WIDGETS_DIST_DEPLOY_KEY }}
 
       - name: Add the new releases and push widgets-dist
         run: |

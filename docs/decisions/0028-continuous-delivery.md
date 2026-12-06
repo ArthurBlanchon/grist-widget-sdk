@@ -68,24 +68,25 @@ GitHub, and can stop anything with a hold.**
      - **no workflow grants `checks: write` or `statuses: write`**, and
        every workflow sets its permissions at the top. No job can then
        post a check or a status under another name. A test holds it;
-     - **the release jobs** push the Version Packages pull request, a
-       revert release's pull request (decision 8) and `widgets-dist` with
-       `GITHUB_TOKEN`, as today.
+     - **the release jobs** push the Version Packages pull request and a
+       revert release's pull request (decision 8) with `GITHUB_TOKEN`, as
+       today, and `widgets-dist` with its deploy key (below).
    - **No identity but the owner** has the `workflows`, `administration`,
      `secrets`, `variables` or `environments` permission. An agent then
      can't add or change a workflow, which is what reports the checks.
    - **The rulesets:**
      - `main`: a pull request, and `gate`, `guardrails`, `tests` and
        `review` from GitHub Actions, with no bypass actor;
-     - `widgets-dist` and `gh-pages`: no deletion and no force push;
+     - `widgets-dist` and `gh-pages`: created, updated, deleted or
+       force-pushed by a deploy key only, with no other bypass;
      - tags: as today.
 
-     A ruleset can't name GitHub Actions alone as a branch's pusher. So
-     the release job reads GitHub's activity log for `widgets-dist`
-     before it pushes, and stops every release and deploy if anyone but
-     `github-actions[bot]` pushed there, unless the maintainer listed that
-     commit as accepted. That `widgets-dist` holds only new versions
-     rests on the release job's code (a guardrail).
+     A ruleset can't name GitHub Actions alone as a branch's pusher, and
+     an older workflow version, dispatched from a branch, pushes as GitHub
+     Actions too. So `widgets-dist` takes its one deploy key, held in an
+     environment for `main` alone, which only the release job names. That
+     `widgets-dist` holds only new versions rests on the release job's
+     code (a guardrail) as well.
    - **If any agent surface keeps the owner's token,** this record doesn't
      apply, and ADR 0012 and 0027 hold. Moving the repository to an
      organization is the other way to get there, with the agents at
@@ -359,7 +360,7 @@ doesn't count.
 - **Setup is the maintainer's,** each item at the step that needs it:
   - the owner's tokens revoked from every agent surface;
   - the agents' identity;
-  - the model's API key;
+  - `widgets-dist`'s deploy key, and the model's API key;
   - the rulesets;
   - the hold variable;
   - the second Cloudflare project and its deploy token;

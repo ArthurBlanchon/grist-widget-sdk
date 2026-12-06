@@ -33,6 +33,8 @@ const SHARED_GUARDED = [
   /^widgets\/_shared\/package\.json$/,
   /^widgets\/_shared\/eslint\.config\.[^/]+$/,
   /^widgets\/_shared\/tsconfig[^/]*\.json$/,
+  // vite.ts aliases elkjs to it by path, not by import (ADR 0015's licences).
+  /^widgets\/_shared\/lib\/no-elk\.ts$/,
 ]
 
 /**
@@ -61,11 +63,12 @@ export const closureRoots = (basePaths) => [
 ]
 
 /**
- * Whether a package's test tests guarded code: it imports a guarded module,
- * names one by its path in the package (as deploy-imports.test.mjs does),
- * or is named after one.
+ * Whether a package's test tests guarded code: what it imports reaches a
+ * guarded module, it names one by its path in the package (as
+ * deploy-imports.test.mjs does) or runs the package's `bin/`, or it is
+ * named after one. `read` gives the base's text of what it imports.
  */
-export function testsGuarded(path, texts, guarded) {
+export function testsGuarded(path, texts, guarded, read = () => null) {
   const m = /^(packages\/[^/]+)\/tests\/(.+)$/.exec(path)
   if (!m) return false
   const pkg = m[1]
@@ -75,10 +78,13 @@ export function testsGuarded(path, texts, guarded) {
   if (stems.has(stem(m[2]))) return true
   for (const text of texts) {
     if (text === null) continue
-    if (mine.some((rel) => text.includes(rel))) return true
+    if (mine.some((rel) => text.includes(rel)) || /\bbin\//.test(text)) return true
     for (const spec of relativeImports(text)) {
       const target = posix.normalize(posix.join(dirname(path), spec))
-      if (["", ".ts", ".mts", ".mjs", ".js"].some((x) => guarded.has(target + x))) return true
+      const files = ["", ".ts", ".tsx", ".mts", ".mjs", ".js"].map((x) => target + x)
+      if (files.some((f) => guarded.has(f))) return true
+      const found = files.find((f) => read(f) !== null)
+      if (found && [...importClosure([found], read)].some((f) => guarded.has(f))) return true
     }
   }
   return false
@@ -112,22 +118,44 @@ export function importClosure(roots, read) {
 }
 
 /**
- * Whether `head` keeps every line of `base` it keeps, in order, and adds
- * none: only lines removed, and no heading among them.
+ * Whether `head` is `base` with whole list items removed (a `- ` or `1. `
+ * line with every line indented under it), and blank lines: a done item
+ * leaving TODO.md. A heading, a paragraph or part of an item removed, or a
+ * line added or changed, is not.
  */
 export function onlyRemovesLines(base, head) {
   const a = base.split("\n")
   const b = head.split("\n")
+  const removed = new Set()
   let i = 0
   for (const line of b) {
-    while (i < a.length && a[i] !== line) {
-      if (/^#/.test(a[i])) return false
-      i++
-    }
+    while (i < a.length && a[i] !== line) removed.add(i++)
     if (i === a.length) return false
     i++
   }
-  return a.slice(i).every((line) => !/^#/.test(line))
+  while (i < a.length) removed.add(i++)
+  const indent = (line) => line.length - line.trimStart().length
+  // Each item's lines: its own, and every line after it indented deeper,
+  // blank lines between them included.
+  const items = []
+  for (let start = 0; start < a.length; start++) {
+    const m = /^(\s*)(?:[-*+]|\d+[.)])\s/.exec(a[start])
+    if (!m) continue
+    let end = start
+    for (let j = start + 1; j < a.length; j++) {
+      if (!a[j].trim()) continue
+      if (indent(a[j]) <= m[1].length) break
+      end = j
+    }
+    items.push({ start, end })
+  }
+  for (const r of removed) {
+    if (!a[r].trim()) continue
+    const item = items.filter((x) => x.start <= r && r <= x.end).at(-1)
+    if (!item) return false
+    for (let j = item.start; j <= item.end; j++) if (!removed.has(j)) return false
+  }
+  return true
 }
 
 const code = (s) => "`" + String(s).replace(/[`\u0000-\u001f\u007f]/g, "?") + "`"
@@ -146,12 +174,17 @@ const oneLine = (s) => String(s).replace(/[\u0000-\u001f\u007f]/g, "?")
  * `files`: `[{ status, path }]`; `read.base(path)` and `read.head(path)` give
  * a file's text or null; `basePaths`: every path at the base.
  */
-export function sortChanges({ files, read, basePaths, releaseAuthor }) {
+export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
   const reasons = []
   const refused = []
   const checks = []
-  const baseHas = new Set(basePaths)
+  const edges = []
+  // What is guarded is read at the merge-base and at the base branch's tip
+  // (`tip`: `{ read, paths }`): a pull request merges into the tip, and a
+  // branch started long ago mustn't miss an import added since.
+  const baseHas = new Set([...basePaths, ...(tip?.paths ?? [])])
   const guarded = importClosure(closureRoots(basePaths), read.base)
+  if (tip) for (const f of importClosure(closureRoots(tip.paths), tip.read)) guarded.add(f)
 
   for (const { status, path } of files) {
     const why = (text) => reasons.push(`${code(path)}: ${text}`)
@@ -195,6 +228,7 @@ export function sortChanges({ files, read, basePaths, releaseAuthor }) {
       const change = lockfileChange(read.base(path), read.head(path))
       if (change.problems.length) why(change.problems.map(oneLine).join("; "))
       checks.push(...change.toCheck)
+      edges.push(...change.edges)
       continue
     }
     if (guarded.has(path)) {
@@ -218,7 +252,7 @@ export function sortChanges({ files, read, basePaths, releaseAuthor }) {
       if (SHARED_GUARDED.some((re) => re.test(path))) why("builds or checks the catalog")
       continue
     }
-    if (/^packages\/[^/]+\/tests\//.test(path) && testsGuarded(path, [read.base(path), read.head(path)], guarded)) {
+    if (/^packages\/[^/]+\/tests\//.test(path) && testsGuarded(path, [read.base(path), read.head(path)], guarded, read.base)) {
       why("tests a guardrail's code")
       continue
     }
@@ -234,12 +268,12 @@ export function sortChanges({ files, read, basePaths, releaseAuthor }) {
       continue
     }
     if (path === "TODO.md") {
-      if (status !== "M" || !onlyRemovesLines(read.base(path), read.head(path))) why("adds or changes an item: an instruction to agents")
+      if (status !== "M" || !onlyRemovesLines(read.base(path), read.head(path))) why("adds or changes more than whole items: an instruction to agents")
       continue
     }
     why(status === "A" ? "a file outside what is delivery" : "outside what is delivery")
   }
-  return { delivery: reasons.length === 0, reasons, refused, checks, baseHas }
+  return { delivery: reasons.length === 0, reasons, refused, checks, edges, baseHas }
 }
 
 /**
@@ -260,16 +294,18 @@ export function approvedHead(reviews, maintainer, headSha) {
  * - `config`: `.github/guardrails.json` from the base;
  * - `lookup(name)`: the registry's document for a package.
  */
-export async function guardrailsCheck({ pr, reviews, files, read, basePaths, config, lookup, now }) {
+export async function guardrailsCheck({ pr, reviews, files, read, basePaths, tip, config, lookup, now }) {
   const author = pr.user?.login
   const headSha = pr.head?.sha
   const sameRepo = pr.head?.repo?.full_name === pr.base?.repo?.full_name
   const releaseAuthor = sameRepo && config.releaseAuthors.includes(author)
-  const sorted = sortChanges({ files, read, basePaths, releaseAuthor })
+  const sorted = sortChanges({ files, read, basePaths, releaseAuthor, tip })
   const reasons = [...sorted.reasons]
-  if (sorted.checks.length) {
-    const minAge = minimumReleaseAge(read.base("pnpm-workspace.yaml"))
-    const problems = await checkRegistry(sorted.checks, { lookup, minAgeMinutes: minAge ?? NaN, now })
+  if (sorted.checks.length || sorted.edges.length) {
+    // The stricter of the merge-base's and the tip's.
+    const ages = [read.base("pnpm-workspace.yaml"), tip?.read("pnpm-workspace.yaml")].filter((t) => t != null).map(minimumReleaseAge)
+    const minAge = ages.some((x) => x === null) ? null : Math.max(...ages)
+    const problems = await checkRegistry(sorted.checks, { lookup, minAgeMinutes: minAge ?? NaN, now, edges: sorted.edges })
     for (const p of problems) reasons.push(`registry: ${oneLine(p)}`)
   }
   if (!sameRepo) reasons.push("its commits come from a fork")
@@ -280,7 +316,14 @@ export async function guardrailsCheck({ pr, reviews, files, read, basePaths, con
   if (sorted.refused.length) {
     return { conclusion: "failure", title: "Refused: a version moved outside the Version Packages pull request", summary: lines(sorted.refused) }
   }
-  if (!reasons.length) return { conclusion: "success", title: "Delivery", summary: "Every change is on ADR 0028's list of delivery, by an author it lists." }
+  if (!reasons.length) {
+    return {
+      conclusion: "success",
+      title: "Delivery",
+      summary:
+        "Every change is on ADR 0028's list of delivery, by an author it lists. Until ADR 0028's step 6, this isn't merge authority on its own: AGENTS.md's \"Who merges what\" still decides (the SDK, the CLI, the template, a dependency's major, a widget's new outbound host or a breaking change need the maintainer's go).",
+    }
+  }
   const why = `It needs the maintainer's approval because:\n\n${lines(reasons)}`
   if (approvedHead(reviews, config.maintainer, headSha)) {
     return { conclusion: "success", title: `Guardrail, approved by the maintainer at ${sha}`, summary: why }

@@ -16,9 +16,9 @@ test("main: no bypass, and gate, guardrails-main and tests-main from GitHub Acti
   for (const type of ["deletion", "non_fast_forward", "pull_request"]) assert.ok(r.rules.some((x) => x.type === type), type)
 })
 
-test("widgets-dist and gh-pages: no deletion, no force push, no bypass", () => {
+test("widgets-dist and gh-pages: only a deploy key creates, updates, deletes or force-pushes them", () => {
   const r = branchesRuleset()
-  assert.deepEqual(r.bypass_actors, [])
+  assert.deepEqual(r.bypass_actors, [{ actor_type: "DeployKey", bypass_mode: "always" }])
   assert.deepEqual(r.conditions.ref_name.include, ["refs/heads/widgets-dist", "refs/heads/gh-pages"])
-  assert.deepEqual(r.rules.map((x) => x.type), ["deletion", "non_fast_forward"])
+  assert.deepEqual(r.rules.map((x) => x.type), ["creation", "update", "deletion", "non_fast_forward"])
 })

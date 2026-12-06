@@ -132,24 +132,31 @@ report a green check of those names from GitHub Actions:
 `main` requires the checks from GitHub Actions, so a commit status of the
 same name doesn't count.
 
-**`widgets-dist`** is pushed only by `deploy-apps.yml`'s `release-widgets`
-job. Before it pushes, that job reads GitHub's activity log for the branch:
-
-- every push must be by `github-actions[bot]`, or a commit the maintainer
-  listed in `widgetsDistAccepted` in `.github/guardrails.json`;
-- otherwise the release, and the GitHub Pages deploy after it, stop.
-
-A ruleset can't name GitHub Actions alone as the branch's pusher, so the job
-checks this itself. Cloudflare's build of gristwidgets.com
-(`scripts/build-site.mjs`) still reads `widgets-dist` without this check,
-until step 4 builds the released tree in Actions: see the threat model.
+**`widgets-dist`** takes pushes only from its deploy key. Its ruleset lets
+nothing else create, update, delete or force-push it (nor `gh-pages`, which
+nothing uses). Only the `widgets-dist` environment holds the key, for `main`
+alone, and only `deploy-apps.yml`'s `release-widgets` job names that
+environment. So no other branch, and no older version of a workflow (which a
+dispatch from a branch would run, and which names no such environment), can
+push there: not with `GITHUB_TOKEN`, an agent's token or the owner's.
+Cloudflare's build of gristwidgets.com, which reads `widgets-dist`, then
+serves only what the release job pushed. A direct change to it (withdrawing
+a version, say) is the maintainer's: they lift the ruleset for it.
 
 **`owner-actions.yml`** adds every push and review made by the owner account
-to the issue labelled `owner-activity`.
+to the issue `ownerActivityIssue` names in `.github/guardrails.json` (until
+it is set, the oldest issue labelled `owner-activity`), and mentions the
+maintainer, so they get an email that a deleted comment doesn't take back.
+
+**A green `guardrails-main` isn't merge authority yet.** Until ADR 0028's
+step 6, `AGENTS.md`'s "Who merges what" still decides: a "Delivery" result
+on the SDK, the CLI, the template, a dependency's major, a widget's new
+outbound host or a breaking change still needs the maintainer's go. The
+check says so in its summary.
 
 ## The maintainer's setup
 
-Two steps, with no App or secret to create.
+Three steps, with no App: one deploy key.
 
 1. **The agents' identity.**
    - Check that the owner account's tokens are revoked from every agent
@@ -180,7 +187,22 @@ Two steps, with no App or secret to create.
    From then on:
    - `main` requires `gate`, `guardrails-main` and `tests-main` from GitHub
      Actions, with no bypass;
-   - `widgets-dist` and `gh-pages` can't be deleted or force-pushed.
+   - `widgets-dist` and `gh-pages` take pushes from a deploy key only.
+
+   Do step 3 first, or the next release can't push `widgets-dist`.
+3. **The `widgets-dist` deploy key.**
+   - Make a key pair: `ssh-keygen -t ed25519 -N "" -f widgets-dist`.
+   - Settings, Deploy keys: add `widgets-dist.pub`, with write access. It
+     is the repository's only deploy key.
+   - Settings, Environments: create `widgets-dist`, with deployment
+     branches `main` only and no reviewer. Add the private key there as
+     the secret `WIDGETS_DIST_DEPLOY_KEY`, then delete both files.
+   - Check that the `github-pages` and `npm` environments deploy from
+     `main` only, and that Cloudflare Pages' production branch is `main`:
+     an older workflow version dispatched from a branch would otherwise
+     deploy or publish that branch's build.
+   - Optionally, open an issue for the owner account's activity and put its
+     number in `.github/guardrails.json`'s `ownerActivityIssue`.
 
 Once step 2 is done, a guardrail pull request needs your approving review
 on GitHub instead of a go typed in a session. The independent review still
@@ -208,6 +230,23 @@ The threat model of step 2.
     is itself a guardrail.
   - **What is left:** nothing, as long as only the owner holds the
     `workflows` and `administration` permissions.
+- **A lockfile edited by hand.**
+  - **What protects it:** beyond its packages, every dependency the graph
+    (`snapshots`) adds or moves must be:
+    - that package, not an alias, link or file;
+    - at a version the lockfile resolves, itself checked on the registry;
+    - declared by its dependent's manifest on the registry, at a version
+      its range (or an override) allows.
+
+    An importer's version must satisfy its specifier.
+  - **What is left:** a version the ranges allow, older than the one
+    `pnpm` would pick. The gate's frozen install refuses a lockfile that
+    doesn't match the manifests, but not one that picks another allowed
+    version.
+- **A branch started before a guarded import was added.**
+  - **What protects it:** what is guarded is read at the merge-base and at
+    `main`'s tip, which the pull request merges into.
+  - **What is left:** nothing.
 - **A forged check.**
   - **What protects it:**
     - `main` takes the checks only from GitHub Actions;
@@ -243,14 +282,25 @@ The threat model of step 2.
   - **What is left:** a review's re-run still runs the older classifier.
     `main` doesn't require a branch to be up to date, which would re-run
     every pull request's CI before each merge.
-- **A push to `widgets-dist` by an agent's token.**
-  - **What protects it:** the release job reads who pushed, and stops the
-    release and the GitHub Pages deploy until the maintainer has looked.
-  - **What is left:** Cloudflare's build of gristwidgets.com downloads
-    `widgets-dist` on every push to `main`, without that check, so what was
-    pushed is served there. Until step 4 builds the released tree in
-    Actions, only the agents' rules keep them from pushing to
-    `widgets-dist`: today's exposure, which this step doesn't close.
+- **A push to `widgets-dist` by anyone but the release job.** That
+  includes an older version of `deploy-apps.yml` dispatched from an
+  agent's branch, which pushes as `github-actions[bot]`.
+  - **What protects it:** the ruleset takes pushes from the deploy key
+    only, and only `main`'s release job, through its environment, holds
+    it.
+  - **What is left:** until step 3 of the setup, the agents' rules.
+- **An older workflow version dispatched from a branch** (its file as that
+  branch has it, which needs no `workflows` permission when the branch
+  starts from an old commit).
+  - **What protects it:**
+    - it can't push `main`, `widgets-dist` or `gh-pages` (rulesets);
+    - it can't publish to npm or deploy Pages: their environments take
+      `main` only (step 3 of the setup checks it), and `npm` has a
+      reviewer;
+    - it reports no check `main` requires: none of those versions has a
+      job of those names.
+  - **What is left:** what its `GITHUB_TOKEN` may do elsewhere: open or
+    comment on issues and pull requests, which is data to the checks.
 - **A Version Packages pull request changed by an agent's push.**
   - **What protects it:** its changelogs aren't delivery, so it always
     needs the maintainer's approval of its head commit.
@@ -260,7 +310,8 @@ The threat model of step 2.
   - **What is left:** the review's (ADR 0028, decision 4).
 - **The owner's token left on an agent surface.**
   - **What protects it:** `owner-actions.yml` reports every push and review
-    the owner account makes.
+    the owner account makes, with a mention that emails the maintainer, to
+    the issue the default branch names.
   - **What is left:**
     - a push that deletes the workflow from its own branch goes unreported;
     - the owner account's security log still shows it.

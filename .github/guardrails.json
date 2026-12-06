@@ -1,5 +1,5 @@
 {
-  "$comment": "ADR 0028, decisions 1 and 3, read from the base branch (scripts/guardrails/, deploy-apps.yml). A change here is a guardrail. releaseAuthors: who may open a pull request that moves a version (the Version Packages pull request's author). widgetsDistAccepted: commits pushed to widgets-dist by anyone but the release job, which the maintainer has looked at (docs/operations/guardrails.md).",
+  "$comment": "ADR 0028, decisions 1 and 3, read from the base branch (scripts/guardrails/, owner-actions.yml). A change here is a guardrail. releaseAuthors: who may open a pull request that moves a published package's version (the Version Packages pull request's author). ownerActivityIssue: the issue owner-actions.yml reports to, once the maintainer has set it (docs/operations/guardrails.md).",
   "maintainer": "ArthurBlanchon",
   "agents": [
     "ai-agent-b"
@@ -8,5 +8,5 @@
   "releaseAuthors": [
     "github-actions[bot]"
   ],
-  "widgetsDistAccepted": []
+  "ownerActivityIssue": null
 }

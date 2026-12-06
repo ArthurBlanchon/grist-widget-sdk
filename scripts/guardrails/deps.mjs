@@ -22,6 +22,110 @@ export function isPlainRange(value) {
   })
 }
 
+/** `1.2.3-pre.1` to `{ v: [1, 2, 3], pre: ["pre", "1"] }`, or null. */
+function parseVersion(text) {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(text)
+  return m ? { v: [+m[1], +m[2], +m[3]], pre: m[4] ? m[4].split(".") : [] } : null
+}
+
+function comparePre(a, b) {
+  if (!a.length || !b.length) return (b.length ? 1 : 0) - (a.length ? 1 : 0)
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (a[i] === undefined) return -1
+    if (b[i] === undefined) return 1
+    if (a[i] === b[i]) continue
+    const na = /^\d+$/.test(a[i])
+    const nb = /^\d+$/.test(b[i])
+    if (na && nb) return +a[i] - +b[i]
+    if (na !== nb) return na ? -1 : 1
+    return a[i] < b[i] ? -1 : 1
+  }
+  return 0
+}
+
+function compare(a, b) {
+  for (let i = 0; i < 3; i++) if (a.v[i] !== b.v[i]) return a.v[i] - b.v[i]
+  return comparePre(a.pre, b.pre)
+}
+
+const ver = (major, minor, patch, pre = []) => ({ v: [major, minor, patch], pre })
+/** The lowest version of a range's upper bound, as npm writes it: `<2.0.0-0`. */
+const below = (major, minor, patch) => ver(major, minor, patch, ["0"])
+
+/** One comparator of a range as plain `[op, version]` bounds, as npm's semver reads it; null if it isn't one. */
+function bounds(op, text) {
+  const m = /^v?(\d+|[xX*])(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(text)
+  if (!m) return null
+  const num = (x) => (x === undefined || /^[xX*]$/.test(x) ? null : +x)
+  const [M, mi, p] = [num(m[1]), num(m[2]), num(m[3])]
+  const pre = m[4] ? m[4].split(".") : []
+  if (M === null) return op === "<" || op === ">" ? [["<", ver(0, 0, 0, ["0"])]] : []
+  const full = mi !== null && p !== null
+  switch (op) {
+    case "":
+    case "=":
+      if (full) return [["=", ver(M, mi, p, pre)]]
+      return mi === null ? [[">=", ver(M, 0, 0)], ["<", below(M + 1, 0, 0)]] : [[">=", ver(M, mi, 0)], ["<", below(M, mi + 1, 0)]]
+    case "~":
+      if (mi === null) return [[">=", ver(M, 0, 0)], ["<", below(M + 1, 0, 0)]]
+      return [[">=", ver(M, mi, p ?? 0, full ? pre : [])], ["<", below(M, mi + 1, 0)]]
+    case "^": {
+      if (mi === null) return [[">=", ver(M, 0, 0)], ["<", below(M + 1, 0, 0)]]
+      const low = ver(M, mi, p ?? 0, full ? pre : [])
+      if (M > 0) return [[">=", low], ["<", below(M + 1, 0, 0)]]
+      if (mi > 0 || p === null) return [[">=", low], ["<", below(0, mi + 1, 0)]]
+      return [[">=", low], ["<", below(0, 0, p + 1)]]
+    }
+    case ">":
+      if (full) return [[">", ver(M, mi, p, pre)]]
+      return mi === null ? [[">=", ver(M + 1, 0, 0)]] : [[">=", ver(M, mi + 1, 0)]]
+    case ">=":
+      return [[">=", ver(M, mi ?? 0, p ?? 0, full ? pre : [])]]
+    case "<":
+      return [["<", full ? ver(M, mi, p, pre) : below(M, mi ?? 0, 0)]]
+    case "<=":
+      if (full) return [["<=", ver(M, mi, p, pre)]]
+      return mi === null ? [["<", below(M + 1, 0, 0)]] : [["<", below(M, mi + 1, 0)]]
+  }
+  return null
+}
+
+/**
+ * Whether a registry version satisfies a plain range, as npm's semver reads
+ * it (a prerelease only where a comparator of the same version names one).
+ * A range it can't read satisfies nothing: the caller then asks the
+ * maintainer.
+ */
+export function satisfies(versionText, range) {
+  const version = parseVersion(versionText)
+  if (!version || typeof range !== "string") return false
+  return range.split("||").some((set) => {
+    const s = set.trim()
+    const list = []
+    const hyphen = /^(\S+)\s+-\s+(\S+)$/.exec(s)
+    if (hyphen) {
+      const low = bounds(">=", hyphen[1])
+      const high = bounds("<=", hyphen[2])
+      if (!low || !high) return false
+      list.push(...low, ...high)
+    } else if (s) {
+      for (const c of s.split(/\s+/)) {
+        const m = /^(<=|>=|<|>|=|\^|~)?(.+)$/.exec(c)
+        const b = m && bounds(m[1] ?? "", m[2])
+        if (!b) return false
+        list.push(...b)
+      }
+    }
+    const ok = list.every(([op, b]) => {
+      const c = compare(version, b)
+      return { "=": c === 0, ">": c > 0, ">=": c >= 0, "<": c < 0, "<=": c <= 0 }[op]
+    })
+    if (!ok) return false
+    if (!version.pre.length) return true
+    return list.some(([, b]) => b.pre.length && b.v.every((n, i) => n === version.v[i]))
+  })
+}
+
 /** A specifier a manifest or the lockfile may move to: a plain range, or the workspace catalog. */
 const isRangeOrCatalog = (value) => isPlainRange(value) || /^catalog:[A-Za-z0-9_-]*$/.test(value ?? "")
 
@@ -160,6 +264,28 @@ export function directEntries(section) {
   return out
 }
 
+/**
+ * The `snapshots:` section's entries: `{ "name@version(peers)": { name:
+ * value } }`, the resolved dependencies (and optional ones) of each.
+ */
+export function snapshotEntries(section) {
+  const out = {}
+  let key = null
+  let field = null
+  for (const line of (section ?? "").split("\n").slice(1)) {
+    let m
+    if ((m = /^ {2}(\S.*?):\s*(\{\})?\s*$/.exec(line))) {
+      key = unquote(m[1])
+      out[key] = {}
+      field = null
+    } else if ((m = /^ {4}(\S.*?):\s*$/.exec(line))) field = m[1]
+    else if (key && (field === "dependencies" || field === "optionalDependencies") && (m = /^ {6}('[^']*'|"[^"]*"|[^:\s]+):\s*(.+?)\s*$/.exec(line))) {
+      out[key][unquote(m[1])] = unquote(m[2])
+    }
+  }
+  return out
+}
+
 /** `name@version` to `[name, version]`, the name scoped or not. */
 export function splitKey(key) {
   const at = key.indexOf("@", 1)
@@ -171,9 +297,15 @@ const REGISTRY_RESOLUTION = /^resolution: \{integrity: (sha512-[A-Za-z0-9+/]+={0
 
 /**
  * What a lockfile change needs from the registry, and what it may not do:
- * `{ toCheck: [{ name, version, integrity }], problems: [] }`.
+ * `{ toCheck: [{ name, version, integrity }], edges: [{ parent,
+ * parentVersion, dep, version }], problems: [] }`.
  * - every section but importers, catalogs, packages and snapshots stays as
  *   it was (settings, overrides, patched dependencies...);
+ * - an importer's or catalog's version that moves is a registry version its
+ *   specifier allows;
+ * - each dependency a snapshot adds or moves is a registry version of that
+ *   package, which the lockfile resolves, returned in `edges` to be checked
+ *   against its dependent's manifest on the registry;
  * - a direct dependency it adds, or one it moves to anything but a plain
  *   range (or the catalog) and a plain version, is a problem;
  * - every package is resolved from the registry by integrity, and each one
@@ -202,10 +334,14 @@ export function lockfileChange(baseText, headText) {
         problems.push(`${section}: ${id} moves to ${entry.specifier}, not a plain range`)
       }
       // A version's peers, in parentheses, may move with the packages they
-      // name; the version itself only to a registry version.
+      // name; the version itself only to a registry version, which its
+      // specifier allows (for `catalog:`, the catalog's entry is checked).
       const version = (entry.version ?? "").replace(/\(.*$/, "")
-      if (version !== (was.version ?? "").replace(/\(.*$/, "") && !PLAIN_VERSION.test(version)) {
+      const moved = version !== (was.version ?? "").replace(/\(.*$/, "") || was.specifier !== entry.specifier
+      if (moved && !PLAIN_VERSION.test(version)) {
         problems.push(`${section}: ${id} resolves to ${version}, not a registry version`)
+      } else if (moved && isPlainRange(entry.specifier) && !satisfies(version, entry.specifier)) {
+        problems.push(`${section}: ${id} resolves to ${version}, which ${entry.specifier} doesn't allow`)
       }
     }
   }
@@ -223,7 +359,42 @@ export function lockfileChange(baseText, headText) {
     const was = from[key]?.split("\n").find((l) => l.startsWith("resolution:"))
     if (was !== resolution) toCheck.push({ name, version, integrity })
   }
-  return { toCheck, problems }
+  // The graph: each dependency a snapshot adds or moves is the package of
+  // that name (no alias, link or file), at a version the lockfile resolves,
+  // and is checked against what the registry says its dependent declares.
+  const graphFrom = snapshotEntries(a.snapshots)
+  const graphTo = snapshotEntries(b.snapshots)
+  // The workspace's overrides (a section that can't change here): a
+  // dependency they cover may resolve to what they say instead of what its
+  // dependent declares. `name`, `name@<range>` or `a>name`: by target name.
+  const overrides = {}
+  for (const line of (b.overrides ?? "").split("\n").slice(1)) {
+    const m = /^ {2}('[^']*'|"[^"]*"|[^:\s][^:]*?):\s*(.+?)\s*$/.exec(line)
+    if (!m) continue
+    // `a>b`: the last package of the chain; a `>` in a version range isn't one.
+    const target = unquote(m[1]).split(/(?<![@\s<>=|])>(?![=\s])/).at(-1)
+    const name = target.startsWith("@") ? target.replace(/^(@[^@/]+\/[^@]+)@.*$/, "$1") : target.replace(/@.*$/, "")
+    ;(overrides[name] ??= []).push(unquote(m[2]))
+  }
+  const edges = []
+  for (const [key, deps] of Object.entries(graphTo)) {
+    const [parent, rest] = splitKey(key)
+    const parentVersion = rest.replace(/\(.*$/, "")
+    for (const [dep, value] of Object.entries(deps)) {
+      // Unchanged but for its peers, which are snapshots of their own.
+      const was = graphFrom[key]?.[dep] ?? graphFrom[Object.keys(graphFrom).find((k) => k.replace(/\(.*$/, "") === key.replace(/\(.*$/, "") && graphFrom[k][dep] !== undefined) ?? ""]?.[dep]
+      if (was !== undefined && was.replace(/\(.*$/, "") === value.replace(/\(.*$/, "")) continue
+      const version = value.replace(/\(.*$/, "")
+      if (!PLAIN_VERSION.test(version)) {
+        problems.push(`snapshots: ${key} depends on ${dep} as ${value}, not a registry version of it`)
+        continue
+      }
+      if (!(`${dep}@${version}` in to)) problems.push(`snapshots: ${key} depends on ${dep}@${version}, which packages doesn't resolve`)
+      if (!PLAIN_VERSION.test(parentVersion)) problems.push(`snapshots: ${key} isn't a registry version`)
+      else edges.push({ parent, parentVersion, dep, version, overrides: overrides[dep] ?? [] })
+    }
+  }
+  return { toCheck, edges, problems }
 }
 
 /**
@@ -231,9 +402,25 @@ export function lockfileChange(baseText, headText) {
  * was published at least `minAgeMinutes` before `now`. `lookup(name)` gives
  * the registry's document for the package (`versions`, `time`), or throws.
  */
-export async function checkRegistry(packages, { lookup, minAgeMinutes, now = Date.now() }) {
+export async function checkRegistry(packages, { lookup, minAgeMinutes, now = Date.now(), edges = [] }) {
   const problems = []
   if (!Number.isFinite(minAgeMinutes) || minAgeMinutes <= 0) return ["the base sets no minimumReleaseAge"]
+  // Each dependency the graph adds or moves, against what the registry says
+  // its dependent declares (dependencies, optional or peer), and its range.
+  for (const { parent, parentVersion, dep, version, overrides = [] } of edges) {
+    if (overrides.some((range) => satisfies(version, range))) continue
+    let doc
+    try {
+      doc = await lookup(parent)
+    } catch (e) {
+      problems.push(`${parent}: the registry couldn't be read (${e.message})`)
+      continue
+    }
+    const manifest = doc?.versions?.[parentVersion] ?? {}
+    const range = manifest.dependencies?.[dep] ?? manifest.optionalDependencies?.[dep] ?? manifest.peerDependencies?.[dep]
+    if (range === undefined) problems.push(`${parent}@${parentVersion}: doesn't declare ${dep} on the registry`)
+    else if (!satisfies(version, range)) problems.push(`${parent}@${parentVersion}: declares ${dep} as ${range}, which ${version} doesn't satisfy`)
+  }
   const byName = new Map()
   for (const p of packages) byName.set(p.name, [...(byName.get(p.name) ?? []), p])
   for (const [name, list] of byName) {

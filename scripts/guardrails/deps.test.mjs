@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { checkRegistry, isPlainRange, lockfileChange, manifestChange, minimumReleaseAge, workspaceChange } from "./deps.mjs"
+import { checkRegistry, isPlainRange, lockfileChange, manifestChange, minimumReleaseAge, satisfies, workspaceChange } from "./deps.mjs"
 
 test("a plain range is a semver range, and nothing that names a source", () => {
   for (const ok of ["^1.2.3", "~6.0.3", "1.2.3", ">=1 <2", "1.x", "*", "^1.0.0 || ^2.0.0", "1.0.0 - 2.0.0", "^1.0.0-beta.1"]) assert.ok(isPlainRange(ok), ok)
@@ -104,9 +104,9 @@ snapshots:
 `
 
 test("a lockfile change lists what to look up, and refuses other sources and sections", () => {
-  assert.deepEqual(lockfileChange(LOCK, LOCK), { toCheck: [], problems: [] })
+  assert.deepEqual(lockfileChange(LOCK, LOCK), { toCheck: [], edges: [], problems: [] })
   const bumped = LOCK.replaceAll("2.11.13", "2.12.0").replace("sha512-TTTT", "sha512-NEW=")
-  assert.deepEqual(lockfileChange(LOCK, bumped), { toCheck: [{ name: "turbo", version: "2.12.0", integrity: "sha512-NEW=" }], problems: [] })
+  assert.deepEqual(lockfileChange(LOCK, bumped), { toCheck: [{ name: "turbo", version: "2.12.0", integrity: "sha512-NEW=" }], edges: [], problems: [] })
   // overrides written in another order are the same overrides.
   assert.deepEqual(lockfileChange(LOCK, LOCK.replace("  zod: ^4.6.7\n  dompurify@<3.5.0: ^3.5.0", "  dompurify@<3.5.0: ^3.5.0\n  zod: ^4.6.7")).problems, [])
   // An alias's peers may move, the alias may not.
@@ -119,6 +119,66 @@ test("a lockfile change lists what to look up, and refuses other sources and sec
   assert.match(problems(LOCK.replace("    devDependencies:\n", "    devDependencies:\n      evil:\n        specifier: ^1.0.0\n        version: 1.0.0\n")), /adds \. devDependencies evil/)
   assert.match(problems(LOCK.replace("{integrity: sha512-RRRR}", "{tarball: https://evil.example/react.tgz}")), /react@19\.3\.1 isn't resolved from the registry/)
   assert.match(problems(LOCK.replace("version: 19.3.1\n\noverrides", "version: file:../react\n\noverrides")), /catalogs: default react resolves to file/)
+  // An importer's version that its specifier doesn't allow: pinned back.
+  assert.match(problems(LOCK.replace("version: 2.11.13", "version: 2.10.0").replace("turbo@2.11.13:", "turbo@2.10.0:")), /resolves to 2\.10\.0, which \^2\.11\.13 doesn't allow/)
+})
+
+const GRAPH = (dep) => `${LOCK.replace("snapshots:\n\n  react@19.3.1: {}\n", "")}
+  react-dom@19.3.1:
+    resolution: {integrity: sha512-DDDD}
+
+  scheduler@0.28.0:
+    resolution: {integrity: sha512-SSSS}
+
+  evil@1.0.0:
+    resolution: {integrity: sha512-EEEE}
+
+snapshots:
+
+  react@19.3.1: {}
+
+  react-dom@19.3.1(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      ${dep}
+    transitivePeerDependencies:
+      - supports-color
+`
+
+test("the graph: a dependency a snapshot adds or moves is that package, at a version the lockfile resolves", () => {
+  const base = GRAPH("scheduler: 0.28.0")
+  assert.deepEqual(lockfileChange(base, base).edges, [])
+  // An alias in the graph: another package under a dependency's name.
+  assert.match(lockfileChange(base, GRAPH("scheduler: evil@1.0.0")).problems.join(), /depends on scheduler as evil@1\.0\.0, not a registry version of it/)
+  assert.match(lockfileChange(base, GRAPH("scheduler: link:../x")).problems.join(), /not a registry version of it/)
+  assert.match(lockfileChange(base, GRAPH("scheduler: 0.29.0")).problems.join(), /scheduler@0\.29\.0, which packages doesn't resolve/)
+  // A moved dependency is checked against the registry.
+  const moved = lockfileChange(base, GRAPH("scheduler: 0.28.0\n      evil: 1.0.0"))
+  assert.deepEqual(moved.problems, [])
+  assert.deepEqual(moved.edges, [{ parent: "react-dom", parentVersion: "19.3.1", dep: "evil", version: "1.0.0", overrides: [] }])
+})
+
+test("an edge is checked against what the registry says its dependent declares", async () => {
+  const lookup = async () => ({ versions: { "19.3.1": { dependencies: { scheduler: "^0.28.0" }, peerDependencies: { react: "^19.3.1" } } } })
+  const check = (edges) => checkRegistry([], { lookup, minAgeMinutes: 10080, edges })
+  assert.deepEqual(await check([{ parent: "react-dom", parentVersion: "19.3.1", dep: "scheduler", version: "0.28.4" }]), [])
+  assert.deepEqual(await check([{ parent: "react-dom", parentVersion: "19.3.1", dep: "react", version: "19.4.0" }]), [])
+  assert.match((await check([{ parent: "react-dom", parentVersion: "19.3.1", dep: "evil", version: "1.0.0" }])).join(), /doesn't declare evil/)
+  assert.match((await check([{ parent: "react-dom", parentVersion: "19.3.1", dep: "scheduler", version: "0.27.0" }])).join(), /declares scheduler as \^0\.28\.0, which 0\.27\.0 doesn't satisfy/)
+})
+
+test("satisfies reads ranges as npm does", () => {
+  const yes = [
+    ["1.2.3", "^1.2.3"], ["1.9.0", "^1.2.3"], ["0.2.5", "^0.2.3"], ["0.0.3", "^0.0.3"], ["1.2.9", "~1.2.3"], ["1.4.0", "1.x"],
+    ["1.2.0", "1.2"], ["2.0.0", ">=1.2.0 <3"], ["1.5.0", "1.2.3 - 1.6"], ["4.0.0", "^3.0.0 || ^4.0.0"], ["7.7.7", "*"], ["1.0.0", ""],
+    ["1.2.3-beta.2", "^1.2.3-beta.1"], ["2.0.0", ">1"], ["1.2.3", "<=1.2"],
+  ]
+  const no = [
+    ["2.0.0", "^1.2.3"], ["0.3.0", "^0.2.3"], ["0.0.4", "^0.0.3"], ["1.3.0", "~1.2.3"], ["1.2.2", "^1.2.3"], ["1.7.0", "1.2.3 - 1.6"],
+    ["1.5.0-beta", "^1.2.3"], ["2.0.0-0", "^1.2.3"], ["1.9.9", ">1"], ["1.3.0", "<=1.2"], ["1.0.0", "latest"], ["1.0.0", "npm:x@1"], ["x", "^1"],
+  ]
+  for (const [v, r] of yes) assert.equal(satisfies(v, r), true, `${v} ${r}`)
+  for (const [v, r] of no) assert.equal(satisfies(v, r), false, `${v} ${r}`)
 })
 
 test("each package looked up has the registry's integrity and is old enough", async () => {
@@ -138,4 +198,14 @@ test("each package looked up has the registry's integrity and is old enough", as
   assert.match((await check([{ name: "turbo", version: "9.9.9", integrity: "sha512-OK" }])).join(), /not on the registry/)
   assert.match((await check([{ name: "gone", version: "1.0.0", integrity: "sha512-OK" }])).join(), /couldn't be read/)
   assert.deepEqual(await checkRegistry([], { lookup, minAgeMinutes: NaN, now }), ["the base sets no minimumReleaseAge"])
+})
+
+test("the graph: an alias whose peers move, and an overridden dependency, are as before", async () => {
+  const base = GRAPH("scheduler: 0.28.0\n      ui: '@x/ui@1.0.0(react@19.3.1)'")
+  const peers = lockfileChange(base, GRAPH("scheduler: 0.28.0\n      ui: '@x/ui@1.0.0(react@19.4.0)'"))
+  assert.deepEqual([peers.problems, peers.edges], [[], []])
+  const overridden = lockfileChange(base.replace("  zod: ^4.6.7\n", "  zod: ^4.6.7\n  scheduler@>=0.1.0 <0.29.0: ^0.29.0\n"), GRAPH("scheduler: 0.29.1\n      ui: '@x/ui@1.0.0(react@19.3.1)'").replace("  zod: ^4.6.7\n", "  zod: ^4.6.7\n  scheduler@>=0.1.0 <0.29.0: ^0.29.0\n").replace("scheduler@0.28.0:", "scheduler@0.29.1:"))
+  assert.deepEqual(overridden.edges.map((e) => [e.dep, e.overrides]), [["scheduler", ["^0.29.0"]]])
+  const lookup = async () => ({ versions: { "19.3.1": { dependencies: { scheduler: "^0.28.0" } } } })
+  assert.deepEqual(await checkRegistry([], { lookup, minAgeMinutes: 10080, edges: overridden.edges }), [])
 })

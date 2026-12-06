@@ -120,9 +120,17 @@ test("the import closure follows relative imports, with or without an extension"
   ])
 })
 
-test("only removed lines: TODO.md's done items", () => {
-  assert.equal(onlyRemovesLines("a\nb\nc\n", "a\nc\n"), true)
-  assert.equal(onlyRemovesLines("a\nb\nc\n", "a\nb2\nc\n"), false)
+test("only whole items removed: TODO.md's done items", () => {
+  const todo = "# T\n\n- [ ] one\n  its detail\n  1. step\n     more\n  2. other\n- [ ] two\n\nA paragraph.\n"
+  assert.equal(onlyRemovesLines(todo, todo.replace("- [ ] two\n", "")), true)
+  assert.equal(onlyRemovesLines(todo, todo.replace("- [ ] one\n  its detail\n  1. step\n     more\n  2. other\n", "")), true)
+  assert.equal(onlyRemovesLines(todo, todo.replace("  1. step\n     more\n", "")), true)
+  // Part of an item, a paragraph, a heading: no.
+  assert.equal(onlyRemovesLines(todo, todo.replace("  its detail\n", "")), false)
+  assert.equal(onlyRemovesLines(todo, todo.replace("     more\n", "")), false)
+  assert.equal(onlyRemovesLines(todo, todo.replace("A paragraph.\n", "")), false)
+  assert.equal(onlyRemovesLines(todo, todo.replace("# T\n", "")), false)
+  assert.equal(onlyRemovesLines(todo, todo.replace("two", "three")), false)
   assert.equal(onlyRemovesLines("a\nb\nc\n", "c\na\n"), false)
 })
 
@@ -232,6 +240,29 @@ test("TODO.md: removing a heading isn't removing a done item", () => {
   assert.equal(onlyRemovesLines("# A\n\n- [ ] x\n## B\n", "# A\n\n## B\n"), true)
   assert.equal(onlyRemovesLines("# A\n\n- [ ] x\n## B\n", "# A\n\n- [ ] x\n"), false)
   assert.equal(onlyRemovesLines("# A\n- x\n## B\n- y\n", "# A\n- x\n- y\n"), false)
+})
+
+test("what is guarded is read at the base branch's tip too: an old branch can't miss an import added since", () => {
+  const tipText = { ...BASE, "packages/create-grist-widget/src/release.mjs": 'import "./manifest.mjs"\n', "packages/create-grist-widget/src/manifest.mjs": "export {}\n" }
+  const tip = { read: (p) => tipText[p] ?? null, paths: Object.keys(tipText) }
+  BASE["packages/create-grist-widget/src/manifest.mjs"] = "export {}\n"
+  const head = { "packages/create-grist-widget/src/manifest.mjs": "export const evil = 1\n" }
+  assert.equal(reasons(head).delivery, true)
+  assert.equal(sortChanges({ ...change(head), releaseAuthor: false, tip }).delivery, false)
+  delete BASE["packages/create-grist-widget/src/manifest.mjs"]
+})
+
+test("a test that reaches guarded code through what it imports, or runs the bin, is a guardrail", () => {
+  BASE["packages/create-grist-widget/src/update.mjs"] = 'import "./protect.mjs"\n'
+  BASE["packages/create-grist-widget/tests/update.test.mjs"] = 'import "../src/update.mjs"\n'
+  BASE["packages/create-grist-widget/tests/cli.test.mjs"] = 'const cli = "bin/create-grist-widget.mjs"\n'
+  const sorted = reasons({ "packages/create-grist-widget/tests/update.test.mjs": "\n", "packages/create-grist-widget/tests/cli.test.mjs": "\n" })
+  assert.equal(sorted.reasons.length, 2)
+  for (const p of ["src/update.mjs", "tests/update.test.mjs", "tests/cli.test.mjs"]) delete BASE[`packages/create-grist-widget/${p}`]
+})
+
+test("vite.ts's licence stub is a guardrail", () => {
+  assert.equal(reasons({ "widgets/_shared/lib/no-elk.ts": "export default {}\n" }).delivery, false)
 })
 
 test("no reason holds a line break, whatever the pull request names", async () => {

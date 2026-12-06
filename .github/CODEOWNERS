@@ -1,6 +1,7 @@
 # The maintainer's review, which main's ruleset requires from step 2 of
-# the setup (ADR 0028, decision 3; docs/operations/guardrails.md). GitHub reads this file from
-# the pull request's base branch, and the last matching line wins.
+# the setup (ADR 0028, decision 3; docs/operations/guardrails.md). GitHub
+# reads this file from the pull request's base branch, and the last
+# matching line wins.
 #
 # Every path a change to which is always a guardrail is the maintainer's:
 # GitHub then requires their review whatever the `guardrails` check says,

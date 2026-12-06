@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // node scripts/guardrails/run.mjs <pull request number>
+//   HEAD_SHA: the head commit this run belongs to (the event's)
+//   BASE_REF: the base branch the event names; DEFAULT_BRANCH: the default
 //
 // Computes the `guardrails` and `tests` checks of a pull request (ADR 0028,
 // decision 3), from the base branch's checkout this runs in. It reads the
@@ -83,6 +85,21 @@ function reader(commit) {
 const paths = (commit) => git(["ls-tree", "-r", "-z", "--name-only", commit]).split("\0").filter(Boolean)
 
 /** `[{ status, path }]`, renames as a deletion and an addition. */
+/**
+ * The run's own commit and base, from its event, against the pull request as
+ * the API has it now. A result is reported on the event's head commit, so it
+ * must be computed for that commit: a re-run of an old run, or a push that
+ * landed since, fails (re-running the latest run, or the new push's own run,
+ * gives the result). Only a pull request into the default branch is checked.
+ */
+export function checkRun(pr, { headSha, baseRef, defaultBranch }) {
+  if (!/^[0-9a-f]{40}$/.test(headSha ?? "")) throw new Error("no head commit for this run")
+  if (!defaultBranch || baseRef !== defaultBranch || pr.base?.ref !== defaultBranch) {
+    throw new Error(`this check runs only for a pull request into ${defaultBranch}`)
+  }
+  if (pr.head?.sha !== headSha) throw new Error(`the pull request's head is now ${pr.head?.sha}, not this run's ${headSha}: see its latest run`)
+}
+
 export function parseNameStatus(z) {
   const parts = z.split("\0").filter(Boolean)
   const out = []
@@ -95,7 +112,8 @@ async function main() {
   const arg = process.argv[2] ?? ""
   if (!/^\d+$/.test(arg)) throw new Error("Usage: node scripts/guardrails/run.mjs <pull request number>")
   const pr = await api(`/repos/${repo}/pulls/${arg}`)
-  const head = pr.head.sha
+  checkRun(pr, { headSha: process.env.HEAD_SHA, baseRef: process.env.BASE_REF, defaultBranch: process.env.DEFAULT_BRANCH })
+  const head = process.env.HEAD_SHA
   const out = process.env.GITHUB_OUTPUT
 
   // The pull request's commits, as objects only.

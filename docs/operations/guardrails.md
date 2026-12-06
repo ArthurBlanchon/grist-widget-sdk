@@ -11,16 +11,23 @@ the maintainer's approval in GitHub. This page covers:
 
 ## What the checks decide
 
+`main`'s ruleset requires them as `guardrails-main` and `tests-main`.
+
 **`guardrails`**, from `scripts/guardrails/classify.mjs`.
 
-A pull request is **delivery** when both hold:
+A pull request is **delivery** when both hold (a path that sets what agents
+or tools do is a guardrail first, wherever it is: an `AGENTS.md` or
+`CLAUDE.md`, a `.claude/`, `.github/` or `.githooks/` directory, `.mcp.json`,
+`.npmrc` and other package-manager or git configuration, an added or removed
+`package.json`, workspace or lockfile):
 
 - its author is the agents' identity or `dependabot[bot]`, as listed in
   `.github/guardrails.json`, and its head branch is in this repository;
 - it changes only the following:
   - `widgets/<slug>/src/`, for a widget the base has.
   - `widgets/_shared/`, except for:
-    - `vite.ts` and what it imports;
+    - `vite.ts` and what it imports, and what any script in `scripts/`
+      imports (`report.mjs`, which `check-widgets` runs, for one);
     - `testing.ts`;
     - `csp.*`;
     - `plugin-api*`;
@@ -28,15 +35,20 @@ A pull request is **delivery** when both hold:
     - `_shared`'s own `package.json` (outside its ranges), `eslint.config.*`
       and `tsconfig*.json`. These three are stricter than the ADR's list:
       they set how every widget is built and checked.
-  - `packages/*/src/` and `packages/*/tests/`, except for the CLI's
-    security modules (`protect`, `deploy`, `age-exceptions`,
-    `release-check`, `verify-release`, `upgrade`) and what they import.
+  - `packages/*/src/` and `packages/*/tests/`, except for:
+    - the CLI's security modules (`protect`, `deploy`, `age-exceptions`,
+      `release-check`, `verify-release`, `upgrade`), its deploy
+      (`bin/grist-widget-deploy.mjs`), and what they import;
+    - what any script in `scripts/` imports (`demo-page.mjs`, which writes
+      into the site's `_headers`, for one);
+    - the tests of all these: a test that imports one, names its path, or
+      is named after it.
   - The template's `src/`.
   - A widget's `SPEC.md` that keeps every `**AC-n**`.
   - Added `.changeset/*.md` files.
   - `apps/www/content/`, `docs/` outside `decisions/` and `operations/`,
     and `catalog/`.
-  - `TODO.md`, when lines are only removed.
+  - `TODO.md`, when lines are only removed, and no heading.
   - Dependency ranges (`scripts/guardrails/deps.mjs`):
     - In a `package.json`: an existing dependency's range, moved to another
       plain range or `catalog:`, with nothing else changed.
@@ -56,9 +68,12 @@ A pull request that isn't delivery is a **guardrail**. It passes once the
 maintainer's latest decisive review (approve, or request changes) approves
 its head commit. A new push needs a new approval.
 
-A pull request that changes a `version` in any `package.json` fails, whatever
+A pull request that changes a published package's `version` fails, whatever
 the approval, unless its author is in `releaseAuthors`: the Version Packages
-pull request's author, `github-actions[bot]`.
+pull request's author, `github-actions[bot]`. A catalog widget's `version`
+(a private package) is raised in the release's pull request until ADR 0027's
+train lands (ADR 0028, step 5): that makes it a guardrail, which the
+maintainer approves.
 
 **`tests`**, from `scripts/guardrails/tests-check.mjs`. It is static and
 compares the head with the base. It fails when:
@@ -69,8 +84,9 @@ compares the head with the base. It fails when:
 
 ## How they run
 
-`.github/workflows/guardrails.yml` runs on `pull_request_target`, so the
-workflow and its scripts run as `main` has them. The pull request is only
+`.github/workflows/guardrails.yml` runs on `pull_request_target`, for a pull
+request into `main` only, so the workflow and its scripts run as `main` has
+them. The pull request is only
 data:
 
 - its metadata and reviews come from the API;
@@ -81,17 +97,32 @@ Nothing in it is checked out, installed or run.
 The workflow has three jobs:
 
 - **`compute`** holds a read-only token and computes both results.
-- **`guardrails`** and **`tests`** are named as `main`'s ruleset requires
-  them. Each is red unless its result is a success, and a missing result
-  fails.
+- **`guardrails-main`** and **`tests-main`** are named as `main`'s ruleset
+  requires them. Each is red unless its result is a success, and a missing
+  result fails.
 
-After a review, `review-relay.yml` runs, and its run starts `rerun` from the
-default branch. `rerun` waits for the reviewed commit's latest `guardrails`
-run to finish, then re-runs it, so the checks read the reviews again.
+A result is computed for the run's own head commit, from its event: if the
+pull request has moved on (a re-run of an old run, or a push since), the run
+fails, and the latest run gives the result. Each check job also fails, never
+skips, unless the pull request's base is `main`.
+
+After a review, `review-relay.yml` runs, and its run starts
+`guardrails-rerun.yml` from the default branch. It waits for the reviewed
+commit's latest `guardrails` run to finish, then re-runs it, so the checks
+read the reviews again. A re-run runs the commit of `main` its first run
+ran, and GitHub refuses one after 30 days: for a review later than that, or
+to check a pull request against a newer `main`, push again, or close and
+reopen it.
 
 GitHub Actions reports the checks itself, with no App. Nothing else can
-report a check of those names from GitHub Actions:
+report a green check of those names from GitHub Actions:
 
+- the workflow runs only for a pull request into `main`, and each check
+  fails unless its base is `main`. A pull request into another branch,
+  whose base could carry changed scripts, never gets a green check. The
+  names are new with this change, so the commits before it, whose workflow
+  had no such filter, report other names;
+- each result is for the run's own head commit;
 - the agents can't change a workflow, since they hold no `workflows`
   permission;
 - no workflow grants `checks: write` or `statuses: write`, and every
@@ -106,10 +137,12 @@ job. Before it pushes, that job reads GitHub's activity log for the branch:
 
 - every push must be by `github-actions[bot]`, or a commit the maintainer
   listed in `widgetsDistAccepted` in `.github/guardrails.json`;
-- otherwise every release and deploy stops.
+- otherwise the release, and the GitHub Pages deploy after it, stop.
 
 A ruleset can't name GitHub Actions alone as the branch's pusher, so the job
-checks this itself.
+checks this itself. Cloudflare's build of gristwidgets.com
+(`scripts/build-site.mjs`) still reads `widgets-dist` without this check,
+until step 4 builds the released tree in Actions: see the threat model.
 
 **`owner-actions.yml`** adds every push and review made by the owner account
 to the issue labelled `owner-activity`.
@@ -145,8 +178,8 @@ Two steps, with no App or secret to create.
    ```
 
    From then on:
-   - `main` requires `gate`, `guardrails` and `tests` from GitHub Actions,
-     with no bypass;
+   - `main` requires `gate`, `guardrails-main` and `tests-main` from GitHub
+     Actions, with no bypass;
    - `widgets-dist` and `gh-pages` can't be deleted or force-pushed.
 
 Once step 2 is done, a guardrail pull request needs your approving review
@@ -176,11 +209,16 @@ The threat model of step 2.
   - **What is left:** nothing, as long as only the owner holds the
     `workflows` and `administration` permissions.
 - **A forged check.**
-  - **What protects it:** `main` takes the checks only from GitHub Actions.
-    The only Actions jobs of those names are this workflow's, and no
-    workflow holds `checks: write` or `statuses: write`.
-  - **What is left:** a workflow that grants either. It would be a
-    guardrail change, and the test refuses it.
+  - **What protects it:**
+    - `main` takes the checks only from GitHub Actions;
+    - the only Actions jobs of those names are this workflow's, which runs
+      only for a pull request into `main` and fails otherwise;
+    - each result is for the run's own head commit, so re-running an old
+      run can't turn another commit green;
+    - no workflow holds `checks: write` or `statuses: write`.
+  - **What is left:** a workflow that grants either, or that names a job
+    like these. It would be a guardrail change, which an agent can't push
+    without the `workflows` permission, and the test refuses the first.
 - **A malicious package in a Dependabot update.**
   - **What protects it:** every package added or changed must:
     - come from the registry;
@@ -200,11 +238,19 @@ The threat model of step 2.
     re-run reads the reviews from the API again.
   - **What is left:** the check doesn't re-run and stays red. A re-run from
     the Actions tab, or the next push, brings it back.
+- **A classifier fixed on `main` after a pull request's first run.**
+  - **What protects it:** a push runs `main` as it is now.
+  - **What is left:** a review's re-run still runs the older classifier.
+    `main` doesn't require a branch to be up to date, which would re-run
+    every pull request's CI before each merge.
 - **A push to `widgets-dist` by an agent's token.**
-  - **What protects it:** the release job reads who pushed, and stops
-    every release and deploy until the maintainer has looked.
-  - **What is left:** what was pushed stays on the branch until then. The
-    released site isn't rebuilt from it in the meantime.
+  - **What protects it:** the release job reads who pushed, and stops the
+    release and the GitHub Pages deploy until the maintainer has looked.
+  - **What is left:** Cloudflare's build of gristwidgets.com downloads
+    `widgets-dist` on every push to `main`, without that check, so what was
+    pushed is served there. Until step 4 builds the released tree in
+    Actions, only the agents' rules keep them from pushing to
+    `widgets-dist`: today's exposure, which this step doesn't close.
 - **A Version Packages pull request changed by an agent's push.**
   - **What protects it:** its changelogs aren't delivery, so it always
     needs the maintainer's approval of its head commit.

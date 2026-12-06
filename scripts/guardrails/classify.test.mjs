@@ -175,3 +175,67 @@ test("a refusal holds whatever the approval, and a registry it can't read is a g
   delete BASE["pnpm-lock.yaml"]
   delete BASE["pnpm-workspace.yaml"]
 })
+
+test("instruction files, tool settings and package configuration are guardrails wherever they are", () => {
+  const sorted = reasons({
+    "packages/core/src/CLAUDE.md": "\n",
+    "widgets/map/src/AGENTS.md": "\n",
+    "apps/www/content/docs/.claude/settings.json": "{}\n",
+    "packages/core/src/.claude/skills/x/SKILL.md": "\n",
+    "packages/core/src/package.json": "{}\n",
+    "templates/grist-widget-template-vite/src/.npmrc": "\n",
+    "packages/core/src/pnpm-workspace.yaml": "\n",
+    "docs/planning/.mcp.json": "{}\n",
+  })
+  assert.equal(sorted.reasons.length, 8)
+})
+
+test("the scripts CI runs, the CLI's deploy, what they import, and the tests of guarded code are guardrails", () => {
+  BASE["scripts/widgets/check.mjs"] = 'import { r } from "../../widgets/_shared/report.mjs"\n'
+  BASE["widgets/_shared/report.mjs"] = "export const r = 1\n"
+  BASE["packages/create-grist-widget/bin/grist-widget-deploy.mjs"] = 'import "../src/protection-check.mjs"\n'
+  BASE["packages/create-grist-widget/src/protection-check.mjs"] = "export {}\n"
+  BASE["packages/create-grist-widget/tests/deploy-imports.test.mjs"] = 'const entry = "src/protection-check.mjs"\n'
+  BASE["packages/create-grist-widget/tests/protect.test.mjs"] = "\n"
+  BASE["packages/create-grist-widget/tests/help.test.mjs"] = 'import "../src/help.mjs"\n'
+  const sorted = reasons({
+    "widgets/_shared/report.mjs": "\n",
+    "packages/create-grist-widget/src/protection-check.mjs": "\n",
+    "packages/create-grist-widget/tests/deploy-imports.test.mjs": "\n",
+    "packages/create-grist-widget/tests/protect.test.mjs": "\n",
+    "packages/create-grist-widget/tests/help.test.mjs": 'import "../src/help.mjs"\nexport {}\n',
+  })
+  const paths = sorted.reasons.map((r) => r.split("`")[1])
+  assert.deepEqual(paths, [
+    "widgets/_shared/report.mjs",
+    "packages/create-grist-widget/src/protection-check.mjs",
+    "packages/create-grist-widget/tests/deploy-imports.test.mjs",
+    "packages/create-grist-widget/tests/protect.test.mjs",
+  ])
+  for (const p of ["scripts/widgets/check.mjs", "widgets/_shared/report.mjs", "packages/create-grist-widget/bin/grist-widget-deploy.mjs", "packages/create-grist-widget/src/protection-check.mjs"]) delete BASE[p]
+  for (const p of ["deploy-imports", "protect", "help"]) delete BASE[`packages/create-grist-widget/tests/${p}.test.mjs`]
+})
+
+test("a catalog widget's version is a guardrail; a published package's is refused", () => {
+  BASE["widgets/map/package.json"] = JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), private: true })
+  BASE["packages/core/package.json"] = JSON.stringify({ name: "grist-widget-sdk", version: "0.9.0" })
+  const widget = reasons({ "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), version: "1.3.0" }) })
+  assert.deepEqual(widget.refused, [])
+  assert.match(widget.reasons.join(), /raises the widget's version/)
+  const published = reasons({ "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.10.0" }) })
+  assert.match(published.refused.join(), /moves its version/)
+  BASE["widgets/map/package.json"] = JSON.stringify({ name: "map", version: "1.2.0", dependencies: { zod: "^4.0.0" } })
+  delete BASE["packages/core/package.json"]
+})
+
+test("TODO.md: removing a heading isn't removing a done item", () => {
+  assert.equal(onlyRemovesLines("# A\n\n- [ ] x\n## B\n", "# A\n\n## B\n"), true)
+  assert.equal(onlyRemovesLines("# A\n\n- [ ] x\n## B\n", "# A\n\n- [ ] x\n"), false)
+  assert.equal(onlyRemovesLines("# A\n- x\n## B\n- y\n", "# A\n- x\n- y\n"), false)
+})
+
+test("no reason holds a line break, whatever the pull request names", async () => {
+  const bad = change({ "package.json": JSON.stringify({ ...JSON.parse(BASE["package.json"]), devDependencies: { turbo: "^2.11.0", "x\n::error::y": "1.0.0" } }) })
+  const result = await guardrailsCheck({ pr: pr("agent"), reviews: [], ...bad, config: CONFIG, lookup })
+  assert.doesNotMatch(result.summary, /\n::/)
+})

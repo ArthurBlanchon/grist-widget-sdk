@@ -103,6 +103,11 @@ fails without it). Follow semver from the person's side:
 - a column, access or behaviour change that breaks a document already
   using it is a major.
 
+Once ADR 0028's step 2 is set up, a pull request that raises a widget's
+version is a guardrail: it merges on the maintainer's approving review of its
+head commit in GitHub, until ADR 0027's train takes the versions over
+([guardrails](../docs/operations/guardrails.md)).
+
 On the merge, the release job builds that version once into the
 `widgets-dist` branch. Both origins then serve it at
 `/widgets/<slug>/<version>/`, on its major's channel `/v<major>/` (the

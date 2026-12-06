@@ -12,7 +12,7 @@ import { pathToFileURL } from "node:url"
 export const ACTIONS_APP = 15368
 
 /**
- * main: a pull request, and `gate`, `guardrails` and `tests` from GitHub
+ * main: a pull request, and `gate`, `guardrails-main` and `tests-main` from GitHub
  * Actions (a commit status of the same name doesn't count), no bypass, no
  * deletion, no force push. `review` joins at step 3.
  */
@@ -45,7 +45,7 @@ export function mainRuleset() {
         parameters: {
           do_not_enforce_on_create: false,
           strict_required_status_checks_policy: false,
-          required_status_checks: ["gate", "guardrails", "tests"].map((context) => ({ context, integration_id: ACTIONS_APP })),
+          required_status_checks: ["gate", "guardrails-main", "tests-main"].map((context) => ({ context, integration_id: ACTIONS_APP })),
         },
       },
     ],

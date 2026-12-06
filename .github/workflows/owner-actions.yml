@@ -33,11 +33,6 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: .github/guardrails.json
-          sparse-checkout-cone-mode: false
       - name: Report an action of the owner account
         env:
           GH_TOKEN: ${{ github.token }}
@@ -53,7 +48,11 @@ jobs:
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          owner=$(jq -r .maintainer .github/guardrails.json)
+          # The maintainer as the default branch names them, never as the
+          # pushed commit does.
+          config=$(gh api "repos/$REPO/contents/.github/guardrails.json" -H "Accept: application/vnd.github.raw+json" 2>/dev/null) \
+            || { echo "No .github/guardrails.json on the default branch yet: nothing to compare with."; exit 0; }
+          owner=$(printf '%s' "$config" | jq -r .maintainer)
           if [ "$EVENT" = push ]; then
             actor="$PUSHER"
             what="pushed \`$AFTER\` to \`$REF\` ($COMPARE)"

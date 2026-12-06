@@ -35,6 +35,55 @@ const SHARED_GUARDED = [
   /^widgets\/_shared\/tsconfig[^/]*\.json$/,
 ]
 
+/**
+ * Paths that set what agents and tools do, wherever they are: instruction
+ * files Claude Code loads (nested ones included), tool and editor settings,
+ * and package-manager configuration. Always guardrails (ADR 0012).
+ */
+const ANYWHERE_GUARDED = [
+  /(^|\/)(AGENTS|CLAUDE)(\.local)?\.md$/i,
+  /(^|\/)\.(claude|github|githooks|husky|vscode|devcontainer)\//,
+  /(^|\/)\.mcp\.json$/,
+  /(^|\/)\.(npmrc|yarnrc(\.yml)?|pnpmfile\.cjs|gitattributes|gitmodules|nvmrc|node-version)$/,
+]
+
+/**
+ * The roots of the guarded import closure: the CLI's security modules and
+ * its deploy (which runs next to a write token in every widget repository),
+ * the catalog's build, and every script CI, a release or a deploy runs.
+ * What they import is a guardrail too.
+ */
+export const closureRoots = (basePaths) => [
+  "widgets/_shared/vite.ts",
+  ...CLI_SECURITY,
+  "packages/create-grist-widget/bin/grist-widget-deploy.mjs",
+  ...basePaths.filter((p) => /^scripts\/.+\.(m?js|cjs|ts|mts)$/.test(p)),
+]
+
+/**
+ * Whether a package's test tests guarded code: it imports a guarded module,
+ * names one by its path in the package (as deploy-imports.test.mjs does),
+ * or is named after one.
+ */
+export function testsGuarded(path, texts, guarded) {
+  const m = /^(packages\/[^/]+)\/tests\/(.+)$/.exec(path)
+  if (!m) return false
+  const pkg = m[1]
+  const mine = [...guarded].filter((g) => g.startsWith(`${pkg}/`)).map((g) => g.slice(pkg.length + 1))
+  const stem = (p) => p.split("/").at(-1).replace(/(\.test)?\.[^.]+$/, "")
+  const stems = new Set(mine.map(stem))
+  if (stems.has(stem(m[2]))) return true
+  for (const text of texts) {
+    if (text === null) continue
+    if (mine.some((rel) => text.includes(rel))) return true
+    for (const spec of relativeImports(text)) {
+      const target = posix.normalize(posix.join(dirname(path), spec))
+      if (["", ".ts", ".mts", ".mjs", ".js"].some((x) => guarded.has(target + x))) return true
+    }
+  }
+  return false
+}
+
 /** The relative imports of a module's source. */
 export const relativeImports = (source) =>
   [...(source ?? "").matchAll(/(?:\bfrom\s*|^\s*import\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)["'](\.{1,2}\/[^"']+)["']/gm)].map((m) => m[1])
@@ -62,27 +111,36 @@ export function importClosure(roots, read) {
   return seen
 }
 
-/** Whether `head` keeps every line of `base` it keeps, in order, and adds none: only lines removed. */
+/**
+ * Whether `head` keeps every line of `base` it keeps, in order, and adds
+ * none: only lines removed, and no heading among them.
+ */
 export function onlyRemovesLines(base, head) {
   const a = base.split("\n")
   const b = head.split("\n")
   let i = 0
   for (const line of b) {
-    while (i < a.length && a[i] !== line) i++
+    while (i < a.length && a[i] !== line) {
+      if (/^#/.test(a[i])) return false
+      i++
+    }
     if (i === a.length) return false
     i++
   }
-  return true
+  return a.slice(i).every((line) => !/^#/.test(line))
 }
 
-const code = (s) => "`" + String(s).replace(/[`\r\n]/g, "?") + "`"
+const code = (s) => "`" + String(s).replace(/[`\u0000-\u001f\u007f]/g, "?") + "`"
+
+/** One line of a check's summary: no control character, so nothing in it reads as a workflow command. */
+const oneLine = (s) => String(s).replace(/[\u0000-\u001f\u007f]/g, "?")
 
 /**
  * Sorts a pull request's changes. Returns:
  * - `delivery`: whether every change is on ADR 0028's list (author aside);
  * - `reasons`: why it isn't, as lines;
- * - `refused`: what no approval lifts (a `version` moved outside the release
- *   App's pull requests);
+ * - `refused`: what no approval lifts (a published package's `version`
+ *   moved outside the Version Packages pull request);
  * - `checks`: the packages to look up in the registry.
  *
  * `files`: `[{ status, path }]`; `read.base(path)` and `read.head(path)` give
@@ -93,31 +151,54 @@ export function sortChanges({ files, read, basePaths, releaseAuthor }) {
   const refused = []
   const checks = []
   const baseHas = new Set(basePaths)
-  const guarded = new Set([...importClosure(["widgets/_shared/vite.ts"], read.base), ...importClosure(CLI_SECURITY, read.base)])
+  const guarded = importClosure(closureRoots(basePaths), read.base)
 
   for (const { status, path } of files) {
     const why = (text) => reasons.push(`${code(path)}: ${text}`)
     let m
 
-    if (/(^|\/)package\.json$/.test(path) && status === "M") {
+    if (ANYWHERE_GUARDED.some((re) => re.test(path))) {
+      why("instructions or configuration for agents, tools or the package manager")
+      continue
+    }
+    if (/(^|\/)package\.json$/.test(path) && status !== "M") {
+      why(status === "A" ? "a package added" : "a package removed")
+      continue
+    }
+    if (/(^|\/)package\.json$/.test(path)) {
       const change = manifestChange(read.base(path), read.head(path))
-      if (change.versionChanged && !releaseAuthor) refused.push(`${code(path)}: moves its version, which only the Version Packages pull request does`)
-      if (change.problems.length) why(change.problems.join("; "))
+      if (change.versionChanged && !releaseAuthor) {
+        // A catalog widget's release raises its version in an agent's pull
+        // request until ADR 0027's train lands (ADR 0028, step 5): the
+        // maintainer approves it. A published package's moves only in the
+        // Version Packages pull request.
+        let isPrivate = false
+        try {
+          isPrivate = JSON.parse(read.base(path)).private === true
+        } catch {}
+        if (/^widgets\/[a-z0-9][a-z0-9-]*\/package\.json$/.test(path) && isPrivate) why("raises the widget's version: a release")
+        else refused.push(`${code(path)}: moves its version, which only the Version Packages pull request does`)
+      }
+      if (change.problems.length) why(change.problems.map(oneLine).join("; "))
+      continue
+    }
+    if (/(^|\/)(pnpm-workspace\.yaml|pnpm-lock\.yaml)$/.test(path) && status !== "M") {
+      why(status === "A" ? "a workspace or lockfile added" : "a workspace or lockfile removed")
       continue
     }
     if (/(^|\/)pnpm-workspace\.yaml$/.test(path) && status === "M") {
       const { problems } = workspaceChange(read.base(path), read.head(path))
-      if (problems.length) why(problems.join("; "))
+      if (problems.length) why(problems.map(oneLine).join("; "))
       continue
     }
     if (path === "pnpm-lock.yaml" && status === "M") {
       const change = lockfileChange(read.base(path), read.head(path))
-      if (change.problems.length) why(change.problems.join("; "))
+      if (change.problems.length) why(change.problems.map(oneLine).join("; "))
       checks.push(...change.toCheck)
       continue
     }
     if (guarded.has(path)) {
-      why("a guardrail's code (the CLI's security modules, the catalog's build, and what they import)")
+      why("a guardrail's code (the CLI's security modules and deploy, the catalog's build, the scripts CI runs, and what they import)")
       continue
     }
     if ((m = /^widgets\/([a-z0-9][a-z0-9-]*)\/src\//.exec(path))) {
@@ -135,6 +216,10 @@ export function sortChanges({ files, read, basePaths, releaseAuthor }) {
     }
     if (path.startsWith("widgets/_shared/")) {
       if (SHARED_GUARDED.some((re) => re.test(path))) why("builds or checks the catalog")
+      continue
+    }
+    if (/^packages\/[^/]+\/tests\//.test(path) && testsGuarded(path, [read.base(path), read.head(path)], guarded)) {
+      why("tests a guardrail's code")
       continue
     }
     if ((m = /^packages\/[^/]+\/(src|tests)\//.exec(path))) continue
@@ -185,7 +270,7 @@ export async function guardrailsCheck({ pr, reviews, files, read, basePaths, con
   if (sorted.checks.length) {
     const minAge = minimumReleaseAge(read.base("pnpm-workspace.yaml"))
     const problems = await checkRegistry(sorted.checks, { lookup, minAgeMinutes: minAge ?? NaN, now })
-    for (const p of problems) reasons.push(`registry: ${p}`)
+    for (const p of problems) reasons.push(`registry: ${oneLine(p)}`)
   }
   if (!sameRepo) reasons.push("its commits come from a fork")
   if (![...config.agents, config.dependabot].includes(author)) reasons.push(`its author, ${code(author)}, isn't the agents' identity or Dependabot`)

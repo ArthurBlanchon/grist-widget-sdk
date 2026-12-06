@@ -41,7 +41,7 @@ The reasoning behind 0.4.0, and what it left for later, is the
      (or the repository moves to an organization);
   2. no GitHub App (the maintainer's direction of 2026-12-06): only the
      model's API key, for step 3;
-  3. the rulesets: `main` with `gate`, `guardrails` and `tests` from GitHub
+  3. the rulesets: `main` with `gate`, `guardrails-main` and `tests-main` from GitHub
      Actions, no bypass actor; `widgets-dist` and `gh-pages` without
      deletion or force push (step 2 of
      [the guardrails' setup](./docs/operations/guardrails.md#the-maintainers-setup):
@@ -91,7 +91,8 @@ The reasoning behind 0.4.0, and what it left for later, is the
      no App: computed from the base branch, run again on a review,
      delivery listed by author, path and content (dependencies by
      registry, integrity and age), versions only in the Version Packages
-     pull request, `widgets-dist`'s pushers read from the activity log. The code is in
+     pull request, `widgets-dist`'s pushers read from the activity log
+     (Cloudflare's build reads `widgets-dist` unchecked until step 4). The code is in
      [`docs/operations/guardrails.md`](./docs/operations/guardrails.md)'s
      workflows and scripts; done once the maintainer's setup (section 0,
      items 1 to 3) is in place and a guardrail pull request has merged on

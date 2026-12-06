@@ -3,15 +3,15 @@ import { test } from "node:test"
 
 import { ACTIONS_APP, branchesRuleset, mainRuleset } from "./rulesets.mjs"
 
-test("main: no bypass, and gate, guardrails and tests from GitHub Actions only", () => {
+test("main: no bypass, and gate, guardrails-main and tests-main from GitHub Actions only", () => {
   const r = mainRuleset()
   assert.deepEqual(r.bypass_actors, [])
   assert.deepEqual(r.conditions.ref_name.include, ["~DEFAULT_BRANCH"])
   const checks = r.rules.find((x) => x.type === "required_status_checks").parameters.required_status_checks
   assert.deepEqual(checks, [
     { context: "gate", integration_id: ACTIONS_APP },
-    { context: "guardrails", integration_id: ACTIONS_APP },
-    { context: "tests", integration_id: ACTIONS_APP },
+    { context: "guardrails-main", integration_id: ACTIONS_APP },
+    { context: "tests-main", integration_id: ACTIONS_APP },
   ])
   for (const type of ["deletion", "non_fast_forward", "pull_request"]) assert.ok(r.rules.some((x) => x.type === type), type)
 })

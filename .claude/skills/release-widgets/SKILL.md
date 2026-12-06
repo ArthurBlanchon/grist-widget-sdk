@@ -5,13 +5,15 @@ description: Release the catalog widgets of grist-widget-sdk whose build changed
 
 # Release catalog widgets
 
-**Merge authority:** [ADR 0012](../../../docs/decisions/0012-merge-authority.md)'s
-table, the stricter row winning. The agent merges patches and minors. A
-major (a column removed, renamed or retyped, a higher access, a new
-outbound host, options read differently) and **any security fix** need the
-maintainer's go, after an
-[independent review](../../../docs/operations/independent-review.md). If in
-doubt between a minor and a major, it is a major.
+**Merge authority:** every release is the maintainer's decision
+([ADR 0029](../../../docs/decisions/0029-releases-on-demand.md)): the agent
+prepares the pull request and merges it only on the maintainer's go naming
+it, after an [independent review](../../../docs/operations/independent-review.md)
+of everything each widget's build takes in since its last release (its
+directory, `widgets/_shared/`, `packages/core`, `pnpm-lock.yaml` and
+`pnpm-workspace.yaml`'s catalog), not only the diff. A scheduled run
+prepares and tells; it never merges. If in doubt between a minor and a
+major, it is a major.
 **Calls:** nothing; `catalog-upgrade` and `fix-issue` leave the work this
 skill releases.
 
@@ -62,7 +64,8 @@ version `widgets-dist` doesn't have, once, for good
 4. **One pull request** with every widget released this time. Its body
    lists the widgets, their versions and why. CI checks them all in a real
    Grist and compares each with its last release: read those lines, and
-   say for every change on screen whether it is intended.
+   say for every change on screen whether it is intended. Post the
+   release review on it, then ask the maintainer for their go.
 5. **After the merge, check each release is served** on both origins
    (`pnpm exec create-grist-widget verify-release
    https://gristwidgets.com/widgets/<slug>/<version>/ --channel

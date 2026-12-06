@@ -14,7 +14,7 @@ export const ACTIONS_APP = 15368
 /**
  * main: a pull request, and `gate`, `guardrails-main` and `tests-main` from GitHub
  * Actions (a commit status of the same name doesn't count), no bypass, no
- * deletion, no force push. `review` joins at step 3.
+ * deletion, no force push. No `review` check: models run only in sessions (ADR 0029).
  */
 export function mainRuleset() {
   return {

@@ -1,6 +1,8 @@
 # 0004. One version, one weekly train, published from main only
 
-- **Status:** accepted
+- **Status:** accepted; amended by
+  [ADR 0029](./0029-releases-on-demand.md): no weekly cadence, a release
+  is cut when the maintainer wants one
 - **Date:** 2026-11-14
 
 ## Context

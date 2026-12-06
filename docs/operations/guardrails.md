@@ -77,7 +77,7 @@ A pull request that changes a published package's `version` fails, whatever
 the approval, unless its author is in `releaseAuthors`: the Version Packages
 pull request's author, `github-actions[bot]`. A catalog widget's `version`
 (a private package) is raised in the release's pull request until ADR 0027's
-train lands (ADR 0028, step 5): that makes it a guardrail, which the
+train lands (ADR 0029, step 3): that makes it a guardrail, which the
 maintainer approves.
 
 **`tests`**, from `scripts/guardrails/tests-check.mjs`. It is static and
@@ -162,11 +162,15 @@ to the issue `ownerActivityIssue` names in `.github/guardrails.json` (until
 it is set, the oldest issue labelled `owner-activity`), and mentions the
 maintainer, so they get an email that a deleted comment doesn't take back.
 
-**A green `guardrails-main` isn't merge authority yet.** Until ADR 0028's
-step 6, `AGENTS.md`'s "Who merges what" still decides: a "Delivery" result
-on the SDK, the CLI, the template, a dependency's major, a widget's new
-outbound host or a breaking change still needs the maintainer's go. The
-check says so in its summary.
+**A green `guardrails-main` isn't merge authority.** `AGENTS.md`'s "Who
+merges what" decides, and only it: not the check's result, nor a reading of
+whether the setup below is in place. [ADR 0029](../decisions/0029-releases-on-demand.md)
+(decision 4) says what it becomes: at step 2, the maintainer's approval in
+GitHub instead of a go, on a guardrail and on npm-facing code
+(`packages/*/src/`, the template's `src/`, which the check holds as a
+guardrail until then); at step 4,
+once the release review (step 3) and the isolation have landed,
+npm-facing code merges as delivery. The check says so in its summary.
 
 ## The maintainer's setup
 
@@ -242,8 +246,9 @@ Three steps, with no App: one deploy key. Before them, one setting:
 
 Once step 2 is done, a guardrail pull request needs your approving review
 on GitHub instead of a go typed in a session. The independent review still
-comes first ([independent-review.md](./independent-review.md)), until step 3
-of the ADR makes it a check.
+comes first ([independent-review.md](./independent-review.md)): a session's,
+on the maintainer's subscription, posted on the pull request. It stays
+advice, never a check (ADR 0029: no model runs in CI).
 
 ## What the checks can't stop
 
@@ -258,8 +263,9 @@ The threat model of step 2.
     - in a widget;
     - from npm, in people's projects.
 
-    The automated review (step 3), the waits (step 6), and decision 2
-    (credentials never meet merged code) bound it.
+    The maintainer's release, after a review of everything since the last
+    one (ADR 0029), and decision 2 (credentials never meet merged code)
+    bound it.
 - **A guardrail check edited by the pull request it checks.**
   - **What protects it:** the workflow and its scripts run as `main` has
     them, and a change to `scripts/`, `.github/` or `.github/guardrails.json`
@@ -379,7 +385,8 @@ The threat model of step 2.
     workflows (ADR 0028, decision 1).
 - **A test made weaker but not fewer.**
   - **What protects it:** nothing here: `tests` counts calls and markers.
-  - **What is left:** the review's (ADR 0028, decision 4).
+  - **What is left:** the release review (ADR 0029, decision 3): until
+    then, nothing reads it on `main`.
 - **The owner's token left on an agent surface.**
   - **What protects it:** `owner-actions.yml` reports every push and review
     the owner account makes, with a mention that emails the maintainer, to
@@ -395,4 +402,5 @@ The threat model of step 2.
 - **An outside contribution re-pushed by an agent as its own.**
   - **What protects it:** nothing here: the author is the agents'
     identity.
-  - **What is left:** the review's (ADR 0028, Consequences).
+  - **What is left:** the release review (ADR 0029, decision 3): until
+    then, nothing reads it on `main`.

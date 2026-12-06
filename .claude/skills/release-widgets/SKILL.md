@@ -8,7 +8,7 @@ description: Release the catalog widgets of grist-widget-sdk whose build changed
 **Merge authority:** every release is the maintainer's decision
 ([ADR 0029](../../../docs/decisions/0029-releases-on-demand.md)): the agent
 prepares the pull request and merges it only on the maintainer's go naming
-it, after an [independent review](../../../docs/operations/independent-review.md)
+it, after a [release review](../../../docs/operations/independent-review.md#the-release-review)
 of everything each widget's build takes in since its last release (its
 directory, `widgets/_shared/`, `packages/core`, `pnpm-lock.yaml` and
 `pnpm-workspace.yaml`'s catalog), not only the diff. A scheduled run

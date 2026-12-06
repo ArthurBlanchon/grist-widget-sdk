@@ -56,10 +56,13 @@ screen.
 4. **The spec stays true.** A fix makes the widget do what `SPEC.md`
    already says. Adding a criterion the spec lacks is fine; changing or
    removing one is a request (above).
-5. **Release it** when it is a catalog widget: the version raised (a fix is
-   a patch; see `widgets/AGENTS.md`, Releasing) and its `CHANGELOG.md`
-   entry, written for the people using the widget, never pasted from the
-   issue. For the SDK or the CLI: `pnpm changeset`.
+5. **Leave the release to the maintainer** when it is a catalog widget: no
+   version raised, so the fix merges as the agent's, publishes no version,
+   and the daily "Unreleased widget changes" pull request prepares its
+   release, which is the maintainer's
+   ([ADR 0029](../../../docs/decisions/0029-releases-on-demand.md)). Its
+   changelog line is written there, for the people using the widget, never
+   pasted from the issue. For the SDK or the CLI: `pnpm changeset`.
 6. **Run the checks for what changed:** the widget's `test`, `typecheck`,
    `lint` and `build`, `node scripts/widgets/check-widgets.mjs <slug>`, and
    the real-Grist check; the SDK's own suite for `packages/core`. CI runs
@@ -78,5 +81,6 @@ screen.
    `--admin`, never past a red check. Otherwise, stop at a green pull
    request and ask for the go.
 10. **After the merge:** the issue closes with the pull request ("Fixes
-    #n", which ADR 0020 allows); for a widget, check the release is served
-    (`/widgets/<slug>/<version>/`) and say so on the issue in one comment.
+    #n", which ADR 0020 allows); for a widget, say on the issue in one
+    comment that the fix is on `/dev/` and ships with the widget's next
+    release.

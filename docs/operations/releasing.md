@@ -2,7 +2,7 @@
 
 > Read this before touching `.github/workflows/release.yml`, the `changeset`
 > job of `.github/workflows/ci.yml`, `.github/workflows/template-canary.yml`
-> or `.changeset/`. The weekly train itself is the `release-train` skill
+> or `.changeset/`. The train itself is the `release-train` skill
 > (`.claude/skills/release-train/`).
 
 Releases are driven by **[Changesets](https://github.com/changesets/changesets)**
@@ -148,10 +148,11 @@ run held up every later one, the Version Packages PR included.
 So a normal release is just: merge feature PRs (each with a changeset) → merge
 the Version PR. No local publish, no tokens, no OTP.
 
-### The release train: once a week
+### The release train: when the maintainer wants one
 
-The Version Packages PR collects every merged changeset until it is merged,
-so releases are batched by merging it **once a week**, or at once for a
+The Version Packages PR collects every merged changeset until it is merged.
+It is merged when the maintainer decides, any day, with no fixed cadence
+([ADR 0029](../decisions/0029-releases-on-demand.md)), and at once for a
 security fix. Widgets install a version only once it is a day old (pnpm's
 `minimumReleaseAge`): releases hours apart would have them upgrade to a
 version already replaced. Before merging it:

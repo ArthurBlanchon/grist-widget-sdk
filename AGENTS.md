@@ -42,7 +42,7 @@ maintainer's go. Two rows: the stricter one applies.
 | Changes the docs site's pages, `docs/` outside `decisions/`, `catalog/`, `TODO.md` | The agent |
 | Adds or fixes tests (never skips, deletes or weakens one) | The agent |
 | Bumps a dependency by a patch or a minor | The agent |
-| Raises a catalog widget's version: its release ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)) | The maintainer's go |
+| Raises or first declares a catalog widget's version: its release ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)) | The maintainer's go |
 | Changes a catalog widget in a breaking way, raises its access, or adds an outbound host | The maintainer's go |
 | Changes `packages/core/`, `packages/create-grist-widget/` or the template | The maintainer's go |
 | Changes what CI, `gate`, a release or a deploy runs: `.github/`, `scripts/`, `.githooks/`, `turbo.json`, the root `package.json`, `pnpm-workspace.yaml`, `apps/www`'s build configuration | The maintainer's go |
@@ -95,7 +95,7 @@ each says what it may merge.
   - `catalog-upgrade`: a dependency or SDK update across the catalog;
   - `release-widgets`: the widgets whose build changed, released and checked;
   - `sota-review`: a catalog category against the state of the art.
-- `release-train`: the weekly npm release;
+- `release-train`: the npm release, when the maintainer wants one;
 - `upgrade-reference-widgets`: the six widgets onto a new release;
 - `write-docs-page`: a docs page, to the site's rules;
 - `run-grist-widget-template-deploy`: the template's deploy, live.

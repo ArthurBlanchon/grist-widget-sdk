@@ -213,11 +213,12 @@ them, never merges it.
   resumed, never skipped.
 - **Records to update:**
   - with this record: the statuses of ADRs 0004, 0027 and 0028, and their
-    rows in the README; `AGENTS.md`'s widget rows, `upkeep.md` and the
-    `release-widgets` skill (every release is the maintainer's);
+    rows in the README; `AGENTS.md`'s widget rows, `upkeep.md`, the
+    `release-widgets` and `fix-issue` skills, `unreleased-widgets.yml`'s
+    text, and `independent-review.md`'s release review (every release is
+    the maintainer's);
   - at step 2: `AGENTS.md`'s "Who merges what" (decision 4);
-  - at step 3: `releasing.md`, `independent-review.md` (the release
-    review), the skills `release-train` and `release-widgets`, and
+  - at step 3: `releasing.md`, the skills `release-train` and `release-widgets`, and
     `upkeep.md` (the monthly widget release becomes a prepared release
     pull request, and a notice to the maintainer);
   - at step 4: `AGENTS.md` again, and the classifier's npm-facing rule

@@ -108,7 +108,8 @@ that raises a widget's version merges on their go, and once ADR 0028's step
 2 is set up, on their approving review of its head commit in GitHub (it is
 a guardrail), until ADR 0027's train takes the versions over
 ([guardrails](../docs/operations/guardrails.md)). A change can merge
-without raising it, as the agent's: it publishes nothing, and the
+without raising it, as the agent's: it publishes no version (its served
+demo document may still change, [site deploy](../docs/operations/site-deploy.md)), and the
 "Unreleased widget changes" pull request prepares its release.
 
 On the merge, the release job builds that version once into the

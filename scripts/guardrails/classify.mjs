@@ -253,9 +253,10 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
       why("a guardrail's code (what builds, checks, packs or deploys: the catalog's build, the scripts, the configuration files, and what they import)")
       continue
     }
-    // A widget's code and what it serves (ADR 0030): it reaches its users
-    // only through a release.
-    if ((m = /^widgets\/([a-z0-9][a-z0-9-]*)\/(src\/|public\/|index\.html$)/.exec(path))) {
+    // A widget's code (ADR 0030): it reaches its users only through a
+    // release. Its index.html and public/ stay guarded: the build places the
+    // CSP in index.html, and a public/ page ships without it (ADR 0016).
+    if ((m = /^widgets\/([a-z0-9][a-z0-9-]*)\/src\//.exec(path))) {
       if (!baseHas.has(`widgets/${m[1]}/package.json`)) why("a widget the base doesn't have (a new widget's first pull request)")
       continue
     }
@@ -280,7 +281,7 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
     // npm-facing code (ADR 0030): it reaches npm only through a release,
     // which the maintainer approves after a review of everything it ships.
     if (/^packages\/[^/]+\/(src|bin)\//.test(path) || /^packages\/[^/]+\/README\.md$/.test(path) || path.startsWith("packages/core/api/")) continue
-    if (/^templates\/grist-widget-template-vite\/(src\/|public\/|README\.md$|index\.html$)/.test(path)) continue
+    if (/^templates\/grist-widget-template-vite\/(src\/|README\.md$)/.test(path)) continue
     if (/^packages\/[^/]+\/tests\//.test(path)) continue
     if (/^\.changeset\/[^/]+\.md$/.test(path) && path !== ".changeset/README.md") {
       if (status !== "A") why("a changeset changed or removed (only an added one is delivery)")

@@ -26,8 +26,9 @@ anything not a regular file, such as a symlink or a submodule):
   `.github/guardrails.json`, and its head branch is in this repository;
 - it changes only the following (ADR 0030: the releases and the
   repository's process are the maintainer's, the rest the agents'):
-  - `widgets/<slug>/src/`, `public/` and `index.html`, for a widget the
-    base has.
+  - `widgets/<slug>/src/`, for a widget the base has. Its `index.html` and
+    `public/` are guarded: the build puts the Content Security Policy into
+    `index.html`, and a page in `public/` ships without it (ADR 0016).
   - `widgets/_shared/`, except for:
     - `vite.ts` and what it imports, and what any script in `scripts/`
       imports (`report.mjs`, which `check-widgets` runs, for one);
@@ -40,9 +41,8 @@ anything not a regular file, such as a symlink or a submodule):
       they set how every widget is built and checked.
   - npm-facing code, which reaches npm only through a release:
     `packages/*/src/`, `bin/`, `tests/` and `README.md`,
-    `packages/core/api/`, and the template's `src/`, `public/`,
-    `index.html` and `README.md`, except for what builds, checks, packs or
-    deploys:
+    `packages/core/api/`, and the template's `src/` and `README.md`,
+    except for what builds, checks, packs or deploys:
     - what a script in `scripts/` or a package's `scripts/`, a
       `*.config.*` file or the site's code imports: today the CLI's
       `check`, `deploy`, `demo`, `demo-page` (which writes into the site's
@@ -132,8 +132,8 @@ gives no owner to the paths where a change can be delivery: there, the
 check decides, from the change's author and content. The paths it leaves
 to the check are:
 
-- `widgets/<slug>/src/`, `index.html`, `SPEC.md` and `package.json` (and
-  the map's `public/`), for each widget by name, so a new widget or package (its manifest runs its install
+- `widgets/<slug>/src/`, `SPEC.md` and `package.json`, for each widget by
+  name, so a new widget or package (its manifest runs its install
   scripts) stays the maintainer's until its first pull request adds its
   lines;
 - `widgets/_shared/`, apart from what builds or checks the catalog (the
@@ -142,9 +142,8 @@ to the check are:
 - `packages/<name>/src/`, `bin/`, `tests/` and `README.md`, and
   `packages/core/api/`, apart from the CLI modules a script imports and the
   tests that name or import guarded code (those, the docs' snippets check,
-  the API reference's test); the template's `src/`, `public/`,
-  `index.html` and `README.md`; and the packages' and the template's
-  `package.json`;
+  the API reference's test); the template's `src/` and `README.md`; and
+  the packages' and the template's `package.json`;
 - `pnpm-lock.yaml`, the `pnpm-workspace.yaml` files, the root
   `package.json` and `TODO.md`;
 - `apps/www/content/`, `catalog/`,
@@ -177,7 +176,9 @@ alone, or if GitHub's API reports errors in it (an unknown owner, a renamed
 login), no pull request is delivery. So too once `main`'s rules require
 `guardrails-main` or `tests-main` but not the code owner's review, with a
 push dismissing it (a partial setup, or a later edit): CODEOWNERS binds
-only through that rule. Until step 2 of the setup, `main` requires neither
+only through that rule. The check reads rulesets (`rules/branches`), not
+classic branch protection: keep `main`'s rules in rulesets only (setup
+step 2). Until step 2 of the setup, `main` requires neither
 the checks nor that review, and nothing here is enforced: `AGENTS.md`'s
 "Who merges what" decides.
 
@@ -335,9 +336,18 @@ public repositories since 2026-12-02. Leave that block in place.
      there): deployment branches `main` only, and you as its required
      reviewer, with "Prevent self-review" on ([ADR 0029](../decisions/0029-releases-on-demand.md),
      decision 1): a widget's release is then your approval of that job,
-     outside any check, while a check can be forged. Add the private
+     outside any check, while a check can be forged. Approve only the run
+     of the release's own merge commit (ADR 0030). With "Prevent
+     self-review", a run your account starts (your own merge, a re-run) can't
+     be approved: release pull requests are merged as the agents' identity.
+     Add the private
      key there as the secret `WIDGETS_DIST_DEPLOY_KEY`, then delete both
      files.
+   - Give the `npm` environment the same: you as its required reviewer,
+     with "Prevent self-review" on, the Version Packages pull request merged
+     by the agents' identity, and its run approved only for that merge
+     commit (ADR 0030). `github-pages` keeps no reviewer: the site deploys
+     without you (ADR 0030), and Cloudflare Pages has no such gate anyway.
    - Check that the `github-pages` and `npm` environments deploy from
      `main` only, and that Cloudflare Pages' production branch is `main`:
      an older workflow version dispatched from a branch would otherwise

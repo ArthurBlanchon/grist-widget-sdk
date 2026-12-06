@@ -8,7 +8,13 @@
   - [ADR 0028](./0028-continuous-delivery.md), decision 3: the list of
     delivery grows by what decision 2 below gives the agents;
   - [ADR 0029](./0029-releases-on-demand.md), decision 4 and its step 4:
-    npm-facing code is delivery now, not once `/dev/` is isolated.
+    npm-facing code is delivery now, not once `/dev/` is isolated;
+  - [ADR 0016](./0016-widget-csp.md), [ADR 0017](./0017-widget-options-version.md)
+    and [ADR 0027](./0027-widget-release-train.md) (its "what an agent
+    merges"): an outbound host added to a spec's `csp:`, a `migrate` that
+    reads options differently, a raised access or a breaking change merges
+    as the agents' (decision 2), and its release review names it. The
+    policy's placement stays guarded (decision 1).
 
 ## Context
 
@@ -46,6 +52,10 @@ very approval the releases rest on.
      `turbo.json`, the root `package.json`'s scripts and
      `pnpm-workspace.yaml`'s settings, and the package manager's
      configuration;
+   - **where a widget's Content Security Policy is placed:** its
+     `index.html` and `public/` (ADR 0016: the build puts the policy into
+     `index.html`, and a page in `public/` ships without it), and the
+     template's;
    - **what builds, checks, packs or deploys:** every `*.config.*` file,
      the packages' `scripts/` and TypeScript and lint configuration,
      `widgets/_shared/`'s build and check files, the site's code
@@ -60,28 +70,34 @@ very approval the releases rest on.
    - **anything new outside the list in decision 2**, a new package or
      widget included (its manifest's install scripts run in CI).
 2. **The agents', once green:**
-   - **npm-facing code:** the SDK's and the CLI's `src/`, `bin/`, README
-     and API report, the template's `src/`, `public/`, `index.html` and
-     README, and their tests. The CLI's security modules leave the
+   - **npm-facing code:** the SDK's and the CLI's `src/`, `bin/`, `tests/`,
+     README and API report (`packages/core/api/`), and the template's
+     `src/` and README. Their manifests outside a dependency's range, their
+     TypeScript configuration (`packages/core/tsconfig/`, the template's
+     `tsconfig*.json`) and the template's other files stay guarded. The CLI's security modules leave the
      guardrails with it: `protect`, `age-exceptions`, `release-check`,
      `verify-release`, `upgrade`, `update`, `package-manager`, and the
      `bin/` entries `create-grist-widget` and `grist-widget-deploy`. They
      run in widget owners' repositories, with an admin `gh` token
      (`protect`) or a write token (the deploy), and reach them only through
      an npm release;
-   - **the catalog widgets:** their code, spec (its criteria kept, ADR
-     0020), page and public files, whether the change is breaking, raises
-     access or adds an outbound host. It ships only in a release, whose
-     review names such a change and the version it calls for;
+   - **the catalog widgets:** their `src/` and spec (its criteria kept,
+     ADR 0020), whether the change is breaking, raises access, adds an
+     outbound host to the spec's `csp:` or reads options differently. It
+     ships only in a release, whose review names such a change and the
+     version it calls for;
    - **`widgets/_shared/`** outside its build and check files;
    - **the site's pages** (`apps/www/content/`), `docs/` outside
      `decisions/` and `operations/`, `catalog/`, and a done item leaving
      `TODO.md`;
-   - **dependency updates of any size,** within what the `guardrails`
-     check allows: an existing direct dependency's range moved, every
-     package the lockfile adds or changes from the registry with its
-     integrity, and older than ADR 0006's age. A new dependency stays a
-     guardrail.
+   - **dependency updates,** within what the `guardrails` check allows:
+     an existing direct dependency's range moved, every package the
+     lockfile adds or changes from the registry with its integrity, and
+     older than ADR 0006's age. Any amount for what ships in a widget or a
+     package; a major of what builds or checks (a `devDependency`, the
+     root's, `apps/www`'s or a `catalog:` entry used as one) needs the go,
+     since it takes effect at its merge, in CI and in the site's build. A
+     new dependency stays a guardrail.
 
    A test is never skipped, deleted or made weaker to get green
    (`AGENTS.md`).
@@ -112,6 +128,14 @@ very approval the releases rest on.
 
 - **The maintainer approves:** releases, and changes to the process. They
   read an independent review before each (ADR 0012).
+- **A release can still be built from a later commit than the one its
+  review read** (before this record too): the widgets' release job builds
+  every declared, unreleased version from the commit its run is on, and
+  the npm publish runs on any push while a version is unpublished. With
+  more merged unread, that matters more: tying each release to its
+  reviewed tree is the first item of `TODO.md`'s section 1. Until then,
+  the maintainer approves a release's environment only for the run of its
+  own merge commit.
 - **The CLI's security modules rest on the npm release review.** A change
   to `protect`, the deploy or the age checks reaches other people's CI,
   with their tokens, only in a release; that release's review is the one

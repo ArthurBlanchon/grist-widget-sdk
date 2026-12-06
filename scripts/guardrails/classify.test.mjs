@@ -48,7 +48,7 @@ test("source, specs that keep their criteria, added changesets and docs are deli
   assert.equal(sorted.delivery, true)
 })
 
-test("npm-facing code and a widget's page are delivery (ADR 0030)", () => {
+test("npm-facing code is delivery (ADR 0030)", () => {
   const sorted = reasons({
     "packages/core/src/sdk/x.ts": "export {}\n",
     "packages/core/api/grist-widget-sdk.api.md": "\n",
@@ -60,8 +60,6 @@ test("npm-facing code and a widget's page are delivery (ADR 0030)", () => {
     "packages/create-grist-widget/tests/protect.test.mjs": 'import { p } from "../src/protect.mjs"\n',
     "templates/grist-widget-template-vite/src/app/App.tsx": "\n",
     "templates/grist-widget-template-vite/README.md": "\n",
-    "widgets/map/index.html": "\n",
-    "widgets/map/public/x.geojson": "{}\n",
   })
   assert.deepEqual(sorted.reasons, [])
 })
@@ -77,11 +75,15 @@ test("what builds stays a guardrail around them: configuration, packages' script
     "widgets/map/CHANGELOG.md": "\n",
     "widgets/map/eslint.config.js": "\n",
     "widgets/newone/index.html": "\n",
+    // The build places the CSP in index.html; a public/ page ships without it.
+    "widgets/map/index.html": "\n",
+    "widgets/map/public/x.html": "\n",
+    "templates/grist-widget-template-vite/index.html": "\n",
     // The site's code runs in the build that places the released widgets.
     "apps/www/components/x.tsx": "\n",
     "apps/www/app/page.tsx": "\n",
   })
-  assert.equal(sorted.reasons.length, 11)
+  assert.equal(sorted.reasons.length, 14)
 })
 
 test("guardrails: the build, what a script imports, workflows, scripts, records", () => {

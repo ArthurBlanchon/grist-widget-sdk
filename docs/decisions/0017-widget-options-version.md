@@ -1,6 +1,8 @@
 # 0017. Widget options carry the version that wrote them
 
-- **Status:** accepted
+- **Status:** accepted; amended by [ADR 0030](./0030-process-and-releases.md):
+  a `migrate` that reads options differently merges as the agents',
+  named by its release review
 - **Date:** 2026-11-15
 
 ## Context

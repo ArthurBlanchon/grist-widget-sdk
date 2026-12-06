@@ -1,6 +1,8 @@
 # 0016. A Content Security Policy in every catalog widget's page
 
-- **Status:** accepted
+- **Status:** accepted; amended by [ADR 0030](./0030-process-and-releases.md):
+  a host added to a spec's `csp:` merges as the agents', named by its
+  release review; where the policy is placed stays the maintainer's
 - **Date:** 2026-11-15
 - **Amended:** 2026-11-21: scripts from the widget's own files only; each
   build ships a pinned copy of the plugin API (below)

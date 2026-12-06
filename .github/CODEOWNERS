@@ -18,7 +18,8 @@
 
 # Where a change can be delivery: no owner. npm-facing code, the site's
 # pages (not its code, which runs in the build that places the released
-# widgets), the widgets' code and pages. Packages and widgets by name:
+# widgets), the widgets' code (not their index.html or public/, where the
+# CSP is placed, ADR 0016). Packages and widgets by name:
 # a new one (its manifest, its install scripts) is the maintainer's until
 # its first pull request, which adds its lines here.
 /TODO.md
@@ -35,57 +36,38 @@
 /packages/create-grist-widget/src/
 /packages/create-grist-widget/tests/
 /templates/grist-widget-template-vite/README.md
-/templates/grist-widget-template-vite/index.html
-/templates/grist-widget-template-vite/public/
 /templates/grist-widget-template-vite/src/
 /widgets/_shared/
-/widgets/attachment-viewer/index.html
 /widgets/attachment-viewer/src/
 /widgets/attachment-viewer/SPEC.md
-/widgets/bulk-editor/index.html
 /widgets/bulk-editor/src/
 /widgets/bulk-editor/SPEC.md
-/widgets/chart-builder/index.html
 /widgets/chart-builder/src/
 /widgets/chart-builder/SPEC.md
-/widgets/document-template/index.html
 /widgets/document-template/src/
 /widgets/document-template/SPEC.md
-/widgets/duplicate-finder/index.html
 /widgets/duplicate-finder/src/
 /widgets/duplicate-finder/SPEC.md
-/widgets/file-uploader/index.html
 /widgets/file-uploader/src/
 /widgets/file-uploader/SPEC.md
-/widgets/gantt/index.html
 /widgets/gantt/src/
 /widgets/gantt/SPEC.md
-/widgets/grouped-view/index.html
 /widgets/grouped-view/src/
 /widgets/grouped-view/SPEC.md
-/widgets/kanban-board/index.html
 /widgets/kanban-board/src/
 /widgets/kanban-board/SPEC.md
-/widgets/mail-merge/index.html
 /widgets/mail-merge/src/
 /widgets/mail-merge/SPEC.md
-/widgets/map/index.html
-/widgets/map/public/
 /widgets/map/src/
 /widgets/map/SPEC.md
-/widgets/mermaid-diagram/index.html
 /widgets/mermaid-diagram/src/
 /widgets/mermaid-diagram/SPEC.md
-/widgets/record-editor/index.html
 /widgets/record-editor/src/
 /widgets/record-editor/SPEC.md
-/widgets/record-selector/index.html
 /widgets/record-selector/src/
 /widgets/record-selector/SPEC.md
-/widgets/schema-viewer/index.html
 /widgets/schema-viewer/src/
 /widgets/schema-viewer/SPEC.md
-/widgets/signature-pad/index.html
 /widgets/signature-pad/src/
 /widgets/signature-pad/SPEC.md
 

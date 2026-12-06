@@ -68,6 +68,14 @@ The reasoning behind 0.4.0, and what it left for later, is the
 
 ## 1. The release train, then continuous delivery
 
+- [ ] **Each release built from the tree its review read** ([ADR 0030](./docs/decisions/0030-process-and-releases.md),
+  Consequences; the maintainer's go, it changes `scripts/`):
+  `release-check` refuses unless `$GITHUB_SHA` is the commit that first
+  declares the version, or holds the same tree under `widgets/<slug>`,
+  `widgets/_shared`, `packages/core` and the lockfile; `release-plan`
+  publishes only from the Version Packages merge commit. Until then, the
+  maintainer approves `widgets-dist` and `npm` only for the run of the
+  release's own merge commit.
 - [ ] **The widget release train** ([ADR 0027](./docs/decisions/0027-widget-release-train.md)),
   once accepted, in its order, each on the maintainer's go. The npm
   packages and the catalog are released apart: approving one releases

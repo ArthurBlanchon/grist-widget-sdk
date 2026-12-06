@@ -6,13 +6,16 @@ description: Take a dependency or SDK update across every catalog widget of gris
 # Upgrade the catalog
 
 **Merge authority:** [`AGENTS.md`](../../../AGENTS.md)'s "Who merges what".
-An existing dependency's range moved, by any amount, merges as the agent's
-once green, within what the `guardrails` check allows
-([ADR 0030](../../../docs/decisions/0030-process-and-releases.md)); a new
-dependency, or a change to `pnpm-workspace.yaml`'s settings (anything but a
-`catalog:` range), needs the maintainer's go after an
-[independent review](../../../docs/operations/independent-review.md). The
-update ships only in a release, whose review reads it.
+An existing dependency's range moved merges as the agent's once green,
+within what the `guardrails` check allows
+([ADR 0030](../../../docs/decisions/0030-process-and-releases.md)): by any
+amount for what ships in a widget or a package, by a patch or a minor for
+what builds or checks (vite, TypeScript, ESLint, Vitest, the site's Next and
+Fumadocs). A major of those, a new dependency, or a change to
+`pnpm-workspace.yaml`'s settings (anything but a `catalog:` range) needs
+the maintainer's go after an
+[independent review](../../../docs/operations/independent-review.md): it
+takes effect at its merge, in CI and in the site's build.
 **Calls:** `release-widgets`, which prepares the release once a month for
 the maintainer to merge (or at once for a security fix, on the go) for the
 widgets whose build changed.

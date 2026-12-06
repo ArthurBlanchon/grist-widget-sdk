@@ -19,7 +19,8 @@ A pull request is **delivery** when both hold (a path that sets what agents
 or tools do is a guardrail first, wherever it is: an `AGENTS.md` or
 `CLAUDE.md`, a `.claude/`, `.github/` or `.githooks/` directory, `.mcp.json`,
 `.npmrc` and other package-manager or git configuration, an added or removed
-`package.json`, workspace or lockfile):
+`package.json`, workspace or lockfile, and anything not a regular file, such
+as a symlink or a submodule):
 
 - its author is the agents' identity or `dependabot[bot]`, as listed in
   `.github/guardrails.json`, and its head branch is in this repository;
@@ -37,18 +38,22 @@ or tools do is a guardrail first, wherever it is: an `AGENTS.md` or
       they set how every widget is built and checked.
   - `packages/*/src/` and `packages/*/tests/`, except for:
     - the CLI's security modules (`protect`, `deploy`, `age-exceptions`,
-      `release-check`, `verify-release`, `upgrade`), its deploy
-      (`bin/grist-widget-deploy.mjs`), and what they import;
+      `release-check`, `verify-release`, `upgrade`, and, stricter than the
+      ADR, `update` and `package-manager`), its entry
+      (`bin/create-grist-widget.mjs`) and deploy
+      (`bin/grist-widget-deploy.mjs`), and what they import: today, the
+      whole CLI;
     - what any script in `scripts/` imports (`demo-page.mjs`, which writes
       into the site's `_headers`, for one);
-    - the tests of all these: a test that imports one, names its path, or
-      is named after it.
+    - the tests of all these, and of `_shared`'s guarded files: a test that
+      imports one, names its path, or is named after it.
   - The template's `src/`.
   - A widget's `SPEC.md` that keeps every `**AC-n**`.
   - Added `.changeset/*.md` files.
   - `apps/www/content/`, `docs/` outside `decisions/` and `operations/`,
     and `catalog/`.
-  - `TODO.md`, when lines are only removed, and no heading.
+  - `TODO.md`, when only whole top-level items are removed (an item and
+    its indented lines), and nothing else.
   - Dependency ranges (`scripts/guardrails/deps.mjs`):
     - In a `package.json`: an existing dependency's range, moved to another
       plain range or `catalog:`, with nothing else changed.
@@ -103,16 +108,18 @@ The workflow has three jobs:
 
 A result is computed for the run's own head commit, from its event: if the
 pull request has moved on (a re-run of an old run, or a push since), the run
-fails, and the latest run gives the result. Each check job also fails, never
-skips, unless the pull request's base is `main`.
+fails, and the latest run gives the result. It also fails unless its
+checkout of `main` is still `main`'s tip: update the branch for a fresh run.
+Each check job also fails, never skips, unless the pull request's base is
+`main`.
 
 After a review, `review-relay.yml` runs, and its run starts
-`guardrails-rerun.yml` from the default branch. It waits for the reviewed
-commit's latest `guardrails` run to finish, then re-runs it, so the checks
-read the reviews again. A re-run runs the commit of `main` its first run
-ran, and GitHub refuses one after 30 days: for a review later than that, or
-to check a pull request against a newer `main`, push again, or close and
-reopen it.
+`guardrails-rerun.yml` from the default branch. While an open pull
+request's head is still the reviewed commit, it waits for that commit's
+latest `guardrails` run to finish, then re-runs it, so the checks read the
+reviews again. A re-run runs the commit of `main` its first run ran, so it
+fails once `main` has moved, and GitHub refuses one after 30 days: then
+update the branch, which gives a fresh run.
 
 GitHub Actions reports the checks itself, with no App. Nothing else can
 report a green check of those names from GitHub Actions:
@@ -170,6 +177,10 @@ Three steps, with no App: one deploy key.
      `secrets`, `variables` or `environments` permission.
    - `.github/guardrails.json` names the agents' identity and the
      maintainer.
+   - The secret `CHANGESET_PUSH_TOKEN` stays unset: delete it if present
+     ([releasing.md](./releasing.md)). A token with `workflows` is a second
+     identity holding it, and the Version Packages pull request must come
+     from `github-actions[bot]`, on `changeset-release/main`.
    - From then on, a pull request that changes `.github/workflows/` can't
      be pushed by an agent: the agents prepare it, and you push the branch
      they hand you.
@@ -186,17 +197,20 @@ Three steps, with no App: one deploy key.
 
    From then on:
    - `main` requires `gate`, `guardrails-main` and `tests-main` from GitHub
-     Actions, with no bypass;
+     Actions, with no bypass, on a branch up to date with `main`;
    - `widgets-dist` and `gh-pages` take pushes from a deploy key only.
 
    Do step 3 first, or the next release can't push `widgets-dist`.
 3. **The `widgets-dist` deploy key.**
    - Make a key pair: `ssh-keygen -t ed25519 -N "" -f widgets-dist`.
-   - Settings, Deploy keys: add `widgets-dist.pub`, with write access. It
-     is the repository's only deploy key.
-   - Settings, Environments: create `widgets-dist`, with deployment
-     branches `main` only and no reviewer. Add the private key there as
-     the secret `WIDGETS_DIST_DEPLOY_KEY`, then delete both files.
+   - Settings, Deploy keys: add `widgets-dist.pub`, with write access.
+     Check it is the repository's only deploy key: the ruleset lets any
+     deploy key through.
+   - Settings, Environments: configure `widgets-dist` (GitHub creates it
+     the first time the release job names it; create it if it isn't
+     there): deployment branches `main` only, no reviewer. Add the private
+     key there as the secret `WIDGETS_DIST_DEPLOY_KEY`, then delete both
+     files.
    - Check that the `github-pages` and `npm` environments deploy from
      `main` only, and that Cloudflare Pages' production branch is `main`:
      an older workflow version dispatched from a branch would otherwise
@@ -238,14 +252,17 @@ The threat model of step 2.
     - declared by its dependent's manifest on the registry, at a version
       its range (or an override) allows.
 
-    An importer's version must satisfy its specifier.
+    An importer's version must satisfy its specifier, and the file must
+    keep `pnpm`'s own layout (no YAML anchors, tags, nested flows or
+    repeated keys that a reader could take two ways).
   - **What is left:** a version the ranges allow, older than the one
     `pnpm` would pick. The gate's frozen install refuses a lockfile that
     doesn't match the manifests, but not one that picks another allowed
     version.
 - **A branch started before a guarded import was added.**
   - **What protects it:** what is guarded is read at the merge-base and at
-    `main`'s tip, which the pull request merges into.
+    `main`'s tip, which the pull request merges into. `main` requires the
+    branch to be up to date, so the tip read is the one it merges into.
   - **What is left:** nothing.
 - **A forged check.**
   - **What protects it:**
@@ -278,10 +295,13 @@ The threat model of step 2.
   - **What is left:** the check doesn't re-run and stays red. A re-run from
     the Actions tab, or the next push, brings it back.
 - **A classifier fixed on `main` after a pull request's first run.**
-  - **What protects it:** a push runs `main` as it is now.
-  - **What is left:** a review's re-run still runs the older classifier.
-    `main` doesn't require a branch to be up to date, which would re-run
-    every pull request's CI before each merge.
+  - **What protects it:**
+    - `main` requires a branch to be up to date before it merges;
+    - a run fails unless its checkout is `main`'s tip now, so a review's
+      re-run after `main` moved fails, and updating the branch gives a
+      fresh run with the current classifier.
+  - **What is left:** nothing. The cost: a pull request is updated, and
+    its CI runs again, whenever `main` moved before its merge.
 - **A push to `widgets-dist` by anyone but the release job.** That
   includes an older version of `deploy-apps.yml` dispatched from an
   agent's branch, which pushes as `github-actions[bot]`.

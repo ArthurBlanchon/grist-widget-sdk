@@ -12,8 +12,13 @@ import { dirname, posix } from "node:path"
 import { checkRegistry, lockfileChange, manifestChange, minimumReleaseAge, workspaceChange } from "./deps.mjs"
 import { criteria } from "./tests-check.mjs"
 
-/** The CLI's security modules (ADR 0028, decision 3): the guardrails of every widget repository made with it. */
-export const CLI_SECURITY = ["protect", "deploy", "age-exceptions", "release-check", "verify-release", "upgrade"].map(
+/**
+ * The CLI's security modules (ADR 0028, decision 3): the guardrails of every
+ * widget repository made with it. `update` (the 7-day age on SDK updates)
+ * and `package-manager` (installs with pnpm, for its age check) are
+ * stricter than the ADR's list.
+ */
+export const CLI_SECURITY = ["protect", "deploy", "age-exceptions", "release-check", "verify-release", "upgrade", "update", "package-manager"].map(
   (m) => `packages/create-grist-widget/src/${m}.mjs`,
 )
 
@@ -50,26 +55,31 @@ const ANYWHERE_GUARDED = [
 ]
 
 /**
- * The roots of the guarded import closure: the CLI's security modules and
- * its deploy (which runs next to a write token in every widget repository),
+ * The roots of the guarded import closure: the CLI's security modules, its
+ * entry, and its deploy (which runs next to a write token in every widget
+ * repository),
  * the catalog's build, and every script CI, a release or a deploy runs.
  * What they import is a guardrail too.
  */
 export const closureRoots = (basePaths) => [
   "widgets/_shared/vite.ts",
+  ...basePaths.filter((p) => /\.(m?js|cjs|tsx?|mts)$/.test(p) && SHARED_GUARDED.some((re) => re.test(p))),
   ...CLI_SECURITY,
   "packages/create-grist-widget/bin/grist-widget-deploy.mjs",
+  // Its entry: what it imports runs in the process that runs `protect` and `upgrade`.
+  "packages/create-grist-widget/bin/create-grist-widget.mjs",
   ...basePaths.filter((p) => /^scripts\/.+\.(m?js|cjs|ts|mts)$/.test(p)),
 ]
 
 /**
- * Whether a package's test tests guarded code: what it imports reaches a
- * guarded module, it names one by its path in the package (as
- * deploy-imports.test.mjs does) or runs the package's `bin/`, or it is
- * named after one. `read` gives the base's text of what it imports.
+ * Whether a package's test (or a `widgets/_shared/*.test.*`) tests guarded
+ * code: what it imports reaches a guarded module, it names one by its path
+ * in the package (as deploy-imports.test.mjs does) or runs the package's
+ * `bin/`, or it is named after one. `read` gives the base's text of what it
+ * imports.
  */
 export function testsGuarded(path, texts, guarded, read = () => null) {
-  const m = /^(packages\/[^/]+)\/tests\/(.+)$/.exec(path)
+  const m = /^(packages\/[^/]+)\/tests\/(.+)$/.exec(path) ?? /^(widgets\/_shared)\/(.+\.test\.[^/]+)$/.exec(path)
   if (!m) return false
   const pkg = m[1]
   const mine = [...guarded].filter((g) => g.startsWith(`${pkg}/`)).map((g) => g.slice(pkg.length + 1))
@@ -118,10 +128,11 @@ export function importClosure(roots, read) {
 }
 
 /**
- * Whether `head` is `base` with whole list items removed (a `- ` or `1. `
- * line with every line indented under it), and blank lines: a done item
- * leaving TODO.md. A heading, a paragraph or part of an item removed, or a
- * line added or changed, is not.
+ * Whether `head` is `base` with whole top-level list items removed (a `- `
+ * or `1. ` line at the margin, with every line indented under it), and
+ * blank lines: a done item leaving TODO.md. A heading, a paragraph, a
+ * sub-item (which may be a constraint on its item) or part of an item
+ * removed, or a line added or changed, is not.
  */
 export function onlyRemovesLines(base, head) {
   const a = base.split("\n")
@@ -139,19 +150,18 @@ export function onlyRemovesLines(base, head) {
   // blank lines between them included.
   const items = []
   for (let start = 0; start < a.length; start++) {
-    const m = /^(\s*)(?:[-*+]|\d+[.)])\s/.exec(a[start])
-    if (!m) continue
+    if (!/^(?:[-*+]|\d+[.)])\s/.test(a[start])) continue
     let end = start
     for (let j = start + 1; j < a.length; j++) {
       if (!a[j].trim()) continue
-      if (indent(a[j]) <= m[1].length) break
+      if (indent(a[j]) === 0) break
       end = j
     }
     items.push({ start, end })
   }
   for (const r of removed) {
     if (!a[r].trim()) continue
-    const item = items.filter((x) => x.start <= r && r <= x.end).at(-1)
+    const item = items.find((x) => x.start <= r && r <= x.end)
     if (!item) return false
     for (let j = item.start; j <= item.end; j++) if (!removed.has(j)) return false
   }
@@ -186,9 +196,15 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
   const guarded = importClosure(closureRoots(basePaths), read.base)
   if (tip) for (const f of importClosure(closureRoots(tip.paths), tip.read)) guarded.add(f)
 
-  for (const { status, path } of files) {
+  for (const { status, path, mode } of files) {
     const why = (text) => reasons.push(`${code(path)}: ${text}`)
     let m
+
+    // A symlink or a submodule is never delivery, whatever its path.
+    if (status !== "D" && mode !== undefined && mode !== "100644" && mode !== "100755") {
+      why(`not a regular file (mode ${oneLine(mode)})`)
+      continue
+    }
 
     if (ANYWHERE_GUARDED.some((re) => re.test(path))) {
       why("instructions or configuration for agents, tools or the package manager")
@@ -250,6 +266,7 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
     }
     if (path.startsWith("widgets/_shared/")) {
       if (SHARED_GUARDED.some((re) => re.test(path))) why("builds or checks the catalog")
+      else if (testsGuarded(path, [read.base(path), read.head(path)], guarded, read.base)) why("tests a guardrail's code")
       continue
     }
     if (/^packages\/[^/]+\/tests\//.test(path) && testsGuarded(path, [read.base(path), read.head(path)], guarded, read.base)) {
@@ -298,7 +315,8 @@ export async function guardrailsCheck({ pr, reviews, files, read, basePaths, tip
   const author = pr.user?.login
   const headSha = pr.head?.sha
   const sameRepo = pr.head?.repo?.full_name === pr.base?.repo?.full_name
-  const releaseAuthor = sameRepo && config.releaseAuthors.includes(author)
+  // The Version Packages pull request: its bot, from its own branch.
+  const releaseAuthor = sameRepo && config.releaseAuthors.includes(author) && pr.head?.ref === "changeset-release/main"
   const sorted = sortChanges({ files, read, basePaths, releaseAuthor, tip })
   const reasons = [...sorted.reasons]
   if (sorted.checks.length || sorted.edges.length) {

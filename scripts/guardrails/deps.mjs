@@ -205,6 +205,73 @@ export function minimumReleaseAge(workspaceText) {
   return m ? Number(m[1]) : null
 }
 
+/** Keys pnpm writes with an inline collection as their value, at 4 spaces in `packages:`. */
+const FLOW_KEYS = new Set(["resolution", "engines", "cpu", "os", "libc"])
+
+/**
+ * Why a lockfile isn't in the layout pnpm v9 writes, or [] if it is. The
+ * other functions here read the lockfile line by line, as pnpm writes it;
+ * YAML allows the same data written otherwise (inline collections, other
+ * indentation, anchors, tags, block scalars, duplicate keys...), which they
+ * would misread and pnpm would not. So anything else is refused:
+ * - two spaces per level, a key with no value always opening a level;
+ * - `key:`, `key: scalar` or `- scalar` lines only, top-level keys
+ *   unquoted, no key twice under the same parent;
+ * - an inline collection only as pnpm writes one: `{}` for a whole entry,
+ *   or one flat `{…}`/`[…]` under `resolution`, `engines`, `cpu`, `os` or
+ *   `libc`;
+ * - a scalar plain or single-quoted, never an anchor, alias, tag, block
+ *   scalar or flow collection.
+ */
+export function layoutProblems(text) {
+  const problems = []
+  const lines = text.split("\n")
+  const stack = [] // { indent, keys }: the keys opened, and their children's names
+  let top = { keys: new Set() }
+  let openIndent = null // the indent of a key line with no value, just read
+  const scalar = (v) =>
+    /^'(?:[^']|'')*'$/.test(v) || (/^[^\s'"{}\[\],&*!|>%@`#?:-][^]*$/.test(v) && !/: |\s#/.test(v)) || /^-\d/.test(v) || /^-[^\s]/.test(v)
+  for (let n = 0; n < lines.length; n++) {
+    const line = lines[n]
+    const at = `line ${n + 1}`
+    if (!line.trim()) continue
+    if (/[\t\r]/.test(line)) return [`${at}: a tab or carriage return`]
+    const indent = line.length - line.trimStart().length
+    const body = line.slice(indent)
+    while (stack.length && stack.at(-1).indent >= indent) stack.pop()
+    const expected = stack.length ? stack.at(-1).indent + 2 : 0
+    if (openIndent !== null && indent !== openIndent + 2) return [`${at}: a key with no value and nothing under it, or a level not two spaces deeper`]
+    if (indent !== expected) return [`${at}: indented ${indent}, not ${expected}`]
+    openIndent = null
+    const siblings = stack.length ? stack.at(-1).keys : top.keys
+    let m
+    if ((m = /^- (.+)$/.exec(body))) {
+      if (!scalar(m[1])) return [`${at}: a list item that isn't a plain scalar`]
+      continue
+    }
+    m = /^('(?:[^']|'')*'|[^\s'"{}\[\],&*!|>%@`#?\-][^:]*?|@[^\s:'"{}\[\]][^:]*?|-[^\s:][^:]*?):(?: (.*))?$/.exec(body)
+    if (!m) return [`${at}: not a \`key:\` or \`key: value\` line`]
+    const key = m[1]
+    if (indent === 0 && !/^[A-Za-z][\w-]*$/.test(key)) return [`${at}: a top-level key that isn't plain`]
+    if (siblings.has(key)) return [`${at}: ${key} twice under the same parent`]
+    siblings.add(key)
+    const value = m[2]
+    if (value === undefined) {
+      openIndent = indent
+      stack.push({ indent, keys: new Set() })
+      continue
+    }
+    if (value === "{}" && indent === 2) continue
+    if (/^[{\[]/.test(value)) {
+      if (!(indent === 4 && FLOW_KEYS.has(key) && /^(\{[^{}\[\]&!]*\}|\[[^{}\[\]&!]*\])$/.test(value))) return [`${at}: an inline collection where pnpm writes none`]
+      continue
+    }
+    if (!scalar(value)) return [`${at}: a value that isn't a plain or single-quoted scalar`]
+  }
+  if (openIndent !== null) problems.push("the last key has no value")
+  return problems
+}
+
 /** A lockfile's top-level sections, by name, as text. */
 export function sections(lockText) {
   const out = {}
@@ -312,6 +379,8 @@ const REGISTRY_RESOLUTION = /^resolution: \{integrity: (sha512-[A-Za-z0-9+/]+={0
  *   added or changed is to be checked there.
  */
 export function lockfileChange(baseText, headText) {
+  const layout = layoutProblems(headText)
+  if (layout.length) return { toCheck: [], edges: [], problems: layout.map((p) => `not in pnpm's layout: ${p}`) }
   const problems = []
   const a = sections(baseText)
   const b = sections(headText)

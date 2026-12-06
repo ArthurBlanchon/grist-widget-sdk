@@ -14,6 +14,8 @@ test("main: no bypass, and gate, guardrails-main and tests-main from GitHub Acti
     { context: "tests-main", integration_id: ACTIONS_APP },
   ])
   for (const type of ["deletion", "non_fast_forward", "pull_request"]) assert.ok(r.rules.some((x) => x.type === type), type)
+  // Up to date with main before it merges: checked against main as it is.
+  assert.equal(r.rules.find((x) => x.type === "required_status_checks").parameters.strict_required_status_checks_policy, true)
 })
 
 test("widgets-dist and gh-pages: only a deploy key creates, updates, deletes or force-pushes them", () => {

@@ -36,7 +36,7 @@ test("no workflow can report a check or a status by itself: the required ones ar
   // runs a branch's code, could post one of those names as GitHub Actions.
   for (const file of readdirSync(WORKFLOWS).filter((f) => /\.ya?ml$/.test(f))) {
     const text = readFileSync(new URL(file, WORKFLOWS), "utf8")
-    assert.doesNotMatch(text, /^\s*(checks|statuses):\s*write\b|write-all|\{[^}\n]*\b(checks|statuses):\s*write/m, file)
+    assert.doesNotMatch(text, /^\s*["']?(checks|statuses)["']?\s*:\s*["']?write\b|write-all|\{[^}\n]*\b(checks|statuses)["']?\s*:\s*["']?write/m, file)
     // Without a top-level permissions:, a job gets the repository's default token, which may write checks.
     assert.match(text, /^permissions:/m, `${file} sets permissions at the top`)
   }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { checkRegistry, isPlainRange, lockfileChange, manifestChange, minimumReleaseAge, satisfies, workspaceChange } from "./deps.mjs"
+import { checkRegistry, isPlainRange, layoutProblems, lockfileChange, manifestChange, minimumReleaseAge, satisfies, workspaceChange } from "./deps.mjs"
 
 test("a plain range is a semver range, and nothing that names a source", () => {
   for (const ok of ["^1.2.3", "~6.0.3", "1.2.3", ">=1 <2", "1.x", "*", "^1.0.0 || ^2.0.0", "1.0.0 - 2.0.0", "^1.0.0-beta.1"]) assert.ok(isPlainRange(ok), ok)
@@ -208,4 +208,32 @@ test("the graph: an alias whose peers move, and an overridden dependency, are as
   assert.deepEqual(overridden.edges.map((e) => [e.dep, e.overrides]), [["scheduler", ["^0.29.0"]]])
   const lookup = async () => ({ versions: { "19.3.1": { dependencies: { scheduler: "^0.28.0" } } } })
   assert.deepEqual(await checkRegistry([], { lookup, minAgeMinutes: 10080, edges: overridden.edges }), [])
+})
+
+test("a lockfile in any layout but pnpm's is refused before it is read", () => {
+  const base = GRAPH("scheduler: 0.28.0")
+  assert.deepEqual(layoutProblems(base), [])
+  const refused = (text, re) => {
+    const result = lockfileChange(base, text)
+    assert.match(result.problems.join(), re)
+    assert.deepEqual([result.toCheck, result.edges], [[], []])
+  }
+  // The review's forms: a snapshot and a package written inline, other indentation.
+  refused(base.replace("  react-dom@19.3.1(react@19.3.1):\n    dependencies:\n      react: 19.3.1\n      scheduler: 0.28.0\n", "  react-dom@19.3.1(react@19.3.1): {dependencies: {react: 19.3.1, scheduler: 'evil@1.0.0'}}\n"), /inline collection/)
+  refused(base.replace("  evil@1.0.0:\n    resolution: {integrity: sha512-EEEE}\n", "  evil@1.0.0: {resolution: {tarball: 'https://attacker.example/e.tgz'}}\n"), /inline collection/)
+  refused(base.replace("    dependencies:\n      react: 19.3.1\n      scheduler: 0.28.0", "    dependencies:\n         react: 19.3.1\n         scheduler: evil@1.0.0"), /indented|two spaces/)
+  refused(base.replace("    dependencies:\n      react: 19.3.1", "     dependencies:\n        react: 19.3.1"), /indented|two spaces/)
+  // Anchors, aliases, tags, block scalars, complex keys, markers, tabs, duplicates, quoted top-level keys.
+  refused(base.replace("      scheduler: 0.28.0", "      scheduler: &a 0.28.0"), /isn't a plain or single-quoted/)
+  refused(base.replace("      scheduler: 0.28.0", "      scheduler: *a"), /isn't a plain or single-quoted/)
+  refused(base.replace("      scheduler: 0.28.0", "      scheduler: !!str evil@1.0.0"), /isn't a plain or single-quoted/)
+  refused(base.replace("      scheduler: 0.28.0", "      scheduler: |\n        evil@1.0.0"), /isn't a plain or single-quoted/)
+  refused(base.replace("      scheduler: 0.28.0", "      ? scheduler\n      : evil@1.0.0"), /not a `key:`/)
+  refused(`---\n${base}`, /not a `key:`/)
+  refused(base.replace("      scheduler: 0.28.0", "\tscheduler: 0.28.0"), /tab/)
+  refused(base.replace("      scheduler: 0.28.0", "      scheduler: 0.28.0\n      scheduler: evil@1.0.0"), /twice/)
+  refused(base.replace("snapshots:", "'snapshots':"), /top-level key/)
+  refused(base.replace("      scheduler: 0.28.0", '      "scheduler": 0.28.0'), /not a `key:`/)
+  refused(base.replace("      scheduler: 0.28.0", "      scheduler: {a: [1]}"), /inline collection/)
+  refused(`${base}  orphan:\n`, /no value/)
 })

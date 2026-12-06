@@ -84,7 +84,6 @@ function reader(commit) {
 
 const paths = (commit) => git(["ls-tree", "-r", "-z", "--name-only", commit]).split("\0").filter(Boolean)
 
-/** `[{ status, path }]`, renames as a deletion and an addition. */
 /**
  * The run's own commit and base, from its event, against the pull request as
  * the API has it now. A result is reported on the event's head commit, so it
@@ -100,10 +99,18 @@ export function checkRun(pr, { headSha, baseRef, defaultBranch }) {
   if (pr.head?.sha !== headSha) throw new Error(`the pull request's head is now ${pr.head?.sha}, not this run's ${headSha}: see its latest run`)
 }
 
-export function parseNameStatus(z) {
-  const parts = z.split("\0").filter(Boolean)
+/**
+ * git's `diff --raw -z --no-renames`: `[{ status, path, mode }]`, `mode` the
+ * new one (000000 for a deletion), so a symlink or a submodule is seen.
+ */
+export function parseRawDiff(z) {
+  const parts = z.split("\0")
   const out = []
-  for (let i = 0; i + 1 < parts.length; i += 2) out.push({ status: parts[i][0], path: parts[i + 1] })
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const m = /^:(\d{6}) (\d{6}) [0-9a-f]+ [0-9a-f]+ ([A-Z])\d*$/.exec(parts[i])
+    if (!m) throw new Error("git's diff couldn't be read")
+    out.push({ status: m[3], path: parts[i + 1], mode: m[2] })
+  }
   return out
 }
 
@@ -116,10 +123,18 @@ async function main() {
   const head = process.env.HEAD_SHA
   const out = process.env.GITHUB_OUTPUT
 
+  // This run's checkout is the base branch's tip its event saw. It must be
+  // the tip now: a re-run after main moved on would read the pull request
+  // with an older classifier, and miss what main guards since. Updating
+  // the branch (a push) gives a fresh run.
+  const tipSha = git(["rev-parse", "HEAD"]).trim()
+  const current = (await api(`/repos/${repo}/git/ref/heads/${process.env.DEFAULT_BRANCH}`)).object.sha
+  if (current !== tipSha) throw new Error(`${process.env.DEFAULT_BRANCH} is at ${current} now, not this run's ${tipSha}: update the branch for a fresh run`)
+
   // The pull request's commits, as objects only.
-  git(["fetch", "--no-tags", "--quiet", "origin", head, pr.base.sha])
-  const mergeBase = git(["merge-base", pr.base.sha, head]).trim()
-  const files = parseNameStatus(git(["diff", "--name-status", "--no-renames", "--no-ext-diff", "--no-textconv", "-z", mergeBase, head]))
+  git(["fetch", "--no-tags", "--quiet", "origin", head])
+  const mergeBase = git(["merge-base", tipSha, head]).trim()
+  const files = parseRawDiff(git(["diff", "--raw", "--no-abbrev", "--no-renames", "--no-ext-diff", "--no-textconv", "-z", mergeBase, head]))
   const read = { base: reader(mergeBase), head: reader(head) }
   const reviews = await apiList(`/repos/${repo}/pulls/${pr.number}/reviews`)
   const config = JSON.parse(readFileSync(".github/guardrails.json", "utf8"))
@@ -127,7 +142,7 @@ async function main() {
   let guardrails
   try {
     // The base branch's tip too: the pull request merges into it.
-    const tip = { read: reader(pr.base.sha), paths: paths(pr.base.sha) }
+    const tip = { read: reader(tipSha), paths: paths(tipSha) }
     guardrails = await guardrailsCheck({ pr, reviews, files, read, basePaths: paths(mergeBase), tip, config, lookup })
   } catch (e) {
     guardrails = { conclusion: "failure", title: "The check couldn't run", summary: String(e.message) }

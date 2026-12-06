@@ -1,14 +1,17 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { checkRun, parseNameStatus, registryUrl } from "./run.mjs"
+import { checkRun, parseRawDiff, registryUrl } from "./run.mjs"
 
-test("git's -z name-status, a path with spaces or newlines kept whole", () => {
-  assert.deepEqual(parseNameStatus("M\0a b.md\0A\0x\ny\0D\0z\0"), [
-    { status: "M", path: "a b.md" },
-    { status: "A", path: "x\ny" },
-    { status: "D", path: "z" },
+test("git's -z raw diff, a path with spaces or newlines kept whole, with its mode", () => {
+  const z = (a, b, st) => `:${a} ${b} ${"1".repeat(40)} ${"2".repeat(40)} ${st}`
+  assert.deepEqual(parseRawDiff(`${z("100644", "100644", "M")}\0a b.md\0${z("000000", "120000", "A")}\0x\ny\0${z("100644", "000000", "D")}\0z\0`), [
+    { status: "M", path: "a b.md", mode: "100644" },
+    { status: "A", path: "x\ny", mode: "120000" },
+    { status: "D", path: "z", mode: "000000" },
   ])
+  assert.deepEqual(parseRawDiff(""), [])
+  assert.throws(() => parseRawDiff("M\0a\0"), /couldn't be read/)
 })
 
 test("a registry URL only for an npm package name", () => {

@@ -124,7 +124,8 @@ test("only whole items removed: TODO.md's done items", () => {
   const todo = "# T\n\n- [ ] one\n  its detail\n  1. step\n     more\n  2. other\n- [ ] two\n\nA paragraph.\n"
   assert.equal(onlyRemovesLines(todo, todo.replace("- [ ] two\n", "")), true)
   assert.equal(onlyRemovesLines(todo, todo.replace("- [ ] one\n  its detail\n  1. step\n     more\n  2. other\n", "")), true)
-  assert.equal(onlyRemovesLines(todo, todo.replace("  1. step\n     more\n", "")), true)
+  // A sub-item may be a constraint on its item: no.
+  assert.equal(onlyRemovesLines(todo, todo.replace("  1. step\n     more\n", "")), false)
   // Part of an item, a paragraph, a heading: no.
   assert.equal(onlyRemovesLines(todo, todo.replace("  its detail\n", "")), false)
   assert.equal(onlyRemovesLines(todo, todo.replace("     more\n", "")), false)
@@ -182,6 +183,51 @@ test("a refusal holds whatever the approval, and a registry it can't read is a g
   assert.match(result.summary, /registry: zod: the registry couldn't be read/)
   delete BASE["pnpm-lock.yaml"]
   delete BASE["pnpm-workspace.yaml"]
+})
+
+test("a release author moves a published version only from the Version Packages branch", async () => {
+  BASE["packages/core/package.json"] = JSON.stringify({ name: "grist-widget-sdk", version: "0.9.0" })
+  const bumped = change({ "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.10.0" }) })
+  const from = (ref) => ({ ...pr("release[bot]"), head: { ...pr("release[bot]").head, ref } })
+  const check = (p) => guardrailsCheck({ pr: p, reviews: [], ...bumped, config: CONFIG, lookup })
+  assert.doesNotMatch((await check(from("changeset-release/main"))).title, /^Refused/)
+  assert.match((await check(from("some-branch"))).title, /^Refused/)
+  assert.match((await check(pr("release[bot]"))).title, /^Refused/)
+  delete BASE["packages/core/package.json"]
+})
+
+test("tests of _shared's guarded files are guardrails; other _shared tests are delivery", () => {
+  BASE["widgets/_shared/testing.ts"] = 'import { b } from "./lib/paths"\n'
+  BASE["widgets/_shared/lib/format.ts"] = "export const f = 1\n"
+  const sorted = reasons({
+    "widgets/_shared/testing.test.ts": 'import { t } from "./testing"\n',
+    "widgets/_shared/lib/paths.test.ts": "\n",
+    "widgets/_shared/lib/format.test.ts": 'import { f } from "./format"\n',
+  })
+  assert.equal(sorted.reasons.length, 2)
+  assert.doesNotMatch(sorted.reasons.join(), /format\.test/)
+  delete BASE["widgets/_shared/testing.ts"]
+  delete BASE["widgets/_shared/lib/format.ts"]
+})
+
+test("the CLI's update and install planning are security modules", () => {
+  BASE["packages/create-grist-widget/src/update.mjs"] = "export {}\n"
+  BASE["packages/create-grist-widget/src/package-manager.mjs"] = "export {}\n"
+  const sorted = reasons({
+    "packages/create-grist-widget/src/update.mjs": "\n",
+    "packages/create-grist-widget/src/package-manager.mjs": "\n",
+  })
+  assert.equal(sorted.reasons.length, 2)
+  delete BASE["packages/create-grist-widget/src/update.mjs"]
+  delete BASE["packages/create-grist-widget/src/package-manager.mjs"]
+})
+
+test("a symlink or a submodule is a guardrail at any path", () => {
+  const { files, read, basePaths } = change({ "docs/planning/x.md": "a", "docs/planning/y.md": "b", "docs/planning/z.md": "c" })
+  const modes = ["120000", "160000", "100755"]
+  const sorted = sortChanges({ files: files.map((f, i) => ({ ...f, mode: modes[i] })), read, basePaths })
+  assert.equal(sorted.reasons.length, 2)
+  assert.match(sorted.reasons.join(), /not a regular file \(mode 120000\).*mode 160000/)
 })
 
 test("instruction files, tool settings and package configuration are guardrails wherever they are", () => {

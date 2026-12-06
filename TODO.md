@@ -50,7 +50,8 @@ The reasoning behind 0.4.0, and what it left for later, is the
      check guards ([guardrails.md, "A forged check"](./docs/operations/guardrails.md#what-the-checks-cant-stop));
   2. no GitHub App (the maintainer's direction of 2026-12-06): the
      `widgets-dist` deploy key in its environment, for `main` only, with the
-     maintainer as its required reviewer (step 3 of
+     maintainer as its required reviewer once the item of section 1 below
+     is merged, not before (step 3 of
      [the guardrails' setup](./docs/operations/guardrails.md#the-maintainers-setup); ADR 0030);
      no model's API key (ADR 0029);
   3. the rulesets: `main` with `gate`, `guardrails-main` and `tests-main`
@@ -76,6 +77,22 @@ The reasoning behind 0.4.0, and what it left for later, is the
   publishes only from the Version Packages merge commit. Until then, the
   maintainer approves `widgets-dist` and `npm` only for the run of the
   release's own merge commit.
+- [ ] **`widgets-dist` named only for a run that releases something**
+  ([ADR 0030](./docs/decisions/0030-process-and-releases.md), Consequences;
+  the maintainer's go, it changes `.github/`): in `deploy-apps.yml`,
+  `release-widgets` runs only when `release-build` archived a version or a
+  demo, and `build` runs when it was skipped
+  (`if: always() && needs.release-widgets.result != 'failure'`). The
+  maintainer then becomes the environment's required reviewer without
+  holding every deploy of the site.
+- [ ] **A demo accepted only for a widget the run releases** (ADR 0030,
+  Consequences; the maintainer's go, it changes `scripts/`):
+  `release-check` refuses a demo for a widget whose version the run
+  doesn't release, so code merged unread can't replace a released demo.
+- [ ] **A major of a build or check dependency told apart by the check**
+  (ADR 0030, decision 4; the maintainer's go): `deps.mjs` reports a major
+  move as a guardrail in `devDependencies`, the root's and `apps/www`'s
+  manifests, and `catalog:` entries used as one.
 - [ ] **The widget release train** ([ADR 0027](./docs/decisions/0027-widget-release-train.md)),
   once accepted, in its order, each on the maintainer's go. The npm
   packages and the catalog are released apart: approving one releases

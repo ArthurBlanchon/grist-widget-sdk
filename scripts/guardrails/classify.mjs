@@ -170,6 +170,21 @@ export function onlyRemovesLines(base, head) {
   return true
 }
 
+/**
+ * A spec's `csp:` front matter value, read as widgets/_shared/csp.mjs's
+ * `specCsp` reads it for the build and check-widgets (copied, since the
+ * check imports nothing outside scripts/guardrails/; classify.test.mjs holds
+ * the two equal).
+ */
+export function specCsp(specText) {
+  const front = /^---\n([\s\S]*?)\n---/.exec(String(specText))?.[1] ?? ""
+  for (const line of front.split("\n")) {
+    const kv = /^([\w-]+):[ \t]*(.*)$/.exec(line.trim())
+    if (kv && kv[1] === "csp") return kv[2].trim()
+  }
+  return ""
+}
+
 const code = (s) => "`" + String(s).replace(/[`\u0000-\u001f\u007f]/g, "?") + "`"
 
 /** One line of a check's summary: no control character, so nothing in it reads as a workflow command. */
@@ -266,6 +281,10 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
         const kept = new Set(criteria(read.head(path)))
         const removed = criteria(read.base(path)).filter((id) => !kept.has(id))
         if (removed.length) why(`removes ${removed.join(", ")}`)
+        // A host or scheme added to the policy lets the widget send data
+        // out, and /dev/ shares the released widgets' origin until ADR
+        // 0028's decision 9 isolates it (ADR 0030).
+        if (specCsp(read.base(path)) !== specCsp(read.head(path))) why("changes the widget's Content Security Policy (`csp:`)")
       }
       continue
     }
@@ -280,9 +299,17 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
     }
     // npm-facing code (ADR 0030): it reaches npm only through a release,
     // which the maintainer approves after a review of everything it ships.
-    if (/^packages\/[^/]+\/(src|bin)\//.test(path) || /^packages\/[^/]+\/README\.md$/.test(path) || path.startsWith("packages/core/api/")) continue
+    // A package the base has: a new one is the maintainer's (its manifest).
+    if ((m = /^packages\/([^/]+)\/(?:src\/|bin\/|README\.md$)/.exec(path))) {
+      if (!baseHas.has(`packages/${m[1]}/package.json`)) why("a package the base doesn't have")
+      continue
+    }
+    if (/^packages\/core\/api\/([^/]+\.api\.md|reference\.json)$/.test(path)) continue
     if (/^templates\/grist-widget-template-vite\/(src\/|README\.md$)/.test(path)) continue
-    if (/^packages\/[^/]+\/tests\//.test(path)) continue
+    if ((m = /^packages\/([^/]+)\/tests\//.exec(path))) {
+      if (!baseHas.has(`packages/${m[1]}/package.json`)) why("a package the base doesn't have")
+      continue
+    }
     if (/^\.changeset\/[^/]+\.md$/.test(path) && path !== ".changeset/README.md") {
       if (status !== "A") why("a changeset changed or removed (only an added one is delivery)")
       continue

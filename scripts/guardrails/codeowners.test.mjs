@@ -117,7 +117,10 @@ test("a new file where the check's path rules guard it is the maintainer's", () 
     "pnpm-lock.yaml",
   ]
   const shared = ["vite.ts", "testing.ts", "csp.new.ts", "plugin-api.new.mjs", "plugin-api-v2/x.js", "plugin-api/new.js", "eslint.config.ts", "tsconfig.new.json", "components.json"]
-  const paths = [...dirs.flatMap((d) => anywhere.map((n) => (d ? `${d}/${n}` : n))), ...shared.map((n) => `widgets/_shared/${n}`)].filter((p) => !trackedSet.has(p))
+  // A package the base doesn't have, and a file of the API report's folder
+  // that isn't the report, are the maintainer's (ADR 0030).
+  const elsewhere = ["packages/new/src/x.mjs", "packages/new/bin/x.mjs", "packages/new/README.md", "packages/new/tests/x.test.mjs", "packages/core/api/run.mjs"]
+  const paths = [...dirs.flatMap((d) => anywhere.map((n) => (d ? `${d}/${n}` : n))), ...shared.map((n) => `widgets/_shared/${n}`), ...elsewhere].filter((p) => !trackedSet.has(p))
   for (const p of paths) assert.ok(guardrail(p, "A", null, ""), `${p} isn't a guardrail`)
   assert.deepEqual(paths.filter((p) => !owned(p)), [])
 })

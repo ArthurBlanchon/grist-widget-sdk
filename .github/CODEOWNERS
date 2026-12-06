@@ -28,7 +28,8 @@
 /catalog/
 /docs/
 /packages/core/README.md
-/packages/core/api/
+/packages/core/api/*.api.md
+/packages/core/api/reference.json
 /packages/core/src/
 /packages/core/tests/
 /packages/create-grist-widget/README.md

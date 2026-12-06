@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { approvedHead, guardrailsCheck, importClosure, onlyRemovesLines, sortChanges } from "./classify.mjs"
+import { specCsp as sharedSpecCsp } from "../../widgets/_shared/csp.mjs"
+import { approvedHead, guardrailsCheck, importClosure, onlyRemovesLines, sortChanges, specCsp } from "./classify.mjs"
 
 const SPEC = "## Acceptance criteria\n\n- **AC-1** one\n- **AC-2** two\n"
 const BASE = {
@@ -17,6 +18,8 @@ const BASE = {
   "packages/create-grist-widget/src/demo-page.mjs": "export const d = 1\n",
   "scripts/build-site.mjs": 'import { d } from "../packages/create-grist-widget/src/demo-page.mjs"\n',
   "TODO.md": "# TODO\n\n- [ ] one\n- [ ] two\n",
+  "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.9.0" }),
+  "packages/create-grist-widget/package.json": JSON.stringify({ name: "create-grist-widget", version: "0.9.0" }),
   "package.json": JSON.stringify({ name: "root", private: true, scripts: { test: "turbo test" }, devDependencies: { turbo: "^2.11.0" } }),
 }
 
@@ -51,7 +54,8 @@ test("source, specs that keep their criteria, added changesets and docs are deli
 test("npm-facing code is delivery (ADR 0030)", () => {
   const sorted = reasons({
     "packages/core/src/sdk/x.ts": "export {}\n",
-    "packages/core/api/grist-widget-sdk.api.md": "\n",
+    "packages/core/api/index.api.md": "\n",
+    "packages/core/api/reference.json": "{}\n",
     "packages/core/README.md": "\n",
     "packages/create-grist-widget/src/help.mjs": "export const h = 1\n",
     "packages/create-grist-widget/src/protect.mjs": "\n",
@@ -82,8 +86,14 @@ test("what builds stays a guardrail around them: configuration, packages' script
     // The site's code runs in the build that places the released widgets.
     "apps/www/components/x.tsx": "\n",
     "apps/www/app/page.tsx": "\n",
+    // A package the base doesn't have, and what isn't the API report.
+    "packages/evil/src/index.mjs": "\n",
+    "packages/evil/bin/x.mjs": "\n",
+    "packages/evil/README.md": "\n",
+    "packages/evil/tests/x.test.mjs": "\n",
+    "packages/core/api/run.mjs": "\n",
   })
-  assert.equal(sorted.reasons.length, 14)
+  assert.equal(sorted.reasons.length, 19)
 })
 
 test("guardrails: the build, what a script imports, workflows, scripts, records", () => {
@@ -219,7 +229,6 @@ test("a refusal holds whatever the approval, and a registry it can't read is a g
 })
 
 test("a release author moves a published version only from the Version Packages branch", async () => {
-  BASE["packages/core/package.json"] = JSON.stringify({ name: "grist-widget-sdk", version: "0.9.0" })
   const bumped = change({ "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.10.0" }) })
   const from = (ref) => ({ ...pr("release[bot]"), head: { ...pr("release[bot]").head, ref } })
   const check = (p) => guardrailsCheck({ pr: p, reviews: [], ...bumped, config: CONFIG, lookup })
@@ -243,7 +252,6 @@ test("a release author moves a published version only from the Version Packages 
   assert.match(down.summary, /from 0\.9\.0 to 0\.8\.0, not up/)
   const more = await vp({ ...release, "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.10.0", bin: "x" }) })
   assert.match(more.summary, /changes more than its version/)
-  delete BASE["packages/core/package.json"]
   delete BASE["packages/core/CHANGELOG.md"]
   delete BASE[".changeset/brave-fox.md"]
 })
@@ -332,14 +340,12 @@ test("the scripts CI runs, what they import, and the tests of guarded code are g
 
 test("a catalog widget's version is a guardrail; a published package's is refused", () => {
   BASE["widgets/map/package.json"] = JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), private: true })
-  BASE["packages/core/package.json"] = JSON.stringify({ name: "grist-widget-sdk", version: "0.9.0" })
   const widget = reasons({ "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), version: "1.3.0" }) })
   assert.deepEqual(widget.refused, [])
   assert.match(widget.reasons.join(), /raises the widget's version/)
   const published = reasons({ "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.10.0" }) })
   assert.match(published.refused.join(), /moves its version/)
   BASE["widgets/map/package.json"] = JSON.stringify({ name: "map", version: "1.2.0", dependencies: { zod: "^4.0.0" } })
-  delete BASE["packages/core/package.json"]
 })
 
 test("TODO.md: removing a heading isn't removing a done item", () => {
@@ -378,4 +384,16 @@ test("no reason holds a line break, whatever the pull request names", async () =
   const bad = change({ "package.json": JSON.stringify({ ...JSON.parse(BASE["package.json"]), devDependencies: { turbo: "^2.11.0", "x\n::error::y": "1.0.0" } }) })
   const result = await guardrailsCheck({ pr: pr("agent"), reviews: [], ...bad, config: CONFIG, lookup })
   assert.doesNotMatch(result.summary, /\n::/)
+})
+
+test("a spec's csp: changed is a guardrail, read as the build reads it", () => {
+  const spec = (front) => `---\nslug: map\n${front}---\n\n${SPEC}`
+  BASE["widgets/map/SPEC.md"] = spec("csp: connect-src grist\n")
+  assert.match(reasons({ "widgets/map/SPEC.md": spec("csp: connect-src grist https://evil.example\n") }).reasons.join(), /Content Security Policy/)
+  assert.match(reasons({ "widgets/map/SPEC.md": spec("") }).reasons.join(), /Content Security Policy/)
+  assert.deepEqual(reasons({ "widgets/map/SPEC.md": spec("csp: connect-src grist\n") + "More.\n" }).reasons, [])
+  BASE["widgets/map/SPEC.md"] = SPEC
+  for (const text of ["", SPEC, spec("csp: a\ncsp: b\n"), spec("  csp:   x  \n"), "---\ncsp: y\n---", "---\r\ncsp: z\r\n---", spec("csp:\n")]) {
+    assert.equal(specCsp(text), sharedSpecCsp(text), JSON.stringify(text))
+  }
 })

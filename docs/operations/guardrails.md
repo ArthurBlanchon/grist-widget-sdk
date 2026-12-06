@@ -54,7 +54,9 @@ anything not a regular file, such as a symlink or a submodule):
     - the tests of all these, and of `_shared`'s guarded files: a test that
       imports one, names its path, runs a guarded `bin/`, or is named after
       one.
-  - A widget's `SPEC.md` that keeps every `**AC-n**`.
+  - A widget's `SPEC.md` that keeps every `**AC-n**` and its `csp:` (the
+    hosts its policy allows stay the maintainer's until `/dev/` is
+    isolated, [ADR 0030](../decisions/0030-process-and-releases.md)).
   - Added `.changeset/*.md` files.
   - The site's pages (`apps/www/content/`; its code and configuration run
     in the build that places the released widgets, and are guarded until
@@ -64,7 +66,9 @@ anything not a regular file, such as a symlink or a submodule):
     its indented lines), and nothing else.
   - Dependency ranges (`scripts/guardrails/deps.mjs`):
     - In a `package.json`: an existing dependency's range, moved to another
-      plain range or `catalog:`, with nothing else changed.
+      plain range or `catalog:`, with nothing else changed. The check
+      doesn't tell a major apart: that a major of what builds or checks
+      needs the go rests on `AGENTS.md` alone (ADR 0030).
     - In `pnpm-workspace.yaml`: a catalog entry's range, with nothing else
       changed.
     - In `pnpm-lock.yaml`:
@@ -333,7 +337,12 @@ public repositories since 2026-12-02. Leave that block in place.
      deploy key through.
    - Settings, Environments: configure `widgets-dist` (GitHub creates it
      the first time the release job names it; create it if it isn't
-     there): deployment branches `main` only, and you as its required
+     there): deployment branches `main` only, and no required reviewer
+     for now. `release-widgets` names this environment on every push to
+     `main` that touches the site, a package or a widget, even with nothing
+     to release, and the site's deploy waits on it: a reviewer would hold
+     every deploy for your approval. Once `deploy-apps` names it only for a
+     run that releases something (`TODO.md`), add yourself as its required
      reviewer, with "Prevent self-review" on ([ADR 0029](../decisions/0029-releases-on-demand.md),
      decision 1): a widget's release is then your approval of that job,
      outside any check, while a check can be forged. Approve only the run
@@ -343,7 +352,7 @@ public repositories since 2026-12-02. Leave that block in place.
      Add the private
      key there as the secret `WIDGETS_DIST_DEPLOY_KEY`, then delete both
      files.
-   - Give the `npm` environment the same: you as its required reviewer,
+   - Give the `npm` environment, now, what `widgets-dist` gets later: you as its required reviewer,
      with "Prevent self-review" on, the Version Packages pull request merged
      by the agents' identity, and its run approved only for that merge
      commit (ADR 0030). `github-pages` keeps no reviewer: the site deploys

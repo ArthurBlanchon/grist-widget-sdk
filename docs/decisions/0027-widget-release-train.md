@@ -4,8 +4,9 @@
   amended by [ADR 0029](./0029-releases-on-demand.md): the npm packages
   and the catalog are released apart, each when the maintainer decides;
   amended by [ADR 0030](./0030-process-and-releases.md): what an agent
-  merges is `AGENTS.md`'s table, breaking changes, access, hosts and the
-  spec's policy included
+  merges is `AGENTS.md`'s table, breaking changes and access included;
+  a widget's Content Security Policy, hosts included, stays the
+  maintainer's
 - **Date:** 2026-12-05
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): a catalog widget's merge is no

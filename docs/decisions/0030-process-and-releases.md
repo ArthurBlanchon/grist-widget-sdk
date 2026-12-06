@@ -9,12 +9,13 @@
     delivery grows by what decision 2 below gives the agents;
   - [ADR 0029](./0029-releases-on-demand.md), decision 4 and its step 4:
     npm-facing code is delivery now, not once `/dev/` is isolated;
-  - [ADR 0016](./0016-widget-csp.md), [ADR 0017](./0017-widget-options-version.md)
-    and [ADR 0027](./0027-widget-release-train.md) (its "what an agent
-    merges"): an outbound host added to a spec's `csp:`, a `migrate` that
-    reads options differently, a raised access or a breaking change merges
-    as the agents' (decision 2), and its release review names it. The
-    policy's placement stays guarded (decision 1).
+  - [ADR 0017](./0017-widget-options-version.md) and
+    [ADR 0027](./0027-widget-release-train.md) (its "what an agent
+    merges"): a `migrate` that reads options differently, a raised access
+    or a breaking change merges as the agents' (decision 2), and its
+    release review names it. A widget's Content Security Policy, where it
+    is placed and what its spec's `csp:` allows, stays the maintainer's
+    (decision 1; [ADR 0016](./0016-widget-csp.md) unchanged).
 
 ## Context
 
@@ -52,10 +53,13 @@ very approval the releases rest on.
      `turbo.json`, the root `package.json`'s scripts and
      `pnpm-workspace.yaml`'s settings, and the package manager's
      configuration;
-   - **where a widget's Content Security Policy is placed:** its
+   - **a widget's Content Security Policy:** where it is placed, its
      `index.html` and `public/` (ADR 0016: the build puts the policy into
      `index.html`, and a page in `public/` ships without it), and the
-     template's;
+     template's; and what it allows, its spec's `csp:`, until ADR 0028's
+     decision 9 isolates `/dev/`: a host added there would let code merged
+     unread send out, from `/dev/`, what the released widgets keep in the
+     browser on the same origin (people's keys, ADR 0010);
    - **what builds, checks, packs or deploys:** every `*.config.*` file,
      the packages' `scripts/` and TypeScript and lint configuration,
      `widgets/_shared/`'s build and check files, the site's code
@@ -71,21 +75,24 @@ very approval the releases rest on.
      widget included (its manifest's install scripts run in CI).
 2. **The agents', once green:**
    - **npm-facing code:** the SDK's and the CLI's `src/`, `bin/`, `tests/`,
-     README and API report (`packages/core/api/`), and the template's
-     `src/` and README. Their manifests outside a dependency's range, their
-     TypeScript configuration (`packages/core/tsconfig/`, the template's
-     `tsconfig*.json`) and the template's other files stay guarded. The CLI's security modules leave the
-     guardrails with it: `protect`, `age-exceptions`, `release-check`,
-     `verify-release`, `upgrade`, `update`, `package-manager`, and the
-     `bin/` entries `create-grist-widget` and `grist-widget-deploy`. They
-     run in widget owners' repositories, with an admin `gh` token
-     (`protect`) or a write token (the deploy), and reach them only through
-     an npm release;
+     README and API report (`packages/core/api/`'s `*.api.md` and
+     `reference.json`), and the template's `src/` and README. Their
+     manifests outside a dependency's range, their TypeScript configuration
+     (`packages/core/tsconfig/`, the template's `tsconfig*.json`), the
+     template's other files, and a package `main` doesn't have yet stay
+     guarded. Every CLI module that no script, configuration file or the
+     site's code imports leaves the guardrails with it, the security ones
+     included: `protect`, `age-exceptions`, `release-check`,
+     `verify-release`, `release`, `upgrade`, `update`, `package-manager`,
+     `protection-check`, and the `bin/` entries `create-grist-widget` and
+     `grist-widget-deploy`. They run in widget owners' repositories, with
+     an admin `gh` token (`protect`) or a write token (the deploy,
+     `protection-check`), and reach them only through an npm release;
    - **the catalog widgets:** their `src/` and spec (its criteria kept,
-     ADR 0020), whether the change is breaking, raises access, adds an
-     outbound host to the spec's `csp:` or reads options differently. It
-     ships only in a release, whose review names such a change and the
-     version it calls for;
+     ADR 0020; its `csp:` kept, decision 1), whether the change is
+     breaking, raises access or reads options differently. It ships only
+     in a release, whose review names such a change and the version it
+     calls for;
    - **`widgets/_shared/`** outside its build and check files;
    - **the site's pages** (`apps/www/content/`), `docs/` outside
      `decisions/` and `operations/`, `catalog/`, and a done item leaving
@@ -96,8 +103,9 @@ very approval the releases rest on.
      older than ADR 0006's age. Any amount for what ships in a widget or a
      package; a major of what builds or checks (a `devDependency`, the
      root's, `apps/www`'s or a `catalog:` entry used as one) needs the go,
-     since it takes effect at its merge, in CI and in the site's build. A
-     new dependency stays a guardrail.
+     since it takes effect at its merge, in CI and in the site's build.
+     The check doesn't tell that major apart yet: it rests on `AGENTS.md`
+     alone (decision 4). A new dependency stays a guardrail.
 
    A test is never skipped, deleted or made weaker to get green
    (`AGENTS.md`).
@@ -112,6 +120,9 @@ very approval the releases rest on.
    `.github/CODEOWNERS` draw the same line.
    `scripts/guardrails/codeowners.test.mjs` holds the last two equal: a
    tracked file is owned exactly when every change to it is a guardrail.
+   One line rests on `AGENTS.md` alone for now: a major of a build or
+   check dependency, which the check reports as delivery like any other
+   range move (`TODO.md`).
 
 ## Alternatives
 
@@ -154,10 +165,18 @@ very approval the releases rest on.
     dependencies run there, and could change a released copy as served
     until the next build. The site's code stays a guardrail for that
     reason; the MDX pages and dependency updates were delivery before this
-    record.
+    record;
+  - **the release job's demos,** on every push to `main`: `release-build`
+    loads every widget's `src/` and the SDK in Node to write the demos
+    (`scripts/widgets/demos.mjs`), and `release-check` accepts a demo for
+    any declared widget, not only one the run releases. A demo written
+    then is pushed to `widgets-dist` and served at
+    `/widgets/<slug>/demo/` until a release replaces it. Widget code was
+    delivery before this record; the SDK joins it.
 
-  The maintainer accepts both by accepting this record. Decision 9's
-  isolation stays the next step to remove them (`TODO.md`).
+  The maintainer accepts all three by accepting this record. Accepting a
+  demo only for a widget the run releases, and decision 9's isolation, are
+  the next steps to remove them (`TODO.md`).
 - **Until ADR 0028's step 2 is set up,** `AGENTS.md`'s table is the only
   merge authority, and the agents keep it. The check and CODEOWNERS enforce
   it from then. While the agents' identity holds `workflows`, the check can
@@ -165,10 +184,13 @@ very approval the releases rest on.
   whatever the edit. What the check alone reads (a widget's version raised
   in its `package.json`, the root `package.json`'s scripts,
   `pnpm-workspace.yaml`'s settings, the rest of `guardrails.md`'s "A forged
-  check") rests on the agents' rules, and a widget's release also on the
-  `widgets-dist` environment's required reviewer, the maintainer
-  (`guardrails.md`, setup step 3; ADR 0029, decision 1).
+  check") rests on the agents' rules. A widget's release will also rest
+  on the `widgets-dist` environment's required reviewer, the maintainer
+  (ADR 0029, decision 1), once `deploy-apps` names that environment only
+  for a run that releases something (`TODO.md`). Until then it keeps no
+  reviewer: the job names it on almost every push to `main`, and the
+  site's deploy waits on it (`guardrails.md`, setup step 3).
 - **Records updated with this one:** `AGENTS.md`'s table, the statuses of
-  ADRs 0012, 0028 and 0029, `guardrails.md`, `independent-review.md`'s
+  ADRs 0012, 0017, 0027, 0028 and 0029, `guardrails.md`, `independent-review.md`'s
   release review and setup step 3 (`guardrails.md`), `upkeep.md`, the
   `fix-issue` and `catalog-upgrade` skills, and `TODO.md`.

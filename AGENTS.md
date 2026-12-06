@@ -37,8 +37,8 @@ maintainer's go. Two rows: the stricter one applies.
 
 | A green pull request that… | Merged by |
 | --- | --- |
-| Changes `packages/*/src/`, `bin/`, `tests/` or README, `packages/core/api/`, or the template's `src/` or README | The agent |
-| Changes a catalog widget's `src/` or spec (its criteria kept) without changing its version, breaking or not ([ADR 0030](./docs/decisions/0030-process-and-releases.md)): its release review weighs it | The agent |
+| Changes the SDK's or the CLI's `src/`, `bin/`, `tests/` or README, the API report (`packages/core/api/`'s `*.api.md`, `reference.json`), or the template's `src/` or README | The agent |
+| Changes a catalog widget's `src/` or spec (its criteria and its `csp:` kept) without changing its version, breaking or not ([ADR 0030](./docs/decisions/0030-process-and-releases.md)): its release review weighs it | The agent |
 | Changes `widgets/_shared/` outside what builds or checks the catalog | The agent |
 | Changes the docs site's pages (`apps/www/content/`), `docs/` outside `decisions/` and `operations/`, `catalog/`, `TODO.md` | The agent |
 | Adds or fixes tests (never skips, deletes or weakens one) | The agent |
@@ -48,7 +48,7 @@ maintainer's go. Two rows: the stricter one applies.
 | Changes who merges or what CI, `gate`, a release or a deploy runs: `.github/`, `scripts/`, `.githooks/`, `turbo.json`, the root `package.json`'s scripts, `pnpm-workspace.yaml`'s settings, the package manager's configuration | The maintainer's go |
 | Changes what builds, checks, packs or deploys: a `*.config.*` file, a package's `scripts/` or TypeScript or lint configuration, `widgets/_shared/`'s build and check files, the site's code (`apps/www/` outside `content/`), a module these or `scripts/` import, and the tests that exercise them (`.github/CODEOWNERS` lists them) | The maintainer's go |
 | Adds a dependency, a package or a widget, or moves a build or check dependency by a major | The maintainer's go |
-| Changes a widget's or the template's `index.html` or `public/` (where the Content Security Policy is placed, ADR 0016), a manifest outside a dependency's range, or a TypeScript configuration | The maintainer's go |
+| Changes a widget's or the template's `index.html` or `public/` (where the Content Security Policy is placed, ADR 0016), a spec's `csp:` (what it allows), a manifest outside a dependency's range, or a TypeScript configuration | The maintainer's go |
 | Fixes a security problem, or touches an advisory or `SECURITY.md` | The maintainer's go |
 | Changes `AGENTS.md` files, `.claude/`, `docs/decisions/` or `docs/operations/` | The maintainer's go |
 

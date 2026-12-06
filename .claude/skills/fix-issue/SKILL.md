@@ -15,10 +15,12 @@ On top of the table:
   removed, or a fix that contradicts `SPEC.md`) is a request, not a bug:
   it goes back to `proposed` ([ADR 0020](../../../docs/decisions/0020-agents-on-issues.md));
 - **a change to how a widget handles data** (how it renders, sanitises or
-  links it: `httpUrl()`, HTML, `href`/`src`; its CSP, `csp:` in the spec's
-  front matter; what data leaves it) merges as the table says, and its
+  links it: `httpUrl()`, HTML, `href`/`src`; what data leaves it) merges
+  as the table says, and its
   pull request says so in its first line, for the release review
   ([ADR 0030](../../../docs/decisions/0030-process-and-releases.md));
+- **a change to the spec's `csp:`** (the hosts the widget may reach)
+  needs the go, until `/dev/` is isolated (ADR 0030);
 - **a security fix** needs the go.
 
 The widget's rules are `widgets/AGENTS.md`'s; a fix never relaxes one.

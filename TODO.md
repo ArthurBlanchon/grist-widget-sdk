@@ -27,7 +27,7 @@ The reasoning behind 0.4.0, and what it left for later, is the
     step 2 (the agents' own identity, pinned checks, no bypass) raises
     Branch-Protection in part, without a required approval on `main`;
     Code-Review stays partial by design, since delivery merges with no
-    approval once ADR 0029's step 4 lands;
+    approval (npm-facing code too, once ADR 0029's step 4 lands);
   - Maintained rises on its own once the repository is 90 days old.
 - **Continuous delivery, the maintainer's setup** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md),
   as [ADR 0029](./docs/decisions/0029-releases-on-demand.md) amends it:
@@ -107,11 +107,10 @@ The reasoning behind 0.4.0, and what it left for later, is the
   3. ADR 0027's train (the item above), npm and the catalog released
      apart, checked as built and shipped as checked (reproducible from its
      commit, the checks on the artifact built from its head, that artifact
-     published by run ID and digest), with the release review: before the
-     maintainer approves a release, a fresh session reviews everything it
-     ships since the last release and posts it on the release pull
-     request (`independent-review.md`, `releasing.md`, the
-     `release-train` and `release-widgets` skills, `upkeep.md`);
+     published by run ID and digest; then `releasing.md`, the
+     `release-train` and `release-widgets` skills and `upkeep.md` for the
+     train's mechanics. The release review already applies
+     (`independent-review.md`, #201);
   4. the isolation: `/dev/` and `/template-preview/` on their own origin,
      the released tree built in
      Actions (the routing-file check then out of the build's own process,

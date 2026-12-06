@@ -1,6 +1,9 @@
 # 0012. Who merges what
 
-- **Status:** accepted
+- **Status:** accepted; amended by
+  [ADR 0029](./0029-releases-on-demand.md): every release is the
+  maintainer's, and `AGENTS.md`'s "Who merges what" is the only merge
+  authority
 - **Date:** 2026-11-15
 - **Amends:** [ADR 0007](./0007-widget-factory.md) ("the maintainer approving
   what ships") and the [widget factory plan](../history/2026-11-14-widget-factory-plan.md)

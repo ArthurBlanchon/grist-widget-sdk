@@ -21,7 +21,7 @@ link it from where the decision is applied.
 | [0009](./0009-install-urls.md) | Install URLs on gristwidgets.com |
 | [0010](./0010-api-keys.md) | API keys never go in widget options |
 | [0011](./0011-reference-widgets-retired.md) | The six reference widgets are retired, not released again (amended by 0026: deletion set aside for now) |
-| [0012](./0012-merge-authority.md) | Who merges what |
+| [0012](./0012-merge-authority.md) | Who merges what (amended by 0029: every release is the maintainer's) |
 | [0013](./0013-widget-channels.md) | A catalog widget's channels: one per major, and dev |
 | [0014](./0014-catalog-lists.md) | The catalog's lists, and an id per major in Grist's |
 | [0015](./0015-widget-licences.md) | The licences a catalog widget may ship |

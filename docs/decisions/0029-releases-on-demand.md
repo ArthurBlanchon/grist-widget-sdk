@@ -1,6 +1,8 @@
 # 0029. Releases on the maintainer's decision; models through their subscription only
 
-- **Status:** accepted, on the maintainer's go of 2026-12-06 on #200
+- **Status:** accepted, on the maintainer's go of 2026-12-06 on #200;
+  amended on 2026-12-06 (#201): the release review (decision 3) applies
+  from then, ahead of step 3
 - **Date:** 2026-12-06
 - **Amends:**
   - [ADR 0028](./0028-continuous-delivery.md):
@@ -214,12 +216,13 @@ them, never merges it.
 - **Records to update:**
   - with this record: the statuses of ADRs 0004, 0027 and 0028, and their
     rows in the README; `AGENTS.md`'s widget rows, `upkeep.md`, the
-    `release-widgets` and `fix-issue` skills, `unreleased-widgets.yml`'s
-    text, and `independent-review.md`'s release review (every release is
-    the maintainer's);
-  - at step 2: `AGENTS.md`'s "Who merges what" (decision 4);
-  - at step 3: `releasing.md`, the skills `release-train` and `release-widgets`, and
-    `upkeep.md` (the monthly widget release becomes a prepared release
-    pull request, and a notice to the maintainer);
+    `release-widgets` and `fix-issue` skills, and
+    `unreleased-widgets.yml`'s text (every release is the maintainer's);
+  - with #201: `independent-review.md`'s release review, which applies
+    from then, `releasing.md`'s and `release-train`'s cadence, and ADR
+    0012's status;
+  - at step 3: `releasing.md`, the `release-train` and `release-widgets`
+    skills and `upkeep.md`, for the train's mechanics (npm and the catalog
+    released apart, checked as built);
   - at step 4: `AGENTS.md` again, and the classifier's npm-facing rule
     (decision 4).

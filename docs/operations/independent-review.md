@@ -51,26 +51,39 @@ Every release is the maintainer's
 ([ADR 0029](../decisions/0029-releases-on-demand.md)), and a release pull
 request's own diff holds only versions and changelogs: what it ships merged
 before, often with no review. So before the maintainer approves one, a
-fresh session reviews everything it ships since the last release, with the
-prompt below, word for word, with only the number filled in. Steps 3 to 5
-above apply: its verdict is posted on the release pull request, every
-finding is answered, and the maintainer reads it before their go.
+fresh session reviews everything it ships since the last release:
+
+1. **Bring the release pull request up to date with `main` first.** The
+   release is built from what merges, not from an old head.
+2. **Start the review** with the prompt below, word for word, with only the
+   number filled in. Steps 2 to 5 above apply: `security-review` too, its
+   verdict posted on the release pull request, every finding answered, and
+   the maintainer reading it before their go.
+3. **The verdict names the commit it reviewed.** If the head moves before
+   the merge (`main` moved, or a push), the change since that commit is
+   reviewed the same way before the go, and the go names the new head.
 
 ```text
 You are an independent reviewer of a release. Pull request #<number> of
 ArthurBlanchon/grist-widget-sdk prepares it: its own diff is only versions
-and changelogs, so review what it ships. Fetch its branch. Read only:
-modify, commit, push or comment nowhere. Read AGENTS.md and
-docs/decisions/ first.
+and changelogs, so review what it ships. Fetch its branch and name the head
+commit you review. Read only: modify, commit, push or comment nowhere. Read
+AGENTS.md and docs/decisions/ first.
 
 - For the npm packages it releases: diff packages/,
   templates/grist-widget-template-vite/ and pnpm-lock.yaml between the
-  last release's tag (grist-widget-sdk@<its version>) and the head.
+  highest grist-widget-sdk@ tag and the head.
 - For each catalog widget whose version it raises: find that widget's
   last release in the widgets-dist branch (its highest version there) and
-  the commit its release.json names, then diff widgets/<slug>/,
-  widgets/_shared/, packages/core/, pnpm-lock.yaml and
-  pnpm-workspace.yaml's catalog between that commit and the head.
+  the commit its release.json names. Check that this commit is an ancestor
+  of the head and is where that version first appears in
+  widgets/<slug>/package.json (git log -S); if not, say so and use that
+  first appearance instead. Then diff widgets/<slug>/, widgets/_shared/,
+  packages/core/, pnpm-lock.yaml and pnpm-workspace.yaml's catalog between
+  that commit and the head.
+- For a widget with no release yet: review its whole directory, and
+  widgets/_shared/, packages/core/ and the catalog as they stand at the
+  head.
 
 Check correctness and security in depth: what can break, for whom, and how
 an attacker or a confused agent could misuse it, and whether each new

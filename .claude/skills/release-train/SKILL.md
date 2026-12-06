@@ -51,5 +51,5 @@ Never publish by hand, and never add a token to make a bot push run CI.
    reference widgets onto the release: the `upgrade-reference-widgets`
    skill.
 
-A security fix doesn't wait for the next release: steps 1 to 5 as soon as the fix is
-merged.
+A security fix doesn't wait for the next release: steps 1 to 5 as soon
+as the fix is merged.

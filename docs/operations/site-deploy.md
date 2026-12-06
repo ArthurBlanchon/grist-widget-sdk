@@ -118,9 +118,15 @@ Then:
        built, shipped as checked) closes it.
 
      Both jobs run on `main` only: a dispatch from another branch releases
-     nothing. `release-widgets` runs only when the build archived something,
-     so a push that releases nothing never asks for the `widgets-dist`
-     environment's approval, and the site deploys without it.
+     nothing. `release-widgets` runs only when the build archived something
+     (a new version or a demo document), so a push that adds neither never
+     asks for the `widgets-dist` environment's approval, and the site
+     deploys without it. A run that adds a demo only (a widget's title,
+     access, columns or demo data changed, no version raised) does ask:
+     approve a run whose summary line, `Released: … Demos: …`, matches what
+     was merged. Rejected, it asks again on every later push until one is
+     approved, and the GitHub Pages deploy waits behind it (the workflow's
+     `pages` concurrency group).
 
      It adds them and pushes, and fails if the branch moved since the build
      read it: run the workflow again. It pushes with `widgets-dist`'s
@@ -139,11 +145,16 @@ Then:
    has to `/widgets/<slug>/dev/`: on `main`, what is merged but not released,
    to check in a real Grist before the release
    ([ADR 0013](../decisions/0013-widget-channels.md)).
-   - The GitHub Pages build runs after the release job, on a copy of the
-     branch (`WIDGETS_DIST_DIR`).
+   - The GitHub Pages build runs after the release job when there is one
+     to run, on a copy of the branch (`WIDGETS_DIST_DIR`).
    - Cloudflare's build of main downloads the branch and waits, up to ten
      minutes, for the versions main declares. It fails rather than serve
      an unreleased version, so the previous deployment stays in place.
+     With a required reviewer on `widgets-dist`, approve a release within
+     those ten minutes, or retry Cloudflare's build of `main` once
+     `widgets-dist` is pushed: nothing rebuilds gristwidgets.com before the
+     next push to `main` otherwise, and any push merged before the approval
+     fails there the same way.
    - **Any other build** (a pull request's preview, a local run) serves a
      version that isn't released yet from its `/dev/` build, as a preview.
      `WIDGETS_DIST=none` skips the download offline.

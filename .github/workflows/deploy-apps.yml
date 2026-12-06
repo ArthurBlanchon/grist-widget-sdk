@@ -101,10 +101,10 @@ jobs:
   # release what that branch declares, without a pull request. The build and
   # deploy below need them, so such a dispatch does nothing.
   #
-  # `release-widgets` runs only when `release-build` archived something: a
-  # push that releases nothing never names the widgets-dist environment, so
-  # its required reviewer, the maintainer, is asked only for a release, and
-  # the site's build goes on without waiting for them.
+  # `release-widgets` runs only when `release-build` archived something (a
+  # new version or a demo document): a push that adds neither never names
+  # the widgets-dist environment, so any required reviewer it has is asked
+  # only then, and the site's build goes on without waiting for them.
   release-build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

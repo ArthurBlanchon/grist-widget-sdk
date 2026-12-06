@@ -45,12 +45,15 @@ const SHARED_GUARDED = [
 /**
  * Paths that set what agents and tools do, wherever they are: instruction
  * files Claude Code loads (nested ones included), tool and editor settings,
- * and package-manager configuration. Always guardrails (ADR 0012).
+ * package-manager configuration, and who reviews (CODEOWNERS). Always
+ * guardrails (ADR 0012).
  */
 const ANYWHERE_GUARDED = [
   /(^|\/)(AGENTS|CLAUDE)(\.local)?\.md$/i,
   /(^|\/)\.(claude|github|githooks|husky|vscode|devcontainer)\//i,
   /(^|\/)\.mcp\.json$/i,
+  // Who reviews: GitHub reads CODEOWNERS from .github/, the root or docs/.
+  /(^|\/)CODEOWNERS$/i,
   /(^|\/)\.(npmrc|yarnrc(\.yml)?|pnpmfile\.cjs|gitattributes|gitmodules|nvmrc|node-version)$/i,
 ]
 
@@ -100,9 +103,15 @@ export function testsGuarded(path, texts, guarded, read = () => null) {
   return false
 }
 
-/** The relative imports of a module's source. */
-export const relativeImports = (source) =>
-  [...(source ?? "").matchAll(/(?:\bfrom\s*|^\s*import\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)["'](\.{1,2}\/[^"']+)["']/gm)].map((m) => m[1])
+/** The relative imports of a module's source (remembered: the tests ask for the same sources many times). */
+const importsSeen = new Map()
+export function relativeImports(source) {
+  const text = source ?? ""
+  if (!importsSeen.has(text)) {
+    importsSeen.set(text, [...text.matchAll(/(?:\bfrom\s*|^\s*import\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)["'](\.{1,2}\/[^"']+)["']/gm)].map((m) => m[1]))
+  }
+  return [...importsSeen.get(text)]
+}
 
 /**
  * Every file `roots` import, themselves included, following relative imports

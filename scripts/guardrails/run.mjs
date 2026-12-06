@@ -12,10 +12,13 @@
 // lockfile adds. It installs, builds and runs none of it. This script runs
 // as the base branch's tip has it (guardrails.yml runs it from a worktree of
 // the merge commit's first parent), and reads `.github/guardrails.json` and
-// `.github/CODEOWNERS` there too. CODEOWNERS is the second lock: a pull
-// request that changes `.github/` or `scripts/` needs the maintainer's
-// review in GitHub; if the base's CODEOWNERS doesn't hold that, or GitHub
-// reports errors in it, no pull request is delivery.
+// `.github/CODEOWNERS` there too. CODEOWNERS is the second lock, once
+// main's ruleset requires the code owner's review: a pull request that
+// changes a path where every change is a guardrail (`.github/` and
+// `scripts/` among them) needs the maintainer's review in GitHub. If the
+// base's CODEOWNERS doesn't hold the checks' own files, GitHub reports
+// errors in it, or main requires the checks without that review, no pull
+// request is delivery.
 //
 // Writes `result` (base64 JSON: { guardrails, tests }, each { conclusion,
 // title, summary }) to GITHUB_OUTPUT, and both checks to the step summary.
@@ -120,28 +123,129 @@ export function mergedTip(line, head) {
   return parents[0]
 }
 
-/** The paths CODEOWNERS must give the maintainer: what decides the checks. */
-export const OWNED = ["/.github/", "/scripts/"]
+/**
+ * Paths that must resolve to the maintainer alone in the base's CODEOWNERS:
+ * what the checks run and read, and a new file where they live (so a
+ * directory's rule can't be dropped).
+ */
+export const SENTINELS = [
+  ".github/CODEOWNERS",
+  ".github/guardrails.json",
+  ".github/workflows/guardrails.yml",
+  ".github/workflows/new.yml",
+  "scripts/guardrails/run.mjs",
+  "scripts/guardrails/classify.mjs",
+  "scripts/guardrails/deps.mjs",
+  "scripts/guardrails/tests-check.mjs",
+  "scripts/new.mjs",
+  "scripts/ci/new.mjs",
+  "scripts/release/new.mjs",
+  ".github/actions/new/action.yml",
+]
+
+/** The checks main's ruleset requires once the setup's step 2 is in place. */
+export const REQUIRED_CHECKS = ["guardrails-main", "tests-main"]
+
+/** GitHub Actions' App: the only source main takes the checks from. */
+export const ACTIONS_APP = 15368
+
+/**
+ * What keeps main's rules from enforcing CODEOWNERS where they rely on it:
+ * `rules` is GitHub's list of the rules in force on the branch. Once they
+ * require the checks, they must take them from GitHub Actions alone (a
+ * commit status of the same name could be posted by anyone who may write
+ * one), and require the code owner's review of the head as it is (a push
+ * dismisses it). Until then the checks decide nothing that AGENTS.md's "Who
+ * merges what" doesn't already, and there is no problem.
+ */
+export function rulesetProblems(rules) {
+  const required = rules.filter((r) => r.type === "required_status_checks").flatMap((r) => r.parameters?.required_status_checks ?? [])
+  const ours = required.filter((c) => REQUIRED_CHECKS.includes(c.context))
+  if (!ours.length) return []
+  const problems = ours.filter((c) => c.integration_id !== ACTIONS_APP).map((c) => `main's rules take ${c.context} from any source, not GitHub Actions alone`)
+  const reviews = rules.filter((r) => r.type === "pull_request").map((r) => r.parameters ?? {})
+  if (!reviews.some((p) => p.require_code_owner_review === true && p.dismiss_stale_reviews_on_push === true)) {
+    problems.push("main's rules require the checks but not the code owner's review, with a push dismissing it")
+  }
+  return problems.map((p) => p.replace(/[\u0000-\u001f\u007f]/g, "?"))
+}
+
+/** CODEOWNERS' rules, in order: `[{ line, pattern, owners }]`. */
+export function codeownersRules(text) {
+  return String(text)
+    .split("\n")
+    .map((raw, i) => ({ line: i + 1, text: raw.trim() }))
+    .filter(({ text }) => text && !text.startsWith("#"))
+    .map(({ line, text }) => {
+      const [pattern, ...rest] = text.split(/\s+/)
+      // A comment may follow the owners (were GitHub to read it as owners,
+      // its errors API would report them).
+      const end = rest.findIndex((t) => t.startsWith("#"))
+      return { line, pattern, owners: end === -1 ? rest : rest.slice(0, end) }
+    })
+}
+
+/**
+ * A CODEOWNERS pattern as a regular expression on a path, as GitHub reads
+ * it (gitignore's syntax, without `!` or `[ ]`): a leading `/`, or a `/`
+ * inside, anchors it at the root; a trailing `/` matches what is under a
+ * directory; `*` and `?` stay within a name, `**` crosses them. A pattern
+ * whose last name has no wildcard also matches what is under a directory
+ * of that name; one with a wildcard there matches that level only
+ * (GitHub's `docs/*` owns `docs/a.md`, not `docs/b/c.md`).
+ */
+export function codeownersPattern(pattern) {
+  let p = pattern
+  const dir = p.endsWith("/")
+  if (dir) p = p.slice(0, -1)
+  const anchored = p.includes("/")
+  if (p.startsWith("/")) p = p.slice(1)
+  const last = p.split("/").at(-1)
+  const descends = dir || last === "**" || !/[*?]/.test(last)
+  let re = ""
+  for (let i = 0; i < p.length; i++) {
+    const c = p[i]
+    if (c === "*" && p[i + 1] === "*") {
+      if (p[i + 2] === "/") {
+        re += "(?:.*/)?"
+        i += 2
+      } else {
+        re += ".*"
+        i += 1
+      }
+    } else if (c === "*") re += "[^/]*"
+    else if (c === "?") re += "[^/]"
+    else re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&")
+  }
+  return new RegExp(`${anchored ? "^" : "(?:^|/)"}${re}${dir ? "/" : descends ? "(?:$|/)" : "$"}`)
+}
+
+/** A path's owners: those of the last rule that matches it (none: `[]`). */
+export function codeownersOf(rules, path) {
+  let owners = []
+  for (const rule of rules) if ((rule.re ??= codeownersPattern(rule.pattern)).test(path)) owners = rule.owners
+  return owners
+}
 
 /**
  * What keeps the base's CODEOWNERS from holding the checks' own code:
  * `text` is the file at the base's tip (null if missing), `errors` the
- * errors GitHub's API reports in it. Every rule must name the maintainer
- * alone (a rule with no owner, or another, would lift or share their
- * review), and each of OWNED must be one.
+ * errors GitHub's API reports in it. A rule names the maintainer alone or
+ * no one (no one: the check decides there); another owner would share
+ * their review. Each of SENTINELS must be the maintainer's.
  */
 export function codeownersProblems(text, maintainer, errors = []) {
   if (text === null) return [".github/CODEOWNERS isn't on the base branch"]
   const problems = errors.map((e) => `GitHub reports an error in .github/CODEOWNERS, line ${e.line}: ${e.kind ?? e.message}`)
-  const rules = text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith("#"))
-    .map((line) => line.split(/\s+/))
-  for (const [pattern, ...owners] of rules) {
-    if (owners.length !== 1 || owners[0] !== `@${maintainer}`) problems.push(`${pattern} isn't the maintainer's alone`)
+  const rules = codeownersRules(text)
+  const mine = `@${maintainer}`
+  for (const { line, pattern, owners } of rules) {
+    if (owners.length && (owners.length !== 1 || owners[0] !== mine)) problems.push(`line ${line}, ${pattern}, names another owner than the maintainer`)
   }
-  for (const path of OWNED) if (!rules.some(([pattern]) => pattern === path)) problems.push(`${path} has no rule`)
+  for (const path of SENTINELS) {
+    const owners = codeownersOf(rules, path)
+    if (owners.length !== 1 || owners[0] !== mine) problems.push(`${path} isn't the maintainer's`)
+  }
   return problems.map((p) => p.replace(/[\u0000-\u001f\u007f]/g, "?"))
 }
 
@@ -217,7 +321,8 @@ async function main() {
   const config = JSON.parse(atTip(".github/guardrails.json") ?? "null")
   if (!config) throw new Error(".github/guardrails.json isn't on the base branch")
   const { errors } = await api(`/repos/${repo}/codeowners/errors?ref=${tipSha}`)
-  const owners = codeownersProblems(atTip(".github/CODEOWNERS"), config.maintainer, errors)
+  const rules = await api(`/repos/${repo}/rules/branches/${encodeURIComponent(process.env.DEFAULT_BRANCH)}?per_page=100`)
+  const owners = [...codeownersProblems(atTip(".github/CODEOWNERS"), config.maintainer, errors), ...rulesetProblems(rules)]
 
   let guardrails
   try {

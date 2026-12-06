@@ -5,7 +5,7 @@
   GitHub App (decisions 1, 3, 4 and 6); amended by
   [ADR 0029](./0029-releases-on-demand.md): no release ships on its own,
   no model runs in CI (decisions 4 to 8, and the steps);
-  amended on 2026-12-06 (#202): the `guardrails` and `tests` checks run on
+  amended on the maintainer's go of 2026-12-06 on #202: the `guardrails` and `tests` checks run on
   `pull_request` and `pull_request_review`, with no privileged trigger:
   their workflow as the pull request's merge commit has it, their checker
   as `main`'s tip has it, which reads the pull request as data. So decision
@@ -15,7 +15,15 @@
   `.github/CODEOWNERS` gives `.github/` and `scripts/` to the maintainer,
   and `main`'s ruleset requires the code owner's review there, so a pull
   request that changes the workflows needs their approval; the check fails
-  closed when CODEOWNERS isn't in force on `main` (`guardrails.md`)
+  closed when CODEOWNERS isn't in force on `main` (`guardrails.md`);
+  amended on 2026-12-06 (#203): CODEOWNERS gives the maintainer every path
+  where a change is a guardrail by its path alone, not only `.github/` and
+  `scripts/`. Decision 1's "no identity but the owner has the `workflows`
+  [...] permission" isn't met: the agents' identity pushes through the
+  Claude GitHub App, which holds it. Until it is, a forged check stays
+  possible, so the check alone approves nothing: ADR 0012 and `AGENTS.md`'s
+  "Who merges what" govern what only the check guards, since a rule that
+  an agent merely keeps doesn't count (`guardrails.md`, "A forged check")
 - **Date:** 2026-12-05
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): the maintainer's go in a session

@@ -35,9 +35,11 @@ name: guardrails
 #   - a job of these names from any other workflow, or this one changed, is
 #     a change under `.github/` at the pull request's head: the maintainer's
 #     review (CODEOWNERS);
-#   - the agents can't push a workflow change (they hold no `workflows`
-#     permission), and no workflow grants `checks: write` or
-#     `statuses: write` (scripts/ci/credential-jobs.test.mjs).
+#   - no workflow grants `checks: write` or `statuses: write`
+#     (scripts/ci/credential-jobs.test.mjs). The agents' identity still
+#     holds the `workflows` permission, so a workflow on one of its
+#     branches could report these names: what that lets through is in
+#     docs/operations/guardrails.md, "A forged check".
 on:
   pull_request:
     branches: [main]

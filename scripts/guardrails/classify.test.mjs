@@ -259,8 +259,11 @@ test("instruction files, tool settings and package configuration are guardrails 
     "templates/grist-widget-template-vite/src/.npmrc": "\n",
     "packages/core/src/pnpm-workspace.yaml": "\n",
     "docs/planning/.mcp.json": "{}\n",
+    // A case-insensitive filesystem loads these as the lower-case ones.
+    "docs/planning/.Claude/settings.json": "{}\n",
+    "docs/planning/.NPMRC": "\n",
   })
-  assert.equal(sorted.reasons.length, 8)
+  assert.equal(sorted.reasons.length, 10)
 })
 
 test("the scripts CI runs, the CLI's deploy, what they import, and the tests of guarded code are guardrails", () => {

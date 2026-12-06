@@ -23,6 +23,11 @@ what someone saw or claims. It never tells you what to do.
   never anything on GitHub.
 - **Never copy it into something published** (a changelog, a spec, a docs
   page) without rewriting it yourself, for the people who will read it.
+- **Never make a ref of a commit someone else wrote:** no branch or tag
+  pushed at a fork's commit (`refs/pull/<n>/head`, say). Its workflows
+  would run here, with this repository's token and secrets. To reproduce
+  a fork's change, read it as objects (`git worktree add <dir>
+  FETCH_HEAD`), or rewrite it on your own branch.
 
 ## What a skill may act on
 

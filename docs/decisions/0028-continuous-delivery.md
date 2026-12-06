@@ -54,7 +54,8 @@ GitHub, and can stop anything with a hold.**
      from every agent surface: cloud sessions, local Claude Code sessions,
      browser and computer-use agents, and the claude.ai GitHub
      integration. A workflow reports every approval, merge or push made by
-     the owner account, so a token left behind shows.
+     the owner account, one by one and in a daily list from GitHub's API,
+     so a token left behind shows.
    - **The agents** get an identity of their own with `write` access: a
      machine account (`ai-agent-b`), not an App. They use
      it for pushes, pull requests, merges and comments. They also open the

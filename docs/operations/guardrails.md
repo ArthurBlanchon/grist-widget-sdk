@@ -224,6 +224,10 @@ Three steps, with no App: one deploy key.
      deploy or publish that branch's build.
    - Optionally, open an issue for the owner account's activity and put its
      number in `.github/guardrails.json`'s `ownerActivityIssue`.
+   - Check that a branch can't carry a fork's workflow: as the agents'
+     identity, push a branch at a fork pull request's commit that changes
+     a workflow (a harmless one). If GitHub accepts it, delete the branch
+     and note it in the threat model below.
 
 Once step 2 is done, a guardrail pull request needs your approving review
 on GitHub instead of a go typed in a session. The independent review still
@@ -345,19 +349,38 @@ The threat model of step 2.
   - **What is left:** what its `GITHUB_TOKEN` may do elsewhere: open or
     comment on issues and pull requests, which is data to the checks.
 - **A Version Packages pull request changed by an agent's push.**
-  - **What protects it:** its changelogs aren't delivery, so it always
-    needs the maintainer's approval of its head commit.
-  - **What is left:** nothing more than for any guardrail.
+  - **What protects it:** it may change only what `release.yml` writes,
+    or it is refused; its changelogs aren't delivery, so it always needs
+    the maintainer's approval of its head commit.
+  - **What is left:** nothing more than for any guardrail. Its runs wait
+    for the maintainer (pushed with `GITHUB_TOKEN`): approve them, let
+    them finish, then review ([releasing.md](./releasing.md)).
+- **A fork's workflow made a branch here.** A fork pull request's commits
+  are in this repository (`refs/pull/<n>/head`); a branch pushed at one
+  would run its workflows here, and one granting `checks: write` could
+  report a green check for any commit.
+  - **What protects it:** the agents never make a ref of a commit someone
+    else wrote ([untrusted-input.md](./untrusted-input.md)). Whether GitHub
+    refuses such a push without the `workflows` permission is checked at
+    setup (step 3).
+  - **What is left:** if GitHub accepts it, the agents' rule alone, until
+    the repository moves to an organization, whose rulesets can require
+    workflows (ADR 0028, decision 1).
 - **A test made weaker but not fewer.**
   - **What protects it:** nothing here: `tests` counts calls and markers.
   - **What is left:** the review's (ADR 0028, decision 4).
 - **The owner's token left on an agent surface.**
   - **What protects it:** `owner-actions.yml` reports every push and review
     the owner account makes, with a mention that emails the maintainer, to
-    the issue the default branch names.
+    the issue the default branch names. Once a day, from the default
+    branch, it also lists the account's activity and reviews of the last
+    25 hours from GitHub's API.
   - **What is left:**
-    - a push that deletes the workflow from its own branch goes unreported;
-    - the owner account's security log still shows it.
+    - what the one-by-one reports miss shows only in the day's list, at
+      most a day later: a push or merge whose message says `[skip ci]`,
+      more than three tags pushed at once, a branch without the workflow
+      or without `review-relay.yml`;
+    - the owner account's security log shows all of it.
 - **An outside contribution re-pushed by an agent as its own.**
   - **What protects it:** nothing here: the author is the agents'
     identity.

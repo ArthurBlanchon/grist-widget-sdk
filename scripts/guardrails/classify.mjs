@@ -49,9 +49,9 @@ const SHARED_GUARDED = [
  */
 const ANYWHERE_GUARDED = [
   /(^|\/)(AGENTS|CLAUDE)(\.local)?\.md$/i,
-  /(^|\/)\.(claude|github|githooks|husky|vscode|devcontainer)\//,
-  /(^|\/)\.mcp\.json$/,
-  /(^|\/)\.(npmrc|yarnrc(\.yml)?|pnpmfile\.cjs|gitattributes|gitmodules|nvmrc|node-version)$/,
+  /(^|\/)\.(claude|github|githooks|husky|vscode|devcontainer)\//i,
+  /(^|\/)\.mcp\.json$/i,
+  /(^|\/)\.(npmrc|yarnrc(\.yml)?|pnpmfile\.cjs|gitattributes|gitmodules|nvmrc|node-version)$/i,
 ]
 
 /**

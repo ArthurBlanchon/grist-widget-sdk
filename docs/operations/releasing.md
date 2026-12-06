@@ -195,7 +195,16 @@ but this repository keeps it **unset**, and deletes it if present
   (`.github/guardrails.json`), from the `changeset-release/main` branch.
   Releases would stop.
 
-So the maintainer approves the Version Packages pull request's runs by hand.
+So the maintainer approves the Version Packages pull request's runs by hand,
+in this order ([guardrails.md](./guardrails.md)):
+
+1. approve its waiting runs from the Actions tab, `guardrails` included;
+2. let them finish;
+3. then submit the approving review, which re-runs `guardrails` and turns
+   `guardrails-main` green.
+
+If no `guardrails` run exists for it, close and reopen the pull request:
+that is the maintainer's event, which starts one.
 
 Verify: `npm view grist-widget-sdk version` and the repo's Releases page.
 

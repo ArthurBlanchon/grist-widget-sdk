@@ -2,7 +2,9 @@
 
 - **Status:** accepted, on the maintainer's go of 2026-12-05 on #193;
   amended on 2026-12-06, at the maintainer's direction, to create no
-  GitHub App (decisions 1, 3, 4 and 6)
+  GitHub App (decisions 1, 3, 4 and 6); amended by
+  [ADR 0029](./0029-releases-on-demand.md): no release ships on its own,
+  no model runs in CI (decisions 4 to 8, and the steps)
 - **Date:** 2026-12-05
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): the maintainer's go in a session

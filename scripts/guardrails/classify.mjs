@@ -379,7 +379,7 @@ export async function guardrailsCheck({ pr, reviews, files, read, basePaths, tip
       conclusion: "success",
       title: "Delivery",
       summary:
-        "Every change is on ADR 0028's list of delivery, by an author it lists. Until ADR 0028's step 6, this isn't merge authority on its own: AGENTS.md's \"Who merges what\" still decides (the SDK, the CLI, the template, a dependency's major, a widget's new outbound host or a breaking change need the maintainer's go).",
+        "Every change is on ADR 0028's list of delivery, by an author it lists. Until the maintainer's setup of ADR 0029's step 2 is in place, AGENTS.md's \"Who merges what\" decides. After it, delivery merges with no go, except that, until ADR 0027's train lands, a catalog widget's breaking change, raised access, new outbound host or security fix needs the maintainer's approval: its merge is still its release.",
     }
   }
   const why = `It needs the maintainer's approval because:\n\n${lines(reasons)}`

@@ -162,11 +162,14 @@ to the issue `ownerActivityIssue` names in `.github/guardrails.json` (until
 it is set, the oldest issue labelled `owner-activity`), and mentions the
 maintainer, so they get an email that a deleted comment doesn't take back.
 
-**A green `guardrails-main` isn't merge authority yet.** Until ADR 0028's
-step 6, `AGENTS.md`'s "Who merges what" still decides: a "Delivery" result
-on the SDK, the CLI, the template, a dependency's major, a widget's new
-outbound host or a breaking change still needs the maintainer's go. The
-check says so in its summary.
+**A green `guardrails-main` isn't merge authority yet.** Until the setup
+below is in place, `AGENTS.md`'s "Who merges what" still decides. After it
+([ADR 0029](../decisions/0029-releases-on-demand.md)), delivery merges with
+no go, npm-facing code included, since nothing reaches npm or a widget's
+users before the maintainer releases it. Until ADR 0027's train lands, a
+catalog widget's merge is still its release: its breaking change, raised
+access, new outbound host or security fix needs the maintainer's
+approval. The check says so in its summary.
 
 ## The maintainer's setup
 
@@ -242,8 +245,9 @@ Three steps, with no App: one deploy key. Before them, one setting:
 
 Once step 2 is done, a guardrail pull request needs your approving review
 on GitHub instead of a go typed in a session. The independent review still
-comes first ([independent-review.md](./independent-review.md)), until step 3
-of the ADR makes it a check.
+comes first ([independent-review.md](./independent-review.md)): a session's,
+on the maintainer's subscription, posted on the pull request. It stays
+advice, never a check (ADR 0029: no model runs in CI).
 
 ## What the checks can't stop
 
@@ -258,8 +262,9 @@ The threat model of step 2.
     - in a widget;
     - from npm, in people's projects.
 
-    The automated review (step 3), the waits (step 6), and decision 2
-    (credentials never meet merged code) bound it.
+    The maintainer's release, after a review of everything since the last
+    one (ADR 0029), and decision 2 (credentials never meet merged code)
+    bound it.
 - **A guardrail check edited by the pull request it checks.**
   - **What protects it:** the workflow and its scripts run as `main` has
     them, and a change to `scripts/`, `.github/` or `.github/guardrails.json`

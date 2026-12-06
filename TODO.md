@@ -30,8 +30,9 @@ The reasoning behind 0.4.0, and what it left for later, is the
     automated review;
   - Maintained rises on its own once the repository is 90 days old.
 - **Continuous delivery, the maintainer's setup** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md),
-  once accepted; it is the record ADR 0027's "Later" calls for). Each item
-  at the step that needs it (section 1):
+  as [ADR 0029](./docs/decisions/0029-releases-on-demand.md) amends it:
+  releases on the maintainer's decision, no model in CI). Each item at the
+  step that needs it (section 1):
   1. the owner account's tokens revoked from every agent surface (cloud
      sessions, local Claude Code, browser and computer-use agents, the
      claude.ai GitHub integration), and an identity of the agents' own
@@ -41,23 +42,25 @@ The reasoning behind 0.4.0, and what it left for later, is the
      (or the repository moves to an organization);
   2. no GitHub App (the maintainer's direction of 2026-12-06): the
      `widgets-dist` deploy key in its environment, for `main` only (step 3
-     of [the guardrails' setup](./docs/operations/guardrails.md#the-maintainers-setup)),
-     and the model's API key, for step 3;
+     of [the guardrails' setup](./docs/operations/guardrails.md#the-maintainers-setup));
+     no model's API key (ADR 0029);
   3. the rulesets: `main` with `gate`, `guardrails-main` and `tests-main`
      from GitHub Actions, no bypass actor; `widgets-dist` and `gh-pages`
      pushed by that deploy key only (step 2 there:
      `scripts/guardrails/rulesets.mjs main | branches` writes them);
-  4. the hold: a repository variable;
-  5. a second Cloudflare Pages project for `/dev/`, and the deploy token
+  4. a second Cloudflare Pages project for `/dev/`, and the deploy token
      for the released tree built in Actions;
-  6. a hosted Grist account for the smoke run, and its API key;
-  7. only once step 6 has landed: the `npm` and `widgets` environments'
-     reviewers removed.
+  5. a hosted Grist account for the live checks, and its Grist API key.
+
+  The `npm` and `widgets` environments keep the maintainer as their
+  reviewer, for good: approving them is the release (ADR 0029).
 
 ## 1. The release train, then continuous delivery
 
 - [ ] **The widget release train** ([ADR 0027](./docs/decisions/0027-widget-release-train.md)),
-  once accepted, in its order, each on the maintainer's go:
+  once accepted, in its order, each on the maintainer's go. The npm
+  packages and the catalog are released apart: approving one releases
+  nothing of the other ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)):
   1. one pull request for decisions 1 to 5, since the widgets in changesets
      without the new release job would raise each version twice:
      - changesets for the widgets (`privatePackages`, `www` and `_shared`
@@ -79,15 +82,16 @@ The reasoning behind 0.4.0, and what it left for later, is the
   The `widgets` environment and its Cloudflare deploy hook are the
   maintainer's. Done when a train has shipped a widget through it. Until
   then, ADR 0012 and today's release job hold as written.
-- [ ] **Continuous delivery** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md)),
-  once accepted, step by step, each only after the one before and after
-  the maintainer's setup it needs (section 0):
+- [ ] **Continuous delivery** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md)
+  as [ADR 0029](./docs/decisions/0029-releases-on-demand.md) amends it),
+  step by step, each only after the one before and after the maintainer's
+  setup it needs (section 0):
   1. credentials apart from merged code: done (builds without credentials,
      pushes and publishes that install nothing, held by
      `scripts/ci/credential-jobs.test.mjs`). Left for later steps: the
      Cloudflare build still runs merged code in the same process as its
      routing check (step 4), and a widget's demo document isn't tied to
-     its commit (step 6);
+     its commit (step 5);
   2. the `guardrails` and `tests` checks, reported by GitHub Actions with
      no App: computed from the base branch, run again on a review,
      delivery listed by author, path and content (dependencies by
@@ -96,22 +100,26 @@ The reasoning behind 0.4.0, and what it left for later, is the
      key. The code is in
      [`docs/operations/guardrails.md`](./docs/operations/guardrails.md)'s
      workflows and scripts; done once the maintainer's setup (section 0,
-     items 1 to 3) is in place and a guardrail pull request has merged on
-     an approval instead of a go;
-  3. the independent review as a required check: nothing from the pull
-     request run or loaded, the agent step holding only the model's key,
-     a structured verdict stored by commit and by patch, fails closed;
+     items 1 to 3) is in place, a guardrail pull request has merged on an
+     approval instead of a go, and `AGENTS.md`'s "Who merges what" says
+     so (delivery by the agent, npm-facing code included; guardrails and
+     releases by the maintainer's approval);
+  3. ADR 0027's train (the item above), with the release review: before
+     the maintainer approves a release, a fresh session reviews everything
+     since the last release and posts it on the release pull request
+     (`independent-review.md`, `releasing.md`, the `release-train` and
+     `release-widgets` skills, `upkeep.md`);
   4. the isolation: `/dev/` on its own origin, the released tree built in
      Actions (the routing-file check then out of the build's own process,
      which a widget's Vite config can outlive), `check-widgets` refusing
      `@plugin`/`@config`;
-  5. ADR 0027's train (the item above);
-  6. the train cut from a commit that waited its time and checked as
-     built, the 72-hour class with a notice, the hold, the security path,
-     the rollback and its runbook, the digest; then `AGENTS.md`, the
-     skills and the amended records.
+  5. after each release, the live checks (site headers, hosted Grist, the
+     template canary), the revert release's pull request opened on a
+     confirmed failure, the digest, and the release's checks run on the
+     artifact it ships.
 
-  Done when a change has gone from issue to release with no go typed.
+  Done when a change has gone from issue to release with only the
+  maintainer's release approval.
 
 ## 2. The plan to 0.8.0: the production-grade AI widget factory
 

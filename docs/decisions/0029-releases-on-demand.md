@@ -3,7 +3,12 @@
 - **Status:** accepted, on the maintainer's go of 2026-12-06 on #200;
   amended on the maintainer's go of 2026-12-06 on #201: the release
   review (decision 3) applies from then, ahead of step 3
-  (`independent-review.md`)
+  (`independent-review.md`); amended by #204 on its merge, which needs
+  the maintainer's go: a widget's demo document travels only with its
+  release, so a change to what it shows waits for that widget's next
+  release, a change to the demo page's contract for every widget's, and
+  a demo's takedown for a release or the maintainer's push
+  (`site-deploy.md`)
 - **Date:** 2026-12-06
 - **Amends:**
   - [ADR 0028](./0028-continuous-delivery.md):

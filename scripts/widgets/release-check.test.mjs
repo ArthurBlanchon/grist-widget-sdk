@@ -38,6 +38,12 @@ test("a declared, new version with its release.json, and a demo, pass", () => {
   rmSync(root, { recursive: true })
 })
 
+test("a demo without its widget's release is refused", () => {
+  const { root, archive, dist } = setup({ "map/1.2.0/index.html": "", "map/1.2.0/release.json": release("map", "1.2.0"), "kanban-board/demo/demo.grist": "", "kanban-board/demo/demo.json": "{}" })
+  assert.match(checkRelease({ archive, dist, declared, commit: COMMIT }).problems.join("\n"), /kanban-board\/demo: kanban-board isn't released by this archive/)
+  rmSync(root, { recursive: true })
+})
+
 test("a version the commit doesn't declare is refused", () => {
   const { root, archive, dist } = setup({ "kanban-board/1.99.0/index.html": "", "kanban-board/1.99.0/release.json": release("kanban-board", "1.99.0") })
   assert.match(checkRelease({ archive, dist, declared, commit: COMMIT }).problems.join("\n"), /declares kanban-board@0\.3\.1, not 1\.99\.0/)
@@ -76,5 +82,15 @@ test("a version is released when widgets-dist has its index.html, and needs one 
   assert.deepEqual(checkRelease({ archive, dist, declared, commit: COMMIT }).problems, [])
   rmSync(join(archive, "map", "1.2.0", "index.html"))
   assert.match(checkRelease({ archive, dist, declared, commit: COMMIT }).problems.join("\n"), /map\/1\.2\.0: no index\.html/)
+  rmSync(root, { recursive: true })
+})
+
+test("a version or a demo under a name that isn't a widget's slug is refused", () => {
+  const odd = { ...declared, "foo--bar": "1.0.0" }
+  const { root, archive, dist } = setup({ "foo--bar/1.0.0/index.html": "", "foo--bar/1.0.0/release.json": release("foo--bar", "1.0.0"), "foo--bar/demo/demo.grist": "", "foo--bar/demo/demo.json": "{}" })
+  const { versions, problems } = checkRelease({ archive, dist, declared: odd, commit: COMMIT })
+  assert.deepEqual(versions, [])
+  assert.match(problems.join("\n"), /foo--bar\/1\.0\.0\/index\.html: not a widget's slug/)
+  assert.match(problems.join("\n"), /foo--bar\/demo\/demo\.grist: not a widget's slug/)
   rmSync(root, { recursive: true })
 })

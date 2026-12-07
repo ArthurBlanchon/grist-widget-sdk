@@ -91,8 +91,9 @@ The reasoning behind 0.4.0, and what it left for later, is the
      pushes and publishes that install nothing, held by
      `scripts/ci/credential-jobs.test.mjs`). Left for later steps: the
      Cloudflare build still runs merged code in the same process as its
-     routing check (step 4), and a widget's demo document isn't tied to
-     its commit (step 3);
+     routing check (step 4), and a widget's demo document, made in the
+     release's job and pushed only with its release, isn't checked
+     against its commit (step 3);
   2. the `guardrails` and `tests` checks, reported by GitHub Actions with
      no App and no privileged trigger: run on the pull request and on a
      review, what they run held by CODEOWNERS' review,

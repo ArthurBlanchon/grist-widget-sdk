@@ -38,7 +38,9 @@ for (const { slug, version } of todo) {
   console.error(`Building ${slug}@${version}`)
   execFileSync("pnpm", ["--filter", `@grist-widgets/${slug}`, "exec", "vite", "build", "--outDir", out, "--emptyOutDir"], {
     cwd: repoRoot,
-    stdio: ["ignore", "inherit", "inherit"],
+    // The build's own output goes to stderr: stdout carries only the
+    // `<slug>@<version>` lines, which the release job reads.
+    stdio: ["ignore", 2, "inherit"],
   })
   // The widget's changelog travels with each version: /widgets/<slug>/<version>/CHANGELOG.md,
   // and this version's entry in release.json.

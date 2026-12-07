@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node scripts/widgets/demos.mjs <widgets-dist checkout> <slug>...
+// node scripts/widgets/demos.mjs <widgets-dist checkout> --released "<release.mjs's output>"
 //
 // The demo document of each widget named, <checkout>/<slug>/demo/demo.grist:
 // the widget in a real Grist, on its demo data (src/app/demo.ts), or a table
@@ -7,7 +7,7 @@
 // `create-grist-widget demo --save` makes for a widget
 // repository. It is generated in a Grist started in Docker, so the release
 // job makes it (Cloudflare's build has no Docker), for the widgets that
-// run releases only (a demo travels with its widget's release, ADR 0030),
+// run releases only (a demo travels with its widget's release, never alone),
 // and again only when the widget's title, access, columns, demo data or the
 // demo format changed (demo.json keeps a hash of them). The site serves it at
 // /widgets/<slug>/demo/ (scripts/build-site.mjs). Prints the slugs it
@@ -28,6 +28,10 @@ export function demoHash({ title, options, demo = null }) {
   return createHash("sha256").update(JSON.stringify(input)).digest("hex").slice(0, 16)
 }
 
+/** The slugs of the `<slug>@<x.y.z>` lines in release.mjs's output; any other line is ignored. */
+export const releasedSlugs = (output) =>
+  [...new Set(String(output).split("\n").map((line) => /^([a-z0-9][a-z0-9-]*)@\d+\.\d+\.\d+$/.exec(line.trim())?.[1]).filter(Boolean))]
+
 /** The demo.json a checkout has for `slug`, or null. */
 export function storedDemo(distDir, slug) {
   const file = join(distDir, slug, "demo", "demo.json")
@@ -40,11 +44,11 @@ export const demosToMake = (declared, distDir) =>
 
 async function main() {
   const distDir = process.argv[2] && resolve(process.argv[2])
-  const slugs = process.argv.slice(3)
-  if (!distDir) {
-    console.error("Usage: node scripts/widgets/demos.mjs <widgets-dist checkout> <slug>...")
+  if (!distDir || process.argv[3] !== "--released" || process.argv.length !== 5) {
+    console.error('Usage: node scripts/widgets/demos.mjs <widgets-dist checkout> --released "<release.mjs\'s output>"')
     process.exit(2)
   }
+  const slugs = releasedSlugs(process.argv[4])
   const unknown = slugs.filter((s) => !listWidgets().includes(s))
   if (unknown.length) {
     console.error(`Not catalog widgets: ${unknown.join(", ")}`)

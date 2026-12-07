@@ -114,7 +114,7 @@ Then:
        naming that slug, version and commit;
      - or the `demo/demo.grist` and `demo.json` of a widget whose version
        the archive releases: a demo travels with its widget's release,
-       never alone ([ADR 0030](../decisions/0030-process-and-releases.md)).
+       never alone.
        Nothing else ties a demo to the commit yet: the release's build code
        makes it. ADR 0029's step 3 (checked as built, shipped as checked)
        closes it.
@@ -133,8 +133,13 @@ Then:
        release from its own tree) comes back at once:
        `retry-deploy-pages.yml` re-runs a failed or cancelled run once, so
        reject it twice. Until it is rejected, the GitHub Pages deploy waits
-       behind it (the workflow's `pages` concurrency group), and every later
-       push asks again while the release is pending.
+       behind it (the workflow's `pages` concurrency group). Meanwhile a
+       newer push cancels the run already pending, which the retry then
+       runs again, so the latest pending run and each retried one can ask
+       too. A rejected run skips that commit's GitHub Pages deploy: re-run
+       the release commit's own run to release and deploy. `AGENTS.md`'s
+       rule, nothing merged after a release's merge until it is released,
+       keeps this rare.
      - This is the behaviour until ADR 0029's step 3 moves the release out
        of the deploy's chain, as ADR 0027's decision 5 describes.
      - A demo made out of date by a change without a release (a widget's
@@ -149,8 +154,8 @@ Then:
    - `widgets-dist` must exist: the release fails without it. Recreate it
      from its history rather than empty, since a version is never rebuilt.
 2. **A version is never rebuilt or replaced.** A change merged without a
-   new version publishes no version (the served demo document may still
-   change, below).
+   new version publishes no version, and changes no served demo document
+   (below).
 3. **Both origins serve them.** `build-site.mjs` copies the branch to
    `/widgets/<slug>/<version>/`, the newest version of each major to
    `/widgets/<slug>/v<major>/` and the newest of all to

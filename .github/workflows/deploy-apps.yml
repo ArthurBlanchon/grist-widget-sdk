@@ -93,8 +93,8 @@ jobs:
   #     repository's but scripts/widgets/release-check.mjs (Node's built-ins
   #     only), from the commit. It checks the digest and what the archive
   #     holds: regular files only, under a version the commit declares and
-  #     widgets-dist doesn't have, or a declared widget's demo document, no
-  #     routing file. Then it adds them and pushes widgets-dist, failing if
+  #     widgets-dist doesn't have, or the demo document of a widget it
+  #     releases, no routing file. Then it adds them and pushes widgets-dist, failing if
   #     the branch moved since. widgets-dist must exist.
   #
   # Both run on main only: a dispatch from another branch would otherwise
@@ -148,8 +148,7 @@ jobs:
           # with its widget's release, never alone.
           demos=""
           if [ -n "$added" ]; then
-            mapfile -t slugs < <(printf '%s\n' "$added" | cut -d@ -f1)
-            demos=$(node scripts/widgets/demos.mjs "$dist" "${slugs[@]}")
+            demos=$(node scripts/widgets/demos.mjs "$dist" --released "$added")
           fi
           echo "Released: ${added:-none}. Demos: ${demos:-none}." | tee -a "$GITHUB_STEP_SUMMARY"
           # What changed in the checkout, and only that, as the archive.
@@ -231,11 +230,11 @@ jobs:
           set -euo pipefail
           # Only regular files under a version the commit declares and
           # widgets-dist doesn't have, with its release.json naming this
-          # commit, or a declared widget's demo document; no routing file
+          # commit, or the demo document of a widget it releases; no routing file
           # (scripts/widgets/release-check.mjs, Node's built-ins only).
           accepted=$(node src/scripts/widgets/release-check.mjs "$RUNNER_TEMP/new" widgets-dist src/widgets "$GITHUB_SHA")
           if [ -z "$accepted" ]; then
-            echo "Every declared widget version and demo is released."
+            echo "The archive adds nothing to widgets-dist."
             exit 0
           fi
           cd widgets-dist

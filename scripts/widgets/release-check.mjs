@@ -12,7 +12,7 @@
 //     commit;
 //   - <slug>/demo/demo.grist and demo.json, for a widget whose version the
 //     archive releases: a demo travels with its widget's release, never
-//     alone (ADR 0030).
+//     alone.
 // Prints the versions and demos it accepts, one per line. Node's built-ins,
 // and dist.mjs, only (scripts/ci/credential-jobs.mjs).
 

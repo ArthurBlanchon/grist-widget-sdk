@@ -150,18 +150,32 @@ export function raisesBundleKb(base, head) {
  * Whether a stylesheet's head adds an `@plugin` or `@config` line its base
  * didn't have: Tailwind loads and runs that module when it builds the
  * stylesheet, in CI and in the site's build, so it is a guardrail's code
- * wherever the stylesheet is. So is a relative `@import` or `@reference` of
- * a file that isn't a stylesheet (`./theme.txt`), which Tailwind reads as
- * CSS and which the check wouldn't read as one: a package's import
- * (`"tailwindcss"`) and a `.css` file, read on its own, stay delivery.
+ * wherever the stylesheet is. So is an `@import` or `@reference` of a file
+ * that isn't a stylesheet (`./theme.txt`, `@scope/pkg/x.txt`), which
+ * Tailwind reads as CSS and which the check wouldn't read as one: a `.css`
+ * file, read on its own, and a package by its bare name (`"tailwindcss"`,
+ * its stylesheet export) stay delivery.
  */
-const IMPORTS_OTHER = /@(?:import|reference)\s+(?:url\(\s*)?["']?(\.{0,2}\/[^"')\s;]*)/
+const IMPORTS = /@(?:import|reference)\s+(?:url\(\s*)?["']?([^"')\s;]+)/
+const BARE_PACKAGE = /^(@[\w.-]+\/)?[\w.-]+$/
 export function cssRunsCode(base, head) {
-  const runs = (l) => /@(plugin|config)\b/.test(l) || ((m) => m !== null && !/\.css$/i.test(m[1]))(IMPORTS_OTHER.exec(l))
-  const lines = (text) => new Set((text ?? "").split("\n").map((l) => l.trim()).filter(runs))
+  const runs = (l) => /@(plugin|config)\b/.test(l) || ((m) => m !== null && !/\.css$/i.test(m[1]) && !BARE_PACKAGE.test(m[1]))(IMPORTS.exec(l))
+  return addsLine(base, head, runs)
+}
+
+/** Whether `head` holds a line, trimmed, that `test` accepts and `base` doesn't hold. */
+function addsLine(base, head, test) {
+  const lines = (text) => new Set((text ?? "").split("\n").map((l) => l.trim()).filter(test))
   const before = lines(base)
   return [...lines(head)].some((l) => !before.has(l))
 }
+
+/**
+ * Whether a file adds a line naming a `lang.css` query (`import
+ * "./x.txt?a&lang.css"`): Vite and Tailwind then build that file as a
+ * stylesheet, whatever its extension, and run its `@plugin` lines.
+ */
+export const addsCssQuery = (base, head) => addsLine(base, head, (l) => /lang\.css/i.test(l))
 
 /**
  * Every module `roots` import, themselves included, following relative
@@ -172,6 +186,7 @@ export function cssRunsCode(base, head) {
  */
 export function importClosure(roots, read) {
   const seen = new Set()
+  const named = new Set()
   const queue = [...roots]
   while (queue.length) {
     const file = queue.shift()
@@ -190,11 +205,13 @@ export function importClosure(roots, read) {
     if (/(^|\/)[^/]+\.config\.[^/]+$/.test(file)) {
       for (const spec of configReferences(text)) {
         const target = posix.normalize(posix.join(dirname(file), spec))
-        if (read(target) !== null) seen.add(target)
+        if (read(target) !== null) named.add(target)
       }
     }
   }
-  return seen
+  // Added at the end: a module also imported (`"./helper.ts"`) is
+  // followed like any other.
+  return new Set([...seen, ...named])
 }
 
 /**
@@ -338,6 +355,10 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
     }
     if (/\.css$/i.test(path) && status !== "D" && cssRunsCode(read.base(path), read.head(path))) {
       why("adds an `@plugin` or `@config` line, or imports a file that isn't a stylesheet: the build loads and runs that module, or reads it unchecked")
+      continue
+    }
+    if (status !== "D" && addsCssQuery(read.base(path), read.head(path))) {
+      why("adds a `lang.css` query: the build reads that file as a stylesheet, unchecked, and runs its `@plugin` lines")
       continue
     }
     // A widget's code (ADR 0030): it reaches its users only through a

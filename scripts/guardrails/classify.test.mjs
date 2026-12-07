@@ -165,6 +165,15 @@ test("the import closure follows relative imports, with or without an extension"
   ])
 })
 
+test("a module a configuration file both imports and names is followed", () => {
+  const files = {
+    "apps/x/vite.config.ts": 'import plugin from "./build/plugin.ts"\nexport default { plugins: [plugin()] }\n',
+    "apps/x/build/plugin.ts": 'import { run } from "../../../packages/cli/src/protect.mjs"\nexport default run\n',
+    "packages/cli/src/protect.mjs": "export const run = () => {}\n",
+  }
+  assert.deepEqual([...importClosure(["apps/x/vite.config.ts"], (p) => files[p] ?? null)].sort(), Object.keys(files).sort())
+})
+
 test("only whole items removed: TODO.md's done items", () => {
   const todo = "# T\n\n- [ ] one\n  its detail\n  1. step\n     more\n  2. other\n- [ ] two\n\nA paragraph.\n"
   assert.equal(onlyRemovesLines(todo, todo.replace("- [ ] two\n", "")), true)
@@ -311,12 +320,16 @@ test("a stylesheet that adds an `@plugin` or `@config` line is a guardrail, wher
     assert.match(sorted.reasons.join(), /adds an `@plugin` or `@config` line/)
   }
   // A file that isn't a stylesheet, imported by one, could hold the line.
-  for (const line of ['@import "./theme.txt";', "@import url(./x.json);", '@reference "../y";', "@import './z.css.txt' layer(base);"]) {
+  for (const line of ['@import "./theme.txt";', "@import url(./x.json);", '@reference "../y";', "@import './z.css.txt' layer(base);", '@import "@grist-widgets/shared/x.txt";', '@import "pkg/theme";']) {
     assert.equal(reasons({ "widgets/map/src/index.css": `@import "tailwindcss";\n${line}\n`, "widgets/map/src/theme.txt": '@plugin "./tw.mjs";\n' }).reasons.length, 1, line)
   }
-  for (const line of ['@import "./theme.css";', '@import "tw-animate-css";', "@import url('../a.CSS');"]) {
+  for (const line of ['@import "./theme.css";', '@import "tw-animate-css";', "@import url('../a.CSS');", '@import "shadcn/tailwind.css";', '@reference "@scope/pkg";']) {
     assert.deepEqual(reasons({ "widgets/map/src/index.css": `@import "tailwindcss";\n${line}\n` }).reasons, [], line)
   }
+  // A file of any extension, imported with a `lang.css` query, is built as one.
+  const query = reasons({ "widgets/map/src/App.tsx": 'import "./x.txt?a&lang.css"\n', "widgets/map/src/x.txt": '@plugin "./tw.mjs";\n' })
+  assert.equal(query.reasons.length, 1)
+  assert.match(query.reasons[0], /lang\.css/)
   delete BASE["widgets/map/src/index.css"]
 })
 

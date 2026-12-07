@@ -22,9 +22,10 @@ or tools do is a guardrail first, wherever it is: an `AGENTS.md` or
 file, a `tsconfig*.json` or a Vitest workspace (a tool looks one up from
 its files' own directory), a tracked `node_modules/` (a package resolves
 from the importing file's directory upward), a stylesheet that adds an `@plugin` or
-`@config` line (Tailwind loads and runs that module when it builds) or a
-relative `@import` or `@reference` of a file that isn't a stylesheet (which
-could hold one), a
+`@config` line (Tailwind loads and runs that module when it builds), an
+`@import` or `@reference` of a file that isn't a stylesheet (which could
+hold one; a package by its bare name stays delivery), a file that adds a
+`lang.css` query (which builds any file as a stylesheet), a
 `CODEOWNERS` file, an added or removed `package.json`, workspace or lockfile, and
 anything not a regular file, such as a symlink or a submodule):
 
@@ -478,7 +479,7 @@ The threat model of step 2.
     - a widget's `SPEC.md` criterion removed, its `csp:` changed, its
       `bundle-kb:` raised, or a spec added or removed;
     - a stylesheet that adds an `@plugin` or `@config` line, or imports a
-      file that isn't a stylesheet;
+      file that isn't a stylesheet; a file that adds a `lang.css` query;
     - a guarded name in another case (`claude.md`, `.Claude/`,
       `Tsconfig.json`, `X.Config.ts`): the check matches names without
       case, as a case-insensitive file system (macOS's, Windows')

@@ -85,7 +85,9 @@ very approval the releases rest on.
 2. **The agents', once green:**
    - **npm-facing code:** the SDK's and the CLI's `src/`, `bin/`, `tests/`,
      README and API report (`packages/core/api/`'s `*.api.md` and
-     `reference.json`), and the template's `src/` and README. Their
+     `reference.json`), and the template's `src/` and README, with the
+     changeset each adds (`.changeset/*.md`; a changeset changed or
+     removed stays the maintainer's). Their
      manifests outside a dependency's range, their TypeScript configuration
      (`packages/core/tsconfig/`, the template's `tsconfig*.json`), the
      template's other files, and a package `main` doesn't have yet stay
@@ -211,13 +213,19 @@ very approval the releases rest on.
     then is pushed to `widgets-dist` and served at
     `/widgets/<slug>/demo/` until a release replaces it. Widget code was
     delivery before this record; the SDK joins it;
+  - **the widgets' criteria tests:** `widgets/_shared/testing.ts` is
+    guarded, but it renders every widget through the SDK's emulator
+    (`grist-widget-sdk/emulator/testing`, `packages/core/src/emulator/`),
+    which is npm-facing code: a change there can make a write or a mapping
+    pass in the tests and fail in Grist, and the `tests` check counts only
+    tests skipped or removed. The release review names such a change;
   - **the Actions cache:** code that runs on `main` (CI's tests,
     `release-build`'s demos) can write entries to `main`'s cache, and
     `publish-build` and `release-build` restore the pnpm store from it
     before they build what a release ships. The release review reads the
     source, not the store. Widget code could already; the SDK joins it.
 
-  The maintainer accepts all four by accepting this record. Accepting a
+  The maintainer accepts all five by accepting this record. Accepting a
   demo only for a widget the run releases, building the releases without
   the cache, refusing a page with no policy, and decision 9's isolation are
   the next steps to remove them (`TODO.md`).

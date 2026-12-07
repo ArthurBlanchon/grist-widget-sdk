@@ -37,10 +37,10 @@ maintainer's go. Two rows: the stricter one applies.
 
 | A green pull request that… | Merged by |
 | --- | --- |
-| Changes the SDK's or the CLI's `src/`, `bin/`, `tests/` or README, the API report (`packages/core/api/`'s `*.api.md`, `reference.json`), or the template's `src/` or README | The agent |
+| Changes the SDK's or the CLI's `src/`, `bin/`, `tests/` or README, the API report (`packages/core/api/`'s `*.api.md`, `reference.json`), or the template's `src/` or README, with the changeset it adds (`.changeset/*.md`) | The agent |
 | Changes a catalog widget's `src/` or spec (its criteria and its `csp:` kept, its `bundle-kb:` not raised) without changing its version, breaking or not ([ADR 0030](./docs/decisions/0030-process-and-releases.md)): its release review weighs it | The agent |
 | Changes `widgets/_shared/` outside what builds or checks the catalog | The agent |
-| Changes the docs site's pages (`apps/www/content/`), `docs/` outside `decisions/` and `operations/`, `catalog/`, `TODO.md` | The agent |
+| Changes the docs site's pages (`apps/www/content/`), `docs/` outside `decisions/` and `operations/`, or `catalog/`, or removes a done item from `TODO.md` (adding or changing one is the maintainer's go) | The agent |
 | Adds or fixes tests (never skips, deletes or weakens one) | The agent |
 | Moves an existing dependency's range within what the `guardrails` check allows: by any amount for what ships in a widget or a package, by a patch or a minor for what builds or checks: what runs when building, checking or packing, whatever field lists it (Vite and its plugins, Tailwind, shadcn, TypeScript, ESLint, Vitest, a CLI), and the root's and `apps/www`'s | The agent |
 | Changes or first declares a catalog widget's version: its release ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)) | The maintainer's go |
@@ -69,10 +69,12 @@ published to npm): a newer push would build the release from its own tree
 ([ADR 0030](./docs/decisions/0030-process-and-releases.md)). After a failed
 run, only a re-run of that same commit that releases it, the maintainer's
 go to resume naming the commit, or the version reverted ends the freeze.
-So before merging into `main`, any session checks `main`'s tip: if it is a release (it changes a widget's
-`version`, or merges the Version Packages pull request), its `deploy-apps`
-and `release.yml` runs have succeeded
-(`gh api "repos/ArthurBlanchon/grist-widget-sdk/actions/runs?head_sha=<tip>"`).
+So before merging into `main`, any session finds `main`'s last release,
+not just its tip: the newest commit that changes a widget's or a
+package's `version`
+(`git log origin/main -1 --format=%H -G'"version":' -- 'widgets/*/package.json' 'packages/*/package.json'`),
+and checks that its `deploy-apps` and `release.yml` runs have succeeded
+(`gh api "repos/ArthurBlanchon/grist-widget-sdk/actions/runs?head_sha=<that commit>"`).
 
 **A catalog widget's release is the merge that changes or first declares its version:** that
 version is published for good, and every release is the maintainer's
@@ -175,7 +177,8 @@ each says what it may merge.
 - [ ] `api:report` regenerated and committed if the public API changed
 - [ ] `pnpm --filter www build` when docs changed
 - [ ] `pnpm check:agents-md` when an `AGENTS.md` changed
-- [ ] `TODO.md` updated: the item done removed, any new one added
+- [ ] `TODO.md` updated: the item done removed; a new one proposed to the
+  maintainer (adding or changing an item needs their go)
 - [ ] `pnpm changeset` run and committed if user-visible
 
 ## Machine-readable docs

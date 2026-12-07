@@ -26,7 +26,7 @@ link it from where the decision is applied.
 | [0014](./0014-catalog-lists.md) | The catalog's lists, and an id per major in Grist's |
 | [0015](./0015-widget-licences.md) | The licences a catalog widget may ship |
 | [0016](./0016-widget-csp.md) | A Content Security Policy in every catalog widget's page |
-| [0017](./0017-widget-options-version.md) | Widget options carry the version that wrote them |
+| [0017](./0017-widget-options-version.md) | Widget options carry the version that wrote them (amended by 0030) |
 | [0018](./0018-standard-criteria.md) | Every catalog widget meets four standard criteria |
 | [0019](./0019-report-a-problem.md) | "Report a problem" is a link the person opens, never telemetry |
 | [0020](./0020-agents-on-issues.md) | What agents do to issues on their own |
@@ -36,7 +36,7 @@ link it from where the decision is applied.
 | [0024](./0024-release-0.8-before-m5-m7.md) | 0.8.0 ships once the refactoring is done; M5 and M7 follow it |
 | [0025](./0025-widget-hosting-growth.md) | Hosting that holds at 100 widgets (proposed) |
 | [0026](./0026-one-maintenance-model.md) | One way to maintain a widget, in the catalog or in its own repository |
-| [0027](./0027-widget-release-train.md) | Catalog widgets ship by an approved train; `main` is `/dev/` (amended by 0029) |
+| [0027](./0027-widget-release-train.md) | Catalog widgets ship by an approved train; `main` is `/dev/` (amended by 0029 and 0030) |
 | [0028](./0028-continuous-delivery.md) | Continuous delivery: approval by design, not by go (amended by 0029 and 0030) |
 | [0029](./0029-releases-on-demand.md) | Releases on the maintainer's decision; models through their subscription only (amended by 0030) |
 | [0030](./0030-process-and-releases.md) | The maintainer approves the releases and the repository's process; agents merge the rest |

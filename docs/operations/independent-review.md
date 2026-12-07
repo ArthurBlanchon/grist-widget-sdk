@@ -113,7 +113,7 @@ name every change that removes, renames or retypes a column, raises
 access, adds an outbound host or a new data flow in the code, whatever
 the spec's csp: says (attachment-viewer, file-uploader and signature-pad
 allow any host for connect-src, document-template any https: host for
-images and frames), reads options differently,
+images, styles, fonts, frames and media), reads options differently,
 changes how a widget renders, sanitises or links data or what data leaves
 it, or changes a public API. For an npm release, also name every change to the
 CLI's security modules (protect, age-exceptions, release-check,
@@ -125,6 +125,9 @@ For a widget release, also read each widget's demo data (src/app/demo.ts,
 src/app/demo/) and what makes its demo document (the CLI's demo.mjs and
 grist-local.mjs): the release publishes it at /widgets/<slug>/demo/, so say
 whether its data is invented and holds no key.
+For either, name every change to the SDK's emulator
+(packages/core/src/emulator/): every widget's criteria tests run through
+it, so say whether a test could now pass where Grist would fail.
 Return a concise verdict: each finding with its severity (blocking /
 should fix / nit), file and line, the concrete failure, and a suggested
 fix; or "no finding" with what you checked.

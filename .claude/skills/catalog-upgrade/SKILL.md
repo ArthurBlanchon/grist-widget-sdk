@@ -56,5 +56,7 @@ claim; the catalog's own checks in a real Grist decide.
    with both, under the same authority rules.
 5. **Ask for the go** with everything green, and the evidence in the pull
    request: what moved, the comparison lines, any change on screen and why.
+   A go names the head: a push after it, Dependabot's rebase included,
+   needs a go naming the new head (`independent-review.md` step 6).
    Then log the run in [the upkeep log](../../../docs/operations/upkeep-log.md),
    in a docs pull request of its own (an agent's merge: the docs row).

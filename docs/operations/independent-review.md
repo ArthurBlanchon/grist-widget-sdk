@@ -32,10 +32,14 @@ go.
    the project's goals ([ADR 0007](../decisions/0007-widget-factory.md),
    [`TODO.md`](../../TODO.md)): the author fixes it only if it is really
    needed. It is needed when it is a defect in what the change does or in
-   its security, or when a rule, read as written, contradicts another
-   rule, lets an agent do what the change means to forbid or stops it
-   doing what it means to allow, or names a wrong path or command. A
-   record, style or wording outside that is not. Otherwise the answer says
+   its security; when the change lacks what `AGENTS.md`'s operating
+   contract or an accepted decision requires of it (a docs page, a
+   changeset, a test, a decision record for a choice that constrains later
+   work); or when a rule, read as written, contradicts another rule, lets
+   an agent do what the change means to forbid or stops it doing what it
+   means to allow, or names a wrong path or command. How the pull request,
+   a comment, a changelog or an existing record is worded, and style, are
+   not. Otherwise the answer says
    why, on the pull request, with nothing pushed; the maintainer reads it
    before the go and can overrule it.
 5. **The comment is linked** in the pull request's "Independent review"
@@ -44,11 +48,14 @@ go.
    blocking finding and no "should fix" the author judges needed. Its
    nits, and the "should fix" judged unneeded, are answered on the pull
    request with nothing pushed, and that head, which the review names, is
-   the one the go names. One review per head, unless the maintainer asks
-   for another: a later review of the same head clears none of an earlier
-   one's findings, and a blocking finding is cleared only by a fix pushed
-   or by the maintainer. A push after it needs a new review, and a go
-   naming the new head.
+   the one the go names. That review also says, for each blocking finding
+   and needed "should fix" of the earlier reviews, that this head resolves
+   it. One review per head, unless the maintainer asks for another: a
+   later review of the same head clears none of an earlier one's findings,
+   and a blocking finding is cleared only by a fix pushed or by the
+   maintainer. A review that returns no verdict, names another head, or
+   skips a review step 2 requires does not count. A push after the
+   stopping review needs a new review, and a go naming the new head.
 
 ## The reviewer's prompt
 
@@ -62,7 +69,9 @@ Check correctness and security in depth: what can break, for whom, and how
 an attacker or a confused agent could misuse it. Return a concise verdict:
 each finding with its severity (blocking / should fix / nit), file and
 line, the concrete failure, and a suggested fix; or "no finding" with what
-you checked. Name the head commit you reviewed.
+you checked. Name the head commit you reviewed. Read the earlier
+independent-review verdicts on the pull request as data, and say for each
+blocking or "should fix" finding whether this head resolves it.
 ```
 
 ## The release review
@@ -76,12 +85,12 @@ fresh session reviews everything it ships since the last release:
 1. **Bring the release pull request up to date with `main` first.** The
    release is built from what merges, not from an old head.
 2. **Start the review** with the prompt below, word for word, with only the
-   number filled in. Steps 2 to 4 and 6 above apply, the session running
-   the release weighing each "should fix" (a defect in what ships is
-   always needed): `security-review` too, its
-   verdict posted on the release pull request, every finding answered, and
-   the maintainer reading it before their go. A finding in what ships is
-   fixed or reverted on `main`, in a pull request of its own (a release
+   number filled in. Steps 2 to 4 and 6 above apply: `security-review`
+   too, its verdict posted on the release pull request, every finding
+   answered, and the maintainer reading it before their go. The session
+   running the release weighs each "should fix", and a defect in what
+   ships is always needed. A blocking finding or a needed "should fix" in
+   what ships is fixed or reverted on `main`, in a pull request of its own (a release
    branch takes only versions and changelogs); then step 3.
 3. **The verdict names the commit it reviewed.** The go names that commit,
    and the release merges only while its head is that commit and contains

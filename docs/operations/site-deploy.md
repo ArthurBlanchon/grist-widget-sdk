@@ -137,9 +137,13 @@ Then:
        newer push cancels the run already pending, which the retry then
        runs again, so the latest pending run and each retried one can ask
        too. A rejected run skips that commit's GitHub Pages deploy: re-run
-       the release commit's own run to release and deploy, then the newest
-       `main` run (it releases nothing, so it asks nothing) for GitHub
-       Pages to serve the newest tree. `AGENTS.md`'s rule, nothing merged
+       the release commit's own run to release and deploy, then **Re-run
+       all jobs** of the newest `main` run for GitHub Pages to serve the
+       newest tree: its `release-build` runs again, finds nothing left to
+       release, and asks nothing. "Re-run failed jobs" (and the automatic
+       retry) would keep the outputs it built from its own tree and ask
+       again, for a release that then fails on `widgets-dist` having moved:
+       reject that request. `AGENTS.md`'s rule, nothing merged
        after a release's merge until it is released, keeps this rare.
      - **The control is who the environment lists as its reviewer:** the
        maintainer alone. Agents never approve, reject or cancel a

@@ -86,7 +86,9 @@ screen.
    comparison with the last release first (`widgets/AGENTS.md`) and say in
    the pull request whether a change on screen is intended. Never
    `--admin`, never past a red check. Otherwise, stop at a green pull
-   request and ask for the go.
+   request and ask for the go. A go names the head: a push after it, the
+   branch brought current included, needs a go naming the new head
+   (`independent-review.md` step 6).
 10. **After the merge:** the issue closes with the pull request ("Fixes
     #n", which ADR 0020 allows), except for a widget: its pull request says
     "Refs #n", since the fix reaches the install URL only at the next

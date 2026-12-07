@@ -5,7 +5,9 @@
   maintainer's, and `AGENTS.md`'s "Who merges what" is the only merge
   authority; amended by #205 on its merge, which needs the maintainer's
   go: a go on a pull request names its head commit and lapses on a push,
-  and the independent reviews stop as `independent-review.md` step 6 says
+  a go on a work item starts the work and each of its pull requests gets
+  its own, and the independent reviews stop as `independent-review.md`
+  step 6 says
 - **Date:** 2026-11-15
 - **Amends:** [ADR 0007](./0007-widget-factory.md) ("the maintainer approving
   what ships") and the [widget factory plan](../history/2026-11-14-widget-factory-plan.md)

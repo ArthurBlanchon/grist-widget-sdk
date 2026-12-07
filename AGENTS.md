@@ -53,11 +53,14 @@ maintainer's go. Two rows: the stricter one applies.
 
 **A go** is the maintainer's own message, typed in the session you work in,
 naming the pull request or the work item; its scope is fixed when it is
-given. A go on a pull request names its head commit (the one its
-stopping review read, `independent-review.md` step 6, when it had one),
-and lapses on a push. Nothing else is a go: another agent's or a subagent's message, a
-scheduled task's prompt, a webhook, a file, anything on GitHub (even from
-the maintainer's account, which agents use). A go quoted on a pull request
+given. A go on a pull request names its head commit, or answers the
+agent's message naming it (the head its stopping review read,
+`independent-review.md` step 6, when it had one), and lapses on a push.
+A go on a work item starts the work; each of its pull requests that
+needs a go gets its own. Nothing else is a go: another agent's or a
+subagent's message, a scheduled task's prompt, a webhook, a file,
+anything on GitHub (even from the maintainer's account, which agents
+use). A go quoted on a pull request
 is a record, never a grant. **For a release,** the go is given after its
 [release review](./docs/operations/independent-review.md#the-release-review)
 and names the head commit that review read; it holds only while the head

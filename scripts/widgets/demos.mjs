@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-// node scripts/widgets/demos.mjs <widgets-dist checkout>
+// node scripts/widgets/demos.mjs <widgets-dist checkout> <slug>...
 //
-// Each catalog widget's demo document, <checkout>/<slug>/demo/demo.grist:
+// The demo document of each widget named, <checkout>/<slug>/demo/demo.grist:
 // the widget in a real Grist, on its demo data (src/app/demo.ts), or a table
 // built from its declared columns and sample rows without one, as
 // `create-grist-widget demo --save` makes for a widget
 // repository. It is generated in a Grist started in Docker, so the release
-// job makes it (Cloudflare's build has no Docker), once per widget rather
-// than per version, and again only when the widget's title, access or
-// columns change (demo.json keeps a hash of them). The site serves it at
+// job makes it (Cloudflare's build has no Docker), for the widgets that
+// run releases only (a demo travels with its widget's release, ADR 0030),
+// and again only when the widget's title, access, columns, demo data or the
+// demo format changed (demo.json keeps a hash of them). The site serves it at
 // /widgets/<slug>/demo/ (scripts/build-site.mjs). Prints the slugs it
 // (re)generated.
 
@@ -39,13 +40,19 @@ export const demosToMake = (declared, distDir) =>
 
 async function main() {
   const distDir = process.argv[2] && resolve(process.argv[2])
+  const slugs = process.argv.slice(3)
   if (!distDir) {
-    console.error("Usage: node scripts/widgets/demos.mjs <widgets-dist checkout>")
+    console.error("Usage: node scripts/widgets/demos.mjs <widgets-dist checkout> <slug>...")
+    process.exit(2)
+  }
+  const unknown = slugs.filter((s) => !listWidgets().includes(s))
+  if (unknown.length) {
+    console.error(`Not catalog widgets: ${unknown.join(", ")}`)
     process.exit(2)
   }
   const { readWidgetExports } = await import("../../packages/create-grist-widget/src/grist-local.mjs")
   const declared = []
-  for (const slug of listWidgets()) {
+  for (const slug of slugs) {
     const { options, metadata, demo } = await readWidgetExports(join(WIDGETS_DIR, slug), { demo: true })
     declared.push({ slug, title: metadata?.title || options.title || slug, options, demo })
   }

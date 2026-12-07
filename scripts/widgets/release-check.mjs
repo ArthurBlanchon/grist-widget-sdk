@@ -10,7 +10,9 @@
 //     (widgets/<slug>/package.json), which widgets-dist doesn't have yet,
 //     with an index.html, and a release.json naming that slug, version and
 //     commit;
-//   - <slug>/demo/demo.grist and demo.json, for a declared widget.
+//   - <slug>/demo/demo.grist and demo.json, for a widget whose version the
+//     archive releases: a demo travels with its widget's release, never
+//     alone (ADR 0030).
 // Prints the versions and demos it accepts, one per line. Node's built-ins,
 // and dist.mjs, only (scripts/ci/credential-jobs.mjs).
 
@@ -58,6 +60,10 @@ export function checkRelease({ archive, dist, declared, commit }) {
     } else {
       problems.push(`${path}: neither in a new version nor a demo document`)
     }
+  }
+  const releasing = new Set([...versions].map((sv) => sv.split("@")[0]))
+  for (const slug of demos) {
+    if (!releasing.has(slug)) problems.push(`${slug}/demo: ${slug} isn't released by this archive, and a demo travels only with its release`)
   }
   for (const sv of versions) {
     const [slug, version] = sv.split("@")

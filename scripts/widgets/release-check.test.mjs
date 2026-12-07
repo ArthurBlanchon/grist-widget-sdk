@@ -38,6 +38,12 @@ test("a declared, new version with its release.json, and a demo, pass", () => {
   rmSync(root, { recursive: true })
 })
 
+test("a demo without its widget's release is refused", () => {
+  const { root, archive, dist } = setup({ "map/1.2.0/index.html": "", "map/1.2.0/release.json": release("map", "1.2.0"), "kanban-board/demo/demo.grist": "", "kanban-board/demo/demo.json": "{}" })
+  assert.match(checkRelease({ archive, dist, declared, commit: COMMIT }).problems.join("\n"), /kanban-board\/demo: kanban-board isn't released by this archive/)
+  rmSync(root, { recursive: true })
+})
+
 test("a version the commit doesn't declare is refused", () => {
   const { root, archive, dist } = setup({ "kanban-board/1.99.0/index.html": "", "kanban-board/1.99.0/release.json": release("kanban-board", "1.99.0") })
   assert.match(checkRelease({ archive, dist, declared, commit: COMMIT }).problems.join("\n"), /declares kanban-board@0\.3\.1, not 1\.99\.0/)

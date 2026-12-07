@@ -101,10 +101,11 @@ jobs:
   # release what that branch declares, without a pull request. The build and
   # deploy below need them, so such a dispatch does nothing.
   #
-  # `release-widgets` runs only when `release-build` archived something (a
-  # new version or a demo document): a push that adds neither never names
-  # the widgets-dist environment, so any required reviewer it has is asked
-  # only then, and the site's build goes on without waiting for them.
+  # `release-widgets` runs only when `release-build` archived something,
+  # which is a new version (with its demo document, made only for the
+  # widgets the run releases): a push that releases nothing never names the
+  # widgets-dist environment, so any required reviewer it has is asked only
+  # for a release, and the site's build goes on without waiting for them.
   release-build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -142,9 +143,14 @@ jobs:
           git worktree add --detach "$dist" FETCH_HEAD
           echo "base=$(git -C "$dist" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           added=$(node scripts/widgets/release.mjs "$dist")
-          # Each widget's demo document, made in a real Grist (Docker) when
-          # missing or when its title, access or columns changed.
-          demos=$(node scripts/widgets/demos.mjs "$dist")
+          # The demo document of each widget this run releases, made in a
+          # real Grist (Docker) when missing or out of date: a demo travels
+          # with its widget's release, never alone.
+          demos=""
+          if [ -n "$added" ]; then
+            mapfile -t slugs < <(printf '%s\n' "$added" | cut -d@ -f1)
+            demos=$(node scripts/widgets/demos.mjs "$dist" "${slugs[@]}")
+          fi
           echo "Released: ${added:-none}. Demos: ${demos:-none}." | tee -a "$GITHUB_STEP_SUMMARY"
           # What changed in the checkout, and only that, as the archive.
           git -C "$dist" add -A

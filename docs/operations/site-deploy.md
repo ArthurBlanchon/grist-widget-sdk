@@ -112,21 +112,34 @@ Then:
        `widgets/<slug>/package.json` declares and the branch doesn't have
        (no `index.html` there), with an `index.html` and a `release.json`
        naming that slug, version and commit;
-     - or a declared widget's `demo/demo.grist` and `demo.json`. Nothing
-       ties these to the commit yet: build code can replace a served demo
-       document, as before ADR 0028. ADR 0029's step 3 (checked as
-       built, shipped as checked) closes it.
+     - or the `demo/demo.grist` and `demo.json` of a widget whose version
+       the archive releases: a demo travels with its widget's release,
+       never alone ([ADR 0030](../decisions/0030-process-and-releases.md)).
+       Nothing else ties a demo to the commit yet: the release's build code
+       makes it. ADR 0029's step 3 (checked as built, shipped as checked)
+       closes it.
 
      Both jobs run on `main` only: a dispatch from another branch releases
-     nothing. `release-widgets` runs only when the build archived something
-     (a new version or a demo document), so a push that adds neither never
-     asks for the `widgets-dist` environment's approval, and the site
-     deploys without it. A run that adds a demo only (a widget's title,
-     access, columns or demo data changed, no version raised) does ask:
-     approve a run whose summary line, `Released: … Demos: …`, matches what
-     was merged. Rejected, it asks again on every later push until one is
-     approved, and the GitHub Pages deploy waits behind it (the workflow's
-     `pages` concurrency group).
+     nothing. `release-widgets` runs only when the build archived a new
+     version, so a push that releases nothing never asks for the
+     `widgets-dist` environment's approval, and the site deploys without
+     it.
+     - **Approve only the run of a release's own merge commit.** The
+       summary line, `Released: … Demos: …`, is the build's own claim,
+       written by code the run installed; `release-check` then accepts
+       only the versions that commit declares and `widgets-dist` lacks,
+       and their demos.
+     - **A run to reject** (another commit's run that would build a pending
+       release from its own tree) comes back at once:
+       `retry-deploy-pages.yml` re-runs a failed or cancelled run once, so
+       reject it twice. Until it is rejected, the GitHub Pages deploy waits
+       behind it (the workflow's `pages` concurrency group), and every later
+       push asks again while the release is pending.
+     - This is the behaviour until ADR 0029's step 3 moves the release out
+       of the deploy's chain, as ADR 0027's decision 5 describes.
+     - A demo made out of date by a change without a release (a widget's
+       title, access, columns or demo data, the demo format, the SDK's
+       options) is made again at the widget's next release.
 
      It adds them and pushes, and fails if the branch moved since the build
      read it: run the workflow again. It pushes with `widgets-dist`'s
@@ -159,9 +172,10 @@ Then:
      version that isn't released yet from its `/dev/` build, as a preview.
      `WIDGETS_DIST=none` skips the download offline.
 4. **A demo page per widget** at `/widgets/<slug>/demo/`: the release job
-   also makes each widget's demo document in a real Grist (Docker,
-   `scripts/widgets/demos.mjs`) into `widgets-dist/<slug>/demo/`, once,
-   and again when its title, access or columns change. The page shows it in
+   also makes the demo document of each widget it releases in a real Grist
+   (Docker, `scripts/widgets/demos.mjs`) into `widgets-dist/<slug>/demo/`, once,
+   and again at a later release when its title, access, columns, demo data
+   or the demo format changed. The page shows it in
    grist-static, on the `/latest/` version.
 5. **The install URL** is the major channel,
    `https://gristwidgets.com/widgets/<slug>/v<major>/`

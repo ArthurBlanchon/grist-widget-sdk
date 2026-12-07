@@ -26,9 +26,21 @@ go.
    returned.
 4. **Every finding gets an answer before the merge:** a fix pushed, or one
    line on why it doesn't apply. A blocking finding is fixed. A security
-   finding stays open until the maintainer decides.
+   finding stays open until the maintainer decides. A "should fix" is
+   weighed first against the architecture
+   ([`docs/architecture.md`](../architecture.md)), the decision records and
+   the project's goals: the author fixes it only if it is really needed (a
+   defect in what the change does, in its security, or in a rule the agents
+   follow as written). Otherwise the answer says why, on the pull request,
+   with nothing pushed; the maintainer reads it before the go and can
+   overrule it.
 5. **The comment is linked** in the pull request's "Independent review"
    line.
+6. **The reviews stop** at the first review of the head that leaves no
+   blocking finding and no "should fix" the author judges needed. Its
+   nits, and the "should fix" judged unneeded, are answered on the pull
+   request with nothing pushed, and that head is the one the go names. A
+   push after it needs a new review.
 
 ## The reviewer's prompt
 
@@ -56,7 +68,7 @@ fresh session reviews everything it ships since the last release:
 1. **Bring the release pull request up to date with `main` first.** The
    release is built from what merges, not from an old head.
 2. **Start the review** with the prompt below, word for word, with only the
-   number filled in. Steps 2 to 4 above apply: `security-review` too, its
+   number filled in. Steps 2 to 4 and 6 above apply: `security-review` too, its
    verdict posted on the release pull request, every finding answered, and
    the maintainer reading it before their go. A finding in what ships is
    fixed or reverted on `main`, in a pull request of its own (a release

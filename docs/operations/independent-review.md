@@ -110,7 +110,10 @@ an attacker or a confused agent could misuse it, and whether each new
 version (patch, minor, major) matches what changed for the people using
 it. Most of it merged with no one but an agent reading it (ADR 0030):
 name every change that removes, renames or retypes a column, raises
-access, adds an outbound host (the CSP), reads options differently,
+access, adds an outbound host or a new data flow in the code, whatever
+the spec's csp: says (attachment-viewer, file-uploader and signature-pad
+allow any host for connect-src, document-template any https: host for
+images and frames), reads options differently,
 changes how a widget renders, sanitises or links data or what data leaves
 it, or changes a public API. For an npm release, also name every change to the
 CLI's security modules (protect, age-exceptions, release-check,
@@ -118,6 +121,10 @@ verify-release, release, update, upgrade, package-manager,
 protection-check, the bin/ entries) and to the template's .github/,
 AGENTS.md and README.md, and say
 whether it weakens a check, a ruleset, an age rule or the deploy's guard.
+For a widget release, also read each widget's demo data (src/app/demo.ts,
+src/app/demo/) and what makes its demo document (the CLI's demo.mjs and
+grist-local.mjs): the release publishes it at /widgets/<slug>/demo/, so say
+whether its data is invented and holds no key.
 Return a concise verdict: each finding with its severity (blocking /
 should fix / nit), file and line, the concrete failure, and a suggested
 fix; or "no finding" with what you checked.

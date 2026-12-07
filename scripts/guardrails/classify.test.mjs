@@ -311,6 +311,17 @@ test("a stylesheet that adds an `@plugin` or `@config` line is a guardrail, wher
   delete BASE["widgets/map/src/index.css"]
 })
 
+test("a spec's bundle budget may be kept or lowered; raised, set or removed, it is a guardrail", () => {
+  const spec = (kb) => `---\nslug: map\n${kb === null ? "" : `bundle-kb: ${kb}\n`}---\n\n${SPEC}`
+  BASE["widgets/map/SPEC.md"] = spec(400)
+  assert.deepEqual(reasons({ "widgets/map/SPEC.md": spec(400) + "\nMore.\n" }).reasons, [])
+  assert.deepEqual(reasons({ "widgets/map/SPEC.md": spec(350) }).reasons, [])
+  for (const kb of [450, null, "big", 0]) assert.match(reasons({ "widgets/map/SPEC.md": spec(kb) }).reasons.join(), /bundle budget/, String(kb))
+  BASE["widgets/map/SPEC.md"] = spec(null)
+  assert.match(reasons({ "widgets/map/SPEC.md": spec(100) }).reasons.join(), /bundle budget/)
+  BASE["widgets/map/SPEC.md"] = SPEC
+})
+
 test("a symlink or a submodule is a guardrail at any path", () => {
   const { files, read, basePaths } = change({ "docs/planning/x.md": "a", "docs/planning/y.md": "b", "docs/planning/z.md": "c" })
   const modes = ["120000", "160000", "100755"]

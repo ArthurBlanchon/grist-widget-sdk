@@ -58,7 +58,10 @@ very approval the releases rest on.
      `index.html`, and a page in `public/` ships without it), and the
      template's; and what it allows, its spec's `csp:`, until ADR 0028's
      decision 9 isolates `/dev/`. It protects the released widgets
-     themselves: what a released version may reach. It doesn't bound
+     themselves: what a released version may reach, for a widget whose
+     policy names its hosts. Where it already allows any host (`grist`'s
+     `connect-src`, an `https:` source), a new data flow in `src/` stays
+     delivery, and only the release review reads it. It doesn't bound
      `/dev/`, whose code can send out what it reads whatever the policy
      ("Consequences");
    - **what builds, checks, packs or deploys:** every `*.config.*` file,
@@ -157,7 +160,8 @@ very approval the releases rest on.
   - **after a release's merge, agents merge nothing into `main`** until
     that commit's runs have released it (`deploy-apps` pushed
     `widgets-dist`, or `release.yml` published to npm), and arm no
-    auto-merge into `main` meanwhile (`AGENTS.md`): a newer push would
+    auto-merge into `main` at all (`AGENTS.md`: one armed earlier merges
+    whenever its checks pass, behind a release): a newer push would
     otherwise cancel the pending run, or follow a failed one, and build the
     release from its own tree. After a failed run, only a re-run of that
     same commit that releases it, the maintainer's go to resume naming the
@@ -174,8 +178,8 @@ very approval the releases rest on.
   scaffold's age exceptions with `age-exceptions.mjs`, run by its path.
 - **A delivery module whose test also reaches guarded code** keeps that
   test the maintainer's (`release-check`, `verify-release`, `upgrade` and
-  `manifest`, whose tests run a guarded `bin/` or import a guarded
-  module): changing such a module's behaviour can need the go for its
+  `manifest`, whose tests import a guarded module or name one by its
+  path): changing such a module's behaviour can need the go for its
   test, as the "tests" row says.
 - **`main` holds code no one but an agent has read,** SDK and CLI included,
   until the next release review. It reaches no one through npm or a

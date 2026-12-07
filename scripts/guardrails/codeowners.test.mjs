@@ -122,6 +122,8 @@ test("a new file where the check's path rules guard it is the maintainer's", () 
     "tsconfig.json",
     "tsconfig.snippets.json",
     "vitest.workspace.ts",
+    // Resolved from the importing file's directory upward.
+    "node_modules/vitest/index.js",
   ]
   const shared = ["vite.ts", "testing.ts", "csp.new.ts", "plugin-api.new.mjs", "plugin-api-v2/x.js", "plugin-api/new.js", "eslint.config.ts", "tsconfig.new.json", "components.json"]
   // A package the base doesn't have, and a file of the API report's folder

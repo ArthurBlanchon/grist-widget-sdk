@@ -110,6 +110,7 @@
 /widgets/_shared/components.json @ArthurBlanchon
 /widgets/_shared/eslint.config.* @ArthurBlanchon
 /widgets/_shared/tsconfig*.json @ArthurBlanchon
+node_modules/ @ArthurBlanchon
 /widgets/_shared/lib/no-elk.ts @ArthurBlanchon
 
 # Anywhere: what sets what agents, tools and the package manager do, what

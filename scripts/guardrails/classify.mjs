@@ -50,6 +50,9 @@ const ANYWHERE_GUARDED = [
   // folder (a widget's src/, _shared/) would reconfigure them (ADR 0030).
   /(^|\/)[^/]+\.config\.[^/]+$/i,
   /(^|\/)tsconfig[^/]*\.json$/i,
+  // A package resolves from the importing file's directory upward: one
+  // tracked there would stand in for the installed one.
+  /(^|\/)node_modules\//i,
   /(^|\/)vitest\.(workspace|projects)\.[^/]+$/i,
 ]
 
@@ -117,6 +120,24 @@ export function relativeImports(source) {
  */
 export const configReferences = (source) =>
   [...(source ?? "").matchAll(/["'`](\.{1,2}\/[^"'`\s]+\.(?:m?js|cjs|tsx?|mts|jsx))["'`]/g)].map((m) => m[1])
+
+/**
+ * A spec's JavaScript budget as its front matter sets it (`bundle-kb:`), or
+ * null: check-widgets' `--sizes` limit, so a raise weakens a check.
+ */
+export function specBundleKb(specText) {
+  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(specText ?? "")
+  const m = front && /^bundle-kb:\s*(.*?)\s*$/m.exec(front[1])
+  return m ? m[1] : null
+}
+
+/** Whether a spec's budget is anything but kept or lowered to a positive number. */
+export function raisesBundleKb(base, head) {
+  const [before, after] = [specBundleKb(base), specBundleKb(head)]
+  if (before === after) return false
+  const [b, a] = [Number(before), Number(after)]
+  return !(before !== null && after !== null && Number.isFinite(a) && a > 0 && a < b)
+}
 
 /**
  * Whether a stylesheet's head adds an `@plugin` or `@config` line its base
@@ -324,6 +345,8 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
         // out, and /dev/ shares the released widgets' origin until ADR
         // 0028's decision 9 isolates it (ADR 0030).
         if (specCsp(read.base(path)) !== specCsp(read.head(path))) why("changes the widget's Content Security Policy (`csp:`)")
+        // The bundle budget check-widgets --sizes holds the widget to.
+        if (raisesBundleKb(read.base(path), read.head(path))) why("raises or sets the widget's bundle budget (`bundle-kb:`), a check's limit")
       }
       continue
     }

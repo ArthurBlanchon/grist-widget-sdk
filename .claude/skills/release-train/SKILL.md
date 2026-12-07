@@ -36,9 +36,10 @@ Never publish by hand, and never add a token to make a bot push run CI.
    Then **ask the maintainer for their go**, naming the reviewed head; a
    go given before the review, or naming another head, doesn't count. Merge
    only while the head is that commit and contains `main`'s tip. Just
-   before the merge, disarm any auto-merge into `main`
+   before the merge, disarm any auto-merge into `main` (none should be
+   armed: `AGENTS.md`)
    (`gh api "repos/ArthurBlanchon/grist-widget-sdk/pulls?base=main&state=open&per_page=100" --jq '.[] | select(.auto_merge) | .number'`
-   lists them). After it, merge nothing into `main` until `release.yml` on
+   lists them), and list them again right after it. After it, merge nothing into `main` until `release.yml` on
    the merge commit has published (`AGENTS.md`'s freeze).
    The `publish` job of `release.yml` then waits for the maintainer's
    approval of the `npm` environment (one per release): give them the

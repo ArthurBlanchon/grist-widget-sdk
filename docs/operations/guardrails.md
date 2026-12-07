@@ -20,7 +20,8 @@ or tools do is a guardrail first, wherever it is: an `AGENTS.md` or
 `CLAUDE.md`, a `.claude/`, `.github/` or `.githooks/` directory, `.mcp.json`,
 `.npmrc` and other package-manager or git configuration, a `*.config.*`
 file, a `tsconfig*.json` or a Vitest workspace (a tool looks one up from
-its files' own directory), a stylesheet that adds an `@plugin` or
+its files' own directory), a tracked `node_modules/` (a package resolves
+from the importing file's directory upward), a stylesheet that adds an `@plugin` or
 `@config` line (Tailwind loads and runs that module when it builds), a
 `CODEOWNERS` file, an added or removed `package.json`, workspace or lockfile, and
 anything not a regular file, such as a symlink or a submodule):
@@ -66,7 +67,9 @@ anything not a regular file, such as a symlink or a submodule):
       one.
   - A widget's `SPEC.md` that keeps every `**AC-n**` and its `csp:` (the
     hosts its policy allows stay the maintainer's until `/dev/` is
-    isolated, [ADR 0030](../decisions/0030-process-and-releases.md)).
+    isolated, [ADR 0030](../decisions/0030-process-and-releases.md)), and
+    keeps or lowers its `bundle-kb:` (the budget `check-widgets --sizes`
+    holds it to).
   - Added `.changeset/*.md` files.
   - The site's pages (`apps/www/content/`; its code and configuration run
     in the build that places the released widgets, and are guarded until
@@ -473,8 +476,8 @@ The threat model of step 2.
       a renamed file's code owners at its new path only (step 2 of the
       setup checks it);
     - a catalog widget's version raised: its release;
-    - a widget's `SPEC.md` criterion removed, its `csp:` changed, or a
-      spec added or removed;
+    - a widget's `SPEC.md` criterion removed, its `csp:` changed, its
+      `bundle-kb:` raised, or a spec added or removed;
     - `TODO.md` changed beyond whole items removed;
     - a new test of guarded code, or an import of it added to a test
       that had none (the tests that already name or import it are the

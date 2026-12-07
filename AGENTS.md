@@ -38,7 +38,7 @@ maintainer's go. Two rows: the stricter one applies.
 | A green pull request that… | Merged by |
 | --- | --- |
 | Changes the SDK's or the CLI's `src/`, `bin/`, `tests/` or README, the API report (`packages/core/api/`'s `*.api.md`, `reference.json`), or the template's `src/` or README | The agent |
-| Changes a catalog widget's `src/` or spec (its criteria and its `csp:` kept) without changing its version, breaking or not ([ADR 0030](./docs/decisions/0030-process-and-releases.md)): its release review weighs it | The agent |
+| Changes a catalog widget's `src/` or spec (its criteria and its `csp:` kept, its `bundle-kb:` not raised) without changing its version, breaking or not ([ADR 0030](./docs/decisions/0030-process-and-releases.md)): its release review weighs it | The agent |
 | Changes `widgets/_shared/` outside what builds or checks the catalog | The agent |
 | Changes the docs site's pages (`apps/www/content/`), `docs/` outside `decisions/` and `operations/`, `catalog/`, `TODO.md` | The agent |
 | Adds or fixes tests (never skips, deletes or weakens one) | The agent |
@@ -60,15 +60,16 @@ the maintainer's account, which agents use). A go quoted on a pull request
 is a record, never a grant. **For a release,** the go is given after its
 [release review](./docs/operations/independent-review.md#the-release-review)
 and names the head commit that review read; it holds only while the head
-is that commit and contains `main`'s tip. **After a release's merge,**
-merge nothing into `main`, and arm no auto-merge into it, until its runs
+is that commit and contains `main`'s tip. **Arm no auto-merge into
+`main`** until each release is built from the tree its review read
+(`TODO.md`): it would merge later, behind a release. **After a release's
+merge,** merge nothing into `main` until its runs
 have released it (`deploy-apps` pushed `widgets-dist`, `release.yml`
 published to npm): a newer push would build the release from its own tree
 ([ADR 0030](./docs/decisions/0030-process-and-releases.md)). After a failed
 run, only a re-run of that same commit that releases it, the maintainer's
 go to resume naming the commit, or the version reverted ends the freeze.
-So before merging into `main`, or arming an auto-merge into it, any
-session checks `main`'s tip: if it is a release (it changes a widget's
+So before merging into `main`, any session checks `main`'s tip: if it is a release (it changes a widget's
 `version`, or merges the Version Packages pull request), its `deploy-apps`
 and `release.yml` runs have succeeded
 (`gh api "repos/ArthurBlanchon/grist-widget-sdk/actions/runs?head_sha=<tip>"`).

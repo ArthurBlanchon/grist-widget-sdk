@@ -20,6 +20,7 @@ import { join, resolve } from "node:path"
 import { DEMO_URL_PLACEHOLDER } from "../../packages/create-grist-widget/src/demo-page.mjs"
 import { DEMO_FORMAT } from "../../packages/create-grist-widget/src/grist-local.mjs"
 import { listWidgets, WIDGETS_DIR } from "./check-widgets.mjs"
+import { SEMVER, SLUG } from "./dist.mjs"
 
 // A demo is made again only at its widget's release: a change to
 // DEMO_URL_PLACEHOLDER, or to how demo-page.mjs patches a document, breaks
@@ -34,7 +35,19 @@ export function demoHash({ title, options, demo = null }) {
 
 /** The slugs of the `<slug>@<x.y.z>` lines in release.mjs's output; any other line is ignored. */
 export const releasedSlugs = (output) =>
-  [...new Set(String(output).split("\n").map((line) => /^([a-z0-9][a-z0-9-]*)@\d+\.\d+\.\d+$/.exec(line.trim())?.[1]).filter(Boolean))]
+  [
+    ...new Set(
+      String(output)
+        .split("\n")
+        .map((line) => {
+          // The patterns dist.mjs holds a version and a slug to: a release
+          // they allow is never silently left without its demo.
+          const [slug, version, extra] = line.trim().split("@")
+          return extra === undefined && SLUG.test(slug ?? "") && SEMVER.test(version ?? "") ? slug : null
+        })
+        .filter(Boolean),
+    ),
+  ]
 
 /** The demo.json a checkout has for `slug`, or null. */
 export function storedDemo(distDir, slug) {

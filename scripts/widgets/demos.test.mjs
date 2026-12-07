@@ -22,6 +22,9 @@ test("only release.mjs's `slug@x.y.z` lines name the widgets released", () => {
     "kanban-board@0.3.1",
     "map@1.2.0",
     "not a slug@1.2",
+    "map@1.3.0-beta.1",
+    "-map@1.3.0",
+    "map@1.3.0@x",
   ].join("\n")
   assert.deepEqual(releasedSlugs(output), ["map", "kanban-board"])
   assert.deepEqual(releasedSlugs(""), [])

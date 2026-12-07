@@ -194,8 +194,10 @@ Then:
    - Cloudflare's build of main downloads the branch and waits, up to ten
      minutes, for the versions main declares. It fails rather than serve
      an unreleased version, so the previous deployment stays in place.
-     With a required reviewer on `widgets-dist`, approve a release within
-     those ten minutes, or retry Cloudflare's build of `main` once
+     With a required reviewer on `widgets-dist`, approve a release soon
+     after its request appears (Cloudflare stops waiting about ten minutes
+     after its build of the push starts, while the release job's build
+     and demos run first), or retry Cloudflare's build of `main` once
      `widgets-dist` is pushed: nothing rebuilds gristwidgets.com before the
      next push to `main` otherwise, and any push merged before the approval
      fails there the same way.

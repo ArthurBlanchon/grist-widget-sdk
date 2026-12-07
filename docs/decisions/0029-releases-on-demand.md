@@ -211,6 +211,18 @@ them, never merges it.
 - **The review's integrity rests on the agents' rules:** a session misled
   by a pull request's text could post a wrong verdict. The maintainer's
   reading of the release, and the checks GitHub enforces, are what hold.
+- **A demo travels only with its release** (added on the maintainer's go
+  on #204, which makes a widget's demo document in the release's own job):
+  the served demo of a widget changes only when the widget is released.
+  - A change to its title, required access, columns or demo data waits for
+    its next release, a version the maintainer approves; the daily
+    "Unreleased widget changes" run lists such a widget.
+  - A change to the demo page's contract needs every widget released with
+    it (`scripts/widgets/demos.test.mjs` pins it).
+  - Taking down a public demo needs that widget's release, or the
+    maintainer's push to `widgets-dist`.
+
+  `docs/operations/site-deploy.md` holds the details.
 - **Reviews use the subscription's quota.** A release review reads more
   than one pull request's change. A review cut short by a usage limit is
   resumed, never skipped.

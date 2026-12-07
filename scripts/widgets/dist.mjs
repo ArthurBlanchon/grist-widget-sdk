@@ -20,7 +20,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 export const RELEASE_BRANCH = "widgets-dist"
-const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/
+export const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/
 
 /** -1, 0 or 1, for two x.y.z versions. */
 export function compareVersions(a, b) {

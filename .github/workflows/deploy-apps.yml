@@ -94,8 +94,9 @@ jobs:
   #     only), from the commit. It checks the digest and what the archive
   #     holds: regular files only, under a version the commit declares and
   #     widgets-dist doesn't have, or the demo document of a widget it
-  #     releases, no routing file. Then it adds them and pushes widgets-dist, failing if
-  #     the branch moved since. widgets-dist must exist.
+  #     releases, no routing file. Then it adds them and pushes
+  #     widgets-dist, failing if the branch moved since. widgets-dist must
+  #     exist.
   #
   # Both run on main only: a dispatch from another branch would otherwise
   # release what that branch declares, without a pull request. The build and

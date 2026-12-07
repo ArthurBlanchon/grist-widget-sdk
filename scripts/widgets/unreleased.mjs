@@ -131,7 +131,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   const [distArg, ...rest] = args.filter((a, i) => a !== "--summary" && (to < 0 || (i !== to && i !== to + 1)))
   if (!distArg) {
-    console.error("Usage: node scripts/widgets/unreleased.mjs <widgets-dist checkout> [--summary] [slug ...]")
+    console.error("Usage: node scripts/widgets/unreleased.mjs <widgets-dist checkout> [--summary | --summary-to <file>] [slug ...]")
     process.exit(2)
   }
   for (const slug of rest) {

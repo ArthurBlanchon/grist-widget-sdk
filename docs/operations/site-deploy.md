@@ -141,13 +141,19 @@ Then:
        `main` run (it releases nothing, so it asks nothing) for GitHub
        Pages to serve the newest tree. `AGENTS.md`'s rule, nothing merged
        after a release's merge until it is released, keeps this rare.
-     - **With "Prevent self-review",** GitHub doesn't let the account that
-       started a run approve it, and a re-run counts as started by whoever
-       re-ran it. So a release's merge, and any re-run of its run, come
-       from the agents' identity, never the maintainer's account. A run
-       no one can approve holds the `pages` group: cancel it. The retry
-       runs it again once, as `github-actions[bot]`, so it asks again:
-       the maintainer can approve that one, or cancel or reject it again.
+     - **The control is who the environment lists as its reviewer:** the
+       maintainer alone. Agents never approve, reject or cancel a
+       `widgets-dist` deployment, whatever account they act through.
+     - **"Prevent self-review" is a guard against accidents only,** not a
+       second person: GitHub doesn't let the account that started a run
+       approve it, and a re-run counts as started by whoever re-ran it,
+       but a run cancelled and retried by `retry-deploy-pages.yml` comes
+       back as `github-actions[bot]`'s, which any reviewer may approve.
+       With it, a release's merge and any re-run of its run come from the
+       agents' identity, never the maintainer's account. A run no one can
+       approve holds the `pages` group: the maintainer cancels it. The
+       retry runs it again once, so it asks again: the maintainer approves
+       that one, or cancels or rejects it again.
      - This is the behaviour until ADR 0029's step 3 moves the release out
        of the deploy's chain, as ADR 0027's decision 5 describes.
      - A demo made out of date by a change without a release (a widget's

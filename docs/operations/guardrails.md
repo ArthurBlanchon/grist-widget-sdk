@@ -20,7 +20,9 @@ or tools do is a guardrail first, wherever it is: an `AGENTS.md` or
 `CLAUDE.md`, a `.claude/`, `.github/` or `.githooks/` directory, `.mcp.json`,
 `.npmrc` and other package-manager or git configuration, a `*.config.*`
 file, a `tsconfig*.json` or a Vitest workspace (a tool looks one up from
-its files' own directory), a `CODEOWNERS` file, an added or removed `package.json`, workspace or lockfile, and
+its files' own directory), a stylesheet that adds an `@plugin` or
+`@config` line (Tailwind loads and runs that module when it builds), a
+`CODEOWNERS` file, an added or removed `package.json`, workspace or lockfile, and
 anything not a regular file, such as a symlink or a submodule):
 
 - its author is the agents' identity or `dependabot[bot]`, as listed in
@@ -47,7 +49,9 @@ anything not a regular file, such as a symlink or a submodule):
     not the rest of that folder), and the template's `src/` and
     `README.md`, except for what builds, checks, packs or deploys:
     - what a script in `scripts/` or a package's `scripts/`, a
-      `*.config.*` file or the site's code imports: today the CLI's
+      `*.config.*` file or the site's code imports, and what a
+      configuration names by its path (a test run's setup file, not
+      followed further): today the CLI's
       `check`, `deploy`, `demo`, `demo-page` (which writes into the site's
       `_headers`), `grist-local` and `help`. Imports are read as written: a
       module a shell script runs by its path, or one imported through a

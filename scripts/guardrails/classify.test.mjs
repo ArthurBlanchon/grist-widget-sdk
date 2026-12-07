@@ -289,6 +289,28 @@ test("a module a script, a configuration file or the site's code imports is a gu
   for (const p of ["packages/core/vitest.config.ts", "packages/core/src/setup.ts", "apps/www/components/cli-help.tsx", "packages/create-grist-widget/src/usage.mjs", "apps/www/lib/api.ts", "packages/core/api/reference.json"]) delete BASE[p]
 })
 
+test("a test run's setup file a configuration names is a guardrail itself; what it imports isn't followed", () => {
+  BASE["packages/core/vitest.config.ts"] = "export default { test: { setupFiles: ['./tests/unit/setup.ts'] } }\n"
+  BASE["packages/core/tests/unit/setup.ts"] = 'import { reset } from "../../src/sdk/reset"\n'
+  BASE["packages/core/src/sdk/reset.ts"] = "export const reset = 1\n"
+  const sorted = reasons({ "packages/core/tests/unit/setup.ts": "\n", "packages/core/src/sdk/reset.ts": "\n" })
+  assert.equal(sorted.reasons.length, 1)
+  assert.match(sorted.reasons[0], /tests\/unit\/setup\.ts/)
+  for (const p of ["packages/core/vitest.config.ts", "packages/core/tests/unit/setup.ts", "packages/core/src/sdk/reset.ts"]) delete BASE[p]
+})
+
+test("a stylesheet that adds an `@plugin` or `@config` line is a guardrail, wherever it is", () => {
+  BASE["widgets/map/src/index.css"] = '@import "tailwindcss";\n@plugin "@tailwindcss/typography";\n'
+  const kept = reasons({ "widgets/map/src/index.css": '@import "tailwindcss";\n@plugin "@tailwindcss/typography";\n.x { color: red }\n' })
+  assert.deepEqual(kept.reasons, [])
+  for (const line of ['@plugin "./x.mjs";', '  @config "./tw.js";']) {
+    const sorted = reasons({ "widgets/map/src/index.css": `@import "tailwindcss";\n${line}\n`, "templates/grist-widget-template-vite/src/index.css": `${line}\n` })
+    assert.equal(sorted.reasons.length, 2, line)
+    assert.match(sorted.reasons.join(), /adds an `@plugin` or `@config` line/)
+  }
+  delete BASE["widgets/map/src/index.css"]
+})
+
 test("a symlink or a submodule is a guardrail at any path", () => {
   const { files, read, basePaths } = change({ "docs/planning/x.md": "a", "docs/planning/y.md": "b", "docs/planning/z.md": "c" })
   const modes = ["120000", "160000", "100755"]

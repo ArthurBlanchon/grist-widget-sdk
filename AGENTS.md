@@ -67,6 +67,11 @@ published to npm): a newer push would build the release from its own tree
 ([ADR 0030](./docs/decisions/0030-process-and-releases.md)). After a failed
 run, only a re-run of that same commit that releases it, the maintainer's
 go to resume naming the commit, or the version reverted ends the freeze.
+So before merging into `main`, or arming an auto-merge into it, any
+session checks `main`'s tip: if it is a release (it changes a widget's
+`version`, or merges the Version Packages pull request), its `deploy-apps`
+and `release.yml` runs have succeeded
+(`gh api "repos/ArthurBlanchon/grist-widget-sdk/actions/runs?head_sha=<tip>"`).
 
 **A catalog widget's release is the merge that changes or first declares its version:** that
 version is published for good, and every release is the maintainer's

@@ -26,8 +26,9 @@
   an agent merely keeps doesn't count (`guardrails.md`, "A forged check");
   amended by [ADR 0030](./0030-process-and-releases.md): decision 3's
   delivery takes in npm-facing code, the CLI's security modules included
-  (so they leave "What stays with the maintainer"), and the widgets'
-  pages; what builds, checks, packs or deploys stays a guardrail
+  (so they leave "What stays with the maintainer"), and a widget's change
+  that breaks, raises access or reads options differently (its `src/` and
+  spec; its `index.html`, `public/` and `csp:` stay guarded); what builds, checks, packs or deploys stays a guardrail
 - **Date:** 2026-12-05
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): the maintainer's go in a session

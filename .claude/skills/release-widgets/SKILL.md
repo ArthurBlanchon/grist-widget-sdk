@@ -9,9 +9,10 @@ description: Release the catalog widgets of grist-widget-sdk whose build changed
 ([ADR 0029](../../../docs/decisions/0029-releases-on-demand.md)): the agent
 prepares the pull request and merges it only on the maintainer's go given
 after, and naming the head read by, a [release review](../../../docs/operations/independent-review.md#the-release-review)
-of everything each widget's build takes in since its last release (its
-directory, `widgets/_shared/`, `packages/core`, `pnpm-lock.yaml` and
-`pnpm-workspace.yaml`'s catalog), not only the diff. A scheduled run
+of everything each widget's build takes in since its last release, not
+only the diff: what that review reads is in `independent-review.md` (each
+widget's directory, `widgets/_shared/`, `packages/core`, the lockfile and
+the catalog, `.github/` and `scripts/`). A scheduled run
 prepares and tells; it never merges. If in doubt between a minor and a
 major, it is a major.
 **Calls:** nothing; `catalog-upgrade` and `fix-issue` leave the work this
@@ -67,7 +68,12 @@ version `widgets-dist` doesn't have, once, for good
    say for every change on screen whether it is intended. Bring it up to
    date with `main`, post the release review on it, then ask the
    maintainer for a go naming the reviewed head; merge only while the
-   head is that commit and contains `main`'s tip.
+   head is that commit and contains `main`'s tip. Just before the merge,
+   disarm any auto-merge into `main`
+   (`gh api "repos/ArthurBlanchon/grist-widget-sdk/pulls?base=main&state=open&per_page=100" --jq '.[] | select(.auto_merge) | .number'`
+   lists them). After it, merge nothing into `main` until `deploy-apps`
+   on the merge commit has pushed `widgets-dist` (`AGENTS.md`'s freeze):
+   a newer push would build the release from its own tree.
 5. **After the merge, close the issues** whose fixes it ships (their pull
    requests said "Refs #n"), each with one comment naming the version.
    Then **check each release is served** on both origins

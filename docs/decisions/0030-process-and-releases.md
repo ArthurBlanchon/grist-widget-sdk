@@ -1,6 +1,6 @@
 # 0030. The maintainer approves the releases and the repository's process; agents merge the rest
 
-- **Status:** proposed (#203)
+- **Status:** accepted on its merge, on the maintainer's go on #203
 - **Date:** 2026-12-06
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): its table becomes the one in
@@ -62,7 +62,8 @@ very approval the releases rest on.
      `/dev/`, whose code can send out what it reads whatever the policy
      ("Consequences");
    - **what builds, checks, packs or deploys:** every `*.config.*` file,
-     `tsconfig*.json` and Vitest workspace, wherever it is (a tool looks
+     `tsconfig*.json` and Vitest workspace, and what a configuration
+     names by its path (a test run's setup file), wherever it is (a tool looks
      one up from its files' own directory, so a new one in a widget's
      `src/` would reconfigure it), the packages' `scripts/` and TypeScript
      and lint configuration,
@@ -194,7 +195,9 @@ very approval the releases rest on.
     `widgets-dist` in the same run, on both origins (GitHub Pages and
     Cloudflare Pages build the site apart): the MDX pages and the
     dependencies run there, and could change a released copy as served
-    until the next build. The site's code stays a guardrail for that
+    until the next build. A stylesheet's `@plugin` or `@config` line,
+    which Tailwind loads and runs there too, is guarded wherever the
+    stylesheet is: the check refuses a new one in delivery CSS. The site's code stays a guardrail for that
     reason; the MDX pages and dependency updates were delivery before this
     record;
   - **the release job's demos,** on every push to `main`: `release-build`

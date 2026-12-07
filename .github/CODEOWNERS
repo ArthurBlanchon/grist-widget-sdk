@@ -74,13 +74,14 @@
 
 # Inside those, what is a guardrail whatever the edit: the maintainer's
 # again. That is, what builds or checks the catalog or runs in CI (the CLI
-# modules scripts/ and the site's code import among them), and the tests
-# that name or import it.
+# modules scripts/ and the site's code import among them, and a test run's
+# setup file a configuration names), and the tests that name or import it.
 /.changeset/README.md @ArthurBlanchon
 /docs/decisions/ @ArthurBlanchon
 /docs/operations/ @ArthurBlanchon
 /packages/core/tests/docs/snippets.test.ts @ArthurBlanchon
 /packages/core/tests/sdk/api-reference.test.ts @ArthurBlanchon
+/packages/core/tests/unit/vitest.setup.unit.ts @ArthurBlanchon
 /packages/create-grist-widget/src/check.mjs @ArthurBlanchon
 /packages/create-grist-widget/src/demo.mjs @ArthurBlanchon
 /packages/create-grist-widget/src/demo-page.mjs @ArthurBlanchon

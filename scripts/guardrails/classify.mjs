@@ -111,6 +111,26 @@ export function relativeImports(source) {
 }
 
 /**
+ * The modules a configuration file names by a relative path in a string
+ * rather than importing them: a test run's `setupFiles` or `globalSetup`,
+ * a plugin given by its path. They run with what the file configures.
+ */
+export const configReferences = (source) =>
+  [...(source ?? "").matchAll(/["'`](\.{1,2}\/[^"'`\s]+\.(?:m?js|cjs|tsx?|mts|jsx))["'`]/g)].map((m) => m[1])
+
+/**
+ * Whether a stylesheet's head adds an `@plugin` or `@config` line its base
+ * didn't have: Tailwind loads and runs that module when it builds the
+ * stylesheet, in CI and in the site's build, so it is a guardrail's code
+ * wherever the stylesheet is.
+ */
+export function cssRunsCode(base, head) {
+  const lines = (text) => new Set((text ?? "").split("\n").map((l) => l.trim()).filter((l) => /@(plugin|config)\b/.test(l)))
+  const before = lines(base)
+  return [...lines(head)].some((l) => !before.has(l))
+}
+
+/**
  * Every module `roots` import, themselves included, following relative
  * imports through `read` (the base's text). An import is tried as written,
  * then with the usual extensions. Data a module imports (JSON, CSS) isn't
@@ -130,6 +150,15 @@ export function importClosure(roots, read) {
       const target = posix.normalize(posix.join(dirname(file), spec))
       const found = ["", ".ts", ".tsx", ".mts", ".mjs", ".js", "/index.ts", "/index.mjs"].map((x) => target + x).find((p) => read(p) !== null)
       if (found) queue.push(found)
+    }
+    // A module a configuration file names by its path (a test run's setup
+    // file) is guarded itself, not followed: what it imports is the code
+    // under test (the SDK's own modules).
+    if (/(^|\/)[^/]+\.config\.[^/]+$/.test(file)) {
+      for (const spec of configReferences(text)) {
+        const target = posix.normalize(posix.join(dirname(file), spec))
+        if (read(target) !== null) seen.add(target)
+      }
     }
   }
   return seen
@@ -272,6 +301,10 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
     }
     if (guarded.has(path)) {
       why("a guardrail's code (what builds, checks, packs or deploys: the catalog's build, the scripts, the configuration files, and what they import)")
+      continue
+    }
+    if (/\.css$/i.test(path) && status !== "D" && cssRunsCode(read.base(path), read.head(path))) {
+      why("adds an `@plugin` or `@config` line: the build loads and runs that module")
       continue
     }
     // A widget's code (ADR 0030): it reaches its users only through a

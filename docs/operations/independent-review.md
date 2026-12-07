@@ -110,8 +110,9 @@ an attacker or a confused agent could misuse it, and whether each new
 version (patch, minor, major) matches what changed for the people using
 it. Most of it merged with no one but an agent reading it (ADR 0030):
 name every change that removes, renames or retypes a column, raises
-access, adds an outbound host (the CSP), reads options differently or
-changes a public API. For an npm release, also name every change to the
+access, adds an outbound host (the CSP), reads options differently,
+changes how a widget renders, sanitises or links data or what data leaves
+it, or changes a public API. For an npm release, also name every change to the
 CLI's security modules (protect, age-exceptions, release-check,
 verify-release, release, update, upgrade, package-manager,
 protection-check, the bin/ entries) and to the template's .github/,

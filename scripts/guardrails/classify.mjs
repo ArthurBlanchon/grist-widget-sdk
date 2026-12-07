@@ -126,9 +126,16 @@ export const configReferences = (source) =>
  * null: check-widgets' `--sizes` limit, so a raise weakens a check.
  */
 export function specBundleKb(specText) {
-  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(specText ?? "")
-  const m = front && /^bundle-kb:\s*(.*?)\s*$/m.exec(front[1])
-  return m ? m[1] : null
+  // Read as check-widgets' parseFrontMatter reads it (classify.test.mjs
+  // holds them equal): lines trimmed, the last occurrence wins.
+  const front = /^---\n([\s\S]*?)\n---\n?/.exec(specText ?? "")
+  if (!front) return null
+  let value = null
+  for (const line of front[1].split("\n")) {
+    const kv = /^([\w-]+):\s*(.*)$/.exec(line.trim())
+    if (kv && kv[1] === "bundle-kb") value = kv[2].trim()
+  }
+  return value
 }
 
 /** Whether a spec's budget is anything but kept or lowered to a positive number. */

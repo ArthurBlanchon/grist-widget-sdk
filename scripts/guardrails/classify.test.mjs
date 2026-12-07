@@ -1,8 +1,10 @@
 import assert from "node:assert/strict"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import { specCsp as sharedSpecCsp } from "../../widgets/_shared/csp.mjs"
-import { approvedHead, guardrailsCheck, importClosure, onlyRemovesLines, sortChanges, specCsp } from "./classify.mjs"
+import { parseFrontMatter } from "../widgets/check-widgets.mjs"
+import { approvedHead, guardrailsCheck, importClosure, onlyRemovesLines, sortChanges, specBundleKb, specCsp } from "./classify.mjs"
 
 const SPEC = "## Acceptance criteria\n\n- **AC-1** one\n- **AC-2** two\n"
 const BASE = {
@@ -319,7 +321,31 @@ test("a spec's bundle budget may be kept or lowered; raised, set or removed, it 
   for (const kb of [450, null, "big", 0]) assert.match(reasons({ "widgets/map/SPEC.md": spec(kb) }).reasons.join(), /bundle budget/, String(kb))
   BASE["widgets/map/SPEC.md"] = spec(null)
   assert.match(reasons({ "widgets/map/SPEC.md": spec(100) }).reasons.join(), /bundle budget/)
+  // A second line, or one indented, is read as check-widgets reads it.
+  BASE["widgets/map/SPEC.md"] = spec(170)
+  for (const extra of ["bundle-kb: 9999", " bundle-kb: 9999", "\tbundle-kb:9999"]) {
+    const head = spec(170).replace("bundle-kb: 170\n", `bundle-kb: 170\n${extra}\n`)
+    assert.match(reasons({ "widgets/map/SPEC.md": head }).reasons.join(), /bundle budget/, extra)
+  }
   BASE["widgets/map/SPEC.md"] = SPEC
+})
+
+test("the check reads a spec's bundle budget as check-widgets does", () => {
+  const cases = [
+    "---\nbundle-kb: 400\n---\n",
+    "---\nbundle-kb: 170\nbundle-kb: 9999\n---\n",
+    "---\n  bundle-kb:  250  \n---\nbody",
+    "---\nslug: x\n---\nbundle-kb: 1\n",
+    "---\r\nbundle-kb: 300\r\n---\r\n",
+    "no front matter\nbundle-kb: 5\n",
+    "---\nbundle-kb:\n---\n",
+  ]
+  const specs = readdirSync(new URL("../../widgets/", import.meta.url), { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !e.name.startsWith("_"))
+    .map((e) => new URL(`../../widgets/${e.name}/SPEC.md`, import.meta.url))
+    .filter((u) => existsSync(u))
+    .map((u) => readFileSync(u, "utf8"))
+  for (const text of [...cases, ...specs]) assert.equal(specBundleKb(text), parseFrontMatter(text).data?.["bundle-kb"] ?? null, JSON.stringify(text.slice(0, 60)))
 })
 
 test("a symlink or a submodule is a guardrail at any path", () => {

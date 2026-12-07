@@ -156,7 +156,9 @@ export const ACTIONS_APP = 15368
  * commit status of the same name could be posted by anyone who may write
  * one), and require the code owner's review of the head as it is (a push
  * dismisses it). Until then the checks decide nothing that AGENTS.md's "Who
- * merges what" doesn't already, and there is no problem.
+ * merges what" doesn't already, and there is no problem. It reads the
+ * rules in force (rulesets) only, not classic branch protection nor who may
+ * bypass them: the setup in docs/operations/guardrails.md covers those.
  */
 export function rulesetProblems(rules) {
   const required = rules.filter((r) => r.type === "required_status_checks").flatMap((r) => r.parameters?.required_status_checks ?? [])

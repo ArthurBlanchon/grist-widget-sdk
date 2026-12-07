@@ -44,10 +44,12 @@ test("the demo page's contract with the stored demo documents is unchanged", () 
   // the placeholders or to how the page patches a document breaks the demo
   // page of every widget not released since: it ships with every widget
   // released (docs/operations/site-deploy.md), and this pin changes with it.
+  // build-site.mjs also reads demo.json's `title` and the file name
+  // demo.grist from widgets-dist: changing either needs the same.
   const contract = { url: DEMO_URL_PLACEHOLDER, title: DEMO_TITLE_PLACEHOLDER, patch: patchDemoDocument.toString(), patchTitle: patchDemoTitle.toString() }
   assert.equal(
     createHash("sha256").update(JSON.stringify(contract)).digest("hex").slice(0, 16),
     "8fae4b8b6aecaaf3",
-    "the demo page's contract changed: release every catalog widget with this change, or the served demo pages break",
+    "the demo page's contract changed (the placeholders, or the source of patchDemoDocument or patchDemoTitle): if what the page does to a stored document changed, release every catalog widget with this change, or the served demo pages break; a change of form only (a comment, formatting) needs only this pin updated, with the maintainer's go",
   )
 })

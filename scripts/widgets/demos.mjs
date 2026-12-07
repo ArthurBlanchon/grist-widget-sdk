@@ -42,6 +42,13 @@ export function storedDemo(distDir, slug) {
   return existsSync(file) && existsSync(join(distDir, slug, "demo", "demo.grist")) ? JSON.parse(readFileSync(file, "utf8")) : null
 }
 
+/** What a widget's demo document is generated from, read from its source. */
+export async function declaredDemo(slug, widgetsDir = WIDGETS_DIR) {
+  const { readWidgetExports } = await import("../../packages/create-grist-widget/src/grist-local.mjs")
+  const { options, metadata, demo } = await readWidgetExports(join(widgetsDir, slug), { demo: true })
+  return { slug, title: metadata?.title || options.title || slug, options, demo }
+}
+
 /** The widgets whose demo is missing or was generated from another declaration. */
 export const demosToMake = (declared, distDir) =>
   declared.filter((w) => storedDemo(distDir, w.slug)?.hash !== demoHash(w))
@@ -58,12 +65,8 @@ async function main() {
     console.error(`Not catalog widgets: ${unknown.join(", ")}`)
     process.exit(2)
   }
-  const { readWidgetExports } = await import("../../packages/create-grist-widget/src/grist-local.mjs")
   const declared = []
-  for (const slug of slugs) {
-    const { options, metadata, demo } = await readWidgetExports(join(WIDGETS_DIR, slug), { demo: true })
-    declared.push({ slug, title: metadata?.title || options.title || slug, options, demo })
-  }
+  for (const slug of slugs) declared.push(await declaredDemo(slug))
   const todo = demosToMake(declared, distDir)
   if (todo.length === 0) return
   const { createDemoDocument, withLocalGrist } = await import("../../packages/create-grist-widget/src/demo.mjs")

@@ -3,7 +3,8 @@ name: Unreleased widget changes
 # ADR 0026, decision 2: a change that reaches a catalog widget's build (the
 # SDK, `_shared/`, a dependency, its own code) is released, or shown as
 # unreleased. Each day this builds every widget on main and compares it with
-# its release of the same version in widgets-dist
+# its release of the same version in widgets-dist, and each widget's demo
+# data with the demo document served (made again only at a release)
 # (scripts/widgets/unreleased.mjs). Those that differ are raised a patch in
 # one pull request, from the branch `widgets/unreleased`, each with a
 # placeholder line in its changelog that check-widgets refuses

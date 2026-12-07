@@ -13,11 +13,16 @@
 // widget changes" pull request (.github/workflows/unreleased-widgets.yml)
 // carries them. A widget whose declared version isn't released yet is left
 // out: the merge releases it. So is one without a build.
+//
+// A widget whose demo document on widgets-dist was made from another
+// declaration or other demo data (demos.mjs's hash) is listed too: its demo
+// is made again only at its release, and its demo data isn't in its build.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { declaredDemo, demosToMake } from "./demos.mjs"
 import { declaredVersions, releasedVersions, SLUG } from "./dist.mjs"
 
 /** Files the release job adds next to the build (scripts/widgets/release.mjs). */
@@ -64,6 +69,30 @@ export function unreleasedChanges({ widgetsDir, distDir, only }) {
   return out
 }
 
+/** The stored demo document a widget's release would make again. */
+export const DEMO_DIFFERENCE = "demo/demo.grist (its demo data or declaration)"
+
+/**
+ * `changes` with every widget whose served demo document differs from what
+ * its declaration and demo data would make (`read(slug)` gives those, as
+ * demos.mjs reads them): released at its declared version, with a demo
+ * document stored or not.
+ */
+export async function withStaleDemos(changes, { widgetsDir, distDir, only, read = (slug) => declaredDemo(slug, widgetsDir) }) {
+  const declared = declaredVersions(widgetsDir)
+  const released = releasedVersions(distDir)
+  const out = changes.map((c) => ({ ...c, differences: [...c.differences] }))
+  for (const [slug, version] of Object.entries(declared).sort(([a], [b]) => a.localeCompare(b))) {
+    if (only && !only.includes(slug)) continue
+    if (!(released[slug] ?? []).includes(version)) continue
+    if (!demosToMake([await read(slug)], distDir).length) continue
+    const entry = out.find((c) => c.slug === slug)
+    if (entry) entry.differences.push(DEMO_DIFFERENCE)
+    else out.push({ slug, version, differences: [DEMO_DIFFERENCE] })
+  }
+  return out.sort((a, b) => a.slug.localeCompare(b.slug))
+}
+
 /** The job summary's Markdown for `changes`. */
 export function summary(changes) {
   if (!changes.length) return "### Unreleased widget changes\n\nEvery widget built here matches its release.\n"
@@ -97,6 +126,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
   }
   const repoRoot = resolve(fileURLToPath(new URL("../..", import.meta.url)))
-  const changes = unreleasedChanges({ widgetsDir: join(repoRoot, "widgets"), distDir: resolve(distArg), only: rest.length ? rest : undefined })
+  const where = { widgetsDir: join(repoRoot, "widgets"), distDir: resolve(distArg), only: rest.length ? rest : undefined }
+  const changes = await withStaleDemos(unreleasedChanges(where), where)
   process.stdout.write(asSummary ? summary(changes) : changes.map((c) => `${c.slug}\n`).join(""))
 }

@@ -151,8 +151,10 @@ Then:
      - This is the behaviour until ADR 0029's step 3 moves the release out
        of the deploy's chain, as ADR 0027's decision 5 describes.
      - A demo made out of date by a change without a release (a widget's
-       title, access, columns or demo data, the demo format, the SDK's
-       options) is made again at the widget's next release. A change to
+       title, required access, columns or demo data, or the demo format:
+       what `demos.mjs`'s hash covers) is made again at the widget's next
+       release. The daily "Unreleased widget changes" run lists such a
+       widget, so a release is raised for it. A change to
        the demo page's contract (`DEMO_URL_PLACEHOLDER`, or how
        `demo-page.mjs` patches a document) breaks the demo pages of every
        widget not released since: it needs every widget released with it.

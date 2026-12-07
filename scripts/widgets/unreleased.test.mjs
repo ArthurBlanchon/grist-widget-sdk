@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url"
 
 import { checkChangelog } from "./check-widgets.mjs"
 import { UNRELEASED_PLACEHOLDER } from "./dist.mjs"
-import { buildDifferences, summary, unreleasedChanges } from "./unreleased.mjs"
+import { demoHash } from "./demos.mjs"
+import { buildDifferences, DEMO_DIFFERENCE, summary, unreleasedChanges, withStaleDemos } from "./unreleased.mjs"
 import {
   branchLosses,
   bumpPatch,
@@ -65,6 +66,23 @@ test("unreleased changes: a changed build at a released version, not a raised ve
   assert.deepEqual(unreleasedChanges({ widgetsDir: widgets, distDir: dist, only: ["a"] }), [])
   assert.match(summary(changes), /\*\*b\*\*: differs from its release 0\.2\.0 \(`assets\/index\.js`\)/)
   assert.match(summary([]), /Every widget built here matches its release/)
+})
+
+test("a widget whose served demo another release would make again is an unreleased change", async () => {
+  const { widgets, dist } = catalog()
+  const declared = (slug, demo = { rows: [{ Title: slug }] }) => ({ slug, title: slug, options: { columns: [{ name: "Title" }] }, demo })
+  for (const slug of ["a", "b", "c", "d"]) {
+    write(join(dist, slug, "demo", "demo.grist"), "")
+    write(join(dist, slug, "demo", "demo.json"), JSON.stringify({ hash: demoHash(declared(slug)), title: slug }))
+  }
+  // a's demo data changed, b's build and demo data, c is raised, d's demo is as stored.
+  const read = async (slug) => declared(slug, ["a", "b", "c"].includes(slug) ? { rows: [{ Title: "changed" }] } : undefined)
+  const changes = await withStaleDemos(unreleasedChanges({ widgetsDir: widgets, distDir: dist }), { widgetsDir: widgets, distDir: dist, read })
+  assert.deepEqual(changes, [
+    { slug: "a", version: "0.2.0", differences: [DEMO_DIFFERENCE] },
+    { slug: "b", version: "0.2.0", differences: ["assets/index.js", DEMO_DIFFERENCE] },
+  ])
+  assert.deepEqual(await withStaleDemos([], { widgetsDir: widgets, distDir: dist, only: ["d"], read }), [])
 })
 
 test("slugs are checked against the pattern and the folders of widgets/", () => {

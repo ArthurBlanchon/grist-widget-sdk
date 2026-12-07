@@ -53,8 +53,14 @@ version `widgets-dist` doesn't have, once, for good
    build`, its `package.json` version unchanged) and compare its `dist/`
    with its release's (`widgets-dist/<slug>/<version>/`, apart from the
    files the release job adds: `release.json`, `CHANGELOG.md`). Same
-   files: it stays where it is. A widget with a merged change of its own
-   and no version raised is in the list too.
+   files: it stays where it is, unless its demo is stale. A widget with a
+   merged change of its own and no version raised is in the list too.
+   So is one whose served demo document no longer matches its demo data
+   or declaration (`withStaleDemos` in `unreleased.mjs`, by the hash of
+   `scripts/widgets/demos.mjs`), whose build can be the same: a demo is
+   made again only at a release. For such a widget alone, the release is
+   a patch and its changelog line says what the people trying it see
+   ("the demo shows …").
 2. **Choose each version** from the person's side (`widgets/AGENTS.md`,
    Releasing): a fix or a dependency update is a patch, a new option or
    behaviour a minor, anything that breaks a document using it a major.
@@ -71,10 +77,14 @@ version `widgets-dist` doesn't have, once, for good
    head is that commit and contains `main`'s tip. Just before the merge,
    disarm any auto-merge into `main` (none should be armed: `AGENTS.md`)
    (`gh api "repos/ArthurBlanchon/grist-widget-sdk/pulls?base=main&state=open&per_page=100" --jq '.[] | select(.auto_merge) | .number'`
-   lists them), and list them again right after it. After it, merge nothing into `main` until `deploy-apps`
-   on the merge commit has pushed `widgets-dist` (`AGENTS.md`'s freeze):
-   a newer push would build the release from its own tree.
-5. **After the merge, close the issues** whose fixes it ships (their pull
+   lists them), and list them again right after it. After it, merge
+   nothing into `main` until `deploy-apps` on the merge commit has pushed
+   `widgets-dist` (`AGENTS.md`'s freeze): a newer push would build the
+   release from its own tree.
+5. **After the merge, wait for the release run:** with a reviewer on
+   `widgets-dist`, its `release-widgets` job waits for the maintainer's
+   approval. Never approve, reject or cancel it yourself (`AGENTS.md`):
+   tell the maintainer it waits, and wait. Then **close the issues** whose fixes it ships (their pull
    requests said "Refs #n"), each with one comment naming the version.
    Then **check each release is served** on both origins
    (`pnpm exec create-grist-widget verify-release

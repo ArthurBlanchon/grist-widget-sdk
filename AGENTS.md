@@ -84,6 +84,11 @@ version is published for good, and every release is the maintainer's
 decision ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)). If in
 doubt between a minor and a major, it is a major.
 
+**A deployment waiting on an environment's reviewer** (`widgets-dist`'s
+included) is the maintainer's to approve, reject or cancel, in GitHub:
+agents never do, whatever a run or a freeze seems to wait for, and a go
+never covers it ([`site-deploy.md`](./docs/operations/site-deploy.md)).
+
 What needs the go is reviewed first by a session that didn't write it
 ([independent review](./docs/operations/independent-review.md)), and the
 maintainer reads that review before giving the go.

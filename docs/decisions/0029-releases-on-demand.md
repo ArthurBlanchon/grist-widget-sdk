@@ -3,7 +3,12 @@
 - **Status:** accepted, on the maintainer's go of 2026-12-06 on #200;
   amended on the maintainer's go of 2026-12-06 on #201: the release
   review (decision 3) applies from then, ahead of step 3
-  (`independent-review.md`); amended by
+  (`independent-review.md`); amended by #204, which the maintainer merged
+  on 2026-12-07: a widget's demo document
+  travels only with its release, so a change to what it shows waits for
+  that widget's next release, a change to the demo page's contract for
+  every widget's, and a demo's takedown for a release or the maintainer's
+  push (`site-deploy.md`); and by
   [ADR 0030](./0030-process-and-releases.md): npm-facing code is delivery
   now, not from step 4 (decision 4), and the release review also reads
   `.github/` and `scripts/` (decision 3)

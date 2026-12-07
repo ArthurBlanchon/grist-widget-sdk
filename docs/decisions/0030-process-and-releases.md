@@ -169,8 +169,8 @@ very approval the releases rest on.
     same commit that releases it, the maintainer's go to resume naming the
     commit, or the version reverted ends the freeze;
   - the maintainer approves the `npm` environment only for the run of the
-    Version Packages merge commit, and `widgets-dist`, once it has a
-    reviewer again (`TODO.md`), only for a release's own merge commit.
+    Version Packages merge commit, and `widgets-dist` only for a
+    release's own merge commit.
 - **The CLI's security modules rest on the npm release review.** A change
   to `protect`, the deploy or the age checks reaches other people's CI,
   with their tokens, only in a release; that release's review is the one
@@ -208,13 +208,12 @@ very approval the releases rest on.
     one. The site's code stays a guardrail for that
     reason; the MDX pages and dependency updates were delivery before this
     record;
-  - **the release job's demos,** on every push to `main`: `release-build`
-    loads every widget's `src/` and the SDK in Node to write the demos
-    (`scripts/widgets/demos.mjs`), and `release-check` accepts a demo for
-    any declared widget, not only one the run releases. A demo written
-    then is pushed to `widgets-dist` and served at
-    `/widgets/<slug>/demo/` until a release replaces it. Widget code was
-    delivery before this record; the SDK joins it;
+  - **the release job's demos,** at a release: `release-build` loads the
+    released widgets' `src/` and the SDK in Node to write their demos
+    (`scripts/widgets/demos.mjs`), in the job that holds the release's
+    archive. Since #204 a demo travels only with its widget's release, so
+    the release review reads what writes it. Widget code was delivery
+    before this record; the SDK joins it;
   - **the widgets' criteria tests:** `widgets/_shared/testing.ts` is
     guarded, but it renders every widget through the SDK's emulator
     (`grist-widget-sdk/emulator/testing`, `packages/core/src/emulator/`),
@@ -227,9 +226,8 @@ very approval the releases rest on.
     before they build what a release ships. The release review reads the
     source, not the store. Widget code could already; the SDK joins it.
 
-  The maintainer accepts all five by accepting this record. Accepting a
-  demo only for a widget the run releases, building the releases without
-  the cache, refusing a page with no policy, and decision 9's isolation are
+  The maintainer accepts all five by accepting this record. Building the
+  releases without the cache, refusing a page with no policy, and decision 9's isolation are
   the next steps to remove them (`TODO.md`).
 - **Until ADR 0028's step 2 is set up,** `AGENTS.md`'s table is the only
   merge authority, and the agents keep it. The check and CODEOWNERS enforce
@@ -240,10 +238,9 @@ very approval the releases rest on.
   `pnpm-workspace.yaml`'s settings, the rest of `guardrails.md`'s "A forged
   check") rests on the agents' rules. A widget's release will also rest
   on the `widgets-dist` environment's required reviewer, the maintainer
-  (ADR 0029, decision 1), once `deploy-apps` names that environment only
-  for a run that releases something (`TODO.md`). Until then it keeps no
-  reviewer: the job names it on almost every push to `main`, and the
-  site's deploy waits on it (`guardrails.md`, setup step 3).
+  (ADR 0029, decision 1): since #204, `deploy-apps` names that
+  environment only for a run that releases something, so the reviewer
+  holds no other deploy of the site (`guardrails.md`, setup step 3).
 - **Records updated with this one:** `AGENTS.md`'s table, the statuses of
   ADRs 0012, 0017, 0027, 0028 and 0029, `guardrails.md`, `independent-review.md`'s
   release review and setup step 3 (`guardrails.md`), `upkeep.md`, the

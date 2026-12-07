@@ -353,14 +353,11 @@ public repositories since 2026-12-02. Leave that block in place.
      deploy key through.
    - Settings, Environments: configure `widgets-dist` (GitHub creates it
      the first time the release job names it; create it if it isn't
-     there): deployment branches `main` only, and no required reviewer
-     for now. `release-widgets` names this environment on every push to
-     `main` that touches the site, a package or a widget, even with nothing
-     to release, and the site's deploy waits on it: a reviewer would hold
-     every deploy for your approval. Once `deploy-apps` names it only for a
-     run that releases something (`TODO.md`), add yourself as its required
+     there): deployment branches `main` only, and you as its required
      reviewer, with "Prevent self-review" on ([ADR 0029](../decisions/0029-releases-on-demand.md),
-     decision 1): a widget's release is then your approval of that job,
+     decision 1). `deploy-apps` names it only for a run that releases
+     something, so the reviewer holds no other deploy of the site: a
+     widget's release is your approval of that job,
      outside any check, while a check can be forged. Approve only the run
      of the release's own merge commit (ADR 0030). With "Prevent
      self-review", a run your account starts (your own merge, a re-run) can't
@@ -368,7 +365,7 @@ public repositories since 2026-12-02. Leave that block in place.
      Add the private
      key there as the secret `WIDGETS_DIST_DEPLOY_KEY`, then delete both
      files.
-   - Give the `npm` environment, now, what `widgets-dist` gets later: you as its required reviewer,
+   - Give the `npm` environment the same: you as its required reviewer,
      with "Prevent self-review" on, the Version Packages pull request merged
      by the agents' identity, and its run approved only for that merge
      commit (ADR 0030). `github-pages` keeps no reviewer: the site deploys

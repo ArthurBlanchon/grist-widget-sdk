@@ -3,7 +3,8 @@ name: Unreleased widget changes
 # ADR 0026, decision 2: a change that reaches a catalog widget's build (the
 # SDK, `_shared/`, a dependency, its own code) is released, or shown as
 # unreleased. Each day this builds every widget on main and compares it with
-# its release of the same version in widgets-dist
+# its release of the same version in widgets-dist, and each widget's demo
+# data with the demo document served (made again only at a release)
 # (scripts/widgets/unreleased.mjs). Those that differ are raised a patch in
 # one pull request, from the branch `widgets/unreleased`, each with a
 # placeholder line in its changelog that check-widgets refuses
@@ -72,8 +73,7 @@ jobs:
         id: find
         run: |
           set -euo pipefail
-          node scripts/widgets/unreleased.mjs "$RUNNER_TEMP/widgets-dist" --summary >> "$GITHUB_STEP_SUMMARY"
-          slugs=$(node scripts/widgets/unreleased.mjs "$RUNNER_TEMP/widgets-dist" | tr '\n' ' ')
+          slugs=$(node scripts/widgets/unreleased.mjs "$RUNNER_TEMP/widgets-dist" --summary-to "$GITHUB_STEP_SUMMARY" | tr '\n' ' ')
           echo "slugs=$slugs" >> "$GITHUB_OUTPUT"
 
   write:
@@ -135,7 +135,7 @@ jobs:
           printf '%s\n' "Raised: $raised" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ -z "$pr" ]; then
             gh api "repos/$REPO/pulls" -f title="Unreleased widget changes" -f head="$BRANCH" -f base=main -f body="$(cat <<'EOF'
-          These widgets' builds differ from their release of the same version: a change merged since (the SDK, `_shared/`, a dependency, or the widget's own code) that no release carries yet ([ADR 0026](../blob/main/docs/decisions/0026-one-maintenance-model.md), decision 2). Each one is raised a patch, as a default, with a placeholder line in its changelog that `check:widgets` refuses.
+          These widgets' builds differ from their release of the same version: a change merged since (the SDK, `_shared/`, a dependency, or the widget's own code) that no release carries yet. Or the demo document served for them no longer matches their demo data or declaration (`src/app/demo.ts`, `src/app/demo/`, the title, access or columns): a demo is made again only at a release, so the build can be the same. The run's summary lists what differs for each ([ADR 0026](../blob/main/docs/decisions/0026-one-maintenance-model.md), decision 2). Each one is raised a patch, as a default, with a placeholder line in its changelog that `check:widgets` refuses.
 
           Before it can merge:
           - choose each version again by `widgets/AGENTS.md`: a patch, a minor, or a major if in doubt;

@@ -61,10 +61,12 @@ is a record, never a grant. **For a release,** the go is given after its
 [release review](./docs/operations/independent-review.md#the-release-review)
 and names the head commit that review read; it holds only while the head
 is that commit and contains `main`'s tip. **After a release's merge,**
-merge nothing into `main` until its runs have released it (`deploy-apps`
-pushed `widgets-dist`, `release.yml` published to npm) or failed and the
-maintainer knows: a newer push would build the release from its own tree
-([ADR 0030](./docs/decisions/0030-process-and-releases.md)).
+merge nothing into `main`, and arm no auto-merge into it, until its runs
+have released it (`deploy-apps` pushed `widgets-dist`, `release.yml`
+published to npm): a newer push would build the release from its own tree
+([ADR 0030](./docs/decisions/0030-process-and-releases.md)). After a failed
+run, only a re-run of that same commit that releases it, the maintainer's
+go to resume naming the commit, or the version reverted ends the freeze.
 
 **A catalog widget's release is the merge that changes or first declares its version:** that
 version is published for good, and every release is the maintainer's
@@ -151,7 +153,7 @@ each says what it may merge.
 - Calling `window.grist.*` inside widget code
 - Shipping public API changes without doc updates
 - Skipping the changeset for user-visible changes: touching
-  `packages/core/src`, `packages/create-grist-widget/{src,scripts}`, or the
+  `packages/core/src`, `packages/create-grist-widget/{src,bin,scripts}`, or the
   template without one fails CI (`scripts/check-changeset.sh`)
 - Hand-editing `CHANGELOG.md`: changesets own it
 - Pasting a catalog widget's source into docs by hand: link to

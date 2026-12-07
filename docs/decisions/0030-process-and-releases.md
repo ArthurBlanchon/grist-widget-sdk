@@ -30,8 +30,8 @@ Two facts make that possible:
 
 - **Every release is theirs** ([ADR 0029](./0029-releases-on-demand.md),
   decision 1). Code merged into `main` reaches npm, or the people who use a
-  catalog widget, only through a release they approve, apart from the two
-  paths "Consequences" names until the site is built apart.
+  catalog widget, only through a release they approve, apart from the
+  paths "Consequences" names until `/dev/` and the site are built apart.
 - **Every release is reviewed as a whole first** (ADR 0029, decision 3, in
   force since #201). A session that wrote none of it reads everything the
   release ships since the last one, SDK included, and the maintainer reads
@@ -57,10 +57,10 @@ very approval the releases rest on.
      `index.html` and `public/` (ADR 0016: the build puts the policy into
      `index.html`, and a page in `public/` ships without it), and the
      template's; and what it allows, its spec's `csp:`, until ADR 0028's
-     decision 9 isolates `/dev/`: a host added there would widen where
-     code merged unread can send, from `/dev/`, what the released widgets
-     keep in the browser on the same origin (people's keys, ADR 0010).
-     It bounds only the widgets whose policy is narrow ("Consequences");
+     decision 9 isolates `/dev/`. It protects the released widgets
+     themselves: what a released version may reach. It doesn't bound
+     `/dev/`, whose code can send out what it reads whatever the policy
+     ("Consequences");
    - **what builds, checks, packs or deploys:** every `*.config.*` file,
      the packages' `scripts/` and TypeScript and lint configuration,
      `widgets/_shared/`'s build and check files, the site's code
@@ -149,29 +149,41 @@ very approval the releases rest on.
   reviewed tree is the first item of `TODO.md`'s section 1. Until then:
   - **after a release's merge, agents merge nothing into `main`** until
     that commit's runs have released it (`deploy-apps` pushed
-    `widgets-dist`, or `release.yml` published to npm) or failed and been
-    looked at (`AGENTS.md`): a newer push would otherwise cancel the
-    pending run and build the release from its own tree;
+    `widgets-dist`, or `release.yml` published to npm), and arm no
+    auto-merge into `main` meanwhile (`AGENTS.md`): a newer push would
+    otherwise cancel the pending run, or follow a failed one, and build the
+    release from its own tree. After a failed run, only a re-run of that
+    same commit that releases it, the maintainer's go to resume naming the
+    commit, or the version reverted ends the freeze;
   - the maintainer approves the `npm` environment only for the run of the
     Version Packages merge commit, and `widgets-dist`, once it has a
     reviewer again (`TODO.md`), only for a release's own merge commit.
 - **The CLI's security modules rest on the npm release review.** A change
   to `protect`, the deploy or the age checks reaches other people's CI,
   with their tokens, only in a release; that release's review is the one
-  reading of it besides the agent's.
+  reading of it besides the agent's, and its prompt names them
+  (`independent-review.md`). CI's own evidence about them comes from the
+  changed code: `scripts/smoke/create-widget.sh`, in `gate`, checks a
+  scaffold's age exceptions with `age-exceptions.mjs`, run by its path.
+- **A delivery module whose test also reaches guarded code** keeps that
+  test the maintainer's (`release-check`, `verify-release`, `upgrade` and
+  `manifest`, whose tests run a guarded `bin/` or import a guarded
+  module): changing such a module's behaviour can need the go for its
+  test, as the "tests" row says.
 - **`main` holds code no one but an agent has read,** SDK and CLI included,
   until the next release review. It reaches no one through npm or a
   widget's install URL before that. It does reach, until ADR 0028's
   decision 9 isolates them:
   - **`/dev/` and `/template-preview/`,** on the released widgets'
-    origin: in the same Grist host, code there can read what a released
-    widget keeps in the browser's storage, and send it out. Guarding a
-    spec's `csp:` (decision 1) bounds only the widgets whose policy
-    allows neither `grist` (any http(s) origin, as `connect-src`) nor
-    `https:`, and a widget's `src/` can make the build emit a page with no
-    policy at all (an HTML or SVG file under `assets/`), which nothing
-    refuses yet (`TODO.md`). It runs only when someone opens a `/dev/`
-    widget or the template's preview;
+    origin: in the same Grist host, code there can read what any released
+    widget keeps in the browser's storage (people's keys, ADR 0010) and
+    send it out, whatever the policies say: a `<meta>` policy doesn't stop
+    a navigation (`location.href`, `window.open`), same-origin pages
+    without a `connect-src` can be framed, and a widget's `src/` can make
+    the build emit a page with no policy at all (an HTML or SVG file under
+    `assets/`, `TODO.md`). Guarding a spec's `csp:` protects the released
+    widgets themselves, not this. It runs only when someone opens a
+    `/dev/` widget or the template's preview;
   - **the site's build,** which assembles the released widgets from
     `widgets-dist` in the same run, on both origins (GitHub Pages and
     Cloudflare Pages build the site apart): the MDX pages and the

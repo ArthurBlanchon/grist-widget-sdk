@@ -50,7 +50,10 @@ anything not a regular file, such as a symlink or a submodule):
       module a shell script runs by its path, or one imported through a
       path built at run time (`join`), isn't followed, and data a module
       imports (JSON) isn't code. CI runs those in jobs that hold no
-      credential, and the release review reads them;
+      credential, and the release review reads them. So some of CI's
+      evidence comes from code the pull request may change:
+      `scripts/smoke/create-widget.sh`, in `gate`, checks a scaffold's age
+      exceptions with the CLI's `age-exceptions.mjs`, which is delivery;
     - the tests of all these, and of `_shared`'s guarded files: a test that
       imports one, names its path, runs a guarded `bin/`, or is named after
       one.

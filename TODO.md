@@ -163,9 +163,9 @@ The reasoning behind 0.4.0, and what it left for later, is the
      Actions (the routing-file check then out of the build's own process,
      which a widget's Vite config can outlive), `check-widgets` refusing
      `@plugin`/`@config`. npm-facing code is already delivery (ADR 0030):
-     the isolation removes the two risks that record accepts until then
-     (`/dev/` on the released widgets' origin, the site's build placing
-     the released copies), so it comes next once step 2 is set up;
+     the isolation removes two of the risks that record accepts until
+     then (`/dev/` on the released widgets' origin, the site's build
+     placing the released copies), so it comes next once step 2 is set up;
   5. after each release, the live checks (site headers, hosted Grist, the
      template canary), the revert release's pull request opened on a
      confirmed failure, and the digest.

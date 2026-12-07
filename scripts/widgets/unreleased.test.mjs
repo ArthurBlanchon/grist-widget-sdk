@@ -83,6 +83,13 @@ test("a widget whose served demo another release would make again is an unreleas
     { slug: "b", version: "0.2.0", differences: ["assets/index.js", DEMO_DIFFERENCE] },
   ])
   assert.deepEqual(await withStaleDemos([], { widgetsDir: widgets, distDir: dist, only: ["d"], read }), [])
+  // One that doesn't load is listed, and the others still are.
+  const broken = async (slug) => {
+    if (slug === "d") throw new Error("demo.ts: SyntaxError\n  at line 3")
+    return read(slug)
+  }
+  const listed = await withStaleDemos([], { widgetsDir: widgets, distDir: dist, read: broken })
+  assert.deepEqual(listed.map((c) => [c.slug, c.differences]), [["a", [DEMO_DIFFERENCE]], ["b", [DEMO_DIFFERENCE]], ["d", ["demo unreadable: demo.ts: SyntaxError"]]])
 })
 
 test("slugs are checked against the pattern and the folders of widgets/", () => {

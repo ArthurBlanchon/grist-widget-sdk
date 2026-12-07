@@ -6,7 +6,7 @@ import { test } from "node:test"
 
 import { createHash } from "node:crypto"
 
-import { DEMO_TITLE_PLACEHOLDER, DEMO_URL_PLACEHOLDER, patchDemoDocument, patchDemoTitle } from "../../packages/create-grist-widget/src/demo-page.mjs"
+import { DEMO_TITLE_PLACEHOLDER, DEMO_URL_PLACEHOLDER, demoPageHtml, GRIST_STATIC_VERSION, patchDemoDocument, patchDemoTitle } from "../../packages/create-grist-widget/src/demo-page.mjs"
 import { demoHash, demosToMake, releasedSlugs } from "./demos.mjs"
 
 const kanban = { slug: "kanban-board", title: "Kanban board", options: { requiredAccess: "full", columns: [{ name: "Title" }] } }
@@ -46,10 +46,19 @@ test("the demo page's contract with the stored demo documents is unchanged", () 
   // released (docs/operations/site-deploy.md), and this pin changes with it.
   // build-site.mjs also reads demo.json's `title` and the file name
   // demo.grist from widgets-dist: changing either needs the same.
-  const contract = { url: DEMO_URL_PLACEHOLDER, title: DEMO_TITLE_PLACEHOLDER, patch: patchDemoDocument.toString(), patchTitle: patchDemoTitle.toString() }
+  // The page itself (how it fetches and patches the document) and the
+  // grist-static version that opens it are part of it.
+  const contract = {
+    url: DEMO_URL_PLACEHOLDER,
+    title: DEMO_TITLE_PLACEHOLDER,
+    patch: patchDemoDocument.toString(),
+    patchTitle: patchDemoTitle.toString(),
+    page: demoPageHtml({ title: "Map", widget: "../v1/", gristStatic: "https://example.invalid/grist-static/" }),
+    gristStatic: GRIST_STATIC_VERSION,
+  }
   assert.equal(
     createHash("sha256").update(JSON.stringify(contract)).digest("hex").slice(0, 16),
-    "8fae4b8b6aecaaf3",
-    "the demo page's contract changed (the placeholders, or the source of patchDemoDocument or patchDemoTitle): if what the page does to a stored document changed, release every catalog widget with this change, or the served demo pages break; a change of form only (a comment, formatting) needs only this pin updated, with the maintainer's go",
+    "6a24b4c8c140ba56",
+    "the demo page's contract changed (the placeholders, the source of patchDemoDocument or patchDemoTitle, the page demoPageHtml writes, or GRIST_STATIC_VERSION): if the stored demo documents no longer open as before (check one from widgets-dist), release every catalog widget with this change, or the served demo pages break; otherwise only this pin changes, with the maintainer's go",
   )
 })

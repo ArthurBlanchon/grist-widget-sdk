@@ -52,8 +52,14 @@ version `widgets-dist` doesn't have, once, for good
    build`, its `package.json` version unchanged) and compare its `dist/`
    with its release's (`widgets-dist/<slug>/<version>/`, apart from the
    files the release job adds: `release.json`, `CHANGELOG.md`). Same
-   files: it stays where it is. A widget with a merged change of its own
-   and no version raised is in the list too.
+   files: it stays where it is, unless its demo is stale. A widget with a
+   merged change of its own and no version raised is in the list too.
+   So is one whose served demo document no longer matches its demo data
+   or declaration (`withStaleDemos` in `unreleased.mjs`, by the hash of
+   `scripts/widgets/demos.mjs`), whose build can be the same: a demo is
+   made again only at a release. For such a widget alone, the release is
+   a patch and its changelog line says what the people trying it see
+   ("the demo shows …").
 2. **Choose each version** from the person's side (`widgets/AGENTS.md`,
    Releasing): a fix or a dependency update is a patch, a new option or
    behaviour a minor, anything that breaks a document using it a major.

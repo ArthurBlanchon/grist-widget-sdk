@@ -69,13 +69,15 @@ published to npm): a newer push would build the release from its own tree
 ([ADR 0030](./docs/decisions/0030-process-and-releases.md)). After a failed
 run, only a re-run of that same commit that releases it, the maintainer's
 go to resume naming the commit, or the version reverted ends the freeze.
-So before merging into `main`, any session finds `main`'s last release,
-not just its tip: the newest commit pushed to `main` that changes a
-widget's or a package's `version`, a merge commit included
+So before merging into `main`, any session fetches `main`
+(`git fetch origin main`) and finds its last release, not just its tip:
+the newest commit pushed to `main` that changes a widget's or a
+package's `version`, a merge commit included
 (`git log origin/main --first-parent -1 --format=%H -G'"version":' -- 'widgets/*/package.json' 'packages/*/package.json'`),
 and checks that the `deploy-apps` and `release.yml` runs of its push have
 succeeded
 (`gh api "repos/ArthurBlanchon/grist-widget-sdk/actions/runs?head_sha=<that commit>&event=push"`).
+No run found for that commit counts as not released: the freeze holds.
 
 **A catalog widget's release is the merge that changes or first declares its version:** that
 version is published for good, and every release is the maintainer's

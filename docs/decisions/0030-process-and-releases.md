@@ -203,7 +203,9 @@ very approval the releases rest on.
     dependencies run there, and could change a released copy as served
     until the next build. A stylesheet's `@plugin` or `@config` line,
     which Tailwind loads and runs there too, is guarded wherever the
-    stylesheet is: the check refuses a new one in delivery CSS. The site's code stays a guardrail for that
+    stylesheet is: the check refuses a new one in delivery CSS, and a
+    relative import of a file that isn't a stylesheet, which could hold
+    one. The site's code stays a guardrail for that
     reason; the MDX pages and dependency updates were delivery before this
     record;
   - **the release job's demos,** on every push to `main`: `release-build`

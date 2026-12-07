@@ -150,10 +150,15 @@ export function raisesBundleKb(base, head) {
  * Whether a stylesheet's head adds an `@plugin` or `@config` line its base
  * didn't have: Tailwind loads and runs that module when it builds the
  * stylesheet, in CI and in the site's build, so it is a guardrail's code
- * wherever the stylesheet is.
+ * wherever the stylesheet is. So is a relative `@import` or `@reference` of
+ * a file that isn't a stylesheet (`./theme.txt`), which Tailwind reads as
+ * CSS and which the check wouldn't read as one: a package's import
+ * (`"tailwindcss"`) and a `.css` file, read on its own, stay delivery.
  */
+const IMPORTS_OTHER = /@(?:import|reference)\s+(?:url\(\s*)?["']?(\.{0,2}\/[^"')\s;]*)/
 export function cssRunsCode(base, head) {
-  const lines = (text) => new Set((text ?? "").split("\n").map((l) => l.trim()).filter((l) => /@(plugin|config)\b/.test(l)))
+  const runs = (l) => /@(plugin|config)\b/.test(l) || ((m) => m !== null && !/\.css$/i.test(m[1]))(IMPORTS_OTHER.exec(l))
+  const lines = (text) => new Set((text ?? "").split("\n").map((l) => l.trim()).filter(runs))
   const before = lines(base)
   return [...lines(head)].some((l) => !before.has(l))
 }
@@ -332,7 +337,7 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
       continue
     }
     if (/\.css$/i.test(path) && status !== "D" && cssRunsCode(read.base(path), read.head(path))) {
-      why("adds an `@plugin` or `@config` line: the build loads and runs that module")
+      why("adds an `@plugin` or `@config` line, or imports a file that isn't a stylesheet: the build loads and runs that module, or reads it unchecked")
       continue
     }
     // A widget's code (ADR 0030): it reaches its users only through a

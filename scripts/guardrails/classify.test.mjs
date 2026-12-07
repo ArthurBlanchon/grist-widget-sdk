@@ -310,6 +310,13 @@ test("a stylesheet that adds an `@plugin` or `@config` line is a guardrail, wher
     assert.equal(sorted.reasons.length, 2, line)
     assert.match(sorted.reasons.join(), /adds an `@plugin` or `@config` line/)
   }
+  // A file that isn't a stylesheet, imported by one, could hold the line.
+  for (const line of ['@import "./theme.txt";', "@import url(./x.json);", '@reference "../y";', "@import './z.css.txt' layer(base);"]) {
+    assert.equal(reasons({ "widgets/map/src/index.css": `@import "tailwindcss";\n${line}\n`, "widgets/map/src/theme.txt": '@plugin "./tw.mjs";\n' }).reasons.length, 1, line)
+  }
+  for (const line of ['@import "./theme.css";', '@import "tw-animate-css";', "@import url('../a.CSS');"]) {
+    assert.deepEqual(reasons({ "widgets/map/src/index.css": `@import "tailwindcss";\n${line}\n` }).reasons, [], line)
+  }
   delete BASE["widgets/map/src/index.css"]
 })
 

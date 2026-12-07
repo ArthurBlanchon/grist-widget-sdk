@@ -74,7 +74,10 @@ version `widgets-dist` doesn't have, once, for good
    date with `main`, post the release review on it, then ask the
    maintainer for a go naming the reviewed head; merge only while the
    head is that commit and contains `main`'s tip.
-5. **After the merge, close the issues** whose fixes it ships (their pull
+5. **After the merge, wait for the release run:** with a reviewer on
+   `widgets-dist`, its `release-widgets` job waits for the maintainer's
+   approval. Never approve, reject or cancel it yourself (`AGENTS.md`):
+   tell the maintainer it waits, and wait. Then **close the issues** whose fixes it ships (their pull
    requests said "Refs #n"), each with one comment naming the version.
    Then **check each release is served** on both origins
    (`pnpm exec create-grist-widget verify-release

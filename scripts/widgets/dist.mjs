@@ -69,6 +69,7 @@ export function declaredVersions(widgetsDir) {
     if (!e.isDirectory() || e.name.startsWith("_") || e.name.startsWith(".")) continue
     const pkgPath = join(widgetsDir, e.name, "package.json")
     if (!existsSync(pkgPath)) continue
+    if (!SLUG.test(e.name)) throw new Error(`widgets/${e.name}: not a widget's slug (lowercase words joined by single hyphens)`)
     const { version } = JSON.parse(readFileSync(pkgPath, "utf8"))
     if (!SEMVER.test(version ?? "")) throw new Error(`widgets/${e.name}: version must be x.y.z, not ${version}`)
     out[e.name] = version

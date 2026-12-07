@@ -20,7 +20,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 
-import { declaredVersions } from "./dist.mjs"
+import { declaredVersions, SLUG } from "./dist.mjs"
 
 const ROUTING = new Set(["_headers", "_redirects", "_routes.json", "_worker.js", "functions"])
 const VERSION_FILE = /^([a-z0-9][a-z0-9-]*)\/(\d+\.\d+\.\d+)\/[A-Za-z0-9._@+/-]+$/
@@ -50,7 +50,9 @@ export function checkRelease({ archive, dist, declared, commit }) {
     if (kind !== "file") continue
     const v = VERSION_FILE.exec(path)
     const d = DEMO_FILE.exec(path)
-    if (v) {
+    if ((v && !SLUG.test(v[1])) || (d && !SLUG.test(d[1]))) {
+      problems.push(`${path}: not a widget's slug`)
+    } else if (v) {
       const [, slug, version] = v
       if (declared[slug] !== version) problems.push(`${path}: the commit declares ${slug}@${declared[slug] ?? "nothing"}, not ${version}`)
       else versions.add(`${slug}@${version}`)

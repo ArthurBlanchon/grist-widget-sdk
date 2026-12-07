@@ -84,3 +84,13 @@ test("a version is released when widgets-dist has its index.html, and needs one 
   assert.match(checkRelease({ archive, dist, declared, commit: COMMIT }).problems.join("\n"), /map\/1\.2\.0: no index\.html/)
   rmSync(root, { recursive: true })
 })
+
+test("a version or a demo under a name that isn't a widget's slug is refused", () => {
+  const odd = { ...declared, "foo--bar": "1.0.0" }
+  const { root, archive, dist } = setup({ "foo--bar/1.0.0/index.html": "", "foo--bar/1.0.0/release.json": release("foo--bar", "1.0.0"), "foo--bar/demo/demo.grist": "", "foo--bar/demo/demo.json": "{}" })
+  const { versions, problems } = checkRelease({ archive, dist, declared: odd, commit: COMMIT })
+  assert.deepEqual(versions, [])
+  assert.match(problems.join("\n"), /foo--bar\/1\.0\.0\/index\.html: not a widget's slug/)
+  assert.match(problems.join("\n"), /foo--bar\/demo\/demo\.grist: not a widget's slug/)
+  rmSync(root, { recursive: true })
+})

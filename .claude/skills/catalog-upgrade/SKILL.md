@@ -10,8 +10,12 @@ An existing dependency's range moved merges as the agent's once green,
 within what the `guardrails` check allows
 ([ADR 0030](../../../docs/decisions/0030-process-and-releases.md)): by any
 amount for what ships in a widget or a package, by a patch or a minor for
-what builds or checks (vite, TypeScript, ESLint, Vitest, the site's Next and
-Fumadocs). A major of those, a new dependency, or a change to
+what builds or checks, by its role and whatever field lists it: what runs
+when building, checking or packing (vite, `@vitejs/plugin-react`,
+`@tailwindcss/vite`, `tailwindcss`, `shadcn`, TypeScript, ESLint and its
+plugins, Vitest, the CLIs), and the root's and the site's (Next, Fumadocs).
+`_shared` lists several of these under `dependencies`: they are build tools
+all the same. A major of those, a new dependency, or a change to
 `pnpm-workspace.yaml`'s settings (anything but a `catalog:` range) needs
 the maintainer's go after an
 [independent review](../../../docs/operations/independent-review.md): it

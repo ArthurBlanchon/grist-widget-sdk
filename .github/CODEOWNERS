@@ -111,8 +111,9 @@
 /widgets/_shared/tsconfig*.json @ArthurBlanchon
 /widgets/_shared/lib/no-elk.ts @ArthurBlanchon
 
-# Anywhere: what sets what agents, tools and the package manager do, and
-# who reviews (a CODEOWNERS file anywhere GitHub reads one).
+# Anywhere: what sets what agents, tools and the package manager do, what
+# configures a build, a lint, a type check or a test run, and who reviews
+# (a CODEOWNERS file anywhere GitHub reads one).
 AGENTS.md @ArthurBlanchon
 CLAUDE.md @ArthurBlanchon
 AGENTS.local.md @ArthurBlanchon
@@ -136,6 +137,10 @@ pnpm-lock.yaml @ArthurBlanchon
 .gitmodules @ArthurBlanchon
 .nvmrc @ArthurBlanchon
 .node-version @ArthurBlanchon
+*.config.* @ArthurBlanchon
+tsconfig*.json @ArthurBlanchon
+vitest.workspace.* @ArthurBlanchon
+vitest.projects.* @ArthurBlanchon
 
 # The manifests, workspaces and lockfile there are: no owner, since a change
 # within their dependencies can be delivery. A new one, anywhere, is the

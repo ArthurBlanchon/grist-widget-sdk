@@ -62,7 +62,10 @@ very approval the releases rest on.
      `/dev/`, whose code can send out what it reads whatever the policy
      ("Consequences");
    - **what builds, checks, packs or deploys:** every `*.config.*` file,
-     the packages' `scripts/` and TypeScript and lint configuration,
+     `tsconfig*.json` and Vitest workspace, wherever it is (a tool looks
+     one up from its files' own directory, so a new one in a widget's
+     `src/` would reconfigure it), the packages' `scripts/` and TypeScript
+     and lint configuration,
      `widgets/_shared/`'s build and check files, the site's code
      (`apps/www/` outside `content/`: it runs in the build that places the
      released widgets, until ADR 0028's decision 9 builds them apart), and
@@ -103,8 +106,11 @@ very approval the releases rest on.
      an existing direct dependency's range moved, every package the
      lockfile adds or changes from the registry with its integrity, and
      older than ADR 0006's age. Any amount for what ships in a widget or a
-     package; a major of what builds or checks (a `devDependency`, the
-     root's, `apps/www`'s or a `catalog:` entry used as one) needs the go,
+     package; a major of what builds or checks needs the go: whatever runs
+     when building, checking or packing, by its role and whatever field
+     lists it (Vite and its plugins, Tailwind, shadcn, TypeScript, ESLint,
+     Vitest, a CLI: `_shared` lists some under `dependencies`), and the
+     root's and `apps/www`'s,
      since it takes effect at its merge, in CI and in the site's build.
      The check doesn't tell that major apart yet: it rests on `AGENTS.md`
      alone (decision 4). A new dependency stays a guardrail.

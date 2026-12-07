@@ -45,6 +45,12 @@ const ANYWHERE_GUARDED = [
   // Who reviews: GitHub reads CODEOWNERS from .github/, the root or docs/.
   /(^|\/)CODEOWNERS$/i,
   /(^|\/)\.(npmrc|yarnrc(\.yml)?|pnpmfile\.cjs|gitattributes|gitmodules|nvmrc|node-version)$/i,
+  // What configures a build, a lint, a type check or a test run: the tools
+  // look it up from the files' own directory, so a new one in a delivery
+  // folder (a widget's src/, _shared/) would reconfigure them (ADR 0030).
+  /(^|\/)[^/]+\.config\.[^/]+$/i,
+  /(^|\/)tsconfig[^/]*\.json$/i,
+  /(^|\/)vitest\.(workspace|projects)\.[^/]+$/i,
 ]
 
 /**

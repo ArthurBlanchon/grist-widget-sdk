@@ -113,8 +113,9 @@ name every change that removes, renames or retypes a column, raises
 access, adds an outbound host (the CSP), reads options differently or
 changes a public API. For an npm release, also name every change to the
 CLI's security modules (protect, age-exceptions, release-check,
-verify-release, update, upgrade, package-manager, protection-check, the
-bin/ entries) and to the template's .github/ and AGENTS.md, and say
+verify-release, release, update, upgrade, package-manager,
+protection-check, the bin/ entries) and to the template's .github/,
+AGENTS.md and README.md, and say
 whether it weakens a check, a ruleset, an age rule or the deploy's guard.
 Return a concise verdict: each finding with its severity (blocking /
 should fix / nit), file and line, the concrete failure, and a suggested

@@ -18,8 +18,9 @@ the maintainer's approval in GitHub. This page covers:
 A pull request is **delivery** when both hold (a path that sets what agents
 or tools do is a guardrail first, wherever it is: an `AGENTS.md` or
 `CLAUDE.md`, a `.claude/`, `.github/` or `.githooks/` directory, `.mcp.json`,
-`.npmrc` and other package-manager or git configuration, a `CODEOWNERS`
-file, an added or removed `package.json`, workspace or lockfile, and
+`.npmrc` and other package-manager or git configuration, a `*.config.*`
+file, a `tsconfig*.json` or a Vitest workspace (a tool looks one up from
+its files' own directory), a `CODEOWNERS` file, an added or removed `package.json`, workspace or lockfile, and
 anything not a regular file, such as a symlink or a submodule):
 
 - its author is the agents' identity or `dependabot[bot]`, as listed in
@@ -39,10 +40,12 @@ anything not a regular file, such as a symlink or a submodule):
     - `_shared`'s own `package.json` (outside its ranges), `eslint.config.*`
       and `tsconfig*.json`. These three are stricter than the ADR's list:
       they set how every widget is built and checked.
-  - npm-facing code, which reaches npm only through a release:
-    `packages/*/src/`, `bin/`, `tests/` and `README.md`,
-    `packages/core/api/`, and the template's `src/` and `README.md`,
-    except for what builds, checks, packs or deploys:
+  - npm-facing code, which reaches npm only through a release: a
+    package's `src/`, `bin/`, `tests/` and `README.md`, for a package the
+    base branch already has (a new package stays the maintainer's), the
+    API report (`packages/core/api/`'s `*.api.md` and `reference.json`,
+    not the rest of that folder), and the template's `src/` and
+    `README.md`, except for what builds, checks, packs or deploys:
     - what a script in `scripts/` or a package's `scripts/`, a
       `*.config.*` file or the site's code imports: today the CLI's
       `check`, `deploy`, `demo`, `demo-page` (which writes into the site's
@@ -146,8 +149,9 @@ to the check are:
 - `widgets/_shared/`, apart from what builds or checks the catalog (the
   plugin API, and `report.mjs`, which `check-widgets` runs, among them),
   and the tests named after it;
-- `packages/<name>/src/`, `bin/`, `tests/` and `README.md`, and
-  `packages/core/api/`, apart from the CLI modules a script imports and the
+- `packages/<name>/src/`, `bin/`, `tests/` and `README.md`, for each
+  package by name, and the API report (`packages/core/api/*.api.md` and
+  `reference.json`), apart from the CLI modules a script imports and the
   tests that name or import guarded code (those, the docs' snippets check,
   the API reference's test); the template's `src/` and `README.md`; and
   the packages' and the template's `package.json`;

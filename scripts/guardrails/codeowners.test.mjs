@@ -100,7 +100,7 @@ test("a pending changeset leaves no file the check guards without an owner", () 
 })
 
 test("a new file where the check's path rules guard it is the maintainer's", () => {
-  const dirs = ["", "docs/history", "apps/www/content/docs", "widgets/map/src", "packages/core/tests/unit", "widgets/_shared"]
+  const dirs = ["", "docs/history", "apps/www/content/docs", "widgets/map/src", "packages/core/src", "packages/core/tests/unit", "widgets/_shared"]
   const anywhere = [
     "AGENTS.md",
     "CLAUDE.md",
@@ -115,6 +115,13 @@ test("a new file where the check's path rules guard it is the maintainer's", () 
     "package.json",
     "pnpm-workspace.yaml",
     "pnpm-lock.yaml",
+    // A tool reads these from the linted, built or tested files' directory.
+    "eslint.config.js",
+    "vitest.config.ts",
+    "vite.config.mts",
+    "tsconfig.json",
+    "tsconfig.snippets.json",
+    "vitest.workspace.ts",
   ]
   const shared = ["vite.ts", "testing.ts", "csp.new.ts", "plugin-api.new.mjs", "plugin-api-v2/x.js", "plugin-api/new.js", "eslint.config.ts", "tsconfig.new.json", "components.json"]
   // A package the base doesn't have, and a file of the API report's folder

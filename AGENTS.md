@@ -42,7 +42,7 @@ maintainer's go. Two rows: the stricter one applies.
 | Changes `widgets/_shared/` outside what builds or checks the catalog | The agent |
 | Changes the docs site's pages (`apps/www/content/`), `docs/` outside `decisions/` and `operations/`, `catalog/`, `TODO.md` | The agent |
 | Adds or fixes tests (never skips, deletes or weakens one) | The agent |
-| Moves an existing dependency's range within what the `guardrails` check allows: by any amount for what ships in a widget or a package, by a patch or a minor for what builds or checks (a `devDependency`, the root's or `apps/www`'s) | The agent |
+| Moves an existing dependency's range within what the `guardrails` check allows: by any amount for what ships in a widget or a package, by a patch or a minor for what builds or checks: what runs when building, checking or packing, whatever field lists it (Vite and its plugins, Tailwind, shadcn, TypeScript, ESLint, Vitest, a CLI), and the root's and `apps/www`'s | The agent |
 | Changes or first declares a catalog widget's version: its release ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)) | The maintainer's go |
 | Is the Version Packages pull request (an npm release) | The maintainer's go |
 | Changes who merges or what CI, `gate`, a release or a deploy runs: `.github/`, `scripts/`, `.githooks/`, `turbo.json`, the root `package.json`'s scripts, `pnpm-workspace.yaml`'s settings, the package manager's configuration | The maintainer's go |

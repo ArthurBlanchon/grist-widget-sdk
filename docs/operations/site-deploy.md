@@ -145,7 +145,9 @@ Then:
        started a run approve it, and a re-run counts as started by whoever
        re-ran it. So a release's merge, and any re-run of its run, come
        from the agents' identity, never the maintainer's account. A run
-       no one can approve holds the `pages` group: cancel it.
+       no one can approve holds the `pages` group: cancel it. The retry
+       runs it again once, as `github-actions[bot]`, so it asks again:
+       the maintainer can approve that one, or cancel or reject it again.
      - This is the behaviour until ADR 0029's step 3 moves the release out
        of the deploy's chain, as ADR 0027's decision 5 describes.
      - A demo made out of date by a change without a release (a widget's
@@ -154,6 +156,13 @@ Then:
        the demo page's contract (`DEMO_URL_PLACEHOLDER`, or how
        `demo-page.mjs` patches a document) breaks the demo pages of every
        widget not released since: it needs every widget released with it.
+       `scripts/widgets/demos.test.mjs` pins that contract, so a change to
+       it also changes a script's test, which needs the maintainer's go.
+     - Taking down a public demo (real data or a key found in it) needs
+       that widget's release, or the maintainer's direct push to
+       `widgets-dist`: a fix merged without a release leaves the served
+       demo document as it is. Either needs the go, as any security fix
+       does.
 
      It adds them and pushes, and fails if the branch moved since the build
      read it: run the workflow again. It pushes with `widgets-dist`'s
@@ -190,7 +199,8 @@ Then:
    (Docker, `scripts/widgets/demos.mjs`) into `widgets-dist/<slug>/demo/`, once,
    and again at a later release when its title, access, columns, demo data
    or the demo format changed. The page shows it in
-   grist-static, on the `/latest/` version.
+   grist-static, on the widget's newest major channel (`/v<major>/`,
+   ADR 0013).
 5. **The install URL** is the major channel,
    `https://gristwidgets.com/widgets/<slug>/v<major>/`
    ([ADR 0009](../decisions/0009-install-urls.md),

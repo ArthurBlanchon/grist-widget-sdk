@@ -137,14 +137,23 @@ Then:
        newer push cancels the run already pending, which the retry then
        runs again, so the latest pending run and each retried one can ask
        too. A rejected run skips that commit's GitHub Pages deploy: re-run
-       the release commit's own run to release and deploy. `AGENTS.md`'s
-       rule, nothing merged after a release's merge until it is released,
-       keeps this rare.
+       the release commit's own run to release and deploy, then the newest
+       `main` run (it releases nothing, so it asks nothing) for GitHub
+       Pages to serve the newest tree. `AGENTS.md`'s rule, nothing merged
+       after a release's merge until it is released, keeps this rare.
+     - **With "Prevent self-review",** GitHub doesn't let the account that
+       started a run approve it, and a re-run counts as started by whoever
+       re-ran it. So a release's merge, and any re-run of its run, come
+       from the agents' identity, never the maintainer's account. A run
+       no one can approve holds the `pages` group: cancel it.
      - This is the behaviour until ADR 0029's step 3 moves the release out
        of the deploy's chain, as ADR 0027's decision 5 describes.
      - A demo made out of date by a change without a release (a widget's
        title, access, columns or demo data, the demo format, the SDK's
-       options) is made again at the widget's next release.
+       options) is made again at the widget's next release. A change to
+       the demo page's contract (`DEMO_URL_PLACEHOLDER`, or how
+       `demo-page.mjs` patches a document) breaks the demo pages of every
+       widget not released since: it needs every widget released with it.
 
      It adds them and pushes, and fails if the branch moved since the build
      read it: run the workflow again. It pushes with `widgets-dist`'s

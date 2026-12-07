@@ -21,6 +21,10 @@ import { DEMO_URL_PLACEHOLDER } from "../../packages/create-grist-widget/src/dem
 import { DEMO_FORMAT } from "../../packages/create-grist-widget/src/grist-local.mjs"
 import { listWidgets, WIDGETS_DIR } from "./check-widgets.mjs"
 
+// A demo is made again only at its widget's release: a change to
+// DEMO_URL_PLACEHOLDER, or to how demo-page.mjs patches a document, breaks
+// the demo page of every widget not released since, so it ships with every
+// widget released (docs/operations/site-deploy.md).
 /** What a demo document is generated from: the declaration's title, access and columns, and its demo data. */
 export function demoHash({ title, options, demo = null }) {
   // The demo data and its format: a change to either regenerates the document.

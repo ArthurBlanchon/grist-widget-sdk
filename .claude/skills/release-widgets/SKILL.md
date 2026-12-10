@@ -75,12 +75,13 @@ version `widgets-dist` doesn't have, once, for good
    date with `main`, post the release review on it, then ask the
    maintainer for a go naming the reviewed head; merge only while the
    head is that commit and contains `main`'s tip. Just before the merge,
-   disarm any auto-merge into `main` (none should be armed: `AGENTS.md`)
+   disarm any auto-merge into `main` (one would merge behind the release)
    (`gh api "repos/ArthurBlanchon/grist-widget-sdk/pulls?base=main&state=open&per_page=100" --jq '.[] | select(.auto_merge) | .number'`
    lists them), and list them again right after it. After it, merge
    nothing into `main` until `deploy-apps` on the merge commit has pushed
-   `widgets-dist` (`AGENTS.md`'s freeze): a newer push would build the
-   release from its own tree.
+   `widgets-dist` (`AGENTS.md`'s freeze): a newer push's run refuses to
+   release from a changed tree, and the release commit's run must then run
+   again.
 5. **After the merge, wait for the release run:** with a reviewer on
    `widgets-dist`, its `release-widgets` job waits for the maintainer's
    approval. Never approve, reject or cancel it yourself (`AGENTS.md`):

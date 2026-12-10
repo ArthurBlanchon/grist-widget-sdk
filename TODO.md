@@ -69,14 +69,6 @@ The reasoning behind 0.4.0, and what it left for later, is the
 
 ## 1. The release train, then continuous delivery
 
-- [ ] **Each release built from the tree its review read** ([ADR 0030](./docs/decisions/0030-process-and-releases.md),
-  Consequences; the maintainer's go, it changes `scripts/`):
-  `release-check` refuses unless `$GITHUB_SHA` is the commit that first
-  declares the version, or holds the same tree under `widgets/<slug>`,
-  `widgets/_shared`, `packages/core` and the lockfile; `release-plan`
-  publishes only from the Version Packages merge commit. Until then, the
-  maintainer approves `widgets-dist` and `npm` only for the run of the
-  release's own merge commit.
 - [ ] **Releases built without the Actions cache** (ADR 0030,
   Consequences; the maintainer's go, it changes `.github/`): drop
   `cache: pnpm` from `release.yml`'s `publish-build` and `deploy-apps.yml`'s

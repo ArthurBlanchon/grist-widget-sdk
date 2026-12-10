@@ -94,7 +94,9 @@ jobs:
   #     only), from the commit. It checks the digest and what the archive
   #     holds: regular files only, under a version the commit declares and
   #     widgets-dist doesn't have, or the demo document of a widget it
-  #     releases, no routing file. Then it adds them and pushes
+  #     releases, no routing file, from the tree the release's review read
+  #     (the commit that first declares the version, or the same tree).
+  #     Then it adds them and pushes
   #     widgets-dist, failing if the branch moved since. widgets-dist must
   #     exist.
   #
@@ -204,16 +206,15 @@ jobs:
           tar -C "$RUNNER_TEMP/new" -xzf "$file" --no-same-owner --no-same-permissions
 
       # The versions the commit declares, and the checker, from the commit
-      # itself: nothing of the archive decides what it may add.
-      - name: The commit's declared versions
+      # itself: nothing of the archive decides what it may add. Its whole
+      # history, with every file: release-check finds the commit that first
+      # declares each version and compares its tree with this one's (a
+      # sparse checkout would leave the older files out).
+      - name: The commit and its history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: src
-          sparse-checkout: |
-            widgets/*/package.json
-            scripts/widgets/release-check.mjs
-            scripts/widgets/dist.mjs
-          sparse-checkout-cone-mode: false
+          fetch-depth: 0
           persist-credentials: false
 
       # Read with GITHUB_TOKEN, not kept: the deploy key appears only in the

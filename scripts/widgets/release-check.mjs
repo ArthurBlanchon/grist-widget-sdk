@@ -12,12 +12,19 @@
 //     commit;
 //   - <slug>/demo/demo.grist and demo.json, for a widget whose version the
 //     archive releases: a demo travels with its widget's release, never
-//     alone.
+//     alone;
+//   - built from the tree its review read: the commit is the one that first
+//     declares each version on main's first-parent line (the release pull
+//     request's merge), or holds the same widgets/<slug> and RELEASE_TREE,
+//     so a later push can't release that version from another tree (ADR
+//     0030); a version left unreleased then stops every later run here,
+//     until it is released, reverted or raised again. The commit's checkout needs its whole history.
 // Prints the versions and demos it accepts, one per line. Node's built-ins,
-// and dist.mjs, only (scripts/ci/credential-jobs.mjs).
+// and dist.mjs, only (scripts/ci/credential-jobs.mjs); git is the runner's.
 
+import { execFileSync } from "node:child_process"
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 
 import { declaredVersions, SLUG } from "./dist.mjs"
@@ -37,8 +44,67 @@ function walk(dir, rel = "", out = []) {
   return out
 }
 
-/** `{ versions: ["slug@x.y.z"], demos: ["slug"], problems: [] }` for the archive in `archive`. */
-export function checkRelease({ archive, dist, declared, commit }) {
+/** What a widget's release is built from besides its own directory: a change here after its merge changes what ships. */
+export const RELEASE_TREE = [
+  "widgets/_shared",
+  "packages",
+  "scripts/widgets",
+  ".github/workflows/deploy-apps.yml",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "package.json",
+]
+
+/** git over the checkout in `dir`, as the tree check reads it. */
+export function gitReader(dir) {
+  const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+  const quiet = (...args) => {
+    try {
+      return git(...args)
+    } catch {
+      return null
+    }
+  }
+  return {
+    shallow: () => git("rev-parse", "--is-shallow-repository").trim() !== "false",
+    version: (rev, slug) => {
+      try {
+        return JSON.parse(quiet("show", `${rev}:widgets/${slug}/package.json`) ?? "null")?.version ?? null
+      } catch {
+        return null
+      }
+    },
+    object: (rev, path) => quiet("rev-parse", "--verify", "-q", `${rev}:${path}`)?.trim() || null,
+    touching: (rev, path) => git("rev-list", "--first-parent", rev, "--", path).split("\n").filter(Boolean),
+  }
+}
+
+/**
+ * The commit that first declares `slug@version` on `head`'s first-parent
+ * line: going back from the newest commit that changed its package.json,
+ * the oldest of those that still declare it. null when none does.
+ */
+export function firstDeclaring(git, head, slug, version) {
+  let first = null
+  for (const c of git.touching(head, `widgets/${slug}/package.json`)) {
+    if (git.version(c, slug) !== version) break
+    first = c
+  }
+  return first
+}
+
+/** Why `commit` may not release `slug@version`: it isn't the tree the release's review read. */
+export function treeProblems(git, commit, slug, version) {
+  const first = firstDeclaring(git, commit, slug, version)
+  if (!first) return [`${slug}@${version}: no commit on main's first-parent line declares it`]
+  if (first === commit) return []
+  const changed = [`widgets/${slug}`, ...RELEASE_TREE].filter((p) => git.object(first, p) !== git.object(commit, p))
+  if (!changed.length) return []
+  return [`${slug}@${version}: first declared by ${first}, and ${changed.join(", ")} changed since; a release is built from the tree its review read: run that commit's own run again or, when it can't be, revert the version or raise it again in a new release pull request`]
+}
+
+/** `{ versions: ["slug@x.y.z"], demos: ["slug"], problems: [] }` for the archive in `archive`; with `git`, each version's tree checked too. */
+export function checkRelease({ archive, dist, declared, commit, git }) {
   const problems = []
   const versions = new Set()
   const demos = new Set()
@@ -84,6 +150,10 @@ export function checkRelease({ archive, dist, declared, commit }) {
       problems.push(`${slug}/${version}/release.json: names ${release.slug}@${release.version} from ${release.commit}, not ${sv} from ${commit}`)
     }
   }
+  if (git) {
+    if (git.shallow()) problems.push("the commit's checkout is shallow: the tree check needs its whole history")
+    else for (const sv of versions) problems.push(...treeProblems(git, commit, ...sv.split("@")))
+  }
   return { versions: [...versions].sort(), demos: [...demos].sort(), problems }
 }
 
@@ -93,7 +163,8 @@ function main() {
     console.error("Usage: node scripts/widgets/release-check.mjs <archive dir> <widgets-dist checkout> <widgets dir> <commit sha>")
     process.exit(2)
   }
-  const result = checkRelease({ archive: resolve(archive), dist: resolve(dist), declared: declaredVersions(resolve(widgets)), commit })
+  const git = gitReader(dirname(resolve(widgets)))
+  const result = checkRelease({ archive: resolve(archive), dist: resolve(dist), declared: declaredVersions(resolve(widgets)), commit, git })
   if (result.problems.length) {
     for (const p of result.problems) console.error(`::error::${p}`)
     process.exit(1)

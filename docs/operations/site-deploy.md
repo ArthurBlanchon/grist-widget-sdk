@@ -130,7 +130,9 @@ Then:
        only the versions that commit declares and `widgets-dist` lacks,
        and their demos.
      - **A run to reject** (another commit's run that would build a pending
-       release from its own tree) comes back at once:
+       release from its own tree; `release-check` refuses it anyway when
+       what the release is built from changed since its merge) comes back
+       at once:
        `retry-deploy-pages.yml` re-runs a failed or cancelled run once, so
        reject it twice. Until it is rejected, the GitHub Pages deploy waits
        behind it (the workflow's `pages` concurrency group). Meanwhile a
@@ -145,6 +147,11 @@ Then:
        again, for a release that then fails on `widgets-dist` having moved:
        reject that request. `AGENTS.md`'s rule, nothing merged
        after a release's merge until it is released, keeps this rare.
+       When the release commit's run can no longer be re-run (GitHub
+       keeps a run re-runnable for 30 days), revert the version or raise
+       it again in a new release pull request: until then every later
+       run stops at `release-check`, and GitHub Pages keeps the last
+       deploy.
      - **The control is who the environment lists as its reviewer:** the
        maintainer alone. Agents never approve, reject or cancel a
        `widgets-dist` deployment, whatever account they act through.

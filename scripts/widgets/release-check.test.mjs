@@ -1,10 +1,11 @@
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { test } from "node:test"
 
-import { checkRelease } from "./release-check.mjs"
+import { checkRelease, gitReader, RELEASE_TREE, treeProblems } from "./release-check.mjs"
 
 const COMMIT = "a".repeat(40)
 const declared = { map: "1.2.0", "kanban-board": "0.3.1" }
@@ -93,4 +94,66 @@ test("a version or a demo under a name that isn't a widget's slug is refused", (
   assert.match(problems.join("\n"), /foo--bar\/1\.0\.0\/index\.html: not a widget's slug/)
   assert.match(problems.join("\n"), /foo--bar\/demo\/demo\.grist: not a widget's slug/)
   rmSync(root, { recursive: true })
+})
+
+/** A repository with main's history: `commit(files, message)` writes the files and commits on main. */
+function repo() {
+  const dir = mkdtempSync(join(tmpdir(), "release-tree-"))
+  const git = (...args) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" }).trim()
+  git("init", "-q", "-b", "main")
+  const commit = (files, message) => {
+    for (const [path, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true })
+      writeFileSync(join(dir, path), content)
+    }
+    git("add", "-A")
+    git("commit", "-q", "-m", message)
+    return git("rev-parse", "HEAD")
+  }
+  return { dir, git, commit }
+}
+const manifest = (version, extra = {}) => JSON.stringify({ name: "map", version, ...extra })
+
+test("a release is built from the commit that first declares it, or the same tree", () => {
+  const { dir, git, commit } = repo()
+  commit({ "widgets/map/package.json": manifest("1.1.0"), "widgets/map/src/a.ts": "1", "packages/core/x.ts": "1", "docs/a.md": "1" }, "start")
+  const released = commit({ "widgets/map/package.json": manifest("1.2.0") }, "release map 1.2.0")
+  const reader = gitReader(dir)
+  assert.deepEqual(treeProblems(reader, released, "map", "1.2.0"), [])
+  // A later push that changes nothing it is built from: the same tree.
+  const docs = commit({ "docs/a.md": "2" }, "docs")
+  assert.deepEqual(treeProblems(reader, docs, "map", "1.2.0"), [])
+  // Its package.json touched without its version: still declared first by the release.
+  const touched = commit({ "widgets/map/package.json": manifest("1.2.0", { description: "d" }) }, "describe")
+  assert.match(treeProblems(reader, touched, "map", "1.2.0").join(), /first declared by [0-9a-f]{40}, and widgets\/map changed since/)
+  // A change to the SDK after the release's merge: refused.
+  const sdk = commit({ "packages/core/x.ts": "2" }, "sdk")
+  const problems = treeProblems(reader, sdk, "map", "1.2.0").join()
+  assert.match(problems, new RegExp(`first declared by ${released}`))
+  assert.match(problems, /packages changed since/)
+  assert.ok(RELEASE_TREE.includes("packages"))
+  // A change to the workflow that builds it: refused too.
+  const recipe = commit({ ".github/workflows/deploy-apps.yml": "node-version: 24" }, "recipe")
+  assert.match(treeProblems(reader, recipe, "map", "1.2.0").join(), /\.github\/workflows\/deploy-apps\.yml changed since/)
+  assert.match(treeProblems(reader, recipe, "map", "1.2.0").join(), /raise it again in a new release pull request/)
+  // A version no commit declares.
+  assert.match(treeProblems(reader, sdk, "map", "9.9.9").join(), /no commit on main's first-parent line declares it/)
+  // checkRelease runs it for each version it accepts.
+  const { root, archive, dist } = setup({ "map/1.2.0/index.html": "", "map/1.2.0/release.json": release("map", "1.2.0", sdk) })
+  assert.match(checkRelease({ archive, dist, declared: { map: "1.2.0" }, commit: sdk, git: reader }).problems.join(), /packages changed since/)
+  const ok = setup({ "map/1.2.0/index.html": "", "map/1.2.0/release.json": release("map", "1.2.0", released) })
+  git("checkout", "-q", released)
+  assert.deepEqual(checkRelease({ archive: ok.archive, dist: ok.dist, declared: { map: "1.2.0" }, commit: released, git: reader }).problems, [])
+  for (const d of [dir, root, ok.root]) rmSync(d, { recursive: true })
+})
+
+test("a shallow checkout can't be checked, so it is refused", () => {
+  const { dir, commit } = repo()
+  commit({ "widgets/map/package.json": manifest("1.1.0") }, "start")
+  const head = commit({ "widgets/map/package.json": manifest("1.2.0") }, "release")
+  const shallow = mkdtempSync(join(tmpdir(), "release-shallow-"))
+  execFileSync("git", ["clone", "-q", "--depth", "1", `file://${dir}`, shallow])
+  const { root, archive, dist } = setup({ "map/1.2.0/index.html": "", "map/1.2.0/release.json": release("map", "1.2.0", head) })
+  assert.match(checkRelease({ archive, dist, declared: { map: "1.2.0" }, commit: head, git: gitReader(shallow) }).problems.join(), /shallow/)
+  for (const d of [dir, shallow, root]) rmSync(d, { recursive: true })
 })

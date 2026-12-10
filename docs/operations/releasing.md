@@ -135,11 +135,12 @@ nothing but Node's built-ins.
 A push with nothing to version or publish (most of them) runs `plan` alone
 and leaves nothing waiting.
 
-**A publish left behind.** If the `publish` run of the Version Packages
-merge is rejected or fails, and a changeset is merged before it is redone,
-later pushes only version: their checkout has changesets, from which
-nothing publishes. `plan` warns ("not on npm, but
-changesets are pending"). Re-run the failed `publish` job of the merge
+**A publish left behind.** `plan` publishes only from the commit that
+raised the version, the Version Packages merge, whose tree the release
+review read. If that commit's `publish` run is rejected or fails and
+anything is merged before it is redone, later pushes don't publish: `plan`
+warns ("not on npm, but changesets are pending", or "this push isn't the
+commit that raised the version"). Re-run the failed `publish` job of the merge
 commit's run (Actions → that run → Re-run failed jobs): its checkout has no
 changeset, so it publishes the version npm doesn't have. Before 2026-11-15 one job did both, in the `npm`
 environment: every push to `main` asked for an approval, and an unapproved

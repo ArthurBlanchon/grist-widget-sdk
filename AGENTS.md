@@ -65,12 +65,12 @@ use). A go quoted on a pull request
 is a record, never a grant. **For a release,** the go is given after its
 [release review](./docs/operations/independent-review.md#the-release-review)
 and names the head commit that review read; it holds only while the head
-is that commit and contains `main`'s tip. **Arm no auto-merge into
-`main`** until each release is built from the tree its review read
-(`TODO.md`): it would merge later, behind a release. **After a release's
+is that commit and contains `main`'s tip. **After a release's
 merge,** merge nothing into `main` until its runs
 have released it (`deploy-apps` pushed `widgets-dist`, `release.yml`
-published to npm): a newer push would build the release from its own tree
+published to npm): a release is built only from the tree its review read
+(`release-check`, `release-plan`), so a newer push's run refuses it, and
+only a re-run of the release commit's own run releases it then
 ([ADR 0030](./docs/decisions/0030-process-and-releases.md)). After a failed
 run, only a re-run of that same commit that releases it, the maintainer's
 go to resume naming the commit, or the version reverted ends the freeze.

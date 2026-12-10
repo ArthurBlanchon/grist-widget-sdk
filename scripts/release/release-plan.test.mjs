@@ -3,7 +3,7 @@ import { test } from "node:test"
 
 import { isNotFound, pendingChangesets, releasePlan } from "./release-plan.mjs"
 
-const pkg = (name, version, onNpm) => ({ name, version, onNpm })
+const pkg = (name, version, onNpm, parentVersion = "0.0.0") => ({ name, version, onNpm, parentVersion })
 
 test("the README and config are not changesets", () => {
   assert.deepEqual(pendingChangesets(["README.md", "config.json", "alert-contrast.md", "readme.md"]), ["alert-contrast.md"])
@@ -39,4 +39,14 @@ test("only npm's 404 means unpublished; any other error fails the plan", () => {
   assert.equal(isNotFound("npm error 404 Not Found - GET https://registry.npmjs.org/x - Not found"), true)
   assert.equal(isNotFound("npm error code ETIMEDOUT"), false)
   assert.equal(isNotFound("npm error code E503 Service Unavailable"), false)
+})
+
+test("only the commit that raised the version publishes: a later push, another tree, only warns", () => {
+  const later = releasePlan({ changesets: [], packages: [pkg("grist-widget-sdk", "0.8.0", false, "0.8.0"), pkg("create-grist-widget", "0.8.0", false, "0.8.0")] })
+  assert.deepEqual(later, { versionPr: false, publish: false, unpublished: ["grist-widget-sdk@0.8.0", "create-grist-widget@0.8.0"] })
+  const merge = releasePlan({ changesets: [], packages: [pkg("grist-widget-sdk", "0.8.0", false, "0.7.0"), pkg("create-grist-widget", "0.8.0", false, "0.7.0")] })
+  assert.equal(merge.publish, true)
+  // One package raised here, the other left behind from an earlier commit: not from this tree either.
+  const mixed = releasePlan({ changesets: [], packages: [pkg("grist-widget-sdk", "0.8.0", false, "0.7.0"), pkg("create-grist-widget", "0.8.0", false, "0.8.0")] })
+  assert.equal(mixed.publish, false)
 })

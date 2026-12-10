@@ -1,6 +1,10 @@
 # 0030. The maintainer approves the releases and the repository's process; agents merge the rest
 
-- **Status:** accepted on its merge, on the maintainer's go on #203
+- **Status:** accepted on its merge, on the maintainer's go on #203;
+  amended by the pull request that builds each release from the tree its
+  review read, on its merge, which needs the maintainer's go: the risk of
+  a release built from a later push's tree is closed (`release-check`,
+  `release-plan`), and the ban on auto-merge into `main` lifts
 - **Date:** 2026-12-06
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): its table becomes the one in

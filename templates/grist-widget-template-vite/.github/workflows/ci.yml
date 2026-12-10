@@ -113,7 +113,10 @@ jobs:
 
   grist:
     if: github.base_ref == 'main'
-    runs-on: ubuntu-latest
+    # ubuntu-24.04, not ubuntu-latest, while actions/runner-images#15501 is
+    # open: some ubuntu-26.04 runners have an empty ubuntu.sources, so
+    # Playwright's --with-deps finds no Ubuntu package.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: widget

@@ -5,7 +5,10 @@
   review read, on its merge, which needs the maintainer's go: the risk of
   a release built from a later push's tree is closed (`release-check`,
   `release-plan`), and the ban on auto-merge into `main` lifts, except while a release
-  waits to be released (`AGENTS.md`'s freeze)
+  waits to be released (`AGENTS.md`'s freeze); amended by the pull request
+  that builds the releases without the Actions cache, on its merge, which
+  needs the maintainer's go: `publish-build` and `release-build` restore
+  nothing from it, so the Actions cache's risk is closed
 - **Date:** 2026-12-06
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): its table becomes the one in

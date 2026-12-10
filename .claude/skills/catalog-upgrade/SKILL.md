@@ -5,14 +5,21 @@ description: Take a dependency or SDK update across every catalog widget of gris
 
 # Upgrade the catalog
 
-**Merge authority:** the maintainer's go, after an
-[independent review](../../../docs/operations/independent-review.md). The
-catalog's versions are `catalog:` entries in `pnpm-workspace.yaml`, next to
-the tools CI runs, and Dependabot's pull requests cover the whole
-workspace: [ADR 0012](../../../docs/decisions/0012-merge-authority.md) puts
-both under the go. This skill prepares the update and its evidence; the
-maintainer merges. (Letting an agent merge a widget-only `catalog:` bump
-would be a decision of its own, not this skill's.)
+**Merge authority:** [`AGENTS.md`](../../../AGENTS.md)'s "Who merges what".
+An existing dependency's range moved merges as the agent's once green,
+within what the `guardrails` check allows
+([ADR 0030](../../../docs/decisions/0030-process-and-releases.md)): by any
+amount for what ships in a widget or a package, by a patch or a minor for
+what builds or checks, by its role and whatever field lists it: what runs
+when building, checking or packing (vite, `@vitejs/plugin-react`,
+`@tailwindcss/vite`, `tailwindcss`, `shadcn`, TypeScript, ESLint and its
+plugins, Vitest, the CLIs), and the root's and the site's (Next, Fumadocs).
+`_shared` lists several of these under `dependencies`: they are build tools
+all the same. A major of those, a new dependency, or a change to
+`pnpm-workspace.yaml`'s settings (anything but a `catalog:` range) needs
+the maintainer's go after an
+[independent review](../../../docs/operations/independent-review.md): it
+takes effect at its merge, in CI and in the site's build.
 **Calls:** `release-widgets`, which prepares the release once a month for
 the maintainer to merge (or at once for a security fix, on the go) for the
 widgets whose build changed.
@@ -49,14 +56,15 @@ claim; the catalog's own checks in a real Grist decide.
    summaries. A routine update should leave every widget "unchanged" (the
    Gantt has a known floor of about 0.2 %, `TODO.md`). Anything else: open
    the `-diff.png`, and say in the pull request why the change is right,
-   or don't ask for the go.
+   or don't merge it.
 4. **A red widget:** fix it in a pull request of its own, merged first, and
    let Dependabot rebase its pull request. When the update and the fix
    must land together, close Dependabot's pull request and open your own
    with both, under the same authority rules.
-5. **Ask for the go** with everything green, and the evidence in the pull
-   request: what moved, the comparison lines, any change on screen and why.
-   A go names the head: a push after it, Dependabot's rebase included,
-   needs a go naming the new head (`independent-review.md` step 6).
+5. **Merge it, or ask for the go** where the merge authority above says so,
+   with everything green and the evidence in the pull request: what moved,
+   the comparison lines, any change on screen and why. A go names the
+   head: a push after it, Dependabot's rebase included, needs a go naming
+   the new head (`independent-review.md` step 6).
    Then log the run in [the upkeep log](../../../docs/operations/upkeep-log.md),
    in a docs pull request of its own (an agent's merge: the docs row).

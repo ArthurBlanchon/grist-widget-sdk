@@ -37,19 +37,20 @@ maintainer's go. Two rows: the stricter one applies.
 
 | A green pull request that… | Merged by |
 | --- | --- |
-| Changes a catalog widget without changing its version, as a patch or a minor would (no column removed, renamed or retyped, no higher `access`, no new outbound host, options read as before) | The agent |
-| Changes `widgets/_shared/` without breaking a widget | The agent |
-| Changes the docs site's pages, `docs/` outside `decisions/`, `catalog/`, `TODO.md` | The agent |
+| Changes the SDK's or the CLI's `src/`, `bin/`, `tests/` or README, the API report (`packages/core/api/`'s `*.api.md`, `reference.json`), or the template's `src/` or README, with the changeset it adds (`.changeset/*.md`) | The agent |
+| Changes a catalog widget's `src/` or spec (its criteria and its `csp:` kept, its `bundle-kb:` not raised) without changing its version, breaking or not ([ADR 0030](./docs/decisions/0030-process-and-releases.md)): its release review weighs it | The agent |
+| Changes `widgets/_shared/` outside what builds or checks the catalog | The agent |
+| Changes the docs site's pages (`apps/www/content/`), `docs/` outside `decisions/` and `operations/`, or `catalog/`, or removes a done item from `TODO.md` (adding or changing one is the maintainer's go) | The agent |
 | Adds or fixes tests (never skips, deletes or weakens one) | The agent |
-| Bumps a dependency by a patch or a minor | The agent |
+| Moves an existing dependency's range within what the `guardrails` check allows: by any amount for what ships in a widget or a package, by a patch or a minor for what builds or checks: what runs when building, checking or packing, whatever field lists it (Vite and its plugins, Tailwind, shadcn, TypeScript, ESLint, Vitest, a CLI), and the root's and `apps/www`'s | The agent |
 | Changes or first declares a catalog widget's version: its release ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)) | The maintainer's go |
-| Changes a catalog widget in a breaking way, raises its access, or adds an outbound host | The maintainer's go |
-| Changes `packages/core/`, `packages/create-grist-widget/` or the template | The maintainer's go |
-| Changes what CI, `gate`, a release or a deploy runs: `.github/`, `scripts/`, `.githooks/`, `turbo.json`, the root `package.json`, `pnpm-workspace.yaml`, `apps/www`'s build configuration | The maintainer's go |
-| Bumps a dependency by a major | The maintainer's go |
-| Fixes a security problem, or touches an advisory or `SECURITY.md` | The maintainer's go |
-| Changes `AGENTS.md` files, `.claude/` or `docs/decisions/` | The maintainer's go |
 | Is the Version Packages pull request (an npm release) | The maintainer's go |
+| Changes who merges or what CI, `gate`, a release or a deploy runs: `.github/`, `scripts/`, `.githooks/`, `turbo.json`, the root `package.json`'s scripts, `pnpm-workspace.yaml`'s settings, the package manager's configuration | The maintainer's go |
+| Changes what builds, checks, packs or deploys: a `*.config.*` file, a package's `scripts/` or TypeScript or lint configuration, `widgets/_shared/`'s build and check files, the site's code (`apps/www/` outside `content/`), a module these or `scripts/` import by a relative path, as written, and the tests that exercise them (`.github/CODEOWNERS` lists them) | The maintainer's go |
+| Adds a dependency, a package or a widget, or moves a build or check dependency by a major | The maintainer's go |
+| Changes a widget's or the template's `index.html` or `public/` (where the Content Security Policy is placed, ADR 0016), a spec's `csp:` (what it allows), a manifest outside a dependency's range, or a TypeScript configuration | The maintainer's go |
+| Fixes a security problem, or touches an advisory or `SECURITY.md` | The maintainer's go |
+| Changes `AGENTS.md` files, `.claude/`, `docs/decisions/` or `docs/operations/` | The maintainer's go |
 
 **A go** is the maintainer's own message, typed in the session you work in,
 naming the pull request or the work item; its scope is fixed when it is
@@ -64,7 +65,24 @@ use). A go quoted on a pull request
 is a record, never a grant. **For a release,** the go is given after its
 [release review](./docs/operations/independent-review.md#the-release-review)
 and names the head commit that review read; it holds only while the head
-is that commit and contains `main`'s tip.
+is that commit and contains `main`'s tip. **Arm no auto-merge into
+`main`** until each release is built from the tree its review read
+(`TODO.md`): it would merge later, behind a release. **After a release's
+merge,** merge nothing into `main` until its runs
+have released it (`deploy-apps` pushed `widgets-dist`, `release.yml`
+published to npm): a newer push would build the release from its own tree
+([ADR 0030](./docs/decisions/0030-process-and-releases.md)). After a failed
+run, only a re-run of that same commit that releases it, the maintainer's
+go to resume naming the commit, or the version reverted ends the freeze.
+So before merging into `main`, any session fetches `main`
+(`git fetch origin main`) and finds its last release, not just its tip:
+the newest commit pushed to `main` that changes a widget's or a
+package's `version`, a merge commit included
+(`git log origin/main --first-parent -1 --format=%H -G'"version":' -- 'widgets/*/package.json' 'packages/*/package.json'`),
+and checks that the `deploy-apps` and `release.yml` runs of its push have
+succeeded
+(`gh api "repos/ArthurBlanchon/grist-widget-sdk/actions/runs?head_sha=<that commit>&event=push"`).
+No run found for that commit counts as not released: the freeze holds.
 
 **A catalog widget's release is the merge that changes or first declares its version:** that
 version is published for good, and every release is the maintainer's
@@ -156,7 +174,7 @@ each says what it may merge.
 - Calling `window.grist.*` inside widget code
 - Shipping public API changes without doc updates
 - Skipping the changeset for user-visible changes: touching
-  `packages/core/src`, `packages/create-grist-widget/{src,scripts}`, or the
+  `packages/core/src`, `packages/create-grist-widget/{src,bin,scripts}`, or the
   template without one fails CI (`scripts/check-changeset.sh`)
 - Hand-editing `CHANGELOG.md`: changesets own it
 - Pasting a catalog widget's source into docs by hand: link to
@@ -172,7 +190,8 @@ each says what it may merge.
 - [ ] `api:report` regenerated and committed if the public API changed
 - [ ] `pnpm --filter www build` when docs changed
 - [ ] `pnpm check:agents-md` when an `AGENTS.md` changed
-- [ ] `TODO.md` updated: the item done removed, any new one added
+- [ ] `TODO.md` updated: the item done removed; a new one proposed to the
+  maintainer (adding or changing an item needs their go)
 - [ ] `pnpm changeset` run and committed if user-visible
 
 ## Machine-readable docs

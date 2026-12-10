@@ -52,6 +52,7 @@ export const RULES = {
   ],
   template_deploy: [
     "packages/create-grist-widget/src/deploy.mjs",
+    "packages/create-grist-widget/src/protection-check.mjs",
     "packages/create-grist-widget/bin/grist-widget-deploy.mjs",
     "templates/grist-widget-template-vite/.github/workflows/deploy.yml",
     "templates/grist-widget-template-vite/package.json",

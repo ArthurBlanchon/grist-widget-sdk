@@ -13,16 +13,6 @@ import { checkRegistry, lockfileChange, manifestChange, minimumReleaseAge, raise
 import { criteria } from "./tests-check.mjs"
 
 /**
- * The CLI's security modules (ADR 0028, decision 3): the guardrails of every
- * widget repository made with it. `update` (the 7-day age on SDK updates)
- * and `package-manager` (installs with pnpm, for its age check) are
- * stricter than the ADR's list.
- */
-export const CLI_SECURITY = ["protect", "deploy", "age-exceptions", "release-check", "verify-release", "upgrade", "update", "package-manager"].map(
-  (m) => `packages/create-grist-widget/src/${m}.mjs`,
-)
-
-/**
  * widgets/_shared/'s files that build or check the catalog rather than ship
  * in it: vite.ts (and what it imports), testing.ts, the CSP, the plugin API,
  * shadcn's configuration, and _shared's own package, lint and TypeScript
@@ -45,36 +35,49 @@ const SHARED_GUARDED = [
 /**
  * Paths that set what agents and tools do, wherever they are: instruction
  * files Claude Code loads (nested ones included), tool and editor settings,
- * and package-manager configuration. Always guardrails (ADR 0012).
+ * package-manager configuration, and who reviews (CODEOWNERS). Always
+ * guardrails (ADR 0012).
  */
 const ANYWHERE_GUARDED = [
   /(^|\/)(AGENTS|CLAUDE)(\.local)?\.md$/i,
   /(^|\/)\.(claude|github|githooks|husky|vscode|devcontainer)\//i,
   /(^|\/)\.mcp\.json$/i,
+  // Who reviews: GitHub reads CODEOWNERS from .github/, the root or docs/.
+  /(^|\/)CODEOWNERS$/i,
   /(^|\/)\.(npmrc|yarnrc(\.yml)?|pnpmfile\.cjs|gitattributes|gitmodules|nvmrc|node-version)$/i,
+  // What configures a build, a lint, a type check or a test run: the tools
+  // look it up from the files' own directory, so a new one in a delivery
+  // folder (a widget's src/, _shared/) would reconfigure them (ADR 0030).
+  /(^|\/)[^/]+\.config\.[^/]+$/i,
+  /(^|\/)tsconfig[^/]*\.json$/i,
+  // A package resolves from the importing file's directory upward: one
+  // tracked there would stand in for the installed one.
+  /(^|\/)node_modules\//i,
+  /(^|\/)vitest\.(workspace|projects)\.[^/]+$/i,
 ]
 
 /**
- * The roots of the guarded import closure: the CLI's security modules, its
- * entry, and its deploy (which runs next to a write token in every widget
- * repository),
- * the catalog's build, and every script CI, a release or a deploy runs.
- * What they import is a guardrail too.
+ * The roots of the guarded import closure: what builds, checks, packs or
+ * deploys, in CI, in a release or in the site's build (which also places the
+ * released widgets): the catalog's build, every script, the packages' own
+ * scripts, every `*.config.*` file, and the site's code, which that build
+ * runs. What they import is a guardrail too, wherever it is (ADR 0030): an
+ * npm-facing module a script runs is the process's, not only the package's.
+ * Imports are read as written: a module a shell script runs by its path, or
+ * an import built with `join`, isn't followed (`guardrails.md`).
  */
 export const closureRoots = (basePaths) => [
   "widgets/_shared/vite.ts",
   ...basePaths.filter((p) => /\.(m?js|cjs|tsx?|mts)$/.test(p) && SHARED_GUARDED.some((re) => re.test(p))),
-  ...CLI_SECURITY,
-  "packages/create-grist-widget/bin/grist-widget-deploy.mjs",
-  // Its entry: what it imports runs in the process that runs `protect` and `upgrade`.
-  "packages/create-grist-widget/bin/create-grist-widget.mjs",
-  ...basePaths.filter((p) => /^scripts\/.+\.(m?js|cjs|ts|mts)$/.test(p)),
+  ...basePaths.filter((p) => /^(packages\/[^/]+\/)?scripts\/.+\.(m?js|cjs|ts|mts)$/.test(p)),
+  ...basePaths.filter((p) => /(^|\/)[^/]+\.config\.(m?js|cjs|ts|mts)$/.test(p)),
+  ...basePaths.filter((p) => /^apps\/www\/(app|components|lib)\/.+\.(m?js|cjs|tsx?|mts)$/.test(p)),
 ]
 
 /**
  * Whether a package's test (or a `widgets/_shared/*.test.*`) tests guarded
  * code: what it imports reaches a guarded module, it names one by its path
- * in the package (as deploy-imports.test.mjs does) or runs the package's
+ * in the package (as deploy-imports.test.mjs does) or runs a guarded
  * `bin/`, or it is named after one. `read` gives the base's text of what it
  * imports.
  */
@@ -88,7 +91,7 @@ export function testsGuarded(path, texts, guarded, read = () => null) {
   if (stems.has(stem(m[2]))) return true
   for (const text of texts) {
     if (text === null) continue
-    if (mine.some((rel) => text.includes(rel)) || /\bbin\//.test(text)) return true
+    if (mine.some((rel) => text.includes(rel)) || (mine.some((rel) => rel.startsWith("bin/")) && /\bbin\//.test(text))) return true
     for (const spec of relativeImports(text)) {
       const target = posix.normalize(posix.join(dirname(path), spec))
       const files = ["", ".ts", ".tsx", ".mts", ".mjs", ".js"].map((x) => target + x)
@@ -100,31 +103,123 @@ export function testsGuarded(path, texts, guarded, read = () => null) {
   return false
 }
 
-/** The relative imports of a module's source. */
-export const relativeImports = (source) =>
-  [...(source ?? "").matchAll(/(?:\bfrom\s*|^\s*import\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)["'](\.{1,2}\/[^"']+)["']/gm)].map((m) => m[1])
+/** The relative imports of a module's source (remembered: the tests ask for the same sources many times). */
+const importsSeen = new Map()
+export function relativeImports(source) {
+  const text = source ?? ""
+  if (!importsSeen.has(text)) {
+    importsSeen.set(text, [...text.matchAll(/(?:\bfrom\s*|^\s*import\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)["'](\.{1,2}\/[^"']+)["']/gm)].map((m) => m[1]))
+  }
+  return [...importsSeen.get(text)]
+}
 
 /**
- * Every file `roots` import, themselves included, following relative imports
- * through `read` (the base's text). An import is tried as written, then with
- * the usual extensions.
+ * The modules a configuration file names by a relative path in a string
+ * rather than importing them: a test run's `setupFiles` or `globalSetup`,
+ * a plugin given by its path. They run with what the file configures.
+ */
+export const configReferences = (source) =>
+  [...(source ?? "").matchAll(/["'`](\.{1,2}\/[^"'`\s]+\.(?:m?js|cjs|tsx?|mts|jsx))["'`]/g)].map((m) => m[1])
+
+/**
+ * A spec's JavaScript budget as its front matter sets it (`bundle-kb:`), or
+ * null: check-widgets' `--sizes` limit, so a raise weakens a check.
+ */
+export function specBundleKb(specText) {
+  // Read as check-widgets' parseFrontMatter reads it (classify.test.mjs
+  // holds them equal): lines trimmed, the last occurrence wins.
+  const front = /^---\n([\s\S]*?)\n---\n?/.exec(specText ?? "")
+  if (!front) return null
+  let value = null
+  for (const line of front[1].split("\n")) {
+    const kv = /^([\w-]+):\s*(.*)$/.exec(line.trim())
+    if (kv && kv[1] === "bundle-kb") value = kv[2].trim()
+  }
+  return value
+}
+
+/** Whether a spec's budget is anything but kept or lowered to a positive number. */
+export function raisesBundleKb(base, head) {
+  const [before, after] = [specBundleKb(base), specBundleKb(head)]
+  if (before === after) return false
+  const [b, a] = [Number(before), Number(after)]
+  return !(before !== null && after !== null && Number.isFinite(a) && a > 0 && a < b)
+}
+
+/**
+ * Whether a stylesheet's head adds an `@plugin` or `@config` line its base
+ * didn't have: Tailwind loads and runs that module when it builds the
+ * stylesheet, in CI and in the site's build, so it is a guardrail's code
+ * wherever the stylesheet is. So is an `@import` or `@reference` of a file
+ * that isn't a stylesheet (`./theme.txt`, `@scope/pkg/x.txt`), which
+ * Tailwind reads as CSS and which the check wouldn't read as one: a `.css`
+ * file, read on its own, and a package by its bare name (`"tailwindcss"`,
+ * its stylesheet export) stay delivery.
+ */
+const IMPORTS = /@(?:import|reference)\s*(?:url\(\s*)?["']?([^"')\s;]+)/
+const BARE_PACKAGE = /^(@[\w.-]+\/)?[\w.-]+$/
+export function cssRunsCode(base, head) {
+  const runs = (l) => /@(plugin|config)\b/.test(l) || ((m) => m !== null && !/\.css$/i.test(m[1]) && !BARE_PACKAGE.test(m[1]))(IMPORTS.exec(l))
+  // Read by statement, not by line: an at-rule may span lines or hold a
+  // comment (`@import\n  "./theme.txt";`, `@import/**/"./x.txt"`).
+  const statements = (text) =>
+    (text ?? "")
+      .replace(/\/\*[\s\S]*?\*\//g, " ")
+      .split(/[;{}]/)
+      .map((s) => s.replace(/\s+/g, " ").trim())
+      .join("\n")
+  return addsLine(statements(base), statements(head), runs)
+}
+
+/** Whether `head` holds a line, trimmed, that `test` accepts and `base` doesn't hold. */
+function addsLine(base, head, test) {
+  const lines = (text) => new Set((text ?? "").split("\n").map((l) => l.trim()).filter(test))
+  const before = lines(base)
+  return [...lines(head)].some((l) => !before.has(l))
+}
+
+/**
+ * Whether a file adds a line naming a `lang.css` query (`import
+ * "./x.txt?a&lang.css"`): Vite and Tailwind then build that file as a
+ * stylesheet, whatever its extension, and run its `@plugin` lines.
+ */
+export const addsCssQuery = (base, head) => addsLine(base, head, (l) => /lang(?:\.|\\x2e|\\u002e|\\u\{0*2e\}|%2e)css/i.test(l))
+
+/**
+ * Every module `roots` import, themselves included, following relative
+ * imports through `read` (the base's text). An import is tried as written,
+ * then with the usual extensions. Data a module imports (JSON, CSS) isn't
+ * code that runs, and isn't in it: `packages/core/api/reference.json`, which
+ * the site renders, stays the SDK's.
  */
 export function importClosure(roots, read) {
   const seen = new Set()
+  const named = new Set()
   const queue = [...roots]
   while (queue.length) {
     const file = queue.shift()
     if (seen.has(file)) continue
     const text = read(file)
-    if (text === null) continue
+    if (text === null || !/\.(m?js|cjs|tsx?|mts|jsx)$/.test(file)) continue
     seen.add(file)
     for (const spec of relativeImports(text)) {
       const target = posix.normalize(posix.join(dirname(file), spec))
       const found = ["", ".ts", ".tsx", ".mts", ".mjs", ".js", "/index.ts", "/index.mjs"].map((x) => target + x).find((p) => read(p) !== null)
       if (found) queue.push(found)
     }
+    // A module a configuration file names by its path (a test run's setup
+    // file) is guarded itself, not followed: what it imports is the code
+    // under test (the SDK's own modules).
+    if (/(^|\/)[^/]+\.config\.[^/]+$/.test(file)) {
+      for (const spec of configReferences(text)) {
+        const target = posix.normalize(posix.join(dirname(file), spec))
+        if (read(target) !== null) named.add(target)
+      }
+    }
   }
-  return seen
+  // Added at the end: a module also imported (`"./helper.ts"`) is
+  // followed like any other.
+  return new Set([...seen, ...named])
 }
 
 /**
@@ -166,6 +261,21 @@ export function onlyRemovesLines(base, head) {
     for (let j = item.start; j <= item.end; j++) if (!removed.has(j)) return false
   }
   return true
+}
+
+/**
+ * A spec's `csp:` front matter value, read as widgets/_shared/csp.mjs's
+ * `specCsp` reads it for the build and check-widgets (copied, since the
+ * check imports nothing outside scripts/guardrails/; classify.test.mjs holds
+ * the two equal).
+ */
+export function specCsp(specText) {
+  const front = /^---\n([\s\S]*?)\n---/.exec(String(specText))?.[1] ?? ""
+  for (const line of front.split("\n")) {
+    const kv = /^([\w-]+):[ \t]*(.*)$/.exec(line.trim())
+    if (kv && kv[1] === "csp") return kv[2].trim()
+  }
+  return ""
 }
 
 const code = (s) => "`" + String(s).replace(/[`\u0000-\u001f\u007f]/g, "?") + "`"
@@ -248,9 +358,20 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
       continue
     }
     if (guarded.has(path)) {
-      why("a guardrail's code (the CLI's security modules and deploy, the catalog's build, the scripts CI runs, and what they import)")
+      why("a guardrail's code (what builds, checks, packs or deploys: the catalog's build, the scripts, the configuration files, and what they import)")
       continue
     }
+    if (/\.css$/i.test(path) && status !== "D" && cssRunsCode(read.base(path), read.head(path))) {
+      why("adds an `@plugin` or `@config` line, or imports a file that isn't a stylesheet: the build loads and runs that module, or reads it unchecked")
+      continue
+    }
+    if (status !== "D" && addsCssQuery(read.base(path), read.head(path))) {
+      why("adds a `lang.css` query: the build reads that file as a stylesheet, unchecked, and runs its `@plugin` lines")
+      continue
+    }
+    // A widget's code (ADR 0030): it reaches its users only through a
+    // release. Its index.html and public/ stay guarded: the build places the
+    // CSP in index.html, and a public/ page ships without it (ADR 0016).
     if ((m = /^widgets\/([a-z0-9][a-z0-9-]*)\/src\//.exec(path))) {
       if (!baseHas.has(`widgets/${m[1]}/package.json`)) why("a widget the base doesn't have (a new widget's first pull request)")
       continue
@@ -261,6 +382,12 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
         const kept = new Set(criteria(read.head(path)))
         const removed = criteria(read.base(path)).filter((id) => !kept.has(id))
         if (removed.length) why(`removes ${removed.join(", ")}`)
+        // A host or scheme added to the policy lets the widget send data
+        // out, and /dev/ shares the released widgets' origin until ADR
+        // 0028's decision 9 isolates it (ADR 0030).
+        if (specCsp(read.base(path)) !== specCsp(read.head(path))) why("changes the widget's Content Security Policy (`csp:`)")
+        // The bundle budget check-widgets --sizes holds the widget to.
+        if (raisesBundleKb(read.base(path), read.head(path))) why("raises or sets the widget's bundle budget (`bundle-kb:`), a check's limit")
       }
       continue
     }
@@ -273,18 +400,26 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
       why("tests a guardrail's code")
       continue
     }
-    // npm-facing code keeps the maintainer's approval until ADR 0029's step 4
-    // (the release review and the isolation): until then a widget's release
-    // bundles main's SDK, and /dev/ runs it on the released widgets' origin.
-    if (/^packages\/[^/]+\/src\//.test(path) || path.startsWith("templates/grist-widget-template-vite/src/")) {
-      why("npm-facing code: the maintainer's approval until ADR 0029's step 4")
+    // npm-facing code (ADR 0030): it reaches npm only through a release,
+    // which the maintainer approves after a review of everything it ships.
+    // A package the base has: a new one is the maintainer's (its manifest).
+    if ((m = /^packages\/([^/]+)\/(?:src\/|bin\/|README\.md$)/.exec(path))) {
+      if (!baseHas.has(`packages/${m[1]}/package.json`)) why("a package the base doesn't have")
       continue
     }
-    if (/^packages\/[^/]+\/tests\//.test(path)) continue
+    if (/^packages\/core\/api\/([^/]+\.api\.md|reference\.json)$/.test(path)) continue
+    if (/^templates\/grist-widget-template-vite\/(src\/|README\.md$)/.test(path)) continue
+    if ((m = /^packages\/([^/]+)\/tests\//.exec(path))) {
+      if (!baseHas.has(`packages/${m[1]}/package.json`)) why("a package the base doesn't have")
+      continue
+    }
     if (/^\.changeset\/[^/]+\.md$/.test(path) && path !== ".changeset/README.md") {
       if (status !== "A") why("a changeset changed or removed (only an added one is delivery)")
       continue
     }
+    // The site's pages (ADR 0030). Its code runs in the build that places
+    // the released widgets, so it stays a guardrail until ADR 0028's
+    // decision 9 builds them apart.
     if (path.startsWith("apps/www/content/") || path.startsWith("catalog/")) continue
     if (path.startsWith("docs/")) {
       if (/^docs\/(decisions|operations)\//.test(path)) why("a decision or a procedure")
@@ -385,7 +520,7 @@ export async function guardrailsCheck({ pr, reviews, files, read, basePaths, tip
       conclusion: "success",
       title: "Delivery",
       summary:
-        "Every change is on ADR 0028's list of delivery, by an author it lists. This isn't merge authority: AGENTS.md's \"Who merges what\" decides (ADR 0029, decision 4), and its table is the whole list. For example, a dependency's major, or a widget's breaking change or new outbound host, needs the maintainer's go.",
+        "Every change is on ADR 0028's list of delivery, by an author it lists. This isn't merge authority: AGENTS.md's \"Who merges what\" decides (ADR 0029, decision 4), and its table is the whole list. For example, a security fix needs the maintainer's go.",
     }
   }
   const why = `It needs the maintainer's approval because:\n\n${lines(reasons)}`

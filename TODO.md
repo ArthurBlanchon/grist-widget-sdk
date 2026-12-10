@@ -27,8 +27,13 @@ The reasoning behind 0.4.0, and what it left for later, is the
     step 2 (the agents' own identity, pinned checks, no bypass) raises
     Branch-Protection in part, without a required approval on `main`;
     Code-Review stays partial by design, since delivery merges with no
-    approval (npm-facing code too, once ADR 0029's step 4 lands);
+    approval (npm-facing code too, ADR 0030);
   - Maintained rises on its own once the repository is 90 days old.
+- **A new widget's lines in `.github/CODEOWNERS`** (the maintainer's go:
+  `.claude/skills/new-widget` and `widgets/AGENTS.md`): say that a new
+  widget's first pull request adds its `src/`, `SPEC.md` and
+  `package.json` there with no owner, as a new test of guarded code adds
+  its own with the maintainer's, or `codeowners.test.mjs` fails.
 - **Continuous delivery, the maintainer's setup** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md),
   as [ADR 0029](./docs/decisions/0029-releases-on-demand.md) amends it:
   releases on the maintainer's decision, no model in CI). Each item at the
@@ -37,15 +42,21 @@ The reasoning behind 0.4.0, and what it left for later, is the
      sessions, local Claude Code, browser and computer-use agents, the
      claude.ai GitHub integration), and an identity of the agents' own
      with `write` access, without the `workflows`, `administration`,
-     `secrets`, `variables` or `environments` permission. Check first that
-     the cloud sessions can use it: if they can't, ADR 0028 doesn't apply
-     (or the repository moves to an organization);
+     `secrets`, `variables` or `environments` permission. The identity
+     (`ai-agent-b`) exists and the cloud sessions use it, but they push
+     through the Claude GitHub App, which holds `workflows`: until they
+     push without it (or the repository moves to an organization), a
+     forged check stays possible, and ADR 0012's go governs what only the
+     check guards ([guardrails.md, "A forged check"](./docs/operations/guardrails.md#what-the-checks-cant-stop));
   2. no GitHub App (the maintainer's direction of 2026-12-06): the
-     `widgets-dist` deploy key in its environment, for `main` only (step 3
-     of [the guardrails' setup](./docs/operations/guardrails.md#the-maintainers-setup));
+     `widgets-dist` deploy key in its environment, for `main` only, with the
+     maintainer as its required reviewer once the item of section 1 below
+     is merged, not before (step 3 of
+     [the guardrails' setup](./docs/operations/guardrails.md#the-maintainers-setup); ADR 0030);
      no model's API key (ADR 0029);
   3. the rulesets: `main` with `gate`, `guardrails-main` and `tests-main`
-     from GitHub Actions, the code owner's review (`.github/`, `scripts/`),
+     from GitHub Actions, the code owner's review (every path that is a
+     guardrail by its path, `.github/CODEOWNERS`),
      no bypass actor; `widgets-dist` and `gh-pages`
      pushed by that deploy key only (step 2 there:
      `scripts/guardrails/rulesets.mjs main | branches` writes them);
@@ -58,6 +69,28 @@ The reasoning behind 0.4.0, and what it left for later, is the
 
 ## 1. The release train, then continuous delivery
 
+- [ ] **Each release built from the tree its review read** ([ADR 0030](./docs/decisions/0030-process-and-releases.md),
+  Consequences; the maintainer's go, it changes `scripts/`):
+  `release-check` refuses unless `$GITHUB_SHA` is the commit that first
+  declares the version, or holds the same tree under `widgets/<slug>`,
+  `widgets/_shared`, `packages/core` and the lockfile; `release-plan`
+  publishes only from the Version Packages merge commit. Until then, the
+  maintainer approves `widgets-dist` and `npm` only for the run of the
+  release's own merge commit.
+- [ ] **Releases built without the Actions cache** (ADR 0030,
+  Consequences; the maintainer's go, it changes `.github/`): drop
+  `cache: pnpm` from `release.yml`'s `publish-build` and `deploy-apps.yml`'s
+  `release-build`, so what code on `main` writes to the cache can't reach a
+  release.
+- [ ] **No page without the policy in a widget's build** (ADR 0016,
+  ADR 0030; the maintainer's go, it changes `widgets/_shared/`'s checks or
+  `scripts/`): `check-widgets` and `release-check` refuse any HTML, SVG or
+  XML document other than `index.html` in a widget's build, or the site
+  sets a CSP header for `/widgets/:slug/:folder/*`.
+- [ ] **A major of a build or check dependency told apart by the check**
+  (ADR 0030, decision 4; the maintainer's go): `deps.mjs` reports a major
+  move as a guardrail in `devDependencies`, the root's and `apps/www`'s
+  manifests, and `catalog:` entries used as one.
 - [ ] **The widget release train** ([ADR 0027](./docs/decisions/0027-widget-release-train.md)),
   once accepted, in its order, each on the maintainer's go. The npm
   packages and the catalog are released apart: approving one releases
@@ -105,8 +138,8 @@ The reasoning behind 0.4.0, and what it left for later, is the
      workflows and scripts; done once the maintainer's setup (section 0,
      items 1 to 3) is in place, a guardrail pull request has merged on an
      approval instead of a go, and `AGENTS.md`'s "Who merges what" says
-     so (guardrails, npm-facing code and widget releases by the
-     maintainer's approval in GitHub; ADR 0029, decision 4);
+     so (guardrails and releases by the maintainer's approval in GitHub;
+     ADR 0029, decision 4, and ADR 0030);
   3. ADR 0027's train (the item above), npm and the catalog released
      apart, checked as built and shipped as checked (reproducible from its
      commit, the checks on the artifact built from its head, that artifact
@@ -117,11 +150,10 @@ The reasoning behind 0.4.0, and what it left for later, is the
   4. the isolation: `/dev/` and `/template-preview/` on their own origin,
      the released tree built in
      Actions (the routing-file check then out of the build's own process,
-     which a widget's Vite config can outlive), `check-widgets` refusing
-     `@plugin`/`@config`. Then `AGENTS.md` and the classifier: npm-facing
-     code merges as delivery (ADR 0029, decision 4), with a test that a
-     change reaching the CLI's security modules through an import added
-     at the base branch's tip stays a guardrail;
+     which a widget's Vite config can outlive). npm-facing code is already delivery (ADR 0030):
+     the isolation removes two of the risks that record accepts until
+     then (`/dev/` on the released widgets' origin, the site's build
+     placing the released copies), so it comes next once step 2 is set up;
   5. after each release, the live checks (site headers, hosted Grist, the
      template canary), the revert release's pull request opened on a
      confirmed failure, and the digest.

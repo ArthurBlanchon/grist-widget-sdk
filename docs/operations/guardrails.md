@@ -285,6 +285,13 @@ advice, never a check (ADR 0029: no model runs in CI).
 
 The threat model of step 2.
 
+The checks guard against an agent's mistake, not against a deliberate
+attacker: an agent that means to get around them can (a forged check,
+below), and the agents' rules and the maintainer's reading are what stop
+it. So a way around the classifier that takes intent (a statement split
+to dodge a pattern, an escaped name) is recorded as a nit, not chased:
+the classifier grows for what an agent could do by mistake.
+
 - **A guardrail with the wrong label.**
   - **What protects it:** the delivery list is short and positive. Every
     path not on it is a guardrail, including any new file outside the

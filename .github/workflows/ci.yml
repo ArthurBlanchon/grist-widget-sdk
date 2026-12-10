@@ -100,7 +100,11 @@ jobs:
     needs: changes
     if: needs.changes.outputs.widgets == 'true'
     name: widgets (${{ matrix.batch }})
-    runs-on: ubuntu-latest
+    # ubuntu-24.04, not ubuntu-latest, while actions/runner-images#15501 is
+    # open: some ubuntu-26.04 runners (image 20261207.23.1) have an empty
+    # ubuntu.sources, so Playwright's --with-deps finds no Ubuntu package.
+    # Back to ubuntu-latest once it is closed.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:

@@ -31,11 +31,13 @@ export function mainRuleset() {
         type: "pull_request",
         parameters: {
           allowed_merge_methods: ["merge", "squash", "rebase"],
-          // .github/CODEOWNERS gives the maintainer `.github/` and
-          // `scripts/`, what decides the checks: their review is required
-          // there, for the head as it is (a push dismisses it), whatever
-          // the checks say. Every other path has no owner, so no review
-          // is required by this rule (docs/operations/guardrails.md).
+          // .github/CODEOWNERS gives the maintainer every path where a
+          // change is a guardrail whatever the edit (what decides the
+          // checks among them): their review is required there, for the
+          // head as it is (a push dismisses it), whatever the checks say.
+          // The paths where a change can be delivery have no owner, so no
+          // review is required there by this rule; the `guardrails` check
+          // fails closed without it (docs/operations/guardrails.md).
           dismiss_stale_reviews_on_push: true,
           require_code_owner_review: true,
           // As the ruleset has it today.

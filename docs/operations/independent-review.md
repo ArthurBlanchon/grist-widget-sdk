@@ -162,8 +162,8 @@ AGENTS.md and docs/decisions/ first.
 
 - For the npm packages it releases: diff packages/,
   templates/grist-widget-template-vite/, pnpm-lock.yaml,
-  pnpm-workspace.yaml, the root package.json and LICENSE between the
-  highest grist-widget-sdk@ tag and the head.
+  pnpm-workspace.yaml, the root package.json, LICENSE, .github/ and
+  scripts/ between the highest grist-widget-sdk@ tag and the head.
 - For each catalog widget whose version it raises: find that widget's
   last release in the widgets-dist branch (its highest version there) and
   the commit its release.json names. Check that this commit is an ancestor
@@ -171,7 +171,7 @@ AGENTS.md and docs/decisions/ first.
   widgets/<slug>/package.json (git log -S); if not, say so and use that
   first appearance instead. Then diff widgets/<slug>/, widgets/_shared/,
   packages/core/, pnpm-lock.yaml, pnpm-workspace.yaml (all of it:
-  catalog, overrides, allowBuilds) and scripts/widgets/ between that
+  catalog, overrides, allowBuilds), .github/ and scripts/ between that
   commit and the head.
 - For a widget with no release yet: review its whole directory, and
   widgets/_shared/, packages/core/ and the catalog as they stand at the
@@ -180,7 +180,27 @@ AGENTS.md and docs/decisions/ first.
 Check correctness and security in depth: what can break, for whom, and how
 an attacker or a confused agent could misuse it, and whether each new
 version (patch, minor, major) matches what changed for the people using
-it. Return a concise verdict: each finding with its severity (blocking /
+it. Most of it merged with no one but an agent reading it (ADR 0030):
+name every change that removes, renames or retypes a column, raises
+access, adds an outbound host or a new data flow in the code, whatever
+the spec's csp: says (attachment-viewer, file-uploader and signature-pad
+allow any host for connect-src, document-template any https: host for
+images, styles, fonts, frames and media), reads options differently,
+changes how a widget renders, sanitises or links data or what data leaves
+it, or changes a public API. For an npm release, also name every change to the
+CLI's security modules (protect, age-exceptions, release-check,
+verify-release, release, update, upgrade, package-manager,
+protection-check, the bin/ entries) and to the template's .github/,
+AGENTS.md and README.md, and say
+whether it weakens a check, a ruleset, an age rule or the deploy's guard.
+For a widget release, also read each widget's demo data (src/app/demo.ts,
+src/app/demo/) and what makes its demo document (the CLI's demo.mjs and
+grist-local.mjs): the release publishes it at /widgets/<slug>/demo/, so say
+whether its data is invented and holds no key.
+For either, name every change to the SDK's emulator
+(packages/core/src/emulator/): every widget's criteria tests run through
+it, so say whether a test could now pass where Grist would fail.
+Return a concise verdict: each finding with its severity (blocking /
 should fix / nit), file and line, the concrete failure, and a suggested
 fix; or "no finding" with what you checked.
 ```

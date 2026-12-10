@@ -211,7 +211,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: pnpm
+          # No cache: code that runs on main can write main's cache, and the
+          # release review reads the source, not the store (ADR 0030). The
+          # root package.json's packageManager would turn it on.
+          package-manager-cache: false
       - name: Install deps
         run: pnpm install --frozen-lockfile
       - name: Build the SDK (published artifact)

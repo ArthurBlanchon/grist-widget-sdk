@@ -69,11 +69,6 @@ The reasoning behind 0.4.0, and what it left for later, is the
 
 ## 1. The release train, then continuous delivery
 
-- [ ] **Releases built without the Actions cache** (ADR 0030,
-  Consequences; the maintainer's go, it changes `.github/`): drop
-  `cache: pnpm` from `release.yml`'s `publish-build` and `deploy-apps.yml`'s
-  `release-build`, so what code on `main` writes to the cache can't reach a
-  release.
 - [ ] **No page without the policy in a widget's build** (ADR 0016,
   ADR 0030; the maintainer's go, it changes `widgets/_shared/`'s checks or
   `scripts/`): `check-widgets` and `release-check` refuse any HTML, SVG or

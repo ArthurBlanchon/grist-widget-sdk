@@ -170,7 +170,7 @@ test("a built widget's shipped licences are checked from dist/licenses.json", as
   assert.deepEqual(checkLicences(dir).map((p) => p.split(" is ")[0]), ["licence: elkjs@0.12.0"])
 })
 
-test("a built widget ships no page but its index.html", async () => {
+test("a built widget ships its index.html and the listed types, and no link", async () => {
   const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs")
   const { tmpdir } = await import("node:os")
   const { join } = await import("node:path")
@@ -181,5 +181,10 @@ test("a built widget ships no page but its index.html", async () => {
   assert.deepEqual(checkDocuments(dir), [])
   writeFileSync(join(dir, "dist", "assets", "icon.svg"), "<svg/>")
   writeFileSync(join(dir, "dist", "assets", "frame.html"), "")
-  assert.deepEqual(checkDocuments(dir).map((p) => p.split(":")[0]).sort(), ["dist/assets/frame.html", "dist/assets/icon.svg"])
+  writeFileSync(join(dir, "dist", "assets", "route.gpx"), "<gpx/>")
+  assert.deepEqual(checkDocuments(dir).map((p) => p.split(":")[0]).sort(), ["dist/assets/frame.html", "dist/assets/icon.svg", "dist/assets/route.gpx"])
+  const { symlinkSync } = await import("node:fs")
+  mkdirSync(join(dir, "elsewhere"))
+  symlinkSync(join(dir, "elsewhere"), join(dir, "dist", "linked"))
+  assert.ok(checkDocuments(dir).includes("dist/linked: a symbolic link"))
 })

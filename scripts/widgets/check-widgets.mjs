@@ -16,9 +16,9 @@
 // With --sizes, after the widgets are built, also the licences of what each
 // widget ships (dist/licenses.json, against ALLOWED_LICENCES), and its JavaScript
 // (gzipped) against its budget: `bundle-kb` in its spec's front matter, or
-// DEFAULT_BUNDLE_KB. A heavier budget is a choice its spec states. And no
-// HTML, SVG or XML document in dist/ but its index.html, which alone carries
-// the widget's policy (ADR 0016, dist.mjs's DOCUMENT).
+// DEFAULT_BUNDLE_KB. A heavier budget is a choice its spec states. And
+// nothing in dist/ but its index.html, which alone carries the widget's
+// policy (ADR 0016), and the types a build ships (dist.mjs's SHIPPED).
 //
 // Usage: node scripts/widgets/check-widgets.mjs [--sizes] [slug...]
 
@@ -31,7 +31,7 @@ import { jsGzipBytes } from "../ci/size-budget.mjs"
 import { parseCspExtra, PLUGIN_API_URL, specCsp } from "../../widgets/_shared/csp.mjs"
 import { checkPluginApi, PLUGIN_API_FILE } from "../../widgets/_shared/plugin-api.mjs"
 import { reportUrlFor } from "../../widgets/_shared/report.mjs"
-import { strayDocuments, UNRELEASED_PLACEHOLDER } from "./dist.mjs"
+import { strayFiles, UNRELEASED_PLACEHOLDER } from "./dist.mjs"
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 export const WIDGETS_DIR = join(repoRoot, "widgets")
@@ -132,19 +132,26 @@ export function checkLicences(dir) {
     .map((p) => `licence: ${p.name}@${p.version} is ${p.license}, not on the allow list (${ALLOWED_LICENCES.join(", ")})`)
 }
 
-/** Every file under `dir`, as a path relative to it. */
-function files(dir, rel = "") {
+/** Every entry under `dir`, as a path relative to it; a symbolic link is kept as one, not followed. */
+function entries(dir, rel = "") {
   return readdirSync(join(dir, rel), { withFileTypes: true }).flatMap((e) => {
     const path = rel ? `${rel}/${e.name}` : e.name
-    return e.isDirectory() ? files(dir, path) : [path]
+    if (e.isSymbolicLink()) return [{ path, link: true }]
+    return e.isDirectory() ? entries(dir, path) : [{ path, link: false }]
   })
 }
 
-/** Problems with the documents a built widget ships: none but its index.html, the page that carries its policy. */
+/** Problems with what a built widget ships: its index.html, the page that carries its policy, and the types a build ships. */
 export function checkDocuments(dir) {
   const dist = join(dir, "dist")
   if (!existsSync(dist)) return ["dist/ is missing: build the widget before --sizes"]
-  return strayDocuments(files(dist)).map((p) => `dist/${p}: a page other than the widget's index.html, which carries no Content Security Policy (ADR 0016)`)
+  const all = entries(dist)
+  return [
+    ...all.filter((e) => e.link).map((e) => `dist/${e.path}: a symbolic link`),
+    ...strayFiles(all.filter((e) => !e.link).map((e) => e.path)).map(
+      (p) => `dist/${p}: not a type a widget's build ships (dist.mjs's SHIPPED): a page other than its index.html would carry no Content Security Policy (ADR 0016)`,
+    ),
+  ]
 }
 
 /** The catalog widgets' slugs. */

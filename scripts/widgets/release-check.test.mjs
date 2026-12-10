@@ -158,15 +158,16 @@ test("a shallow checkout can't be checked, so it is refused", () => {
   for (const d of [dir, shallow, root]) rmSync(d, { recursive: true })
 })
 
-test("a page other than a version's index.html is refused: it carries no policy", () => {
+test("anything but a version's index.html and the types a build ships is refused: a page would carry no policy", () => {
   const { root, archive, dist } = setup({
     "map/1.2.0/index.html": "",
     "map/1.2.0/assets/icon.svg": "<svg/>",
     "map/1.2.0/assets/frame.html": "",
+    "map/1.2.0/assets/route.gpx": "<gpx/>",
     "map/1.2.0/release.json": release("map", "1.2.0"),
   })
   const { problems } = checkRelease({ archive, dist, declared, commit: COMMIT })
-  assert.deepEqual(problems.map((p) => p.split(":")[0]).sort(), ["map/1.2.0/assets/frame.html", "map/1.2.0/assets/icon.svg"])
+  assert.deepEqual(problems.map((p) => p.split(":")[0]).sort(), ["map/1.2.0/assets/frame.html", "map/1.2.0/assets/icon.svg", "map/1.2.0/assets/route.gpx"])
   assert.match(problems[0], /no Content Security Policy/)
   rmSync(root, { recursive: true })
 })

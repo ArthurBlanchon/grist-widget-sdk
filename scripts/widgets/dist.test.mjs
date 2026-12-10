@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 
-import { compareVersions, declaredVersions, latestVersion, majorChannels, releasedVersions, strayDocuments, unreleased } from "./dist.mjs"
+import { compareVersions, declaredVersions, latestVersion, majorChannels, releasedVersions, strayFiles, unreleased } from "./dist.mjs"
 
 test("versions compare as numbers, not text", () => {
   assert.equal(compareVersions("0.10.0", "0.9.9"), 1)
@@ -40,9 +40,9 @@ test("each major's channel is its newest version, so a new major never reaches i
   assert.deepEqual(majorChannels([]), {})
 })
 
-test("a widget's build may hold one document, its own index.html", () => {
-  const paths = ["index.html", "assets/index-Ab.js", "assets/a.css", "ATTRIBUTION.md", "x.geojson", "assets/icon.png"]
-  assert.deepEqual(strayDocuments(paths), [])
-  const pages = ["assets/a.html", "a.htm", "b.SVG", "c.svgz", "d.xml", "e.xhtml", "f.xsl", "g.xslt", "h.shtml", "i.mht", "j.rss", "k.atom", "sub/index.html", "INDEX.HTML"]
-  assert.deepEqual(strayDocuments([...paths, ...pages]), pages)
+test("a widget's build ships its index.html and the listed types, nothing else", () => {
+  const paths = ["index.html", "assets/index-Ab.js", "assets/w.mjs", "assets/a.css", "a.json", "CHANGELOG.md", "ATTRIBUTION.md", "THIRD_PARTY.txt", "x.geojson", "assets/f.woff2", "assets/i.png", "assets/m.wasm"]
+  assert.deepEqual(strayFiles(paths), [])
+  const refused = ["assets/a.html", "a.htm", "b.svg", "c.svgz", "d.xml", "e.xhtml", "f.xsl", "route.gpx", "places.kml", "g.rdf", "h.mml", "LICENSE", "sub/index.html", "INDEX.HTML", "x.JS"]
+  assert.deepEqual(strayFiles([...paths, ...refused]), refused)
 })

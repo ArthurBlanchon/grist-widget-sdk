@@ -11,8 +11,9 @@
   nothing from it, so the Actions cache's risk is closed; amended by the
   pull request that refuses a page with no policy in a widget's build, on
   its merge, which needs the maintainer's go: `check-widgets --sizes` and
-  `release-check` refuse any HTML, SVG or XML document but a widget's
-  `index.html`, so a catalog widget's build no longer emits a page with no
+  `release-check` refuse anything in a widget's build but its `index.html`
+  and the types a build ships (scripts, styles, fonts, raster images, data
+  and text), so a catalog widget's build no longer emits a page with no
   policy (the rest of the `/dev/` risk stays until decision 9's isolation)
 - **Date:** 2026-12-06
 - **Amends:**

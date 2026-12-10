@@ -156,11 +156,19 @@ export function raisesBundleKb(base, head) {
  * file, read on its own, and a package by its bare name (`"tailwindcss"`,
  * its stylesheet export) stay delivery.
  */
-const IMPORTS = /@(?:import|reference)\s+(?:url\(\s*)?["']?([^"')\s;]+)/
+const IMPORTS = /@(?:import|reference)\s*(?:url\(\s*)?["']?([^"')\s;]+)/
 const BARE_PACKAGE = /^(@[\w.-]+\/)?[\w.-]+$/
 export function cssRunsCode(base, head) {
   const runs = (l) => /@(plugin|config)\b/.test(l) || ((m) => m !== null && !/\.css$/i.test(m[1]) && !BARE_PACKAGE.test(m[1]))(IMPORTS.exec(l))
-  return addsLine(base, head, runs)
+  // Read by statement, not by line: an at-rule may span lines or hold a
+  // comment (`@import\n  "./theme.txt";`, `@import/**/"./x.txt"`).
+  const statements = (text) =>
+    (text ?? "")
+      .replace(/\/\*[\s\S]*?\*\//g, " ")
+      .split(/[;{}]/)
+      .map((s) => s.replace(/\s+/g, " ").trim())
+      .join("\n")
+  return addsLine(statements(base), statements(head), runs)
 }
 
 /** Whether `head` holds a line, trimmed, that `test` accepts and `base` doesn't hold. */
@@ -175,7 +183,7 @@ function addsLine(base, head, test) {
  * "./x.txt?a&lang.css"`): Vite and Tailwind then build that file as a
  * stylesheet, whatever its extension, and run its `@plugin` lines.
  */
-export const addsCssQuery = (base, head) => addsLine(base, head, (l) => /lang\.css/i.test(l))
+export const addsCssQuery = (base, head) => addsLine(base, head, (l) => /lang(?:\.|\\x2e|\\u002e|\\u\{0*2e\}|%2e)css/i.test(l))
 
 /**
  * Every module `roots` import, themselves included, following relative

@@ -320,7 +320,7 @@ test("a stylesheet that adds an `@plugin` or `@config` line is a guardrail, wher
     assert.match(sorted.reasons.join(), /adds an `@plugin` or `@config` line/)
   }
   // A file that isn't a stylesheet, imported by one, could hold the line.
-  for (const line of ['@import "./theme.txt";', "@import url(./x.json);", '@reference "../y";', "@import './z.css.txt' layer(base);", '@import "@grist-widgets/shared/x.txt";', '@import "pkg/theme";']) {
+  for (const line of ['@import "./theme.txt";', "@import url(./x.json);", '@reference "../y";', "@import './z.css.txt' layer(base);", '@import "@grist-widgets/shared/x.txt";', '@import "pkg/theme";', '@import\n  "./theme.txt";', '@import/**/"./x.txt";', '@import"./x.txt";', '/* a */ @import url(\n./x.json\n);']) {
     assert.equal(reasons({ "widgets/map/src/index.css": `@import "tailwindcss";\n${line}\n`, "widgets/map/src/theme.txt": '@plugin "./tw.mjs";\n' }).reasons.length, 1, line)
   }
   for (const line of ['@import "./theme.css";', '@import "tw-animate-css";', "@import url('../a.CSS');", '@import "shadcn/tailwind.css";', '@reference "@scope/pkg";']) {
@@ -330,6 +330,9 @@ test("a stylesheet that adds an `@plugin` or `@config` line is a guardrail, wher
   const query = reasons({ "widgets/map/src/App.tsx": 'import "./x.txt?a&lang.css"\n', "widgets/map/src/x.txt": '@plugin "./tw.mjs";\n' })
   assert.equal(query.reasons.length, 1)
   assert.match(query.reasons[0], /lang\.css/)
+  for (const spec of ["./x.txt?a&lang\\x2ecss", "./x.txt?a&lang\\u002Ecss", "./x.txt?a&lang%2ecss"]) {
+    assert.equal(reasons({ "widgets/map/src/App.tsx": `import "${spec}"\n` }).reasons.length, 1, spec)
+  }
   delete BASE["widgets/map/src/index.css"]
 })
 

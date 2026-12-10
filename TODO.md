@@ -152,6 +152,14 @@ The reasoning behind 0.4.0, and what it left for later, is the
 
   Done when a change has gone from issue to release with only the
   maintainer's release approval.
+- [ ] **Back to `ubuntu-latest` once [actions/runner-images#15501](https://github.com/actions/runner-images/issues/15501)
+  is closed:** some `ubuntu-26.04` runners have an empty `ubuntu.sources`,
+  so the jobs that run `playwright install --with-deps` are on
+  `ubuntu-24.04` (`ci.yml`'s `widgets`, `real-widgets.yml`'s `widget` and
+  `ref-read`, `widgets-latest-grist.yml`'s `e2e`, the template's `ci.yml`
+  `grist`). Done when they are back on `ubuntu-latest` (the maintainer's
+  go: it changes `.github/` and the template's workflows, with a
+  changeset for the template) and pass there.
 
 ## 2. The plan to 0.8.0: the production-grade AI widget factory
 

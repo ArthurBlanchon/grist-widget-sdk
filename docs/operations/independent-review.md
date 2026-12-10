@@ -12,7 +12,8 @@ go.
 Such a pull request holds one subject: code and rules in pull requests of
 their own, and never two open at once on the same rules (`AGENTS.md`, a
 decision record, `docs/operations/`), so that one's merge doesn't force a
-hand-resolved update, and a new review, of the other.
+hand-resolved update, and a new review, of the other: the later one waits
+until the earlier merges.
 
 1. **Start a fresh session** with no context but the pull request: a new
    agent session, or a subagent. Its prompt is one of the two below, word
@@ -124,11 +125,13 @@ fresh session reviews everything it ships since the last release:
 2. **Start the review** with the prompt below, word for word, with only the
    number filled in. Steps 2 to 4 and 6 above apply: `security-review`
    too, its verdict posted on the release pull request, every finding
-   answered, and the maintainer reading it before their go. Step 6
-   applies with two changes: the session running the release, not the
-   reviewer, lists on the pull request how each earlier finding was
-   resolved (the release prompt doesn't ask), and step 3 below governs a
-   push. The session running the release weighs each "should fix", and a
+   answered, and the maintainer reading it before their go. Step 6's
+   verification review doesn't apply: a release's next review is step 3's,
+   with the release prompt, on the session's own model, over everything
+   since the reviewed commit, `main`'s merged commits included. The
+   session running the release, not the reviewer, lists on the pull
+   request how each earlier finding was resolved (the release prompt
+   doesn't ask). The session running the release weighs each "should fix", and a
    defect in what ships is always needed. A blocking finding or a needed
    "should fix" in what ships is fixed or reverted on `main`, in a pull
    request of its own (a release branch takes only versions and

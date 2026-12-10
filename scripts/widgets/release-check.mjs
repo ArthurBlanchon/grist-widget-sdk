@@ -16,8 +16,9 @@
 //   - built from the tree its review read: the commit is the one that first
 //     declares each version on main's first-parent line (the release pull
 //     request's merge), or holds the same widgets/<slug> and RELEASE_TREE,
-//     so a later push can't release that version from its own tree (ADR
-//     0030). The commit's checkout needs its whole history.
+//     so a later push can't release that version from another tree (ADR
+//     0030); a version left unreleased then stops every later run here,
+//     until it is released, reverted or raised again. The commit's checkout needs its whole history.
 // Prints the versions and demos it accepts, one per line. Node's built-ins,
 // and dist.mjs, only (scripts/ci/credential-jobs.mjs); git is the runner's.
 
@@ -44,7 +45,15 @@ function walk(dir, rel = "", out = []) {
 }
 
 /** What a widget's release is built from besides its own directory: a change here after its merge changes what ships. */
-export const RELEASE_TREE = ["widgets/_shared", "packages", "scripts/widgets", "pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json"]
+export const RELEASE_TREE = [
+  "widgets/_shared",
+  "packages",
+  "scripts/widgets",
+  ".github/workflows/deploy-apps.yml",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "package.json",
+]
 
 /** git over the checkout in `dir`, as the tree check reads it. */
 export function gitReader(dir) {
@@ -91,7 +100,7 @@ export function treeProblems(git, commit, slug, version) {
   if (first === commit) return []
   const changed = [`widgets/${slug}`, ...RELEASE_TREE].filter((p) => git.object(first, p) !== git.object(commit, p))
   if (!changed.length) return []
-  return [`${slug}@${version}: first declared by ${first}, and ${changed.join(", ")} changed since; a release is built from the tree its review read: run that commit's own run again`]
+  return [`${slug}@${version}: first declared by ${first}, and ${changed.join(", ")} changed since; a release is built from the tree its review read: run that commit's own run again or, when it can't be, revert the version or raise it again in a new release pull request`]
 }
 
 /** `{ versions: ["slug@x.y.z"], demos: ["slug"], problems: [] }` for the archive in `archive`; with `git`, each version's tree checked too. */

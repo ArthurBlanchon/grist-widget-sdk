@@ -147,6 +147,11 @@ Then:
        again, for a release that then fails on `widgets-dist` having moved:
        reject that request. `AGENTS.md`'s rule, nothing merged
        after a release's merge until it is released, keeps this rare.
+       When the release commit's run can no longer be re-run (GitHub
+       keeps a run re-runnable for 30 days), revert the version or raise
+       it again in a new release pull request: until then every later
+       run stops at `release-check`, and GitHub Pages keeps the last
+       deploy.
      - **The control is who the environment lists as its reviewer:** the
        maintainer alone. Agents never approve, reject or cancel a
        `widgets-dist` deployment, whatever account they act through.

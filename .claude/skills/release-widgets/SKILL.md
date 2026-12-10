@@ -80,7 +80,7 @@ version `widgets-dist` doesn't have, once, for good
    lists them), and list them again right after it. After it, merge
    nothing into `main` until `deploy-apps` on the merge commit has pushed
    `widgets-dist` (`AGENTS.md`'s freeze): a newer push's run refuses to
-   release from its own tree, and the release commit's run must then run
+   release from a changed tree, and the release commit's run must then run
    again.
 5. **After the merge, wait for the release run:** with a reviewer on
    `widgets-dist`, its `release-widgets` job waits for the maintainer's

@@ -68,12 +68,17 @@ and names the head commit that review read; it holds only while the head
 is that commit and contains `main`'s tip. **After a release's
 merge,** merge nothing into `main` until its runs
 have released it (`deploy-apps` pushed `widgets-dist`, `release.yml`
-published to npm): a release is built only from the tree its review read
-(`release-check`, `release-plan`), so a newer push's run refuses it, and
-only a re-run of the release commit's own run releases it then
-([ADR 0030](./docs/decisions/0030-process-and-releases.md)). After a failed
-run, only a re-run of that same commit that releases it, the maintainer's
-go to resume naming the commit, or the version reverted ends the freeze.
+published to npm), and arm no auto-merge into `main` meanwhile: a release
+is built only from the tree its review read (`release-check`,
+`release-plan`), so a newer push's run refuses it once what it is built
+from has changed, and only a re-run of the release commit's own run then
+releases it ([ADR 0030](./docs/decisions/0030-process-and-releases.md)).
+After a failed run, only a re-run of that same commit that releases it,
+the maintainer's go to resume naming the commit, or the version reverted
+ends the freeze. A widget's version that can no longer be released (its
+run can't be re-run) is reverted, or raised again in a new release pull
+request: until then every later `deploy-apps` run stops at
+`release-check`, the site's deploy included.
 So before merging into `main`, any session fetches `main`
 (`git fetch origin main`) and finds its last release, not just its tip:
 the newest commit pushed to `main` that changes a widget's or a

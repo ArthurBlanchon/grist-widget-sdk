@@ -132,6 +132,10 @@ test("a release is built from the commit that first declares it, or the same tre
   assert.match(problems, new RegExp(`first declared by ${released}`))
   assert.match(problems, /packages changed since/)
   assert.ok(RELEASE_TREE.includes("packages"))
+  // A change to the workflow that builds it: refused too.
+  const recipe = commit({ ".github/workflows/deploy-apps.yml": "node-version: 24" }, "recipe")
+  assert.match(treeProblems(reader, recipe, "map", "1.2.0").join(), /\.github\/workflows\/deploy-apps\.yml changed since/)
+  assert.match(treeProblems(reader, recipe, "map", "1.2.0").join(), /raise it again in a new release pull request/)
   // A version no commit declares.
   assert.match(treeProblems(reader, sdk, "map", "9.9.9").join(), /no commit on main's first-parent line declares it/)
   // checkRelease runs it for each version it accepts.

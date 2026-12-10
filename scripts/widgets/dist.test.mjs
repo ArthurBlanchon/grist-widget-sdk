@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 
-import { compareVersions, declaredVersions, latestVersion, majorChannels, releasedVersions, unreleased } from "./dist.mjs"
+import { compareVersions, declaredVersions, latestVersion, majorChannels, releasedVersions, strayDocuments, unreleased } from "./dist.mjs"
 
 test("versions compare as numbers, not text", () => {
   assert.equal(compareVersions("0.10.0", "0.9.9"), 1)
@@ -38,4 +38,11 @@ test("each major's channel is its newest version, so a new major never reaches i
   assert.deepEqual(majorChannels(["0.1.0", "0.2.1", "1.0.0", "0.10.0", "1.2.0", "2.0.0"]), { v0: "0.10.0", v1: "1.2.0", v2: "2.0.0" })
   assert.deepEqual(majorChannels(["0.1.0"]), { v0: "0.1.0" })
   assert.deepEqual(majorChannels([]), {})
+})
+
+test("a widget's build may hold one document, its own index.html", () => {
+  const paths = ["index.html", "assets/index-Ab.js", "assets/a.css", "ATTRIBUTION.md", "x.geojson", "assets/icon.png"]
+  assert.deepEqual(strayDocuments(paths), [])
+  const pages = ["assets/a.html", "a.htm", "b.SVG", "c.svgz", "d.xml", "e.xhtml", "f.xsl", "g.xslt", "h.shtml", "i.mht", "j.rss", "k.atom", "sub/index.html", "INDEX.HTML"]
+  assert.deepEqual(strayDocuments([...paths, ...pages]), pages)
 })

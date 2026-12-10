@@ -94,3 +94,15 @@ export const UNRELEASED_PLACEHOLDER = "- (To write: what changed for the people 
 
 /** A catalog widget's slug: lowercase words joined by dashes, nothing else. */
 export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
+
+/**
+ * A file a browser opens as a document that can run scripts: HTML, SVG and
+ * the XML family. A widget's build holds one, its own `index.html`, where the
+ * build writes its Content Security Policy (ADR 0016). Any other would be a
+ * page with no policy on the widgets' origin (ADR 0030), so `check-widgets
+ * --sizes` and `release-check` refuse it.
+ */
+export const DOCUMENT = /\.(?:html?|xht(?:ml)?|shtml|svgz?|xml|xslt?|rss|atom|mht(?:ml)?)$/i
+
+/** The paths, relative to a widget's build, that are a document other than its own index.html. */
+export const strayDocuments = (paths) => paths.filter((p) => DOCUMENT.test(p) && p !== "index.html")

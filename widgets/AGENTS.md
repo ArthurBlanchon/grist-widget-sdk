@@ -149,7 +149,10 @@ For every widget at once, as CI runs it:
 `pnpm --filter "./widgets/**" -r --workspace-concurrency=1 run <script>`.
 After a build, `node scripts/widgets/check-widgets.mjs --sizes` checks each
 bundle against its budget (`bundle-kb` in the spec, 125 KB gzipped by
-default). In a real Grist (Docker), with axe and a dark screenshot:
+default), and that `dist/` holds no HTML, SVG or XML document but the
+widget's `index.html`, the one page that carries its policy (ADR 0016). An
+imported SVG under Vite's 4 KB inline limit becomes a data URL; a larger one
+is emitted as a file and refused: draw it as a component instead. In a real Grist (Docker), with axe and a dark screenshot:
 `pnpm e2e:grist widgets/<slug> --build --axe --themes --standard` (the
 standard criteria: 320 and 1,280 px, the keyboard path, read-only). With
 `--baseline <a checkout of widgets-dist>`, it also compares each widget's

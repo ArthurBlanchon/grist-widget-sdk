@@ -12,9 +12,11 @@ not write it reviews it:
 - **a warning:** the author merges once the review is posted and every
   finding answered (step 7), and the maintainer reads it in the
   conversation, then in the next publication's summary;
-- **a release:** the agent merges once its release review is posted and
-  answered, and the maintainer reads that review before approving its
-  environment, the release itself (below);
+- **a release:** it merges once its release review is posted and
+  answered (the agent's once the maintainer has said that its environment
+  requires their review, their go until then: `AGENTS.md`), and the
+  maintainer reads that review before approving its environment, the
+  release itself (below);
 - **the go:** the maintainer reads the review before giving it.
 
 Such a pull request holds one subject: code and rules in pull requests of
@@ -69,7 +71,22 @@ until the earlier merges.
    a go is needed), so a pull request that was reviewed and merges cleanly
    is merged as it is, not brought up to date first.
 7. **A pull request with a warning** (ADR 0031, decision 3), once its last
-   review leaves nothing open:
+   review leaves nothing open. GitHub shows no `neutral` for a job: the
+   `guardrails-main` and `tests-main` check runs read `success` with or
+   without a warning, and only their annotations titled `guardrails` or
+   `tests` (and the job summary) tell them apart. Read them at the head
+   that merges, before any merge, as a pull request with none of them
+   has no warning:
+
+   ```bash
+   for c in guardrails-main tests-main; do
+     id=$(gh api "repos/<owner>/<repo>/commits/<head>/check-runs?check_name=$c" --jq '.check_runs[0].id')
+     gh api "repos/<owner>/<repo>/check-runs/$id/annotations" \
+       --jq '.[] | select(.title == "guardrails" or .title == "tests") | .message'
+   done
+   ```
+
+   Then:
    - its body's "Warnings" section lists each line the `guardrails` and
      `tests` checks wrote, at the head that merges, with one line on why
      each is wanted;

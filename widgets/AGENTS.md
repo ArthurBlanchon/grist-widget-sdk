@@ -104,10 +104,12 @@ fails without it). Follow semver from the person's side:
 
 Every release is the maintainer's approval
 ([ADR 0031](../docs/decisions/0031-publication.md)): a pull request that
-changes a widget's version merges as the agent's once its release review
-is posted and answered, at the head that review read, and the maintainer's
-approval of the `widgets-dist` environment releases it (`AGENTS.md`'s "Who
-merges what"); a version they refuse is reverted. A change can merge
+changes a widget's version merges once its release review is posted and
+answered, at the head that review read: as the agent's only once the
+maintainer has said, in the session, that `widgets-dist` requires their
+review, on their go until then. Their approval of the `widgets-dist`
+environment then releases it (`AGENTS.md`'s "Who merges what"); a version
+they refuse is reverted. A change can merge
 without raising it, as the agent's, with a warning where the `guardrails`
 check finds one (a widget's `csp:`, its `index.html` or `public/`, a raised
 `bundle-kb:`, a criterion removed: [guardrails](../docs/operations/guardrails.md)):

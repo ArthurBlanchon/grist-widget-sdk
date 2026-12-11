@@ -174,8 +174,10 @@ version already replaced. Before merging it:
 3. Bring it up to date with `main`, post its release review
    ([independent-review.md](./independent-review.md#the-release-review))
    and answer it.
-4. An agent merges it, pinned to the reviewed head, while its head is that
-   commit and contains `main`'s tip; the maintainer's approval of the `npm`
+4. It merges pinned to the reviewed head, while its head is that commit
+   and contains `main`'s tip: by an agent once the maintainer has said, in
+   the session, that the `npm` environment requires their review, on their
+   go until then (`AGENTS.md`); the maintainer's approval of the `npm`
    environment, after reading the review, is the release
    ([ADR 0031](../decisions/0031-publication.md)). A day later, the
    reference widgets take the release (`TODO.md`).

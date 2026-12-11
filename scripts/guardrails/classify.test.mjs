@@ -228,7 +228,7 @@ test("a published version moved is a warning; a registry the check can't read bl
   const bumped = change({ "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), version: "9.0.0" }) })
   const moved = await guardrailsCheck({ pr: pr("agent"), reviews: [], ...bumped, config: CONFIG, lookup })
   assert.equal(moved.conclusion, "neutral")
-  assert.match(moved.summary, /moves a published package's version/)
+  assert.match(moved.summary, /moves a published package's version: release\.yml publishes it on the merge, so it is a release/)
 
   const lock = (v, i) => `lockfileVersion: '9.0'\n\npackages:\n\n  zod@${v}:\n    resolution: {integrity: sha512-${i}}\n`
   BASE["pnpm-lock.yaml"] = lock("4.0.0", "A")
@@ -243,6 +243,11 @@ test("a published version moved is a warning; a registry the check can't read bl
   assert.match(approved.title, /approved by the maintainer at c{7}/)
   const stale = await guardrailsCheck({ pr: pr("dependabot[bot]"), reviews: [review("m", "APPROVED", "d".repeat(40))], ...dep, config: CONFIG, lookup })
   assert.equal(stale.conclusion, "failure")
+  // The approval lifts the block, not the warnings: they stay neutral, annotated.
+  const warned = await guardrailsCheck({ pr: pr("someone"), reviews: [review("m", "APPROVED")], ...dep, config: CONFIG, lookup })
+  assert.equal(warned.conclusion, "neutral")
+  assert.match(warned.title, /^Install defences: approved by the maintainer at c{7}; 1 warning: an independent review before an agent merges$/)
+  assert.match(warned.summary, /isn't the agents' identity or Dependabot/)
   delete BASE["pnpm-lock.yaml"]
   delete BASE["pnpm-workspace.yaml"]
 })
@@ -538,7 +543,10 @@ test("what weakens an install's defences blocks, apart from the warnings (ADR 00
   assert.equal(result.conclusion, "failure")
   assert.match(result.title, /^Blocked: weakens an install's defences; needs the maintainer's approving review of c{7}$/)
   assert.match(result.summary, /`\.npmrc`[\s\S]*Warnings[\s\S]*`scripts\/x\.mjs`/)
-  assert.equal((await guardrailsCheck({ pr: pr("agent"), reviews: [review("m", "APPROVED")], ...both, config: CONFIG, lookup })).conclusion, "success")
+  // The approval lifts the block; the warning beside it stays neutral.
+  assert.equal((await guardrailsCheck({ pr: pr("agent"), reviews: [review("m", "APPROVED")], ...both, config: CONFIG, lookup })).conclusion, "neutral")
+  const alone = change({ ".npmrc": "x\n" })
+  assert.equal((await guardrailsCheck({ pr: pr("agent"), reviews: [review("m", "APPROVED")], ...alone, config: CONFIG, lookup })).conclusion, "success")
   // Warnings alone pass, neutral, and name each.
   const warned = await guardrailsCheck({ pr: pr("agent"), reviews: [], ...change({ "scripts/x.mjs": "\n", ".github/workflows/ci.yml": "\n" }), config: CONFIG, lookup })
   assert.equal(warned.conclusion, "neutral")

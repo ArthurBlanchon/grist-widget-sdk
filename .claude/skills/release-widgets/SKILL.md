@@ -13,10 +13,11 @@ of everything each widget's build takes in since its last release, not
 only the diff (what that review reads is in `independent-review.md`: each
 widget's directory, `widgets/_shared/`, `packages/core`, the lockfile and
 the catalog, `.github/` and `scripts/`, and the warnings merged since),
-answers it, and merges at the head it read; the maintainer's approval of
-the `widgets-dist` environment, after reading that review, releases it.
-Before the merge, check that `widgets-dist` lists the maintainer as its
-required reviewer (`TODO.md`, section 0), or ask them. A scheduled run
+answers it, and merges at the head it read, only once the maintainer has
+said, in the session, that `widgets-dist` requires their review
+(`AGENTS.md`); until then, the merge waits for their go naming that head.
+The maintainer's approval of the `widgets-dist` environment, after reading
+that review, releases it. A scheduled run
 prepares and tells; it never merges. If in doubt between a minor and a
 major, it is a major.
 **Calls:** nothing; `catalog-upgrade` and `fix-issue` leave the work this

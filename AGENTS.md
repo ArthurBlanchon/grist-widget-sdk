@@ -42,8 +42,8 @@ environments, secrets, a direct push to `widgets-dist`, `gh-pages` or
 | A green pull request that… | Merged by |
 | --- | --- |
 | Gets no warning from the `guardrails` and `tests` checks | The agent |
-| Gets a warning: either check's conclusion is `neutral` (a workflow, a script, a build configuration, a dependency added or a major, a widget's policy, a lockfile, the agents' rules, a decision record, a test removed…, [`guardrails.md`](./docs/operations/guardrails.md)) | The agent, once its [independent review](./docs/operations/independent-review.md) is posted and answered, with each warning written on the pull request, then told to the maintainer in the conversation when it merges |
-| Is a release: changes or first declares a catalog widget's version ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)), or is the Version Packages pull request | The agent, once its [release review](./docs/operations/independent-review.md#the-release-review) is posted and answered, at the head that review read, containing `main`'s tip, merged pinned to it (`gh api -X PUT …/pulls/<n>/merge -f sha=<head>`). The maintainer's approval of its environment (`widgets-dist`, `npm`) is the release |
+| Gets a warning: either check's conclusion is `neutral`, which its job shows only as an annotation titled `guardrails` or `tests` (its check run reads `success` either way: [`independent-review.md`](./docs/operations/independent-review.md), step 7, says how to read it) (a workflow, a script, a build configuration, a dependency added or a major, a widget's policy, a lockfile, the agents' rules, a decision record, a test removed…, [`guardrails.md`](./docs/operations/guardrails.md)) | The agent, once its [independent review](./docs/operations/independent-review.md) is posted and answered, with each warning written on the pull request, then told to the maintainer in the conversation when it merges |
+| Is a release: changes or first declares a catalog widget's version ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)), moves a published package's version, or is the Version Packages pull request | Once its [release review](./docs/operations/independent-review.md#the-release-review) is posted and answered: the agent, only once the maintainer has said, in the session, that its environment requires their review (`widgets-dist`, `npm`), and the maintainer's go naming the reviewed head until then. Either way at the head that review read, containing `main`'s tip, merged pinned to it (`gh api -X PUT …/pulls/<n>/merge -f sha=<head>`); the maintainer's approval of the environment is then the release |
 | Weakens an install's defences: the `guardrails` check fails (`minimumReleaseAge` lowered or removed, a package let past it or allowed to build, a lockfile the registry doesn't vouch for, an `.npmrc`, a pnpmfile, a lifecycle script, `.githooks/`: ADR 0031, decision 4) | The maintainer's go, then their approving review of its head commit in GitHub |
 | Fixes a security problem | Never a public pull request before its release: prepared in a private security advisory ([`SECURITY.md`](./SECURITY.md)), released on the maintainer's go |
 
@@ -60,9 +60,13 @@ grant.
 none of it, and released by the maintainer's approval of its environment;
 they read the review first. A widget's version, once released, is
 published for good: if in doubt between a minor and a major, it is a
-major. Before merging a release, check that its environment lists the
-maintainer as its required reviewer (`TODO.md`, section 0); if no session
-can tell, ask them. A release they refuse is reverted.
+major. No session can read an environment's reviewers (the proxy refuses
+it), so an agent merges a release only once the maintainer has said, in
+the session, that its environment (`widgets-dist`, `npm`) requires their
+review (`TODO.md`, section 0); until then a release merges on their go
+naming the head its review read, as before ADR 0031. Without that
+reviewer, the merge alone would publish the version for good. A release
+they refuse is reverted.
 
 **After a release's merge,** merge nothing into `main` until its runs
 have released it (`deploy-apps` pushed `widgets-dist`, `release.yml`

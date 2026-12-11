@@ -100,8 +100,10 @@ anything not a regular file, such as a symlink or a submodule):
         `minimumReleaseAge`.
 
 A pull request that isn't delivery gets a **warning**: the check's
-conclusion is `neutral`, its job passes with a warning annotation, and its
-summary lists every line. It gets an independent review before an agent
+conclusion is `neutral`, its job passes with a warning annotation titled
+`guardrails` or `tests`, and its summary lists every line. The job's check
+run reads `success` either way: the annotation is what an agent reads
+([independent-review.md](./independent-review.md), step 7). It gets an independent review before an agent
 merges it, its warnings are written on the pull request and told to the
 maintainer, and the next publication's summary lists them
 ([independent-review.md](./independent-review.md), step 7). An author the
@@ -143,7 +145,8 @@ The Version Packages pull request, from `releaseAuthors`
 `release.yml` writes, gets no warning: its release review reads it, and
 the `npm` environment's approval is the release. Anything more on that
 branch is read as any pull request, with a warning, and so is a published
-package's `version` moved anywhere else. A catalog widget's `version` (a
+package's `version` moved anywhere else: `release.yml` publishes it on the
+merge, so it is a release, with its release review (`AGENTS.md`). A catalog widget's `version` (a
 private package) raised is a warning: its release, which `AGENTS.md`
 gives a release review.
 
@@ -279,8 +282,9 @@ maintainer, so they get an email that a deleted comment doesn't take back.
 **A passing `guardrails-main` isn't merge authority.** `AGENTS.md`'s "Who
 merges what" decides, and only it: not the check's result, nor a reading of
 whether the setup below is in place. A warning needs an independent review
-before an agent merges; a release needs its release review, and the
-maintainer's approval of its environment is the release; a block needs
+before an agent merges; a release needs its release review (and the
+maintainer's go until they say its environment requires their review),
+and the maintainer's approval of its environment is the release; a block needs
 the maintainer's go, then their approving review in GitHub
 ([ADR 0031](../decisions/0031-publication.md)).
 

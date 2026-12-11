@@ -11,9 +11,10 @@ new widget is a new public promise: its install URL is served for good
 once released ([ADR 0013](../../../docs/decisions/0013-widget-channels.md)).
 Since its first merge is its first release, its pull request gets the
 [release review](../../../docs/operations/independent-review.md#the-release-review);
-the agent merges it at the head that review read, and the maintainer's
-approval of the `widgets-dist` environment releases it, after they read
-that review.
+it merges at the head that review read, as `AGENTS.md`'s release row says
+(the agent's once the maintainer has said that `widgets-dist` requires
+their review, their go until then), and the maintainer's approval of the
+`widgets-dist` environment releases it, after they read that review.
 **Calls:** `triage-issue` if the request isn't `accepted`; `fix-issue`'s
 proof standard for every criterion.
 

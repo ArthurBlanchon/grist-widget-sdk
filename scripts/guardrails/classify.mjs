@@ -368,7 +368,7 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
           isPrivate = JSON.parse(read.base(path)).private === true
         } catch {}
         if (/^widgets\/[a-z0-9][a-z0-9-]*\/package\.json$/.test(path) && isPrivate) why("raises the widget's version: a release")
-        else why("moves a published package's version, which the Version Packages pull request does")
+        else why("moves a published package's version: release.yml publishes it on the merge, so it is a release, with its release review (AGENTS.md)")
       }
       if (change.problems.length) why(change.problems.map(oneLine).join("; "))
       continue
@@ -570,7 +570,11 @@ export async function guardrailsCheck({ pr, reviews, files, read, basePaths, tip
   if (blocked.length) {
     const why = `It weakens what protects an install (ADR 0031, decision 4), which the maintainer's go lifts:\n\n${lines(blocked)}${warned}`
     if (approvedHead(reviews, config.maintainer, headSha)) {
-      return { conclusion: "success", title: `Install defences: approved by the maintainer at ${sha}`, summary: why }
+      // The approval lifts the block, not the warnings: they stay neutral,
+      // so the job still annotates them.
+      const title = `Install defences: approved by the maintainer at ${sha}`
+      if (warnings.length) return { conclusion: "neutral", title: `${title}; ${warnings.length} warning${warnings.length === 1 ? "" : "s"}: an independent review before an agent merges`, summary: why }
+      return { conclusion: "success", title, summary: why }
     }
     return { conclusion: "failure", title: `Blocked: weakens an install's defences; needs the maintainer's approving review of ${sha}`, summary: why }
   }

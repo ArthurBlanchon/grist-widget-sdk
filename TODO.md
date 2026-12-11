@@ -67,81 +67,58 @@ The reasoning behind 0.4.0, and what it left for later, is the
   The `npm` and `widgets` environments keep the maintainer as their
   reviewer, for good: approving them is the release (ADR 0029).
 
-## 1. The release train, then continuous delivery
+  [ADR 0031](./docs/decisions/0031-publication.md) changes items 2 to 4:
+  one publication environment holding the deploy key, rulesets on
+  `widgets-dist` and `site`, the hosts serving `site`, and a second
+  Cloudflare project for `dev.gristwidgets.com` (section 1, the
+  publication). They stay to finish: the record lifts the blocks before
+  they are in place, and item 1's tokens out of the agents' surfaces is
+  what makes the approvals the maintainer's alone.
+
+## 1. The publication, then continuous delivery
 
 - [ ] **A major of a build or check dependency told apart by the check**
   (ADR 0030, decision 4; the maintainer's go): `deps.mjs` reports a major
   move as a guardrail in `devDependencies`, the root's and `apps/www`'s
   manifests, and `catalog:` entries used as one.
-- [ ] **The widget release train** ([ADR 0027](./docs/decisions/0027-widget-release-train.md)),
-  once accepted, in its order, each on the maintainer's go. The npm
-  packages and the catalog are released apart: approving one releases
-  nothing of the other ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)):
-  1. one pull request for decisions 1 to 5, since the widgets in changesets
-     without the new release job would raise each version twice:
-     - changesets for the widgets (`privatePackages`, `www` and `_shared`
-       ignored, the SDK and `_shared` as development dependencies,
-       changelogs in the catalog's form);
-     - `check-widgets` requiring a changeset, a major for a breaking
-       declaration, and no `version` change outside the Version Packages
-       pull request;
-     - `release.yml`: the train-time changesets and the per-widget summary;
-       `unreleased-widgets` removed;
-     - `release-widgets` in its own workflow and the `widgets` environment,
-       built from the approved head with that commit recorded, both
-       deploys started after it; `/dev/` built apart, released copies
-       checked, unreleased versions left out;
-  2. the hook refusing deployment approvals;
-  3. `AGENTS.md`, `widgets/AGENTS.md`, `releasing.md` and the skills, and
-     the amended records' statuses.
+- [ ] **The publication** ([ADR 0031](./docs/decisions/0031-publication.md)):
+  nothing reaches the people using the site without a publication the
+  maintainer approves; `main` is dev, on `dev.gristwidgets.com`. It takes
+  the place of ADR 0027's train and of ADR 0028's steps 2 to 4. Each part
+  in its own pull request, on the maintainer's go, in the order of the
+  record's "Implementation" (part 1 is the record):
+  2. the blocks lifted, as soon as possible: the `guardrails` and `tests`
+     checks' neutral conclusion apart from ADR 0031's decision 4 (a
+     weakened install defence), the warning written on the pull request
+     and told in the conversation, `.github/CODEOWNERS` cut to decision
+     4's paths, `AGENTS.md`'s "Who merges what" and `widgets/AGENTS.md`,
+     `guardrails.md` and `independent-review.md`, the skills that speak
+     of the go, and the hook refusing deployment approvals (ADR 0027,
+     decision 8). #217's major detection becomes one of the warnings;
+  3. the publication: `build-site.mjs`'s targets and its production and
+     dev builds, the publication workflow (build from the reviewed tree,
+     then one approved job pushing `widgets-dist` and `site`), the site's
+     version, the one-line `/dev/` pages, `deploy-apps.yml` reduced to
+     what dev needs, the publication summary (every warning since the
+     last publication), `release-widgets` preparing the publication pull
+     request, `site-deploy.md`, `releasing.md`, and the release review's
+     prompt (`independent-review.md`: the site's range since the last
+     publication and the summary of warnings);
+  4. the amended records' statuses, the decisions' README, `TODO.md`;
+  5. portability: the production and dev URLs as repository variables,
+     the headers translated in `site-deploy.md`.
 
-  The `widgets` environment and its Cloudflare deploy hook are the
-  maintainer's. Done when a train has shipped a widget through it. Until
-  then, ADR 0012 and today's release job hold as written.
-- [ ] **Continuous delivery** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md)
-  as [ADR 0029](./docs/decisions/0029-releases-on-demand.md) amends it),
-  step by step, each only after the one before and after the maintainer's
-  setup it needs (section 0):
-  1. credentials apart from merged code: done (builds without credentials,
-     pushes and publishes that install nothing, held by
-     `scripts/ci/credential-jobs.test.mjs`). Left for later steps: the
-     Cloudflare build still runs merged code in the same process as its
-     routing check (step 4), and a widget's demo document, made in the
-     release's job and pushed only with its release, isn't checked
-     against its commit (step 3);
-  2. the `guardrails` and `tests` checks, reported by GitHub Actions with
-     no App and no privileged trigger: run on the pull request and on a
-     review, what they run held by CODEOWNERS' review,
-     delivery listed by author, path and content (dependencies by
-     registry, integrity and age), versions only in the Version Packages
-     pull request, `widgets-dist` pushed only by the release job's deploy
-     key. The code is in
-     [`docs/operations/guardrails.md`](./docs/operations/guardrails.md)'s
-     workflows and scripts; done once the maintainer's setup (section 0,
-     items 1 to 3) is in place, a guardrail pull request has merged on an
-     approval instead of a go, and `AGENTS.md`'s "Who merges what" says
-     so (guardrails and releases by the maintainer's approval in GitHub;
-     ADR 0029, decision 4, and ADR 0030);
-  3. ADR 0027's train (the item above), npm and the catalog released
-     apart, checked as built and shipped as checked (reproducible from its
-     commit, the checks on the artifact built from its head, that artifact
-     published by run ID and digest), then `releasing.md`, the
-     `release-train` and `release-widgets` skills and `upkeep.md` for the
-     train's mechanics. The release review already applies
-     (`independent-review.md`, #201);
-  4. the isolation: `/dev/` and `/template-preview/` on their own origin,
-     the released tree built in
-     Actions (the routing-file check then out of the build's own process,
-     which a widget's Vite config can outlive). npm-facing code is already delivery (ADR 0030):
-     the isolation removes two of the risks that record accepts until
-     then (`/dev/` on the released widgets' origin, the site's build
-     placing the released copies), so it comes next once step 2 is set up;
-  5. after each release, the live checks (site headers, hosted Grist, the
-     template canary), the revert release's pull request opened on a
-     confirmed failure, and the digest.
-
-  Done when a change has gone from issue to release with only the
-  maintainer's release approval.
+  **The maintainer's setup, to finish** (ADR 0031, decision 6; the blocks
+  are lifted without waiting for it, a risk the record accepts): the
+  publication environment and its deploy key, the rulesets on
+  `widgets-dist` and `site`, GitHub Pages from `site`, the production
+  Cloudflare project serving `site` with no build, a second one building
+  `main` for `dev.gristwidgets.com` (by part 3), and their own tokens out
+  of every agent surface (section 0, item 1). Done when a publication has
+  shipped the site and a widget at both origins with one approval.
+- [ ] **After each publication, the live checks** (ADR 0028, step 5): site
+  headers, hosted Grist, the template canary, the revert's pull request
+  opened on a confirmed failure, and the digest.
 - [ ] **Back to `ubuntu-latest` once [actions/runner-images#15501](https://github.com/actions/runner-images/issues/15501)
   is closed:** some `ubuntu-26.04` runners have an empty `ubuntu.sources`,
   so the jobs that run `playwright install --with-deps` are on

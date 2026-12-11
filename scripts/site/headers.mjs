@@ -43,13 +43,13 @@ export const EMBEDDABLE_PATHS = [
   "/grist-static/*",
 ]
 
-/** The `_headers` file's text. */
-export function siteHeaders() {
+/** The `_headers` file's text. Dev (`noindex`) asks every response not to be indexed (ADR 0031, decision 2). */
+export function siteHeaders({ noindex = false } = {}) {
   const block = (path, lines) => `${path}\n${lines.map((l) => `  ${l}`).join("\n")}\n`
   const set = (headers) => Object.entries(headers).map(([name, value]) => `${name}: ${value}`)
   const detach = Object.keys(DOCS_ONLY_HEADERS).map((name) => `! ${name}`)
   return [
-    block("/*", [...set(COMMON_HEADERS), ...set(DOCS_ONLY_HEADERS)]),
+    block("/*", [...set(COMMON_HEADERS), ...set(DOCS_ONLY_HEADERS), ...(noindex ? ["X-Robots-Tag: noindex"] : [])]),
     ...EMBEDDABLE_PATHS.map((path) =>
       block(path, path === "/grist-static/*" ? [...detach, "Access-Control-Allow-Origin: *"] : detach),
     ),

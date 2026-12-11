@@ -51,6 +51,27 @@ SITE_BASE=/grist-widget-sdk/ node scripts/build-site.mjs   # github.io
 from it (`WWW_BASE` for Next, each example's Vite `base`, the grist-static
 path of the demo pages), so they cannot disagree.
 
+`SITE_TARGET` says what the build serves (`scripts/site/targets.mjs`,
+[ADR 0031](../decisions/0031-publication.md)):
+- **`production`**: what a publication releases. Only the versions
+  `widgets-dist` holds; a version the tree declares that the branch lacks
+  fails the build, which never makes one. No widget is built from source:
+  each `/widgets/<slug>/dev/` is a one-line page linking to dev
+  (`DEV_URL`, by default `https://dev.gristwidgets.com`), with no redirect,
+  so a document that installed a `/dev/` URL never moves onto dev's code
+  by itself.
+- **`dev`**: what `main` builds, on its own origin. Every widget built from
+  source at `/dev/`, a version not released yet served from that build;
+  it never waits for a release, and its `_headers` add
+  `X-Robots-Tag: noindex`.
+- **unset**: the deploy described below, until the publication (ADR 0031,
+  part 3) replaces it.
+
+```bash
+SITE_TARGET=production node scripts/build-site.mjs   # what a publication serves
+SITE_TARGET=dev node scripts/build-site.mjs          # dev.gristwidgets.com
+```
+
 It also writes:
 - **`.nojekyll`**, without which GitHub Pages drops `_next/`.
 - **`_headers`**, the response headers Cloudflare Pages sends; GitHub

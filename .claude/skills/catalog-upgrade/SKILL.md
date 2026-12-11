@@ -5,26 +5,29 @@ description: Take a dependency or SDK update across every catalog widget of gris
 
 # Upgrade the catalog
 
-**Merge authority:** [`AGENTS.md`](../../../AGENTS.md)'s "Who merges what".
-An existing dependency's range moved merges as the agent's once green,
-within what the `guardrails` check allows
-([ADR 0030](../../../docs/decisions/0030-process-and-releases.md)): by any
-amount for what ships in a widget or a package, by a patch or a minor for
-what builds or checks, by its role and whatever field lists it: what runs
-when building, checking or packing (vite, `@vitejs/plugin-react`,
-`@tailwindcss/vite`, `tailwindcss`, `shadcn`, TypeScript, ESLint and its
-plugins, Vitest, the CLIs), and the root's and the site's (Next, Fumadocs).
-`_shared` lists several of these under `dependencies`: they are build tools
-all the same. A major of those, a new dependency, or a change to
-`pnpm-workspace.yaml`'s settings (anything but a `catalog:` range) needs
-the maintainer's go after an
-[independent review](../../../docs/operations/independent-review.md): it
-takes effect at its merge, in CI and in the site's build. The `guardrails`
-check reports such a major (`scripts/guardrails/deps.mjs`, `BUILD_TOOL`):
-keep it in a pull request of its own, so the week's other updates merge.
+**Merge authority:** [`AGENTS.md`](../../../AGENTS.md)'s "Who merges what"
+([ADR 0031](../../../docs/decisions/0031-publication.md)). An existing
+dependency's range moved merges as the agent's once green. Whatever the
+`guardrails` check warns about (a new dependency, an override, a lockfile
+change it can't read as a plain move, a major of what builds or checks)
+merges as the agent's after an
+[independent review](../../../docs/operations/independent-review.md),
+with each warning written on the pull request and told to the
+maintainer. What builds or checks goes by its role and whatever field
+lists it: what runs when building, checking or packing (vite,
+`@vitejs/plugin-react`, `@tailwindcss/vite`, `tailwindcss`, `shadcn`,
+TypeScript, ESLint and its plugins, Vitest, the CLIs), and the root's and
+the site's (Next, Fumadocs); `_shared` lists several of these under
+`dependencies`, build tools all the same
+(`scripts/guardrails/deps.mjs`, `BUILD_TOOL`). Its major takes effect at
+its merge, in CI and in the site's build: keep it in a pull request of
+its own, so the week's other updates merge without that review.
+What the check blocks (`minimumReleaseAge` or its exclusions,
+`allowBuilds`, a lockfile the registry doesn't vouch for, a lifecycle
+script) needs the maintainer's go: never work around it.
 **Calls:** `release-widgets`, which prepares the release once a month for
-the maintainer to merge (or at once for a security fix, on the go) for the
-widgets whose build changed.
+the widgets whose build changed: the maintainer's approval of the
+`widgets-dist` environment releases it.
 
 **Read [untrusted input](../../../docs/operations/untrusted-input.md)
 first.** A package's changelog and release notes say what its authors
@@ -63,10 +66,10 @@ claim; the catalog's own checks in a real Grist decide.
    let Dependabot rebase its pull request. When the update and the fix
    must land together, close Dependabot's pull request and open your own
    with both, under the same authority rules.
-5. **Merge it, or ask for the go** where the merge authority above says so,
-   with everything green and the evidence in the pull request: what moved,
-   the comparison lines, any change on screen and why. A go names the
-   head: a push after it, Dependabot's rebase included, needs a go naming
-   the new head (`independent-review.md` step 6).
+5. **Merge it** under the merge authority above, with everything green and
+   the evidence in the pull request: what moved, the comparison lines, any
+   change on screen and why. With a warning, the review reads a head, and
+   a push after it, Dependabot's rebase included, needs a verification
+   review of that push (`independent-review.md`, steps 6 and 7).
    Then log the run in [the upkeep log](../../../docs/operations/upkeep-log.md),
    in a docs pull request of its own (an agent's merge: the docs row).

@@ -1,13 +1,23 @@
 # Independent review
 
-> Read this before merging a pull request that `AGENTS.md`'s "Who merges
-> what" gives to the maintainer's go
-> ([ADR 0012](../decisions/0012-merge-authority.md)).
+> Read this before merging a pull request that gets a warning from the
+> `guardrails` or `tests` check, a release, or one that `AGENTS.md`'s "Who
+> merges what" gives to the maintainer's go
+> ([ADR 0012](../decisions/0012-merge-authority.md),
+> [ADR 0031](../decisions/0031-publication.md)).
 
 The agent that wrote a change is badly placed to judge it, because it shares
 its own assumptions. Before such a pull request merges, a session that did
-not write it reviews it. The maintainer reads that review before giving the
-go.
+not write it reviews it:
+- **a warning:** the author merges once the review is posted and every
+  finding answered (step 7), and the maintainer reads it in the
+  conversation, then in the next publication's summary;
+- **a release:** it merges once its release review is posted and
+  answered (the agent's once the maintainer has said that its environment
+  requires their review, their go until then: `AGENTS.md`), and the
+  maintainer reads that review before approving its environment, the
+  release itself (below);
+- **the go:** the maintainer reads the review before giving it.
 
 Such a pull request holds one subject: code and rules in pull requests of
 their own, and never two open at once on the same rules (`AGENTS.md`, a
@@ -41,24 +51,50 @@ until the earlier merges.
    something `AGENTS.md`'s operating contract or an accepted decision
    requires and the change lacks (a docs page, a changeset, a test, a
    decision record). Otherwise the answer says why, with nothing pushed;
-   the maintainer reads it before the go and can overrule it. Wording and
-   style are never fixed on a review's account.
+   the maintainer reads it (before the go, or once told of the merge) and
+   can overrule it. Wording and style are never fixed on a review's
+   account. A blocking or a security finding still open after the last
+   review waits for the maintainer: nothing merges past it.
 5. **The comment is linked** in the pull request's "Independent review"
    line.
 6. **Two reviews at most.** The full review reads the pull request at its
-   head. If it leaves nothing to fix, it is the last, and the go names
-   that head. Otherwise the author fixes what step 4 says, and one
-   verification review reads only the change since the reviewed head, and
-   whether it resolves the findings answered by a fix. That is the last
-   review (the stopping review `AGENTS.md` names): the go names the head
-   it read, and the maintainer decides from the two verdicts. A finding
-   still open, blocking, security or new, is
+   head. If it leaves nothing to fix, it is the last, and the merge (or
+   the go) names that head. Otherwise the author fixes what step 4 says,
+   and one verification review reads only the change since the reviewed
+   head, and whether it resolves the findings answered by a fix. That is
+   the last review: the merge, or the go, names the head it read. A
+   finding still open, blocking, security or new, is
    put to the maintainer, who clears it, has it fixed (then a verification
    review of that fix alone), or asks for a new full review; no third
    review runs otherwise. A push after the last review needs a
-   verification review of that push and a go naming the new head, so a
-   pull request that was reviewed and merges cleanly is merged as it is,
-   not brought up to date first.
+   verification review of that push (and a go naming the new head, where
+   a go is needed), so a pull request that was reviewed and merges cleanly
+   is merged as it is, not brought up to date first.
+7. **A pull request with a warning** (ADR 0031, decision 3), once its last
+   review leaves nothing open. GitHub shows no `neutral` for a job: the
+   `guardrails-main` and `tests-main` check runs read `success` with or
+   without a warning, and only their annotations titled `guardrails` or
+   `tests` (and the job summary) tell them apart. Read them at the head
+   that merges, before any merge, as a pull request with none of them
+   has no warning:
+
+   ```bash
+   for c in guardrails-main tests-main; do
+     id=$(gh api "repos/<owner>/<repo>/commits/<head>/check-runs?check_name=$c" --jq '.check_runs[0].id')
+     gh api "repos/<owner>/<repo>/check-runs/$id/annotations" \
+       --jq '.[] | select(.title == "guardrails" or .title == "tests") | .message'
+   done
+   ```
+
+   Then:
+   - its body's "Warnings" section lists each line the `guardrails` and
+     `tests` checks wrote, at the head that merges, with one line on why
+     each is wanted;
+   - the author merges it at the reviewed head, pinned
+     (`gh api -X PUT repos/<owner>/<repo>/pulls/<n>/merge -f sha=<head>`);
+   - then tells the maintainer in the conversation: the pull request, its
+     warnings, and the review's link. The next publication's summary lists
+     it again, for its release review.
 
 ## The reviewer's prompts
 
@@ -125,7 +161,8 @@ fresh session reviews everything it ships since the last release:
 2. **Start the review** with the prompt below, word for word, with only the
    number filled in. Steps 2 to 4 and 6 above apply: `security-review`
    too, its verdict posted on the release pull request, every finding
-   answered, and the maintainer reading it before their go. Step 6's
+   answered, and the maintainer reading it before approving the release's
+   environment. Step 6's
    verification review doesn't apply: a release's next review is step 3's,
    with the release prompt, on the session's own model, over everything
    since the reviewed commit, `main`'s merged commits included. The
@@ -136,20 +173,19 @@ fresh session reviews everything it ships since the last release:
    "should fix" in what ships is fixed or reverted on `main`, in a pull
    request of its own (a release branch takes only versions and
    changelogs); then step 3.
-3. **The verdict names the commit it reviewed.** The go names that commit,
-   and the release merges only while its head is that commit and contains
-   `main`'s tip: a squash merge ships `main`'s tip with the release's
-   diff, so a commit merged into `main` after the review would ship
-   unread. If either moved, bring the branch up to date again, review the
-   change since the reviewed commit the same way, and ask for a go naming
-   the new head. Merge with the head pinned (`gh api -X PUT
+3. **The verdict names the commit it reviewed.** The release merges only
+   while its head is that commit and contains `main`'s tip: a squash
+   merge ships `main`'s tip with the release's diff, so a commit merged
+   into `main` after the review would ship unread. If either moved, bring
+   the branch up to date again, and review the change since the reviewed
+   commit the same way before merging. Merge with the head pinned (`gh api -X PUT
    repos/<owner>/<repo>/pulls/<n>/merge -f sha=<reviewed head>`), right
    after checking `main`'s tip; once `main` requires up-to-date branches
    (ADR 0028, step 2), GitHub closes the gap between the two.
 4. **Where it is linked:** in the pull request's "Independent review"
    line, or, on a pull request a workflow wrote (Version Packages,
-   "Unreleased widget changes"), the verdict's comment is the record and
-   the go names it.
+   "Unreleased widget changes"), the verdict's comment is the record, and
+   the message telling the maintainer of the merge names it.
 
 ```text
 You are an independent reviewer of a release. Pull request #<number> of

@@ -1,7 +1,11 @@
 // ADR 0028, decision 3: what is delivery is listed; everything else is a
-// guardrail, which needs the maintainer's approving review of the head
-// commit. A `version` moves only in the Version Packages pull request
-// (its author is in .github/guardrails.json's releaseAuthors).
+// guardrail. ADR 0031, decision 3: a guardrail is a warning, which an
+// independent review reads before an agent merges, and the next
+// publication's review reads again; only a weakened install defence
+// (decision 4) blocks, until the maintainer's approving review of the head
+// commit. A published package's `version` moves in the Version Packages
+// pull request (its author is in .github/guardrails.json's releaseAuthors):
+// anywhere else, it is a warning.
 //
 // The `guardrails` check runs this as the base branch's tip has it, on the
 // pull request read as data: the paths it changes, and the base's and the
@@ -16,11 +20,13 @@ import {
   DEPENDENCY_FIELDS,
   lockfileChange,
   manifestChange,
+  manifestDefences,
   minimumReleaseAge,
   movesMajor,
   raisesVersion,
   resolveRange,
   workspaceChange,
+  workspaceDefences,
 } from "./deps.mjs"
 import { criteria } from "./tests-check.mjs"
 
@@ -43,6 +49,16 @@ const SHARED_GUARDED = [
   // vite.ts aliases elkjs to it by path, not by import (ADR 0015's licences).
   /^widgets\/_shared\/lib\/no-elk\.ts$/,
 ]
+
+/**
+ * ADR 0031, decision 4: the files whose every change weakens what protects
+ * an install, or runs at one or at a commit, on the maintainer's machine,
+ * the agents' and CI's: an `.npmrc` (the registry, scripts, trust), a
+ * pnpmfile (code pnpm runs at every install), and the git hooks the root's
+ * `prepare` installs. Always blocked; `.github/CODEOWNERS` gives them, and
+ * nothing else, to the maintainer (codeowners.test.mjs).
+ */
+export const INSTALL_BLOCKED = [/(^|\/)\.npmrc(\/|$)/i, /(^|\/)\.pnpmfile\.[^/]*$/i, /^\.githooks\//]
 
 /**
  * Paths that set what agents and tools do, wherever they are: instruction
@@ -331,9 +347,8 @@ const oneLine = (s) => String(s).replace(/[\u0000-\u001f\u007f]/g, "?")
 /**
  * Sorts a pull request's changes. Returns:
  * - `delivery`: whether every change is on ADR 0028's list (author aside);
- * - `reasons`: why it isn't, as lines;
- * - `refused`: what no approval lifts (a published package's `version`
- *   moved outside the Version Packages pull request);
+ * - `reasons`: why it isn't, as lines: the warnings (ADR 0031, decision 3);
+ * - `blocked`: what weakens an install's defences (decision 4), as lines;
  * - `checks`: the packages to look up in the registry.
  *
  * `files`: `[{ status, path }]`; `read.base(path)` and `read.head(path)` give
@@ -341,7 +356,7 @@ const oneLine = (s) => String(s).replace(/[\u0000-\u001f\u007f]/g, "?")
  */
 export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
   const reasons = []
-  const refused = []
+  const blocked = []
   const checks = []
   const edges = []
   // What is guarded is read at the merge-base and at the base branch's tip
@@ -350,16 +365,40 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
   const baseHas = new Set([...basePaths, ...(tip?.paths ?? [])])
   const guarded = importClosure(closureRoots(basePaths), read.base)
   if (tip) for (const f of importClosure(closureRoots(tip.paths), tip.read)) guarded.add(f)
-  // A major of what builds or checks needs the go (ADR 0030, decision 2):
-  // a range is read through the workspace's catalog where it says
-  // `catalog:`, at the base for where it moves from and at the head for
-  // where it moves to.
-  const catalogs = { base: catalogEntries(read.base("pnpm-workspace.yaml")), head: catalogEntries(read.head("pnpm-workspace.yaml")) }
+  // A major of what builds or checks is a warning (ADR 0030, decision 2;
+  // ADR 0031, decision 3): a range is read through the workspace's catalog
+  // where it says `catalog:`, at the base for where it moves from, and at
+  // the head and the base branch's tip for where it moves to, since the
+  // pull request merges into the tip.
+  const catalogs = {
+    base: catalogEntries(read.base("pnpm-workspace.yaml")),
+    head: catalogEntries(read.head("pnpm-workspace.yaml")),
+    tip: tip ? catalogEntries(tip.read("pnpm-workspace.yaml")) : null,
+  }
   const majors = (moves) => moves.map((m) => `${oneLine(m.name)} ${oneLine(m.from)} to ${oneLine(m.to)}`).join(", ")
 
   for (const { status, path, mode } of files) {
     const why = (text) => reasons.push(`${code(path)}: ${text}`)
+    const block = (text) => blocked.push(`${code(path)}: ${text}`)
     let m
+
+    // ADR 0031, decision 4, before anything else: these block, whatever
+    // else the change is.
+    if (INSTALL_BLOCKED.some((re) => re.test(path))) {
+      block("an `.npmrc`, a pnpmfile or a git hook: what protects an install, or runs at one or at a commit")
+      continue
+    }
+    if (/(^|\/)package\.json$/.test(path) && status !== "D") {
+      for (const p of manifestDefences(status === "A" ? null : read.base(path), read.head(path))) block(oneLine(p))
+    }
+    if (/(^|\/)pnpm-workspace\.yaml$/.test(path)) {
+      if (status === "D") block("removes a workspace file, and minimumReleaseAge with it")
+      else for (const p of workspaceDefences(status === "A" ? null : read.base(path), read.head(path))) block(oneLine(p))
+    }
+    if (/(^|\/)pnpm-lock\.yaml$/.test(path) && status === "A") block("a lockfile added: the check can't hold it to the registry")
+    if (/(^|\/)(package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml)$/.test(path) && status !== "D" && mode !== undefined && mode !== "100644" && mode !== "100755") {
+      block(`not a regular file (mode ${oneLine(mode)}): an install would read what it points to, unchecked`)
+    }
 
     // A symlink or a submodule is never delivery, whatever its path.
     if (status !== "D" && mode !== undefined && mode !== "100644" && mode !== "100755") {
@@ -387,13 +426,15 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
           isPrivate = JSON.parse(read.base(path)).private === true
         } catch {}
         if (/^widgets\/[a-z0-9][a-z0-9-]*\/package\.json$/.test(path) && isPrivate) why("raises the widget's version: a release")
-        else refused.push(`${code(path)}: moves its version, which only the Version Packages pull request does`)
+        else why("moves a published package's version: release.yml publishes it on the merge, so it is a release, with its release review (AGENTS.md)")
       }
       if (change.problems.length) why(change.problems.map(oneLine).join("; "))
       const major = change.ranges.filter(
-        (r) => buildsOrChecks(path, r.field, r.name) && movesMajor(resolveRange(r.from, r.name, catalogs.base), resolveRange(r.to, r.name, catalogs.head)),
+        (r) =>
+          buildsOrChecks(path, r.field, r.name) &&
+          [catalogs.head, catalogs.tip].some((to) => to && movesMajor(resolveRange(r.from, r.name, catalogs.base), resolveRange(r.to, r.name, to))),
       )
-      if (major.length) why(`a major of what builds or checks (${majors(major)}): the maintainer's go`)
+      if (major.length) why(`a major of what builds or checks (${majors(major)})`)
       continue
     }
     if (/(^|\/)(pnpm-workspace\.yaml|pnpm-lock\.yaml)$/.test(path) && status !== "M") {
@@ -407,11 +448,12 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
       const major = moved.filter(
         (e) => (e.catalog === null || used.has(`${e.catalog} ${e.name}`) || buildsOrChecks("", "", e.name)) && movesMajor(e.from, e.to),
       )
-      if (major.length) why(`a major of what builds or checks, through the catalog (${majors(major)}): the maintainer's go`)
+      if (major.length) why(`a major of what builds or checks, through the catalog (${majors(major)})`)
       continue
     }
     if (path === "pnpm-lock.yaml" && status === "M") {
       const change = lockfileChange(read.base(path), read.head(path))
+      if (change.blocked.length) block(change.blocked.map(oneLine).join("; "))
       if (change.problems.length) why(change.problems.map(oneLine).join("; "))
       checks.push(...change.toCheck)
       edges.push(...change.edges)
@@ -491,7 +533,7 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
     }
     why(status === "A" ? "a file outside what is delivery" : "outside what is delivery")
   }
-  return { delivery: reasons.length === 0, reasons, refused, checks, edges, baseHas }
+  return { delivery: reasons.length === 0 && blocked.length === 0, reasons, blocked, checks, edges, baseHas }
 }
 
 /**
@@ -536,7 +578,14 @@ export function beyondVersionPackages(files, read) {
 }
 
 /**
- * The `guardrails` check for a pull request: `{ conclusion, title, summary }`.
+ * The `guardrails` check for a pull request: `{ conclusion, title, summary }`
+ * (ADR 0031, decisions 3 and 4):
+ * - `failure` when it weakens an install's defences, until the maintainer's
+ *   approving review of the head commit (`success` then);
+ * - `neutral` with its warnings: it merges, after the independent review
+ *   that a warning asks for (`independent-review.md`);
+ * - `success` with none.
+ *
  * - `pr`: the REST pull request (user, head, base);
  * - `reviews`: the REST reviews, oldest first;
  * - `config`: `.github/guardrails.json` from the base;
@@ -548,44 +597,63 @@ export async function guardrailsCheck({ pr, reviews, files, read, basePaths, tip
   const sameRepo = pr.head?.repo?.full_name === pr.base?.repo?.full_name
   // The Version Packages pull request: its bot, from its own branch, with
   // only what release.yml writes. Anything more from that author and branch
-  // (which an agent can push to) is refused, whatever the approval.
-  const releaseAuthor = sameRepo && config.releaseAuthors.includes(author) && pr.head?.ref === "changeset-release/main"
+  // (which an agent can push to) is read as any other pull request, with a
+  // warning.
+  let releaseAuthor = sameRepo && config.releaseAuthors.includes(author) && pr.head?.ref === "changeset-release/main"
+  const warnings = []
   const beyond = releaseAuthor ? beyondVersionPackages(files, read) : []
   if (beyond.length) {
+    releaseAuthor = false
+    warnings.push(...beyond.map((l) => `the Version Packages pull request changes more than release.yml writes: ${l}`))
+  }
+  if (releaseAuthor) {
+    // Only the two packages' versions raised, their changelogs and the
+    // changesets consumed: nothing that installs or runs. Its release review
+    // reads it, and the `npm` environment's approval is the release (ADR
+    // 0031, decision 1).
     return {
-      conclusion: "failure",
-      title: "Refused: the Version Packages pull request changes more than release.yml writes",
-      summary: beyond.map((l) => `- ${l}`).join("\n"),
+      conclusion: "success",
+      title: "The Version Packages pull request: only what release.yml writes",
+      summary: "Its release review reads it before an agent merges it, and the maintainer's approval of the `npm` environment is the release (ADR 0031, decision 1).",
     }
   }
   const sorted = sortChanges({ files, read, basePaths, releaseAuthor, tip })
-  const reasons = [...sorted.reasons]
+  warnings.push(...sorted.reasons)
+  const blocked = [...sorted.blocked]
   if (sorted.checks.length || sorted.edges.length) {
-    // The stricter of the merge-base's and the tip's.
+    // The stricter of the merge-base's and the tip's. What the registry
+    // doesn't vouch for blocks: a frozen install trusts the lockfile.
     const ages = [read.base("pnpm-workspace.yaml"), tip?.read("pnpm-workspace.yaml")].filter((t) => t != null).map(minimumReleaseAge)
     const minAge = ages.some((x) => x === null) ? null : Math.max(...ages)
     const problems = await checkRegistry(sorted.checks, { lookup, minAgeMinutes: minAge ?? NaN, now, edges: sorted.edges })
-    for (const p of problems) reasons.push(`registry: ${oneLine(p)}`)
+    for (const p of problems) blocked.push(`registry: ${oneLine(p)}`)
   }
-  if (!sameRepo) reasons.push("its commits come from a fork")
-  if (![...config.agents, config.dependabot].includes(author)) reasons.push(`its author, ${code(author)}, isn't the agents' identity or Dependabot`)
+  if (!sameRepo) warnings.push("its commits come from a fork")
+  if (![...config.agents, config.dependabot].includes(author)) warnings.push(`its author, ${code(author)}, isn't the agents' identity or Dependabot`)
 
   const lines = (list) => list.map((l) => `- ${l}`).join("\n")
   const sha = String(headSha).slice(0, 7)
-  if (sorted.refused.length) {
-    return { conclusion: "failure", title: "Refused: a version moved outside the Version Packages pull request", summary: lines(sorted.refused) }
-  }
-  if (!reasons.length) {
-    return {
-      conclusion: "success",
-      title: "Delivery",
-      summary:
-        "Every change is on ADR 0028's list of delivery, by an author it lists. This isn't merge authority: AGENTS.md's \"Who merges what\" decides (ADR 0029, decision 4), and its table is the whole list. For example, a security fix needs the maintainer's go.",
+  const warned = warnings.length
+    ? `\n\nWarnings (ADR 0031, decision 3): an independent review before an agent merges it, each warning written on the pull request and told to the maintainer, and in the next publication's summary:\n\n${lines(warnings)}`
+    : ""
+  if (blocked.length) {
+    const why = `It weakens what protects an install (ADR 0031, decision 4), which the maintainer's go lifts:\n\n${lines(blocked)}${warned}`
+    if (approvedHead(reviews, config.maintainer, headSha)) {
+      // The approval lifts the block, not the warnings: they stay neutral,
+      // so the job still annotates them.
+      const title = `Install defences: approved by the maintainer at ${sha}`
+      if (warnings.length) return { conclusion: "neutral", title: `${title}; ${warnings.length} warning${warnings.length === 1 ? "" : "s"}: an independent review before an agent merges`, summary: why }
+      return { conclusion: "success", title, summary: why }
     }
+    return { conclusion: "failure", title: `Blocked: weakens an install's defences; needs the maintainer's approving review of ${sha}`, summary: why }
   }
-  const why = `It needs the maintainer's approval because:\n\n${lines(reasons)}`
-  if (approvedHead(reviews, config.maintainer, headSha)) {
-    return { conclusion: "success", title: `Guardrail, approved by the maintainer at ${sha}`, summary: why }
+  if (warned) {
+    return { conclusion: "neutral", title: `${warnings.length} warning${warnings.length === 1 ? "" : "s"}: an independent review before an agent merges`, summary: warned.trimStart() }
   }
-  return { conclusion: "failure", title: `Guardrail: needs the maintainer's approving review of ${sha}`, summary: why }
+  return {
+    conclusion: "success",
+    title: "No warning",
+    summary:
+      "Every change is on ADR 0028's list of delivery, by an author it lists, and none weakens an install's defences. This isn't merge authority: AGENTS.md's \"Who merges what\" decides.",
+  }
 }

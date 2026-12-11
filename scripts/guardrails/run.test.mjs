@@ -57,14 +57,13 @@ test("a run reads the merge commit of its own head into main's tip, nothing else
   assert.throws(() => mergedTip(`${merge} x ${head}\n`, head), /isn't the merge commit/)
 })
 
-test("fewer tests fail unless the maintainer approved the head commit", () => {
-  const head = "a".repeat(40)
-  assert.equal(testsResult([], false, head).conclusion, "success")
-  const red = testsResult(["x.test.ts: 2 fewer test calls\n"], false, head)
-  assert.equal(red.conclusion, "failure")
-  assert.match(red.title, /needs the maintainer's approving review of aaaaaaa/)
-  assert.doesNotMatch(red.summary, /\n$/)
-  assert.equal(testsResult(["x.test.ts: 2 fewer test calls"], true, head).conclusion, "success")
+test("fewer tests are a warning (ADR 0031, decision 3)", () => {
+  assert.equal(testsResult([]).conclusion, "success")
+  const warned = testsResult(["x.test.ts: 2 fewer test calls\n"])
+  assert.equal(warned.conclusion, "neutral")
+  assert.match(warned.title, /^Warning: fewer or skipped tests/)
+  assert.match(warned.summary, /x\.test\.ts: 2 fewer test calls/)
+  assert.doesNotMatch(warned.summary, /\n$/)
 })
 
 test("CODEOWNERS patterns match as GitHub reads them, the last match winning", () => {
@@ -95,24 +94,17 @@ test("CODEOWNERS patterns match as GitHub reads them, the last match winning", (
   assert.deepEqual(codeownersOf(codeownersRules(""), "x"), [])
 })
 
-test("CODEOWNERS must give the checks' code to the maintainer alone, with no error from GitHub", () => {
+test("CODEOWNERS must give the paths that always block to the maintainer alone, with no error from GitHub", () => {
   const good = "# comment\n* @me\n/docs/\n"
   assert.deepEqual(codeownersProblems(good, "me"), [])
-  assert.deepEqual(codeownersProblems("/.github/ @me\n/scripts/ @me\n", "me"), [])
+  assert.deepEqual(codeownersProblems(".npmrc @me\n.pnpmfile.* @me\n/.githooks/ @me\n", "me"), [])
   assert.deepEqual(codeownersProblems(null, "me"), [".github/CODEOWNERS isn't on the base branch"])
-  // A directory with no rule, or one that takes the owner away, lifts the review.
-  assert.deepEqual(
-    codeownersProblems("/.github/ @me\n", "me"),
-    SENTINELS.filter((p) => p.startsWith("scripts/")).map((p) => `${p} isn't the maintainer's`),
-  )
-  // `.github/*` doesn't reach .github/workflows/ on GitHub.
-  assert.deepEqual(codeownersProblems("* @me\n/.github/\n/.github/* @me\n", "me"), [
-    ".github/workflows/guardrails.yml isn't the maintainer's",
-    ".github/workflows/new.yml isn't the maintainer's",
-    ".github/actions/new/action.yml isn't the maintainer's",
-  ])
-  assert.deepEqual(codeownersProblems(`${good}/.github/workflows/\n`, "me"), [".github/workflows/guardrails.yml isn't the maintainer's", ".github/workflows/new.yml isn't the maintainer's"])
-  assert.deepEqual(codeownersProblems(`${good}/scripts/guardrails/run.mjs\n`, "me"), ["scripts/guardrails/run.mjs isn't the maintainer's"])
+  // A path with no rule, or a rule that takes the owner away, lifts the review.
+  assert.deepEqual(codeownersProblems("/.githooks/ @me\n.pnpmfile.* @me\n", "me"), [".npmrc isn't the maintainer's", "widgets/map/.npmrc isn't the maintainer's"])
+  // `/.npmrc` reaches the root's only.
+  assert.deepEqual(codeownersProblems("/.npmrc @me\n.pnpmfile.* @me\n/.githooks/ @me\n", "me"), ["widgets/map/.npmrc isn't the maintainer's"])
+  // `.githooks/*` doesn't reach what is under a folder there; a later rule takes it away.
+  assert.deepEqual(codeownersProblems(`${good}/.githooks/\n`, "me"), [".githooks/pre-push isn't the maintainer's", ".githooks/new isn't the maintainer's"])
   // Another owner shares it, wherever the rule.
   assert.deepEqual(codeownersProblems(`${good}/catalog/ @other\n`, "me"), ["line 4, /catalog/, names another owner than the maintainer"])
   assert.deepEqual(codeownersProblems("* @me @other\n", "me"), [
@@ -143,15 +135,16 @@ test("once main requires the checks, it must require the code owner's review, a 
   assert.deepEqual(rulesetProblems([review(true, true), anySource("gate")]), [])
 })
 
-test("with CODEOWNERS not in force, nothing is delivery, and no failure turns green", () => {
-  const head = "a".repeat(40)
-  const delivery = { conclusion: "success", title: "Delivery", summary: "ok" }
-  const broken = ["/scripts/ has no rule"]
-  assert.deepEqual(withCodeowners(delivery, [], false, head), delivery)
-  assert.equal(withCodeowners(delivery, broken, false, head).conclusion, "failure")
-  assert.match(withCodeowners(delivery, broken, false, head).summary, /\/scripts\/ has no rule/)
-  assert.equal(withCodeowners(delivery, broken, true, head).conclusion, "success")
-  for (const title of ["Refused: a version moved", "The check couldn't run", "Guardrail: needs the maintainer's approving review of aaaaaaa"]) {
-    assert.equal(withCodeowners({ conclusion: "failure", title, summary: "" }, broken, true, head).conclusion, "failure", title)
+test("with CODEOWNERS not in force, a warning, and no failure turns green", () => {
+  const delivery = { conclusion: "success", title: "No warning", summary: "ok" }
+  const broken = [".npmrc isn't the maintainer's"]
+  assert.deepEqual(withCodeowners(delivery, []), delivery)
+  const warned = withCodeowners(delivery, broken)
+  assert.equal(warned.conclusion, "neutral")
+  assert.match(warned.summary, /\.npmrc isn't the maintainer's[\s\S]*ok$/)
+  assert.equal(withCodeowners({ conclusion: "neutral", title: "2 warnings", summary: "" }, broken).conclusion, "neutral")
+  for (const title of ["Blocked: weakens an install's defences", "The check couldn't run"]) {
+    const kept = withCodeowners({ conclusion: "failure", title, summary: "" }, broken)
+    assert.deepEqual([kept.conclusion, kept.title], ["failure", title])
   }
 })

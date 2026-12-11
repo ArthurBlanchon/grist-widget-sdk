@@ -16,9 +16,8 @@
   and text), so a catalog widget's build no longer emits a page with no
   policy (the rest of the `/dev/` risk stays until decision 9's isolation);
   amended by the pull request that tells a major of what builds or checks
-  apart in the `guardrails` check, on its merge, which needs the
-  maintainer's go: the check reports that major as a guardrail
-  (`scripts/guardrails/deps.mjs`), so decision 4's one line resting on
+  apart in the `guardrails` check, on its merge: the check reports that
+  major as a warning (`scripts/guardrails/deps.mjs`, ADR 0031), so decision 4's one line resting on
   `AGENTS.md` alone, and decision 2's "doesn't tell that major apart yet",
   no longer hold
 - **Date:** 2026-12-06

@@ -2,7 +2,9 @@
 // existing direct dependency's range, and the lockfile it gives resolves
 // every package it adds or changes from the registry, with the registry's
 // integrity, older than minimumReleaseAge. Everything else in a manifest, the
-// workspace file or the lockfile is a guardrail.
+// workspace file or the lockfile is a warning (ADR 0031, decision 3), apart
+// from what weakens an install's defences, which blocks (decision 4): the
+// functions return it apart, as `blocked`.
 //
 // These functions read the files as text and data, as pnpm writes them
 // (lockfile v9, two spaces per level): they run none of it. The registry is
@@ -180,7 +182,11 @@ export function movesMajor(from, to) {
   if (!a || !b) return true
   const line = releaseLine(a.low)
   if (releaseLine(b.low).join(".") !== line.join(".")) return true
-  const c = compare(b.high.v, lineEnd(line))
+  // `<9.0.0` admits no 9.x, as npm's semver reads it (no prerelease
+  // unless a comparator names one), so it ends the line as `<9.0.0-0` does.
+  const end = lineEnd(line)
+  if (b.high.op === "<" && !b.high.v.pre.length) return compare({ v: b.high.v.v, pre: [] }, { v: end.v, pre: [] }) > 0
+  const c = compare(b.high.v, end)
   return b.high.op === "<" ? c > 0 : c >= 0
 }
 
@@ -324,6 +330,103 @@ export function workspaceChange(baseText, headText) {
 export function minimumReleaseAge(workspaceText) {
   const m = /^minimumReleaseAge:\s*(\d+)\s*$/m.exec(workspaceText ?? "")
   return m ? Number(m[1]) : null
+}
+
+/**
+ * The scripts npm or pnpm run on their own, at install, at a commit's
+ * `prepare`, or when packing and publishing: a manifest that adds or
+ * changes one runs new code on every machine that installs (ADR 0031,
+ * decision 4). A pre or post script of any of them too.
+ */
+export const LIFECYCLE_SCRIPTS = new Set(
+  ["install", "prepare", "publish", "pack", "uninstall", "version", "shrinkwrap"].flatMap((n) => [n, `pre${n}`, `post${n}`]).concat(["prepublishOnly", "dependencies", "pnpm:devPreinstall"]),
+)
+
+/**
+ * What a package.json change does to an install's defences (ADR 0031,
+ * decision 4): a lifecycle script added or changed, or its `pnpm` field
+ * (pnpm's settings, `onlyBuiltDependencies` among them) changed. A new
+ * manifest is read against `{}`; removing either is free. Returns the
+ * problems, [] if none.
+ */
+export function manifestDefences(baseText, headText) {
+  let base
+  let head
+  try {
+    base = baseText == null ? {} : JSON.parse(baseText)
+    head = JSON.parse(headText)
+  } catch {
+    return ["not JSON: the check can't read its lifecycle scripts"]
+  }
+  if (!head || typeof head !== "object" || Array.isArray(head)) return ["not a JSON object: the check can't read its lifecycle scripts"]
+  const problems = []
+  const scripts = (m) => (m && typeof m.scripts === "object" && m.scripts !== null ? m.scripts : {})
+  if (head.scripts !== undefined && (typeof head.scripts !== "object" || head.scripts === null || Array.isArray(head.scripts))) {
+    problems.push("its scripts aren't an object")
+  }
+  for (const [name, value] of Object.entries(scripts(head))) {
+    if (LIFECYCLE_SCRIPTS.has(name) && value !== scripts(base)[name]) problems.push(`adds or changes the lifecycle script ${name}`)
+  }
+  if (head.pnpm !== undefined && JSON.stringify(head.pnpm) !== JSON.stringify(base?.pnpm)) problems.push("changes its `pnpm` settings")
+  return problems
+}
+
+/** pnpm-workspace.yaml's settings an agent may change with a warning: what is installed, not how. */
+const WORKSPACE_FREE = new Set(["packages", "catalog", "catalogs", "overrides"])
+/** Lists of packages let past a defence: adding one weakens it, removing one is free. */
+const WORKSPACE_ALLOW = new Set(["minimumReleaseAgeExclude", "allowBuilds", "onlyBuiltDependencies"])
+
+/**
+ * pnpm-workspace.yaml's top-level settings: `Map(name, [lines])`, its
+ * comments and blank lines left out, or null if the check can't read it so
+ * (an indented line before any key, a top-level line that isn't a plain
+ * `key:`, a key twice).
+ */
+export function workspaceSettings(text) {
+  const out = new Map()
+  let name = null
+  for (const line of String(text ?? "").split("\n")) {
+    if (!line.trim() || /^\s*#/.test(line)) continue
+    if (/^\S/.test(line)) {
+      const m = /^([A-Za-z][\w-]*):(.*)$/.exec(line)
+      if (!m || out.has(m[1])) return null
+      name = m[1]
+      out.set(name, [line.replace(/\s+#.*$/, "").trimEnd()])
+    } else if (name) out.get(name).push(line.replace(/\s+#.*$/, "").trimEnd())
+    else return null
+  }
+  return out
+}
+
+/**
+ * What a pnpm-workspace.yaml change does to an install's defences (ADR
+ * 0031, decision 4): `minimumReleaseAge` lowered or removed, a package added
+ * to `minimumReleaseAgeExclude`, `allowBuilds` or `onlyBuiltDependencies`
+ * (other than as `false`), or any other setting but the packages, the
+ * catalogs and the overrides changed. Keeping or tightening them is free.
+ * `baseText` null: a workspace file added, read against none. Returns the
+ * problems, [] if none.
+ */
+export function workspaceDefences(baseText, headText) {
+  const base = baseText == null ? new Map() : workspaceSettings(baseText)
+  const head = workspaceSettings(headText)
+  if (!base || !head) return ["not in the layout the check reads (plain top-level keys, each once)"]
+  const problems = []
+  const age = (lines) => (lines?.length === 1 ? (/^minimumReleaseAge:\s*(\d+)$/.exec(lines[0])?.[1] ?? null) : null)
+  for (const name of new Set([...base.keys(), ...head.keys()])) {
+    const [from, to] = [base.get(name), head.get(name)]
+    if (WORKSPACE_FREE.has(name) || JSON.stringify(from) === JSON.stringify(to)) continue
+    if (name === "minimumReleaseAge") {
+      const [a, b] = [age(from), age(to)]
+      if (b === null) problems.push("removes minimumReleaseAge, or sets it to what the check can't read")
+      else if (from && (a === null || Number(b) < Number(a))) problems.push(`lowers minimumReleaseAge from ${a} to ${b}`)
+    } else if (WORKSPACE_ALLOW.has(name)) {
+      const had = new Set((from ?? []).map((l) => l.trim()))
+      const added = (to ?? []).map((l) => l.trim()).filter((l) => !had.has(l) && l !== `${name}:` && !/:\s*false$/.test(l))
+      if (added.length) problems.push(`adds to ${name}: ${added.join(", ")}`)
+    } else problems.push(`changes the setting ${name}`)
+  }
+  return problems
 }
 
 /** Keys pnpm writes with an inline collection as their value, at 4 spaces in `packages:`. */
@@ -486,7 +589,8 @@ const REGISTRY_RESOLUTION = /^resolution: \{integrity: (sha512-[A-Za-z0-9+/]+={0
 /**
  * What a lockfile change needs from the registry, and what it may not do:
  * `{ toCheck: [{ name, version, integrity }], edges: [{ parent,
- * parentVersion, dep, version }], problems: [] }`.
+ * parentVersion, dep, version }], problems: [], blocked: [] }`, `blocked`
+ * what weakens an install's defences (ADR 0031, decision 4).
  * - every section but importers, catalogs, packages and snapshots stays as
  *   it was (settings, overrides, patched dependencies...);
  * - an importer's or catalog's version that moves is a registry version its
@@ -500,16 +604,20 @@ const REGISTRY_RESOLUTION = /^resolution: \{integrity: (sha512-[A-Za-z0-9+/]+={0
  *   added or changed is to be checked there.
  */
 export function lockfileChange(baseText, headText) {
+  // What a frozen install would trust that the check can't hold to the
+  // registry blocks (ADR 0031, decision 4): a layout it can't read, a
+  // section of settings, a package or a dependency not from the registry.
   const layout = layoutProblems(headText)
-  if (layout.length) return { toCheck: [], edges: [], problems: layout.map((p) => `not in pnpm's layout: ${p}`) }
+  if (layout.length) return { toCheck: [], edges: [], problems: [], blocked: layout.map((p) => `not in pnpm's layout: ${p}`) }
   const problems = []
+  const blocked = []
   const a = sections(baseText)
   const b = sections(headText)
   const free = new Set(["importers", "catalogs", "packages", "snapshots"])
   // overrides is a flat map pnpm may write in another order: compared as a set.
   const same = (name) => (name === "overrides" ? sortedLines(a[name]) === sortedLines(b[name]) : a[name] === b[name])
   for (const name of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    if (!free.has(name) && !same(name)) problems.push(`its ${name} section changes`)
+    if (!free.has(name) && !same(name)) (name === "overrides" ? problems : blocked).push(`its ${name} section changes`)
   }
   const catalogs = directEntries(b.catalogs)
   for (const section of ["importers", "catalogs"]) {
@@ -534,7 +642,7 @@ export function lockfileChange(baseText, headText) {
       if (!moved) continue
       const catalog = /^catalog:(.*)$/.exec(entry.specifier ?? "")
       if (!PLAIN_VERSION.test(version)) {
-        problems.push(`${section}: ${id} resolves to ${version}, not a registry version`)
+        blocked.push(`${section}: ${id} resolves to ${version}, not a registry version`)
       } else if (isPlainRange(entry.specifier)) {
         if (!satisfies(version, entry.specifier)) problems.push(`${section}: ${id} resolves to ${version}, which ${entry.specifier} doesn't allow`)
       } else if (catalog && section === "importers") {
@@ -554,7 +662,7 @@ export function lockfileChange(baseText, headText) {
     const resolution = text.split("\n").find((l) => l.startsWith("resolution:")) ?? ""
     const integrity = REGISTRY_RESOLUTION.exec(resolution)?.[1]
     if (!name || !PLAIN_VERSION.test(version) || !integrity) {
-      problems.push(`packages: ${key} isn't resolved from the registry by integrity`)
+      blocked.push(`packages: ${key} isn't resolved from the registry by integrity`)
       continue
     }
     const was = from[key]?.split("\n").find((l) => l.startsWith("resolution:"))
@@ -595,15 +703,15 @@ export function lockfileChange(baseText, headText) {
       if (was !== undefined && was.replace(/\(.*$/, "") === value.replace(/\(.*$/, "")) continue
       const version = value.replace(/\(.*$/, "")
       if (!PLAIN_VERSION.test(version)) {
-        problems.push(`snapshots: ${key} depends on ${dep} as ${value}, not a registry version of it`)
+        blocked.push(`snapshots: ${key} depends on ${dep} as ${value}, not a registry version of it`)
         continue
       }
-      if (!(`${dep}@${version}` in to)) problems.push(`snapshots: ${key} depends on ${dep}@${version}, which packages doesn't resolve`)
-      if (!PLAIN_VERSION.test(parentVersion)) problems.push(`snapshots: ${key} isn't a registry version`)
+      if (!(`${dep}@${version}` in to)) blocked.push(`snapshots: ${key} depends on ${dep}@${version}, which packages doesn't resolve`)
+      if (!PLAIN_VERSION.test(parentVersion)) blocked.push(`snapshots: ${key} isn't a registry version`)
       else edges.push({ parent, parentVersion, dep, version, overrides: overrides[dep] ?? [] })
     }
   }
-  return { toCheck, edges, problems }
+  return { toCheck, edges, problems, blocked }
 }
 
 /**

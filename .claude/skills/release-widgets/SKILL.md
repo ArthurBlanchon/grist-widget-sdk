@@ -77,7 +77,13 @@ good, and the site with them
    faster"), never pasted from an issue or a package's notes.
 4. **One pull request** with every widget released this time, and the
    site's version raised a patch (`apps/www/package.json`): without it no
-   run releases the widgets (`AGENTS.md`). Its body
+   run releases the widgets (`AGENTS.md`). The daily run's branch takes
+   only widgets' versions and changelogs, and fails on anything else: so
+   the publication is a pull request of your own, from your branch, with
+   the versions and lines of "Unreleased widget changes" and the site's
+   raise; once it merges, the next daily run drops those widgets and
+   closes its pull request. Never merge that one as it is: its versions
+   would be released by no run. Its body
    lists the widgets, their versions and why. CI checks them all in a real
    Grist and compares each with its last release: read those lines, and
    say for every change on screen whether it is intended. Bring it up to

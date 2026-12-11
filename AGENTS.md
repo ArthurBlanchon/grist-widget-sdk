@@ -94,10 +94,12 @@ and checks that the runs of its push that release it have succeeded:
 `Publish` (`publish.yml`) for the site's version, which a widget's
 travels with, `release` (`release.yml`) for a package's
 (`gh api "repos/ArthurBlanchon/grist-widget-sdk/actions/runs?head_sha=<that commit>&event=push"`).
-No run found for that commit counts as not released: the freeze holds
-(a widget's version raised without the site's has no `Publish` run:
-until then only the publication pull request that releases it, or the
-pull request reverting it, merges into `main`).
+A commit merged before `publish.yml` (#221) was released by its
+`Deploy apps to GitHub Pages` run instead of `Publish`. No run found for
+that commit counts as not released: the freeze holds (a widget's version
+raised without the site's has no `Publish` run: until then only the
+publication pull request that releases it, or the pull request reverting
+it, merges into `main`).
 
 **A deployment waiting on an environment's reviewer** (`publication`'s
 and `npm`'s included) is the maintainer's to approve, reject or cancel, in
@@ -109,7 +111,7 @@ refuses the calls that would, by mistake
 **Until the hosts serve the `site` branch** (the maintainer's setup,
 `TODO.md`, section 1), Cloudflare's production project still builds
 `main`, and its `/dev/` still serves `main` on the released widgets'
-origin: what an agent merges there is live, so a warning about the
+origin (github.io keeps its last deployment, as nothing deploys it): what an agent merges there is live, so a warning about the
 site's code, a widget's policy or what its build emits gets the same
 care as a release.
 

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { test } from "node:test"
 
-import { archiveProblems, publicationProblems } from "./publication-check.mjs"
+import { archiveProblems, isAbove, publicationProblems } from "./publication-check.mjs"
 
 function archive(files) {
   const dir = mkdtempSync(join(tmpdir(), "publication-"))
@@ -68,4 +68,19 @@ test("a publication is built from the commit that raised the site's version, or 
   assert.deepEqual(publicationProblems(history([{ id: "c3", version: "0.1.0", tree: "t2" }, ...line.slice(1)]), "c3").problems, [])
   // No version the check can read.
   assert.match(publicationProblems(history([{ id: "c1", version: "next", tree: "t" }]), "c1").problems.join(), /no x\.y\.z version/)
+})
+
+test("a lowered site version (a refused publication reverted) publishes nothing", () => {
+  assert.equal(isAbove("0.0.11", "0.0.10"), true)
+  assert.equal(isAbove("0.1.0", "0.0.99"), true)
+  assert.equal(isAbove("0.0.10", "0.0.11"), false)
+  assert.equal(isAbove("1.0.0", "1.0.0"), false)
+  const line = [
+    { id: "c3", version: "0.0.10", tree: "t3" },
+    { id: "c2", version: "0.0.11", tree: "t2" },
+    { id: "c1", version: "0.0.10", tree: "t1" },
+  ]
+  assert.match(publicationProblems(history(line), "c3").problems.join(), /site 0\.0\.10: not above the version declared before it \(0\.0\.11\)/)
+  // Raised again above it: a publication.
+  assert.deepEqual(publicationProblems(history([{ id: "c4", version: "0.0.12", tree: "t4" }, ...line]), "c4").problems, [])
 })

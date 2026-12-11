@@ -426,6 +426,7 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
           isPrivate = JSON.parse(read.base(path)).private === true
         } catch {}
         if (/^widgets\/[a-z0-9][a-z0-9-]*\/package\.json$/.test(path) && isPrivate) why("raises the widget's version: a release")
+        else if (path === "apps/www/package.json") why("changes the site's version: a raise is a publication (publish.yml), a release with its release review (AGENTS.md)")
         else why("moves a published package's version: release.yml publishes it on the merge, so it is a release, with its release review (AGENTS.md)")
       }
       if (change.problems.length) why(change.problems.map(oneLine).join("; "))

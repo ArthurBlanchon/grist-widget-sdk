@@ -362,9 +362,11 @@ public repositories since 2026-12-02. Leave that block in place.
    Do step 3 first, or the next publication can't push.
 3. **The publication's deploy key.**
    - Make a key pair: `ssh-keygen -t ed25519 -N "" -f site-deploy`.
-   - Settings, Deploy keys: add `site-deploy.pub`, with write access.
-     Check it is the repository's only deploy key: the ruleset lets any
-     deploy key through.
+   - Settings, Deploy keys: add `site-deploy.pub`, with write access,
+     and delete the old `widgets-dist` key, so that it is the
+     repository's only deploy key: the ruleset lets any deploy key
+     through. No release needs the old one meanwhile: the next is this
+     workflow's.
    - Settings, Environments: create `publication` before the first
      publication pull request merges (GitHub would otherwise create it,
      with no reviewer, the first time `publish.yml` names it): deployment
@@ -384,7 +386,7 @@ public repositories since 2026-12-02. Leave that block in place.
      project on the branch `site`, with no build command and `root` as its
      output ([site deploy](./site-deploy.md)). Then delete the
      `widgets-dist` environment and its `WIDGETS_DIST_DEPLOY_KEY`, which
-     nothing names any more, and the old deploy key.
+     nothing names any more.
    - Give the `npm` environment the same: you as its required reviewer,
      with "Prevent self-review" on, the Version Packages pull request merged
      by the agents' identity, and its run approved only for that merge

@@ -62,6 +62,13 @@ export function archiveProblems(dir) {
   return problems
 }
 
+/** Whether x.y.z `a` is above `b`. */
+export function isAbove(a, b) {
+  const [x, y] = [a, b].map((v) => v.split(".").map(Number))
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]
+  return false
+}
+
 /** git over the checkout in `dir`. */
 export function gitReader(dir) {
   const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
@@ -95,11 +102,23 @@ export function publicationProblems(git, commit) {
   const version = git.version(commit)
   if (!version || !SEMVER.test(version)) return { version, problems: [`${SITE_MANIFEST}: no x.y.z version at ${commit}`] }
   let first = null
+  let before = null
   for (const c of git.touching(commit)) {
-    if (git.version(c) !== version) break
+    if (git.version(c) !== version) {
+      before = git.version(c)
+      break
+    }
     first = c
   }
   if (!first) return { version, problems: [`site ${version}: no commit on main's first-parent line declares it`] }
+  // A refused publication is reverted: the revert lowers the version, and
+  // publishes nothing (publish.yml's plan doesn't start; this refuses it).
+  if (before && SEMVER.test(before) && !isAbove(version, before)) {
+    return {
+      version,
+      problems: [`site ${version}: not above the version declared before it (${before}); a lowered version publishes nothing: raise it in a new publication pull request`],
+    }
+  }
   if (first === commit || git.tree(first) === git.tree(commit)) return { version, problems: [] }
   return {
     version,

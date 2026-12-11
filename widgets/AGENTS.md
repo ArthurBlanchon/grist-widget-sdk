@@ -149,7 +149,12 @@ For every widget at once, as CI runs it:
 `pnpm --filter "./widgets/**" -r --workspace-concurrency=1 run <script>`.
 After a build, `node scripts/widgets/check-widgets.mjs --sizes` checks each
 bundle against its budget (`bundle-kb` in the spec, 125 KB gzipped by
-default). In a real Grist (Docker), with axe and a dark screenshot:
+default), and that `dist/` holds only the widget's `index.html`, the one
+page that carries its policy (ADR 0016), and the types a build ships
+(`scripts/widgets/dist.mjs`'s `SHIPPED`: scripts, styles, fonts, raster
+images, data, text). An SVG, HTML or XML file is refused, so draw an SVG
+as a component: one in `public/`, or an import Vite doesn't inline, is
+emitted as a file. In a real Grist (Docker), with axe and a dark screenshot:
 `pnpm e2e:grist widgets/<slug> --build --axe --themes --standard` (the
 standard criteria: 320 and 1,280 px, the keyboard path, read-only). With
 `--baseline <a checkout of widgets-dist>`, it also compares each widget's

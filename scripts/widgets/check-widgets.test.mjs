@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { changelogEntries, checkChangelog, checkLicences, licenceAllowed, checkStatic, columnsSection, criteria, declarationProblems, designViolations, listWidgets, parseFrontMatter, specColumns, STANDARD_CRITERIA, namesTest, standardCriteria } from "./check-widgets.mjs"
+import { changelogEntries, checkChangelog, checkDocuments, checkLicences, licenceAllowed, checkStatic, columnsSection, criteria, declarationProblems, designViolations, listWidgets, parseFrontMatter, specColumns, STANDARD_CRITERIA, namesTest, standardCriteria } from "./check-widgets.mjs"
 
 test("front matter is key: value lines", () => {
   const { data, body } = parseFrontMatter("---\nslug: a\naccess: read table\n---\n# A\n")
@@ -168,4 +168,23 @@ test("a built widget's shipped licences are checked from dist/licenses.json", as
     { name: "elkjs", version: "0.12.0", license: "EPL-2.0 OR GPL-3.0-or-later" },
   ]))
   assert.deepEqual(checkLicences(dir).map((p) => p.split(" is ")[0]), ["licence: elkjs@0.12.0"])
+})
+
+test("a built widget ships its index.html and the listed types, and no link", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs")
+  const { tmpdir } = await import("node:os")
+  const { join } = await import("node:path")
+  const dir = mkdtempSync(join(tmpdir(), "docs-"))
+  assert.match(checkDocuments(dir)[0], /missing/)
+  mkdirSync(join(dir, "dist", "assets"), { recursive: true })
+  for (const f of ["index.html", "assets/index-Ab.js", "assets/logo.png"]) writeFileSync(join(dir, "dist", f), "")
+  assert.deepEqual(checkDocuments(dir), [])
+  writeFileSync(join(dir, "dist", "assets", "icon.svg"), "<svg/>")
+  writeFileSync(join(dir, "dist", "assets", "frame.html"), "")
+  writeFileSync(join(dir, "dist", "assets", "route.gpx"), "<gpx/>")
+  assert.deepEqual(checkDocuments(dir).map((p) => p.split(":")[0]).sort(), ["dist/assets/frame.html", "dist/assets/icon.svg", "dist/assets/route.gpx"])
+  const { symlinkSync } = await import("node:fs")
+  mkdirSync(join(dir, "elsewhere"))
+  symlinkSync(join(dir, "elsewhere"), join(dir, "dist", "linked"))
+  assert.ok(checkDocuments(dir).includes("dist/linked: a symbolic link"))
 })

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 
-import { compareVersions, declaredVersions, latestVersion, majorChannels, releasedVersions, unreleased } from "./dist.mjs"
+import { compareVersions, declaredVersions, latestVersion, majorChannels, releasedVersions, strayFiles, unreleased } from "./dist.mjs"
 
 test("versions compare as numbers, not text", () => {
   assert.equal(compareVersions("0.10.0", "0.9.9"), 1)
@@ -38,4 +38,11 @@ test("each major's channel is its newest version, so a new major never reaches i
   assert.deepEqual(majorChannels(["0.1.0", "0.2.1", "1.0.0", "0.10.0", "1.2.0", "2.0.0"]), { v0: "0.10.0", v1: "1.2.0", v2: "2.0.0" })
   assert.deepEqual(majorChannels(["0.1.0"]), { v0: "0.1.0" })
   assert.deepEqual(majorChannels([]), {})
+})
+
+test("a widget's build ships its index.html and the listed types, nothing else", () => {
+  const paths = ["index.html", "assets/index-Ab.js", "assets/w.mjs", "assets/a.css", "a.json", "CHANGELOG.md", "ATTRIBUTION.md", "THIRD_PARTY.txt", "x.geojson", "assets/f.woff2", "assets/i.png", "assets/m.wasm"]
+  assert.deepEqual(strayFiles(paths), [])
+  const refused = ["assets/a.html", "a.htm", "b.svg", "c.svgz", "d.xml", "e.xhtml", "f.xsl", "route.gpx", "places.kml", "g.rdf", "h.mml", "LICENSE", "sub/index.html", "INDEX.HTML", "x.JS"]
+  assert.deepEqual(strayFiles([...paths, ...refused]), refused)
 })

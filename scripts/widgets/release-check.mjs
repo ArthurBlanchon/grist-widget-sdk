@@ -9,7 +9,8 @@
 //   - <slug>/<x.y.z>/... for the version the commit declares for <slug>
 //     (widgets/<slug>/package.json), which widgets-dist doesn't have yet,
 //     with an index.html, and a release.json naming that slug, version and
-//     commit;
+//     commit; nothing in it but that index.html and the types a build ships
+//     (dist.mjs's SHIPPED): any other page would carry no policy (ADR 0016);
 //   - <slug>/demo/demo.grist and demo.json, for a widget whose version the
 //     archive releases: a demo travels with its widget's release, never
 //     alone;
@@ -27,7 +28,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 
-import { declaredVersions, SLUG } from "./dist.mjs"
+import { declaredVersions, SLUG, strayFiles } from "./dist.mjs"
 
 const ROUTING = new Set(["_headers", "_redirects", "_routes.json", "_worker.js", "functions"])
 const VERSION_FILE = /^([a-z0-9][a-z0-9-]*)\/(\d+\.\d+\.\d+)\/[A-Za-z0-9._@+/-]+$/
@@ -120,6 +121,7 @@ export function checkRelease({ archive, dist, declared, commit, git }) {
       problems.push(`${path}: not a widget's slug`)
     } else if (v) {
       const [, slug, version] = v
+      if (strayFiles([path.slice(slug.length + version.length + 2)]).length) problems.push(`${path}: not a type a widget's build ships (dist.mjs's SHIPPED): a page other than its index.html would carry no Content Security Policy (ADR 0016)`)
       if (declared[slug] !== version) problems.push(`${path}: the commit declares ${slug}@${declared[slug] ?? "nothing"}, not ${version}`)
       else versions.add(`${slug}@${version}`)
     } else if (d) {

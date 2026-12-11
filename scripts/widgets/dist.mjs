@@ -94,3 +94,17 @@ export const UNRELEASED_PLACEHOLDER = "- (To write: what changed for the people 
 
 /** A catalog widget's slug: lowercase words joined by dashes, nothing else. */
 export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
+
+/**
+ * What a widget's build may ship besides its own `index.html`, the one page,
+ * where the build writes its Content Security Policy (ADR 0016): scripts,
+ * styles, fonts, raster images, data and text, none of which a browser opens
+ * as a document that runs scripts. Anything else (HTML, SVG, the XML family,
+ * a type no one listed) could be a page with no policy on the widgets'
+ * origin (ADR 0030), so `check-widgets --sizes` and `release-check` refuse
+ * it. A new type a widget needs is added here, with the maintainer's go.
+ */
+export const SHIPPED = /\.(?:m?js|css|json|map|woff2?|ttf|otf|png|jpe?g|gif|webp|avif|ico|wasm|md|txt|geojson)$/
+
+/** The paths, relative to a widget's build, that are neither its index.html nor of a type it may ship. */
+export const strayFiles = (paths) => paths.filter((p) => p !== "index.html" && !SHIPPED.test(p))

@@ -69,11 +69,6 @@ The reasoning behind 0.4.0, and what it left for later, is the
 
 ## 1. The release train, then continuous delivery
 
-- [ ] **No page without the policy in a widget's build** (ADR 0016,
-  ADR 0030; the maintainer's go, it changes `widgets/_shared/`'s checks or
-  `scripts/`): `check-widgets` and `release-check` refuse any HTML, SVG or
-  XML document other than `index.html` in a widget's build, or the site
-  sets a CSP header for `/widgets/:slug/:folder/*`.
 - [ ] **A major of a build or check dependency told apart by the check**
   (ADR 0030, decision 4; the maintainer's go): `deps.mjs` reports a major
   move as a guardrail in `devDependencies`, the root's and `apps/www`'s

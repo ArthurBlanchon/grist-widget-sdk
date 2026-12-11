@@ -42,6 +42,7 @@ import { copyGristStatic } from "./site/grist-static.mjs"
 import { siteHeaders } from "./site/headers.mjs"
 import { redirectFiles } from "./site/redirects.mjs"
 import { projectFunctions, routingFiles } from "./site/routing.mjs"
+import { devPointerPage, siteTarget } from "./site/targets.mjs"
 import { assess, measure } from "./site/budget.mjs"
 import { writeSiteCatalog } from "./widgets/catalog.mjs"
 import { declaredVersions, latestVersion, majorChannels, RELEASE_BRANCH, releasedVersions, unreleased } from "./widgets/dist.mjs"
@@ -104,10 +105,13 @@ function run(args, env) {
 // branch doesn't have yet is waited for, since the release job builds it on the
 // same push; it is never built here. Any other build (a pull request's preview,
 // a local run) serves such a version from its /dev/ build, so a preview shows it.
+//
+// SITE_TARGET says which: `production` (what a publication releases, no
+// widget built from source), `dev` (main's own origin), or unset for the
+// deploy above, until the publication replaces it (scripts/site/targets.mjs,
+// ADR 0031).
 const WIDGETS_DIST_REPO = process.env.WIDGETS_DIST_REPO?.trim() || "ArthurBlanchon/grist-widget-sdk"
-const isMainBuild = process.env.CF_PAGES_BRANCH
-  ? process.env.CF_PAGES_BRANCH === "main"
-  : process.env.GITHUB_REF === "refs/heads/main"
+const target = siteTarget(process.env)
 
 /** A copy of the widgets-dist branch in `dest`, or null when there is none yet. */
 async function fetchReleasedWidgets(dest) {
@@ -118,7 +122,7 @@ async function fetchReleasedWidgets(dest) {
   try {
     res = await fetch(url, { cache: "no-store" })
   } catch (err) {
-    if (isMainBuild) throw err
+    if (target.failOnFetchError) throw err
     console.warn(`::warning::${url}: ${err.message}; building without released widgets`)
     return null
   }
@@ -141,18 +145,17 @@ async function buildCatalogWidgets() {
   let distDir = await fetchReleasedWidgets(join(scratch, `dist-${attempt}`))
   let missing = unreleased(declared, releasedVersions(distDir))
   // Cloudflare builds main on the same push as the release job: wait for it.
-  const canWait = isMainBuild && !process.env.WIDGETS_DIST_DIR
-  while (missing.length && canWait && attempt < 20) {
+  while (missing.length && target.waitForRelease && attempt < 20) {
     console.log(`Waiting for the release of ${missing.map((m) => `${m.slug}@${m.version}`).join(", ")}`)
     await new Promise((r) => setTimeout(r, 30_000))
     attempt++
     distDir = await fetchReleasedWidgets(join(scratch, `dist-${attempt}`))
     missing = unreleased(declared, releasedVersions(distDir))
   }
-  if (missing.length && isMainBuild) {
+  if (missing.length && target.failOnUnreleased) {
     throw new Error(
-      `main declares widget versions ${RELEASE_BRANCH} doesn't have: ` +
-        `${missing.map((m) => `${m.slug}@${m.version}`).join(", ")} (the release job of deploy-apps.yml builds them)`,
+      `the tree declares widget versions ${RELEASE_BRANCH} doesn't have: ` +
+        `${missing.map((m) => `${m.slug}@${m.version}`).join(", ")} (the release job builds them; a ${target.target} build never does)`,
     )
   }
 
@@ -162,8 +165,14 @@ async function buildCatalogWidgets() {
     versions[slug] = [...list]
   }
   // /dev/: every widget built from the source this build has. A version that
-  // isn't released yet (a pull request's preview, a local run) is that build.
+  // isn't released yet (a pull request's preview, a local run, dev) is that
+  // build. Production builds nothing from source: /dev/ says where dev is.
   for (const slug of Object.keys(declared)) {
+    if (!target.buildSource) {
+      mkdirSync(join(out, slug, "dev"), { recursive: true })
+      writeFileSync(join(out, slug, "dev", "index.html"), devPointerPage(target.devUrl, slug))
+      continue
+    }
     console.log(`Building ${slug} from source at /widgets/${slug}/dev/`)
     execFileSync(
       "pnpm",
@@ -171,7 +180,7 @@ async function buildCatalogWidgets() {
       { cwd: repoRoot, stdio: "inherit" },
     )
   }
-  for (const { slug, version } of missing) {
+  for (const { slug, version } of target.serveUnreleased ? missing : []) {
     console.log(`${slug}@${version} is not released yet: the preview serves its source build there`)
     cpSync(join(out, slug, "dev"), join(out, slug, version), { recursive: true })
     versions[slug] = [...(versions[slug] ?? []), version]
@@ -266,7 +275,7 @@ if (projectFunctions(repoRoot).length) {
 }
 
 console.log(
-  `Building site\n  SITE_BASE        ${siteBase || "(domain root)"}\n` +
+  `Building site\n  target           ${target.target}\n  SITE_BASE        ${siteBase || "(domain root)"}\n` +
     `  grist-static base     ${gristStaticBase}\n` +
     `  template preview base ${templatePreviewBase}\n` +
     `  served at             ${siteUrl}\n` +
@@ -357,7 +366,7 @@ writeFileSync(join(outDir, ".nojekyll"), "")
 // hardening everywhere, the docs framed only by the site itself, widgets
 // embeddable by any Grist, and grist-static readable cross-origin for
 // widgets' own demo pages (scripts/site/headers.mjs).
-writeFileSync(join(outDir, "_headers"), siteHeaders())
+writeFileSync(join(outDir, "_headers"), siteHeaders({ noindex: target.noindex }))
 
 // Pages that left the site: a one-line page at each old path sends the
 // reader on, the same on both origins (scripts/site/redirects.mjs).

@@ -79,10 +79,6 @@ The reasoning behind 0.4.0, and what it left for later, is the
 
 ## 1. The publication, then continuous delivery
 
-- [ ] **A major of a build or check dependency told apart by the check**
-  (ADR 0030, decision 4): `deps.mjs` reports a major move as a warning
-  (ADR 0031) in `devDependencies`, the root's and `apps/www`'s manifests,
-  and `catalog:` entries used as one.
 - [ ] **The publication** ([ADR 0031](./docs/decisions/0031-publication.md)):
   nothing reaches the people using the site without a publication the
   maintainer approves; `main` is dev, on `dev.gristwidgets.com`. It takes

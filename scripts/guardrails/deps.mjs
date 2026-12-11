@@ -135,6 +135,113 @@ export function satisfies(versionText, range) {
   })
 }
 
+/** A plain range's one interval, `{ low, high: { v, op } }`; null with `||`, or with no bound on either side. */
+function interval(range) {
+  if (!isPlainRange(range) || range.includes("||")) return null
+  const s = range.trim()
+  const list = []
+  const hyphen = /^(\S+)\s+-\s+(\S+)$/.exec(s)
+  if (hyphen) list.push(...(bounds(">=", hyphen[1]) ?? []), ...(bounds("<=", hyphen[2]) ?? []))
+  else {
+    for (const c of s.split(/\s+/)) {
+      const m = /^(<=|>=|<|>|=|\^|~)?(.+)$/.exec(c)
+      const b = m && bounds(m[1] ?? "", m[2])
+      if (!b) return null
+      list.push(...b)
+    }
+  }
+  let low = null
+  let high = null
+  for (const [op, v] of list) {
+    if ((op === ">=" || op === ">" || op === "=") && (!low || compare(v, low) > 0)) low = v
+    if (op === "<" || op === "<=" || op === "=") {
+      const c = high ? compare(v, high.v) : -1
+      if (c < 0 || (c === 0 && op === "<")) high = { v, op: op === "<" ? "<" : "<=" }
+    }
+  }
+  return low && high ? { low, high } : null
+}
+
+/** A version's release line, as npm's caret reads it: its major; below 1.0.0, its minor; below 0.1.0, its patch. */
+const releaseLine = ({ v: [M, m, p] }) => (M > 0 ? [M] : m > 0 ? [0, m] : [0, 0, p])
+/** The lowest version past a release line. */
+const lineEnd = (l) => (l.length === 1 ? below(l[0] + 1, 0, 0) : l.length === 2 ? below(0, l[1] + 1, 0) : below(0, 0, l[2] + 1))
+
+/**
+ * Whether a range moved from `from` to `to` may take a new major: `to`
+ * starts on another release line than `from`, or allows a version past
+ * it (npm's caret: a 0.x minor is a major). A range with no upper bound
+ * (`>=1.0.0`, `*`), `||` or an undefined one counts as a major: in doubt,
+ * a major (`AGENTS.md`). So the lockfile can't move a dependency to
+ * another major under a range that stays: every range the check lets
+ * through has one line.
+ */
+export function movesMajor(from, to) {
+  const a = interval(from)
+  const b = interval(to)
+  if (!a || !b) return true
+  const line = releaseLine(a.low)
+  if (releaseLine(b.low).join(".") !== line.join(".")) return true
+  // `<9.0.0` admits no 9.x, as npm's semver reads it (no prerelease
+  // unless a comparator names one), so it ends the line as `<9.0.0-0` does.
+  const end = lineEnd(line)
+  if (b.high.op === "<" && !b.high.v.pre.length) return compare({ v: b.high.v.v, pre: [] }, { v: end.v, pre: [] }) > 0
+  const c = compare(b.high.v, end)
+  return b.high.op === "<" ? c > 0 : c >= 0
+}
+
+/**
+ * What builds or checks by its role, whatever field lists it (ADR 0030,
+ * decision 2): Vite and its plugins, Tailwind, shadcn, PostCSS, TypeScript,
+ * ESLint and Prettier and their plugins, Vitest, Playwright, jsdom, the
+ * bundlers and the CLIs that build, pack or release. `_shared` and the
+ * template list some under `dependencies`.
+ */
+export const BUILD_TOOL =
+  /^(?:vite|vitest|typescript|typescript-eslint|eslint|prettier|postcss|tailwindcss|shadcn|tsup|turbo|esbuild|rollup|playwright|jsdom|@changesets\/cli|@microsoft\/api-extractor|(?:eslint|prettier|postcss|vite|rollup)-(?:plugin|config)-[\w.-]+|[\w.-]+-vite-plugin|@(?:vitejs|vitest|tailwindcss|eslint|typescript-eslint|rollup|esbuild|playwright)\/[\w.-]+|@[\w.-]+\/(?:vite-plugin|eslint-plugin|eslint-config|prettier-plugin)(?:-[\w.-]+)?)$/
+
+/** The manifests whose every dependency builds or checks: the root's, and the site's (its build places the released widgets). */
+const BUILD_MANIFESTS = new Set(["package.json", "apps/www/package.json"])
+
+/**
+ * Whether a dependency builds or checks (ADR 0030, decision 2): listed in
+ * `devDependencies`, in the root's or the site's manifest, or a build tool
+ * by its name, whatever field lists it.
+ */
+export const buildsOrChecks = (path, field, name) => field === "devDependencies" || BUILD_MANIFESTS.has(path) || BUILD_TOOL.test(name)
+
+/**
+ * The catalog entries a pnpm-workspace.yaml sets: `{ "<catalog> <name>":
+ * range }`, the default catalog as `default`.
+ */
+export function catalogEntries(workspaceText) {
+  const out = {}
+  let section = null
+  let named = null
+  for (const line of (workspaceText ?? "").split("\n")) {
+    const top = /^([A-Za-z][\w-]*):/.exec(line)
+    if (top) {
+      section = top[1]
+      named = null
+      continue
+    }
+    const m = /^( +)('[^']+'|"[^"]+"|[^\s:'"#][^:]*):\s*(.*?)\s*$/.exec(line)
+    if (!m) continue
+    const key = m[2].replace(/^(['"])(.*)\1$/, "$2")
+    const value = m[3].replace(/(?:^|\s+)#.*$/, "").replace(/^(['"])(.*)\1$/, "$2")
+    if (section === "catalog" && m[1].length === 2) out[`default ${key}`] = value
+    else if (section === "catalogs" && m[1].length === 2) named = key
+    else if (section === "catalogs" && m[1].length === 4 && named) out[`${named} ${key}`] = value
+  }
+  return out
+}
+
+/** A specifier's range: itself, or for `catalog:` the entry `catalogs` (from catalogEntries) gives; undefined if none. */
+export function resolveRange(specifier, name, catalogs) {
+  const m = /^catalog:(.*)$/.exec(specifier ?? "")
+  return m ? catalogs[`${m[1] || "default"} ${name}`] : specifier
+}
+
 /** A specifier a manifest or the lockfile may move to: a plain range, or the workspace catalog. */
 const isRangeOrCatalog = (value) => isPlainRange(value) || /^catalog:[A-Za-z0-9_-]*$/.test(value ?? "")
 
@@ -183,16 +290,24 @@ export function manifestChange(baseText, headText) {
  * A pnpm-workspace.yaml change is delivery when only the values of existing
  * entries under `catalog:` (or a named catalog under `catalogs:`) move, each
  * to a plain range. Line by line: the same lines, in the same order.
+ * `moved`: `[{ catalog, name, from, to }]`, the default catalog as `default`.
  */
 export function workspaceChange(baseText, headText) {
   const a = baseText.split("\n")
   const b = headText.split("\n")
-  if (a.length !== b.length) return { problems: ["adds or removes lines"] }
+  if (a.length !== b.length) return { problems: ["adds or removes lines"], moved: [] }
   const problems = []
+  const moved = []
   let section = null
+  let named = null
   for (let i = 0; i < a.length; i++) {
     const top = /^([A-Za-z][\w-]*):/.exec(a[i])
-    if (top) section = top[1]
+    if (top) {
+      section = top[1]
+      named = null
+    }
+    const name = section === "catalogs" && /^ {2}('[^']+'|"[^"]+"|[^\s:'"#][^:]*):\s*(?:#.*)?$/.exec(a[i])
+    if (name) named = name[1].replace(/^(['"])(.*)\1$/, "$2")
     if (a[i] === b[i]) continue
     const entry = /^(\s+)('[^']+'|"[^"]+"|[^\s:'"][^:]*):\s*(\S.*?)\s*$/
     const x = entry.exec(a[i])
@@ -203,9 +318,12 @@ export function workspaceChange(baseText, headText) {
       problems.push(`line ${i + 1}: changes more than a catalog range`)
     } else if (!isPlainRange(value(y))) {
       problems.push(`line ${i + 1}: ${value(y)} isn't a plain range`)
+    } else {
+      const catalog = section === "catalog" ? "default" : named
+      moved.push({ catalog, name: x[2].replace(/^(['"])(.*)\1$/, "$2"), from: value(x), to: value(y) })
     }
   }
-  return { problems }
+  return { problems, moved }
 }
 
 /** The `minimumReleaseAge` (minutes) a pnpm-workspace.yaml sets, or null. */

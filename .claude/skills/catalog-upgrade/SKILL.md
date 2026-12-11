@@ -9,15 +9,19 @@ description: Take a dependency or SDK update across every catalog widget of gris
 ([ADR 0031](../../../docs/decisions/0031-publication.md)). An existing
 dependency's range moved merges as the agent's once green. Whatever the
 `guardrails` check warns about (a new dependency, an override, a lockfile
-change it can't read as a plain move) merges as the agent's after an
+change it can't read as a plain move, a major of what builds or checks)
+merges as the agent's after an
 [independent review](../../../docs/operations/independent-review.md),
 with each warning written on the pull request and told to the
-maintainer. A major of what builds or checks, by its role and whatever
-field lists it (vite, `@vitejs/plugin-react`, `@tailwindcss/vite`,
-`tailwindcss`, `shadcn`, TypeScript, ESLint and its plugins, Vitest, the
-CLIs, and the root's and the site's: Next, Fumadocs), is treated as a
-warning even though the check doesn't tell one apart yet: say so on the
-pull request. It takes effect at its merge, in CI and in the site's build.
+maintainer. What builds or checks goes by its role and whatever field
+lists it: what runs when building, checking or packing (vite,
+`@vitejs/plugin-react`, `@tailwindcss/vite`, `tailwindcss`, `shadcn`,
+TypeScript, ESLint and its plugins, Vitest, the CLIs), and the root's and
+the site's (Next, Fumadocs); `_shared` lists several of these under
+`dependencies`, build tools all the same
+(`scripts/guardrails/deps.mjs`, `BUILD_TOOL`). Its major takes effect at
+its merge, in CI and in the site's build: keep it in a pull request of
+its own, so the week's other updates merge without that review.
 What the check blocks (`minimumReleaseAge` or its exclusions,
 `allowBuilds`, a lockfile the registry doesn't vouch for, a lifecycle
 script) needs the maintainer's go: never work around it.

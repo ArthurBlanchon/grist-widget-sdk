@@ -263,21 +263,22 @@ forged check" below):
 same name doesn't count; the check fails closed if `main`'s rules take
 them from any other source.
 
-**`widgets-dist`** takes pushes only from its deploy key. Its ruleset lets
-nothing else create, update, delete or force-push it (nor `gh-pages`, which
-nothing uses). Only the `widgets-dist` environment holds the key, for `main`
-alone, and only `deploy-apps.yml`'s `release-widgets` job names that
-environment. So no other branch, and no older version of a workflow (which a
-dispatch from a branch would run, and which names no such environment), can
-push there: not with `GITHUB_TOKEN`, an agent's token or the owner's. The
-job checks the archive with a checkout that holds no credential; the key is
-checked out on its own only for the push, which runs nothing but git.
-Cloudflare's build of gristwidgets.com, which reads `widgets-dist`, then
-serves only what the release job pushed, as long as nothing else in the
-same build changes the copy (the MDX pages and the dependencies run there
-too, [ADR 0030](../decisions/0030-process-and-releases.md), until ADR 0028's
-decision 9 builds the released tree apart). A direct change to it (withdrawing
-a version, say) is the maintainer's: they lift the ruleset for it.
+**`widgets-dist` and `site`** take pushes only from the deploy key. Their
+ruleset lets nothing else create, update, delete or force-push them (nor
+`gh-pages`, which nothing uses). Only the `publication` environment holds
+the key, as `SITE_DEPLOY_KEY`, for `main` alone, and only `publish.yml`'s
+`publish` job names that environment. So no other branch, and no older
+version of a workflow (which a dispatch from a branch would run, and which
+names no such environment), can push there: not with `GITHUB_TOKEN`, an
+agent's token or the owner's. The job checks both archives with a checkout
+that holds no credential (`release-check.mjs`, `publication-check.mjs`);
+the key is checked out on its own only for the push, which runs nothing
+but git. GitHub Pages and the production Cloudflare project serve `site`
+as it is, with no build of their own ([site deploy](./site-deploy.md)),
+so once they do, the people using the site get only what a publication
+pushed; until then Cloudflare's production project still builds `main`
+(ADR 0031, decision 6). A direct change to either branch (withdrawing a
+version, say) is the maintainer's: they lift the ruleset for it.
 
 **`owner-actions.yml`** adds every push and review made by the owner account
 (a review through the `guardrails` run it started, by `workflow_run` from
@@ -355,38 +356,45 @@ public repositories since 2026-12-02. Leave that block in place.
       `tests-main` of the review's run must land on its head commit, and
       count there as the latest (the pull request turns mergeable). If they
       don't, say so on an issue: the re-run needs another way.
-   - `widgets-dist` and `gh-pages` take pushes from a deploy key only.
+   - `widgets-dist`, `site` and `gh-pages` take pushes from a deploy key
+     only.
 
-   Do step 3 first, or the next release can't push `widgets-dist`.
-3. **The `widgets-dist` deploy key.**
-   - Make a key pair: `ssh-keygen -t ed25519 -N "" -f widgets-dist`.
-   - Settings, Deploy keys: add `widgets-dist.pub`, with write access.
+   Do step 3 first, or the next publication can't push.
+3. **The publication's deploy key.**
+   - Make a key pair: `ssh-keygen -t ed25519 -N "" -f site-deploy`.
+   - Settings, Deploy keys: add `site-deploy.pub`, with write access.
      Check it is the repository's only deploy key: the ruleset lets any
      deploy key through.
-   - Settings, Environments: configure `widgets-dist` (GitHub creates it
-     the first time the release job names it; create it if it isn't
-     there): deployment branches `main` only, and you as its required
-     reviewer, with "Prevent self-review" on ([ADR 0029](../decisions/0029-releases-on-demand.md),
-     decision 1). `deploy-apps` names it only for a run that releases
-     something, so the reviewer holds no other deploy of the site: a
-     widget's release is your approval of that job,
+   - Settings, Environments: create `publication` before the first
+     publication pull request merges (GitHub would otherwise create it,
+     with no reviewer, the first time `publish.yml` names it): deployment
+     branches `main` only, and you as its required reviewer, with
+     "Prevent self-review" on ([ADR 0031](../decisions/0031-publication.md),
+     decision 1). `publish.yml` names it only for a push that raises the
+     site's version, so a publication is your approval of that job,
      outside any check, while a check can be forged. Approve only the run
-     of the release's own merge commit (ADR 0030). With "Prevent
-     self-review", a run your account starts (your own merge, a re-run) can't
-     be approved: release pull requests are merged as the agents' identity.
-     Add the private
-     key there as the secret `WIDGETS_DIST_DEPLOY_KEY`, then delete both
-     files.
+     of the publication's own merge commit (ADR 0030). With "Prevent
+     self-review", a run your account starts (your own merge, a re-run)
+     can't be approved: publication pull requests are merged as the
+     agents' identity. Add the private key there as the secret
+     `SITE_DEPLOY_KEY`, then delete both files. Then tell a session it is
+     done: until then a publication merges on your go (`AGENTS.md`).
+   - Once the first publication has pushed `site`: Settings, Pages, deploy
+     from the branch `site`, folder `/docs`; the production Cloudflare
+     project on the branch `site`, with no build command and `root` as its
+     output ([site deploy](./site-deploy.md)). Then delete the
+     `widgets-dist` environment and its `WIDGETS_DIST_DEPLOY_KEY`, which
+     nothing names any more, and the old deploy key.
    - Give the `npm` environment the same: you as its required reviewer,
      with "Prevent self-review" on, the Version Packages pull request merged
      by the agents' identity, and its run approved only for that merge
-     commit (ADR 0030). `github-pages` keeps no reviewer until the
-     publication (ADR 0031, part 3) replaces it: until then the site
-     deploys without you, and Cloudflare Pages has no such gate anyway.
-   - Check that the `github-pages` and `npm` environments deploy from
-     `main` only, and that Cloudflare Pages' production branch is `main`:
-     an older workflow version dispatched from a branch would otherwise
-     deploy or publish that branch's build.
+     commit (ADR 0030). `github-pages` keeps no reviewer: once Pages
+     serves the `site` branch, it deploys only what a publication pushed.
+   - Check that the `publication` and `npm` environments deploy from
+     `main` only, and that Cloudflare Pages' production branch is `site`
+     once the first publication has pushed it: an older workflow version
+     dispatched from a branch would otherwise deploy or publish that
+     branch's build.
    - Optionally, open an issue for the owner account's activity and put its
      number in `.github/guardrails.json`'s `ownerActivityIssue`.
    - Check that a branch can't carry a fork's workflow: as the agents'
@@ -534,11 +542,11 @@ the classifier grows for what an agent could do by mistake.
   - **What is left:** nothing. The cost: a pull request is updated, its
     CI runs again and a blocked pull request is approved again, whenever
     `main` moved before its merge.
-- **A push to `widgets-dist` by anyone but the release job.** That
-  includes an older version of `deploy-apps.yml` dispatched from an
-  agent's branch, which pushes as `github-actions[bot]`.
+- **A push to `widgets-dist` or `site` by anyone but the publication.**
+  That includes an older workflow dispatched from an agent's branch,
+  which pushes as `github-actions[bot]`.
   - **What protects it:** the ruleset takes pushes from the deploy key
-    only, and only `main`'s release job, through its environment, holds
+    only, and only `main`'s `publish` job, through its environment, holds
     it.
   - **What is left:** until step 3 of the setup, the agents' rules, and
     what ADR 0031 accepts: a workflow an agent merged could push it.

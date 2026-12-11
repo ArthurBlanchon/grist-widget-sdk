@@ -1,8 +1,8 @@
 # Site deploy
 
 > Read this before touching `scripts/build-site.mjs`, `scripts/site/`,
-> `.github/workflows/deploy-apps.yml`, `retry-deploy-pages.yml`,
-> `site-headers.yml` or the Cloudflare Pages project. This is the docs
+> `.github/workflows/publish.yml`, `site-headers.yml` or the Cloudflare
+> Pages projects. This is the docs
 > site's deploy, not a widget's: a widget's deploy is `grist-widget-deploy`
 > (`packages/create-grist-widget/src/deploy.mjs`).
 
@@ -65,11 +65,11 @@ path of the demo pages), so they cannot disagree.
   source at `/dev/`, a version not released yet served from that build;
   it never waits for a release, and its `_headers` add
   `X-Robots-Tag: noindex`.
-- Both fail when `widgets-dist` can't be fetched (`WIDGETS_DIST=none`
-  skips it on purpose), rather than serve every released version as
-  missing.
-- **unset**: the deploy described below, until the publication (ADR 0031,
-  part 3) replaces it.
+- Both fail when `widgets-dist` can't be fetched or doesn't exist
+  (`WIDGETS_DIST=none` skips it on purpose), rather than serve every
+  released version as missing.
+- **unset**: a pull request's or a local build, as before the publication:
+  a version not released yet served from its `/dev/` build.
 
 ```bash
 SITE_TARGET=production node scripts/build-site.mjs   # what a publication serves
@@ -111,186 +111,137 @@ npm tarball, checks it against the integrity pinned in
 would weigh on every install. A new version is a change to
 `GRIST_STATIC_VERSION` and a new line in `GRIST_STATIC_INTEGRITY`.
 
-## Catalog widgets: releases
+## The publication
 
-A catalog widget (`widgets/<slug>/`) is released by raising the `version` in
-its `package.json`, in a pull request merged after its release review (by
-an agent once the maintainer has said that `widgets-dist` requires their
-review, on their go until then); the maintainer's approval of the `widgets-dist` environment is the
-release ([ADR 0031](../decisions/0031-publication.md), `AGENTS.md`'s "Who
-merges what").
+Nothing reaches the people using the site without a publication the
+maintainer approves ([ADR 0031](../decisions/0031-publication.md)). A
+publication is the merge of the pull request that raises the site's
+version (`apps/www/package.json`, private) and the versions of the
+catalog widgets it releases, each with its changelog entry. It gets its
+release review (`independent-review.md`), and merges as `AGENTS.md`'s
+release row says. `publish.yml` then runs on that push:
+
+1. **`plan`** reads whether the push raises the site's version. A push
+   that doesn't never names the `publication` environment.
+2. **`build`**, with a read-only token and no secret, from the commit:
+   - each widget version the commit declares and `widgets-dist` lacks
+     (`scripts/widgets/release.mjs`), into `widgets-dist/<slug>/<version>/`,
+     with a `release.json` and the widget's `CHANGELOG.md`. It refuses a
+     version whose changelog has no entry for it. The demo document of each
+     widget it releases (`scripts/widgets/demos.mjs`, a real Grist in
+     Docker) goes into `widgets-dist/<slug>/demo/`;
+   - the production site twice (`SITE_TARGET=production`, from that copy
+     of `widgets-dist` with the new versions): github.io's
+     (`SITE_BASE=/<repo>/`) into `docs/`, gristwidgets.com's into `root/`;
+   - each as an archive with its sha256, and the `widgets-dist` commit it
+     started from.
+3. **`publish`**, in the `publication` environment, whose only reviewer is
+   the maintainer and which only `main` may use. It holds the deploy key
+   (`SITE_DEPLOY_KEY`), installs nothing and runs no code of the
+   repository's but the checks, from the commit (Node's built-ins only,
+   [ADR 0028](../decisions/0028-continuous-delivery.md), decision 2):
+   - the digests;
+   - `scripts/site/publication-check.mjs`: the site archive holds `docs/`
+     and `root/` only, regular files and directories, an `index.html` in
+     each, no routing file but each folder's own `_headers`, and the
+     commit is the one that raises the site's version on `main`'s
+     first-parent line, or holds the same tree;
+   - `scripts/widgets/release-check.mjs`: the widget archive holds only the
+     versions the commit declares and `widgets-dist` lacks, each built from
+     the tree its review read, and their demos.
+
+   It then pushes `widgets-dist`, then `site`, each failing if the branch
+   moved since the run read it: run the workflow again.
+
+- **Approve only the run of a publication's own merge commit,** after
+  reading its release review. The summary's lines (`Released: …`,
+  `Publishing the site …`) are the build's own claim; the checks above
+  accept only what that commit declares.
+- **The control is who the environment lists as its reviewer:** the
+  maintainer alone. Agents never approve, reject or cancel a deployment,
+  whatever account they act through; a hook in `.claude/settings.json`
+  refuses the calls that would, by mistake. "Prevent self-review" is a
+  guard against accidents only.
+- **A publication refused** is reverted. A publication whose run can no
+  longer be re-run (GitHub keeps a run re-runnable for 30 days) is raised
+  again, in a new publication pull request: `publication-check` refuses
+  the site's version from any other tree.
+- **Nothing merges into `main` after a publication's merge** until its run
+  has published it (`AGENTS.md`'s freeze).
+- `widgets-dist` must exist: recreate it from its history rather than
+  empty, since a version is never rebuilt. `site` is created by the first
+  publication.
+
+A widget's version raised without the site's isn't released: no run
+starts, and the next publication's `release-check` refuses it once what
+it is built from has changed since it was declared. Raise widget
+versions in the publication pull request.
+
 Then:
 
-1. **On the push to main,** the `release-build` job of `deploy-apps.yml`
-   builds each declared version that the `widgets-dist` branch doesn't have
-   (`scripts/widgets/release.mjs`) into `widgets-dist/<slug>/<version>/`,
-   with a `release.json` and the widget's `CHANGELOG.md` (from each widget's
-   next version: the versions released before it stay as they were). It
-   refuses a version whose changelog has no entry for it.
-   - It builds with a read-only token and no secret, and hands on what it
-     added as an archive, with its sha256 and the `widgets-dist` commit it
-     started from.
-   - The `release-widgets` job holds the write token, installs nothing and
-     runs no code of the repository's but `scripts/widgets/release-check.mjs`
-     (Node's built-ins only), from the commit
-     ([ADR 0028](../decisions/0028-continuous-delivery.md), decision 2). It
-     checks the digest, then that the archive holds only:
-     - regular files, no dotfile and no routing file;
-     - under `<slug>/<x.y.z>/`, where `x.y.z` is the version the commit's
-       `widgets/<slug>/package.json` declares and the branch doesn't have
-       (no `index.html` there), with an `index.html` and a `release.json`
-       naming that slug, version and commit;
-     - or the `demo/demo.grist` and `demo.json` of a widget whose version
-       the archive releases: a demo travels with its widget's release,
-       never alone.
-       Nothing else ties a demo to the commit yet: the release's build code
-       makes it. ADR 0029's step 3 (checked as built, shipped as checked)
-       closes it.
-
-     Both jobs run on `main` only: a dispatch from another branch releases
-     nothing. `release-widgets` runs only when the build archived a new
-     version, so a push that releases nothing never asks for the
-     `widgets-dist` environment's approval, and the site deploys without
-     it.
-     - **Approve only the run of a release's own merge commit.** The
-       summary line, `Released: … Demos: …`, is the build's own claim,
-       written by code the run installed; `release-check` then accepts
-       only the versions that commit declares and `widgets-dist` lacks,
-       and their demos.
-     - **A run to reject** (another commit's run that would build a pending
-       release from its own tree; `release-check` refuses it anyway when
-       what the release is built from changed since its merge) comes back
-       at once:
-       `retry-deploy-pages.yml` re-runs a failed or cancelled run once, so
-       reject it twice. Until it is rejected, the GitHub Pages deploy waits
-       behind it (the workflow's `pages` concurrency group). Meanwhile a
-       newer push cancels the run already pending, which the retry then
-       runs again, so the latest pending run and each retried one can ask
-       too. A rejected run skips that commit's GitHub Pages deploy: re-run
-       the release commit's own run to release and deploy, then **Re-run
-       all jobs** of the newest `main` run for GitHub Pages to serve the
-       newest tree: its `release-build` runs again, finds nothing left to
-       release, and asks nothing. "Re-run failed jobs" (and the automatic
-       retry) would keep the outputs it built from its own tree and ask
-       again, for a release that then fails on `widgets-dist` having moved:
-       reject that request. `AGENTS.md`'s rule, nothing merged
-       after a release's merge until it is released, keeps this rare.
-       When the release commit's run can no longer be re-run (GitHub
-       keeps a run re-runnable for 30 days), revert the version or raise
-       it again in a new release pull request: until then every later
-       run stops at `release-check`, and GitHub Pages keeps the last
-       deploy.
-     - **The control is who the environment lists as its reviewer:** the
-       maintainer alone. Agents never approve, reject or cancel a
-       `widgets-dist` deployment, whatever account they act through.
-     - **"Prevent self-review" is a guard against accidents only,** not a
-       second person: GitHub doesn't let the account that started a run
-       approve it, and a re-run counts as started by whoever re-ran it,
-       but a run cancelled and retried by `retry-deploy-pages.yml` comes
-       back as `github-actions[bot]`'s, which any reviewer may approve.
-       With it, a release's merge and any re-run of its run come from the
-       agents' identity, never the maintainer's account. A run no one can
-       approve holds the `pages` group: the maintainer cancels it. The
-       retry runs it again once, so it asks again: the maintainer approves
-       that one, or cancels or rejects it again.
-     - This is the behaviour until ADR 0029's step 3 moves the release out
-       of the deploy's chain, as ADR 0027's decision 5 describes.
-     - A demo made out of date by a change without a release (a widget's
-       title, required access, columns or demo data, or the demo format:
-       what `demos.mjs`'s hash covers) is made again at the widget's next
-       release. The daily "Unreleased widget changes" run lists such a
-       widget, so a release is raised for it. A change to
-       the demo page's contract (`DEMO_URL_PLACEHOLDER`, or how
-       `demo-page.mjs` patches a document) breaks the demo pages of every
-       widget not released since: it needs every widget released with it.
-       `scripts/widgets/demos.test.mjs` pins that contract, so a change to
-       it also changes a script's test: a warning, which its review reads.
-     - Taking down a public demo (real data or a key found in it) needs
-       that widget's release, or the maintainer's direct push to
-       `widgets-dist`: a fix merged without a release leaves the served
-       demo document as it is. Either needs the go, as any security fix
-       does.
-
-     It adds them and pushes, and fails if the branch moved since the build
-     read it: run the workflow again. It pushes with `widgets-dist`'s
-     deploy key, which only its environment holds, for `main` alone: once
-     the maintainer has applied its ruleset, nothing else can push
-     `widgets-dist` ([guardrails.md](./guardrails.md)).
-   - `widgets-dist` must exist: the release fails without it. Recreate it
-     from its history rather than empty, since a version is never rebuilt.
-2. **A version is never rebuilt or replaced.** A change merged without a
-   new version publishes no version, and changes no served demo document
-   (below).
-3. **Both origins serve them.** `build-site.mjs` copies the branch to
-   `/widgets/<slug>/<version>/`, the newest version of each major to
-   `/widgets/<slug>/v<major>/` and the newest of all to
-   `/widgets/<slug>/latest/`. It also builds each widget from the source it
-   has to `/widgets/<slug>/dev/`: on `main`, what is merged but not released,
-   to check in a real Grist before the release
-   ([ADR 0013](../decisions/0013-widget-channels.md)).
-   - The GitHub Pages build runs after the release job when there is one
-     to run, on a copy of the branch (`WIDGETS_DIST_DIR`).
-   - Cloudflare's build of main downloads the branch and waits, up to ten
-     minutes, for the versions main declares. It fails rather than serve
-     an unreleased version, so the previous deployment stays in place.
-     With a required reviewer on `widgets-dist`, approve a release soon
-     after its request appears (Cloudflare stops waiting about ten minutes
-     after its build of the push starts, while the release job's build
-     and demos run first), or retry Cloudflare's build of `main` once
-     `widgets-dist` is pushed: nothing rebuilds gristwidgets.com before the
-     next push to `main` otherwise, and any push merged before the approval
-     fails there the same way.
-   - **Any other build** (a pull request's preview, a local run) serves a
-     version that isn't released yet from its `/dev/` build, as a preview.
-     `WIDGETS_DIST=none` skips the download offline.
-4. **A demo page per widget** at `/widgets/<slug>/demo/`: the release job
-   also makes the demo document of each widget it releases in a real Grist
-   (Docker, `scripts/widgets/demos.mjs`) into `widgets-dist/<slug>/demo/`, once,
+1. **A version is never rebuilt or replaced.** A change merged without a
+   new version publishes no version, and changes no served demo document.
+2. **Both origins serve the released versions.** The production build
+   copies `widgets-dist` to `/widgets/<slug>/<version>/`, the newest version
+   of each major to `/widgets/<slug>/v<major>/` and the newest of all to
+   `/widgets/<slug>/latest/`. Its `/widgets/<slug>/dev/` is a one-line page
+   linking to dev ([ADR 0013](../decisions/0013-widget-channels.md), ADR
+   0031, decision 2).
+3. **A demo page per widget** at `/widgets/<slug>/demo/`, the demo document
+   in grist-static, on the widget's newest major channel. It is made once,
    and again at a later release when its title, access, columns, demo data
-   or the demo format changed. The page shows it in
-   grist-static, on the widget's newest major channel (`/v<major>/`,
-   ADR 0013).
-5. **The install URL** is the major channel,
+   or the demo format changed. A change to the demo page's contract
+   (`DEMO_URL_PLACEHOLDER`, or how `demo-page.mjs` patches a document)
+   breaks the demo pages of every widget not released since: release every
+   widget with it (`scripts/widgets/demos.test.mjs` pins it). Taking down a
+   public demo (real data or a key found in it) needs that widget's
+   release, or the maintainer's direct push to `widgets-dist`.
+4. **The install URL** is the major channel,
    `https://gristwidgets.com/widgets/<slug>/v<major>/`
-   ([ADR 0009](../decisions/0009-install-urls.md),
-   [ADR 0013](../decisions/0013-widget-channels.md)). A pinned
-   `/<version>/` never changes; `/latest/` stays for the URLs already
-   pasted.
+   ([ADR 0009](../decisions/0009-install-urls.md)). A pinned `/<version>/`
+   never changes; `/latest/` stays for the URLs already pasted.
 
 The size and file budget (`scripts/site/budget.mjs`) runs at the end of
 every build. It warns at 60 % of GitHub Pages' 1 GB or of Cloudflare's
 20,000 files, and fails past either.
 
+## Dev
+
+`main` is dev, on an origin of its own: a second Cloudflare Pages project
+on this repository serves `dev.gristwidgets.com`
+([ADR 0031](../decisions/0031-publication.md), decision 2):
+- **production branch:** `main`;
+- **build command:** `pnpm install --frozen-lockfile && SITE_TARGET=dev node scripts/build-site.mjs`;
+- **output directory:** `site`.
+
+It builds each push to `main` with no approval, and every pull request as
+a preview: the whole site, each widget built from source at `/dev/`, a
+version not released yet served from that build, nothing indexed. Dev is
+for trying, on throwaway data, never installed in a document with real
+data. github.io has no dev: a path under `arthurblanchon.github.io` would
+share the origin of every Pages site of the account.
+
 ## The GitHub Pages origin
 
-`.github/workflows/deploy-apps.yml` runs the script with
-`SITE_BASE=/<repo>/` on every push to `main` that touches `apps/www/**`,
-`packages/core/**`, `widgets/**` or `scripts/**`, and on demand. It
-publishes with `actions/upload-pages-artifact` and `actions/deploy-pages`.
-
-The repository's settings must stay as they are:
-- Settings → Pages → Source is **GitHub Actions**;
+GitHub Pages serves the `site` branch's `docs/` folder as it is:
+- Settings → Pages → Source is **Deploy from a branch**, branch `site`,
+  folder `/docs`;
 - the custom domain field is **empty**.
-
-`concurrency: { group: "pages", cancel-in-progress: false }` keeps one
-deployment in flight at a time.
-
-`deploy-pages` sometimes stalls on GitHub's side and is cancelled. The
-deploy step has a 15-minute timeout, and `.github/workflows/retry-deploy-pages.yml`
-re-runs the failed jobs once, reusing the uploaded artefact. A second
-failure is left for a person.
 
 ## The Cloudflare Pages origin
 
-A Pages project on this repository serves `gristwidgets.com`:
-- **build command:** `pnpm install --frozen-lockfile && node scripts/build-site.mjs`;
-- **output directory:** `site`;
-- **no `SITE_BASE`.**
+The production Cloudflare Pages project serves `gristwidgets.com` from the
+`site` branch as it is:
+- **production branch:** `site`;
+- **build command:** none;
+- **output directory:** `root`.
 
-It also builds every pull request. That build is both a preview and a
-second, independent run of the site build.
+It builds no pull request: previews are dev's. A publication reaches both
+origins with one push; each host takes it on its own, so one can lag the
+other by a few minutes, and a failure leaves the previous publication in
+place.
 
-Common errors:
+Common errors of a build (dev's, or a local one):
 - **"No projects matched the filters":** a `--filter` value doesn't match
   a `package.json` name.
 - **"Output directory … not found":** the root directory and the output
@@ -299,10 +250,6 @@ Common errors:
   same command.
 - **"No Wrangler configuration file found":** expected for a static
   site.
-
-The origins deploy on separate triggers, so one can lag the other by a few
-minutes. Neither depends on the other, so a failed deploy leaves the
-previous good build in place.
 
 ## The base-path trap
 

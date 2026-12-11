@@ -64,20 +64,19 @@ export function mainRuleset() {
 }
 
 /**
- * widgets-dist and gh-pages: no one creates, updates, deletes or
+ * widgets-dist, site and gh-pages: no one creates, updates, deletes or
  * force-pushes them but a deploy key, with no other bypass. The only deploy
- * key is widgets-dist's, held in the `widgets-dist` environment for `main`
- * alone, which only deploy-apps.yml's release job names: no other branch,
- * no older version of a workflow, and no token (the owner's included) can
- * push there. gh-pages isn't used (Pages deploys from Actions): it stays
- * shut.
+ * key is held in the `publication` environment for `main` alone, which
+ * only publish.yml's `publish` job names (ADR 0031, decision 6): no other
+ * branch, no older version of a workflow, and no token (the owner's
+ * included) can push there. gh-pages isn't used: it stays shut.
  */
 export function branchesRuleset() {
   return {
-    name: "widgets-dist and gh-pages: the release job's deploy key only",
+    name: "widgets-dist, site and gh-pages: the publication's deploy key only",
     target: "branch",
     enforcement: "active",
-    conditions: { ref_name: { include: ["refs/heads/widgets-dist", "refs/heads/gh-pages"], exclude: [] } },
+    conditions: { ref_name: { include: ["refs/heads/widgets-dist", "refs/heads/site", "refs/heads/gh-pages"], exclude: [] } },
     bypass_actors: [{ actor_type: "DeployKey", bypass_mode: "always" }],
     rules: [{ type: "creation" }, { type: "update" }, { type: "deletion" }, { type: "non_fast_forward" }],
   }

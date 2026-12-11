@@ -126,7 +126,12 @@ async function fetchReleasedWidgets(dest) {
     console.warn(`::warning::${url}: ${err.message}; building without released widgets`)
     return null
   }
-  if (res.status === 404) return null
+  if (res.status === 404) {
+    // No branch yet, or the wrong repository: dev would serve main under
+    // released numbers. Only a legacy build (a preview, a local run) goes on.
+    if (target.failOnFetchError) throw new Error(`${url}: HTTP 404, no ${RELEASE_BRANCH} branch (WIDGETS_DIST=none builds without it)`)
+    return null
+  }
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
   mkdirSync(dest, { recursive: true })
   const archive = `${dest}.tgz`

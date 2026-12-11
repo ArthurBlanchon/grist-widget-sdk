@@ -1,0 +1,282 @@
+name: Publish
+
+# The publication (ADR 0031, decision 1): the merge that raises the site's
+# version (apps/www/package.json) releases the catalog widget versions it
+# raises and the site, at both origins, on the maintainer's approval of
+# the `publication` environment. Nothing else reaches the people using the
+# site: `main` is dev, built by its own Cloudflare project
+# (dev.gristwidgets.com, SITE_TARGET=dev), never by this workflow.
+#
+#   - `plan`: whether this push raises the site's version. A push that
+#     doesn't never names the environment.
+#   - `build`: with a read-only token and no secret, from the commit's
+#     tree: each widget version widgets-dist doesn't have and its demo
+#     (scripts/widgets/release.mjs, demos.mjs), then the production site
+#     twice (scripts/build-site.mjs, SITE_TARGET=production), github.io's
+#     into docs/ and gristwidgets.com's into root/. Each handed on as an
+#     archive with its sha256.
+#   - `publish`: in the `publication` environment, whose only reviewer is
+#     the maintainer and which only main may use, holding the deploy key.
+#     It installs nothing and runs no code of the repository's but the
+#     checks (Node's built-ins only, scripts/ci/credential-jobs.mjs):
+#     release-check.mjs for the widgets, publication-check.mjs for the
+#     site, both from the tree the publication's review read. Then it
+#     pushes widgets-dist, then site, each failing if the branch moved.
+#
+# The hosts serve `site` as it is, with no build of their own: GitHub
+# Pages its docs/ folder, the production Cloudflare project its root/
+# folder (docs/operations/site-deploy.md). Rulesets let only the deploy
+# key update widgets-dist and site (ADR 0031, decision 6).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/www/package.json"
+
+permissions:
+  contents: read
+
+# One publication at a time, never cancelled mid-flight.
+concurrency:
+  group: publication
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+          sparse-checkout: |
+            apps/www/package.json
+
+      - name: Does this push raise the site's version?
+        id: plan
+        run: |
+          set -euo pipefail
+          now=$(jq -r .version apps/www/package.json)
+          before=$(git show HEAD^1:apps/www/package.json 2>/dev/null | jq -r .version || echo none)
+          if [ "$now" = "$before" ]; then
+            echo "The site's version stays $now: nothing to publish." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "Publishing the site $before -> $now." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "version=$now" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      base: ${{ steps.release.outputs.base }}
+      widgets-digest: ${{ steps.release.outputs.digest }}
+      widgets-changed: ${{ steps.release.outputs.changed }}
+      widgets-artifact: ${{ steps.upload-widgets.outputs.artifact-id }}
+      site-digest: ${{ steps.site.outputs.digest }}
+      site-artifact: ${{ steps.upload-site.outputs.artifact-id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter grist-widget-sdk build
+
+      - name: Build the widget versions widgets-dist doesn't have, and their demos
+        id: release
+        run: |
+          set -euo pipefail
+          dist="$RUNNER_TEMP/widgets-dist"
+          git fetch --depth=1 origin widgets-dist
+          git worktree add --detach "$dist" FETCH_HEAD
+          echo "base=$(git -C "$dist" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          added=$(node scripts/widgets/release.mjs "$dist")
+          demos=""
+          if [ -n "$added" ]; then
+            demos=$(node scripts/widgets/demos.mjs "$dist" --released "$added")
+          fi
+          echo "Released: ${added:-none}. Demos: ${demos:-none}." | tee -a "$GITHUB_STEP_SUMMARY"
+          git -C "$dist" add -A
+          git -C "$dist" diff --cached --name-only --no-renames -z > "$RUNNER_TEMP/changed"
+          if [ -s "$RUNNER_TEMP/changed" ]; then
+            tar -C "$dist" --null -T "$RUNNER_TEMP/changed" -czf "$RUNNER_TEMP/widgets-release.tgz"
+            echo "digest=$(sha256sum "$RUNNER_TEMP/widgets-release.tgz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "WIDGETS_DIST_DIR=$dist" >> "$GITHUB_ENV"
+
+      - name: Build the production site for both origins
+        id: site
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/site"
+          mkdir -p "$out"
+          SITE_TARGET=production SITE_BASE="/$REPO_NAME/" \
+            SITE_ORIGIN="https://$OWNER.github.io" node scripts/build-site.mjs
+          mv site "$out/docs"
+          SITE_TARGET=production node scripts/build-site.mjs
+          mv site "$out/root"
+          tar -C "$out" -czf "$RUNNER_TEMP/site.tgz" docs root
+          echo "digest=$(sha256sum "$RUNNER_TEMP/site.tgz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - id: upload-widgets
+        if: steps.release.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: widgets-release
+          path: ${{ runner.temp }}/widgets-release.tgz
+          retention-days: 30
+          if-no-files-found: error
+
+      - id: upload-site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: ${{ runner.temp }}/site.tgz
+          retention-days: 30
+          if-no-files-found: error
+
+  publish:
+    needs: [plan, build]
+    if: github.ref == 'refs/heads/main' && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    environment: publication
+    permissions:
+      contents: read
+    env:
+      BASE: ${{ needs.build.outputs.base }}
+      WIDGETS_DIGEST: ${{ needs.build.outputs.widgets-digest }}
+      WIDGETS_CHANGED: ${{ needs.build.outputs.widgets-changed }}
+      SITE_DIGEST: ${{ needs.build.outputs.site-digest }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.site-artifact }}
+          path: ${{ runner.temp }}/in
+
+      - if: needs.build.outputs.widgets-changed == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.widgets-artifact }}
+          path: ${{ runner.temp }}/in
+
+      - name: The archives are the ones build made
+        run: |
+          set -euo pipefail
+          check() { [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] || { echo "::error::$(basename "$1") is not the archive build made"; exit 1; }; }
+          check "$RUNNER_TEMP/in/site.tgz" "$SITE_DIGEST"
+          mkdir "$RUNNER_TEMP/site" "$RUNNER_TEMP/new"
+          tar -C "$RUNNER_TEMP/site" -xzf "$RUNNER_TEMP/in/site.tgz" --no-same-owner --no-same-permissions
+          if [ "$WIDGETS_CHANGED" = true ]; then
+            check "$RUNNER_TEMP/in/widgets-release.tgz" "$WIDGETS_DIGEST"
+            tar -C "$RUNNER_TEMP/new" -xzf "$RUNNER_TEMP/in/widgets-release.tgz" --no-same-owner --no-same-permissions
+          fi
+
+      - name: The commit and its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: The site is built from the tree the publication's review read
+        run: |
+          set -euo pipefail
+          version=$(node src/scripts/site/publication-check.mjs "$RUNNER_TEMP/site" src "$GITHUB_SHA")
+          [ "$version" = "$VERSION" ] || { echo "::error::the site's version is $version, not $VERSION"; exit 1; }
+
+      - name: Checkout widgets-dist
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: widgets-dist
+          path: widgets-dist
+          persist-credentials: false
+
+      - name: Add the new widget releases
+        id: widgets
+        run: |
+          set -euo pipefail
+          [ "$WIDGETS_CHANGED" = true ] || { echo "No widget version to release."; exit 0; }
+          accepted=$(node src/scripts/widgets/release-check.mjs "$RUNNER_TEMP/new" widgets-dist src/widgets "$GITHUB_SHA")
+          [ -n "$accepted" ] || { echo "The archive adds nothing to widgets-dist."; exit 0; }
+          cd widgets-dist
+          [ "$(git rev-parse HEAD)" = "$BASE" ] || { echo "::error::widgets-dist moved since build read it ($BASE): run this workflow again"; exit 1; }
+          cp -R "$RUNNER_TEMP/new"/. .
+          git add -A
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --no-verify -q -m "Release $(echo $accepted)" -m "From $GITHUB_SHA, site $VERSION."
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "Released: $(echo $accepted)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: The site branch's new commit
+        id: site
+        run: |
+          set -euo pipefail
+          git init -q site-branch
+          cd site-branch
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          if git ls-remote --exit-code --heads origin site >/dev/null; then
+            git fetch -q --depth=1 origin site
+            git checkout -q -B site FETCH_HEAD
+            echo "parent=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            git rm -rq --ignore-unmatch .
+          else
+            git checkout -q --orphan site
+            echo "parent=" >> "$GITHUB_OUTPUT"
+          fi
+          cp -R "$RUNNER_TEMP/site"/. .
+          git add -A
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --no-verify -q --allow-empty -m "Publish the site $VERSION" -m "From $GITHUB_SHA."
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout to push # zizmor: ignore[artipacked] -- this checkout only fetches the commits above and pushes them; it runs no code and uploads no artefact
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: widgets-dist
+          path: push
+          ssh-key: ${{ secrets.SITE_DEPLOY_KEY }}
+
+      - name: Push widgets-dist, then site
+        env:
+          WIDGETS_COMMIT: ${{ steps.widgets.outputs.commit }}
+          SITE_COMMIT: ${{ steps.site.outputs.commit }}
+          SITE_PARENT: ${{ steps.site.outputs.parent }}
+        run: |
+          set -euo pipefail
+          cd push
+          if [ -n "$WIDGETS_COMMIT" ]; then
+            git fetch --no-tags -q ../widgets-dist "$WIDGETS_COMMIT"
+            git push --no-verify origin "$WIDGETS_COMMIT:refs/heads/widgets-dist"
+          fi
+          git fetch --no-tags -q ../site-branch "$SITE_COMMIT"
+          # Fails if site moved since the commit above read it.
+          git push --no-verify --force-with-lease="refs/heads/site:$SITE_PARENT" origin "$SITE_COMMIT:refs/heads/site"
+          echo "Published the site $VERSION ($SITE_COMMIT)." >> "$GITHUB_STEP_SUMMARY"

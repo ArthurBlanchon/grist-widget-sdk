@@ -225,8 +225,9 @@ jobs:
   # Lints the workspaces the two jobs above don't. None is type-aware against
   # grist-widget-sdk, so no SDK build is needed. The template ships in every
   # scaffold: a lint error there is one in every new widget. The site is also
-  # built (next build, its type-check included), as deploy-apps.yml does
-  # after the merge: a page that doesn't build fails here, not on main.
+  # built (next build, its type-check included), as the dev build does after
+  # the merge and publish.yml at a publication: a page that doesn't build
+  # fails here, not on main.
   lint:
     needs: changes
     if: needs.changes.outputs.lint == 'true'
@@ -247,9 +248,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter ${{ matrix.workspace }} run lint
-      # The domain-root build (gristwidgets.com). deploy-apps.yml also builds
-      # it under /grist-widget-sdk/ for GitHub Pages; a failure only that base
-      # shows still surfaces after the merge.
+      # The domain-root build (gristwidgets.com). publish.yml also builds it
+      # under /grist-widget-sdk/ for GitHub Pages; a failure only that base
+      # shows surfaces at the publication, before anything is pushed.
       - name: Build the site
         if: matrix.workspace == 'www'
         run: pnpm --filter www build

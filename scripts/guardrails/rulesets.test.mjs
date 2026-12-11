@@ -24,9 +24,9 @@ test("main: no bypass, and gate, guardrails-main and tests-main from GitHub Acti
   assert.equal(r.rules.find((x) => x.type === "required_status_checks").parameters.strict_required_status_checks_policy, true)
 })
 
-test("widgets-dist and gh-pages: only a deploy key creates, updates, deletes or force-pushes them", () => {
+test("widgets-dist, site and gh-pages: only a deploy key creates, updates, deletes or force-pushes them", () => {
   const r = branchesRuleset()
   assert.deepEqual(r.bypass_actors, [{ actor_type: "DeployKey", bypass_mode: "always" }])
-  assert.deepEqual(r.conditions.ref_name.include, ["refs/heads/widgets-dist", "refs/heads/gh-pages"])
+  assert.deepEqual(r.conditions.ref_name.include, ["refs/heads/widgets-dist", "refs/heads/site", "refs/heads/gh-pages"])
   assert.deepEqual(r.rules.map((x) => x.type), ["creation", "update", "deletion", "non_fast_forward"])
 })

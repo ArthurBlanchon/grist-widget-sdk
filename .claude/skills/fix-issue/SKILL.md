@@ -68,7 +68,7 @@ screen.
    widget: raise no version. The fix merges under the authority above,
    publishes no version, and the daily "Unreleased widget changes" pull
    request prepares its release, which the maintainer's approval of the
-   `widgets-dist` environment makes
+   `publication` environment makes
    ([ADR 0031](../../../docs/decisions/0031-publication.md)). Its
    changelog line is written there, for the people using the widget, never
    pasted from the issue. **A security fix** doesn't wait for that run:

@@ -9,12 +9,14 @@ description: Build a new catalog widget of grist-widget-sdk from an accepted wid
 merges what", [ADR 0031](../../../docs/decisions/0031-publication.md)). A
 new widget is a new public promise: its install URL is served for good
 once released ([ADR 0013](../../../docs/decisions/0013-widget-channels.md)).
-Since its first merge is its first release, its pull request gets the
+Its first merge is its first release, so its pull request is a
+publication: it raises the site's version too (`apps/www/package.json`,
+a patch), or no run releases it. It gets the
 [release review](../../../docs/operations/independent-review.md#the-release-review);
 it merges at the head that review read, as `AGENTS.md`'s release row says
-(the agent's once the maintainer has said that `widgets-dist` requires
+(the agent's once the maintainer has said that `publication` requires
 their review, their go until then), and the maintainer's approval of the
-`widgets-dist` environment releases it, after they read that review.
+`publication` environment releases it, after they read that review.
 **Calls:** `triage-issue` if the request isn't `accepted`; `fix-issue`'s
 proof standard for every criterion.
 

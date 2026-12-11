@@ -534,6 +534,24 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
     }
     why(status === "A" ? "a file outside what is delivery" : "outside what is delivery")
   }
+  // A widget's version is released only by a publication, the site's raise
+  // (publish.yml, ADR 0031): raised alone, no run releases it, and the next
+  // publication refuses it once what it is built from has changed.
+  const versionOf = (text) => {
+    try {
+      return JSON.parse(text ?? "null")?.version ?? null
+    } catch {
+      return null
+    }
+  }
+  const widgetRaised = files.some(
+    ({ status, path }) => status !== "D" && /^widgets\/[a-z0-9][a-z0-9-]*\/package\.json$/.test(path) && versionOf(read.head(path)) && versionOf(read.head(path)) !== versionOf(read.base(path)),
+  )
+  const site = "apps/www/package.json"
+  const siteRaised = files.some(({ path }) => path === site) && versionOf(read.head(site)) !== versionOf(read.base(site))
+  if (widgetRaised && !siteRaised && !releaseAuthor) {
+    reasons.push(`${code(site)}: a widget's version is raised without the site's: publish.yml runs only on the site's raise, so no run would release it (AGENTS.md); raise the site's version in the same pull request`)
+  }
   return { delivery: reasons.length === 0 && blocked.length === 0, reasons, blocked, checks, edges, baseHas }
 }
 

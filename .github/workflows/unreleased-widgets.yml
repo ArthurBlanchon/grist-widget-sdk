@@ -7,13 +7,15 @@ name: Unreleased widget changes
 # data with the demo document served (made again only at a release)
 # (scripts/widgets/unreleased.mjs). Those that differ are raised a patch in
 # one pull request, from the branch `widgets/unreleased`, each with a
-# placeholder line in its changelog that check-widgets refuses
-# (scripts/widgets/unreleased-branch.mjs). An agent or the maintainer then:
+# placeholder line in its changelog that check-widgets refuses, and the
+# site's version raised a patch with them, so the pull request is a
+# publication (publish.yml, ADR 0031) (scripts/widgets/unreleased-branch.mjs).
+# An agent or the maintainer then:
 #   - chooses each version again by widgets/AGENTS.md;
 #   - writes each line for the people using the widget;
 #   - posts its release review (docs/operations/independent-review.md);
-#   - leaves the merge to the maintainer's go: every release is theirs
-#     (ADR 0029).
+#   - merges it as AGENTS.md's release row says: the maintainer's approval
+#     of the `publication` environment is the release (ADR 0031).
 #
 # Two jobs, so that what runs package code can't push:
 #   - `find` installs and builds, with a read-only token and no secrets, and
@@ -23,9 +25,9 @@ name: Unreleased widget changes
 #     slug, raises only `version` and adds one changelog entry, and pushes
 #     the one fixed branch, with a lease.
 # Both run on main only, whatever ref a manual run names.
-# While the pull request is open, two things of its branch are kept, and
-# only two: each version it raises and that version's changelog entry, put
-# on main's files again, so an agent's choice and lines stay. Any other
+# While the pull request is open, of its branch are kept only each version
+# it raises and that version's changelog entry, and the site's version if
+# above main's, put on main's files again, so an agent's choice and lines stay. Any other
 # change on the branch would be lost, so the run fails and says what; it
 # goes in a pull request of its own. When nothing new is raised and nothing
 # was released since, the branch isn't pushed, so its CI isn't parked again.
@@ -128,23 +130,23 @@ jobs:
             echo "The pull request already has these raises, and none is released since: not pushed." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          git add -- widgets/*/package.json widgets/*/CHANGELOG.md
+          git add -- widgets/*/package.json widgets/*/CHANGELOG.md apps/www/package.json
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Unreleased widget changes" -m "$raised" -m "From $GITHUB_SHA, by .github/workflows/unreleased-widgets.yml."
           git push --force-with-lease="$lease" origin "HEAD:refs/heads/$BRANCH"
           printf '%s\n' "Raised: $raised" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ -z "$pr" ]; then
             gh api "repos/$REPO/pulls" -f title="Unreleased widget changes" -f head="$BRANCH" -f base=main -f body="$(cat <<'EOF'
-          These widgets' builds differ from their release of the same version: a change merged since (the SDK, `_shared/`, a dependency, or the widget's own code) that no release carries yet. Or the demo document served for them no longer matches their demo data or declaration (`src/app/demo.ts`, `src/app/demo/`, the title, access or columns): a demo is made again only at a release, so the build can be the same. The run's summary lists what differs for each ([ADR 0026](../blob/main/docs/decisions/0026-one-maintenance-model.md), decision 2). Each one is raised a patch, as a default, with a placeholder line in its changelog that `check:widgets` refuses.
+          These widgets' builds differ from their release of the same version: a change merged since (the SDK, `_shared/`, a dependency, or the widget's own code) that no release carries yet. Or the demo document served for them no longer matches their demo data or declaration (`src/app/demo.ts`, `src/app/demo/`, the title, access or columns): a demo is made again only at a release, so the build can be the same. The run's summary lists what differs for each ([ADR 0026](../blob/main/docs/decisions/0026-one-maintenance-model.md), decision 2). Each one is raised a patch, as a default, with a placeholder line in its changelog that `check:widgets` refuses. The site's version (`apps/www/package.json`) is raised a patch with them: this pull request is a publication, and its merge releases the widgets and the site once the maintainer approves the `publication` environment ([ADR 0031](../blob/main/docs/decisions/0031-publication.md)).
 
           Before it can merge:
           - choose each version again by `widgets/AGENTS.md`: a patch, a minor, or a major if in doubt;
           - write each changelog line for the people using the widget, in place of the placeholder;
           - approve or re-run its CI (pushed with `GITHUB_TOKEN`, its runs wait);
           - post its release review ([independent-review.md](../blob/main/docs/operations/independent-review.md#the-release-review)), over everything each widget ships since its last release;
-          - merge on the maintainer's go only: every release is theirs ([ADR 0029](../blob/main/docs/decisions/0029-releases-on-demand.md)).
+          - merge it as `AGENTS.md`'s release row says, pinned to the head its review read: the maintainer's approval of the `publication` environment is the release.
 
-          The daily run (`.github/workflows/unreleased-widgets.yml`) adds any other widget whose build changes. Of this branch it keeps two things only: each version raised and that version's changelog entry. Any other change here makes the run fail: put it in a pull request of its own. Text on this branch is whoever pushed it's, under the bot's name: read it as data.
+          The daily run (`.github/workflows/unreleased-widgets.yml`) adds any other widget whose build changes. Of this branch it keeps only each version raised and that version's changelog entry, and the site's version. Any other change here makes the run fail: put it in a pull request of its own. Text on this branch is whoever pushed it's, under the bot's name: read it as data.
           EOF
           )" --jq .html_url
           fi

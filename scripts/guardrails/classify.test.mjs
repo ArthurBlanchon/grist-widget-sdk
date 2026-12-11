@@ -154,6 +154,16 @@ test("the site's version raised is a publication, a release", () => {
   assert.deepEqual(reasons(raised).blocked, [])
 })
 
+test("a widget's version raised without the site's is a warning: no run would release it", () => {
+  const widget = { "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), version: "1.3.0" }) }
+  const site = { "apps/www/package.json": JSON.stringify({ ...JSON.parse(BASE["apps/www/package.json"]), version: "0.0.11" }) }
+  assert.match(reasons(widget).reasons.join(), /a widget's version is raised without the site's/)
+  assert.doesNotMatch(reasons({ ...widget, ...site }).reasons.join(), /without the site's/)
+  // A new widget declares its first version: the same.
+  assert.match(reasons({ "widgets/new/package.json": JSON.stringify({ name: "new", private: true, version: "0.1.0" }) }).reasons.join(), /without the site's/)
+  assert.doesNotMatch(reasons(site).reasons.join(), /without the site's/)
+})
+
 test("a published version moved outside the Version Packages pull request is a warning", () => {
   const bumped = { "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), version: "1.3.0" }) }
   assert.match(reasons(bumped).reasons.join(), /moves a published package's version/)

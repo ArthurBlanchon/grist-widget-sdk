@@ -76,15 +76,21 @@ good, and the site with them
    for them ("security fixes in the libraries it uses", "the map loads
    faster"), never pasted from an issue or a package's notes.
 4. **One pull request** with every widget released this time, and the
-   site's version raised a patch (`apps/www/package.json`): without it no
-   run releases the widgets (`AGENTS.md`). The daily run's branch takes
-   only widgets' versions and changelogs, and fails on anything else: so
-   the publication is a pull request of your own, from your branch, with
-   the versions and lines of "Unreleased widget changes" and the site's
-   raise; once it merges, the next daily run drops those widgets and
-   closes its pull request. Never merge that one as it is: its versions
-   would be released by no run. Its body
-   lists the widgets, their versions and why. CI checks them all in a real
+   site's version raised (`apps/www/package.json`, a patch unless the
+   site itself changed more): without it no run releases the widgets
+   (`AGENTS.md`). "Unreleased widget changes" raises it with the widgets,
+   so it is that publication; of its branch the daily run keeps each
+   widget's version and entry and the site's version, nothing else. Its
+   body lists the widgets, their versions and why, and, under "Warnings
+   since the last publication", every pull request merged since the last
+   one with a warning, each with its warnings: the publication's summary,
+   which its release review checks. For the range, the last publication
+   is the commit the `site` branch's newest commit names ("From <sha>.";
+   before the first, the commit the newest `release.json` in
+   `widgets-dist` names); then, for each pull request in it
+   (`git log --first-parent --format=%s <that commit>..origin/main`), its
+   body's "Warnings" section
+   (`gh api repos/ArthurBlanchon/grist-widget-sdk/pulls/<n> --jq .body`). CI checks them all in a real
    Grist and compares each with its last release: read those lines, and
    say for every change on screen whether it is intended. Bring it up to
    date with `main`, post the release review on it and answer it, then

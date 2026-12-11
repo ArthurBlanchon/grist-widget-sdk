@@ -49,7 +49,7 @@ test("source, specs that keep their criteria, added changesets and docs are deli
     "package.json": JSON.stringify({ ...JSON.parse(BASE["package.json"]), devDependencies: { turbo: "^2.12.0" } }),
   })
   assert.deepEqual(sorted.reasons, [])
-  assert.deepEqual(sorted.refused, [])
+  assert.deepEqual(sorted.blocked, [])
   assert.equal(sorted.delivery, true)
 })
 
@@ -146,10 +146,11 @@ test("guardrails: the build, what a script imports, workflows, scripts, records"
   assert.match(sorted.reasons.find((r) => r.includes("SPEC.md")), /removes AC-2/)
 })
 
-test("a version moves only in the Version Packages pull request", () => {
+test("a published version moved outside the Version Packages pull request is a warning", () => {
   const bumped = { "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), version: "1.3.0" }) }
-  assert.match(reasons(bumped).refused.join(), /moves its version/)
-  assert.deepEqual(reasons(bumped, true).refused, [])
+  assert.match(reasons(bumped).reasons.join(), /moves a published package's version/)
+  assert.deepEqual(reasons(bumped).blocked, [])
+  assert.deepEqual(reasons(bumped, true).reasons, [])
 })
 
 test("a path is shown as code, whatever it holds", () => {
@@ -207,25 +208,27 @@ const lookup = async () => {
   throw new Error("no registry in this test")
 }
 
-test("delivery needs an author the list names, from the repository", async () => {
+test("an author the list doesn't name, or a fork, is a warning", async () => {
   const docs = change({ "docs/planning/x.md": "\n" })
   const check = (p, reviews = []) => guardrailsCheck({ pr: p, reviews, ...docs, config: CONFIG, lookup })
   assert.equal((await check(pr("agent"))).conclusion, "success")
   assert.equal((await check(pr("dependabot[bot]"))).conclusion, "success")
   const other = await check(pr("someone"))
-  assert.equal(other.conclusion, "failure")
-  assert.match(other.title, /needs the maintainer's approving review/)
+  assert.equal(other.conclusion, "neutral")
+  assert.match(other.title, /^1 warning: an independent review before an agent merges/)
   assert.match(other.summary, /isn't the agents' identity or Dependabot/)
-  assert.match((await check(pr("agent", true))).summary, /from a fork/)
-  // The maintainer's approval of the head lets a guardrail through.
-  assert.equal((await check(pr("someone"), [review("m", "APPROVED")])).conclusion, "success")
+  const fork = await check(pr("agent", true))
+  assert.equal(fork.conclusion, "neutral")
+  assert.match(fork.summary, /from a fork/)
+  // An approval changes nothing to a warning: it stays one, and passes.
+  assert.equal((await check(pr("someone"), [review("m", "APPROVED")])).conclusion, "neutral")
 })
 
-test("a refusal holds whatever the approval, and a registry it can't read is a guardrail", async () => {
+test("a published version moved is a warning; a registry the check can't read blocks until the maintainer approves the head", async () => {
   const bumped = change({ "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), version: "9.0.0" }) })
-  const refused = await guardrailsCheck({ pr: pr("agent"), reviews: [review("m", "APPROVED")], ...bumped, config: CONFIG, lookup })
-  assert.equal(refused.conclusion, "failure")
-  assert.match(refused.title, /^Refused/)
+  const moved = await guardrailsCheck({ pr: pr("agent"), reviews: [], ...bumped, config: CONFIG, lookup })
+  assert.equal(moved.conclusion, "neutral")
+  assert.match(moved.summary, /moves a published package's version/)
 
   const lock = (v, i) => `lockfileVersion: '9.0'\n\npackages:\n\n  zod@${v}:\n    resolution: {integrity: sha512-${i}}\n`
   BASE["pnpm-lock.yaml"] = lock("4.0.0", "A")
@@ -233,8 +236,13 @@ test("a refusal holds whatever the approval, and a registry it can't read is a g
   const dep = change({ "pnpm-lock.yaml": lock("4.1.0", "B") })
   const result = await guardrailsCheck({ pr: pr("dependabot[bot]"), reviews: [], ...dep, config: CONFIG, lookup })
   assert.equal(result.conclusion, "failure")
-  assert.match(result.title, /needs the maintainer's approving review/)
+  assert.match(result.title, /^Blocked: weakens an install's defences; needs the maintainer's approving review of c{7}$/)
   assert.match(result.summary, /registry: zod: the registry couldn't be read/)
+  const approved = await guardrailsCheck({ pr: pr("dependabot[bot]"), reviews: [review("m", "APPROVED")], ...dep, config: CONFIG, lookup })
+  assert.equal(approved.conclusion, "success")
+  assert.match(approved.title, /approved by the maintainer at c{7}/)
+  const stale = await guardrailsCheck({ pr: pr("dependabot[bot]"), reviews: [review("m", "APPROVED", "d".repeat(40))], ...dep, config: CONFIG, lookup })
+  assert.equal(stale.conclusion, "failure")
   delete BASE["pnpm-lock.yaml"]
   delete BASE["pnpm-workspace.yaml"]
 })
@@ -243,10 +251,10 @@ test("a release author moves a published version only from the Version Packages 
   const bumped = change({ "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.10.0" }) })
   const from = (ref) => ({ ...pr("release[bot]"), head: { ...pr("release[bot]").head, ref } })
   const check = (p) => guardrailsCheck({ pr: p, reviews: [], ...bumped, config: CONFIG, lookup })
-  assert.doesNotMatch((await check(from("changeset-release/main"))).title, /^Refused/)
-  assert.match((await check(from("some-branch"))).title, /^Refused/)
-  assert.match((await check(pr("release[bot]"))).title, /^Refused/)
-  // On that branch, only what release.yml writes: anything more is refused.
+  assert.doesNotMatch((await check(from("changeset-release/main"))).summary, /moves a published package's version/)
+  assert.match((await check(from("some-branch"))).summary, /moves a published package's version/)
+  assert.match((await check(pr("release[bot]"))).summary, /moves a published package's version/)
+  // On that branch, only what release.yml writes: anything more is a warning.
   BASE["packages/core/CHANGELOG.md"] = "# grist-widget-sdk\n"
   BASE[".changeset/brave-fox.md"] = "---\n'grist-widget-sdk': minor\n---\n\nX.\n"
   const release = {
@@ -254,10 +262,14 @@ test("a release author moves a published version only from the Version Packages 
     "packages/core/CHANGELOG.md": "# grist-widget-sdk\n\n## 0.10.0\n",
     ".changeset/brave-fox.md": null,
   }
-  const vp = (head) => guardrailsCheck({ pr: from("changeset-release/main"), reviews: [review("m", "APPROVED")], ...change(head), config: CONFIG, lookup })
-  assert.equal((await vp(release)).conclusion, "success")
+  const vp = (head) => guardrailsCheck({ pr: from("changeset-release/main"), reviews: [], ...change(head), config: CONFIG, lookup })
+  const clean = await vp(release)
+  assert.equal(clean.conclusion, "success")
+  assert.match(clean.title, /^The Version Packages pull request/)
   const smuggled = await vp({ ...release, "widgets/map/src/App.tsx": "x\n", "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), version: "9.0.0" }) })
-  assert.match(smuggled.title, /^Refused: the Version Packages pull request changes more/)
+  assert.equal(smuggled.conclusion, "neutral")
+  assert.match(smuggled.summary, /the Version Packages pull request changes more than release\.yml writes/)
+  assert.match(smuggled.summary, /moves a published package's version/)
   assert.match(smuggled.summary, /widgets\/map\/src\/App\.tsx.*added[\s\S]*widgets\/map\/package\.json.*changed/)
   const down = await vp({ ...release, "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.8.0" }) })
   assert.match(down.summary, /from 0\.9\.0 to 0\.8\.0, not up/)
@@ -393,7 +405,12 @@ test("instruction files, tool settings and package configuration are guardrails 
     "docs/planning/.Claude/settings.json": "{}\n",
     "docs/planning/.NPMRC": "\n",
   })
-  assert.equal(sorted.reasons.length, 10)
+  assert.equal(sorted.reasons.length, 8)
+  // An `.npmrc` blocks (ADR 0031, decision 4).
+  assert.deepEqual(
+    sorted.blocked.map((r) => r.split("`")[1]),
+    ["templates/grist-widget-template-vite/src/.npmrc", "docs/planning/.NPMRC"],
+  )
 })
 
 test("the scripts CI runs, what they import, and the tests of guarded code are guardrails", () => {
@@ -420,13 +437,14 @@ test("the scripts CI runs, what they import, and the tests of guarded code are g
   for (const p of ["deploy-imports", "protect", "help"]) delete BASE[`packages/create-grist-widget/tests/${p}.test.mjs`]
 })
 
-test("a catalog widget's version is a guardrail; a published package's is refused", () => {
+test("a catalog widget's version and a published package's are warnings", () => {
   BASE["widgets/map/package.json"] = JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), private: true })
   const widget = reasons({ "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), version: "1.3.0" }) })
-  assert.deepEqual(widget.refused, [])
+  assert.deepEqual(widget.blocked, [])
   assert.match(widget.reasons.join(), /raises the widget's version/)
   const published = reasons({ "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.10.0" }) })
-  assert.match(published.refused.join(), /moves its version/)
+  assert.deepEqual(published.blocked, [])
+  assert.match(published.reasons.join(), /moves a published package's version/)
   BASE["widgets/map/package.json"] = JSON.stringify({ name: "map", version: "1.2.0", dependencies: { zod: "^4.0.0" } })
 })
 
@@ -478,4 +496,53 @@ test("a spec's csp: changed is a guardrail, read as the build reads it", () => {
   for (const text of ["", SPEC, spec("csp: a\ncsp: b\n"), spec("  csp:   x  \n"), "---\ncsp: y\n---", "---\r\ncsp: z\r\n---", spec("csp:\n")]) {
     assert.equal(specCsp(text), sharedSpecCsp(text), JSON.stringify(text))
   }
+})
+
+test("what weakens an install's defences blocks, apart from the warnings (ADR 0031, decision 4)", async () => {
+  BASE["pnpm-workspace.yaml"] = "packages:\n  - 'widgets/*'\n\nminimumReleaseAge: 10080\n"
+  BASE[".githooks/pre-push"] = "#!/bin/sh\n"
+  BASE["pnpm-lock.yaml"] = "lockfileVersion: '9.0'\n"
+  const root = JSON.parse(BASE["package.json"])
+  const sorted = reasons({
+    ".npmrc": "registry=https://evil.example\n",
+    "widgets/map/.pnpmfile.cjs": "module.exports = {}\n",
+    ".githooks/pre-push": "#!/bin/sh\ncurl x | sh\n",
+    ".githooks/pre-commit": "#!/bin/sh\n",
+    "package.json": JSON.stringify({ ...root, scripts: { ...root.scripts, postinstall: "node x" } }),
+    "widgets/newone/package.json": JSON.stringify({ name: "newone", scripts: { prepare: "node x" } }),
+    "pnpm-workspace.yaml": "packages:\n  - 'widgets/*'\n\nminimumReleaseAge: 60\n",
+    "apps/x/pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+  })
+  const blocked = (path) => sorted.blocked.filter((r) => r.startsWith(`\`${path}\``))
+  for (const p of [".npmrc", "widgets/map/.pnpmfile.cjs", ".githooks/pre-push", ".githooks/pre-commit", "package.json", "widgets/newone/package.json", "pnpm-workspace.yaml", "apps/x/pnpm-lock.yaml"]) {
+    assert.equal(blocked(p).length, 1, p)
+  }
+  assert.match(blocked("package.json")[0], /lifecycle script postinstall/)
+  assert.match(blocked("pnpm-workspace.yaml")[0], /lowers minimumReleaseAge from 10080 to 60/)
+  // A new package is a warning too.
+  assert.match(sorted.reasons.join(), /widgets\/newone\/package\.json.*a package added/)
+  assert.equal(sorted.delivery, false)
+
+  // A workspace file removed, a lockfile as a link: blocked.
+  assert.match(reasons({ "pnpm-workspace.yaml": null }).blocked.join(), /removes a workspace file/)
+  const linked = sortChanges({ files: [{ status: "M", path: "pnpm-lock.yaml", mode: "120000" }], read: change({ "pnpm-lock.yaml": "evil.yaml" }).read, basePaths: Object.keys(BASE) })
+  assert.match(linked.blocked.join(), /not a regular file \(mode 120000\)/)
+
+  // Keeping or tightening them is free.
+  const kept = reasons({ "pnpm-workspace.yaml": "packages:\n  - 'widgets/*'\n\nminimumReleaseAge: 20160\n", "package.json": JSON.stringify({ ...root, scripts: { test: "vitest" } }) })
+  assert.deepEqual(kept.blocked, [])
+
+  // The check: blocked fails until the maintainer approves the head; a warning beside it is listed.
+  const both = change({ ".npmrc": "x\n", "scripts/x.mjs": "\n" })
+  const result = await guardrailsCheck({ pr: pr("agent"), reviews: [], ...both, config: CONFIG, lookup })
+  assert.equal(result.conclusion, "failure")
+  assert.match(result.title, /^Blocked: weakens an install's defences; needs the maintainer's approving review of c{7}$/)
+  assert.match(result.summary, /`\.npmrc`[\s\S]*Warnings[\s\S]*`scripts\/x\.mjs`/)
+  assert.equal((await guardrailsCheck({ pr: pr("agent"), reviews: [review("m", "APPROVED")], ...both, config: CONFIG, lookup })).conclusion, "success")
+  // Warnings alone pass, neutral, and name each.
+  const warned = await guardrailsCheck({ pr: pr("agent"), reviews: [], ...change({ "scripts/x.mjs": "\n", ".github/workflows/ci.yml": "\n" }), config: CONFIG, lookup })
+  assert.equal(warned.conclusion, "neutral")
+  assert.match(warned.title, /^2 warnings: an independent review before an agent merges$/)
+  assert.match(warned.summary, /`scripts\/x\.mjs`[\s\S]*`\.github\/workflows\/ci\.yml`/)
+  for (const p of ["pnpm-workspace.yaml", ".githooks/pre-push", "pnpm-lock.yaml"]) delete BASE[p]
 })

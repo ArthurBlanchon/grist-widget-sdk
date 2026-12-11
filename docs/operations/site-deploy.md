@@ -89,8 +89,10 @@ would weigh on every install. A new version is a change to
 ## Catalog widgets: releases
 
 A catalog widget (`widgets/<slug>/`) is released by raising the `version` in
-its `package.json`, in a pull request merged on the maintainer's go (every
-release is theirs, [ADR 0029](../decisions/0029-releases-on-demand.md)).
+its `package.json`, in a pull request an agent merges after its release
+review; the maintainer's approval of the `widgets-dist` environment is the
+release ([ADR 0031](../decisions/0031-publication.md), `AGENTS.md`'s "Who
+merges what").
 Then:
 
 1. **On the push to main,** the `release-build` job of `deploy-apps.yml`
@@ -176,7 +178,7 @@ Then:
        `demo-page.mjs` patches a document) breaks the demo pages of every
        widget not released since: it needs every widget released with it.
        `scripts/widgets/demos.test.mjs` pins that contract, so a change to
-       it also changes a script's test, which needs the maintainer's go.
+       it also changes a script's test: a warning, which its review reads.
      - Taking down a public demo (real data or a key found in it) needs
        that widget's release, or the maintainer's direct push to
        `widgets-dist`: a fix merged without a release leaves the served

@@ -1,18 +1,22 @@
 ---
 name: release-widgets
-description: Release the catalog widgets of grist-widget-sdk whose build changed since their last release - the versions raised, the changelogs written, one pull request, then each release checked live on its channels. Use to prepare the monthly widget release (the maintainer merges), for a security fix (on the maintainer's go), or when asked to release, publish or ship catalog widgets.
+description: Release the catalog widgets of grist-widget-sdk whose build changed since their last release - the versions raised, the changelogs written, one pull request, then each release checked live on its channels. Use to prepare the monthly widget release (the maintainer's approval releases it), for a security fix, or when asked to release, publish or ship catalog widgets.
 ---
 
 # Release catalog widgets
 
-**Merge authority:** every release is the maintainer's decision
-([ADR 0029](../../../docs/decisions/0029-releases-on-demand.md)): the agent
-prepares the pull request and merges it only on the maintainer's go given
-after, and naming the head read by, a [release review](../../../docs/operations/independent-review.md#the-release-review)
+**Merge authority:** every release is the maintainer's approval
+([ADR 0031](../../../docs/decisions/0031-publication.md), `AGENTS.md`'s
+"Who merges what"): the agent prepares the pull request, posts a
+[release review](../../../docs/operations/independent-review.md#the-release-review)
 of everything each widget's build takes in since its last release, not
-only the diff: what that review reads is in `independent-review.md` (each
+only the diff (what that review reads is in `independent-review.md`: each
 widget's directory, `widgets/_shared/`, `packages/core`, the lockfile and
-the catalog, `.github/` and `scripts/`). A scheduled run
+the catalog, `.github/` and `scripts/`, and the warnings merged since),
+answers it, and merges at the head it read; the maintainer's approval of
+the `widgets-dist` environment, after reading that review, releases it.
+Before the merge, check that `widgets-dist` lists the maintainer as its
+required reviewer (`TODO.md`, section 0), or ask them. A scheduled run
 prepares and tells; it never merges. If in doubt between a minor and a
 major, it is a major.
 **Calls:** nothing; `catalog-upgrade` and `fix-issue` leave the work this
@@ -72,9 +76,10 @@ version `widgets-dist` doesn't have, once, for good
    lists the widgets, their versions and why. CI checks them all in a real
    Grist and compares each with its last release: read those lines, and
    say for every change on screen whether it is intended. Bring it up to
-   date with `main`, post the release review on it, then ask the
-   maintainer for a go naming the reviewed head; merge only while the
-   head is that commit and contains `main`'s tip. Just before the merge,
+   date with `main`, post the release review on it and answer it, then
+   merge pinned to the reviewed head, only while the head is that commit
+   and contains `main`'s tip, and tell the maintainer the release waits
+   for their approval, with the review's link. Just before the merge,
    disarm any auto-merge into `main` (one would merge behind the release)
    (`gh api "repos/ArthurBlanchon/grist-widget-sdk/pulls?base=main&state=open&per_page=100" --jq '.[] | select(.auto_merge) | .number'`
    lists them), and list them again right after it. After it, merge
@@ -82,10 +87,11 @@ version `widgets-dist` doesn't have, once, for good
    `widgets-dist` (`AGENTS.md`'s freeze): a newer push's run refuses to
    release from a changed tree, and the release commit's run must then run
    again.
-5. **After the merge, wait for the release run:** with a reviewer on
-   `widgets-dist`, its `release-widgets` job waits for the maintainer's
-   approval. Never approve, reject or cancel it yourself (`AGENTS.md`):
-   tell the maintainer it waits, and wait. Then **close the issues** whose fixes it ships (their pull
+5. **After the merge, wait for the release run:** its `release-widgets`
+   job waits for the maintainer's approval of `widgets-dist`. Never
+   approve, reject or cancel it yourself (`AGENTS.md`; a hook refuses it):
+   tell the maintainer it waits, and wait. A release they refuse is
+   reverted in a pull request of its own. Then **close the issues** whose fixes it ships (their pull
    requests said "Refs #n"), each with one comment naming the version.
    Then **check each release is served** on both origins
    (`pnpm exec create-grist-widget verify-release

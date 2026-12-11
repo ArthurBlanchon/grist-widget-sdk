@@ -172,10 +172,13 @@ version already replaced. Before merging it:
 2. Read the Version Packages PR's changelog entries: they are what widget
    owners read when upgrading.
 3. Bring it up to date with `main`, post its release review
-   ([independent-review.md](./independent-review.md#the-release-review)),
-   and wait for the maintainer's go naming the reviewed head.
-4. Merge it while its head is that commit and contains `main`'s tip. A day
-   later, the reference widgets take the release (`TODO.md`).
+   ([independent-review.md](./independent-review.md#the-release-review))
+   and answer it.
+4. An agent merges it, pinned to the reviewed head, while its head is that
+   commit and contains `main`'s tip; the maintainer's approval of the `npm`
+   environment, after reading the review, is the release
+   ([ADR 0031](../decisions/0031-publication.md)). A day later, the
+   reference widgets take the release (`TODO.md`).
 
 ### `CHANGESET_PUSH_TOKEN`: stays unset
 
@@ -195,21 +198,16 @@ but this repository keeps it **unset**, and deletes it if present
 - a personal access token with **Workflows** write is a second identity
   able to change what CI runs, which only the maintainer holds;
 - the Version Packages pull request would be opened as the token's user,
-  not `github-actions[bot]`, and the `guardrails-main` check refuses a
-  published package's version from anyone but `releaseAuthors`
-  (`.github/guardrails.json`), from the `changeset-release/main` branch.
-  Releases would stop.
+  not `github-actions[bot]`, and the `guardrails` check reads it as an
+  ordinary pull request only from `releaseAuthors`
+  (`.github/guardrails.json`), on the `changeset-release/main` branch:
+  from anyone else, its versions and changelogs are warnings.
 
-So the maintainer approves the Version Packages pull request's runs by hand,
-in this order ([guardrails.md](./guardrails.md)):
-
-1. approve its waiting runs from the Actions tab, `guardrails` included;
-2. let them finish;
-3. then submit the approving review, which re-runs `guardrails` and turns
-   `guardrails-main` green.
-
-If no `guardrails` run exists for it, close and reopen the pull request:
-that is the maintainer's event, which starts one.
+So the maintainer approves the Version Packages pull request's runs by hand
+from the Actions tab, `guardrails` included, and lets them finish
+([guardrails.md](./guardrails.md)). If no `guardrails` run exists for it,
+close and reopen the pull request: that is the maintainer's event, which
+starts one.
 
 Verify: `npm view grist-widget-sdk version` and the repo's Releases page.
 

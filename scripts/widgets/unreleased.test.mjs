@@ -18,6 +18,8 @@ import {
   parseSlugs,
   placeholderEntry,
   setVersion,
+  SITE_MANIFEST,
+  siteRaise,
   writeRaises,
 } from "./unreleased-branch.mjs"
 
@@ -197,4 +199,21 @@ test("the writer imports nothing but Node's built-ins and dist.mjs, which import
     assert.doesNotMatch(code, /\bimport\s*\(\s*[^"'\s]/, `${file}: an import() of a computed name`)
     assert.doesNotMatch(code, /\bcreateRequire\b|\brequire\s*\(\s*[^"'\s]/, `${file}: createRequire, or a require of a computed name`)
   }
+})
+
+test("the site's version is raised with the widgets', keeping the branch's when above main's", () => {
+  const site = (v) => `{\n  "name": "www",\n  "version": "${v}",\n  "private": true\n}\n`
+  assert.deepEqual(siteRaise(site("0.0.10"), null), { from: "0.0.10", version: "0.0.11", carried: false })
+  // An agent chose a minor on the branch: kept.
+  assert.deepEqual(siteRaise(site("0.0.10"), site("0.1.0")), { from: "0.0.10", version: "0.1.0", carried: true })
+  // A publication merged since: main is past the branch's, raised again from main.
+  assert.deepEqual(siteRaise(site("0.0.12"), site("0.0.11")), { from: "0.0.12", version: "0.0.13", carried: false })
+  assert.throws(() => siteRaise(site("next"), null), /apps\/www\/package\.json: version/)
+  assert.throws(() => siteRaise(site("0.0.10"), "nope"), /on the branch: not JSON/)
+  // On the branch, only the site's version may change.
+  const losses = (branch) =>
+    branchLosses({ changed: [SITE_MANIFEST], readBase: () => site("0.0.10"), readBranch: () => branch, carried: {} })
+  assert.deepEqual(losses(site("0.0.11")), [])
+  assert.match(losses(site("0.0.11").replace('"private": true', '"private": false')).join(), /a field other than version/)
+  assert.match(losses(null).join(), /not JSON, added or removed/)
 })

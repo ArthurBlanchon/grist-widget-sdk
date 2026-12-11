@@ -534,6 +534,35 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
     }
     why(status === "A" ? "a file outside what is delivery" : "outside what is delivery")
   }
+  // A widget's version is released only by a publication, the site's raise
+  // (publish.yml, ADR 0031): raised alone, no run releases it, and the next
+  // publication refuses it once what it is built from has changed.
+  const versionOf = (text) => {
+    try {
+      const v = JSON.parse(text ?? "null")?.version
+      return typeof v === "string" && /^\d+\.\d+\.\d+$/.test(v) ? v.split(".").map(Number) : null
+    } catch {
+      return null
+    }
+  }
+  // Whether x.y.z `a` is above `b` (a missing `b` counts as below anything).
+  const above = (a, b) => {
+    if (!a) return false
+    if (!b) return true
+    for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i]
+    return false
+  }
+  const widgetRaised = files.some(
+    ({ status, path }) => status !== "D" && /^widgets\/[a-z0-9][a-z0-9-]*\/package\.json$/.test(path) && above(versionOf(read.head(path)), versionOf(read.base(path))),
+  )
+  // publish.yml compares with main's tip before the merge: the site is
+  // raised only above both the merge base's version and the tip's.
+  const site = "apps/www/package.json"
+  const siteHead = versionOf(read.head(site))
+  const siteRaised = above(siteHead, versionOf(read.base(site))) && (!tip || above(siteHead, versionOf(tip.read(site))))
+  if (widgetRaised && !siteRaised && !releaseAuthor) {
+    reasons.push(`${code(site)}: a widget's version is raised without the site's above main's: publish.yml runs only on the site's raise, so no run would release it (AGENTS.md); raise the site's version above main's in the same pull request`)
+  }
   return { delivery: reasons.length === 0 && blocked.length === 0, reasons, blocked, checks, edges, baseHas }
 }
 

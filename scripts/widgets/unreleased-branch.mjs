@@ -11,18 +11,22 @@
 // read-only job found them. Each is checked against SLUG and against the
 // folders of widgets/, and only two files of each change: the `version` in
 // its package.json, raised a patch, and its CHANGELOG.md, which gets a new
-// entry holding UNRELEASED_PLACEHOLDER.
+// entry holding UNRELEASED_PLACEHOLDER. With them, the site's version
+// (apps/www/package.json) is raised a patch: only that raise publishes
+// (.github/workflows/publish.yml, ADR 0031), so the pull request is a
+// publication.
 //
 // --carry <sha> is the pull request's branch while it is open, and --base
-// its merge base with main. Of the branch, only two things are kept: for
-// each widget it raises above main, its version and that version's
-// changelog entry, as an agent may have rewritten them, put on main's files
-// again. A widget main has released since is dropped. Anything else the
+// its merge base with main. Of the branch, only these are kept: for each
+// widget it raises above main, its version and that version's
+// changelog entry, as an agent may have rewritten them, and the site's
+// version if it is above main's, put on main's files again. A widget main has released since is dropped. Anything else the
 // branch changed since --base (another file, another field, an older entry)
 // would be lost, so the run fails instead, and says what.
 //
 // Prints `<slug>@<version> new` or `<slug>@<version> carried` for each
-// widget it raises, then `dropped <slug>@<version>` for each raise of the
+// widget it raises, `site@<version> new` or `site@<version> carried` for the
+// site's, then `dropped <slug>@<version>` for each raise of the
 // branch that main has released since.
 
 import { execFileSync } from "node:child_process"
@@ -34,6 +38,35 @@ import { compareVersions, declaredVersions, SLUG, UNRELEASED_PLACEHOLDER } from 
 
 const SEMVER = /^\d+\.\d+\.\d+$/
 const MAX_ENTRY = 4000
+
+/** The site's manifest: its version is the publication's (publish.yml). */
+export const SITE_MANIFEST = "apps/www/package.json"
+
+/** The site's version in a manifest's text; throws on anything but x.y.z. */
+export function siteVersion(text, where) {
+  let version
+  try {
+    version = JSON.parse(text ?? "null")?.version
+  } catch {
+    throw new Error(`${SITE_MANIFEST}${where}: not JSON`)
+  }
+  if (!SEMVER.test(version ?? "")) throw new Error(`${SITE_MANIFEST}${where}: version ${JSON.stringify(version)}`)
+  return version
+}
+
+/**
+ * The site's version the publication takes: the branch's when it is above
+ * main's (an agent may have chosen a minor), else main's raised a patch.
+ * `{ from, version, carried }`.
+ */
+export function siteRaise(mainText, branchText) {
+  const from = siteVersion(mainText, "")
+  if (branchText != null) {
+    const kept = siteVersion(branchText, " on the branch")
+    if (compareVersions(kept, from) > 0) return { from, version: kept, carried: true }
+  }
+  return { from, version: bumpPatch(from), carried: false }
+}
 
 /** The slugs in `text`, each a folder of `widgetsDir` with a package.json; throws on any other. */
 export function parseSlugs(text, widgetsDir) {
@@ -127,6 +160,26 @@ export function carriedRaises(declared, readBranchFile) {
 export function branchLosses({ changed, readBase, readBranch, carried }) {
   const out = []
   for (const path of changed) {
+    if (path === SITE_MANIFEST) {
+      const base = readBase(path)
+      const branch = readBranch(path)
+      let a, b
+      try {
+        a = JSON.parse(base)
+        b = JSON.parse(branch)
+      } catch {
+        out.push(`${path}: not JSON, added or removed`)
+        continue
+      }
+      if (!a || !b || typeof a !== "object" || typeof b !== "object") {
+        out.push(`${path}: not JSON, added or removed`)
+        continue
+      }
+      delete a.version
+      delete b.version
+      if (JSON.stringify(a) !== JSON.stringify(b)) out.push(`${path}: a field other than version changed`)
+      continue
+    }
     const m = /^widgets\/([a-z0-9]+(?:-[a-z0-9]+)*)\/(package\.json|CHANGELOG\.md)$/.exec(path)
     if (!m) {
       out.push(`${path}: not a widget's version or changelog`)
@@ -237,6 +290,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
   }
   const date = new Date().toISOString().slice(0, 10)
-  for (const { slug, version, carried: kept } of writeRaises({ widgetsDir, slugs, carried, date })) console.log(`${slug}@${version} ${kept ? "carried" : "new"}`)
+  const raises = writeRaises({ widgetsDir, slugs, carried, date })
+  for (const { slug, version, carried: kept } of raises) console.log(`${slug}@${version} ${kept ? "carried" : "new"}`)
+  if (raises.length) {
+    const sitePath = join(repoRoot, SITE_MANIFEST)
+    const text = readFileSync(sitePath, "utf8")
+    const site = siteRaise(text, ref ? readAt(ref)(SITE_MANIFEST) : null)
+    writeFileSync(sitePath, setVersion(text, site.from, site.version))
+    console.log(`site@${site.version} ${site.carried ? "carried" : "new"}`)
+  }
   for (const d of dropped) console.log(`dropped ${d}`)
 }

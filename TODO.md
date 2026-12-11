@@ -93,12 +93,11 @@ The reasoning behind 0.4.0, and what it left for later, is the
      workflow, `publish.yml` (build from the reviewed tree, then one
      approved job pushing `widgets-dist` and `site`), in place of
      `deploy-apps.yml`, with the rules and skills naming `publication`
-     (3b). Left (3c): the publication summary (every warning since the
-     last publication), `release-widgets` and the daily "Unreleased widget
-     changes" run raising the site's version with the widgets', a
-     warning for a widget's version raised without the site's, and the
-     release review's prompt (`independent-review.md`: the site's range
-     since the last publication and the summary of warnings);
+     (#221); the daily "Unreleased widget changes" run raising the site's
+     version with the widgets', a warning for a widget's version raised
+     without the site's, the publication's summary of warnings in its
+     pull request, and the release review reading the site's range and
+     that summary (3c). Done when the first publication has shipped;
   4. the amended records' statuses, the decisions' README, `TODO.md`;
   5. portability: the production and dev URLs as repository variables,
      the headers translated in `site-deploy.md`.

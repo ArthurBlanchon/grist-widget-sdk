@@ -102,15 +102,23 @@ fails without it). Follow semver from the person's side:
 - a column, access or behaviour change that breaks a document already
   using it is a major.
 
-Every release is the maintainer's decision
-([ADR 0029](../docs/decisions/0029-releases-on-demand.md)): a pull request
-that changes a widget's version merges on their go, and once ADR 0028's step
-2 is set up, on their approving review of its head commit in GitHub (it is
-a guardrail), until ADR 0027's train takes the versions over
-([guardrails](../docs/operations/guardrails.md)). A change can merge
-without raising it, as the agent's: it publishes no version and changes
-no served demo document ([site deploy](../docs/operations/site-deploy.md)), and the
-"Unreleased widget changes" pull request prepares its release.
+Every release is the maintainer's approval
+([ADR 0031](../docs/decisions/0031-publication.md)): a pull request that
+changes a widget's version merges once its release review is posted and
+answered, at the head that review read: as the agent's only once the
+maintainer has said, in the session, that `widgets-dist` requires their
+review, on their go until then. Their approval of the `widgets-dist`
+environment then releases it (`AGENTS.md`'s "Who merges what"); a version
+they refuse is reverted. A change can merge
+without raising it, as the agent's, with a warning where the `guardrails`
+check finds one (a widget's `csp:`, its `index.html` or `public/`, a raised
+`bundle-kb:`, a criterion removed: [guardrails](../docs/operations/guardrails.md)):
+it publishes no version and changes no served demo document
+([site deploy](../docs/operations/site-deploy.md)), and the "Unreleased
+widget changes" pull request prepares its release. Until the publication
+moves dev to its own origin (ADR 0031, part 3), `/dev/` serves `main` on
+the released widgets' origin: a warning about a widget's policy or what
+its build emits gets a release's care.
 
 On the merge, the release job builds that version once into the
 `widgets-dist` branch. Both origins then serve it at

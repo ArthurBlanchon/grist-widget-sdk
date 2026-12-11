@@ -1,174 +1,19 @@
-# The maintainer's review, which main's ruleset requires from step 2 of
-# the setup (ADR 0028, decision 3; docs/operations/guardrails.md). GitHub
-# reads this file from the pull request's base branch, and the last
-# matching line wins.
+# ADR 0031, decision 4: the paths where every change weakens what protects
+# an install, or runs at one or at a commit, are the maintainer's. Once
+# main's ruleset requires the code owner's review (docs/operations/
+# guardrails.md, the setup), GitHub then asks for their review whatever the
+# `guardrails` check says: a second lock on the one block left. GitHub reads
+# this file from the pull request's base branch, and the last matching line
+# wins.
 #
-# ADR 0030: the maintainer approves the releases and the repository's
-# process (who merges, what CI, a release or a deploy runs, what builds and
-# checks, what agents are told); agents merge the rest. Every path a change
-# to which is always a guardrail is the maintainer's: GitHub then requires
-# their review whatever the `guardrails` check says, even if a check of
-# that name were forged. The paths where a change can be delivery have no
-# owner here: there, the check decides (by author, content, dependencies,
-# criteria). scripts/guardrails/codeowners.test.mjs holds that the two
-# match the check's own rules.
+# Everything else has no owner: agents merge it, with a warning where the
+# check finds one (ADR 0031, decision 3), and the publication is the
+# maintainer's approval (decision 1). A lifecycle script or a pnpm setting
+# blocks too, but lives in a file where most changes don't (a package.json,
+# pnpm-workspace.yaml): the check alone holds those.
+# scripts/guardrails/codeowners.test.mjs holds that the paths here are
+# exactly those the check always blocks.
 
-# Everything, a new file included.
-* @ArthurBlanchon
-
-# Where a change can be delivery: no owner. npm-facing code, the site's
-# pages (not its code, which runs in the build that places the released
-# widgets), the widgets' code (not their index.html or public/, where the
-# CSP is placed, ADR 0016). Packages and widgets by name:
-# a new one (its manifest, its install scripts) is the maintainer's until
-# its first pull request, which adds its lines here.
-/TODO.md
-/.changeset/*.md
-/apps/www/content/
-/catalog/
-/docs/
-/packages/core/README.md
-/packages/core/api/*.api.md
-/packages/core/api/reference.json
-/packages/core/src/
-/packages/core/tests/
-/packages/create-grist-widget/README.md
-/packages/create-grist-widget/bin/
-/packages/create-grist-widget/src/
-/packages/create-grist-widget/tests/
-/templates/grist-widget-template-vite/README.md
-/templates/grist-widget-template-vite/src/
-/widgets/_shared/
-/widgets/attachment-viewer/src/
-/widgets/attachment-viewer/SPEC.md
-/widgets/bulk-editor/src/
-/widgets/bulk-editor/SPEC.md
-/widgets/chart-builder/src/
-/widgets/chart-builder/SPEC.md
-/widgets/document-template/src/
-/widgets/document-template/SPEC.md
-/widgets/duplicate-finder/src/
-/widgets/duplicate-finder/SPEC.md
-/widgets/file-uploader/src/
-/widgets/file-uploader/SPEC.md
-/widgets/gantt/src/
-/widgets/gantt/SPEC.md
-/widgets/grouped-view/src/
-/widgets/grouped-view/SPEC.md
-/widgets/kanban-board/src/
-/widgets/kanban-board/SPEC.md
-/widgets/mail-merge/src/
-/widgets/mail-merge/SPEC.md
-/widgets/map/src/
-/widgets/map/SPEC.md
-/widgets/mermaid-diagram/src/
-/widgets/mermaid-diagram/SPEC.md
-/widgets/record-editor/src/
-/widgets/record-editor/SPEC.md
-/widgets/record-selector/src/
-/widgets/record-selector/SPEC.md
-/widgets/schema-viewer/src/
-/widgets/schema-viewer/SPEC.md
-/widgets/signature-pad/src/
-/widgets/signature-pad/SPEC.md
-
-# Inside those, what is a guardrail whatever the edit: the maintainer's
-# again. That is, what builds or checks the catalog or runs in CI (the CLI
-# modules scripts/ and the site's code import among them, and a test run's
-# setup file a configuration names), and the tests that name or import it.
-/.changeset/README.md @ArthurBlanchon
-/docs/decisions/ @ArthurBlanchon
-/docs/operations/ @ArthurBlanchon
-/packages/core/tests/docs/snippets.test.ts @ArthurBlanchon
-/packages/core/tests/sdk/api-reference.test.ts @ArthurBlanchon
-/packages/core/tests/unit/vitest.setup.unit.ts @ArthurBlanchon
-/packages/create-grist-widget/src/check.mjs @ArthurBlanchon
-/packages/create-grist-widget/src/demo.mjs @ArthurBlanchon
-/packages/create-grist-widget/src/demo-page.mjs @ArthurBlanchon
-/packages/create-grist-widget/src/deploy.mjs @ArthurBlanchon
-/packages/create-grist-widget/src/grist-local.mjs @ArthurBlanchon
-/packages/create-grist-widget/src/help.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/check.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/demo-page.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/demo.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/deploy-identity.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/deploy-imports.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/deploy-reset.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/manifest.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/release-check.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/upgrade.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/upgrade-json.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/user-site.test.mjs @ArthurBlanchon
-/packages/create-grist-widget/tests/verify-release.test.mjs @ArthurBlanchon
-/widgets/_shared/testing.test.ts @ArthurBlanchon
-/widgets/_shared/vite.ts @ArthurBlanchon
-/widgets/_shared/testing.ts @ArthurBlanchon
-/widgets/_shared/csp.* @ArthurBlanchon
-/widgets/_shared/plugin-api* @ArthurBlanchon
-/widgets/_shared/plugin-api*/ @ArthurBlanchon
-/widgets/_shared/report.mjs @ArthurBlanchon
-/widgets/_shared/components.json @ArthurBlanchon
-/widgets/_shared/eslint.config.* @ArthurBlanchon
-/widgets/_shared/tsconfig*.json @ArthurBlanchon
-node_modules/ @ArthurBlanchon
-/widgets/_shared/lib/no-elk.ts @ArthurBlanchon
-
-# Anywhere: what sets what agents, tools and the package manager do, what
-# configures a build, a lint, a type check or a test run, and who reviews
-# (a CODEOWNERS file anywhere GitHub reads one).
-AGENTS.md @ArthurBlanchon
-CLAUDE.md @ArthurBlanchon
-AGENTS.local.md @ArthurBlanchon
-CLAUDE.local.md @ArthurBlanchon
-.claude/ @ArthurBlanchon
-.github/ @ArthurBlanchon
-.githooks/ @ArthurBlanchon
-.husky/ @ArthurBlanchon
-.vscode/ @ArthurBlanchon
-.devcontainer/ @ArthurBlanchon
-.mcp.json @ArthurBlanchon
-CODEOWNERS @ArthurBlanchon
-package.json @ArthurBlanchon
-pnpm-workspace.yaml @ArthurBlanchon
-pnpm-lock.yaml @ArthurBlanchon
 .npmrc @ArthurBlanchon
-.yarnrc @ArthurBlanchon
-.yarnrc.yml @ArthurBlanchon
-.pnpmfile.cjs @ArthurBlanchon
-.gitattributes @ArthurBlanchon
-.gitmodules @ArthurBlanchon
-.nvmrc @ArthurBlanchon
-.node-version @ArthurBlanchon
-*.config.* @ArthurBlanchon
-tsconfig*.json @ArthurBlanchon
-vitest.workspace.* @ArthurBlanchon
-vitest.projects.* @ArthurBlanchon
-
-# The manifests, workspaces and lockfile there are: no owner, since a change
-# within their dependencies can be delivery. A new one, anywhere, is the
-# maintainer's (above).
-/apps/www/package.json
-/package.json
-/packages/core/package.json
-/packages/create-grist-widget/package.json
-/pnpm-lock.yaml
-/pnpm-workspace.yaml
-/templates/grist-widget-template-vite/package.json
-/templates/grist-widget-template-vite/pnpm-workspace.yaml
-/widgets/_shared/package.json
-/widgets/attachment-viewer/package.json
-/widgets/bulk-editor/package.json
-/widgets/chart-builder/package.json
-/widgets/document-template/package.json
-/widgets/duplicate-finder/package.json
-/widgets/file-uploader/package.json
-/widgets/gantt/package.json
-/widgets/grouped-view/package.json
-/widgets/kanban-board/package.json
-/widgets/mail-merge/package.json
-/widgets/map/package.json
-/widgets/mermaid-diagram/package.json
-/widgets/record-editor/package.json
-/widgets/record-selector/package.json
-/widgets/schema-viewer/package.json
-/widgets/signature-pad/package.json
+.pnpmfile.* @ArthurBlanchon
+/.githooks/ @ArthurBlanchon

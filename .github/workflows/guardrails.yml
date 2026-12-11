@@ -3,11 +3,16 @@ name: guardrails
 # ADR 0028, decision 3: the `guardrails-main` and `tests-main` checks, which
 # main's ruleset requires from GitHub Actions (docs/operations/guardrails.md).
 #   - `guardrails`: what is delivery is listed (by author, path and content,
-#     dependencies by registry, integrity and age); anything else needs the
-#     maintainer's approving review of the head commit; a `version` moves
-#     only in the Version Packages pull request (scripts/guardrails/classify.mjs).
+#     dependencies by registry, integrity and age); anything else is a
+#     warning (ADR 0031, decision 3), apart from what weakens an install's
+#     defences, which fails until the maintainer's approving review of the
+#     head commit (decision 4; scripts/guardrails/classify.mjs).
 #   - `tests`: no test marker added, no fewer test calls, every acceptance
-#     criterion named by a test (scripts/guardrails/tests-check.mjs).
+#     criterion named by a test (scripts/guardrails/tests-check.mjs): a
+#     warning.
+# A warning is a `neutral` result: the job passes with a warning
+# annotation, and the pull request gets an independent review before an
+# agent merges it (docs/operations/independent-review.md).
 #
 # Both run with no privileged trigger: on `pull_request` and
 # `pull_request_review`, from the pull request's merge commit, with a
@@ -92,7 +97,8 @@ jobs:
           node "$RUNNER_TEMP/base/scripts/guardrails/run.mjs" "$PR"
 
   # One job per check, named as main's ruleset requires them. Each is red
-  # unless the result says success; a result missing fails closed.
+  # unless the result says success or neutral (a warning, annotated); a
+  # result missing fails closed.
   guardrails-main:
     needs: compute
     if: always()
@@ -108,7 +114,10 @@ jobs:
           [ -n "$DEFAULT_BRANCH" ] && [ "$BASE_REF" = "$DEFAULT_BRANCH" ] || { echo "::error::only a pull request into the default branch is checked"; exit 1; }
           [ -n "$RESULT" ] || { echo "::error::the check couldn't run: see the compute job"; exit 1; }
           printf '%s' "$RESULT" | base64 -d | jq -r '.guardrails | "\(.conclusion): \(.title)\n\n\(.summary)"' | tee -a "$GITHUB_STEP_SUMMARY"
-          [ "$(printf '%s' "$RESULT" | base64 -d | jq -r .guardrails.conclusion)" = success ]
+          conclusion="$(printf '%s' "$RESULT" | base64 -d | jq -r .guardrails.conclusion)"
+          # The title is the checker's own text (main's tip), one line.
+          [ "$conclusion" != neutral ] || echo "::warning title=guardrails::$(printf '%s' "$RESULT" | base64 -d | jq -r '.guardrails.title' | tr -d '\r\n')"
+          [ "$conclusion" = success ] || [ "$conclusion" = neutral ]
 
   tests-main:
     needs: compute
@@ -125,4 +134,7 @@ jobs:
           [ -n "$DEFAULT_BRANCH" ] && [ "$BASE_REF" = "$DEFAULT_BRANCH" ] || { echo "::error::only a pull request into the default branch is checked"; exit 1; }
           [ -n "$RESULT" ] || { echo "::error::the check couldn't run: see the compute job"; exit 1; }
           printf '%s' "$RESULT" | base64 -d | jq -r '.tests | "\(.conclusion): \(.title)\n\n\(.summary)"' | tee -a "$GITHUB_STEP_SUMMARY"
-          [ "$(printf '%s' "$RESULT" | base64 -d | jq -r .tests.conclusion)" = success ]
+          conclusion="$(printf '%s' "$RESULT" | base64 -d | jq -r .tests.conclusion)"
+          # The title is the checker's own text (main's tip), one line.
+          [ "$conclusion" != neutral ] || echo "::warning title=tests::$(printf '%s' "$RESULT" | base64 -d | jq -r '.tests.title' | tr -d '\r\n')"
+          [ "$conclusion" = success ] || [ "$conclusion" = neutral ]

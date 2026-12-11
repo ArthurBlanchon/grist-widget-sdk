@@ -12,13 +12,13 @@
 // lockfile adds. It installs, builds and runs none of it. This script runs
 // as the base branch's tip has it (guardrails.yml runs it from a worktree of
 // the merge commit's first parent), and reads `.github/guardrails.json` and
-// `.github/CODEOWNERS` there too. CODEOWNERS is the second lock, once
-// main's ruleset requires the code owner's review: a pull request that
-// changes a path where every change is a guardrail (`.github/` and
-// `scripts/` among them) needs the maintainer's review in GitHub. If the
-// base's CODEOWNERS doesn't hold the checks' own files, GitHub reports
-// errors in it, or main requires the checks without that review, no pull
-// request is delivery.
+// `.github/CODEOWNERS` there too. ADR 0031: what it finds is a warning (a
+// `neutral` conclusion), apart from a weakened install defence, which
+// fails until the maintainer's approving review. CODEOWNERS is the second
+// lock on the paths that always block (`.npmrc`, `.githooks/`...), once
+// main's ruleset requires the code owner's review; if the base's
+// CODEOWNERS doesn't hold them, GitHub reports errors in it, or main
+// requires the checks without that review, that is a warning too.
 //
 // Writes `result` (base64 JSON: { guardrails, tests }, each { conclusion,
 // title, summary }) to GITHUB_OUTPUT, and both checks to the step summary.
@@ -28,7 +28,7 @@ import { execFileSync } from "node:child_process"
 import { appendFileSync } from "node:fs"
 import { pathToFileURL } from "node:url"
 
-import { approvedHead, guardrailsCheck } from "./classify.mjs"
+import { guardrailsCheck } from "./classify.mjs"
 import { testsCheck } from "./tests-check.mjs"
 
 const git = (args, options = {}) =>
@@ -125,23 +125,10 @@ export function mergedTip(line, head) {
 
 /**
  * Paths that must resolve to the maintainer alone in the base's CODEOWNERS:
- * what the checks run and read, and a new file where they live (so a
- * directory's rule can't be dropped).
+ * those that always block (ADR 0031, decision 4), and a new file where they
+ * live (so a directory's rule can't be dropped).
  */
-export const SENTINELS = [
-  ".github/CODEOWNERS",
-  ".github/guardrails.json",
-  ".github/workflows/guardrails.yml",
-  ".github/workflows/new.yml",
-  "scripts/guardrails/run.mjs",
-  "scripts/guardrails/classify.mjs",
-  "scripts/guardrails/deps.mjs",
-  "scripts/guardrails/tests-check.mjs",
-  "scripts/new.mjs",
-  "scripts/ci/new.mjs",
-  "scripts/release/new.mjs",
-  ".github/actions/new/action.yml",
-]
+export const SENTINELS = [".npmrc", "widgets/map/.npmrc", ".pnpmfile.cjs", ".githooks/pre-push", ".githooks/new"]
 
 /** The checks main's ruleset requires once the setup's step 2 is in place. */
 export const REQUIRED_CHECKS = ["guardrails-main", "tests-main"]
@@ -252,33 +239,32 @@ export function codeownersProblems(text, maintainer, errors = []) {
 }
 
 /**
- * The `guardrails` result once CODEOWNERS is checked: with a problem, the
- * pull request is a guardrail, whatever it changes.
+ * The `guardrails` result once CODEOWNERS is checked: with a problem, a
+ * warning (ADR 0031, decision 3), whatever the pull request changes. The
+ * check itself still blocks what weakens an install.
  */
-export function withCodeowners(result, problems, approved, head) {
+export function withCodeowners(result, problems) {
   if (!problems.length) return result
-  const sha = String(head).slice(0, 7)
-  const summary = `CODEOWNERS on the base branch doesn't hold the checks' own code, so nothing is delivery:\n\n${problems.map((p) => `- ${p}`).join("\n")}\n\n${result.summary}`
-  // A failure stays one (a refusal, a check that couldn't run, a guardrail
-  // not approved): only a success needs the approval too.
+  const summary = `Warning: CODEOWNERS on the base branch doesn't hold the paths that always block, so the code owner's review isn't a second lock on them:\n\n${problems.map((p) => `- ${p}`).join("\n")}\n\n${result.summary}`
+  // A failure stays one (a block, a check that couldn't run): a success
+  // becomes a warning.
   if (result.conclusion !== "success") return { ...result, summary }
-  if (approved) return { conclusion: "success", title: `CODEOWNERS not in force; approved by the maintainer at ${sha}`, summary }
-  return { conclusion: "failure", title: `CODEOWNERS not in force on the base: needs the maintainer's approving review of ${sha}`, summary }
+  return { conclusion: "neutral", title: "Warning: CODEOWNERS not in force on the base", summary }
 }
 
 /**
- * The `tests` check from its problems. A test removed on purpose (an SDK
- * major dropping deprecated names, a criterion retired, calls folded into
- * one `it.each`) passes with the maintainer's approving review of the head
- * commit, as a guardrail does.
+ * The `tests` check from its problems: a warning (ADR 0031, decision 3).
+ * A test removed on purpose (an SDK major dropping deprecated names, a
+ * criterion retired, calls folded into one `it.each`) says why on the pull
+ * request, and its independent review weighs it; AGENTS.md's rule holds: a
+ * test is never skipped, deleted or weakened to get green.
  */
-export function testsResult(problems, approved, head) {
+export function testsResult(problems) {
   if (!problems.length) {
     return { conclusion: "success", title: "No test skipped, removed or missing a criterion", summary: "Compared with the base, statically (ADR 0028, decision 3)." }
   }
   const summary = problems.map((p) => `- ${p.replace(/[\u0000-\u001f\u007f]/g, " ")}`).join("\n")
-  if (approved) return { conclusion: "success", title: `Fewer or skipped tests, approved by the maintainer at ${String(head).slice(0, 7)}`, summary }
-  return { conclusion: "failure", title: `Fewer or skipped tests: needs the maintainer's approving review of ${String(head).slice(0, 7)}`, summary }
+  return { conclusion: "neutral", title: "Warning: fewer or skipped tests, or a criterion no test names", summary }
 }
 
 /**
@@ -334,9 +320,9 @@ async function main() {
   } catch (e) {
     guardrails = { conclusion: "failure", title: "The check couldn't run", summary: String(e.message) }
   }
-  guardrails = withCodeowners(guardrails, owners, approvedHead(reviews, config.maintainer, head), head)
+  guardrails = withCodeowners(guardrails, owners)
   const { problems } = testsCheck({ files, read, headPaths: paths(head) })
-  const tests = testsResult(problems, approvedHead(reviews, config.maintainer, head), head)
+  const tests = testsResult(problems)
 
   const result = { guardrails, tests }
   if (out) appendFileSync(out, `result=${Buffer.from(JSON.stringify(result)).toString("base64")}\n`)

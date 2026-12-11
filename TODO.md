@@ -50,8 +50,10 @@ The reasoning behind 0.4.0, and what it left for later, is the
      check guards ([guardrails.md, "A forged check"](./docs/operations/guardrails.md#what-the-checks-cant-stop));
   2. no GitHub App (the maintainer's direction of 2026-12-06): the
      `widgets-dist` deploy key in its environment, for `main` only, with the
-     maintainer as its required reviewer once the item of section 1 below
-     is merged, not before (step 3 of
+     maintainer as its required reviewer, now that each release is built
+     from the tree its review read; until the maintainer says in the
+     session that it is, a widget's release merges on their go
+     (`AGENTS.md`) (step 3 of
      [the guardrails' setup](./docs/operations/guardrails.md#the-maintainers-setup); ADR 0030);
      no model's API key (ADR 0029);
   3. the rulesets: `main` with `gate`, `guardrails-main` and `tests-main`
@@ -78,23 +80,16 @@ The reasoning behind 0.4.0, and what it left for later, is the
 ## 1. The publication, then continuous delivery
 
 - [ ] **A major of a build or check dependency told apart by the check**
-  (ADR 0030, decision 4; the maintainer's go): `deps.mjs` reports a major
-  move as a guardrail in `devDependencies`, the root's and `apps/www`'s
-  manifests, and `catalog:` entries used as one.
+  (ADR 0030, decision 4): `deps.mjs` reports a major move as a warning
+  (ADR 0031) in `devDependencies`, the root's and `apps/www`'s manifests,
+  and `catalog:` entries used as one.
 - [ ] **The publication** ([ADR 0031](./docs/decisions/0031-publication.md)):
   nothing reaches the people using the site without a publication the
   maintainer approves; `main` is dev, on `dev.gristwidgets.com`. It takes
   the place of ADR 0027's train and of ADR 0028's steps 2 to 4. Each part
   in its own pull request, on the maintainer's go, in the order of the
-  record's "Implementation" (part 1 is the record):
-  2. the blocks lifted, as soon as possible: the `guardrails` and `tests`
-     checks' neutral conclusion apart from ADR 0031's decision 4 (a
-     weakened install defence), the warning written on the pull request
-     and told in the conversation, `.github/CODEOWNERS` cut to decision
-     4's paths, `AGENTS.md`'s "Who merges what" and `widgets/AGENTS.md`,
-     `guardrails.md` and `independent-review.md`, the skills that speak
-     of the go, and the hook refusing deployment approvals (ADR 0027,
-     decision 8). #217's major detection becomes one of the warnings;
+  record's "Implementation" (part 1 is the record, part 2 lifted the
+  blocks):
   3. the publication: `build-site.mjs`'s targets and its production and
      dev builds, the publication workflow (build from the reviewed tree,
      then one approved job pushing `widgets-dist` and `site`), the site's

@@ -1,15 +1,16 @@
 ---
 name: fix-issue
-description: Fix a reproduced issue of grist-widget-sdk end to end - a failing test first, the fix and the spec, a pull request that opens with the problem, its independent review where needed, and the merge only within AGENTS.md's "Who merges what" (a widget's release is the maintainer's). Use when asked to fix an issue, or to take one labelled `reproduced`.
+description: Fix a reproduced issue of grist-widget-sdk end to end - a failing test first, the fix and the spec, a pull request that opens with the problem, its independent review where needed, and the merge only within AGENTS.md's "Who merges what" (a widget's release is the maintainer's approval). Use when asked to fix an issue, or to take one labelled `reproduced`.
 ---
 
 # Fix an issue
 
 **Merge authority:** [`AGENTS.md`](../../../AGENTS.md)'s "Who merges what"
-table, read row by row for what the pull request touches, the stricter row
-winning: the agent merges only what a row gives it, and everything else
-waits for the maintainer's go, after an
-[independent review](../../../docs/operations/independent-review.md).
+table, the stricter row winning: with no warning the agent merges; with a
+warning from the `guardrails` or `tests` check, after an
+[independent review](../../../docs/operations/independent-review.md),
+the warnings written on the pull request and told to the maintainer;
+what the check blocks waits for the maintainer's go.
 On top of the table:
 - **a change to what the spec says** (an existing `AC-n` changed or
   removed, or a fix that contradicts `SPEC.md`) is a request, not a bug:
@@ -19,9 +20,12 @@ On top of the table:
   as the table says, and its
   pull request says so in its first line, for the release review
   ([ADR 0030](../../../docs/decisions/0030-process-and-releases.md));
-- **a change to the spec's `csp:`** (the hosts the widget may reach)
-  needs the go, until `/dev/` is isolated (ADR 0030);
-- **a security fix** needs the go.
+- **a change to the spec's `csp:`** (the hosts the widget may reach) is a
+  warning: say on the pull request why each host is needed, since `/dev/`
+  shares the released widgets' origin until ADR 0031's part 3;
+- **a security fix** is never a public pull request before its release:
+  it is prepared in a private security advisory (`SECURITY.md`) and
+  released on the maintainer's go.
 
 The widget's rules are `widgets/AGENTS.md`'s; a fix never relaxes one.
 **Calls:** `triage-issue` first if the issue isn't `reproduced`;
@@ -60,12 +64,12 @@ screen.
 4. **The spec stays true.** A fix makes the widget do what `SPEC.md`
    already says. Adding a criterion the spec lacks is fine; changing or
    removing one is a request (above).
-5. **Leave the release to the maintainer** when it is a catalog widget:
-   raise no version. The fix merges under the authority above (the
-   agent's only when no row or rule asks for the go), publishes no
-   version, and the daily "Unreleased widget changes" pull request
-   prepares its release, which is the maintainer's
-   ([ADR 0029](../../../docs/decisions/0029-releases-on-demand.md)). Its
+5. **Leave the release to its own pull request** when it is a catalog
+   widget: raise no version. The fix merges under the authority above,
+   publishes no version, and the daily "Unreleased widget changes" pull
+   request prepares its release, which the maintainer's approval of the
+   `widgets-dist` environment makes
+   ([ADR 0031](../../../docs/decisions/0031-publication.md)). Its
    changelog line is written there, for the people using the widget, never
    pasted from the issue. **A security fix** doesn't wait for that run:
    prepare its release pull request at once (`release-widgets`) and tell
@@ -85,16 +89,15 @@ screen.
    and end the turn. Fix a red check by reproducing it first. Never reply
    on GitHub to a comment you may not act on: that is how agents end up
    answering each other.
-9. **Merge** only when the table gives it to you, the gate is green, every
-   finding you may act on is answered, and the branch merges cleanly (a
+9. **Merge** when the gate is green, the review a warning asks for is
+   posted and every finding answered, and the branch merges cleanly (a
    reviewed branch isn't brought up to date: `independent-review.md` step
-   6). Read the
-   comparison with the last release first (`widgets/AGENTS.md`) and say in
-   the pull request whether a change on screen is intended. Never
-   `--admin`, never past a red check. Otherwise, stop at a green pull
-   request and ask for the go. A go names the head: a push after it needs
-   a verification review and a go naming the new head
-   (`independent-review.md` step 6).
+   6), at the reviewed head (step 7). Read the comparison with the last
+   release first (`widgets/AGENTS.md`) and say in the pull request whether
+   a change on screen is intended. Never `--admin`, never past a red
+   check. A block stops at the pull request: ask for the go. A push after
+   the last review needs a verification review of that push (and a go
+   naming the new head, where a go is needed).
 10. **After the merge:** the issue closes with the pull request ("Fixes
     #n", which ADR 0020 allows), except for a widget: its pull request says
     "Refs #n", since the fix reaches the install URL only at the next

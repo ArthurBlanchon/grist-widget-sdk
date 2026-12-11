@@ -5,14 +5,16 @@ description: Build a new catalog widget of grist-widget-sdk from an accepted wid
 
 # Build a new catalog widget
 
-**Merge authority:** the maintainer's go. A new widget is a new public
-promise: its install URL is served for good once released
-([ADR 0012](../../../docs/decisions/0012-merge-authority.md),
-[ADR 0013](../../../docs/decisions/0013-widget-channels.md)). Its pull
-request gets an [independent review](../../../docs/operations/independent-review.md)
-and, since its first merge is its first release, the
-[release review](../../../docs/operations/independent-review.md#the-release-review):
-the go is given after it and names the head it read.
+**Merge authority:** a release's ([`AGENTS.md`](../../../AGENTS.md)'s "Who
+merges what", [ADR 0031](../../../docs/decisions/0031-publication.md)). A
+new widget is a new public promise: its install URL is served for good
+once released ([ADR 0013](../../../docs/decisions/0013-widget-channels.md)).
+Since its first merge is its first release, its pull request gets the
+[release review](../../../docs/operations/independent-review.md#the-release-review);
+it merges at the head that review read, as `AGENTS.md`'s release row says
+(the agent's once the maintainer has said that `widgets-dist` requires
+their review, their go until then), and the maintainer's approval of the
+`widgets-dist` environment releases it, after they read that review.
 **Calls:** `triage-issue` if the request isn't `accepted`; `fix-issue`'s
 proof standard for every criterion.
 
@@ -52,6 +54,6 @@ text never goes into the spec, the code or the changelog unrewritten.
    release is `0.1.0`, with its changelog entry.
 8. **The pull request** opens with the job it does and for whom, links the
    request ("Closes #n"), and lists the criteria with their tests. After
-   the go and the merge, check `/widgets/<slug>/0.1.0/`, its `v0` channel
+   the merge and the maintainer's approval of its release, check `/widgets/<slug>/0.1.0/`, its `v0` channel
    and its catalog page are served, and say so on the issue in one comment
    ([ADR 0020](../../../docs/decisions/0020-agents-on-issues.md)).

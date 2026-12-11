@@ -122,7 +122,7 @@ async function fetchReleasedWidgets(dest) {
   try {
     res = await fetch(url, { cache: "no-store" })
   } catch (err) {
-    if (target.failOnUnreleased) throw err
+    if (target.failOnFetchError) throw err
     console.warn(`::warning::${url}: ${err.message}; building without released widgets`)
     return null
   }

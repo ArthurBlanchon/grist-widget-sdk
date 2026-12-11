@@ -55,15 +55,19 @@ path of the demo pages), so they cannot disagree.
 [ADR 0031](../decisions/0031-publication.md)):
 - **`production`**: what a publication releases. Only the versions
   `widgets-dist` holds; a version the tree declares that the branch lacks
-  fails the build, which never makes one. No widget is built from source:
+  fails the build, which never makes one: a publication passes
+  `WIDGETS_DIST_DIR`, a copy of the branch with the versions it adds. No widget is built from source:
   each `/widgets/<slug>/dev/` is a one-line page linking to dev
   (`DEV_URL`, by default `https://dev.gristwidgets.com`), with no redirect,
   so a document that installed a `/dev/` URL never moves onto dev's code
-  by itself.
+  by itself, and to the widget's page.
 - **`dev`**: what `main` builds, on its own origin. Every widget built from
   source at `/dev/`, a version not released yet served from that build;
   it never waits for a release, and its `_headers` add
   `X-Robots-Tag: noindex`.
+- Both fail when `widgets-dist` can't be fetched (`WIDGETS_DIST=none`
+  skips it on purpose), rather than serve every released version as
+  missing.
 - **unset**: the deploy described below, until the publication (ADR 0031,
   part 3) replaces it.
 

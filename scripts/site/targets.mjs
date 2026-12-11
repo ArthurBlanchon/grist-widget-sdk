@@ -28,6 +28,9 @@ export const DEFAULT_DEV_URL = "https://dev.gristwidgets.com"
  * - `serveUnreleased`: a declared version widgets-dist lacks is served from that build;
  * - `waitForRelease`: a version widgets-dist lacks is waited for (legacy `main` only);
  * - `failOnUnreleased`: a version widgets-dist lacks fails the build;
+ * - `failOnFetchError`: widgets-dist that can't be fetched fails the build,
+ *   rather than every released version counted as missing (and, in dev,
+ *   served from source under its number);
  * - `noindex`: every response asks not to be indexed;
  * - `devUrl`: where dev is, for production's one-line pages.
  */
@@ -35,12 +38,13 @@ export function siteTarget(env) {
   const raw = (env.SITE_TARGET ?? "").trim()
   if (raw && !TARGETS.includes(raw)) throw new Error(`SITE_TARGET is ${JSON.stringify(raw)}: expected ${TARGETS.join(" or ")}, or unset`)
   const devUrl = (env.DEV_URL?.trim() || DEFAULT_DEV_URL).replace(/\/+$/, "")
-  if (!/^https:\/\/[^/\s]+(\/[^\s]*)?$/.test(devUrl)) throw new Error(`DEV_URL is ${JSON.stringify(devUrl)}: expected an https URL`)
   if (raw === "production") {
-    return { target: raw, buildSource: false, serveUnreleased: false, waitForRelease: false, failOnUnreleased: true, noindex: false, devUrl }
+    // Only production's /dev/ pages use it.
+    if (!/^https:\/\/[^/\s]+(\/[^\s]*)?$/.test(devUrl)) throw new Error(`DEV_URL is ${JSON.stringify(devUrl)}: expected an https URL`)
+    return { target: raw, buildSource: false, serveUnreleased: false, waitForRelease: false, failOnUnreleased: true, failOnFetchError: true, noindex: false, devUrl }
   }
   if (raw === "dev") {
-    return { target: raw, buildSource: true, serveUnreleased: true, waitForRelease: false, failOnUnreleased: false, noindex: true, devUrl }
+    return { target: raw, buildSource: true, serveUnreleased: true, waitForRelease: false, failOnUnreleased: false, failOnFetchError: true, noindex: true, devUrl }
   }
   const isMainBuild = env.CF_PAGES_BRANCH ? env.CF_PAGES_BRANCH === "main" : env.GITHUB_REF === "refs/heads/main"
   return {
@@ -49,6 +53,7 @@ export function siteTarget(env) {
     serveUnreleased: !isMainBuild,
     waitForRelease: isMainBuild && !env.WIDGETS_DIST_DIR,
     failOnUnreleased: isMainBuild,
+    failOnFetchError: isMainBuild,
     noindex: false,
     devUrl,
   }
@@ -68,7 +73,7 @@ export function devPointerPage(devUrl, slug) {
 <title>Development build</title>
 <style>body{font:14px/1.5 system-ui,sans-serif;margin:1.5rem;color:#333}@media (prefers-color-scheme:dark){body{background:#1a1a1a;color:#ddd}a{color:#8ab4f8}}</style>
 </head>
-<body><p>This widget's development build is at <a href="${href}" target="_blank" rel="noopener">${href}</a>, for trying on throwaway data only. Install a released version here instead.</p></body>
+<body><p>This widget's development build is at <a href="${href}" target="_blank" rel="noopener">${href}</a>, for trying on throwaway data only. To use it in a document, install a released version: <a href="../" target="_blank" rel="noopener">the widget's page</a> gives its install URL.</p></body>
 </html>
 `
 }

@@ -19,7 +19,9 @@ all the same. A major of those, a new dependency, or a change to
 `pnpm-workspace.yaml`'s settings (anything but a `catalog:` range) needs
 the maintainer's go after an
 [independent review](../../../docs/operations/independent-review.md): it
-takes effect at its merge, in CI and in the site's build.
+takes effect at its merge, in CI and in the site's build. The `guardrails`
+check reports such a major (`scripts/guardrails/deps.mjs`, `BUILD_TOOL`):
+keep it in a pull request of its own, so the week's other updates merge.
 **Calls:** `release-widgets`, which prepares the release once a month for
 the maintainer to merge (or at once for a security fix, on the go) for the
 widgets whose build changed.

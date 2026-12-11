@@ -9,7 +9,19 @@
 
 import { dirname, posix } from "node:path"
 
-import { checkRegistry, lockfileChange, manifestChange, minimumReleaseAge, raisesVersion, workspaceChange } from "./deps.mjs"
+import {
+  buildsOrChecks,
+  catalogEntries,
+  checkRegistry,
+  DEPENDENCY_FIELDS,
+  lockfileChange,
+  manifestChange,
+  minimumReleaseAge,
+  movesMajor,
+  raisesVersion,
+  resolveRange,
+  workspaceChange,
+} from "./deps.mjs"
 import { criteria } from "./tests-check.mjs"
 
 /**
@@ -278,6 +290,39 @@ export function specCsp(specText) {
   return ""
 }
 
+/**
+ * The catalog entries (`"<catalog> <name>"`) some manifest uses as a build
+ * or check dependency (`buildsOrChecks`), at the base, the head or the base
+ * branch's tip: a catalog entry is one when any of them says so.
+ */
+function catalogUsedToBuild({ files, read, basePaths, tip }) {
+  const used = new Set()
+  const manifests = (paths) => paths.filter((p) => /(^|\/)package\.json$/.test(p) && !/(^|\/)node_modules\//.test(p))
+  const added = files.filter((f) => f.status !== "D").map((f) => f.path)
+  const sources = [
+    [read.base, manifests(basePaths)],
+    [read.head, manifests([...basePaths, ...added])],
+  ]
+  if (tip) sources.push([tip.read, manifests(tip.paths)])
+  for (const [reader, paths] of sources) {
+    for (const path of paths) {
+      let manifest
+      try {
+        manifest = JSON.parse(reader(path) ?? "null")
+      } catch {
+        continue
+      }
+      for (const field of DEPENDENCY_FIELDS) {
+        for (const [name, specifier] of Object.entries(manifest?.[field] ?? {})) {
+          const m = /^catalog:(.*)$/.exec(String(specifier))
+          if (m && buildsOrChecks(path, field, name)) used.add(`${m[1] || "default"} ${name}`)
+        }
+      }
+    }
+  }
+  return used
+}
+
 const code = (s) => "`" + String(s).replace(/[`\u0000-\u001f\u007f]/g, "?") + "`"
 
 /** One line of a check's summary: no control character, so nothing in it reads as a workflow command. */
@@ -305,6 +350,12 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
   const baseHas = new Set([...basePaths, ...(tip?.paths ?? [])])
   const guarded = importClosure(closureRoots(basePaths), read.base)
   if (tip) for (const f of importClosure(closureRoots(tip.paths), tip.read)) guarded.add(f)
+  // A major of what builds or checks needs the go (ADR 0030, decision 2):
+  // a range is read through the workspace's catalog where it says
+  // `catalog:`, at the base for where it moves from and at the head for
+  // where it moves to.
+  const catalogs = { base: catalogEntries(read.base("pnpm-workspace.yaml")), head: catalogEntries(read.head("pnpm-workspace.yaml")) }
+  const majors = (moves) => moves.map((m) => `${oneLine(m.name)} ${oneLine(m.from)} to ${oneLine(m.to)}`).join(", ")
 
   for (const { status, path, mode } of files) {
     const why = (text) => reasons.push(`${code(path)}: ${text}`)
@@ -339,6 +390,10 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
         else refused.push(`${code(path)}: moves its version, which only the Version Packages pull request does`)
       }
       if (change.problems.length) why(change.problems.map(oneLine).join("; "))
+      const major = change.ranges.filter(
+        (r) => buildsOrChecks(path, r.field, r.name) && movesMajor(resolveRange(r.from, r.name, catalogs.base), resolveRange(r.to, r.name, catalogs.head)),
+      )
+      if (major.length) why(`a major of what builds or checks (${majors(major)}): the maintainer's go`)
       continue
     }
     if (/(^|\/)(pnpm-workspace\.yaml|pnpm-lock\.yaml)$/.test(path) && status !== "M") {
@@ -346,8 +401,13 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
       continue
     }
     if (/(^|\/)pnpm-workspace\.yaml$/.test(path) && status === "M") {
-      const { problems } = workspaceChange(read.base(path), read.head(path))
+      const { problems, moved } = workspaceChange(read.base(path), read.head(path))
       if (problems.length) why(problems.map(oneLine).join("; "))
+      const used = moved.length ? catalogUsedToBuild({ files, read, basePaths, tip }) : new Set()
+      const major = moved.filter(
+        (e) => (e.catalog === null || used.has(`${e.catalog} ${e.name}`) || buildsOrChecks("", "", e.name)) && movesMajor(e.from, e.to),
+      )
+      if (major.length) why(`a major of what builds or checks, through the catalog (${majors(major)}): the maintainer's go`)
       continue
     }
     if (path === "pnpm-lock.yaml" && status === "M") {

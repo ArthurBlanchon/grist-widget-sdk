@@ -479,3 +479,57 @@ test("a spec's csp: changed is a guardrail, read as the build reads it", () => {
     assert.equal(specCsp(text), sharedSpecCsp(text), JSON.stringify(text))
   }
 })
+
+test("a major of what builds or checks is a guardrail; of what ships, delivery", () => {
+  const root = JSON.parse(BASE["package.json"])
+  const major = reasons({ "package.json": JSON.stringify({ ...root, devDependencies: { turbo: "^3.0.0" } }) })
+  assert.equal(major.delivery, false)
+  assert.match(major.reasons.join("\n"), /`package\.json`: a major of what builds or checks \(turbo \^2\.11\.0 to \^3\.0\.0\)/)
+  const shipped = reasons({ "widgets/map/package.json": JSON.stringify({ name: "map", version: "1.2.0", dependencies: { zod: "^5.0.0" } }) })
+  assert.deepEqual(shipped.reasons, [])
+  const template = "templates/grist-widget-template-vite/package.json"
+  BASE[template] = JSON.stringify({ name: "t", dependencies: { react: "^19.3.1", tailwindcss: "^4.3.5" } })
+  try {
+    const tool = reasons({ [template]: JSON.stringify({ name: "t", dependencies: { react: "^20.0.0", tailwindcss: "^5.0.0" } }) })
+    assert.equal(tool.reasons.length, 1)
+    assert.match(tool.reasons[0], /tailwindcss \^4\.3\.5 to \^5\.0\.0\)/)
+    assert.doesNotMatch(tool.reasons[0], /react/)
+  } finally {
+    delete BASE[template]
+  }
+})
+
+test("a major of what builds or checks through the catalog is a guardrail, wherever a manifest uses it as one", () => {
+  const workspace = "packages:\n  - 'widgets/*'\n\ncatalog:\n  'react': ^19.3.1\n  'date-fns': ^4.4.0\n  'vite': ^8.4.0\n\nminimumReleaseAge: 10080\n"
+  const map = BASE["widgets/map/package.json"]
+  BASE["pnpm-workspace.yaml"] = workspace
+  BASE["widgets/map/package.json"] = JSON.stringify({ name: "map", version: "1.2.0", dependencies: { react: "catalog:", "date-fns": "catalog:" }, devDependencies: { vite: "^8.4.0" } })
+  try {
+    const moves = (from, to) => reasons({ "pnpm-workspace.yaml": workspace.replace(from, to) })
+    assert.deepEqual(moves("'react': ^19.3.1", "'react': ^20.0.0").reasons, [])
+    assert.deepEqual(moves("'vite': ^8.4.0", "'vite': ^8.5.0").reasons, [])
+    // vite builds by its name, whoever uses the entry.
+    assert.match(moves("'vite': ^8.4.0", "'vite': ^9.0.0").reasons.join(), /through the catalog \(vite \^8\.4\.0 to \^9\.0\.0\)/)
+    // date-fns ships from map; a manifest listing it in devDependencies makes it one, at the head or at the tip.
+    assert.deepEqual(moves("^4.4.0", "^5.0.0").reasons, [])
+    const dev = JSON.stringify({ name: "x", devDependencies: { "date-fns": "catalog:" } })
+    const added = reasons({ "pnpm-workspace.yaml": workspace.replace("^4.4.0", "^5.0.0"), "widgets/x/package.json": dev })
+    assert.match(added.reasons.join("\n"), /through the catalog \(date-fns \^4\.4\.0 to \^5\.0\.0\)/)
+    const atTip = sortChanges({
+      ...change({ "pnpm-workspace.yaml": workspace.replace("^4.4.0", "^5.0.0") }),
+      tip: { read: (p) => (p === "widgets/y/package.json" ? dev : (BASE[p] ?? null)), paths: [...Object.keys(BASE), "widgets/y/package.json"] },
+    })
+    assert.match(atTip.reasons.join("\n"), /through the catalog \(date-fns/)
+    // A manifest moving to `catalog:` is read through it.
+    const toCatalog = (range) =>
+      reasons({
+        "pnpm-workspace.yaml": workspace.replace("'vite': ^8.4.0", `'vite': ${range}`),
+        "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), devDependencies: { vite: "catalog:" } }),
+      }).reasons
+    assert.deepEqual(toCatalog("^8.4.0"), [])
+    assert.match(toCatalog("^9.0.0").join("\n"), /`widgets\/map\/package\.json`: a major of what builds or checks \(vite \^8\.4\.0 to catalog:\)/)
+  } finally {
+    delete BASE["pnpm-workspace.yaml"]
+    BASE["widgets/map/package.json"] = map
+  }
+})

@@ -69,10 +69,6 @@ The reasoning behind 0.4.0, and what it left for later, is the
 
 ## 1. The release train, then continuous delivery
 
-- [ ] **A major of a build or check dependency told apart by the check**
-  (ADR 0030, decision 4; the maintainer's go): `deps.mjs` reports a major
-  move as a guardrail in `devDependencies`, the root's and `apps/www`'s
-  manifests, and `catalog:` entries used as one.
 - [ ] **The widget release train** ([ADR 0027](./docs/decisions/0027-widget-release-train.md)),
   once accepted, in its order, each on the maintainer's go. The npm
   packages and the catalog are released apart: approving one releases

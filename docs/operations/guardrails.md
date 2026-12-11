@@ -82,11 +82,18 @@ anything not a regular file, such as a symlink or a submodule):
     its indented lines), and nothing else.
   - Dependency ranges (`scripts/guardrails/deps.mjs`):
     - In a `package.json`: an existing dependency's range, moved to another
-      plain range or `catalog:`, with nothing else changed. The check
-      doesn't tell a major apart: that a major of what builds or checks
-      needs the go rests on `AGENTS.md` alone (ADR 0030).
+      plain range or `catalog:`, with nothing else changed.
     - In `pnpm-workspace.yaml`: a catalog entry's range, with nothing else
       changed.
+    - Either way, not a major of what builds or checks (ADR 0030): a
+      dependency in `devDependencies`, in the root's or the site's
+      manifest, or a build tool by its name whatever field lists it
+      (`BUILD_TOOL`: Vite and its plugins, Tailwind, shadcn, TypeScript,
+      ESLint, Prettier, Vitest...); a catalog entry when a manifest at the
+      base, the head or `main`'s tip uses it as one. A `catalog:` range is
+      read through the catalog. A major is a move off the range's release
+      line as npm's caret reads it (a 0.x minor is one), and a range with
+      no upper bound or with `||` counts as one.
     - In `pnpm-lock.yaml`:
       - no section changes apart from `importers`, `catalogs`, `packages`
         and `snapshots` (`overrides` may only be written in another order);

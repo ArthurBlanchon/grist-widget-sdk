@@ -162,6 +162,17 @@ test("a widget's version raised without the site's is a warning: no run would re
   // A new widget declares its first version: the same.
   assert.match(reasons({ "widgets/new/package.json": JSON.stringify({ name: "new", private: true, version: "0.1.0" }) }).reasons.join(), /without the site's/)
   assert.doesNotMatch(reasons(site).reasons.join(), /without the site's/)
+  // The site lowered: no publication, so a warning.
+  const lowered = { "apps/www/package.json": JSON.stringify({ ...JSON.parse(BASE["apps/www/package.json"]), version: "0.0.9" }) }
+  assert.match(reasons({ ...widget, ...lowered }).reasons.join(), /without the site's/)
+  // A widget's version lowered (a revert of a release): no warning.
+  const reverted = { "widgets/map/package.json": JSON.stringify({ ...JSON.parse(BASE["widgets/map/package.json"]), version: "1.1.0" }) }
+  assert.doesNotMatch(reasons(reverted).reasons.join(), /without the site's/)
+  // main's tip already has the site's version the branch raises to: the merge raises nothing.
+  const tipAt = (v) => ({ read: (p) => (p === "apps/www/package.json" ? JSON.stringify({ name: "www", private: true, version: v }) : (BASE[p] ?? null)), paths: Object.keys(BASE) })
+  const merged = (v) => sortChanges({ ...change({ ...widget, ...site }), releaseAuthor: false, tip: tipAt(v) }).reasons.join()
+  assert.match(merged("0.0.11"), /without the site's/)
+  assert.doesNotMatch(merged("0.0.10"), /without the site's/)
 })
 
 test("a published version moved outside the Version Packages pull request is a warning", () => {

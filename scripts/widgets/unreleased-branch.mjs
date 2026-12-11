@@ -17,8 +17,8 @@
 // publication.
 //
 // --carry <sha> is the pull request's branch while it is open, and --base
-// its merge base with main. Of the branch, only two things are kept: for
-// each widget it raises above main, its version and that version's
+// its merge base with main. Of the branch, only these are kept: for each
+// widget it raises above main, its version and that version's
 // changelog entry, as an agent may have rewritten them, and the site's
 // version if it is above main's, put on main's files again. A widget main has released since is dropped. Anything else the
 // branch changed since --base (another file, another field, an older entry)

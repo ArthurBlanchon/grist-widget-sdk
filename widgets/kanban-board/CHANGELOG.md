@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.15.1 (2026-12-11)
+
+- Updated libraries (icons, styles, the build): no change in how it works.
+
 ## 0.15.0 (2026-12-03)
 
 - Status can be a Reference column: the referenced table's rows are the columns, in its order, named as the reference shows them. Moving a card writes its new row, and "Add column" adds a row to that table. A table has no colours, so the columns take the theme's in turn (Auto), which the settings can change.

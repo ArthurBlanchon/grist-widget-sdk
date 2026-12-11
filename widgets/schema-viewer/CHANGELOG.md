@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.2.3 (2026-12-11)
+
+- Updated libraries, dagre (which lays out the tables) among them: no change in how it works.
+
 ## 0.2.2 (2026-11-28)
 
 - No warning that its section follows no other: the schema is the whole document's, so the widget needs no link, and the alert showed for nothing.

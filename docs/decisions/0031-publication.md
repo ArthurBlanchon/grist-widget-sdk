@@ -121,10 +121,20 @@ check finds becomes a warning the next publication's review reads.**
      `minimumReleaseAgeExclude`), `.npmrc`, a manifest's lifecycle scripts
      (the root's `prepare` sets `.githooks`), and `.githooks/`;
    - who is who: `.github/guardrails.json` and `.github/CODEOWNERS`;
+   - what enforces this list and keeps `main` green: the workflow that
+     reports the `guardrails` and `tests` checks
+     (`.github/workflows/guardrails.yml`), `scripts/guardrails/` (the
+     classifier, the tests check, the rulesets script and their tests),
+     and `ci.yml`'s `gate` job and the jobs it requires. Several items
+     above are found by their content, not their path (a raised version,
+     a lifecycle script, a workspace setting), so a mistake in the
+     classifier merged as a warning would lift the go on them;
    - a security fix, an advisory, `SECURITY.md` (disclosure is the
      maintainer's).
 
-   The check fails on these, as today.
+   The check fails on these, as today, and `.github/CODEOWNERS` keeps
+   exactly these paths, which `codeowners.test.mjs` holds equal to the
+   classifier (ADR 0030, decision 4).
 5. **Portable to another host.** Whoever clones the repository can publish
    the same way elsewhere:
    - a publication's output is static files in a git branch, which any
@@ -156,8 +166,11 @@ check finds becomes a warning the next publication's review reads.**
 
    The maintainer sets them (decided 2026-12-11: the work goes ahead as if
    they were in place, and they are added when the publication workflow
-   is ready). Until then, decision 3's freedom rests on agents keeping the
-   rules (Consequences).
+   is ready). Decision 3 waits for them: until the rulesets and the
+   publication environment are in place, a workflow change could push
+   `widgets-dist` and release a version for good (ADR 0029), so
+   `.github/` and `scripts/` stay the maintainer's go until then
+   (Consequences).
 
 ## Alternatives
 
@@ -190,10 +203,15 @@ check finds becomes a warning the next publication's review reads.**
      dev builds, the publication workflow (build, then the one approved
      job pushing `widgets-dist` and `site`), the site's version, the
      one-line `/dev/` pages, `deploy-apps.yml` reduced to what dev needs,
-     `site-deploy.md` and `releasing.md`;
-  3. the warnings: the `guardrails` check's neutral conclusion apart from
+     `site-deploy.md` and `releasing.md`, and the release review's prompt
+     (`independent-review.md`): the site's range since the last
+     publication (`apps/www/`, its dependencies, what the production build
+     places), and, once part 3 is in, the summary of warnings;
+  3. the warnings, once decision 6's rulesets and publication environment
+     are in place: the `guardrails` check's neutral conclusion apart from
      decision 4, the publication summary (every warning since the last
-     publication), `guardrails.md`;
+     publication), `.github/CODEOWNERS` cut to decision 4's paths with
+     `codeowners.test.mjs`, `guardrails.md`;
   4. `AGENTS.md`'s "Who merges what", `widgets/AGENTS.md`, the skills
      (`release-widgets` prepares the publication pull request), the
      hook refusing deployment approvals (ADR 0027, decision 8), the
@@ -207,9 +225,12 @@ check finds becomes a warning the next publication's review reads.**
   and a second Cloudflare project building `main` for
   `dev.gristwidgets.com`.
 - **Accepted, until decision 6's settings are in place:** a workflow
-  merged into `main` can push `widgets-dist` with `GITHUB_TOKEN`, so the
-  publication is a rule agents keep, not a lock. Today's site deploys
-  without any approval at all, so this is no weaker than now.
+  merged into `main` could push `site` or `widgets-dist` with
+  `GITHUB_TOKEN`, so the publication is a rule agents keep, not a lock.
+  For the site, that is no weaker than today, where it deploys with no
+  approval at all. For `widgets-dist` it would be weaker, since a version
+  is released for good: so a workflow or script change keeps needing the
+  go until then (part 3 waits for the settings), as today.
 - **Accepted for good:**
   - code merged into `main` runs in CI before any publication, with
     `main`'s `GITHUB_TOKEN` (read-only on pull requests, `contents:

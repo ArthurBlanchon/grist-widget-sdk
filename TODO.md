@@ -89,11 +89,16 @@ The reasoning behind 0.4.0, and what it left for later, is the
      dev builds, the publication workflow (build from the reviewed tree,
      then one approved job pushing `widgets-dist` and `site`), the site's
      version, the one-line `/dev/` pages, `deploy-apps.yml` reduced to
-     what dev needs, `site-deploy.md` and `releasing.md`;
-  3. the warnings: the `guardrails` check's neutral conclusion apart from
-     ADR 0031's decision 4, the publication summary (every warning since
-     the last publication), `guardrails.md`. #217's major detection
-     becomes one of them;
+     what dev needs, `site-deploy.md` and `releasing.md`, and the release
+     review's prompt (`independent-review.md`: the site's range since the
+     last publication, then the summary of warnings);
+  3. the warnings, once the maintainer's rulesets and publication
+     environment are in place (until then `.github/` and `scripts/` stay
+     their go): the `guardrails` check's neutral conclusion apart from
+     ADR 0031's decision 4 (which keeps what enforces it), the
+     publication summary (every warning since the last publication),
+     `.github/CODEOWNERS` cut to decision 4's paths, `guardrails.md`.
+     #217's major detection becomes one of them;
   4. `AGENTS.md`'s "Who merges what", `widgets/AGENTS.md`, the skills,
      the hook refusing deployment approvals (ADR 0027, decision 8), the
      amended records' statuses and the decisions' README;

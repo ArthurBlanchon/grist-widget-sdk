@@ -6,17 +6,17 @@ name: Site headers
 # readable cross-origin. The unit test covers the file; this covers what
 # Cloudflare actually does with it.
 #
-# Cloudflare builds the site on its own after each push to main, at the same
-# time as deploy-apps.yml, so this runs once that workflow finishes and
-# retries for up to 15 minutes. Weekly too, so a change on Cloudflare's side
+# Cloudflare serves the `site` branch as it is: it takes a publication's
+# push a little after publish.yml pushes it, so this runs once that
+# workflow finishes and retries for up to 15 minutes. Weekly too, so a change on Cloudflare's side
 # shows without a push.
 
 on:
   # zizmor: ignore[dangerous-triggers] -- fired only by this repository's
-  # own "Deploy apps to GitHub Pages" runs on main (pushes, never pull requests); no code from
+  # own "Publish" runs on main (pushes, never pull requests); no code from
   # a pull request is checked out or run here.
   workflow_run:
-    workflows: ["Deploy apps to GitHub Pages"]
+    workflows: ["Publish"]
     types: [completed]
     branches: [main]
   schedule:

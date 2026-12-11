@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // node scripts/widgets/release-check.mjs <archive dir> <widgets-dist checkout> <widgets dir> <commit>
 //
-// What deploy-apps.yml's `release-widgets` job adds to widgets-dist, checked
+// What publish.yml's `publish` job adds to widgets-dist, checked
 // before it holds the write token's push (ADR 0028, decision 2). The archive
-// comes from `release-build`, which runs merged code, so it is taken only if
+// comes from publish.yml's `build` job, which runs merged code, so it is taken only if
 // it holds:
 //   - regular files and directories, no routing file (scripts/site/routing.mjs);
 //   - <slug>/<x.y.z>/... for the version the commit declares for <slug>
@@ -50,7 +50,7 @@ export const RELEASE_TREE = [
   "widgets/_shared",
   "packages",
   "scripts/widgets",
-  ".github/workflows/deploy-apps.yml",
+  ".github/workflows/publish.yml",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
   "package.json",

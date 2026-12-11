@@ -49,17 +49,19 @@ The reasoning behind 0.4.0, and what it left for later, is the
      forged check stays possible, and ADR 0012's go governs what only the
      check guards ([guardrails.md, "A forged check"](./docs/operations/guardrails.md#what-the-checks-cant-stop));
   2. no GitHub App (the maintainer's direction of 2026-12-06): the
-     `widgets-dist` deploy key in its environment, for `main` only, with the
-     maintainer as its required reviewer, now that each release is built
-     from the tree its review read; until the maintainer says in the
-     session that it is, a widget's release merges on their go
-     (`AGENTS.md`) (step 3 of
+     publication's deploy key (`SITE_DEPLOY_KEY`) in the `publication`
+     environment, for `main` only, with the maintainer as its required
+     reviewer, now that each publication is built from the tree its review
+     read; until the maintainer says in the session that it is, a
+     publication merges on their go (`AGENTS.md`). They said so of
+     `widgets-dist` and `npm` on 2026-12-11; `publication` replaces
+     `widgets-dist` (step 3 of
      [the guardrails' setup](./docs/operations/guardrails.md#the-maintainers-setup); ADR 0030);
      no model's API key (ADR 0029);
   3. the rulesets: `main` with `gate`, `guardrails-main` and `tests-main`
      from GitHub Actions, the code owner's review (every path that is a
      guardrail by its path, `.github/CODEOWNERS`),
-     no bypass actor; `widgets-dist` and `gh-pages`
+     no bypass actor; `widgets-dist`, `site` and `gh-pages`
      pushed by that deploy key only (step 2 there:
      `scripts/guardrails/rulesets.mjs main | branches` writes them);
   4. a second Cloudflare Pages project for `/dev/`, and the deploy token
@@ -86,15 +88,17 @@ The reasoning behind 0.4.0, and what it left for later, is the
   in its own pull request, on the maintainer's go, in the order of the
   record's "Implementation" (part 1 is the record, part 2 lifted the
   blocks):
-  3. the publication: `build-site.mjs`'s targets and its production and
-     dev builds, the publication workflow (build from the reviewed tree,
-     then one approved job pushing `widgets-dist` and `site`), the site's
-     version, the one-line `/dev/` pages, `deploy-apps.yml` reduced to
-     what dev needs, the publication summary (every warning since the
-     last publication), `release-widgets` preparing the publication pull
-     request, `site-deploy.md`, `releasing.md`, and the release review's
-     prompt (`independent-review.md`: the site's range since the last
-     publication and the summary of warnings);
+  3. the publication. Done: `build-site.mjs`'s production and dev
+     targets and the one-line `/dev/` pages (#220); the publication
+     workflow, `publish.yml` (build from the reviewed tree, then one
+     approved job pushing `widgets-dist` and `site`), in place of
+     `deploy-apps.yml`, with the rules and skills naming `publication`
+     (3b). Left (3c): the publication summary (every warning since the
+     last publication), `release-widgets` and the daily "Unreleased widget
+     changes" run raising the site's version with the widgets', a
+     warning for a widget's version raised without the site's, and the
+     release review's prompt (`independent-review.md`: the site's range
+     since the last publication and the summary of warnings);
   4. the amended records' statuses, the decisions' README, `TODO.md`;
   5. portability: the production and dev URLs as repository variables,
      the headers translated in `site-deploy.md`.

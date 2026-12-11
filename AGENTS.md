@@ -43,7 +43,7 @@ environments, secrets, a direct push to `widgets-dist`, `gh-pages` or
 | --- | --- |
 | Gets no warning from the `guardrails` and `tests` checks | The agent |
 | Gets a warning: either check's conclusion is `neutral`, which its job shows only as an annotation titled `guardrails` or `tests` (its check run reads `success` either way: [`independent-review.md`](./docs/operations/independent-review.md), step 7, says how to read it) (a workflow, a script, a build configuration, a dependency added or a major, a widget's policy, a lockfile, the agents' rules, a decision record, a test removed…, [`guardrails.md`](./docs/operations/guardrails.md)) | The agent, once its [independent review](./docs/operations/independent-review.md) is posted and answered, with each warning written on the pull request, then told to the maintainer in the conversation when it merges |
-| Is a release: changes or first declares a catalog widget's version ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)), moves a published package's version, or is the Version Packages pull request | Once its [release review](./docs/operations/independent-review.md#the-release-review) is posted and answered: the agent, only once the maintainer has said, in the session, that its environment requires their review (`widgets-dist`, `npm`), and the maintainer's go naming the reviewed head until then. Either way at the head that review read, containing `main`'s tip, merged pinned to it (`gh api -X PUT …/pulls/<n>/merge -f sha=<head>`); the maintainer's approval of the environment is then the release |
+| Is a release: raises the site's version (`apps/www/package.json`: the publication, [ADR 0031](./docs/decisions/0031-publication.md)), changes or first declares a catalog widget's version ([ADR 0029](./docs/decisions/0029-releases-on-demand.md)), moves a published package's version, or is the Version Packages pull request | Once its [release review](./docs/operations/independent-review.md#the-release-review) is posted and answered: the agent, only once the maintainer has said, in the session, that its environment requires their review (`publication`, `npm`), and the maintainer's go naming the reviewed head until then. Either way at the head that review read, containing `main`'s tip, merged pinned to it (`gh api -X PUT …/pulls/<n>/merge -f sha=<head>`); the maintainer's approval of the environment is then the release |
 | Weakens an install's defences: the `guardrails` check fails (`minimumReleaseAge` lowered or removed, a package let past it or allowed to build, a lockfile the registry doesn't vouch for, an `.npmrc`, a pnpmfile, a lifecycle script, `.githooks/`: ADR 0031, decision 4) | The maintainer's go, then their approving review of its head commit in GitHub |
 | Fixes a security problem | Never a public pull request before its release: prepared in a private security advisory ([`SECURITY.md`](./SECURITY.md)), released on the maintainer's go |
 
@@ -60,17 +60,21 @@ grant.
 none of it, and released by the maintainer's approval of its environment;
 they read the review first. A widget's version, once released, is
 published for good: if in doubt between a minor and a major, it is a
-major. No session can read an environment's reviewers (the proxy refuses
-it), so an agent merges a release only once the maintainer has said, in
-the session, that its environment (`widgets-dist`, `npm`) requires their
-review (`TODO.md`, section 0); until then a release merges on their go
-naming the head its review read, as before ADR 0031. Without that
-reviewer, the merge alone would publish the version for good. A release
-they refuse is reverted.
+major. A widget's version is raised only in a publication pull request,
+which raises the site's version too: `publish.yml` runs only on that
+raise, and a version merged without it is released by no run, and stops
+the next publication at `release-check` once what it is built from has
+changed. No session can read an environment's reviewers (the proxy
+refuses it), so an agent merges a release only once the maintainer has
+said, in the session, that its environment (`publication`, `npm`)
+requires their review (`TODO.md`, section 0); until then a release merges
+on their go naming the head its review read, as before ADR 0031. Without
+that reviewer, the merge alone would publish the version for good. A
+release they refuse is reverted.
 
 **After a release's merge,** merge nothing into `main` until its runs
-have released it (`deploy-apps` pushed `widgets-dist`, `release.yml`
-published to npm), and arm no auto-merge into `main` meanwhile: a release
+have released it (`publish.yml` pushed `widgets-dist` and `site`,
+`release.yml` published to npm), and arm no auto-merge into `main` meanwhile: a release
 is built only from the tree its review read (`release-check`,
 `release-plan`), so a newer push's run refuses it once what it is built
 from has changed, and only a re-run of the release commit's own run then
@@ -79,30 +83,37 @@ After a failed run, only a re-run of that same commit that releases it,
 the maintainer's go to resume naming the commit, or the version reverted
 ends the freeze. A widget's version that can no longer be released (its
 run can't be re-run) is reverted, or raised again in a new release pull
-request: until then every later `deploy-apps` run stops at
-`release-check`, the site's deploy included.
+request: until then every later publication stops at `release-check`,
+the site's included.
 So before merging into `main`, any session fetches `main`
 (`git fetch origin main`) and finds its last release, not just its tip:
-the newest commit pushed to `main` that changes a widget's or a
-package's `version`, a merge commit included
-(`git log origin/main --first-parent -1 --format=%H -G'"version":' -- 'widgets/*/package.json' 'packages/*/package.json'`),
-and checks that the `deploy-apps` and `release.yml` runs of its push have
-succeeded
+the newest commit pushed to `main` that changes the site's, a widget's
+or a package's `version`, a merge commit included
+(`git log origin/main --first-parent -1 --format=%H -G'"version":' -- apps/www/package.json 'widgets/*/package.json' 'packages/*/package.json'`),
+and checks that the runs of its push that release it have succeeded:
+`Publish` (`publish.yml`) for the site's version, which a widget's
+travels with, `release` (`release.yml`) for a package's
 (`gh api "repos/ArthurBlanchon/grist-widget-sdk/actions/runs?head_sha=<that commit>&event=push"`).
-No run found for that commit counts as not released: the freeze holds.
+A commit merged before `publish.yml` (#221) was released by its
+`Deploy apps to GitHub Pages` run instead of `Publish`. No run found for
+that commit counts as not released: the freeze holds (a widget's version
+raised without the site's has no `Publish` run: until then only the
+publication pull request that releases it, or the pull request reverting
+it, merges into `main`).
 
-**A deployment waiting on an environment's reviewer** (`widgets-dist`'s
+**A deployment waiting on an environment's reviewer** (`publication`'s
 and `npm`'s included) is the maintainer's to approve, reject or cancel, in
 GitHub: agents never do, whatever a run or a freeze seems to wait for,
 and a go never covers it. A hook in [`.claude/settings.json`](./.claude/settings.json)
 refuses the calls that would, by mistake
 ([`site-deploy.md`](./docs/operations/site-deploy.md)).
 
-**Until the publication lands** (ADR 0031, part 3), the site still
-deploys on every push to `main`, and `/dev/` still serves `main` on the
-released widgets' origin: what an agent merges there is live, so a
-warning about the site's code, a widget's policy or what its build emits
-gets the same care as a release.
+**Until the hosts serve the `site` branch** (the maintainer's setup,
+`TODO.md`, section 1), Cloudflare's production project still builds
+`main`, and its `/dev/` still serves `main` on the released widgets'
+origin (github.io keeps its last deployment, as nothing deploys it): what an agent merges there is live, so a warning about the
+site's code, a widget's policy or what its build emits gets the same
+care as a release.
 
 ## Read next
 

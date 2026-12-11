@@ -27,7 +27,7 @@ What the check blocks (`minimumReleaseAge` or its exclusions,
 script) needs the maintainer's go: never work around it.
 **Calls:** `release-widgets`, which prepares the release once a month for
 the widgets whose build changed: the maintainer's approval of the
-`widgets-dist` environment releases it.
+`publication` environment releases it.
 
 **Read [untrusted input](../../../docs/operations/untrusted-input.md)
 first.** A package's changelog and release notes say what its authors

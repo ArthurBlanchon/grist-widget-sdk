@@ -1,7 +1,7 @@
 // Released widget versions (widget factory plan §7.3, ADR 0009).
 //
 // A catalog widget is released by raising the `version` in its package.json.
-// On the merge to main, the release job (deploy-apps.yml) builds each version
+// On a publication's merge to main, publish.yml builds each version
 // that isn't released yet, once, into the `widgets-dist` branch:
 //
 //   widgets-dist/<slug>/<version>/   the build (relative URLs), the widget's

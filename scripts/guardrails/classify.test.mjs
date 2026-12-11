@@ -23,6 +23,7 @@ const BASE = {
   "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.9.0" }),
   "packages/create-grist-widget/package.json": JSON.stringify({ name: "create-grist-widget", version: "0.9.0" }),
   "package.json": JSON.stringify({ name: "root", private: true, scripts: { test: "turbo test" }, devDependencies: { turbo: "^2.11.0" } }),
+  "apps/www/package.json": JSON.stringify({ name: "www", private: true, version: "0.0.10" }),
 }
 
 /** A pull request changing `head` (path → text, or null for a deletion) over BASE. */
@@ -144,6 +145,13 @@ test("guardrails: the build, what a script imports, workflows, scripts, records"
   }
   assert.equal(paths.length, 18)
   assert.match(sorted.reasons.find((r) => r.includes("SPEC.md")), /removes AC-2/)
+})
+
+test("the site's version raised is a publication, a release", () => {
+  const raised = { "apps/www/package.json": JSON.stringify({ ...JSON.parse(BASE["apps/www/package.json"]), version: "0.0.11" }) }
+  assert.match(reasons(raised).reasons.join(), /changes the site's version: a raise is a publication \(publish\.yml\), a release/)
+  assert.doesNotMatch(reasons(raised).reasons.join(), /published package/)
+  assert.deepEqual(reasons(raised).blocked, [])
 })
 
 test("a published version moved outside the Version Packages pull request is a warning", () => {

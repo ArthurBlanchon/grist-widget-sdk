@@ -71,7 +71,9 @@ The reasoning behind 0.4.0, and what it left for later, is the
   one publication environment holding the deploy key, rulesets on
   `widgets-dist` and `site`, the hosts serving `site`, and a second
   Cloudflare project for `dev.gristwidgets.com` (section 1, the
-  publication).
+  publication). They stay to finish: the record lifts the blocks before
+  they are in place, and item 1's tokens out of the agents' surfaces is
+  what makes the approvals the maintainer's alone.
 
 ## 1. The publication, then continuous delivery
 
@@ -85,32 +87,35 @@ The reasoning behind 0.4.0, and what it left for later, is the
   the place of ADR 0027's train and of ADR 0028's steps 2 to 4. Each part
   in its own pull request, on the maintainer's go, in the order of the
   record's "Implementation" (part 1 is the record):
-  2. the publication: `build-site.mjs`'s targets and its production and
+  2. the blocks lifted, as soon as possible: the `guardrails` and `tests`
+     checks' neutral conclusion apart from ADR 0031's decision 4 (a
+     weakened install defence), the warning written on the pull request
+     and told in the conversation, `.github/CODEOWNERS` cut to decision
+     4's paths, `AGENTS.md`'s "Who merges what" and `widgets/AGENTS.md`,
+     `guardrails.md` and `independent-review.md`, the skills that speak
+     of the go, and the hook refusing deployment approvals (ADR 0027,
+     decision 8). #217's major detection becomes one of the warnings;
+  3. the publication: `build-site.mjs`'s targets and its production and
      dev builds, the publication workflow (build from the reviewed tree,
      then one approved job pushing `widgets-dist` and `site`), the site's
      version, the one-line `/dev/` pages, `deploy-apps.yml` reduced to
-     what dev needs, `site-deploy.md` and `releasing.md`, and the release
-     review's prompt (`independent-review.md`: the site's range since the
-     last publication, then the summary of warnings);
-  3. the warnings, once the maintainer's rulesets and publication
-     environment are in place (until then `.github/` and `scripts/` stay
-     their go): the `guardrails` check's neutral conclusion apart from
-     ADR 0031's decision 4 (which keeps what enforces it), the
-     publication summary (every warning since the last publication),
-     `.github/CODEOWNERS` cut to decision 4's paths, `guardrails.md`.
-     #217's major detection becomes one of them;
-  4. `AGENTS.md`'s "Who merges what", `widgets/AGENTS.md`, the skills,
-     the hook refusing deployment approvals (ADR 0027, decision 8), the
-     amended records' statuses and the decisions' README;
+     what dev needs, the publication summary (every warning since the
+     last publication), `release-widgets` preparing the publication pull
+     request, `site-deploy.md`, `releasing.md`, and the release review's
+     prompt (`independent-review.md`: the site's range since the last
+     publication and the summary of warnings);
+  4. the amended records' statuses, the decisions' README, `TODO.md`;
   5. portability: the production and dev URLs as repository variables,
      the headers translated in `site-deploy.md`.
 
-  The maintainer's setup (ADR 0031, decision 6) once part 2 is ready: the
+  **The maintainer's setup, to finish** (ADR 0031, decision 6; the blocks
+  are lifted without waiting for it, a risk the record accepts): the
   publication environment and its deploy key, the rulesets on
   `widgets-dist` and `site`, GitHub Pages from `site`, the production
   Cloudflare project serving `site` with no build, a second one building
-  `main` for `dev.gristwidgets.com`. Done when a publication has shipped
-  the site and a widget at both origins with one approval.
+  `main` for `dev.gristwidgets.com` (by part 3), and their own tokens out
+  of every agent surface (section 0, item 1). Done when a publication has
+  shipped the site and a widget at both origins with one approval.
 - [ ] **After each publication, the live checks** (ADR 0028, step 5): site
   headers, hosted Grist, the template canary, the revert's pull request
   opened on a confirmed failure, and the digest.

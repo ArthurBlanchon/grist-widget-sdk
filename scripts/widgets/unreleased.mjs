@@ -113,7 +113,7 @@ export function summary(changes) {
   return [
     "### Unreleased widget changes",
     "",
-    "These widgets' builds, or the demo documents their demo data or declaration would make, differ from their release of the same version: once merged, no release carries the change. The daily \"Unreleased widget changes\" pull request will raise them (ADR 0026). Raise a version here instead if the change should go out with this merge.",
+    "These widgets' builds, or the demo documents their demo data or declaration would make, differ from their release of the same version: once merged, no release carries the change. Only a widget release carries them, prepared when the maintainer asks for one (the release-widgets skill, ADR 0026); merged without a version raised, the change stays unreleased until then.",
     "",
     ...lines,
     "",

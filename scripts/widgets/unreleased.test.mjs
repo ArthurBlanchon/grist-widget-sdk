@@ -4,6 +4,8 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { test } from "node:test"
 
+import { checkChangelog } from "./check-widgets.mjs"
+import { UNRELEASED_PLACEHOLDER } from "./dist.mjs"
 import { demoHash } from "./demos.mjs"
 import { buildDifferences, DEMO_DIFFERENCE, summary, unreleasedChanges, withStaleDemos } from "./unreleased.mjs"
 
@@ -74,4 +76,10 @@ test("a widget whose served demo another release would make again is an unreleas
   }
   const listed = await withStaleDemos([], { widgetsDir: widgets, distDir: dist, read: broken })
   assert.deepEqual(listed.map((c) => [c.slug, c.differences]), [["a", [DEMO_DIFFERENCE]], ["b", [DEMO_DIFFERENCE]], ["d", ["demo unreadable: demo.ts: SyntaxError"]]])
+})
+
+test("the placeholder line keeps a version from being released", () => {
+  const { widgets } = catalog()
+  write(join(widgets, "b", "CHANGELOG.md"), CHANGELOG.replace("## 0.2.0", `## 0.2.1 (2026-11-28)\n\n${UNRELEASED_PLACEHOLDER}\n\n## 0.2.0`))
+  assert.match(checkChangelog(join(widgets, "b"), "0.2.1").join(), /placeholder line/)
 })

@@ -84,6 +84,13 @@ export function unreleased(declared, released) {
     .map(([slug, version]) => ({ slug, version }))
 }
 
+/**
+ * The placeholder changelog line the removed "Unreleased widget changes"
+ * pull request wrote (ADR 0026, amended). `checkChangelog` still refuses
+ * it, so no version written with it can be released.
+ */
+export const UNRELEASED_PLACEHOLDER = "- (To write: what changed for the people using the widget.)"
+
 /** A catalog widget's slug: lowercase words joined by dashes, nothing else. */
 export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
 

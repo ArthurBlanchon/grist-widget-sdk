@@ -24,9 +24,25 @@
   request of 2026-12-12: of decision 1's `docs/operations/`, a change that
   only adds runs' lines to `upkeep-log.md` (whole items, dated, above its
   first line) is delivery. A line is history and tells no agent what to
-  do. The risk accepted: a mistaken line can make a scheduled run look
-  done (`upkeep.md`: a rhythm with no recent line is a missed run), until
-  the next run's line corrects it
+  do. The risk accepted: a mistaken line can make a run look done, until
+  the next run's line corrects it;
+  amended by [ADR 0031](./0031-publication.md), in force since the first
+  publication (#223, 2026-12-12): what it guards by path is a warning an
+  agent merges after an independent review, apart from a weakened install
+  defence; the maintainer's control is their approval of each publication
+  and npm release; amended by the pull request that consolidates the
+  rules with ADR 0031's part 4 (#226), on its merge, on the maintainer's
+  decision of 2026-12-12 ("Les travaux commence toujours simplement par un
+  message/brief de ma part dans une conversation"): work, the upkeep
+  included, starts from the maintainer's brief in a conversation, and no
+  scheduled task starts any (`AGENTS.md`, operating contract 1;
+  `upkeep.md`); the process is settled, so a new rule or record comes only
+  from an incident that calls for it or from their brief (operating
+  contract 6); and a full independent review runs on the session's model
+  for a change to code, on Sonnet for Markdown alone, the verification
+  review on Sonnet at medium effort (`independent-review.md`). The risk
+  accepted: an upkeep the maintainer doesn't ask for doesn't run, and
+  `TODO.md` holds what waits for their brief
 - **Date:** 2026-12-06
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): its table becomes the one in

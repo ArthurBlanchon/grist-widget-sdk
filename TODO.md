@@ -1,7 +1,8 @@
 # TODO
 
-The one list of work left, in order. Each item says why it matters and when
-it is done. Finished work leaves this file: its record is the merged PR, the
+The one list of work left, in order. Work starts from the maintainer's
+brief in a conversation, which picks what to take (`AGENTS.md`). Each item
+says why it matters and when it is done. Finished work leaves this file: its record is the merged PR, the
 changelog and, for larger efforts, the plans in [`docs/history/`](./docs/history/).
 
 The reasoning behind 0.4.0, and what it left for later, is the
@@ -34,73 +35,34 @@ The reasoning behind 0.4.0, and what it left for later, is the
   widget's first pull request adds its `src/`, `SPEC.md` and
   `package.json` there with no owner, as a new test of guarded code adds
   its own with the maintainer's, or `codeowners.test.mjs` fails.
-- **Continuous delivery, the maintainer's setup** ([ADR 0028](./docs/decisions/0028-continuous-delivery.md),
-  as [ADR 0029](./docs/decisions/0029-releases-on-demand.md) amends it:
-  releases on the maintainer's decision, no model in CI). Each item at the
-  step that needs it (section 1):
-  1. the owner account's tokens revoked from every agent surface (cloud
-     sessions, local Claude Code, browser and computer-use agents, the
-     claude.ai GitHub integration), and an identity of the agents' own
-     with `write` access, without the `workflows`, `administration`,
-     `secrets`, `variables` or `environments` permission. The identity
-     (`ai-agent-b`) exists and the cloud sessions use it, but they push
-     through the Claude GitHub App, which holds `workflows`: until they
-     push without it (or the repository moves to an organization), a
-     forged check stays possible, and ADR 0012's go governs what only the
-     check guards ([guardrails.md, "A forged check"](./docs/operations/guardrails.md#what-the-checks-cant-stop));
-  2. no GitHub App (the maintainer's direction of 2026-12-06): the
-     publication's deploy key (`SITE_DEPLOY_KEY`) in the `publication`
-     environment, for `main` only, with the maintainer as its required
-     reviewer, now that each publication is built from the tree its review
-     read. Done: the maintainer said in the session on 2026-12-11 that
-     `widgets-dist`, `npm` and `publication` require their review, and
-     `publication` holds the key; it shipped the first publication (#223)
-     with one approval. Left: the old `WIDGETS_DIST_DEPLOY_KEY` removed, if
-     it is still there (`publication` replaces `widgets-dist`, step 3 of
-     [the guardrails' setup](./docs/operations/guardrails.md#the-maintainers-setup); ADR 0030);
-     no model's API key (ADR 0029);
-  3. the rulesets: `main` with `gate`, `guardrails-main` and `tests-main`
-     from GitHub Actions, the code owner's review (every path that is a
-     guardrail by its path, `.github/CODEOWNERS`),
-     no bypass actor; `widgets-dist`, `site` and `gh-pages`
-     pushed by that deploy key only (step 2 there:
-     `scripts/guardrails/rulesets.mjs main | branches` writes them);
-  4. a second Cloudflare Pages project for `/dev/`: it exists
-     (`dev.gristwidgets.com`, building `main`, 2026-12-12). Left: its
-     `SITE_TARGET=dev` variable, if it isn't set yet, so that it never
-     waits on a release and is never indexed (`scripts/site/targets.mjs`);
-  5. a hosted Grist account for the live checks, and its Grist API key.
-
-  The `npm` and `widgets` environments keep the maintainer as their
-  reviewer, for good: approving them is the release (ADR 0029).
-
-  [ADR 0031](./docs/decisions/0031-publication.md) changes items 2 to 4:
-  one publication environment holding the deploy key, rulesets on
-  `widgets-dist` and `site`, the hosts serving `site`, and a second
-  Cloudflare project for `dev.gristwidgets.com` (section 1, the
-  publication). They stay to finish: the record lifts the blocks before
-  they are in place, and item 1's tokens out of the agents' surfaces is
-  what makes the approvals the maintainer's alone.
+- **What the setup still has to do**
+  ([maintainer-setup.md](./docs/operations/maintainer-setup.md), "What is
+  left"): apply `main`'s ruleset (`gate`, `guardrails-main` and
+  `tests-main` required, up to date, the code owner's review) and check it
+  once; whether a branch can carry a fork's workflow; and optionally the
+  owner account's activity issue. Everything else in it was in place on
+  2026-12-12: the agents' identity with the owner's tokens out of every
+  agent surface, the ruleset on `widgets-dist`, `site` and `gh-pages`,
+  `publication` and its deploy key, both hosts serving `site`, and the dev
+  origin.
+- **A hosted Grist account for the live checks, and its Grist API key**
+  (section 1, "After each publication, the live checks").
 
 ## 1. The publication, then continuous delivery
 
-- [ ] **The publication** ([ADR 0031](./docs/decisions/0031-publication.md)):
-  nothing reaches the people using the site without a publication the
-  maintainer approves; `main` is dev, on `dev.gristwidgets.com`. It takes
-  the place of ADR 0027's train and of ADR 0028's steps 2 to 4. Each part
-  in its own pull request, on the maintainer's go, in the order of the
-  record's "Implementation" (part 1 is the record, part 2 lifted the
-  blocks):
-  4. the amended records' statuses, the decisions' README, `TODO.md`;
-  5. portability: the production and dev URLs as repository variables,
-     the headers translated in `site-deploy.md`.
+The process is settled (2026-12-12): no new rule or record along the way,
+only for an incident that calls for it or on the maintainer's brief
+(`AGENTS.md`, operating contract 6).
 
-  Part 3 is done: the first publication (#223, 2026-12-12) shipped the
-  site 0.0.11 and fifteen widgets at both origins with one approval, and
-  both hosts now serve `site`. **What is left of the maintainer's setup**
-  (ADR 0031, decision 6): the rulesets on `widgets-dist` and `site`, the
-  dev project's `SITE_TARGET`, and their own tokens out of every agent
-  surface (section 0).
+- [ ] **The publication's portability** ([ADR 0031](./docs/decisions/0031-publication.md),
+  part 5, on the maintainer's go): the production and dev URLs as
+  repository variables, and the headers translated in `site-deploy.md`
+  for another host.
+- [ ] **The `legacy` build target retired** (`scripts/site/targets.mjs`,
+  `scripts/build-site.mjs`): no host builds with `SITE_TARGET` unset any
+  more, so a build without it could be the `dev` target, and the waits
+  for a release on `main` go. It changes what builds: a warning, with its
+  review.
 - [ ] **`publish.yml`'s `plan` reads a failed `git show HEAD^1:…` as
   `none`** (the first publication's release review, nit 7): in its sparse,
   `blob:none` checkout, a read that fails makes any push touching
@@ -133,12 +95,12 @@ Each item is one pull request; the plan says when each milestone is done.
   or the demo page hands them to it.
 - [ ] **M5. The loop, from issue to release.** Left: three real issues
   from report to release through the skills, with only the maintainer's
-  approvals (the plan's "done when"), and the scheduled runs set up as
-  tasks. Done: the four issue forms, no blank issues, the labels from the
+  approvals (the plan's "done when"), each started by the maintainer's
+  brief. Done: the four issue forms, no blank issues, the labels from the
   catalog, the six skills (`triage-issue`, `fix-issue`, `new-widget`,
   `catalog-upgrade`, `release-widgets`, `sota-review`), what agents do to
   issues ([ADR 0020](./docs/decisions/0020-agents-on-issues.md)), the
-  upkeep schedule ([upkeep](./docs/operations/upkeep.md)). Every released
+  upkeep runs ([upkeep](./docs/operations/upkeep.md)). Every released
   widget links `widget-bug.yml`, so its file name and its `widget` and
   `version` ids stay (ADR 0019).
 - [ ] **M7. Bring the widgets home, then retire.** Wave 3 (REST
@@ -257,12 +219,6 @@ Each item is one pull request; the plan says when each milestone is done.
   protocol, the weekly latest-Grist run sees it and a new release fixes the
   channel, never a pinned `/<version>/`. The catalog pages and the
   install docs say to use the channel, and why.
-- [ ] **The weekly upkeep without a go each week,** once M5 has run: the
-  catalog's dependency versions live in `pnpm-workspace.yaml`, so each
-  green `catalog-upgrade` waits for the maintainer (ADR 0012). Propose an
-  amendment: the agent merges a catalog patch or minor update when it is
-  green and compared with the last releases.
-
 ## 3. After 0.8.0
 
 - **1.0.0:** the API report's baseline reset, the deprecate-first rule in

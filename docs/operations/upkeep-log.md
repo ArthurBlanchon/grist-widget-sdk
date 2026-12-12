@@ -1,8 +1,7 @@
 # Upkeep log
 
-> One line per scheduled run ([upkeep](./upkeep.md)), latest first: the
-> date, the skill, and what it did, or that there was nothing to do. A
-> rhythm with no recent line is a missed run.
+> One line per upkeep run ([upkeep](./upkeep.md)), latest first: the
+> date, the skill, and what it did, or that there was nothing to do.
 
 - 2026-12-12: `release-widgets`, the first publication (ADR 0031, on the
   maintainer's go to prepare it): the site 0.0.11 and fifteen widgets as

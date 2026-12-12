@@ -12,25 +12,32 @@ not write it reviews it:
 - **a warning:** the author merges once the review is posted and every
   finding answered (step 7), and the maintainer reads it in the
   conversation, then in the next publication's summary;
-- **a release:** it merges once its release review is posted and
-  answered (the agent's once the maintainer has said that its environment
-  requires their review, their go until then: `AGENTS.md`), and the
-  maintainer reads that review before approving its environment, the
-  release itself (below);
+- **a release:** the agent merges it once its release review is posted
+  and answered, and the maintainer reads that review before approving its
+  environment, the release itself (below);
 - **the go:** the maintainer reads the review before giving it.
 
 Such a pull request holds one subject: code and rules in pull requests of
 their own, and never two open at once on the same rules (`AGENTS.md`, a
 decision record, `docs/operations/`), so that one's merge doesn't force a
 hand-resolved update, and a new review, of the other: the later one waits
-until the earlier merges.
+until the earlier merges. Small corrections to the rules or the docs found
+along the way wait, and go together in one pull request (the next one on
+those rules, or one at the end of the work), so that they take one review,
+not one each.
 
 1. **Start a fresh session** with no context but the pull request: a new
    agent session, or a subagent. Its prompt is one of the two below, word
    for word, with only the numbers and commits filled in. The author
-   doesn't write it, so the author can't steer it. The full review runs on
-   the session's own model and effort; the verification review runs at
-   medium effort on a lighter model (Sonnet).
+   doesn't write it, so the author can't steer it. The model, by what the
+   pull request changes:
+   - **the full review of code** (anything but Markdown: a script, a
+     workflow, a configuration, the SDK, a widget) runs on the session's
+     own model and effort;
+   - **the full review of text only** (Markdown: rules, procedures,
+     records, docs, changelogs) runs on Sonnet, at the session's effort;
+   - **the verification review** runs on Sonnet, at medium effort;
+   - **the release review** runs on the session's own model (below).
 2. **It reviews:**
    - `code-review` when the diff changes code;
    - `security-review` as well for anything in these places:

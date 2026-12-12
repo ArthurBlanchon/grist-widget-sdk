@@ -1,6 +1,6 @@
 ---
 name: release-widgets
-description: Release the catalog widgets of grist-widget-sdk whose build changed since their last release - the versions raised, the changelogs written, one pull request, then each release checked live on its channels. Use to prepare the monthly widget release (the maintainer's approval releases it), for a security fix, or when asked to release, publish or ship catalog widgets.
+description: Release the catalog widgets of grist-widget-sdk whose build changed since their last release - the versions raised, the changelogs written, one pull request, then each release checked live on its channels. Use when the maintainer asks for a widget release (their approval releases it), for a security fix, or when asked to release, publish or ship catalog widgets.
 ---
 
 # Release catalog widgets
@@ -13,12 +13,9 @@ of everything each widget's build takes in since its last release, not
 only the diff (what that review reads is in `independent-review.md`: each
 widget's directory, `widgets/_shared/`, `packages/core`, the lockfile and
 the catalog, `.github/` and `scripts/`, and the warnings merged since),
-answers it, and merges at the head it read, only once the maintainer has
-said, in the session, that `publication` requires their review
-(`AGENTS.md`); until then, the merge waits for their go naming that head.
-The maintainer's approval of the `publication` environment, after reading
-that review, releases it. A scheduled run
-prepares and tells; it never merges. If in doubt between a minor and a
+answers it, and merges at the head it read (`AGENTS.md`). The
+maintainer's approval of the `publication` environment, after reading
+that review, releases it. If in doubt between a minor and a
 major, it is a major.
 **Calls:** nothing; `catalog-upgrade` and `fix-issue` leave the work this
 skill releases.

@@ -34,9 +34,7 @@ approve a deployment, and never add a token to make a bot push run CI.
 4. **Post its release review**
    ([independent-review.md](../../../docs/operations/independent-review.md#the-release-review)):
    everything the release ships since the last one, not only its diff,
-   and answer it. Merge only once the maintainer has said, in the
-   session, that the `npm` environment requires their review; until then,
-   on their go naming the reviewed head (`AGENTS.md`). Then merge,
+   and answer it. Then merge,
    pinned to the reviewed head (`-f sha=<head>`), only while the head is
    that commit and contains `main`'s tip. Just before the merge, disarm any auto-merge into `main` (one would merge
    behind the release)

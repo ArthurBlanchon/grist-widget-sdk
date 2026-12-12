@@ -1,6 +1,6 @@
 ---
 name: sota-review
-description: Review one category of the grist-widget-sdk catalog (data-entry, documents, maps, planning, visualisation) against the state of the art - libraries, UX, accessibility, comparable tools - and open each finding as an issue. A survey, not a rescue - it changes no code. Use for the quarterly review of a category, or when asked how a catalog category compares with what else exists.
+description: Review one category of the grist-widget-sdk catalog (data-entry, documents, maps, planning, visualisation) against the state of the art - libraries, UX, accessibility, comparable tools - and open each finding as an issue. A survey, not a rescue - it changes no code. Use when the maintainer asks for a category's review, or how a catalog category compares with what else exists.
 ---
 
 # Review a catalog category against the state of the art

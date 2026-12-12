@@ -175,9 +175,8 @@ version already replaced. Before merging it:
    ([independent-review.md](./independent-review.md#the-release-review))
    and answer it.
 4. It merges pinned to the reviewed head, while its head is that commit
-   and contains `main`'s tip: by an agent once the maintainer has said, in
-   the session, that the `npm` environment requires their review, on their
-   go until then (`AGENTS.md`); the maintainer's approval of the `npm`
+   and contains `main`'s tip, by an agent (`AGENTS.md`); the maintainer's
+   approval of the `npm`
    environment, after reading the review, is the release
    ([ADR 0031](../decisions/0031-publication.md)). A day later, the
    reference widgets take the release (`TODO.md`).
@@ -195,7 +194,7 @@ can't push a tag whose history introduces `.github/workflows/` changes
 The workflow still reads a `CHANGESET_PUSH_TOKEN` secret when one exists,
 but this repository keeps it **unset**, and deletes it if present
 ([ADR 0028](../decisions/0028-continuous-delivery.md), decision 1;
-[the maintainer's setup](./guardrails.md#the-maintainers-setup)):
+[the maintainer's setup](./maintainer-setup.md)):
 
 - a personal access token with **Workflows** write is a second identity
   able to change what CI runs, which only the maintainer holds;

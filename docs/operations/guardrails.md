@@ -9,8 +9,10 @@ This page covers:
 
 - what the two checks decide;
 - how they run;
-- the maintainer's setup;
 - what the checks can't stop.
+
+What they rest on outside the files (the rulesets, the environments, the
+agents' identity) is in [the maintainer's setup](./maintainer-setup.md).
 
 ## What the checks decide
 
@@ -72,8 +74,8 @@ anything not a regular file, such as a symlink or a submodule):
       imports one, names its path, runs a guarded `bin/`, or is named after
       one.
   - A widget's `SPEC.md` that keeps every `**AC-n**` and its `csp:` (the
-    hosts its policy allows: a warning, which matters most while `/dev/`
-    shares the released widgets' origin, until ADR 0031's part 3), and
+    hosts its policy allows: a warning, read again by the widget's release
+    review), and
     keeps or lowers its `bundle-kb:` (the budget `check-widgets --sizes`
     holds it to).
   - Added `.changeset/*.md` files.
@@ -194,8 +196,8 @@ Two locks, then, on what decides the block:
 - **`main`'s checker** reads every pull request as `main`'s tip has it;
 - **CODEOWNERS:** `.github/CODEOWNERS` gives the maintainer the paths that
   always block (`.npmrc`, `.pnpmfile.*`, `/.githooks/`), and nothing
-  else, and `main`'s ruleset requires the code owner's review there from
-  step 2 of the setup, whatever the checks say. GitHub reads CODEOWNERS
+  else, and `main`'s ruleset requires the code owner's review there,
+  whatever the checks say. GitHub reads CODEOWNERS
   from the base branch, so a pull request can't change who reviews it, and
   a push dismisses the review. A lifecycle script, a pnpm setting or a
   lockfile blocks by its content, in files where most changes don't: the
@@ -215,8 +217,9 @@ alone, GitHub's API reports errors in it, or `main`'s rules require
 push dismissing it), the check says so as a warning: it still blocks
 what weakens an install itself. The check reads rulesets
 (`rules/branches`), not classic branch protection: keep `main`'s rules in
-rulesets only (setup step 2). Until step 2 of the setup, `main` requires
-neither the checks nor that review, and nothing here is enforced:
+rulesets only ([the maintainer's setup](./maintainer-setup.md)). Until
+`main`'s ruleset is applied (still to do on 2026-12-12), `main` requires
+neither the two checks nor that review, and nothing here is enforced:
 `AGENTS.md`'s "Who merges what" decides.
 
 The workflow has three jobs:
@@ -293,130 +296,18 @@ maintainer, so they get an email that a deleted comment doesn't take back.
 
 **A passing `guardrails-main` isn't merge authority.** `AGENTS.md`'s "Who
 merges what" decides, and only it: not the check's result, nor a reading of
-whether the setup below is in place. A warning needs an independent review
-before an agent merges; a release needs its release review (and the
-maintainer's go until they say its environment requires their review),
-and the maintainer's approval of its environment is the release; a block needs
+whether the setup is in place. A warning needs an independent review
+before an agent merges; a release needs its release review, and the
+maintainer's approval of its environment is the release; a block needs
 the maintainer's go, then their approving review in GitHub
 ([ADR 0031](../decisions/0031-publication.md)).
 
-## The maintainer's setup
-
-Three steps, with no App: one deploy key. No Actions policy is needed: no
-workflow runs on `pull_request_target`, which GitHub blocks by default on
-public repositories since 2026-12-02. Leave that block in place.
-
-1. **The agents' identity.**
-   - Check that the owner account's tokens are revoked from every agent
-     surface:
-     - cloud sessions;
-     - local Claude Code;
-     - browser and computer-use agents;
-     - the claude.ai GitHub integration.
-   - The agents work as `ai-agent-b`, with `write` access only, and nothing
-     but your account may hold the `workflows`, `administration`,
-     `secrets`, `variables` or `environments` permission.
-   - **Not met today:** the agents' cloud sessions push through the Claude
-     GitHub App, which holds `workflows`, so `ai-agent-b`'s pushes may add
-     or change a workflow. Such a change merges with a warning (ADR
-     0031), and its runs can report a check of any name before it does
-     (see "A forged check" below). It is met once the agents push through
-     a token without `workflows`, or once the repository moves to an
-     organization whose rulesets restrict workflow changes.
-   - `.github/guardrails.json` names the agents' identity and the
-     maintainer.
-   - The secret `CHANGESET_PUSH_TOKEN` stays unset: delete it if present
-     ([releasing.md](./releasing.md)). A token with `workflows` is a second
-     identity holding it, and the Version Packages pull request must come
-     from `github-actions[bot]`, on `changeset-release/main`.
-   - Once it is met, a pull request that changes `.github/workflows/`
-     can't be pushed by an agent: the agents prepare it, and you push the
-     branch they hand you.
-2. **The rulesets.** Apply them with your own `gh`:
-
-   ```bash
-   repo=ArthurBlanchon/grist-widget-sdk
-   # main: replaces today's "Protect default(main) branch" (27233082).
-   node scripts/guardrails/rulesets.mjs main \
-     | gh api -X PUT "repos/$repo/rulesets/27233082" --input -
-   node scripts/guardrails/rulesets.mjs branches \
-     | gh api "repos/$repo/rulesets" --input -
-   ```
-
-   From then on:
-   - `main` requires `gate`, `guardrails-main` and `tests-main` from GitHub
-     Actions, with no bypass, on a branch up to date with `main`;
-   - `main` requires your review of a pull request that changes a path
-     CODEOWNERS gives you (the paths that always block), and a push
-     dismisses it;
-
-   Then check, as the agents' identity, what this rests on, before relying
-   on it:
-   1. open a pull request that changes `.githooks/pre-push` (a comment
-      will do): GitHub must block its merge with "Code owner review
-      required", even with `required_approving_review_count` at 0. Close
-      it;
-   2. approve a blocked pull request: the `guardrails-main` and
-      `tests-main` of the review's run must land on its head commit, and
-      count there as the latest (the pull request turns mergeable). If they
-      don't, say so on an issue: the re-run needs another way.
-   - `widgets-dist`, `site` and `gh-pages` take pushes from a deploy key
-     only.
-
-   Do step 3 first, or the next publication can't push.
-3. **The publication's deploy key.**
-   - Make a key pair: `ssh-keygen -t ed25519 -N "" -f site-deploy`.
-   - Settings, Deploy keys: add `site-deploy.pub`, with write access,
-     and delete the old `widgets-dist` key, so that it is the
-     repository's only deploy key: the ruleset lets any deploy key
-     through. No release needs the old one meanwhile: the next is this
-     workflow's.
-   - Settings, Environments: create `publication` before the first
-     publication pull request merges (GitHub would otherwise create it,
-     with no reviewer, the first time `publish.yml` names it): deployment
-     branches `main` only, and you as its required reviewer, with
-     "Prevent self-review" on ([ADR 0031](../decisions/0031-publication.md),
-     decision 1). `publish.yml` names it only for a push that raises the
-     site's version, so a publication is your approval of that job,
-     outside any check, while a check can be forged. Approve only the run
-     of the publication's own merge commit (ADR 0030). With "Prevent
-     self-review", a run your account starts (your own merge, a re-run)
-     can't be approved: publication pull requests are merged as the
-     agents' identity. Add the private key there as the secret
-     `SITE_DEPLOY_KEY`, then delete both files. Then tell a session it is
-     done: until then a publication merges on your go (`AGENTS.md`).
-   - Once the first publication has pushed `site`: Settings, Pages, deploy
-     from the branch `site`, folder `/docs`; the production Cloudflare
-     project on the branch `site`, with no build command and `root` as its
-     output ([site deploy](./site-deploy.md)). Then delete the
-     `widgets-dist` environment and its `WIDGETS_DIST_DEPLOY_KEY`, which
-     nothing names any more.
-   - Give the `npm` environment the same: you as its required reviewer,
-     with "Prevent self-review" on, the Version Packages pull request merged
-     by the agents' identity, and its run approved only for that merge
-     commit (ADR 0030). `github-pages` keeps no reviewer: once Pages
-     serves the `site` branch, it deploys only what a publication pushed.
-   - Check that the `publication` and `npm` environments deploy from
-     `main` only, and that Cloudflare Pages' production branch is `site`
-     once the first publication has pushed it: an older workflow version
-     dispatched from a branch would otherwise deploy or publish that
-     branch's build.
-   - Optionally, open an issue for the owner account's activity and put its
-     number in `.github/guardrails.json`'s `ownerActivityIssue`.
-   - Check that a branch can't carry a fork's workflow: as the agents'
-     identity, push a branch at a fork pull request's commit that changes
-     a workflow (a harmless one). If GitHub accepts it, delete the branch
-     and note it in the threat model below.
-
-Once step 2 is done, a blocked pull request needs your approving review on
-GitHub, after your go typed in a session. The independent review still
-comes first ([independent-review.md](./independent-review.md)): a session's,
-on the maintainer's subscription, posted on the pull request. It stays
-advice, never a check (ADR 0029: no model runs in CI).
-
 ## What the checks can't stop
 
-The threat model of step 2.
+The threat model of the checks, with the setup in place
+([the maintainer's setup](./maintainer-setup.md)): until `main`'s ruleset
+is applied, what it says the ruleset or CODEOWNERS holds rests on the
+agents' rules alone.
 
 The checks guard against an agent's mistake, not against a deliberate
 attacker: an agent that means to get around them can (a forged check,
@@ -430,14 +321,8 @@ the classifier grows for what an agent could do by mistake.
     maintainer, told in the conversation; the next publication's review,
     whose summary lists every warning since the last one. Nothing an agent
     merges reaches the people using the site, the widgets or npm before a
-    release the maintainer approves, once ADR 0031's part 3 and decision
-    6's settings are in place.
-  - **What is left:** what ADR 0031 accepts until then:
-    - a workflow an agent merged could push `widgets-dist` with
-      `GITHUB_TOKEN` (until step 3 of the setup) or the site;
-    - the site still deploys on every push to `main`, and `/dev/` serves
-      `main` on the released widgets' origin, so a change to the site's
-      code, a widget's policy or what its build emits is live once merged;
+    release the maintainer approves: `main` is live only on the dev origin.
+  - **What is left:**
     - **the check's own files are warnings:** `.github/workflows/guardrails.yml`,
       `.github/guardrails.json`, `.github/CODEOWNERS`, `scripts/guardrails/`
       (`codeowners.test.mjs` among them). A mistake there, merged with a
@@ -509,9 +394,9 @@ the classifier grows for what an agent could do by mistake.
     (the history so far does not) and set its permissions at the top: a
     branch is a version a dispatch can run.
 
-    **The agents' identity can push one** (setup, step 1: the Claude
-    GitHub App holds `workflows`). Once step 2 of the setup is in place, a
-    forged check lifts only what the check alone blocks: CODEOWNERS still
+    **The agents' identity can push one** (the Claude GitHub App holds
+    `workflows`, accepted for good: [the maintainer's setup](./maintainer-setup.md)).
+    A forged check lifts only what the check alone blocks: CODEOWNERS still
     requires the maintainer's review of an `.npmrc`, a pnpmfile and
     `.githooks/`. What it would let through: a lifecycle script, a pnpm
     setting, `minimumReleaseAge` or its exclusions, `allowBuilds`, a
@@ -554,14 +439,13 @@ the classifier grows for what an agent could do by mistake.
   - **What protects it:** the ruleset takes pushes from the deploy key
     only, and only `main`'s `publish` job, through its environment, holds
     it.
-  - **What is left:** until step 3 of the setup, the agents' rules, and
-    what ADR 0031 accepts: a workflow an agent merged could push it.
+  - **What is left:** the deploy key's own use, below.
 - **The deploy key used elsewhere.** A write deploy key isn't held to the
   `workflows` permission: it could push a branch carrying a workflow that
   grants `checks: write`, and report a `guardrails-main` check for any
   commit.
   - **What protects it:** the key is in an environment for `main` alone,
-    which only `release-widgets` names; it is checked out after the
+    which only `publish.yml`'s `publish` job names; it is checked out after the
     archive's check, for a push that runs nothing but git, and removed
     when the job ends. `main`'s code decides what that job
     runs.
@@ -571,10 +455,9 @@ the classifier grows for what an agent could do by mistake.
   branch has it, which needs no `workflows` permission when the branch
   starts from an old commit).
   - **What protects it:**
-    - it can't push `main`, `widgets-dist` or `gh-pages` (rulesets);
-    - it can't publish to npm or deploy Pages: their environments take
-      `main` only (step 3 of the setup checks it), and `npm` has a
-      reviewer;
+    - it can't push `main`, `widgets-dist`, `site` or `gh-pages` (rulesets);
+    - it can't publish to npm or the site: `npm` and `publication` take
+      `main` only, and each has the maintainer as its reviewer;
     - it reports no check `main` requires: none of those versions has a
       job of those names.
   - **What is left:** what its `GITHUB_TOKEN` may do elsewhere: open or
@@ -593,8 +476,8 @@ the classifier grows for what an agent could do by mistake.
   report a green check for any commit.
   - **What protects it:** the agents never make a ref of a commit someone
     else wrote ([untrusted-input.md](./untrusted-input.md)). Whether GitHub
-    refuses such a push without the `workflows` permission is checked at
-    setup (step 3).
+    refuses such a push without the `workflows` permission is still to check
+    ([the maintainer's setup](./maintainer-setup.md)).
   - **What is left:** if GitHub accepts it, the agents' rule alone, until
     the repository moves to an organization, whose rulesets can require
     workflows (ADR 0028, decision 1).

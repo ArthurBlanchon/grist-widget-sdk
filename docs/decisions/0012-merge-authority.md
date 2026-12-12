@@ -9,7 +9,12 @@
   own, and the independent reviews stop as `independent-review.md` step 6
   says; and by [ADR 0030](./0030-process-and-releases.md): the maintainer
   approves the releases and the repository's process, agents merge the
-  rest
+  rest;
+  amended by [ADR 0031](./0031-publication.md), in force since the first
+  publication (#223, 2026-12-12): what the `guardrails` check reports is a
+  warning an agent merges after an independent review, apart from a
+  weakened install defence; the maintainer's control is their approval of
+  each publication and npm release (`AGENTS.md`'s "Who merges what")
 - **Date:** 2026-11-15
 - **Amends:** [ADR 0007](./0007-widget-factory.md) ("the maintainer approving
   what ships") and the [widget factory plan](../history/2026-11-14-widget-factory-plan.md)

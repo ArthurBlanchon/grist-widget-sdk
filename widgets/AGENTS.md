@@ -107,20 +107,17 @@ Every release is the maintainer's approval
 changes a widget's version is a publication: it raises the site's
 version too (`apps/www/package.json`), or no run releases it
 ([site deploy](../docs/operations/site-deploy.md)). It merges once its
-release review is posted and answered, at the head that review read: as
-the agent's only once the maintainer has said, in the session, that
-`publication` requires their review, on their go until then. Their
-approval of the `publication` environment then releases it (`AGENTS.md`'s
+release review is posted and answered, at the head that review read, as
+the agent's. The maintainer's approval of the `publication` environment then releases it (`AGENTS.md`'s
 "Who merges what"); a version they refuse is reverted. A change can merge
 without raising it, as the agent's, with a warning where the `guardrails`
 check finds one (a widget's `csp:`, its `index.html` or `public/`, a raised
 `bundle-kb:`, a criterion removed: [guardrails](../docs/operations/guardrails.md)):
 it publishes no version and changes no served demo document
 ([site deploy](../docs/operations/site-deploy.md)), and the "Unreleased
-widget changes" pull request prepares its release. Until the hosts serve
-the `site` branch (ADR 0031, the maintainer's setup), `/dev/` serves
-`main` on the released widgets' origin: a warning about a widget's policy
-or what its build emits gets a release's care.
+widget changes" pull request prepares its release. `/dev/` serves `main`
+on the dev origin only (`dev.gristwidgets.com`), which no released widget
+shares.
 
 On the merge, once the maintainer approves it, the publication
 (`publish.yml`) builds that version once into the `widgets-dist` branch. Both origins then serve it at

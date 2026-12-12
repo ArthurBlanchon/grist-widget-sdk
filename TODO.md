@@ -122,10 +122,11 @@ Each item is one pull request; the plan says when each milestone is done.
   (#203 to #223), ones that change no widget included. The frame is sized by Grist's layout after the
   reload into dark mode: wait for that layout to settle before the
   screenshot, so a resize means a change.
-- [ ] **cross-spawn 7.1.2 in the six reference widgets:** their committed
-  lockfiles still hold 7.0.6 (GHSA-ghv9-86vm-4v8m, critical on Windows; dev
-  tooling only). Refresh it in each lockfile (`pnpm update cross-spawn`)
-  with their move onto 0.9.0. New scaffolds already resolve 7.1.2: the
+- [ ] **cross-spawn 7.1.2 and minimatch 11.0.10 in the six reference
+  widgets:** their committed lockfiles still hold cross-spawn 7.0.6
+  (GHSA-ghv9-86vm-4v8m, critical on Windows) and minimatch 11.0.9
+  (GHSA-3924-r96c-gp9w, low); dev tooling only. Refresh both in each
+  lockfile (`pnpm update cross-spawn minimatch`) with their move onto 0.9.0. New scaffolds already resolve 7.1.2: the
   template ships no lockfile, so it needs no override.
 - [ ] **minimatch 11.0.10 against GHSA-3924-r96c-gp9w** (low, eslint's
   tree): installable from 2026-12-07 19:39 UTC, past the 7-day

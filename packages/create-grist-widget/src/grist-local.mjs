@@ -521,6 +521,11 @@ export async function startGrist({ container, port, email = "you@example.com", i
     "-e", `GRIST_DEFAULT_EMAIL=${email}`,
     "-e", "GRIST_SINGLE_ORG=docs",
     "-e", "GRIST_SANDBOX_FLAVOR=unsandboxed",
+    // The image checks for a newer Grist 20 s after it starts. Once one is out,
+    // every page loaded after the answer shows its admin (every visitor here)
+    // an "outdated" banner, which shortens the page: a check's screenshots
+    // taken before and after it differ in size. The image is pinned anyway.
+    "-e", "GRIST_ALLOW_AUTOMATIC_VERSION_CHECKING=false",
     "-e", `APP_HOME_URL=${url}`,
     image,
   ])

@@ -16,7 +16,9 @@ pnpm build
 pnpm exec create-grist-widget check
 ```
 
-It starts a real Grist in Docker (a pinned image), makes a document from
+It starts a real Grist in Docker (a pinned image, which doesn't check for a
+newer version of itself: its "outdated" banner would change the page's layout
+partway through a run), makes a document from
 the widget's declaration (its demo data from `src/app/demo.ts` when it has
 some, sample rows otherwise), adds the widget with its columns mapped, and
 opens it in Chromium. It passes when the widget renders past the SDK's

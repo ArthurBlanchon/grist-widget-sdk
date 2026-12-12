@@ -724,6 +724,8 @@ export async function checkRegistry(packages, { lookup, minAgeMinutes, now = Dat
   if (!Number.isFinite(minAgeMinutes) || minAgeMinutes <= 0) return ["the base sets no minimumReleaseAge"]
   // Each dependency the graph adds or moves, against what the registry says
   // its dependent declares (dependencies, optional or peer), and its range.
+  // A peer named only in peerDependenciesMeta, as optional, is one of any
+  // version, as npm and pnpm read it (sharp's @types/node).
   for (const { parent, parentVersion, dep, version, overrides = [] } of edges) {
     if (overrides.some((range) => satisfies(version, range))) continue
     let doc
@@ -734,7 +736,11 @@ export async function checkRegistry(packages, { lookup, minAgeMinutes, now = Dat
       continue
     }
     const manifest = doc?.versions?.[parentVersion] ?? {}
-    const range = manifest.dependencies?.[dep] ?? manifest.optionalDependencies?.[dep] ?? manifest.peerDependencies?.[dep]
+    const range =
+      manifest.dependencies?.[dep] ??
+      manifest.optionalDependencies?.[dep] ??
+      manifest.peerDependencies?.[dep] ??
+      (manifest.peerDependenciesMeta?.[dep]?.optional === true ? "*" : undefined)
     if (range === undefined) problems.push(`${parent}@${parentVersion}: doesn't declare ${dep} on the registry`)
     else if (!satisfies(version, range)) problems.push(`${parent}@${parentVersion}: declares ${dep} as ${range}, which ${version} doesn't satisfy`)
   }

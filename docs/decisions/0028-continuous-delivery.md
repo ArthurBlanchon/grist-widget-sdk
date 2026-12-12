@@ -28,7 +28,12 @@
   delivery takes in npm-facing code, the CLI's security modules included
   (so they leave "What stays with the maintainer"), and a widget's change
   that breaks, raises access or reads options differently (its `src/` and
-  spec; its `index.html`, `public/` and `csp:` stay guarded); what builds, checks, packs or deploys stays a guardrail
+  spec; its `index.html`, `public/` and `csp:` stay guarded); what builds, checks, packs or deploys stays a guardrail;
+  amended by [ADR 0031](./0031-publication.md), in force since the first
+  publication (#223, 2026-12-12): decision 9's isolation is the dev
+  origin; step 2's approvals by pull request give way to warnings;
+  decision 1's identity is met but for the Claude GitHub App's
+  `workflows`, accepted for good (`maintainer-setup.md`)
 - **Date:** 2026-12-05
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): the maintainer's go in a session

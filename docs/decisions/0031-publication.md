@@ -1,8 +1,14 @@
 # 0031. Nothing reaches the people using the site without a publication; `main` is dev
 
-- **Status:** proposed; accepted on its merge, on the maintainer's go. It
-  applies step by step, as each part of "Implementation" merges. Until a
-  part has merged, the records it amends hold as written.
+- **Status:** accepted on its merge (#218), on the maintainer's go; in
+  force since 2026-12-12. Parts 1 to 4 have merged (#218; #219; #220,
+  #221 and #222; part 4 with the consolidation of the rules), the first
+  publication shipped (#223), and decision 6's settings were in place the
+  same day ([maintainer-setup.md](../operations/maintainer-setup.md)).
+  Part 5 is left. Of the risks accepted until those settings, only the
+  classifier's stays: a mistake in it, merged with a warning, would lift
+  decision 4's block for later pull requests (`guardrails.md`, "What the
+  checks can't stop")
 - **Date:** 2026-12-11
 - **Amends:**
   - [ADR 0001](./0001-two-site-origins.md): the two origins stay, each

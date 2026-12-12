@@ -26,7 +26,12 @@
   first line) is delivery. A line is history and tells no agent what to
   do. The risk accepted: a mistaken line can make a scheduled run look
   done (`upkeep.md`: a rhythm with no recent line is a missed run), until
-  the next run's line corrects it
+  the next run's line corrects it;
+  amended by [ADR 0031](./0031-publication.md), in force since the first
+  publication (#223, 2026-12-12): what it guards by path is a warning an
+  agent merges after an independent review, apart from a weakened install
+  defence; the maintainer's control is their approval of each publication
+  and npm release
 - **Date:** 2026-12-06
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): its table becomes the one in

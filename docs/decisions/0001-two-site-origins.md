@@ -1,6 +1,9 @@
 # 0001. Two independent origins for the site
 
-- **Status:** accepted
+- **Status:** accepted;
+  amended by [ADR 0031](./0031-publication.md), in force since the first
+  publication (#223, 2026-12-12): the two origins stay, each served from
+  the `site` branch, which only a publication pushes
 - **Date:** before 2026-11; recorded 2026-11-14
 
 ## Context

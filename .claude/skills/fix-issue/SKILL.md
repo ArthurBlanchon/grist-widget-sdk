@@ -21,8 +21,8 @@ On top of the table:
   pull request says so in its first line, for the release review
   ([ADR 0030](../../../docs/decisions/0030-process-and-releases.md));
 - **a change to the spec's `csp:`** (the hosts the widget may reach) is a
-  warning: say on the pull request why each host is needed, since `/dev/`
-  shares the released widgets' origin until ADR 0031's part 3;
+  warning: say on the pull request why each host is needed, for the
+  widget's release review;
 - **a security fix** is never a public pull request before its release:
   it is prepared in a private security advisory (`SECURITY.md`) and
   released on the maintainer's go.

@@ -11,7 +11,10 @@
   push (`site-deploy.md`); and by
   [ADR 0030](./0030-process-and-releases.md): npm-facing code is delivery
   now, not from step 4 (decision 4), and the release review also reads
-  `.github/` and `scripts/` (decision 3)
+  `.github/` and `scripts/` (decision 3);
+  amended by [ADR 0031](./0031-publication.md), in force since the first
+  publication (#223, 2026-12-12): the site joins the releases, in the same
+  publication as the catalog widgets
 - **Date:** 2026-12-06
 - **Amends:**
   - [ADR 0028](./0028-continuous-delivery.md):

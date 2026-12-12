@@ -7,7 +7,10 @@
   merges is `AGENTS.md`'s table, breaking changes and access included;
   a widget's Content Security Policy, hosts included, stays the
   maintainer's (where it already allows any host, a new data flow in the
-  code is the release review's to read)
+  code is the release review's to read);
+  amended by [ADR 0031](./0031-publication.md), in force since the first
+  publication (#223, 2026-12-12): its train is not built; releases ship by
+  a publication the maintainer approves
 - **Date:** 2026-12-05
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): a catalog widget's merge is no

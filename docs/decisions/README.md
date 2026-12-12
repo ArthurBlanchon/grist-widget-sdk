@@ -10,7 +10,7 @@ link it from where the decision is applied.
 
 | # | Decision |
 | --- | --- |
-| [0001](./0001-two-site-origins.md) | Two independent origins for the site |
+| [0001](./0001-two-site-origins.md) | Two independent origins for the site (amended by 0031: both serve the `site` branch) |
 | [0002](./0002-real-grist-only.md) | Widgets render only in a real Grist |
 | [0003](./0003-widgets-use-the-sdk.md) | Widgets read Grist only through the SDK, from one package |
 | [0004](./0004-release-train.md) | One version, one weekly train, published from main only (amended by 0029: no weekly cadence) |
@@ -21,8 +21,8 @@ link it from where the decision is applied.
 | [0009](./0009-install-urls.md) | Install URLs on gristwidgets.com |
 | [0010](./0010-api-keys.md) | API keys never go in widget options |
 | [0011](./0011-reference-widgets-retired.md) | The six reference widgets are retired, not released again (amended by 0026: deletion set aside for now) |
-| [0012](./0012-merge-authority.md) | Who merges what (amended by 0029: every release is the maintainer's; by #205: a go names the head and lapses on a push; by 0030: the releases and the process are theirs, the rest the agents') |
-| [0013](./0013-widget-channels.md) | A catalog widget's channels: one per major, and dev |
+| [0012](./0012-merge-authority.md) | Who merges what (amended by 0029: every release is the maintainer's; by #205: a go names the head and lapses on a push; by 0030: the releases and the process are theirs, the rest the agents'; by 0031: warnings, and their approval of each publication) |
+| [0013](./0013-widget-channels.md) | A catalog widget's channels: one per major, and dev (amended by 0031: dev on its own origin) |
 | [0014](./0014-catalog-lists.md) | The catalog's lists, and an id per major in Grist's |
 | [0015](./0015-widget-licences.md) | The licences a catalog widget may ship |
 | [0016](./0016-widget-csp.md) | A Content Security Policy in every catalog widget's page |
@@ -36,11 +36,28 @@ link it from where the decision is applied.
 | [0024](./0024-release-0.8-before-m5-m7.md) | 0.8.0 ships once the refactoring is done; M5 and M7 follow it |
 | [0025](./0025-widget-hosting-growth.md) | Hosting that holds at 100 widgets (proposed) |
 | [0026](./0026-one-maintenance-model.md) | One way to maintain a widget, in the catalog or in its own repository |
-| [0027](./0027-widget-release-train.md) | Catalog widgets ship by an approved train; `main` is `/dev/` (amended by 0029 and 0030) |
-| [0028](./0028-continuous-delivery.md) | Continuous delivery: approval by design, not by go (amended by 0029 and 0030) |
-| [0029](./0029-releases-on-demand.md) | Releases on the maintainer's decision; models through their subscription only (amended by 0030) |
-| [0030](./0030-process-and-releases.md) | The maintainer approves the releases and the repository's process; agents merge the rest (amended: a run's line in the upkeep log is delivery) |
-| [0031](./0031-publication.md) | Nothing reaches the people using the site without a publication; `main` is dev |
+| [0027](./0027-widget-release-train.md) | Catalog widgets ship by an approved train; `main` is `/dev/` (amended by 0029 and 0030; its train not built, by 0031) |
+| [0028](./0028-continuous-delivery.md) | Continuous delivery: approval by design, not by go (amended by 0029, 0030 and 0031) |
+| [0029](./0029-releases-on-demand.md) | Releases on the maintainer's decision; models through their subscription only (amended by 0030 and 0031) |
+| [0030](./0030-process-and-releases.md) | The maintainer approves the releases and the repository's process; agents merge the rest (amended: a run's line in the upkeep log is delivery; by 0031: warnings, and the maintainer's approval of each publication) |
+| [0031](./0031-publication.md) | Nothing reaches the people using the site without a publication; `main` is dev (in force since 2026-12-12) |
+
+## The rules in force
+
+A record says why; its status line keeps what changed it since. The rules
+as they stand, without following those amendments, are in these pages,
+kept current with each record:
+
+| Topic | Where |
+| --- | --- |
+| Who merges what, a go, a release, the freeze | [`AGENTS.md`](../../AGENTS.md) |
+| What is a warning, what blocks | [`guardrails.md`](../operations/guardrails.md) |
+| The independent and release reviews | [`independent-review.md`](../operations/independent-review.md) |
+| The publication, the site's origins, dev | [`site-deploy.md`](../operations/site-deploy.md) |
+| The npm release | [`releasing.md`](../operations/releasing.md) |
+| What the maintainer set up outside the files | [`maintainer-setup.md`](../operations/maintainer-setup.md) |
+| The catalog widgets | [`widgets/AGENTS.md`](../../widgets/AGENTS.md) |
+| Upkeep, on the maintainer's brief | [`upkeep.md`](../operations/upkeep.md) |
 
 The plans in [`docs/planning/`](../planning/) and
 [`docs/history/`](../history/) hold the reasoning in full. The design

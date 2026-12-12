@@ -120,8 +120,8 @@ without raising it, as the agent's, with a warning where the `guardrails`
 check finds one (a widget's `csp:`, its `index.html` or `public/`, a raised
 `bundle-kb:`, a criterion removed: [guardrails](../docs/operations/guardrails.md)):
 it publishes no version and changes no served demo document
-([site deploy](../docs/operations/site-deploy.md)), and the "Unreleased
-widget changes" pull request prepares its release. `/dev/` serves `main`
+([site deploy](../docs/operations/site-deploy.md)), and its release is
+prepared when the maintainer asks for one (`release-widgets`). `/dev/` serves `main`
 on the dev origin only (`dev.gristwidgets.com`), which no released widget
 shares.
 
@@ -132,8 +132,8 @@ install URL) and at `/latest/`
 ([ADR 0013](../docs/decisions/0013-widget-channels.md),
 [site deploy](../docs/operations/site-deploy.md)). A change merged without a
 new version publishes no version, and a released version is never rebuilt:
-the pull request's summary lists those widgets, and the daily "Unreleased
-widget changes" pull request raises them
+the pull request's summary lists those widgets, and a widget release,
+prepared when the maintainer asks for one (`release-widgets`), raises them
 ([ADR 0026](../docs/decisions/0026-one-maintenance-model.md)).
 Before releasing, check what `main` holds in a real Grist document at
 `/widgets/<slug>/dev/`; a pull request's preview serves its branch the same

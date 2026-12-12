@@ -15,7 +15,6 @@
 
 /** The scripts a credential-holding job may run: each imports only Node's built-ins and this list. */
 export const BUILTINS_ONLY = [
-  "scripts/widgets/unreleased-branch.mjs",
   "scripts/widgets/dist.mjs",
   "scripts/widgets/labels-sync.mjs",
   "scripts/widgets/release-check.mjs",

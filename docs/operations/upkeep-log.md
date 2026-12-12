@@ -4,6 +4,18 @@
 > date, the skill, and what it did, or that there was nothing to do. A
 > rhythm with no recent line is a missed run.
 
+- 2026-12-12: `release-widgets`, the first publication (ADR 0031, on the
+  maintainer's go to prepare it): the site 0.0.11 and fifteen widgets as
+  patches, carried from "Unreleased widget changes" (#162), in #223. Its
+  release review found nothing blocking; the maintainer approved
+  `publication`, and `Publish` pushed `widgets-dist` and `site`. Every
+  widget is a library update, nothing changed on screen: in CI, the light
+  theme `unchanged` for all, the dark resize of `TODO.md` on
+  attachment-viewer and the Gantt's noise. The hosts then moved to `site`
+  (Cloudflare `root`, Pages `/docs`). Each version is served on both
+  origins, on `/v0/` and `/latest/`, and in `catalog.json`; the headers
+  match `_headers`; each production `/dev/` points to
+  `dev.gristwidgets.com`.
 - 2026-12-01: `sota-review`, the Kanban board alone (by hand, on the
   maintainer's request for a production-grade Kanban): five issues opened,
   #165 to #169. They cover the columns from the Choice's choices, drag and

@@ -37,14 +37,9 @@ The reasoning behind 0.4.0, and what it left for later, is the
   its own with the maintainer's, or `codeowners.test.mjs` fails.
 - **What the setup still has to do**
   ([maintainer-setup.md](./docs/operations/maintainer-setup.md), "What is
-  left"): apply `main`'s ruleset (`gate`, `guardrails-main` and
-  `tests-main` required, up to date, the code owner's review) and check it
-  once; whether a branch can carry a fork's workflow; and optionally the
-  owner account's activity issue. Everything else in it was in place on
-  2026-12-12: the agents' identity with the owner's tokens out of every
-  agent surface, the ruleset on `widgets-dist`, `site` and `gh-pages`,
-  `publication` and its deploy key, both hosts serving `site`, and the dev
-  origin.
+  left"): whether a branch can carry a fork's workflow, and optionally
+  the owner account's activity issue. Everything else in it was in place
+  on 2026-12-12, `main`'s ruleset last (checked on #227).
 - **A hosted Grist account for the live checks, and its Grist API key**
   (section 1, "After each publication, the live checks").
 

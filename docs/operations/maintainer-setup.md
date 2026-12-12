@@ -5,9 +5,8 @@
 > maintainer can change any of it: agents read it, and never act on these
 > settings ([ADR 0031](../decisions/0031-publication.md), decision 6).
 
-All of it was in place on 2026-12-12 but `main`'s ruleset, which is still
-to apply ("What is left", below). No GitHub App beyond Claude's, and one
-deploy key.
+All of it was in place on 2026-12-12, `main`'s ruleset last (checked on
+#227). No GitHub App beyond Claude's, and one deploy key.
 
 ## The agents' identity
 
@@ -58,12 +57,6 @@ node scripts/guardrails/rulesets.mjs branches \
   
   Keep `main`'s rules in rulesets only, never in classic branch protection:
   the check reads `rules/branches`.
-
-  **Not applied yet.** On 2026-12-12, `main`'s ruleset was still the one
-  of 2026-11-13: it requires `gate` alone, on a branch that needn't be up
-  to date, and no code owner's review. Until the command above is run,
-  neither the two checks nor that review are enforced on `main`, and
-  `AGENTS.md`'s "Who merges what" alone decides.
 - **`widgets-dist`, `site` and `gh-pages`** (29356374): no one creates,
   updates, deletes or force-pushes them but a deploy key ("Deploy keys",
   always allowed, and nothing else in its bypass list). `gh-pages` is not
@@ -75,9 +68,14 @@ ruleset:
 1. Open a pull request that changes `.githooks/pre-push` (a comment will
    do). GitHub must block its merge with "Code owner review required".
    Then close it.
-2. Approve a blocked pull request. The `guardrails-main` and `tests-main`
-   of the review's run must land on its head commit and count as the
-   latest there.
+2. Approve a blocked pull request, then re-run its latest `pull_request`
+   run of `guardrails` in full ([guardrails.md](./guardrails.md), "A
+   block, once approved"). Its `guardrails-main` must turn green, and the
+   pull request become mergeable. Then close it.
+
+Done on 2026-12-12 with #227: GitHub requested the code owner's review
+and kept it blocked; once approved, the approval's own run was green but
+left it blocked, until the `pull_request` run was re-run in full.
 
 ## The publication and npm
 
@@ -120,8 +118,6 @@ The older Cloudflare projects are deleted.
 
 ## What is left
 
-- **Apply `main`'s ruleset** (the first command above), then check it once
-  as below.
 - **Whether a branch can carry a fork's workflow.** As the agents'
   identity, push a branch at a fork pull request's commit that changes a
   workflow (a harmless one). If GitHub accepts it, delete the branch and

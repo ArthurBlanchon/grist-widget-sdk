@@ -153,6 +153,15 @@ latest decisive review (approve, or request changes) approves its head
 commit, after their go: a new push needs a new approval. Its warnings
 stay listed beside it.
 
+**A block, once approved.** The approval's own run reports a green
+`guardrails-main`, but GitHub keeps counting the red one of the pull
+request's `pull_request` run beside it, so the pull request stays blocked
+(seen on #227, 2026-12-12). Once the maintainer has approved, the agent
+re-runs that run in full
+(`gh api -X POST repos/<owner>/<repo>/actions/runs/<id>/rerun`), never
+its failed jobs alone: those reuse the result `compute` worked out before
+the approval.
+
 The Version Packages pull request, from `releaseAuthors`
 (`github-actions[bot]`) on `changeset-release/main` with only what
 `release.yml` writes, gets no warning: its release review reads it, and
@@ -217,10 +226,7 @@ alone, GitHub's API reports errors in it, or `main`'s rules require
 push dismissing it), the check says so as a warning: it still blocks
 what weakens an install itself. The check reads rulesets
 (`rules/branches`), not classic branch protection: keep `main`'s rules in
-rulesets only ([the maintainer's setup](./maintainer-setup.md)). Until
-`main`'s ruleset is applied (still to do on 2026-12-12), `main` requires
-neither the two checks nor that review, and nothing here is enforced:
-`AGENTS.md`'s "Who merges what" decides.
+rulesets only ([the maintainer's setup](./maintainer-setup.md)).
 
 The workflow has three jobs:
 
@@ -246,7 +252,7 @@ A review can't be filtered by branch: a review of a pull request into
 another branch runs the workflow too, and its checks fail (a skipped check
 would count as passing). If that pull request's head is also the head of a
 pull request into `main`, the red result can be the latest there. Re-run the
-latest `pull_request` run of the pull request into `main`, or push to it.
+latest `pull_request` run of the pull request into `main` in full, or push to it.
 
 GitHub Actions reports the checks itself, with no App. Nothing else can
 report a green check of those names from GitHub Actions, while no identity
@@ -305,9 +311,7 @@ the maintainer's go, then their approving review in GitHub
 ## What the checks can't stop
 
 The threat model of the checks, with the setup in place
-([the maintainer's setup](./maintainer-setup.md)): until `main`'s ruleset
-is applied, what it says the ruleset or CODEOWNERS holds rests on the
-agents' rules alone.
+([the maintainer's setup](./maintainer-setup.md)).
 
 The checks guard against an agent's mistake, not against a deliberate
 attacker: an agent that means to get around them can (a forged check,

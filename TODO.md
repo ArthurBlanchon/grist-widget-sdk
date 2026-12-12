@@ -10,8 +10,8 @@ The reasoning behind 0.4.0, and what it left for later, is the
 
 ## 0. Waiting on the maintainer
 
-- **This repository's settings:** private vulnerability reporting on; the
-  deepmerge alert dismissed (dev-only, no fix).
+- **This repository's settings:** the deepmerge alert dismissed (dev-only,
+  no fix), if it is still open.
 - **Mermaid diagram 0.1.0 shipped elkjs (EPL-2.0 or GPL-3.0) without its
   notice** ([ADR 0015](./docs/decisions/0015-widget-licences.md)). 0.2.0
   replaces it on `/v0/`; `/widgets/mermaid-diagram/0.1.0/` still serves it.
@@ -30,11 +30,6 @@ The reasoning behind 0.4.0, and what it left for later, is the
     Code-Review stays partial by design, since delivery merges with no
     approval (npm-facing code too, ADR 0030);
   - Maintained rises on its own once the repository is 90 days old.
-- **A new widget's lines in `.github/CODEOWNERS`** (the maintainer's go:
-  `.claude/skills/new-widget` and `widgets/AGENTS.md`): say that a new
-  widget's first pull request adds its `src/`, `SPEC.md` and
-  `package.json` there with no owner, as a new test of guarded code adds
-  its own with the maintainer's, or `codeowners.test.mjs` fails.
 - **What the setup still has to do**
   ([maintainer-setup.md](./docs/operations/maintainer-setup.md), "What is
   left"): whether a branch can carry a fork's workflow, and optionally

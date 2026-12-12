@@ -36,8 +36,7 @@ From root:
 pnpm dev          # turbo: the SDK in watch mode (docs excluded)
 pnpm build
 pnpm test
-pnpm dev:docs
-pnpm build:docs
+pnpm --filter www dev   # the docs site
 pnpm build:www
 ```
 
@@ -59,7 +58,7 @@ pnpm --filter grist-widget-sdk build
 
 ## Working in this repo
 
-Pick work from [`TODO.md`](./TODO.md), the one ordered list of work left; align scope in chat; ship code, docs, tests and a changeset together. Details: [`AGENTS.md`](./AGENTS.md).
+Work starts from the maintainer's brief in a conversation; [`TODO.md`](./TODO.md) lists the work left; ship code, docs, tests and a changeset together. Details: [`AGENTS.md`](./AGENTS.md).
 
 ## AI-agent friendly docs
 

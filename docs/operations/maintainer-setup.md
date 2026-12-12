@@ -116,6 +116,47 @@ left it blocked, until the `pull_request` run was re-run in full.
 
 The older Cloudflare projects are deleted.
 
+## Forking the factory
+
+The owner and the hosts are written where they are used, not set in one
+place, until the publication's portability (`TODO.md`, ADR 0031 part 5).
+Whoever forks it to run a factory of their own:
+
+1. **Finds every place that names them:** `git grep -l ArthurBlanchon`
+   and `git grep -lE "gristwidgets\.com|arthurblanchon\.github\.io"`,
+   changelogs aside (they are history). What decides behaviour:
+   - `.github/guardrails.json` (the maintainer, the agents' account) and
+     `.github/CODEOWNERS` (the maintainer): the `guardrails` check and
+     its tests read them;
+   - the hosts: `scripts/site/targets.mjs`, `scripts/widgets/catalog.mjs`,
+     `scripts/build-site.mjs`, `apps/www/lib/shared.ts`, and the workflows
+     that check them (`publish.yml`, `site-headers.yml`, `ci.yml`,
+     `widgets-latest-grist.yml`);
+   - the six reference widgets the `real-widgets` job checks
+     (`scripts/real-widgets/list-widgets.mjs`), which are the owner's
+     repositories;
+   - the packages' `repository` and `homepage`, and the URLs the CLI
+     prints (`packages/create-grist-widget/src/`).
+   The rest (`AGENTS.md`, the skills, the docs' `gh api` commands) names
+   the repository in commands: change it so agents act on the fork.
+2. **Publishes to npm under other names, or not at all:**
+   `grist-widget-sdk` and `create-grist-widget` are taken. A fork that
+   only builds catalog widgets needs no npm release; one that publishes
+   renames both packages, their imports and the template's dependencies,
+   and sets up npm's trusted publishing for `release.yml` and its `npm`
+   environment.
+3. **Sets up this page again** in its own repository and hosts: the
+   agents' account, the rulesets (`scripts/guardrails/rulesets.mjs`
+   writes them; a new repository creates them with `POST` and gets its
+   own ids), the `publication` and `npm` environments and their reviewer,
+   the deploy key, Pages, and the Cloudflare projects or none.
+4. **Checks the result:** `pnpm install`, `pnpm test`,
+   `pnpm check:widgets`, `pnpm check:agents-md`, and the scripts' suites
+   (`node --test scripts/guardrails/*.test.mjs scripts/ci/*.test.mjs
+   scripts/widgets/*.test.mjs scripts/release/*.test.mjs
+   scripts/site/*.test.mjs`), which hold `guardrails.json` and
+   `CODEOWNERS` to each other.
+
 ## What is left
 
 - **Whether a branch can carry a fork's workflow.** As the agents'

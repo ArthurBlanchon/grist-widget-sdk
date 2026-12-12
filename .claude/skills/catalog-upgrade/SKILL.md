@@ -52,7 +52,8 @@ claim; the catalog's own checks in a real Grist decide.
   versions: an action pinned to the commit its tag names (`git ls-remote
   https://github.com/<owner>/<action> 'refs/tags/<tag>' 'refs/tags/<tag>^{}'`,
   the `^{}` line when there is one), a lockfile made again with `pnpm`
-  under the age check, and a changeset for what ships, the template's
+  under the age check (a version still too young waits, Dependabot's pull
+  request left open), and a changeset for what ships, the template's
   included. Then close Dependabot's, with a link to yours.
 - **No widget version is raised here.** An update reaches a widget when it
   is released; `release-widgets` prepares that when the maintainer asks

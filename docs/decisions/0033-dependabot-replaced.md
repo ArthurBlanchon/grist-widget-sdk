@@ -24,12 +24,14 @@ merges.
    same versions, on a branch from `main`: an action's pin is the commit
    its tag names (the `^{}` line of `git ls-remote` for an annotated tag);
    a package's lockfile is made again with `pnpm`, under the age check
-   ([ADR 0006](./0006-dependency-age.md)), never an exclude entry. A
+   ([ADR 0006](./0006-dependency-age.md)), never an exclude entry: a
+   version still too young waits for a later run, and Dependabot's pull
+   request stays open until then. A
    change that ships (the template's included) gets its changeset, since
    the changeset check lets only Dependabot's own pull requests through.
 2. **Then it closes Dependabot's,** with a link to the replacement, once
-   that is open. Dependabot doesn't reopen a version it saw closed: the
-   replacement is what tracks it from then on.
+   that is open. Dependabot doesn't reopen that version; its next
+   version arrives as a new pull request.
 3. **The replacement is any other pull request:** reviewed and merged
    under [ADR 0031](./0031-publication.md)'s rules, its warnings
    included.

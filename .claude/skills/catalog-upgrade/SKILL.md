@@ -45,6 +45,16 @@ claim; the catalog's own checks in a real Grist decide.
 - **Nothing commits onto Dependabot's branch** (`docs/operations/releasing.md`):
   a foreign commit stops it rebasing, leaves its CI waiting, and gets past
   the changeset check, which lets Dependabot's own pull requests through.
+- **Behind `main` or in conflict, it is replaced.** `main` requires a
+  branch up to date with it, Dependabot rebases only when its own run
+  comes round, and an agent's `@dependabot` command is neutralised on
+  GitHub. So the agent closes it, saying so on it, and opens its own pull
+  request with the same versions: an action's pin checked against its
+  tag (`git ls-remote https://github.com/<owner>/<action> refs/tags/<tag>`),
+  a package's lockfile made again with `pnpm`, under the same age check,
+  and a changeset for what ships (the template's included). It is
+  reviewed and merged as any other (the maintainer's direction of
+  2026-12-12).
 - **No widget version is raised here.** An update reaches a widget when it
   is released; `release-widgets` prepares that when the maintainer asks
   for it, and their approval of `publication` releases it.

@@ -86,7 +86,9 @@ Dependabot pull requests are the one exception: Dependabot can't run
 `dependabot[bot]` through. Nothing commits onto Dependabot's branches: a
 foreign commit stops Dependabot from rebasing them, and a push with
 `GITHUB_TOKEN` leaves their CI waiting for approval. The release train adds
-the changeset instead (below).
+the changeset instead (below). One behind `main` or in conflict is
+replaced by the agent's own pull request, which carries its own
+changeset ([ADR 0033](../decisions/0033-dependabot-replaced.md)).
 
 Two changelogs, two audiences:
 

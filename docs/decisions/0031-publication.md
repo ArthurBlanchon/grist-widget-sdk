@@ -5,12 +5,10 @@
   #221 and #222; part 4 with the consolidation of the rules), the first
   publication shipped (#223), and decision 6's settings were in place the
   same day ([maintainer-setup.md](../operations/maintainer-setup.md)),
-  but `main`'s ruleset, still to apply. Part 5 is left. Of the risks
-  accepted until those settings, two stay: a mistake in the classifier,
-  merged with a warning, would lift decision 4's block for later pull
-  requests (`guardrails.md`, "What the checks can't stop"); and until
-  `main`'s ruleset requires `guardrails-main`, `tests-main` and the code
-  owner's review, decision 4's block is a rule agents keep, not a lock
+  `main`'s ruleset last, checked on #227. Part 5 is left. Of the risks
+  accepted until those settings, only the classifier's stays: a mistake
+  in it, merged with a warning, would lift decision 4's block for later
+  pull requests (`guardrails.md`, "What the checks can't stop")
 - **Date:** 2026-12-11
 - **Amends:**
   - [ADR 0001](./0001-two-site-origins.md): the two origins stay, each

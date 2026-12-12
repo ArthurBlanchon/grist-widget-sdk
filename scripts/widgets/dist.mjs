@@ -85,10 +85,9 @@ export function unreleased(declared, released) {
 }
 
 /**
- * The changelog line the "Unreleased widget changes" pull request writes
- * for a widget it raises (ADR 0026). It stands until someone writes what
- * changed for the people using the widget: `checkChangelog` refuses it, so
- * neither the pull request nor the release can go through with it.
+ * The placeholder changelog line the removed "Unreleased widget changes"
+ * pull request wrote (ADR 0026, amended). `checkChangelog` still refuses
+ * it, so no version written with it can be released.
  */
 export const UNRELEASED_PLACEHOLDER = "- (To write: what changed for the people using the widget.)"
 

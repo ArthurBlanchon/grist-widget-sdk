@@ -73,12 +73,12 @@ screen.
    or `check-widgets` refuses it.
 5. **Leave the release to its own pull request** when it is a catalog
    widget: raise no version. The fix merges under the authority above,
-   publishes no version, and the daily "Unreleased widget changes" pull
-   request prepares its release, which the maintainer's approval of the
-   `publication` environment makes
+   publishes no version, and its release is prepared when the maintainer
+   asks for one (`release-widgets`), made by their approval of the
+   `publication` environment
    ([ADR 0031](../../../docs/decisions/0031-publication.md)). Its
    changelog line is written there, for the people using the widget, never
-   pasted from the issue. **A security fix** doesn't wait for that run:
+   pasted from the issue. **A security fix** doesn't wait for that brief:
    prepare its release pull request at once (`release-widgets`) and tell
    the maintainer (ADR 0029, decision 6); an undisclosed vulnerability is
    fixed in the advisory's private fork, never in a public pull request

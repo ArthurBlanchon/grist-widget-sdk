@@ -3,7 +3,12 @@
 - **Status:** accepted, on the maintainer's go of 2026-11-28 on #146,
   after its two independent reviews. Accepting it is not a go for the pull
   requests that implement it: each one takes its own, by ADR 0012's
-  table.
+  table. Amended on the maintainer's brief of 2026-12-12 (work starts
+  from their message, never from a scheduled task): decision 2's
+  scheduled job and its "Unreleased widget changes" pull request are
+  removed. The catalog's check still lists the widgets whose build
+  changed (CI's summary, `scripts/widgets/unreleased.mjs`); a release is
+  prepared when the maintainer asks for one (`release-widgets`).
 - **Date:** 2026-11-28
 - **Amends:** [ADR 0011](./0011-reference-widgets-retired.md)
   (the six reference widgets stay, as the external widgets of record)

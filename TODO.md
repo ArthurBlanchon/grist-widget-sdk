@@ -106,11 +106,6 @@ Each item is one pull request; the plan says when each milestone is done.
   `npm:` alias (`@fumadocs/base-ui`), which must move with `fumadocs-core`
   (an exact peer): moving it is a block, the maintainer's go and approving
   review.
-- [ ] **recharts 3.11 adds 16 KB gzip to the Chart builder** (227 to 243 KB,
-  over its 240 KB budget), measured on 2026-11-29 with nothing else changed.
-  `pnpm-workspace.yaml` holds it on `~3.10.1`. Find what 3.11 pulls in (a
-  new default import, a lost tree-shake), then take it, with a budget change
-  if the weight is worth it, or keep the hold and say why.
 - [ ] **The catalog's widgets declare `languages: ["en", "fr"]`** once the
   SDK release with it is out ([ADR 0021](./docs/decisions/0021-chrome-language.md)),
   so their chrome matches their messages: a patch release of each.
@@ -143,6 +138,11 @@ Each item is one pull request; the plan says when each milestone is done.
   `catalog:` is refused in this workspace's overrides
   (`ERR_PNPM_CATALOG_IN_OVERRIDES`): a check in `scripts/ci/` that fails
   when they differ, on the maintainer's go (it touches `scripts/`).
+- [ ] **Three budgets raised "for now"** (the maintainer, 2026-12-12): the
+  Map to 410 KB (MapLibre 6.21, #242), the Kanban board to 150 (#242), the
+  Chart builder to 255 (recharts 3.11's zoom, theme and fill, #244). Look
+  again at what each could trim: an opt-in for recharts' zoom, or
+  recharts 4; MapLibre's next minors.
 - [ ] **Gantt's comparison with its last release reads ~0.2 % changed** on
   an identical build (the timeline scrolls to "today" on mount, by layout
   timing): make that scroll deterministic in the next Gantt change, so

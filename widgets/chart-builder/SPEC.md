@@ -4,7 +4,7 @@ title: Chart builder
 category: visualisation
 status: beta
 access: full
-bundle-kb: 240
+bundle-kb: 255
 ---
 
 # Chart builder
@@ -37,7 +37,9 @@ access reads. It writes nothing to the document.
 
 ## Size
 
-About 220 KB of JavaScript (gzip), budget 240 KB: Recharts is half of it.
+About 244 KB of JavaScript (gzip), budget 255 KB: Recharts is half of it.
+3.11 added 16 KB: its store now always loads the zoom reducers, and it adds
+a theme and a fill layer, for every chart.
 
 ## Acceptance criteria
 

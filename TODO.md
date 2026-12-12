@@ -101,11 +101,6 @@ Each item is one pull request; the plan says when each milestone is done.
   ([ADR 0026](./docs/decisions/0026-one-maintenance-model.md), decision 5,
   setting aside [ADR 0011](./docs/decisions/0011-reference-widgets-retired.md)'s
   deletion).
-- [ ] **The Map is at 398 KB of its 400 KB budget** since maplibre-gl 6.19
-  (it brought in `zustand`, +3 KB, #156). 6.20 crosses it (401.5 KB gzip,
-  402.6 with 6.21, #216 and #237's CI): `pnpm-workspace.yaml` holds it on
-  `~6.19.0`. Decide the budget, or what to trim, then take MapLibre in a
-  pull request of its own.
 - [ ] **fumadocs 16.19.x waits,** left out of #237: `fumadocs-ui` is an
   `npm:` alias (`@fumadocs/base-ui`), which must move with `fumadocs-core`
   (an exact peer): moving it is a block, the maintainer's go and approving

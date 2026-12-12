@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.3.6 (2026-12-11)
+
+- Updated libraries (icons, styles, the build): no change in how it works.
+
 ## 0.3.5 (2026-11-28)
 
 - Built with the latest version of grist-widget-sdk: nothing changes on screen.

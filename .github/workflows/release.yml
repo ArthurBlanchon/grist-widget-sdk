@@ -406,4 +406,47 @@ jobs:
             else
               gh api "repos/$REPO/releases" -f "tag_name=$tag" -f "name=$tag" -F "body=@$out/$name.notes.md" --jq .html_url
             fi
+            # npm's SLSA provenance for this tarball, signed at publish
+            # (Sigstore bundle), as the release's `.intoto.jsonl` asset
+            # (OpenSSF Scorecard's Signed-Releases). Only that signed bundle,
+            # and only when its subject is this tarball: never an unsigned
+            # asset. Without it, the release stays as it is, with a warning.
+            asset="$name-$version.intoto.jsonl"
+            release_id=$(gh api "repos/$REPO/releases/tags/$tag" --jq .id)
+            if [ -n "$(gh api "repos/$REPO/releases/$release_id/assets" --jq ".[] | select(.name == \"$asset\") | .id")" ]; then
+              echo "$asset is on the release already"
+              continue
+            fi
+            got=""
+            for attempt in 1 2 3 4 5 6; do
+              if curl -fsS --proto '=https' "https://registry.npmjs.org/-/npm/v1/attestations/$tag" -o "$RUNNER_TEMP/attestations.json"; then got=1; break; fi
+              sleep 10
+            done
+            if [ -z "$got" ]; then
+              echo "::warning::no attestations for $tag on npm: its release has no provenance asset"
+              continue
+            fi
+            if node -e '
+              const fs = require("fs")
+              const [file, out, name, version, tarball] = process.argv.slice(1)
+              const sha512 = require("crypto").createHash("sha512").update(fs.readFileSync(tarball)).digest("hex")
+              const att = (JSON.parse(fs.readFileSync(file, "utf8")).attestations ?? []).find((a) => a.predicateType === "https://slsa.dev/provenance/v1")
+              const envelope = att?.bundle?.dsseEnvelope
+              if (!envelope?.signatures?.length || !att.bundle.verificationMaterial) {
+                console.error("no signed SLSA provenance")
+                process.exit(1)
+              }
+              const statement = JSON.parse(Buffer.from(envelope.payload, "base64").toString("utf8"))
+              const ok = statement.subject?.length === 1 && statement.subject[0].name === `pkg:npm/${name}@${version}` && statement.subject[0].digest?.sha512 === sha512
+              if (!ok) {
+                console.error("the provenance names another tarball")
+                process.exit(1)
+              }
+              fs.writeFileSync(out, JSON.stringify(att.bundle) + "\n")
+            ' "$RUNNER_TEMP/attestations.json" "$RUNNER_TEMP/$asset" "$name" "$version" "$out/$name-$version.tgz"; then
+              gh api -X POST "https://uploads.github.com/repos/$REPO/releases/$release_id/assets?name=$asset" \
+                -H "Content-Type: application/json" --input "$RUNNER_TEMP/$asset" --jq .browser_download_url
+            else
+              echo "::warning::$tag: npm's provenance couldn't be checked against the tarball: its release has no provenance asset"
+            fi
           done

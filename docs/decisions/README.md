@@ -39,7 +39,7 @@ link it from where the decision is applied.
 | [0027](./0027-widget-release-train.md) | Catalog widgets ship by an approved train; `main` is `/dev/` (amended by 0029 and 0030) |
 | [0028](./0028-continuous-delivery.md) | Continuous delivery: approval by design, not by go (amended by 0029 and 0030) |
 | [0029](./0029-releases-on-demand.md) | Releases on the maintainer's decision; models through their subscription only (amended by 0030) |
-| [0030](./0030-process-and-releases.md) | The maintainer approves the releases and the repository's process; agents merge the rest |
+| [0030](./0030-process-and-releases.md) | The maintainer approves the releases and the repository's process; agents merge the rest (amended: a run's line in the upkeep log is delivery) |
 | [0031](./0031-publication.md) | Nothing reaches the people using the site without a publication; `main` is dev |
 
 The plans in [`docs/planning/`](../planning/) and

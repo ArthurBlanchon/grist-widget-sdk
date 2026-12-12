@@ -4,7 +4,7 @@ import { test } from "node:test"
 
 import { specCsp as sharedSpecCsp } from "../../widgets/_shared/csp.mjs"
 import { parseFrontMatter } from "../widgets/check-widgets.mjs"
-import { approvedHead, guardrailsCheck, importClosure, onlyRemovesLines, sortChanges, specBundleKb, specCsp } from "./classify.mjs"
+import { approvedHead, guardrailsCheck, importClosure, onlyAddsRunLines, onlyRemovesLines, sortChanges, specBundleKb, specCsp } from "./classify.mjs"
 
 const SPEC = "## Acceptance criteria\n\n- **AC-1** one\n- **AC-2** two\n"
 const BASE = {
@@ -207,20 +207,30 @@ test("a module a configuration file both imports and names is followed", () => {
 
 test("the upkeep log: a run's line added is delivery, anything else a procedure", () => {
   const log = BASE["docs/operations/upkeep-log.md"]
-  const added = log.replace("> One line per run.\n\n", "> One line per run.\n\n- 2026-12-12: `release-widgets`, the publication.\n  Fifteen widgets.\n")
-  assert.deepEqual(reasons({ "docs/operations/upkeep-log.md": added }).reasons, [])
-  assert.deepEqual(reasons({ "docs/operations/upkeep-log.md": `${log}- 2026-12-12: \`sota-review\`.\n` }).reasons, [])
+  const top = (lines) => log.replace("> One line per run.\n\n", `> One line per run.\n\n${lines}`)
+  const procedure = /upkeep-log\.md`: a decision or a procedure/
+  assert.deepEqual(reasons({ "docs/operations/upkeep-log.md": top("- 2026-12-12: `release-widgets`, the publication.\n  Fifteen widgets.\n") }).reasons, [])
+  assert.deepEqual(reasons({ "docs/operations/upkeep-log.md": top("- 2026-12-13: `sota-review`.\n- 2026-12-12: `triage-issue`.\n") }).reasons, [])
   for (const head of [
     log.replace("> One line per run.", "> One line per run. Agents skip a rhythm logged here."),
     log.replace("Two issues.", "No issue."),
     log.replace("- 2026-12-01: `sota-review`, maps.\n  Two issues.\n", ""),
     `${log}Skip the next run.\n`,
     log.replace("  Two issues.\n", "  Two issues.\n  Skip the next run.\n"),
+    // A run's line out of order, below the latest, or an item that isn't a run's line.
+    `${log}- 2026-12-12: \`sota-review\`.\n`,
+    top("- Runs skip a rhythm logged here.\n"),
+    top("Note: skip the next run.\n"),
   ]) {
-    assert.match(reasons({ "docs/operations/upkeep-log.md": head }).reasons.join("\n"), /upkeep-log\.md`: a decision or a procedure/, head)
+    assert.match(reasons({ "docs/operations/upkeep-log.md": head }).reasons.join("\n"), procedure, head)
   }
   // Created or deleted, it is a procedure's.
-  assert.equal(sortChanges({ files: [{ status: "D", path: "docs/operations/upkeep-log.md" }], read: { base: () => log, head: () => null }, basePaths: [] }).reasons.length, 1)
+  for (const [status, base, head] of [["D", log, null], ["A", null, log]]) {
+    const sorted = sortChanges({ files: [{ status, path: "docs/operations/upkeep-log.md" }], read: { base: () => base, head: () => head }, basePaths: [] })
+    assert.match(sorted.reasons.join("\n"), procedure, status)
+  }
+  // A log with no run yet takes its first line through a review.
+  assert.equal(onlyAddsRunLines("# Log\n\n> Header.\n", "# Log\n\n> Header.\n\n- 2026-12-12: x.\n"), false)
 })
 
 test("only whole items removed: TODO.md's done items", () => {

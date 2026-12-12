@@ -251,6 +251,25 @@ export function importClosure(roots, read) {
 }
 
 /**
+ * Whether `head` is the upkeep log `base` with runs' lines added (ADR 0030,
+ * amended): whole top-level items, each starting with its date
+ * (`- 2026-12-12: `), above the log's first item, latest first, and
+ * nothing else changed.
+ */
+export function onlyAddsRunLines(base, head) {
+  if (!onlyRemovesLines(head, base)) return false
+  const a = base.split("\n")
+  const b = head.split("\n")
+  const first = a.findIndex((line) => /^(?:[-*+]|\d+[.)])\s/.test(line))
+  if (first === -1) return false
+  const before = a.slice(0, first)
+  const after = a.slice(first)
+  if (before.some((line, i) => b[i] !== line)) return false
+  if (after.some((line, i) => b[b.length - after.length + i] !== line)) return false
+  return b.slice(before.length, b.length - after.length).every((line) => !/^\S/.test(line) || /^- \d{4}-\d{2}-\d{2}: /.test(line))
+}
+
+/**
  * Whether `head` is `base` with whole top-level list items removed (a `- `
  * or `1. ` line at the margin, with every line indented under it), and
  * blank lines: a done item leaving TODO.md. A heading, a paragraph, a
@@ -528,7 +547,7 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
       // The upkeep log only grows: a run's line added tells no agent what
       // to do. Anything else in it, its header or a past line changed, is
       // a procedure's.
-      if (path === "docs/operations/upkeep-log.md" && status === "M" && onlyRemovesLines(read.head(path), read.base(path))) continue
+      if (path === "docs/operations/upkeep-log.md" && status === "M" && onlyAddsRunLines(read.base(path), read.head(path))) continue
       if (/^docs\/(decisions|operations)\//.test(path)) why("a decision or a procedure")
       continue
     }

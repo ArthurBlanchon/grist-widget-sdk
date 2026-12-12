@@ -126,9 +126,10 @@ The older Cloudflare projects are deleted.
 
 ## Forking the factory
 
-The owner and the hosts are written where they are used, not set in one
-place, until the publication's portability (`TODO.md`, ADR 0031 part 5).
-Whoever forks it to run a factory of their own:
+The owner is written where it is used, not set in one place. The site's
+production and dev URLs are the repository variables `SITE_URL` and
+`DEV_URL` ([site-deploy.md](./site-deploy.md#another-host)). Whoever forks
+it to run a factory of their own:
 
 1. **Finds every place that names them:** `git grep -l ArthurBlanchon`
    and `git grep -lE "gristwidgets\.com|arthurblanchon\.github\.io"`,
@@ -137,10 +138,12 @@ Whoever forks it to run a factory of their own:
    - `.github/guardrails.json` (the maintainer, the agents' account) and
      `.github/CODEOWNERS` (the maintainer): the `guardrails` check and
      its tests read them;
-   - the hosts: `scripts/site/targets.mjs`, `scripts/widgets/catalog.mjs`,
-     `scripts/build-site.mjs`, `apps/www/lib/shared.ts`, and the workflows
-     that check them (`publish.yml`, `site-headers.yml`, `ci.yml`,
-     `widgets-latest-grist.yml`);
+   - the hosts: the variables `SITE_URL` and `DEV_URL`, and the dev
+     host's own build environment (site-deploy.md, "Another host"); the
+     defaults left when they are unset (`scripts/site/targets.mjs`,
+     `scripts/widgets/catalog.mjs`, `scripts/build-site.mjs`,
+     `apps/www/lib/shared.ts`) and `ci.yml`'s comments name this
+     repository's;
    - the six reference widgets the `real-widgets` job checks
      (`scripts/real-widgets/list-widgets.mjs`), which are the owner's
      repositories;

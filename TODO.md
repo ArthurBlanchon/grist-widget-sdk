@@ -137,6 +137,11 @@ Each item is one pull request; the plan says when each milestone is done.
   `catalog:` is refused in this workspace's overrides
   (`ERR_PNPM_CATALOG_IN_OVERRIDES`): a check in `scripts/ci/` that fails
   when they differ, on the maintainer's go (it touches `scripts/`).
+- [ ] **Three budgets raised "for now"** (the maintainer, 2026-12-12): the
+  Map to 410 KB (MapLibre 6.21, #242), the Kanban board to 150 (#242), the
+  Chart builder to 255 (recharts 3.11's zoom, theme and fill, #244). Look
+  again at what each could trim: an opt-in for recharts' zoom, or
+  recharts 4; MapLibre's next minors.
 - [ ] **Gantt's comparison with its last release reads ~0.2 % changed** on
   an identical build (the timeline scrolls to "today" on mount, by layout
   timing): make that scroll deterministic in the next Gantt change, so

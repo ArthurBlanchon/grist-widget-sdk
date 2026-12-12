@@ -37,8 +37,9 @@ access reads. It writes nothing to the document.
 
 ## Size
 
-About 244 KB of JavaScript (gzip), budget 255 KB: Recharts is half of it
-(3.11 added 16 KB).
+About 244 KB of JavaScript (gzip), budget 255 KB: Recharts is half of it.
+3.11 added 16 KB: its store now always loads the zoom reducers, and it adds
+a theme and a fill layer, for every chart.
 
 ## Acceptance criteria
 

@@ -19,7 +19,14 @@
   apart in the `guardrails` check, on its merge: the check reports that
   major as a warning (`scripts/guardrails/deps.mjs`, ADR 0031), so decision 4's one line resting on
   `AGENTS.md` alone, and decision 2's "doesn't tell that major apart yet",
-  no longer hold
+  no longer hold; amended by the pull request that takes a run's line in
+  the upkeep log out of the warnings, on its merge, on the maintainer's
+  request of 2026-12-12: of decision 1's `docs/operations/`, a change that
+  only adds runs' lines to `upkeep-log.md` (whole items, dated, above its
+  first line) is delivery. A line is history and tells no agent what to
+  do. The risk accepted: a mistaken line can make a scheduled run look
+  done (`upkeep.md`: a rhythm with no recent line is a missed run), until
+  the next run's line corrects it
 - **Date:** 2026-12-06
 - **Amends:**
   - [ADR 0012](./0012-merge-authority.md): its table becomes the one in

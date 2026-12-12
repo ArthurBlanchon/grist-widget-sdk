@@ -82,6 +82,10 @@ anything not a regular file, such as a symlink or a submodule):
     `docs/` outside `decisions/` and `operations/`, and `catalog/`.
   - `TODO.md`, when only whole top-level items are removed (an item and
     its indented lines), and nothing else.
+  - The upkeep log (`docs/operations/upkeep-log.md`), when only runs'
+    lines are added: whole top-level items, each starting with its date
+    (`- 2026-12-12: `), above its first line, and nothing else (ADR 0030,
+    amended).
   - Dependency ranges (`scripts/guardrails/deps.mjs`):
     - In a `package.json`: an existing dependency's range, moved to another
       plain range or `catalog:`, with nothing else changed.

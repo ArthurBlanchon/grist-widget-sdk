@@ -102,8 +102,18 @@ Each item is one pull request; the plan says when each milestone is done.
   setting aside [ADR 0011](./docs/decisions/0011-reference-widgets-retired.md)'s
   deletion).
 - [ ] **The Map is at 398 KB of its 400 KB budget** since maplibre-gl 6.19
-  (it brought in `zustand`, +3 KB, #156). The next MapLibre minor will
-  likely cross it: decide the budget, or what to trim, before it does.
+  (it brought in `zustand`, +3 KB, #156). 6.20 crosses it (401.5 KB gzip,
+  402.6 with 6.21, #216 and #237's CI): `pnpm-workspace.yaml` holds it on
+  `~6.19.0`. Decide the budget, or what to trim, then take MapLibre in a
+  pull request of its own.
+- [ ] **next 16.5 and fumadocs 16.19.10 wait,** left out of #237:
+  - the `guardrails` check blocks `sharp@0.35.6` ("doesn't declare
+    @types/node"): sharp declares it only in `peerDependenciesMeta`, as an
+    optional peer, which `checkRegistry` (`scripts/guardrails/deps.mjs`)
+    doesn't read. Fix the check in a pull request of its own (a warning);
+  - `fumadocs-ui` is an `npm:` alias (`@fumadocs/base-ui`), which must
+    move with `fumadocs-core` (an exact peer): moving it is a block, the
+    maintainer's go and approving review.
 - [ ] **recharts 3.11 adds 16 KB gzip to the Chart builder** (227 to 243 KB,
   over its 240 KB budget), measured on 2026-11-29 with nothing else changed.
   `pnpm-workspace.yaml` holds it on `~3.10.1`. Find what 3.11 pulls in (a

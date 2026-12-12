@@ -30,7 +30,8 @@ catalog:
   'lodash.throttle': ^4.1.1
   '@types/lodash.throttle': ^4.1.9
   # The Map (mapcn's ui/map.tsx, in widgets/_shared/ui). 6.4.1+ fixes GHSA-jrc7-96c5-q579 (critical XSS in 5.x).
-  'maplibre-gl': ^6.20.0
+  # Held on 6.19: 6.20 takes the Map over its 400 KB budget (401.5 KB gzip, 402.6 with 6.21). TODO.md.
+  'maplibre-gl': ~6.19.0
   '@types/geojson': ^7946.0.16
   # The charts (shadcn's ui/chart.tsx, in widgets/_shared/ui). Held on 3.10: 3.11.0 adds
   # 16 KB gzip to the Chart builder (227 to 243 KB, over its 240 KB budget). TODO.md.

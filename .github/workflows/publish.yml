@@ -132,10 +132,16 @@ jobs:
         env:
           REPO_NAME: ${{ github.event.repository.name }}
           OWNER: ${{ github.repository_owner }}
+          # The production and dev URLs (ADR 0031, decision 5): the
+          # repository's variables SITE_URL and DEV_URL, unset for
+          # gristwidgets.com and dev.gristwidgets.com (site-deploy.md).
+          WWW_CANONICAL_ORIGIN: ${{ vars.SITE_URL }}
+          DEV_URL: ${{ vars.DEV_URL }}
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/site"
           mkdir -p "$out"
+          export SITE_ALTERNATE_ORIGIN="https://${OWNER,,}.github.io/$REPO_NAME"
           SITE_TARGET=production SITE_BASE="/$REPO_NAME/" \
             SITE_ORIGIN="https://$OWNER.github.io" node scripts/build-site.mjs
           mv site "$out/docs"

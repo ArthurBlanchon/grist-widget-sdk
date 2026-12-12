@@ -45,10 +45,6 @@ The process is settled (2026-12-12): no new rule or record along the way,
 only for an incident that calls for it or on the maintainer's brief
 (`AGENTS.md`, operating contract 6).
 
-- [ ] **The publication's portability** ([ADR 0031](./docs/decisions/0031-publication.md),
-  part 5, on the maintainer's go): the production and dev URLs as
-  repository variables, and the headers translated in `site-deploy.md`
-  for another host.
 - [ ] **The `legacy` build target retired** (`scripts/site/targets.mjs`,
   `scripts/build-site.mjs`): no host builds with `SITE_TARGET` unset any
   more, so a build without it could be the `dev` target, and the waits

@@ -251,6 +251,62 @@ Common errors of a build (dev's, or a local one):
 - **"No Wrangler configuration file found":** expected for a static
   site.
 
+## Another host
+
+A clone of this repository publishes the same way elsewhere
+([ADR 0031](../decisions/0031-publication.md), decision 5). A publication's
+output is static files in the `site` branch: `docs/` for a host serving
+under the repository's name (GitHub Pages), `root/` for a domain root.
+Any host that serves a branch's folder, or a server or bucket that syncs
+from it, can take it.
+
+**The URLs are repository variables** (Settings → Secrets and variables →
+Actions → Variables). Unset, they are this repository's own:
+
+| Variable | Unset | Read by |
+| --- | --- | --- |
+| `SITE_URL` | `https://gristwidgets.com` | `publish.yml` (the canonical origin and the catalog's install URLs, `scripts/widgets/catalog.mjs`), `site-headers.yml` (the origin it checks) |
+| `DEV_URL` | `https://dev.gristwidgets.com` | `publish.yml` (production's one-line `/dev/` pages, `scripts/site/targets.mjs`) |
+
+The catalog's second install URL is the GitHub Pages copy,
+`https://<owner>.github.io/<repository>`, from the repository's own name.
+The SDK's and the CLI's links to the docs stay on gristwidgets.com. Dev is
+whatever builds `main` with `SITE_TARGET=dev` on an origin of its own,
+never the released widgets' origin. A dev host that builds on its own
+(Cloudflare here) doesn't get the repository's variables: its build
+environment sets `WWW_CANONICAL_ORIGIN` to the production URL and
+`SITE_ALTERNATE_ORIGIN` to the GitHub Pages copy, or its catalog shows
+this repository's install URLs.
+
+**The headers** are written as `root/_headers` (`scripts/site/headers.mjs`),
+which Cloudflare Pages and Netlify read as they are. Another host takes the
+same rules (`headers.mjs`):
+- every response: the hardening in `COMMON_HEADERS`;
+- every path except `EMBEDDABLE_PATHS`: the docs-only headers,
+  `frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN` and the
+  `Permissions-Policy`. The exempt paths are a catalog widget's folders,
+  `/template-preview/`, `/examples/` and `/grist-static/`: any origin
+  must be able to frame or load them, or no Grist document can embed a
+  widget. `_headers` sets the docs-only headers on `/*` and removes them
+  (`! Name`) on those paths; a host that can't remove a header sets them
+  only where they apply;
+- `/grist-static/*`: `Access-Control-Allow-Origin: *`;
+- on dev, `X-Robots-Tag: noindex` on every response.
+
+For Vercel, which can't remove a header an earlier entry set, the
+docs-only entry of `headers` in `vercel.json` takes a `source` that leaves
+the exempt paths out, such as
+`/((?!widgets/[^/]+/[^/]+/|examples/|template-preview/|grist-static/).*)`,
+and `/grist-static/(.*)` gets an entry of its own with the CORS header.
+For nginx, an `add_header … always;` per header in the matching
+`location`, repeated in a nested `location` (nginx doesn't inherit
+`add_header` into a block that sets its own). A host that sets no headers
+(GitHub Pages, GitLab Pages) serves the site without them: a widget's
+policy is in its `index.html` (ADR 0016), so the widgets keep theirs, but
+the docs lose their framing rules.
+`scripts/site/check-headers.mjs <origin>` checks a host against
+the rules, whatever serves them.
+
 ## The base-path trap
 
 It has been shipped wrong both ways:

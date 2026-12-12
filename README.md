@@ -1,6 +1,7 @@
 # grist-widget-sdk
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ArthurBlanchon/grist-widget-sdk/badge)](https://scorecard.dev/viewer/?uri=github.com/ArthurBlanchon/grist-widget-sdk)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18069/badge)](https://www.bestpractices.dev/projects/18069)
 
 Monorepo (`grist-widget-sdk-monorepo`) for building Grist widgets with React and TypeScript.
 

@@ -2,7 +2,10 @@
 
 - **Status:** accepted; amended by
   [ADR 0029](./0029-releases-on-demand.md): no weekly cadence, a release
-  is cut when the maintainer wants one
+  is cut when the maintainer wants one; and by
+  [ADR 0033](./0033-dependabot-replaced.md): a Dependabot pull request
+  behind `main` is replaced by the agent's own, nothing still committing
+  onto Dependabot's branch
 - **Date:** 2026-11-14
 
 ## Context

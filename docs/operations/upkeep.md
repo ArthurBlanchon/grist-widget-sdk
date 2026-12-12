@@ -24,7 +24,9 @@ The categories: visualisation; data-entry; documents, planning and maps.
 ## Rules
 
 - **Dependabot's own pull requests are the input.** The updates run takes
-  the open `routine` one; it doesn't open its own.
+  the open `routine` one; it opens its own only to replace one behind
+  `main` or in conflict, with the same versions
+  ([ADR 0033](../decisions/0033-dependabot-replaced.md)).
 - **The age check holds** ([ADR 0006](../decisions/0006-dependency-age.md)):
   a version installs once it is 7 days old; a younger one waits for a
   later run.

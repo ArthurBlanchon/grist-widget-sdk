@@ -124,10 +124,14 @@ Each item is one pull request; the plan says when each milestone is done.
   screenshot, so a resize means a change.
 - [ ] **cross-spawn 7.1.2 and minimatch 11.0.10 in the six reference
   widgets:** their committed lockfiles still hold cross-spawn 7.0.6
-  (GHSA-ghv9-86vm-4v8m, critical on Windows) and minimatch 11.0.9
-  (GHSA-3924-r96c-gp9w, low); dev tooling only. Refresh both in each
-  lockfile (`pnpm update cross-spawn minimatch`) with their move onto 0.9.0. New scaffolds already resolve 7.1.2: the
-  template ships no lockfile, so it needs no override.
+  (GHSA-ghv9-86vm-4v8m, critical on Windows), minimatch 11.0.9
+  (GHSA-3924-r96c-gp9w, low) and, through eslint's `^10.2.5`, minimatch
+  10.2.5 or 10.2.6, below the root's floor; dev tooling only. With their
+  move onto 0.9.0: `pnpm update cross-spawn` in each, and the root's
+  minimatch override in each widget's `pnpm-workspace.yaml`
+  (`"minimatch@>=7.0.0 <11.0.10": ^11.0.10`), since no update within
+  eslint's range reaches it. New scaffolds already resolve cross-spawn
+  7.1.2: the template ships no lockfile, so it needs no override.
 - [ ] **minimatch 11.0.10 against GHSA-3924-r96c-gp9w** (low, eslint's
   tree): installable from 2026-12-07 19:39 UTC, past the 7-day
   `minimumReleaseAge`.

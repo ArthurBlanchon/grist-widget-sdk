@@ -124,7 +124,8 @@ Whoever forks it to run a factory of their own:
 
 1. **Finds every place that names them:** `git grep -l ArthurBlanchon`
    and `git grep -lE "gristwidgets\.com|arthurblanchon\.github\.io"`,
-   changelogs aside (they are history). What decides behaviour:
+   changelogs aside (they are history). Among them, what decides
+   behaviour (not a complete list: the grep is):
    - `.github/guardrails.json` (the maintainer, the agents' account) and
      `.github/CODEOWNERS` (the maintainer): the `guardrails` check and
      its tests read them;
@@ -135,8 +136,13 @@ Whoever forks it to run a factory of their own:
    - the six reference widgets the `real-widgets` job checks
      (`scripts/real-widgets/list-widgets.mjs`), which are the owner's
      repositories;
-   - the packages' `repository` and `homepage`, and the URLs the CLI
-     prints (`packages/create-grist-widget/src/`).
+   - the packages' `repository` and `homepage`, the URLs the CLI prints
+     (`packages/create-grist-widget/src/`) and the SDK shows
+     (`packages/core/src/app/chrome/local-dev-page.tsx`), and the
+     template's (`templates/grist-widget-template-vite/`), which every
+     scaffold carries;
+   - each catalog widget's "Report a problem" link
+     (`widgets/_shared/report.mjs`).
    The rest (`AGENTS.md`, the skills, the docs' `gh api` commands) names
    the repository in commands: change it so agents act on the fork.
 2. **Publishes to npm under other names, or not at all:**
@@ -150,8 +156,8 @@ Whoever forks it to run a factory of their own:
    writes them; a new repository creates them with `POST` and gets its
    own ids), the `publication` and `npm` environments and their reviewer,
    the deploy key, Pages, and the Cloudflare projects or none.
-4. **Checks the result:** `pnpm install`, `pnpm test`,
-   `pnpm check:widgets`, `pnpm check:agents-md`, and the scripts' suites
+4. **Checks the result:** `pnpm install`, `pnpm test`, the CLI's tests
+   (`pnpm --filter create-grist-widget test`), `pnpm check:widgets`, `pnpm check:agents-md`, and the scripts' suites
    (`node --test scripts/guardrails/*.test.mjs scripts/ci/*.test.mjs
    scripts/widgets/*.test.mjs scripts/release/*.test.mjs
    scripts/site/*.test.mjs`), which hold `guardrails.json` and

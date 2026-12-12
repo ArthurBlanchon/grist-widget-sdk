@@ -91,7 +91,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          cache: pnpm
+          # No cache, as in publish-build: code that runs on main can write
+          # main's cache, and the release review reads the source, not the store.
+          package-manager-cache: false
       - name: Install deps
         run: pnpm install --frozen-lockfile
       - name: Version the packages
@@ -368,7 +370,10 @@ jobs:
           # Nothing else is published.
           [ "$(find "$out" -name '*.tgz' | wc -l)" = 2 ] || { echo "::error::the artifact holds other tarballs"; exit 1; }
 
-      - name: Publish, tag and release
+      # Both packages are published before either is tagged: a tag or a
+      # release that fails then stops nothing on npm, and a re-run of this
+      # job tags and releases what it finds published.
+      - name: Publish
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/npm"
@@ -396,6 +401,16 @@ jobs:
               ' "$RUNNER_TEMP/dry-run.json" "$name" "$version"
               npm publish "$out/$name-$version.tgz" --access public --ignore-scripts
             fi
+          done
+
+      - name: Tag and release
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/npm"
+          cd "$RUNNER_TEMP"
+          for dir in core create-grist-widget; do
+            read -r name version < <(node -e 'const p = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(p.name, p.version)' "$GITHUB_WORKSPACE/src/packages/$dir/package.json")
+            tag="$name@$version"
             if gh api "repos/$REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
               echo "tag $tag exists already"
             else

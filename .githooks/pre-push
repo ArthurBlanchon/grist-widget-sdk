@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# A comment for the code owner check of maintainer-setup.md; this pull request is closed unmerged.
 # Local early-warning for two CI gates -- runs the exact same checks before
 # a push instead of finding out after opening a PR. Best-effort only:
 # skippable with `git push --no-verify`, and only installed at all if

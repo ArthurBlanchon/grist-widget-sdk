@@ -5,7 +5,8 @@
 // - its package.json: private, MIT, named @grist-widgets/<slug>;
 // - its SPEC.md: the front matter (slug, title, category, status, access),
 //   the required sections, and acceptance criteria AC-n, each named by a
-//   test (`it("AC-n …")`) in the widget's src/;
+//   test (`it("AC-n …")`, or `it("AC-1, AC-3 …")`) in the widget's src/,
+//   or said to have none, with where its proof is (ADR 0032);
 // - its declaration, imported (not parsed) through the widget's own Vite
 //   config: the same title and access as the spec, every declared column in
 //   the spec's Columns table;
@@ -180,8 +181,25 @@ export const sections = (body) => [...body.matchAll(/^## (.+)$/gm)].map((m) => m
 /** The standard criteria every catalog spec lists (ADR 0018), and the one a test checks in the widget. */
 export const STANDARD_CRITERIA = ["AC-volume", "AC-keyboard", "AC-narrow", "AC-readonly"]
 
-/** A test named for `id`, not skipped nor left to do: `it("AC-1 …")`, `it.only(…)` but no `it.skip(…)`. */
-export const namesTest = (tests, id) => new RegExp(`\\bit(?:\\.(?!skip\\b|todo\\b|fails\\b)\\w+)?\\(\\s*["'\`]${id}\\b`).test(tests)
+/**
+ * A test named for `id`, not skipped nor left to do: `it("AC-1 …")`, `it.only(…)` but no `it.skip(…)`.
+ * One test may name several criteria it proves: `it("AC-1, AC-3 …")`, `it("AC-1 and AC-3 …")` (ADR 0032).
+ */
+export const namesTest = (tests, id) =>
+  new RegExp(`\\bit(?:\\.(?!skip\\b|todo\\b|fails\\b)\\w+)?\\(\\s*["'\`](?:AC-[a-z0-9]+\\s*(?:,|and|&)\\s*)*${id}\\b`).test(tests)
+
+/**
+ * The criteria (`**AC-1**`) a spec says have no test, with where their proof is:
+ * `(no test: <why>; proof: <where>)` in the criterion's text (ADR 0032).
+ */
+export const untestedCriteria = (body) => {
+  const ids = new Set()
+  for (const part of body.split(/(?=\*\*AC-[a-z0-9]+\*\*)|(?=^#{1,6}[ \t])/m)) {
+    const id = /^\*\*(AC-\d+)\*\*/.exec(part)?.[1]
+    if (id && /\(no test:[^)]*?\bproof:\s*[^)\s][^)]*\)/i.test(part)) ids.add(id)
+  }
+  return ids
+}
 
 /** The standard criteria ids (`**AC-volume**`) a spec's "Standard criteria" section lists. */
 export const standardCriteria = (body) => {
@@ -342,8 +360,10 @@ export function checkStatic(slug, dir = join(WIDGETS_DIR, slug)) {
   const tests = srcFiles.filter((f) => /\.test\.[tj]sx?$/.test(f)).map((f) => readFileSync(f, "utf8")).join("\n")
   const ids = criteria(body)
   if (ids.length === 0) problems.push("SPEC.md: no acceptance criteria (**AC-1** …)")
+  const untested = untestedCriteria(body)
   for (const id of ids) {
-    if (!namesTest(tests, id)) problems.push(`${id}: no test names it (it("${id} …"))`)
+    if (untested.has(id)) continue
+    if (!namesTest(tests, id)) problems.push(`${id}: no test names it (it("${id} …")), nor does the spec say "(no test: <why>; proof: <where>)"`)
   }
   // The standard criteria (ADR 0018), where the spec carries them: the four
   // listed, and AC-volume's test; the e2e check (--standard) checks the rest.

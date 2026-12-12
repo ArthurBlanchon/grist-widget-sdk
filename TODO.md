@@ -214,6 +214,13 @@ Each item is one pull request; the plan says when each milestone is done.
   protocol, the weekly latest-Grist run sees it and a new release fixes the
   channel, never a pinned `/<version>/`. The catalog pages and the
   install docs say to use the channel, and why.
+- [ ] **The tests pruned to the keep bar** ([ADR 0032](./docs/decisions/0032-tests-keep-bar.md),
+  [testing.md](./docs/operations/testing.md)), on the maintainer's brief,
+  one area per pull request (the SDK, the CLI, the catalog widgets, the
+  scripts): each test removed or folded says why it fails the keep bar,
+  and a widget's criterion left with no test says so in its spec, with
+  its proof. Done when every area has had its pass.
+
 ## 3. After 0.8.0
 
 - **1.0.0:** the API report's baseline reset, the deprecate-first rule in

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { changelogEntries, checkChangelog, checkDocuments, checkLicences, licenceAllowed, checkStatic, columnsSection, criteria, declarationProblems, designViolations, listWidgets, parseFrontMatter, specColumns, STANDARD_CRITERIA, namesTest, standardCriteria } from "./check-widgets.mjs"
+import { changelogEntries, checkChangelog, checkDocuments, checkLicences, licenceAllowed, checkStatic, columnsSection, criteria, declarationProblems, designViolations, listWidgets, parseFrontMatter, specColumns, STANDARD_CRITERIA, namesTest, standardCriteria, untestedCriteria } from "./check-widgets.mjs"
 
 test("front matter is key: value lines", () => {
   const { data, body } = parseFrontMatter("---\nslug: a\naccess: read table\n---\n# A\n")
@@ -108,6 +108,9 @@ test("a generated widget passes the static checks it can before its code is writ
   assert.deepEqual(standardCriteria(readFileSync(spec, "utf8")), STANDARD_CRITERIA)
   writeFileSync(spec, withSection)
   assert.ok(namesTest('it.only("AC-3 x")', "AC-3") && !namesTest('it.todo("AC-3 x")', "AC-3") && !namesTest('it.fails("AC-3")', "AC-3"))
+  // One test may prove several criteria, and a criterion may have none, said with its proof (ADR 0032).
+  assert.ok(namesTest('it("AC-1, AC-3 and AC-12 x")', "AC-3") && namesTest('it("AC-1 & AC-12 x")', "AC-12") && !namesTest('it("AC-10 x")', "AC-1"))
+  assert.deepEqual([...untestedCriteria("- **AC-1** a\n- **AC-2** b (no test: layout; proof: the real-Grist screenshots)\n- **AC-3** c (no test: none)\n")], ["AC-2"])
 
   // A widget may talk about to-dos: only new-widget's placeholders count.
   writeFileSync(spec, "---\nslug: gantt-chart\ntitle: T\ncategory: planning\nstatus: beta\naccess: none\n---\n## Job\n\nA TODO list, for TODO items.\n")

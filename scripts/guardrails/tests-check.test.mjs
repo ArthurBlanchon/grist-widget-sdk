@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { isTestFile, markerCount, namedCriteria, testCount, testsCheck } from "./tests-check.mjs"
+import { isTestFile, markerCount, namedCriteria, testCount, testsCheck, untestedCriteria } from "./tests-check.mjs"
 
 test("test files, markers and calls are read from the text", () => {
   assert.ok(isTestFile("widgets/map/src/app/App.test.tsx"))
@@ -35,4 +35,13 @@ test("a marker added, fewer tests, or a criterion no test names is refused", () 
   assert.match(check({ "widgets/map/src/App.test.tsx": 'it("AC-1 a")\nit("AC-2 b")\n' }).join(), /2 test calls, the base 3/)
   assert.match(check({ "widgets/map/src/App.test.tsx": null }).join(), /0 test calls, the base 3/)
   assert.match(check({ "widgets/map/SPEC.md": `${SPEC}- **AC-3** three\n` }).join(), /map: no test names AC-3/)
+})
+
+test("a test may name several criteria, and a spec may say a criterion has no test (ADR 0032)", () => {
+  assert.deepEqual([...namedCriteria(['it("AC-1, AC-10 and AC-volume a")', 'test("AC-4 & AC-5: b")', 'it.skip("AC-6, AC-7 c")'])], ["AC-1", "AC-10", "AC-4", "AC-5"])
+  const spec = "- **AC-1** one\n- **AC-2** two,\n  on two lines (no test: layout; proof: the real-Grist screenshots)\n- **AC-3** three (no test: why)\n\n## Out of scope\n\n(no test: x; proof: y)\n"
+  assert.deepEqual([...untestedCriteria(spec)], ["AC-2"])
+  assert.deepEqual(check({ "widgets/map/SPEC.md": `${SPEC}- **AC-3** three (no test: layout; proof: the real-Grist screenshots)\n` }), [])
+  assert.deepEqual(check({ "widgets/map/SPEC.md": `${SPEC}- **AC-3** three\n`, "widgets/map/src/App.test.tsx": 'it("AC-1 a")\nit("AC-2, AC-3 b")\nit("other")\n' }), [])
+  assert.match(check({ "widgets/map/SPEC.md": `${SPEC}- **AC-3** three (no test: no proof given)\n` }).join(), /map: no test names AC-3/)
 })

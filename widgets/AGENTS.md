@@ -15,7 +15,7 @@ a private workspace package; `widgets/_shared/` is what they all share.
 | `src/app/messages.ts` | Its English and French text (`defineMessages`) |
 | `src/app/demo.ts` | Its demo data (`GristWidgetDemo`), from the spec's Demo data: its demo page and the real-Grist check open it. The demo page is public: invented data only, no key in its options |
 | `src/app/demo/` | The files its demo's attachments cells name (invented images, PDFs), when it has some |
-| `src/app/*.test.tsx` | One test per criterion, named `it("AC-n …")`; `App.smoke.test.tsx` mounts it as Grist does |
+| `src/app/*.test.tsx` | The tests that clear the keep bar ([testing.md](../docs/operations/testing.md)), each named for the criteria it proves (`it("AC-n …")`); `App.smoke.test.tsx` mounts it as Grist does |
 | `src/main.tsx` | `mountGristWidget(entry)` and the shared theme, the same in every widget |
 | `package.json` | `@grist-widgets/<slug>`, private, MIT; versions are `catalog:` (`pnpm-workspace.yaml`) |
 | `vite.config.ts`, `eslint.config.js`, `tsconfig.json` | One line each onto `widgets/_shared/` |
@@ -32,8 +32,14 @@ the first).
   widget is on the site's catalog (`scripts/widgets/catalog.mjs`): a `TODO` left by
   `pnpm new-widget` in the spec, the `package.json` description or the
   changelog fails `pnpm check:widgets`.
-- **Every criterion has a test,** named `it("AC-n …")`, using
-  `renderWithGrist(<App />, { widget, rows })`.
+- **Every criterion has a proof** ([ADR 0032](../docs/decisions/0032-tests-keep-bar.md),
+  [testing.md](../docs/operations/testing.md)): a test that clears the
+  keep bar, named for the criteria it proves (`it("AC-n …")`, or
+  `it("AC-1, AC-3 …")`), using `renderWithGrist(<App />, { widget, rows })`;
+  or, when none does, the spec says so after the criterion, with where its
+  proof is: `(no test: <why>; proof: <where>)`, such as the real-Grist
+  check's screenshots for layout. `pnpm check:widgets` refuses a criterion
+  with neither.
 - **The standard criteria** ([ADR 0018](../docs/decisions/0018-standard-criteria.md)):
   every spec lists `AC-volume`, `AC-keyboard`, `AC-narrow` and
   `AC-readonly` in its "Standard criteria" section, as `new-widget` writes

@@ -406,16 +406,34 @@ jobs:
             else
               gh api "repos/$REPO/releases" -f "tag_name=$tag" -f "name=$tag" -F "body=@$out/$name.notes.md" --jq .html_url
             fi
-            # npm's SLSA provenance for this tarball, signed at publish
-            # (Sigstore bundle), as the release's `.intoto.jsonl` asset
-            # (OpenSSF Scorecard's Signed-Releases). Only that signed bundle,
-            # and only when its subject is this tarball: never an unsigned
-            # asset. Without it, the release stays as it is, with a warning.
+          done
+
+      # npm's provenance for each tarball, signed at publish (a Sigstore
+      # bundle), as its release's `.intoto.jsonl` asset (OpenSSF Scorecard's
+      # Signed-Releases). Only npm's bundle whose subject is this tarball
+      # (name and sha512): never an unsigned file. A step of its own, once
+      # every package is published, tagged and released: when it can't add
+      # an asset it warns, and never stops or fails the release.
+      - name: npm's provenance on each release
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          out="$RUNNER_TEMP/npm"
+          cd "$RUNNER_TEMP"
+          for dir in core create-grist-widget; do
+            read -r name version < <(node -e 'const p = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(p.name, p.version)' "$GITHUB_WORKSPACE/src/packages/$dir/package.json")
+            tag="$name@$version"
             asset="$name-$version.intoto.jsonl"
-            release_id=$(gh api "repos/$REPO/releases/tags/$tag" --jq .id)
-            if [ -n "$(gh api "repos/$REPO/releases/$release_id/assets" --jq ".[] | select(.name == \"$asset\") | .id")" ]; then
-              echo "$asset is on the release already"
-              continue
+            release_id=$(gh api "repos/$REPO/releases/tags/$tag" --jq .id) || { echo "::warning::$tag: no release found, so no provenance asset"; continue; }
+            assets=$(gh api "repos/$REPO/releases/$release_id/assets" --jq ".[] | select(.name == \"$asset\") | \"\(.id) \(.state)\"") || { echo "::warning::$tag: its assets couldn't be listed"; continue; }
+            if [ -n "$assets" ]; then
+              read -r asset_id state <<< "$assets"
+              if [ "$state" = uploaded ]; then
+                echo "$asset is on the release already"
+                continue
+              fi
+              # A partial upload of an earlier run: removed, then uploaded again.
+              gh api -X DELETE "repos/$REPO/releases/assets/$asset_id" || { echo "::warning::$tag: a partial $asset couldn't be removed"; continue; }
             fi
             got=""
             for attempt in 1 2 3 4 5 6; do
@@ -433,7 +451,7 @@ jobs:
               const att = (JSON.parse(fs.readFileSync(file, "utf8")).attestations ?? []).find((a) => a.predicateType === "https://slsa.dev/provenance/v1")
               const envelope = att?.bundle?.dsseEnvelope
               if (!envelope?.signatures?.length || !att.bundle.verificationMaterial) {
-                console.error("no signed SLSA provenance")
+                console.error("no SLSA provenance bundle")
                 process.exit(1)
               }
               const statement = JSON.parse(Buffer.from(envelope.payload, "base64").toString("utf8"))
@@ -445,8 +463,9 @@ jobs:
               fs.writeFileSync(out, JSON.stringify(att.bundle) + "\n")
             ' "$RUNNER_TEMP/attestations.json" "$RUNNER_TEMP/$asset" "$name" "$version" "$out/$name-$version.tgz"; then
               gh api -X POST "https://uploads.github.com/repos/$REPO/releases/$release_id/assets?name=$asset" \
-                -H "Content-Type: application/json" --input "$RUNNER_TEMP/$asset" --jq .browser_download_url
+                -H "Content-Type: application/json" --input "$RUNNER_TEMP/$asset" --jq .browser_download_url \
+                || echo "::warning::$tag: the provenance asset couldn't be uploaded"
             else
-              echo "::warning::$tag: npm's provenance couldn't be checked against the tarball: its release has no provenance asset"
+              echo "::warning::$tag: npm's provenance couldn't be matched to the tarball: its release has no provenance asset"
             fi
           done

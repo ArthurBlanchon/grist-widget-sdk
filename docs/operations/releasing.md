@@ -122,10 +122,13 @@ publish ([ADR 0028](../decisions/0028-continuous-delivery.md), decision 2):
 | `version-build` | a read-only token | `pnpm install`, `changeset version`, and `scripts/release/notes.mjs` for the pull request's body: a patch and the body, archived with their sha256 |
 | `version-pr` | `contents` and `pull-requests: write` | nothing installed: checks the archive's digest, applies the patch only if it changes nothing but the two packages' `package.json` (their `version`, raised, and nothing else) and `CHANGELOG.md` and deletes changesets, pushes `changeset-release/main`, opens or updates the pull request |
 | `publish-build` | a read-only token | `pnpm install`, the SDK's build, `pnpm pack` of each package (its `prepack` included) and its release notes |
-| `publish` | npm's OIDC token, `contents: write` | nothing installed: checks the archive's digest, that it holds exactly the two tarballs, each with every entry under `package/` once and written one way (no empty, `.` or `..` segment), files and directories only, and a manifest whose name, version, scripts, `bin`, entry points and dependencies are the merged commit's. Then npm's own reading of the tarball (`npm publish --dry-run --json --ignore-scripts`) must give the same name and version, and `npm publish <tarball> --ignore-scripts`, the tags (`<name>@<version>`, on the commit) and the GitHub Releases, each with npm's signed SLSA provenance for its tarball as `<name>-<version>.intoto.jsonl` once its subject is checked against the tarball's sha512 (none, with a warning, if npm serves none) |
+| `publish` | npm's OIDC token, `contents: write` | nothing installed: checks the archive's digest, that it holds exactly the two tarballs, each with every entry under `package/` once and written one way (no empty, `.` or `..` segment), files and directories only, and a manifest whose name, version, scripts, `bin`, entry points and dependencies are the merged commit's. Then npm's own reading of the tarball (`npm publish --dry-run --json --ignore-scripts`) must give the same name and version, and `npm publish <tarball> --ignore-scripts`, the tags (`<name>@<version>`, on the commit) and the GitHub Releases. Then, in a step that can't fail the release, each release gets npm's SLSA provenance bundle as `<name>-<version>.intoto.jsonl`, its subject matched to the tarball (name and sha512); the signature itself isn't verified there, npm checked it at publish. Without one (npm serves none, an upload fails), a warning |
 
 A re-run of `publish` publishes only what npm doesn't have, and creates
-only the tags, releases and provenance assets that are missing.
+only the tags, releases and provenance assets that are missing (a
+partial upload is replaced). A run that ended green with a provenance
+warning is left as it is: adding the asset means re-running `publish`,
+which the `npm` environment's reviewer approves again.
 
 `scripts/ci/credential-jobs.test.mjs` holds every workflow to this: a job
 with a write permission, a secret or an environment installs nothing, runs
@@ -216,10 +219,10 @@ Verify: `npm view grist-widget-sdk version` and the repo's Releases page.
 > published through Trusted Publishing from this public repo (no setting
 > needed): `npm view grist-widget-sdk@<version> dist.attestations` shows it,
 > and npmjs.com links each version to the commit and workflow run that
-> built it. The `publish` job attaches the same signed bundle to the
-> GitHub Release (`<name>-<version>.intoto.jsonl`), which OpenSSF
-> Scorecard's Signed-Releases check reads; it never attaches an unsigned
-> file, which would lower that check.
+> built it. The `publish` job attaches npm's bundle to the GitHub Release
+> (`<name>-<version>.intoto.jsonl`), which OpenSSF Scorecard's
+> Signed-Releases check reads; it never attaches a file of its own, which
+> would lower that check.
 
 ## Post-release verification (template canary)
 

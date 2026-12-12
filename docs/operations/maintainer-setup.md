@@ -77,6 +77,14 @@ Done on 2026-12-12 with #227: GitHub requested the code owner's review
 and kept it blocked; once approved, the approval's own run was green but
 left it blocked, until the `pull_request` run was re-run in full.
 
+## The repository's settings
+
+- **Head branches are deleted once merged** (Settings → General →
+  "Automatically delete head branches"; on since 2026-12-12). A pull
+  request's branch goes with its merge, so no agent deletes one (the
+  proxy refuses it). To set it again:
+  `gh api -X PATCH repos/ArthurBlanchon/grist-widget-sdk -F delete_branch_on_merge=true`.
+
 ## The publication and npm
 
 - **`publication`** (Settings → Environments):

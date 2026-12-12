@@ -19,8 +19,9 @@ The reasoning behind 0.4.0, and what it left for later, is the
   next to it: both are direct pushes to `widgets-dist`, the maintainer's.
 - **OpenSSF Scorecard, what only the maintainer can do** (the workflow
   fixes and the property tests are in the repository):
-  - the OpenSSF Best Practices badge (CII-Best-Practices):
-    <https://www.bestpractices.dev>, sign in with GitHub, answer the
+  - the OpenSSF Best Practices badge (CII-Best-Practices): project
+    [18069](https://www.bestpractices.dev/projects/18069), registered on
+    2026-12-12 and in progress, its badge in `README.md`: finish the
     questionnaire; "passing" is in reach with what `SECURITY.md`, CI and
     the changesets already do;
   - Code-Review and Branch-Protection stay low while every change is

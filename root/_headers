@@ -1,0 +1,33 @@
+/*
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: frame-ancestors 'self'
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+
+/examples/*
+  ! Content-Security-Policy
+  ! X-Frame-Options
+  ! Permissions-Policy
+
+/widgets/:slug/:folder/
+  ! Content-Security-Policy
+  ! X-Frame-Options
+  ! Permissions-Policy
+
+/widgets/:slug/:folder/*
+  ! Content-Security-Policy
+  ! X-Frame-Options
+  ! Permissions-Policy
+
+/template-preview/*
+  ! Content-Security-Policy
+  ! X-Frame-Options
+  ! Permissions-Policy
+
+/grist-static/*
+  ! Content-Security-Policy
+  ! X-Frame-Options
+  ! Permissions-Policy
+  Access-Control-Allow-Origin: *

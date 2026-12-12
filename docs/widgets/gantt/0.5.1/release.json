@@ -1,0 +1,8 @@
+{
+  "slug": "gantt",
+  "version": "0.5.1",
+  "commit": "ba41bf2cee571f800e4c6663c2403a288b3acdc3",
+  "released": "2026-11-30T13:52:19.148Z",
+  "changes": "- In Firefox, after zooming in, the bottom of the chart could stay blank, without bars or grid lines, below the height it first had. The timeline now takes its height from the chart itself, in every browser.",
+  "changelog": "CHANGELOG.md"
+}

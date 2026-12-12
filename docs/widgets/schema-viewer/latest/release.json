@@ -1,0 +1,8 @@
+{
+  "slug": "schema-viewer",
+  "version": "0.2.3",
+  "commit": "cd92a5d97b5a4240771b4fe7391830b878faeed6",
+  "released": "2026-12-12T06:42:09.739Z",
+  "changes": "- Updated libraries, dagre (which lays out the tables) among them: no change in how it works.",
+  "changelog": "CHANGELOG.md"
+}

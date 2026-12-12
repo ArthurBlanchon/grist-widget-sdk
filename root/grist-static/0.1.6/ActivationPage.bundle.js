@@ -1,0 +1,2 @@
+"use strict";(self.webpackChunkgrist_core=self.webpackChunkgrist_core||[]).push([[706],{19772(e,r,s){s.r(r),s.d(r,{getActivationPage:()=>u,showEnterpriseToggle:()=>c});var t=s(15356);class n extends t.Disposable{constructor(e){super()}buildDom(){return null}}function u(){return n}function c(){return!1}}}]);
+//# sourceMappingURL=ActivationPage.bundle.js.map

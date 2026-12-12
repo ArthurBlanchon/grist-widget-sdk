@@ -1,0 +1,370 @@
+[
+  {
+    "name": "Attachment viewer",
+    "url": "https://ArthurBlanchon.github.io/grist-widget-sdk/widgets/attachment-viewer/v0/",
+    "widgetId": "@grist-widgets/attachment-viewer/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "The selected row's files shown large, images and PDFs in the widget; or every row's files in a gallery.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-12-11T00:00:00.000Z",
+    "gristWidgetSdk": {
+      "schema": 1,
+      "channel": "v0",
+      "version": "0.2.4",
+      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/attachment-viewer",
+      "license": "MIT"
+    }
+  },
+  {
+    "name": "Bulk editor",
+    "url": "https://ArthurBlanchon.github.io/grist-widget-sdk/widgets/bulk-editor/v0/",
+    "widgetId": "@grist-widgets/bulk-editor/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "Set one column to one value on every row the section shows, after a confirmation, in one action you can undo.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-12-11T00:00:00.000Z",
+    "gristWidgetSdk": {
+      "schema": 1,
+      "channel": "v0",
+      "version": "0.2.5",
+      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/bulk-editor",
+      "license": "MIT"
+    }
+  },
+  {
+    "name": "Chart builder",
+    "url": "https://ArthurBlanchon.github.io/grist-widget-sdk/widgets/chart-builder/v0/",
+    "widgetId": "@grist-widgets/chart-builder/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "Bar, line, area, pie, radar or combined charts of a table, grouped by a column, in the theme's colours.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-12-11T00:00:00.000Z",
+    "gristWidgetSdk": {
+      "schema": 1,
+      "channel": "v0",
+      "version": "0.3.5",
+      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/chart-builder",
+      "license": "MIT"
+    }
+  },
+  {
+    "name": "Document template",
+    "url": "https://ArthurBlanchon.github.io/grist-widget-sdk/widgets/document-template/v0/",
+    "widgetId": "@grist-widgets/document-template/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "One document per row (a quote, a certificate, a letter) from an HTML template with the columns as placeholders; or one for all rows. Print it, or save it as PDF.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-12-11T00:00:00.000Z",
+    "gristWidgetSdk": {
+      "schema": 1,
+      "channel": "v0",
+      "version": "0.2.5",
+      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/document-template",
+      "license": "MIT"
+    }
+  },
+  {
+    "name": "Duplicate finder",
+    "url": "https://ArthurBlanchon.github.io/grist-widget-sdk/widgets/duplicate-finder/v0/",
+    "widgetId": "@grist-widgets/duplicate-finder/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "Find the rows that are the same on key columns, exactly or approximately, and merge them; with a data-quality report per column.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-12-11T00:00:00.000Z",
+    "gristWidgetSdk": {
+      "schema": 1,
+      "channel": "v0",
+      "version": "0.3.5",
+      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/duplicate-finder",
+      "license": "MIT"
+    }
+  },
+  {
+    "name": "File uploader",
+    "url": "https://ArthurBlanchon.github.io/grist-widget-sdk/widgets/file-uploader/v0/",
+    "widgetId": "@grist-widgets/file-uploader/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "Drop files onto the selected row's attachments, within the types and size its owner allows.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-12-11T00:00:00.000Z",
+    "gristWidgetSdk": {
+      "schema": 1,
+      "channel": "v0",
+      "version": "0.2.4",
+      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/file-uploader",
+      "license": "MIT"
+    }
+  },
+  {
+    "name": "Gantt chart",
+    "url": "https://ArthurBlanchon.github.io/grist-widget-sdk/widgets/gantt/v0/",
+    "widgetId": "@grist-widgets/gantt/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "Tasks on a timeline, grouped and in rows; drag a bar to move it, or its ends to change its dates.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-12-11T00:00:00.000Z",
+    "gristWidgetSdk": {
+      "schema": 1,
+      "channel": "v0",
+      "version": "0.5.3",
+      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/gantt",
+      "license": "MIT"
+    }
+  },
+  {
+    "name": "Grouped view",
+    "url": "https://ArthurBlanchon.github.io/grist-widget-sdk/widgets/grouped-view/v0/",
+    "widgetId": "@grist-widgets/grouped-view/v0",
+    "published": true,
+    "accessLevel": "read table",
+    "renderAfterReady": false,
+    "description": "Rows grouped by a column, with counts and totals; with a second column, a pivot table. Clicking a group filters the linked widgets.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-12-11T00:00:00.000Z",
+    "gristWidgetSdk": {
+      "schema": 1,
+      "channel": "v0",
+      "version": "0.3.6",
+      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/grouped-view",
+      "license": "MIT"
+    }
+  },
+  {
+    "name": "Kanban board",
+    "url": "https://ArthurBlanchon.github.io/grist-widget-sdk/widgets/kanban-board/v0/",
+    "widgetId": "@grist-widgets/kanban-board/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "Move cards between status columns by dragging, or with the arrow keys.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-12-11T00:00:00.000Z",
+    "gristWidgetSdk": {
+      "schema": 1,
+      "channel": "v0",
+      "version": "0.15.1",
+      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/kanban-board",
+      "license": "MIT"
+    }
+  },
+  {
+    "name": "Mail merge",
+    "url": "https://ArthurBlanchon.github.io/grist-widget-sdk/widgets/mail-merge/v0/",
+    "widgetId": "@grist-widgets/mail-merge/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "A personal e-mail for each row the section shows, from a subject and a body with the row's columns in them, opened in the person's own mail app, Gmail or Outlook.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-12-11T00:00:00.000Z",
+    "gristWidgetSdk": {
+      "schema": 1,
+      "channel": "v0",
+      "version": "0.3.5",
+      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/mail-merge",
+      "license": "MIT"
+    }
+  },
+  {
+    "name": "Map",
+    "url": "https://ArthurBlanchon.github.io/grist-widget-sdk/widgets/map/v0/",
+    "widgetId": "@grist-widgets/map/v0",
+    "published": true,
+    "accessLevel": "read table",
+    "renderAfterReady": false,
+    "description": "Rows as points by their coordinates, coloured by category and clustered; or countries coloured by a value. Clicking a point selects its row.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-12-11T00:00:00.000Z",
+    "gristWidgetSdk": {
+      "schema": 1,
+      "channel": "v0",
+      "version": "0.3.5",
+      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/map",
+      "license": "MIT"
+    }
+  },
+  {
+    "name": "Mermaid diagram",
+    "url": "https://ArthurBlanchon.github.io/grist-widget-sdk/widgets/mermaid-diagram/v0/",
+    "widgetId": "@grist-widgets/mermaid-diagram/v0",
+    "published": true,
+    "accessLevel": "read table",
+    "renderAfterReady": false,
+    "description": "A Mermaid diagram written in the selected row's cell, or a flowchart drawn from the rows' From and To columns.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-12-04T00:00:00.000Z",
+    "gristWidgetSdk": {
+      "schema": 1,
+      "channel": "v0",
+      "version": "0.3.5",
+      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/mermaid-diagram",
+      "license": "MIT"
+    }
+  },
+  {
+    "name": "Record editor",
+    "url": "https://ArthurBlanchon.github.io/grist-widget-sdk/widgets/record-editor/v0/",
+    "widgetId": "@grist-widgets/record-editor/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "Edit the selected row in a form, each field typed by its column, with Save and Cancel; or add a row.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-12-11T00:00:00.000Z",
+    "gristWidgetSdk": {
+      "schema": 1,
+      "channel": "v0",
+      "version": "0.2.6",
+      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-editor",
+      "license": "MIT"
+    }
+  },
+  {
+    "name": "Record selector",
+    "url": "https://ArthurBlanchon.github.io/grist-widget-sdk/widgets/record-selector/v0/",
+    "widgetId": "@grist-widgets/record-selector/v0",
+    "published": true,
+    "accessLevel": "read table",
+    "renderAfterReady": false,
+    "description": "Find a row by typing part of its name, and pick it: linked widgets follow.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-12-11T00:00:00.000Z",
+    "gristWidgetSdk": {
+      "schema": 1,
+      "channel": "v0",
+      "version": "0.2.4",
+      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-selector",
+      "license": "MIT"
+    }
+  },
+  {
+    "name": "Schema viewer",
+    "url": "https://ArthurBlanchon.github.io/grist-widget-sdk/widgets/schema-viewer/v0/",
+    "widgetId": "@grist-widgets/schema-viewer/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "An entity-relationship diagram of the document: its tables, their columns and the references between them, with the schema as text for an AI.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-12-11T00:00:00.000Z",
+    "gristWidgetSdk": {
+      "schema": 1,
+      "channel": "v0",
+      "version": "0.2.3",
+      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/schema-viewer",
+      "license": "MIT"
+    }
+  },
+  {
+    "name": "Signature pad",
+    "url": "https://ArthurBlanchon.github.io/grist-widget-sdk/widgets/signature-pad/v0/",
+    "widgetId": "@grist-widgets/signature-pad/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "Have the selected row signed on a tablet, a phone or with a mouse; the signature is saved as an image with the signer's name and the time.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-12-11T00:00:00.000Z",
+    "gristWidgetSdk": {
+      "schema": 1,
+      "channel": "v0",
+      "version": "0.2.4",
+      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/signature-pad",
+      "license": "MIT"
+    }
+  }
+]

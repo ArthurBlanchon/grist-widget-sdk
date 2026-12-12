@@ -1,0 +1,8 @@
+{
+  "slug": "kanban-board",
+  "version": "0.10.0",
+  "commit": "189b416d192c8e68839eb167431eb637454932b6",
+  "released": "2026-12-01T14:45:55.143Z",
+  "changes": "- Swimlanes: map a Lane column (a Choice or a Text column: a team, a client, a priority) and the cards are grouped in rows across the columns, one row per lane, in the choices' order. Each column's name, count and limit show once, above the lanes.\n- Drag a card to another lane's column, or choose the lane in its \"Move to…\" menu: it gets that lane and that column's status. \"Add a card\" in a lane's column adds the row with both.\n- A Lane column no row uses yet, without choices, makes no lanes: the board stays as it was. The board shows the first 20 lanes and says how many more there are.",
+  "changelog": "CHANGELOG.md"
+}

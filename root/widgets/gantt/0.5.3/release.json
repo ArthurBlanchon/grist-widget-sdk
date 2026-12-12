@@ -1,0 +1,8 @@
+{
+  "slug": "gantt",
+  "version": "0.5.3",
+  "commit": "cd92a5d97b5a4240771b4fe7391830b878faeed6",
+  "released": "2026-12-12T06:42:04.882Z",
+  "changes": "- Updated libraries (icons, styles, the build), and the bars' colours read from Grist by code the Kanban board shares: no change in how it works.",
+  "changelog": "CHANGELOG.md"
+}

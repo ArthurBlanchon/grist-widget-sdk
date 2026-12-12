@@ -1,0 +1,8 @@
+{
+  "slug": "kanban-board",
+  "version": "0.6.0",
+  "commit": "ce2af5b26a1f7925aa2201daee60d3cf9072e729",
+  "released": "2026-12-01T14:09:16.731Z",
+  "changes": "- Cards can show more of the row: map columns to Fields and each card shows their values under its notes, each by its type. Choices show in their colours, references by their shown text, toggles as a ticked or empty box, dates and numbers as your language writes them. An empty value takes no room.\n- Map a Due date and each card shows it, marked \"Overdue\" once it has passed, unless the card is in the board's last column.\n- Each card has a coloured stripe: its status's colour, or, when you map a Color column (a Choice column, a priority for instance), that choice's colour.",
+  "changelog": "CHANGELOG.md"
+}

@@ -1,0 +1,8 @@
+{
+  "slug": "mermaid-diagram",
+  "version": "0.3.5",
+  "commit": "1a92847051d9ada0482c7292d10692e892045e5b",
+  "released": "2026-12-05T15:39:18.089Z",
+  "changes": "- Ships DOMPurify 3.5, which mermaid uses to clean the text of a diagram. It fixes two flaws of a cleaning mode mermaid never turns on, so no diagram was exposed: a precaution.\n- Built with the latest versions of the libraries it uses (Vite, and the catalog's shared theme). Nothing changes on screen.",
+  "changelog": "CHANGELOG.md"
+}

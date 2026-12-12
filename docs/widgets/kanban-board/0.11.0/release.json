@@ -1,0 +1,8 @@
+{
+  "slug": "kanban-board",
+  "version": "0.11.0",
+  "commit": "0b3a3ff55ce45790bc812caa1158faa3d272b9c9",
+  "released": "2026-12-01T16:39:42.036Z",
+  "changes": "- A long column scrolls through all its cards: no more \"Show more\" past 50. Only the cards in view are drawn, so a board of thousands of rows stays fast. The card selected in Grist, and the card the keyboard is on, are always there: Tab, the arrow keys, Home and End reach any card.",
+  "changelog": "CHANGELOG.md"
+}

@@ -1,0 +1,8 @@
+:HL["/grist-widget-sdk/_next/static/chunks/16n7kk83la3ek.css","style"]
+:HL["/grist-widget-sdk/_next/static/chunks/22s4gm8gh-9jx.css","style"]
+:HL["/grist-widget-sdk/_next/static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/grist-widget-sdk/_next/static/media/605ce01b664af129-s.p.0wgildi0cnwt9.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+3:[["children",{"s":"__PAGE__","h":160}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"sdk/guide/attachments-and-rest","s":[]},"h":64,"c":"$Q3"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"b":"LeybGEVvFbdM_b06jWiK9","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

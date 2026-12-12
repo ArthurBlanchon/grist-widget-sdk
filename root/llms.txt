@@ -1,0 +1,42 @@
+# Docs
+
+
+- **Get started**
+- [Overview](/docs): What a Grist custom widget is, what grist-widget-sdk does for one, and when to use Grist's plugin API on its own.
+- [Your first widget](/docs/quickstart): Scaffold a widget, publish it, change it, test it, see it in your own Grist, release it and protect its repository.
+
+- **Guides**
+- [SDK](/docs/sdk): Add grist-widget-sdk to an existing Vite or Next.js project, then the core hooks every widget uses.
+- [Declare and map columns](/docs/sdk/guide/column-mapping): Name the columns a widget needs in its declaration, let the person map their own columns to them, then read and write under your names.
+- [Typed reads](/docs/sdk/guide/typing): Mapped records typed from the widget's declaration and checked cell by cell, with read-only access.
+- [Read data](/docs/sdk/guide/reading-data): Read the selected row and the section's rows as Grist updates them, and fetch other tables when the widget needs them.
+- [Write data](/docs/sdk/guide/writing-data): Write rows under the declared names, write any table under its own column ids, change the schema, and show the write's status.
+- [Errors and alerts](/docs/sdk/guide/error-handling): Where a widget's problems show: the screens before it renders, the alerts above it, a failed call, a cell that doesn't fit, and a widget that stops working.
+- [Attachments & REST](/docs/sdk/guide/attachments-and-rest): Reach data the plugin API withholds directly -- attachment bytes, SQL, REST -- via a pre-authenticated fetch.
+- [Widget options](/docs/sdk/guide/widget-options): Persisting per-section settings -- filters, view modes, preferences -- in a Grist widget's own JSON store.
+- [Widget linking & theme](/docs/sdk/guide/linking-and-theme): How a selector widget drives another widget's cursor, and how a widget adopts the document's theme.
+- [Emulator](/docs/emulator): Test widgets without a live Grist document: the emulator behind renderWithGrist and smokeTestWidget.
+- [Test a widget](/docs/emulator/testing): Run widget tests against an in-process plugin-API emulator, with no live Grist document needed.
+- [Performance](/docs/sdk/guide/performance): How useGrist() re-renders, and how to keep a widget fast.
+- [CLI reference](/docs/cli): How create-grist-widget scaffolds a project, starts from a real example, and what the bundled GitHub Pages deploy pipeline does.
+- [Checking a widget in a real Grist](/docs/cli/checking): create-grist-widget check runs the widget's build in a real Grist; verify-release checks a release once it is deployed.
+- [Releasing a widget](/docs/cli/releasing): pnpm release: the version bump and changelog entry, as a pull request into dev, before the dev → main pull request.
+- [Upgrading a widget](/docs/cli/upgrading): Keep a scaffolded widget current: create-grist-widget update for the SDK and the template's files, Dependabot for the rest.
+- [Widget registry](/docs/registry): Where the widgets on /widgets come from, how to list them in a self-hosted Grist, and how to add a widget you built with the SDK.
+- [Troubleshooting](/docs/sdk/guide/troubleshooting): Symptom-first fixes, organized so you can scan headings for the one matching your widget's misbehavior.
+
+- **Reference**
+- [API reference](/docs/sdk/api): Every name grist-widget-sdk exports, by entry point.
+- [useGrist](/docs/sdk/api/use-grist): The widget's one object for Grist: connection, records, mapping, writes, options, linking and REST.
+- [useGristSchema](/docs/sdk/api/use-grist-schema): Reference for the hook that snapshots a Grist document's schema, and optionally its data.
+- [`<GristWidgetProvider>` and `<GristBoundary>`](/docs/sdk/api/provider-boundary): The two components at a widget's root: the connection to Grist, and what shows until the widget can run.
+- [Helpers](/docs/sdk/api/helpers): The SDK's pure functions: cells, links, attachments, user actions, typed reads, page metadata.
+- [Types](/docs/sdk/api/types): Index of every TypeScript type `grist-widget-sdk` exports, organized by area.
+- [Mounting a widget](/docs/sdk/api/app): Reference for grist-widget-sdk/app: mountGristWidget(), the inside- and outside-Grist pages, the light/dark theme, and the deploy channel helpers.
+- [Emulator & testing](/docs/emulator/api): Reference for the emulator's public and testing subpaths, used to run widgets without a real Grist document.
+- [Versioning policy](/docs/sdk/api/versioning): What a version number promises, how a name is retired, and what is supported.
+
+- **Concepts**
+- [Core concepts](/docs/quickstart/concepts): The handful of Grist ideas -- sections, records, mapping, values -- every widget author needs.
+- [How the SDK works](/docs/sdk/how-it-works): The declaration, the connection, the provider and the boundary, the one store behind useGrist(), and why tests run the same code.
+- [Replica document](/docs/sdk/design/replica-document): Design rationale for the portable JSON shape a Grist document is reduced to for tests and tooling.

@@ -1,0 +1,8 @@
+{
+  "slug": "kanban-board",
+  "version": "0.14.0",
+  "commit": "bc8a6fe89cad9755cbbc3304ac1fb9f22887c577",
+  "released": "2026-12-03T16:55:32.183Z",
+  "changes": "- Coloured columns. Each column is tinted with its status's colour in Grist, with a dot by its name; a status without colour is grey. When no status has a colour (a Text or Reference status, or choices left uncoloured), the columns take six colours of the theme in turn. Tints stay faint in Grist's dark theme.\n- Choose a column's colour in the widget's settings: Auto (the default, as above), one of the six colours, or none. Saved for everyone.\n- A gear in the header opens the settings: columns shown, colours and limits.\n- Cards are white on their column's tint, with a soft shadow that lifts on hover, and a short colour bar at their top (their status's or their Color's) instead of the side stripe. The due date is a small chip with a calendar. The selected card has a lighter ring.",
+  "changelog": "CHANGELOG.md"
+}

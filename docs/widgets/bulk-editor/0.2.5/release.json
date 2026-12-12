@@ -1,0 +1,8 @@
+{
+  "slug": "bulk-editor",
+  "version": "0.2.5",
+  "commit": "cd92a5d97b5a4240771b4fe7391830b878faeed6",
+  "released": "2026-12-12T06:42:01.365Z",
+  "changes": "- Updated libraries (icons, styles, the build): no change in how it works.",
+  "changelog": "CHANGELOG.md"
+}

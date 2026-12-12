@@ -1,0 +1,8 @@
+{
+  "slug": "gantt",
+  "version": "0.4.7",
+  "commit": "d4a05d0bf7d29ada3ae7331a9869eb414bd58ac2",
+  "released": "2026-11-30T09:40:19.058Z",
+  "changes": "- With more than 50 tasks, a \"Show more tasks\" button now also comes right after the last row shown, where you look for the rest when you scroll down. The chart still shows 50 tasks at a time, and the button in the header stays.",
+  "changelog": "CHANGELOG.md"
+}

@@ -1,0 +1,8 @@
+{
+  "slug": "kanban-board",
+  "version": "0.8.0",
+  "commit": "8c4dc58a4edcefea6b76cf4dad767e636df15ab8",
+  "released": "2026-12-01T14:26:17.389Z",
+  "changes": "- Search the cards: the board shows only those whose title, notes, fields or due date hold the text, whatever its case and accents.\n- Filter by a Choice or Choice List among the fields on the cards, or the Color column: press its values to show the cards with any of them. Past eight values, a list takes one value instead.\n- The board says how many cards it shows of how many, with a button that shows them all again. A search and a filter add to the section's own filters.\n- Your search and filter come back when you reopen the board in the same browser. They are yours alone: they're never saved in the widget's options, so no one else's board changes.",
+  "changelog": "CHANGELOG.md"
+}

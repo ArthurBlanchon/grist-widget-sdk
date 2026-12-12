@@ -52,10 +52,11 @@ The reasoning behind 0.4.0, and what it left for later, is the
      publication's deploy key (`SITE_DEPLOY_KEY`) in the `publication`
      environment, for `main` only, with the maintainer as its required
      reviewer, now that each publication is built from the tree its review
-     read; until the maintainer says in the session that it is, a
-     publication merges on their go (`AGENTS.md`). They said so of
-     `widgets-dist` and `npm` on 2026-12-11; `publication` replaces
-     `widgets-dist` (step 3 of
+     read. Done: the maintainer said in the session on 2026-12-11 that
+     `widgets-dist`, `npm` and `publication` require their review, and
+     `publication` holds the key; it shipped the first publication (#223)
+     with one approval. Left: the old `WIDGETS_DIST_DEPLOY_KEY` removed, if
+     it is still there (`publication` replaces `widgets-dist`, step 3 of
      [the guardrails' setup](./docs/operations/guardrails.md#the-maintainers-setup); ADR 0030);
      no model's API key (ADR 0029);
   3. the rulesets: `main` with `gate`, `guardrails-main` and `tests-main`
@@ -64,8 +65,10 @@ The reasoning behind 0.4.0, and what it left for later, is the
      no bypass actor; `widgets-dist`, `site` and `gh-pages`
      pushed by that deploy key only (step 2 there:
      `scripts/guardrails/rulesets.mjs main | branches` writes them);
-  4. a second Cloudflare Pages project for `/dev/`, and the deploy token
-     for the released tree built in Actions;
+  4. a second Cloudflare Pages project for `/dev/`: it exists
+     (`dev.gristwidgets.com`, building `main`, 2026-12-12). Left: its
+     `SITE_TARGET=dev` variable, if it isn't set yet, so that it never
+     waits on a release and is never indexed (`scripts/site/targets.mjs`);
   5. a hosted Grist account for the live checks, and its Grist API key.
 
   The `npm` and `widgets` environments keep the maintainer as their
@@ -88,28 +91,23 @@ The reasoning behind 0.4.0, and what it left for later, is the
   in its own pull request, on the maintainer's go, in the order of the
   record's "Implementation" (part 1 is the record, part 2 lifted the
   blocks):
-  3. the publication. Done: `build-site.mjs`'s production and dev
-     targets and the one-line `/dev/` pages (#220); the publication
-     workflow, `publish.yml` (build from the reviewed tree, then one
-     approved job pushing `widgets-dist` and `site`), in place of
-     `deploy-apps.yml`, with the rules and skills naming `publication`
-     (#221); the daily "Unreleased widget changes" run raising the site's
-     version with the widgets', a warning for a widget's version raised
-     without the site's, the publication's summary of warnings in its
-     pull request, and the release review reading the site's range and
-     that summary (3c). Done when the first publication has shipped;
   4. the amended records' statuses, the decisions' README, `TODO.md`;
   5. portability: the production and dev URLs as repository variables,
      the headers translated in `site-deploy.md`.
 
-  **The maintainer's setup, to finish** (ADR 0031, decision 6; the blocks
-  are lifted without waiting for it, a risk the record accepts): the
-  publication environment and its deploy key, the rulesets on
-  `widgets-dist` and `site`, GitHub Pages from `site`, the production
-  Cloudflare project serving `site` with no build, a second one building
-  `main` for `dev.gristwidgets.com` (by part 3), and their own tokens out
-  of every agent surface (section 0, item 1). Done when a publication has
-  shipped the site and a widget at both origins with one approval.
+  Part 3 is done: the first publication (#223, 2026-12-12) shipped the
+  site 0.0.11 and fifteen widgets at both origins with one approval, and
+  both hosts now serve `site`. **What is left of the maintainer's setup**
+  (ADR 0031, decision 6): the rulesets on `widgets-dist` and `site`, the
+  dev project's `SITE_TARGET`, and their own tokens out of every agent
+  surface (section 0).
+- [ ] **`publish.yml`'s `plan` reads a failed `git show HEAD^1:…` as
+  `none`** (the first publication's release review, nit 7): in its sparse,
+  `blob:none` checkout, a read that fails makes any push touching
+  `apps/www/package.json` (a Dependabot bump) wait on `publication`, where
+  `publication-check` then refuses it. Safe, but an approval asked for
+  nothing: fail the step on a failed read, and keep `none` for a file
+  that isn't there.
 - [ ] **After each publication, the live checks** (ADR 0028, step 5): site
   headers, hosted Grist, the template canary, the revert's pull request
   opened on a confirmed failure, and the digest.
@@ -165,10 +163,11 @@ Each item is one pull request; the plan says when each milestone is done.
 - [ ] **One click on "Report a problem" inside Grist** on `/widgets/<slug>/dev/`
   before the next widget release: whether Grist's iframe sandbox lets the
   link open its tab. Done when checked, or the link works around it.
-- [ ] **The real-Grist check's dark frame sometimes changes size** on a
-  build that didn't change: `dark: resized 421×737 → 421×773`, seen on
-  bulk-editor, attachment-viewer and kanban-board (#172, #176, #178), each
-  `unchanged` on a re-run. The frame is sized by Grist's layout after the
+- [ ] **The real-Grist check's dark frame changes size** on a build that
+  didn't change: `dark: resized 421×737 → 421×773`, seen on bulk-editor,
+  attachment-viewer and kanban-board (#172, #176, #178), each `unchanged`
+  on a re-run then; since 2026-12-10 on attachment-viewer in every run
+  (#203 to #223), ones that change no widget included. The frame is sized by Grist's layout after the
   reload into dark mode: wait for that layout to settle before the
   screenshot, so a resize means a change.
 - [ ] **cross-spawn 7.1.2 in the six reference widgets:** their committed

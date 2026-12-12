@@ -4,7 +4,7 @@ title: Kanban board
 category: visualisation
 status: beta
 access: full
-bundle-kb: 145
+bundle-kb: 150
 ---
 
 # Kanban board

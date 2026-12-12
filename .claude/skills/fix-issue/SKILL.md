@@ -97,9 +97,9 @@ screen.
    on GitHub to a comment you may not act on: that is how agents end up
    answering each other.
 9. **Merge** when the gate is green, the review a warning asks for is
-   posted and every finding answered, and the branch merges cleanly (a
-   reviewed branch isn't brought up to date: `independent-review.md` step
-   6), at the reviewed head (step 7). Read the comparison with the last
+   posted and every finding answered, and the branch is up to date with
+   `main` (behind it: update it, then a verification review of that
+   merge, `independent-review.md` step 6), at the reviewed head (step 7). Read the comparison with the last
    release first (`widgets/AGENTS.md`) and say in the pull request whether
    a change on screen is intended. Never `--admin`, never past a red
    check. A block stops at the pull request: ask for the go. A push after

@@ -10,8 +10,8 @@ The reasoning behind 0.4.0, and what it left for later, is the
 
 ## 0. Waiting on the maintainer
 
-- **This repository's settings:** private vulnerability reporting on; the
-  deepmerge alert dismissed (dev-only, no fix).
+- **This repository's settings:** the deepmerge alert dismissed (dev-only,
+  no fix), if it is still open.
 - **Mermaid diagram 0.1.0 shipped elkjs (EPL-2.0 or GPL-3.0) without its
   notice** ([ADR 0015](./docs/decisions/0015-widget-licences.md)). 0.2.0
   replaces it on `/v0/`; `/widgets/mermaid-diagram/0.1.0/` still serves it.
@@ -30,11 +30,6 @@ The reasoning behind 0.4.0, and what it left for later, is the
     Code-Review stays partial by design, since delivery merges with no
     approval (npm-facing code too, ADR 0030);
   - Maintained rises on its own once the repository is 90 days old.
-- **A new widget's lines in `.github/CODEOWNERS`** (the maintainer's go:
-  `.claude/skills/new-widget` and `widgets/AGENTS.md`): say that a new
-  widget's first pull request adds its `src/`, `SPEC.md` and
-  `package.json` there with no owner, as a new test of guarded code adds
-  its own with the maintainer's, or `codeowners.test.mjs` fails.
 - **What the setup still has to do**
   ([maintainer-setup.md](./docs/operations/maintainer-setup.md), "What is
   left"): whether a branch can carry a fork's workflow, and optionally
@@ -127,11 +122,16 @@ Each item is one pull request; the plan says when each milestone is done.
   (#203 to #223), ones that change no widget included. The frame is sized by Grist's layout after the
   reload into dark mode: wait for that layout to settle before the
   screenshot, so a resize means a change.
-- [ ] **cross-spawn 7.1.2 in the six reference widgets:** their committed
-  lockfiles still hold 7.0.6 (GHSA-ghv9-86vm-4v8m, critical on Windows; dev
-  tooling only). Refresh it in each lockfile (`pnpm update cross-spawn`)
-  with their move onto 0.9.0. New scaffolds already resolve 7.1.2: the
-  template ships no lockfile, so it needs no override.
+- [ ] **cross-spawn 7.1.2 and minimatch 11.0.10 in the six reference
+  widgets:** their committed lockfiles still hold cross-spawn 7.0.6
+  (GHSA-ghv9-86vm-4v8m, critical on Windows), minimatch 11.0.9
+  (GHSA-3924-r96c-gp9w, low) and, through eslint's `^10.2.5`, minimatch
+  10.2.5 or 10.2.6, below the root's floor; dev tooling only. With their
+  move onto 0.9.0: `pnpm update cross-spawn` in each, and the root's
+  minimatch override in each widget's `pnpm-workspace.yaml`
+  (`"minimatch@>=7.0.0 <11.0.10": ^11.0.10`), since no update within
+  eslint's range reaches it. New scaffolds already resolve cross-spawn
+  7.1.2: the template ships no lockfile, so it needs no override.
 - [ ] **The six reference widgets onto 0.9.0** (`upgrade-reference-widgets`,
   now `create-grist-widget update`): from 2026-12-10, once 0.9.0 is past
   the 7-day age their `pnpm-workspace.yaml` enforces.

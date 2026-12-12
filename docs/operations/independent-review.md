@@ -75,8 +75,12 @@ not one each.
    review of that fix alone), or asks for a new full review; no third
    review runs otherwise. A push after the last review needs a
    verification review of that push (and a go naming the new head, where
-   a go is needed), so a pull request that was reviewed and merges cleanly
-   is merged as it is, not brought up to date first.
+   a go is needed). `main` requires a branch up to date with it, so bring
+   the branch up to date before asking for its full review; if `main`
+   moves after the last review, update the branch (a merge of `main`) and
+   its verification review reads what that merge resolved by hand
+   (`git show --remerge-diff`), and whether the merged tree still holds
+   the reviewed change.
 7. **A pull request with a warning** (ADR 0031, decision 3), once its last
    review leaves nothing open. GitHub shows no `neutral` for a job: the
    `guardrails-main` and `tests-main` check runs read `success` with or
@@ -191,8 +195,8 @@ fresh session reviews everything it ships since the last release:
    the branch up to date again, and review the change since the reviewed
    commit the same way before merging. Merge with the head pinned (`gh api -X PUT
    repos/<owner>/<repo>/pulls/<n>/merge -f sha=<reviewed head>`), right
-   after checking `main`'s tip; once `main` requires up-to-date branches
-   (ADR 0028, step 2), GitHub closes the gap between the two.
+   after checking `main`'s tip; `main` requires up-to-date branches, so
+   GitHub closes the gap between the two.
 4. **Where it is linked:** in the pull request's "Independent review"
    line, or, on a pull request a workflow wrote (Version Packages), the
    verdict's comment is the record, and

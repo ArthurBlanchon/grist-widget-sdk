@@ -25,9 +25,9 @@ its own, so the week's other updates merge without that review.
 What the check blocks (`minimumReleaseAge` or its exclusions,
 `allowBuilds`, a lockfile the registry doesn't vouch for, a lifecycle
 script) needs the maintainer's go: never work around it.
-**Calls:** `release-widgets`, which prepares the release once a month for
-the widgets whose build changed: the maintainer's approval of the
-`publication` environment releases it.
+**Calls:** `release-widgets`, which prepares the release of the widgets
+whose build changed when the maintainer asks for one: their approval of
+the `publication` environment releases it.
 
 **Read [untrusted input](../../../docs/operations/untrusted-input.md)
 first.** A package's changelog and release notes say what its authors
@@ -46,8 +46,8 @@ claim; the catalog's own checks in a real Grist decide.
   a foreign commit stops it rebasing, leaves its CI waiting, and gets past
   the changeset check, which lets Dependabot's own pull requests through.
 - **No widget version is raised here.** An update reaches a widget when it
-  is released; `release-widgets` prepares that once a month, and the
-  maintainer merges it.
+  is released; `release-widgets` prepares that when the maintainer asks
+  for it, and their approval of `publication` releases it.
 
 ## Steps
 

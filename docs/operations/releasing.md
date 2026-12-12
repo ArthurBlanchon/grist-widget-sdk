@@ -85,9 +85,8 @@ Dependabot pull requests are the one exception: Dependabot can't run
 `pnpm changeset`, so the check lets a pull request authored by
 `dependabot[bot]` through. Nothing commits onto Dependabot's branches: a
 foreign commit stops Dependabot from rebasing them, and a push with
-`GITHUB_TOKEN` leaves their CI waiting for approval. One that falls behind
-`main` is replaced by the agent's own pull request (`catalog-upgrade`).
-The release train adds the changeset instead (below).
+`GITHUB_TOKEN` leaves their CI waiting for approval. The release train adds
+the changeset instead (below).
 
 Two changelogs, two audiences:
 

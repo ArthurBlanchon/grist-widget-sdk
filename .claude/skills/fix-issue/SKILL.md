@@ -1,6 +1,6 @@
 ---
 name: fix-issue
-description: Fix a reproduced issue of grist-widget-sdk end to end - a failing test first, the fix and the spec, a pull request that opens with the problem, its independent review where needed, and the merge only within AGENTS.md's "Who merges what" (a widget's release is the maintainer's approval). Use when asked to fix an issue, or to take one labelled `reproduced`.
+description: Fix a reproduced issue of grist-widget-sdk end to end - a failing proof first, the fix and the spec, a pull request that opens with the problem, its independent review where needed, and the merge only within AGENTS.md's "Who merges what" (a widget's release is the maintainer's approval). Use when asked to fix an issue, or to take one labelled `reproduced`.
 ---
 
 # Fix an issue
@@ -55,15 +55,22 @@ screen.
 ## Steps
 
 1. **Branch** from `main`, named for the issue.
-2. **A failing test first**, named for the criterion it checks:
-   `it("AC-n …")`, from your own reproduction, its values written as
-   literals you chose (JSON-encoded), never pasted from the issue. Run it
-   and see it fail for the issue's reason, not another.
+2. **A failing proof first:** your own reproduction, run and seen to fail
+   for the issue's reason, not another. A test, named for the criterion it
+   checks (`it("AC-n …")`), its values written as literals you chose
+   (JSON-encoded), never pasted from the issue; or the real-Grist check
+   when only a real Grist shows it. The test stays only if it clears the
+   keep bar ([testing.md](../../../docs/operations/testing.md)): extend an
+   existing test or table before adding one, at the lowest layer that
+   fails on `main`. Otherwise delete it before committing, and the pull
+   request records the proof (zero new tests is a valid outcome).
 3. **The fix**, the smallest that makes it pass. One issue, one pull
    request; no refactor riding along.
 4. **The spec stays true.** A fix makes the widget do what `SPEC.md`
    already says. Adding a criterion the spec lacks is fine; changing or
-   removing one is a request (above).
+   removing one is a request (above). A criterion left with no kept test
+   says so in the spec, with its proof: `(no test: <why>; proof: <where>)`,
+   or `check-widgets` refuses it.
 5. **Leave the release to its own pull request** when it is a catalog
    widget: raise no version. The fix merges under the authority above,
    publishes no version, and the daily "Unreleased widget changes" pull
@@ -82,8 +89,8 @@ screen.
    the real-Grist check; the SDK's own suite for `packages/core`. CI runs
    the rest.
 7. **The pull request opens with the problem**, not a list of changes:
-   what the person saw, why, what changes, and the proof (the test red then
-   green, the e2e lines). "Fixes #n" in the body, or "Refs #n" for a
+   what the person saw, why, what changes, and the proof (the reproduction
+   red then green, the e2e lines), and the tests kept, or none. "Fixes #n" in the body, or "Refs #n" for a
    catalog widget (step 10).
 8. **Watch it, don't poll it:** subscribe to the pull request's activity
    and end the turn. Fix a red check by reproducing it first. Never reply

@@ -8,8 +8,8 @@ name: guardrails
 #     defences, which fails until the maintainer's approving review of the
 #     head commit (decision 4; scripts/guardrails/classify.mjs).
 #   - `tests`: no test marker added, no fewer test calls, every acceptance
-#     criterion named by a test (scripts/guardrails/tests-check.mjs): a
-#     warning.
+#     criterion named by a test or said to have none, with its proof
+#     (ADR 0032; scripts/guardrails/tests-check.mjs): a warning.
 # A warning is a `neutral` result: the job passes with a warning
 # annotation, and the pull request gets an independent review before an
 # agent merges it (docs/operations/independent-review.md).

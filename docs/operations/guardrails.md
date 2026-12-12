@@ -177,7 +177,10 @@ compares the head with the base. It warns (`neutral`) when:
 
 - a test file gains a skipping or failing marker;
 - the changed test files hold fewer test calls;
-- a widget the pull request touches has a criterion that no test names.
+- a widget the pull request touches has a criterion that no test names
+  and its spec doesn't say has none, with where its proof is
+  (`(no test: <why>; proof: <where>)`,
+  [ADR 0032](../decisions/0032-tests-keep-bar.md)).
 
 A test removed on purpose (an SDK major dropping names, a criterion
 retired, calls folded into one `it.each`) says why on the pull request,

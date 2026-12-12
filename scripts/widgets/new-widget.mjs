@@ -185,7 +185,8 @@ function main(argv) {
   console.log(`widgets/${slug}/ created. Next:
   1. pnpm install
   2. write widgets/${slug}/SPEC.md (catalog/roadmap.md has its first paragraph)
-  3. the code and one test per criterion, then:
+  3. the code, and the tests that clear the keep bar (docs/operations/testing.md;
+     a criterion with no test says "(no test: <why>; proof: <where>)" in the spec), then:
      node scripts/widgets/check-widgets.mjs ${slug}
   Add @grist-widgets/${slug} to .changeset/config.json's ignore until widgets have their release train (F2).`)
 }

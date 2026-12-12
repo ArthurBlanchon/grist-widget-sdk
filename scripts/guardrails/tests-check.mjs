@@ -4,7 +4,9 @@
 //     `.todo`, `.skipIf`, `.runIf`, `.fails`, `xit`, `fit`...) to a file;
 //   - leave fewer test calls (`it(`, `test(`) in the test files it changes;
 //   - leave a catalog widget it touches with an acceptance criterion
-//     (**AC-n** in its SPEC.md) that no test names (`it("AC-n …")`).
+//     (**AC-n** in its SPEC.md) that no test names (`it("AC-n …")`, or
+//     `it("AC-1, AC-3 …")`) and its spec doesn't say has none, with where
+//     its proof is (`(no test: <why>; proof: <where>)`, ADR 0032).
 // It reads the files as text and runs none of them. It can't see tests made
 // in loops or by `it.each`, nor weaker assertions or criteria: those are the
 // review's (decision 4). Node's built-ins only.
@@ -24,12 +26,32 @@ export const testCount = (text) => [...(text ?? "").matchAll(/(?<![\w$.])(?:it|t
 /** The criteria ids (`**AC-1**`) a spec lists. */
 export const criteria = (spec) => [...new Set([...(spec ?? "").matchAll(/\*\*(AC-\d+)\*\*/g)].map((m) => m[1]))]
 
-/** The AC-n ids the tests name, in calls that aren't skipped, left to do or expected to fail. */
+/** A spec's criterion item: `- **AC-n** …`, to the next item, a blank line or a heading. */
+const CRITERION_ITEM = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\*\*(AC-\d+)\*\*([\s\S]*?)(?=\n[ \t]*\n|\n[ \t]*(?:[-*+]|\d+[.)])[ \t]|\n#{1,6}[ \t]|$(?![\s\S]))/gm
+
+/** `(no test: <why>; proof: <where>)`, one level of parentheses allowed inside. */
+const NO_TEST = /\(no test:(?:[^()]|\([^()]*\))*?\bproof:\s*(?:[^()\s]|\([^()]*\))(?:[^()]|\([^()]*\))*\)/i
+
+/**
+ * The criteria a spec says have no test, with where their proof is: `(no test: <why>; proof: <where>)`
+ * in the criterion's own list item (ADR 0032). check-widgets reads it from here.
+ */
+export function untestedCriteria(spec) {
+  const ids = new Set()
+  for (const [, id, text] of (spec ?? "").matchAll(CRITERION_ITEM)) if (NO_TEST.test(text)) ids.add(id)
+  return ids
+}
+
+/**
+ * The AC-n ids the tests name, in calls that aren't skipped, left to do or expected to fail.
+ * A test may name several at the start of its name: `it("AC-1, AC-3 …")`, `it("AC-1 and AC-3 …")`.
+ */
 export function namedCriteria(texts) {
   const ids = new Set()
   for (const text of texts) {
-    for (const m of (text ?? "").matchAll(/(?<![\w$.])(?:it|test)((?:\s*\.\s*\w+(?:\([^()]*\))?)*)\s*\(\s*["'`](AC-\d+)\b/g)) {
-      if (!/\b(skip|todo|fails|skipIf|runIf)\b/.test(m[1])) ids.add(m[2])
+    for (const m of (text ?? "").matchAll(/(?<![\w$.])(?:it|test)((?:\s*\.\s*\w+(?:\([^()]*\))?)*)\s*\(\s*["'`]((?:AC-[a-z0-9]+\s*(?:,|and|&)\s*)*AC-[a-z0-9]+)\b/g)) {
+      if (/\b(skip|todo|fails|skipIf|runIf)\b/.test(m[1])) continue
+      for (const id of m[2].match(/AC-\d+\b/g) ?? []) ids.add(id)
     }
   }
   return ids
@@ -65,8 +87,9 @@ export function testsCheck({ files, read, headPaths }) {
     if (spec === null) continue
     const tests = headPaths.filter((p) => p.startsWith(`widgets/${slug}/src/`) && isTestFile(p)).map((p) => read.head(p))
     const named = namedCriteria(tests)
-    const missing = criteria(spec).filter((id) => !named.has(id))
-    if (missing.length) problems.push(`${slug}: no test names ${missing.join(", ")} (it("AC-n …"))`)
+    const untested = untestedCriteria(spec)
+    const missing = criteria(spec).filter((id) => !named.has(id) && !untested.has(id))
+    if (missing.length) problems.push(`${slug}: no test names ${missing.join(", ")} (it("AC-n …")), nor does its spec say "(no test: <why>; proof: <where>)"`)
   }
   return { problems }
 }

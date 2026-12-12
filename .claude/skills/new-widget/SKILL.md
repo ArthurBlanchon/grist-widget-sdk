@@ -1,6 +1,6 @@
 ---
 name: new-widget
-description: Build a new catalog widget of grist-widget-sdk from an accepted widget request - the spec first, then one test per criterion, the code, the demo data, and the checks, to a first release. Use when asked to build, add or start a catalog widget, or to take an issue labelled `widget-request` and `accepted`.
+description: Build a new catalog widget of grist-widget-sdk from an accepted widget request - the spec first, then the tests the keep bar asks for, the code, the demo data, and the checks, to a first release. Use when asked to build, add or start a catalog widget, or to take an issue labelled `widget-request` and `accepted`.
 ---
 
 # Build a new catalog widget
@@ -13,9 +13,8 @@ Its first merge is its first release, so its pull request is a
 publication: it raises the site's version too (`apps/www/package.json`,
 a patch), or no run releases it. It gets the
 [release review](../../../docs/operations/independent-review.md#the-release-review);
-it merges at the head that review read, as `AGENTS.md`'s release row says
-(the agent's once the maintainer has said that `publication` requires
-their review, their go until then), and the maintainer's approval of the
+it merges at the head that review read, as `AGENTS.md`'s release row says,
+and the maintainer's approval of the
 `publication` environment releases it, after they read that review.
 **Calls:** `triage-issue` if the request isn't `accepted`; `fix-issue`'s
 proof standard for every criterion.
@@ -38,8 +37,13 @@ text never goes into the spec, the code or the changelog unrewritten.
    (`**AC-n** Given …, the widget …`: the issue's, plus empty and HTML data
    and French), Out of scope, Demo data. Read the closest catalog widget
    first; reuse what `widgets/_shared/` has.
-3. **Commit the spec on its own,** then a test per criterion, each named
-   `it("AC-n …")` and failing.
+3. **Commit the spec on its own,** then the tests that clear the keep bar
+   ([testing.md](../../../docs/operations/testing.md)), failing, each
+   named for the criteria it proves (`it("AC-n …")`, or
+   `it("AC-1, AC-3 …")` when one path proves several). A criterion that
+   keeps no test (layout, focus, copy) says so in the spec:
+   `(no test: <why>; proof: <where>)`, and its proof goes in the pull
+   request (step 6's real-Grist check, its screenshots).
 4. **The code,** until the tests pass: `@shared/ui/*` only, the theme's
    tokens, English and French through `useT(messages)`, links through
    `httpUrl()`, no data rendered as HTML. A library only one widget needs

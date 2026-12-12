@@ -41,6 +41,7 @@ link it from where the decision is applied.
 | [0029](./0029-releases-on-demand.md) | Releases on the maintainer's decision; models through their subscription only (amended by 0030 and 0031) |
 | [0030](./0030-process-and-releases.md) | The maintainer approves the releases and the repository's process; agents merge the rest (amended: a run's line in the upkeep log is delivery; by 0031: warnings, and the maintainer's approval of each publication; by #226: work starts from the maintainer's brief, the process is settled) |
 | [0031](./0031-publication.md) | Nothing reaches the people using the site without a publication; `main` is dev (in force since 2026-12-12) |
+| [0032](./0032-tests-keep-bar.md) | Proof first; a test is kept only past the keep bar (T3 Code's testing rules) |
 
 ## The rules in force
 

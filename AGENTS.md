@@ -126,6 +126,7 @@ indexes. The production origins (gristwidgets.com, github.io) serve the
 | The catalog widgets | [`widgets/AGENTS.md`](./widgets/AGENTS.md) |
 | Releasing to npm | [`docs/operations/releasing.md`](./docs/operations/releasing.md), and the `release-train` skill |
 | Reviewing a pull request with a warning, a release, or one that needs the maintainer's go | [`docs/operations/independent-review.md`](./docs/operations/independent-review.md) |
+| Writing or reviewing tests: what to keep, how a test waits | [`docs/operations/testing.md`](./docs/operations/testing.md) |
 | The `guardrails` and `tests` checks: what is a warning, what blocks | [`docs/operations/guardrails.md`](./docs/operations/guardrails.md) |
 | The site's deploy | [`docs/operations/site-deploy.md`](./docs/operations/site-deploy.md) |
 | The upkeep the maintainer asks for (updates, releases, reviews of a category) | [`docs/operations/upkeep.md`](./docs/operations/upkeep.md) |

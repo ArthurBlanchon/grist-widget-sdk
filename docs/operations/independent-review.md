@@ -127,9 +127,12 @@ Report at most three findings, the most severe first:
 Wording and style are never findings. Don't reopen a risk a decision
 record accepts. The guardrails check guards against an agent's mistake,
 not a deliberate attacker (docs/operations/guardrails.md): a way around it
-that takes intent is a nit. For each finding give the file and line, the
-concrete failure and a suggested fix; or say "no finding", with what you
-checked. Name the head commit you reviewed.
+that takes intent is a nit. Tests follow docs/operations/testing.md: ask
+for a test only naming the regression it would catch and why the existing
+checks miss it; a new test that fails its keep bar is a nit, with its fix.
+For each finding give the file and line, the concrete failure and a
+suggested fix; or say "no finding", with what you checked. Name the head
+commit you reviewed.
 ```
 
 The verification review:

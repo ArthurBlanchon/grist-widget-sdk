@@ -251,6 +251,50 @@ Common errors of a build (dev's, or a local one):
 - **"No Wrangler configuration file found":** expected for a static
   site.
 
+## Another host
+
+A clone of this repository publishes the same way elsewhere
+([ADR 0031](../decisions/0031-publication.md), decision 5). A publication's
+output is static files in the `site` branch: `docs/` for a host serving
+under the repository's name (GitHub Pages), `root/` for a domain root.
+Any host that serves a branch's folder, or a server or bucket that syncs
+from it, can take it.
+
+**The URLs are repository variables** (Settings → Secrets and variables →
+Actions → Variables). Unset, they are this repository's own:
+
+| Variable | Unset | Read by |
+| --- | --- | --- |
+| `SITE_URL` | `https://gristwidgets.com` | `publish.yml` (the canonical origin and the catalog's install URLs, `scripts/widgets/catalog.mjs`), `site-headers.yml` (the origin it checks) |
+| `DEV_URL` | `https://dev.gristwidgets.com` | `publish.yml` (production's one-line `/dev/` pages, `scripts/site/targets.mjs`) |
+
+The catalog's second install URL is the GitHub Pages copy,
+`https://<owner>.github.io/<repository>`, from the repository's own name.
+The SDK's and the CLI's links to the docs stay on gristwidgets.com. Dev is
+whatever builds `main` with `SITE_TARGET=dev` on an origin of its own,
+never the released widgets' origin.
+
+**The headers** are written as `root/_headers` (`scripts/site/headers.mjs`),
+which Cloudflare Pages and Netlify read as they are. Another host takes the
+same rules, path by path:
+- every response: the hardening in `COMMON_HEADERS`;
+- the docs only: `frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`
+  and the `Permissions-Policy`. A catalog widget's folders,
+  `/template-preview/` and `/examples/` must stay frameable by any origin,
+  or no Grist document can embed them;
+- `/grist-static/*`: `Access-Control-Allow-Origin: *`;
+- on dev, `X-Robots-Tag: noindex` on every response.
+
+For Vercel, each rule becomes an entry of `headers` in `vercel.json`, the
+`/*` paths written `/(.*)`. For nginx, an `add_header … always;` per
+header in the matching `location`, repeated in a nested `location`
+(nginx doesn't inherit `add_header` into a block that sets its own). A host
+that sets no headers (GitHub Pages, GitLab Pages) serves the site without
+them: a widget's policy is in its `index.html` (ADR 0016), so the widgets
+keep theirs, but the docs lose their framing rules.
+`scripts/site/check-headers.mjs <origin>` checks a host against
+the rules, whatever serves them.
+
 ## The base-path trap
 
 It has been shipped wrong both ways:

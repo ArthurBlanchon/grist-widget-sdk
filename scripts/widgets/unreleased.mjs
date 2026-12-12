@@ -10,9 +10,9 @@
 //
 // Prints the slugs, one per line, or with --summary a Markdown report for a
 // job summary; --summary-to appends that report to a file and still prints
-// the slugs (one pass: each widget's declaration is loaded once). Never fails on a difference: it reports, and the "Unreleased
-// widget changes" pull request (.github/workflows/unreleased-widgets.yml)
-// carries them. A widget whose declared version isn't released yet is left
+// the slugs (one pass: each widget's declaration is loaded once). Never
+// fails on a difference: it reports, and a widget release (the
+// release-widgets skill) carries them. A widget whose declared version isn't released yet is left
 // out: the merge releases it. So is one without a build.
 //
 // A widget whose demo document on widgets-dist was made from another

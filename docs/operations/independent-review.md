@@ -191,8 +191,8 @@ fresh session reviews everything it ships since the last release:
    after checking `main`'s tip; once `main` requires up-to-date branches
    (ADR 0028, step 2), GitHub closes the gap between the two.
 4. **Where it is linked:** in the pull request's "Independent review"
-   line, or, on a pull request a workflow wrote (Version Packages,
-   "Unreleased widget changes"), the verdict's comment is the record, and
+   line, or, on a pull request a workflow wrote (Version Packages), the
+   verdict's comment is the record, and
    the message telling the maintainer of the merge names it.
 
 ```text

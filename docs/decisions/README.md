@@ -35,7 +35,7 @@ link it from where the decision is applied.
 | [0023](./0023-template-is-the-only-start.md) | The template is the only starting point; examples/ is retired |
 | [0024](./0024-release-0.8-before-m5-m7.md) | 0.8.0 ships once the refactoring is done; M5 and M7 follow it |
 | [0025](./0025-widget-hosting-growth.md) | Hosting that holds at 100 widgets (proposed) |
-| [0026](./0026-one-maintenance-model.md) | One way to maintain a widget, in the catalog or in its own repository |
+| [0026](./0026-one-maintenance-model.md) | One way to maintain a widget, in the catalog or in its own repository (amended 2026-12-12: no scheduled "Unreleased widget changes" pull request) |
 | [0027](./0027-widget-release-train.md) | Catalog widgets ship by an approved train; `main` is `/dev/` (amended by 0029 and 0030; its train not built, by 0031) |
 | [0028](./0028-continuous-delivery.md) | Continuous delivery: approval by design, not by go (amended by 0029, 0030 and 0031) |
 | [0029](./0029-releases-on-demand.md) | Releases on the maintainer's decision; models through their subscription only (amended by 0030 and 0031) |

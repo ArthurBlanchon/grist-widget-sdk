@@ -132,11 +132,6 @@ Each item is one pull request; the plan says when each milestone is done.
   tooling only). Refresh it in each lockfile (`pnpm update cross-spawn`)
   with their move onto 0.9.0. New scaffolds already resolve 7.1.2: the
   template ships no lockfile, so it needs no override.
-- [ ] **minimatch 11.0.10 against GHSA-3924-r96c-gp9w** (low, eslint's
-  tree): installable from 2026-12-07 19:39 UTC, past the 7-day
-  `minimumReleaseAge`.
-  Raise the existing override to `"minimatch@>=7.0.0 <11.0.10": ^11.0.10`,
-  on the maintainer's go (a security fix in `pnpm-workspace.yaml`).
 - [ ] **The six reference widgets onto 0.9.0** (`upgrade-reference-widgets`,
   now `create-grist-widget update`): from 2026-12-10, once 0.9.0 is past
   the 7-day age their `pnpm-workspace.yaml` enforces.

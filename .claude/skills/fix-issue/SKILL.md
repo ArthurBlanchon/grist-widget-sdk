@@ -68,7 +68,9 @@ screen.
    request; no refactor riding along.
 4. **The spec stays true.** A fix makes the widget do what `SPEC.md`
    already says. Adding a criterion the spec lacks is fine; changing or
-   removing one is a request (above).
+   removing one is a request (above). A criterion left with no kept test
+   says so in the spec, with its proof: `(no test: <why>; proof: <where>)`,
+   or `check-widgets` refuses it.
 5. **Leave the release to its own pull request** when it is a catalog
    widget: raise no version. The fix merges under the authority above,
    publishes no version, and the daily "Unreleased widget changes" pull

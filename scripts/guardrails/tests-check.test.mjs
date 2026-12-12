@@ -44,4 +44,8 @@ test("a test may name several criteria, and a spec may say a criterion has no te
   assert.deepEqual(check({ "widgets/map/SPEC.md": `${SPEC}- **AC-3** three (no test: layout; proof: the real-Grist screenshots)\n` }), [])
   assert.deepEqual(check({ "widgets/map/SPEC.md": `${SPEC}- **AC-3** three\n`, "widgets/map/src/App.test.tsx": 'it("AC-1 a")\nit("AC-2, AC-3 b")\nit("other")\n' }), [])
   assert.match(check({ "widgets/map/SPEC.md": `${SPEC}- **AC-3** three (no test: no proof given)\n` }).join(), /map: no test names AC-3/)
+  // The note counts only for its own item: not a criterion it cites, nor prose after the list.
+  assert.deepEqual([...untestedCriteria("- **AC-1** one\n- **AC-2** like **AC-1**, wider (no test: layout; proof: screenshots)\n")], ["AC-2"])
+  assert.deepEqual([...untestedCriteria("- **AC-1** one\n\nA criterion with no test says (no test: <why>; proof: <where>).\n")], [])
+  assert.deepEqual([...untestedCriteria("1. **AC-1** one (no test: layout (jsdom); proof: e2e (dark))\n")], ["AC-1"])
 })

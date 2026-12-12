@@ -26,13 +26,19 @@ export const testCount = (text) => [...(text ?? "").matchAll(/(?<![\w$.])(?:it|t
 /** The criteria ids (`**AC-1**`) a spec lists. */
 export const criteria = (spec) => [...new Set([...(spec ?? "").matchAll(/\*\*(AC-\d+)\*\*/g)].map((m) => m[1]))]
 
-/** The criteria a spec says have no test, with where their proof is: `(no test: <why>; proof: <where>)`. */
+/** A spec's criterion item: `- **AC-n** …`, to the next item, a blank line or a heading. */
+const CRITERION_ITEM = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\*\*(AC-\d+)\*\*([\s\S]*?)(?=\n[ \t]*\n|\n[ \t]*(?:[-*+]|\d+[.)])[ \t]|\n#{1,6}[ \t]|$(?![\s\S]))/gm
+
+/** `(no test: <why>; proof: <where>)`, one level of parentheses allowed inside. */
+const NO_TEST = /\(no test:(?:[^()]|\([^()]*\))*?\bproof:\s*(?:[^()\s]|\([^()]*\))(?:[^()]|\([^()]*\))*\)/i
+
+/**
+ * The criteria a spec says have no test, with where their proof is: `(no test: <why>; proof: <where>)`
+ * in the criterion's own list item (ADR 0032). check-widgets reads it from here.
+ */
 export function untestedCriteria(spec) {
   const ids = new Set()
-  for (const part of (spec ?? "").split(/(?=\*\*AC-[a-z0-9]+\*\*)|(?=^#{1,6}[ \t])/m)) {
-    const id = /^\*\*(AC-\d+)\*\*/.exec(part)?.[1]
-    if (id && /\(no test:[^)]*?\bproof:\s*[^)\s][^)]*\)/i.test(part)) ids.add(id)
-  }
+  for (const [, id, text] of (spec ?? "").matchAll(CRITERION_ITEM)) if (NO_TEST.test(text)) ids.add(id)
   return ids
 }
 

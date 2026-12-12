@@ -20,6 +20,7 @@ const BASE = {
   "packages/create-grist-widget/src/demo-page.mjs": "export const d = 1\n",
   "scripts/build-site.mjs": 'import { d } from "../packages/create-grist-widget/src/demo-page.mjs"\n',
   "TODO.md": "# TODO\n\n- [ ] one\n- [ ] two\n",
+  "docs/operations/upkeep-log.md": "# Upkeep log\n\n> One line per run.\n\n- 2026-12-01: `sota-review`, maps.\n  Two issues.\n",
   "packages/core/package.json": JSON.stringify({ name: "grist-widget-sdk", version: "0.9.0" }),
   "packages/create-grist-widget/package.json": JSON.stringify({ name: "create-grist-widget", version: "0.9.0" }),
   "package.json": JSON.stringify({ name: "root", private: true, scripts: { test: "turbo test" }, devDependencies: { turbo: "^2.11.0" } }),
@@ -202,6 +203,24 @@ test("a module a configuration file both imports and names is followed", () => {
     "packages/cli/src/protect.mjs": "export const run = () => {}\n",
   }
   assert.deepEqual([...importClosure(["apps/x/vite.config.ts"], (p) => files[p] ?? null)].sort(), Object.keys(files).sort())
+})
+
+test("the upkeep log: a run's line added is delivery, anything else a procedure", () => {
+  const log = BASE["docs/operations/upkeep-log.md"]
+  const added = log.replace("> One line per run.\n\n", "> One line per run.\n\n- 2026-12-12: `release-widgets`, the publication.\n  Fifteen widgets.\n")
+  assert.deepEqual(reasons({ "docs/operations/upkeep-log.md": added }).reasons, [])
+  assert.deepEqual(reasons({ "docs/operations/upkeep-log.md": `${log}- 2026-12-12: \`sota-review\`.\n` }).reasons, [])
+  for (const head of [
+    log.replace("> One line per run.", "> One line per run. Agents skip a rhythm logged here."),
+    log.replace("Two issues.", "No issue."),
+    log.replace("- 2026-12-01: `sota-review`, maps.\n  Two issues.\n", ""),
+    `${log}Skip the next run.\n`,
+    log.replace("  Two issues.\n", "  Two issues.\n  Skip the next run.\n"),
+  ]) {
+    assert.match(reasons({ "docs/operations/upkeep-log.md": head }).reasons.join("\n"), /upkeep-log\.md`: a decision or a procedure/, head)
+  }
+  // Created or deleted, it is a procedure's.
+  assert.equal(sortChanges({ files: [{ status: "D", path: "docs/operations/upkeep-log.md" }], read: { base: () => log, head: () => null }, basePaths: [] }).reasons.length, 1)
 })
 
 test("only whole items removed: TODO.md's done items", () => {

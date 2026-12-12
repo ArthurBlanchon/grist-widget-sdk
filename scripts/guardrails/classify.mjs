@@ -525,6 +525,10 @@ export function sortChanges({ files, read, basePaths, releaseAuthor, tip }) {
     // decision 9 builds them apart.
     if (path.startsWith("apps/www/content/") || path.startsWith("catalog/")) continue
     if (path.startsWith("docs/")) {
+      // The upkeep log only grows: a run's line added tells no agent what
+      // to do. Anything else in it, its header or a past line changed, is
+      // a procedure's.
+      if (path === "docs/operations/upkeep-log.md" && status === "M" && onlyRemovesLines(read.head(path), read.base(path))) continue
       if (/^docs\/(decisions|operations)\//.test(path)) why("a decision or a procedure")
       continue
     }

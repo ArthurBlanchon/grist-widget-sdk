@@ -45,6 +45,16 @@ claim; the catalog's own checks in a real Grist decide.
 - **Nothing commits onto Dependabot's branch** (`docs/operations/releasing.md`):
   a foreign commit stops it rebasing, leaves its CI waiting, and gets past
   the changeset check, which lets Dependabot's own pull requests through.
+- **Behind `main` or in conflict, it is replaced**
+  ([ADR 0033](../../../docs/decisions/0033-dependabot-replaced.md)):
+  `main` requires an up-to-date branch, and Dependabot rebases only on its
+  own schedule. Open your own pull request from `main` with the same
+  versions: an action pinned to the commit its tag names (`git ls-remote
+  https://github.com/<owner>/<action> 'refs/tags/<tag>' 'refs/tags/<tag>^{}'`,
+  the `^{}` line when there is one), a lockfile made again with `pnpm`
+  under the age check (a version still too young waits, Dependabot's pull
+  request left open), and a changeset for what ships, the template's
+  included. Then close Dependabot's, with a link to yours.
 - **No widget version is raised here.** An update reaches a widget when it
   is released; `release-widgets` prepares that when the maintainer asks
   for it, and their approval of `publication` releases it.
@@ -62,14 +72,14 @@ claim; the catalog's own checks in a real Grist decide.
    Gantt has a known floor of about 0.2 %, `TODO.md`). Anything else: open
    the `-diff.png`, and say in the pull request why the change is right,
    or don't merge it.
-4. **A red widget:** fix it in a pull request of its own, merged first, and
-   let Dependabot rebase its pull request. When the update and the fix
-   must land together, close Dependabot's pull request and open your own
-   with both, under the same authority rules.
+4. **A red widget:** fix it in a pull request of its own, merged first;
+   Dependabot's pull request is then behind `main`, and replaced as
+   above. When the update and the fix must land together, the
+   replacement carries both, under the same authority rules.
 5. **Merge it** under the merge authority above, with everything green and
    the evidence in the pull request: what moved, the comparison lines, any
    change on screen and why. With a warning, the review reads a head, and
-   a push after it, Dependabot's rebase included, needs a verification
+   a push after it, a merge of `main` included, needs a verification
    review of that push (`independent-review.md`, steps 6 and 7).
    Then log the run in [the upkeep log](../../../docs/operations/upkeep-log.md),
    in a docs pull request of its own (an agent's merge: the docs row).

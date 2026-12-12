@@ -187,10 +187,20 @@ test("the graph: a dependency a snapshot adds or moves is that package, at a ver
 })
 
 test("an edge is checked against what the registry says its dependent declares", async () => {
-  const lookup = async () => ({ versions: { "19.3.1": { dependencies: { scheduler: "^0.28.0" }, peerDependencies: { react: "^19.3.1" } } } })
+  const lookup = async () => ({
+    versions: {
+      "19.3.1": {
+        dependencies: { scheduler: "^0.28.0" },
+        peerDependencies: { react: "^19.3.1" },
+        peerDependenciesMeta: { "@types/node": { optional: true }, evil: { optional: false } },
+      },
+    },
+  })
   const check = (edges) => checkRegistry([], { lookup, minAgeMinutes: 10080, edges })
   assert.deepEqual(await check([{ parent: "react-dom", parentVersion: "19.3.1", dep: "scheduler", version: "0.28.4" }]), [])
   assert.deepEqual(await check([{ parent: "react-dom", parentVersion: "19.3.1", dep: "react", version: "19.4.0" }]), [])
+  // An optional peer named only in peerDependenciesMeta takes any version; a meta entry not optional declares nothing.
+  assert.deepEqual(await check([{ parent: "react-dom", parentVersion: "19.3.1", dep: "@types/node", version: "26.6.11" }]), [])
   assert.match((await check([{ parent: "react-dom", parentVersion: "19.3.1", dep: "evil", version: "1.0.0" }])).join(), /doesn't declare evil/)
   assert.match((await check([{ parent: "react-dom", parentVersion: "19.3.1", dep: "scheduler", version: "0.27.0" }])).join(), /declares scheduler as \^0\.28\.0, which 0\.27\.0 doesn't satisfy/)
 })

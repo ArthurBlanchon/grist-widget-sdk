@@ -367,7 +367,9 @@ the classifier grows for what an agent could do by mistake.
     - that package, not an alias, link or file;
     - at a version the lockfile resolves, itself checked on the registry;
     - declared by its dependent's manifest on the registry, at a version
-      its range (or an override) allows.
+      its range (or an override) allows; a peer named only in
+      `peerDependenciesMeta`, as optional, allows any version, as npm and
+      pnpm read it.
 
     An importer's version must satisfy its specifier, and the file must
     keep `pnpm`'s own layout (no YAML anchors, tags, nested flows or

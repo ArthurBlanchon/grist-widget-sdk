@@ -217,7 +217,10 @@ alone, GitHub's API reports errors in it, or `main`'s rules require
 push dismissing it), the check says so as a warning: it still blocks
 what weakens an install itself. The check reads rulesets
 (`rules/branches`), not classic branch protection: keep `main`'s rules in
-rulesets only ([the maintainer's setup](./maintainer-setup.md)).
+rulesets only ([the maintainer's setup](./maintainer-setup.md)). Until
+`main`'s ruleset is applied (still to do on 2026-12-12), `main` requires
+neither the two checks nor that review, and nothing here is enforced:
+`AGENTS.md`'s "Who merges what" decides.
 
 The workflow has three jobs:
 
@@ -302,7 +305,9 @@ the maintainer's go, then their approving review in GitHub
 ## What the checks can't stop
 
 The threat model of the checks, with the setup in place
-([the maintainer's setup](./maintainer-setup.md)).
+([the maintainer's setup](./maintainer-setup.md)): until `main`'s ruleset
+is applied, what it says the ruleset or CODEOWNERS holds rests on the
+agents' rules alone.
 
 The checks guard against an agent's mistake, not against a deliberate
 attacker: an agent that means to get around them can (a forged check,

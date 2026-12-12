@@ -5,7 +5,8 @@
 > maintainer can change any of it: agents read it, and never act on these
 > settings ([ADR 0031](../decisions/0031-publication.md), decision 6).
 
-All of it was in place on 2026-12-12. No GitHub App beyond Claude's, and one
+All of it was in place on 2026-12-12 but `main`'s ruleset, which is still
+to apply ("What is left", below). No GitHub App beyond Claude's, and one
 deploy key.
 
 ## The agents' identity
@@ -57,6 +58,12 @@ node scripts/guardrails/rulesets.mjs branches \
   
   Keep `main`'s rules in rulesets only, never in classic branch protection:
   the check reads `rules/branches`.
+
+  **Not applied yet.** On 2026-12-12, `main`'s ruleset was still the one
+  of 2026-11-13: it requires `gate` alone, on a branch that needn't be up
+  to date, and no code owner's review. Until the command above is run,
+  neither the two checks nor that review are enforced on `main`, and
+  `AGENTS.md`'s "Who merges what" alone decides.
 - **`widgets-dist`, `site` and `gh-pages`** (29356374): no one creates,
   updates, deletes or force-pushes them but a deploy key ("Deploy keys",
   always allowed, and nothing else in its bypass list). `gh-pages` is not
@@ -111,8 +118,10 @@ ruleset:
 
 The older Cloudflare projects are deleted.
 
-## Still to check once
+## What is left
 
+- **Apply `main`'s ruleset** (the first command above), then check it once
+  as below.
 - **Whether a branch can carry a fork's workflow.** As the agents'
   identity, push a branch at a fork pull request's commit that changes a
   workflow (a harmless one). If GitHub accepts it, delete the branch and

@@ -108,13 +108,6 @@ Each item is one pull request; the plan says when each milestone is done.
 - [ ] **One click on "Report a problem" inside Grist** on `/widgets/<slug>/dev/`
   before the next widget release: whether Grist's iframe sandbox lets the
   link open its tab. Done when checked, or the link works around it.
-- [ ] **The real-Grist check's dark frame changes size** on a build that
-  didn't change: `dark: resized 421×737 → 421×773`, seen on bulk-editor,
-  attachment-viewer and kanban-board (#172, #176, #178), each `unchanged`
-  on a re-run then; since 2026-12-10 on attachment-viewer in every run
-  (#203 to #223), ones that change no widget included. The frame is sized by Grist's layout after the
-  reload into dark mode: wait for that layout to settle before the
-  screenshot, so a resize means a change.
 - [ ] **cross-spawn 7.1.2 and minimatch 11.0.10 in the six reference
   widgets:** their committed lockfiles still hold cross-spawn 7.0.6
   (GHSA-ghv9-86vm-4v8m, critical on Windows), minimatch 11.0.9

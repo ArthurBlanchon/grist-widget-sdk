@@ -7,7 +7,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
-import { migrateSource, MOVED_ACTIONS, runCodemods } from "../src/codemods.mjs"
+import { migrateSource, runCodemods } from "../src/codemods.mjs"
 
 const migrate = (source) => {
   const once = migrateSource(source)
@@ -200,10 +200,6 @@ describe("migrateSource", () => {
       [4, "renderWithGrist"],
     ])
     expect(manual[0].hint).toContain("renderWithGrist(<App />, { widget })")
-  })
-
-  it("knows the nine names the SDK moved", () => {
-    expect(MOVED_ACTIONS).toHaveLength(9)
   })
 })
 

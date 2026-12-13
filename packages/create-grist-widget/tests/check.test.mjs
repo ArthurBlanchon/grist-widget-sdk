@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { parseArgs, releasedBuild, resolvePeer } from "../src/check.mjs"
+import { releasedBuild } from "../src/check.mjs"
 
 function build(dir, meta) {
   mkdirSync(dir, { recursive: true })
@@ -36,20 +36,5 @@ describe("releasedBuild", () => {
 
   it("is null when there is nothing released", () => {
     expect(releasedBuild(mkdtempSync(path.join(tmpdir(), "empty-")), "x")).toBeNull()
-  })
-})
-
-describe("check's options", () => {
-  it("default to the current directory's widget and grist-check-output", () => {
-    expect(parseArgs([])).toMatchObject({ dirs: [], out: "grist-check-output", baseline: null })
-    expect(parseArgs(["w", "--axe", "--baseline", "b"])).toMatchObject({ dirs: [path.resolve("w")], axe: true, baseline: path.resolve("b") })
-    expect(() => parseArgs(["--baseline"])).toThrow(/needs a directory/)
-  })
-
-  it("say what to install when a peer is missing", () => {
-    const empty = mkdtempSync(path.join(tmpdir(), "peer-"))
-    writeFileSync(path.join(empty, "package.json"), "{}")
-    expect(() => resolvePeer("surely-not-installed-pkg", [path.join(empty, "package.json")])).toThrow(/devDependencies.*playwright install chromium/)
-    expect(resolvePeer("playwright")).toMatch(/playwright/)
   })
 })

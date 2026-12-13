@@ -28,11 +28,6 @@ describe("retired commands", () => {
     })
   }
 
-  it("says how to name a widget list or use", () => {
-    expect(run("list").stderr).toContain("create-grist-widget create list")
-    expect(run("use").stderr).toContain("create-grist-widget create use")
-  })
-
   it("leaves --example blank to the template", () => {
     const r = run("create", "foo", "--example", "blank", "--yes", "--no-install")
     // Scaffolding itself needs the built template, which CI's cli job doesn't

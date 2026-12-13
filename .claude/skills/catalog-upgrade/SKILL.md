@@ -69,5 +69,6 @@ in a real Grist judge the update.
    don't merge it.
 7. **A red widget:** fix it in a pull request of its own, merged first,
    or in this one when the update and the fix must land together.
-8. **The review,** then **the merge:** squash at the reviewed head, then
+8. **The review,** then **the merge:** squash at the head
+   `independent-review.md`'s step 5 names, then
    wait for `main`'s `ci` run on it; red, fix or revert at once.

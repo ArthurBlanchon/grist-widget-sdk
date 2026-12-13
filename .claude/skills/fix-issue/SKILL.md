@@ -62,8 +62,8 @@ about a widget's runtime: the real-Grist check does
    check by reproducing it first. Say in the pull request whether a change
    on screen in the comparison with the last release is intended.
 9. **Merge** when green, up to date with `main`, and, if sensitive, at
-   the head the review read, every finding answered (a blocking fix
-   verified first). Squash; never `--admin`, never
+   the head `independent-review.md`'s step 5 names, every finding
+   answered (a blocking fix verified first). Squash; never `--admin`, never
    past a red check. Then wait for `main`'s `ci` run on it; red, fix or
    revert at once.
 10. **After the merge,** for a widget: one comment on the issue that the

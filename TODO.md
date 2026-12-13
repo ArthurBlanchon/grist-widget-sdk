@@ -57,6 +57,12 @@ only for an incident that calls for it or on the maintainer's brief
   `publication-check` then refuses it. Safe, but an approval asked for
   nothing: fail the step on a failed read, and keep `none` for a file
   that isn't there.
+- [ ] **The guardrails' texts still say `.github/` is the maintainer's:**
+  `guardrails.yml`'s header and `guardrails.md`'s "A forged check" say a
+  change under `.github/` needs the code owner's review. CODEOWNERS
+  gives them only `.npmrc`, `.pnpmfile.*` and `/.githooks/` since ADR
+  0031: a workflow change is a warning, read by its independent review.
+  Say so in both (texts only, nothing it protects changes).
 - [ ] **After each publication, the live checks** (ADR 0028, step 5): site
   headers, hosted Grist, the template canary, the revert's pull request
   opened on a confirmed failure, and the digest.

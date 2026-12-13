@@ -68,10 +68,11 @@ ruleset:
 1. Open a pull request that changes `.githooks/pre-push` (a comment will
    do). GitHub must block its merge with "Code owner review required".
    Then close it.
-2. Approve a blocked pull request, then re-run its latest `pull_request`
-   run of `guardrails` in full ([guardrails.md](./guardrails.md), "A
-   block, once approved"). Its `guardrails-main` must turn green, and the
-   pull request become mergeable. Then close it.
+2. Approve a blocked pull request: the approval's run re-runs its red
+   `pull_request` runs of `guardrails` in full (its `rerun` job:
+   [guardrails.md](./guardrails.md), "A block, once approved"). Their
+   `guardrails-main` must turn green, and the pull request become
+   mergeable. Then close it.
 
 Done on 2026-12-12 with #227: GitHub requested the code owner's review
 and kept it blocked; once approved, the approval's own run was green but

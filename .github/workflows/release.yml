@@ -352,7 +352,8 @@ jobs:
                 process.exit(1)
               }
               // Packing drops the pack-time scripts (prepack, prepublishOnly):
-              // every script left must be the commit's, as written there.
+              // every script left must be as the commit writes it. (No
+              // apostrophe in here: this text is inside single quotes for bash.)
               for (const [k, v] of Object.entries(m.scripts ?? {})) {
                 if (c.scripts?.[k] !== v) {
                   console.error(`${name}: the tarball'"'"'s script ${k} is not the commit'"'"'s`)

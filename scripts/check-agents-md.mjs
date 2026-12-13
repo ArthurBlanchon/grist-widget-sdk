@@ -194,7 +194,7 @@ function checkFile(path) {
 // says what the extra words buy.
 const BUDGETS = [
   { label: "AGENTS.md", files: ["AGENTS.md"], max: 1200 },
-  { label: "TODO.md", files: ["TODO.md"], max: 700 },
+  { label: "TODO.md", files: ["TODO.md"], max: 600 },
   { label: "docs/operations/ (all pages)", dir: "docs/operations", max: 4800 },
 ]
 

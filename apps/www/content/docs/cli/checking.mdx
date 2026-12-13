@@ -39,13 +39,32 @@ pnpm exec playwright install chromium
 | `--axe` | Fails on a serious or critical accessibility violation (axe-core, WCAG 2 A and AA) |
 | `--themes` | A second screenshot with the browser in dark mode |
 | `--strict-console` | Fails on an error the widget logs to the console |
-| `--standard` | The widget at 320 px and 1,280 px without horizontal scrolling; a keyboard path through its controls; the widget unlinked (a linking alert only if it declares `requiredLinking`); the document read-only (the read-only alert for a widget that writes) |
+| `--standard` | The widget at 320 px and 1,280 px without horizontal scrolling; a keyboard path through its controls; the widget unlinked (a linking alert only if it declares `requiredLinking`); the document read-only (the read-only alert for a widget that writes); a fresh install (see below) |
 | `--baseline <dir>` | Compares the build with its last release, pixel by pixel, in each theme: reported, never failed on. `<dir>` is a checkout of the repository's `gh-pages` branch (`git fetch origin gh-pages`, then `git worktree add ../pages FETCH_HEAD`), and the newest `v<version>/` in it is used |
 | `--build` | Runs `vite build` first |
 | `--keep` | Leaves Grist running and prints each document's URL |
 
 Pass widget folders to check several at once; with none, it checks the
 current directory.
+
+### A fresh install
+
+With `--standard`, the widget is also added the way a person first adds it:
+on a page of its own, with no access granted, no column mapped, no options
+and nothing linked. The check then works in Grist's own creator panel:
+
+1. It accepts the access the widget asks for.
+2. While a required column is unmapped, Grist's "Some required columns
+   aren't mapped" notice must show, with the SDK's "Map your columns"
+   screen in the widget.
+3. It maps each required column in the panel's pickers, and the widget
+   must render (`<name>-fresh.png`).
+4. It clicks Grist's "Open configuration", which must be there when the
+   widget exports `Settings`, and the SDK's Settings view must open
+   (`<name>-fresh-settings.png`).
+
+Optional columns stay unmapped, so the widget must render without them and
+without its options.
 
 ## `verify-release`: a release as people get it
 

@@ -189,5 +189,3 @@ it to run a factory of their own:
   note it in [guardrails.md](./guardrails.md)'s threat model. Until then
   the agents' rule holds: they never make a ref of a commit someone else
   wrote ([untrusted-input.md](./untrusted-input.md)).
-- **Optionally,** open an issue for the owner account's activity and put
-  its number in `.github/guardrails.json`'s `ownerActivityIssue`.

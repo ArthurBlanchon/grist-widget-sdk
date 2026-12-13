@@ -315,13 +315,6 @@ pushed; until then Cloudflare's production project still builds `main`
 (ADR 0031, decision 6). A direct change to either branch (withdrawing a
 version, say) is the maintainer's: they lift the ruleset for it.
 
-**`owner-actions.yml`** adds every push and review made by the owner account
-(a review through the `guardrails` run it started, by `workflow_run` from
-the default branch, which reads only its actor and holds `issues: write`)
-to the issue `ownerActivityIssue` names in `.github/guardrails.json` (until
-it is set, the oldest issue labelled `owner-activity`), and mentions the
-maintainer, so they get an email that a deleted comment doesn't take back.
-
 **A passing `guardrails-main` isn't merge authority.** `AGENTS.md`'s "Who
 merges what" decides, and only it: not the check's result, nor a reading of
 whether the setup is in place. A warning needs an independent review
@@ -514,18 +507,13 @@ the classifier grows for what an agent could do by mistake.
   - **What is left:** the release review (ADR 0029, decision 3): until
     then, nothing reads it on `main`.
 - **The owner's token left on an agent surface.**
-  - **What protects it:** `owner-actions.yml` reports every push and review
-    the owner account makes, with a mention that emails the maintainer, to
-    the issue the default branch names. Once a day, from the default
-    branch, it also lists the account's activity and reviews of the last
-    25 hours from GitHub's API.
-  - **What is left:**
-    - what the one-by-one reports miss shows only in the day's list, at
-      most a day later: a push or merge whose message says `[skip ci]`,
-      more than three tags pushed at once, a branch without the workflow
-      or a review of a pull request whose `guardrails.yml` doesn't run on
-      reviews;
-    - the owner account's security log shows all of it.
+  - **What protects it:** the account's security log on GitHub, which
+    the maintainer reads. `owner-actions.yml`, which reported each push
+    and review of the owner account to an issue, was removed
+    ([ADR 0034](../decisions/0034-the-solo-factory.md): nothing runs on a
+    schedule or files reports nobody reads).
+  - **What is left:** a push or review made with the owner's token is
+    no longer reported in the repository.
 - **An outside contribution re-pushed by an agent as its own.**
   - **What protects it:** nothing here: the author is the agents'
     identity.

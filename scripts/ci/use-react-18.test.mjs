@@ -24,7 +24,7 @@ test("packages/core's React types move to 18", () => {
 })
 
 test("React's types: the overrides, the catalog and the packages declaring them name one range", () => {
-  // A Dependabot bump of one of them never reaches the lockfile while an override pins the old range (#182).
+  // A bump of one of them never reaches the lockfile while an override pins the old range (#182).
   const yaml = readFileSync("pnpm-workspace.yaml", "utf8")
   const section = (key) => new RegExp(`^${key}:\\n((?: .*\\n|#.*\\n|\\n)*)`, "m").exec(yaml)?.[1] ?? ""
   for (const name of ["@types/react", "@types/react-dom"]) {

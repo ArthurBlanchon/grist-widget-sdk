@@ -219,7 +219,8 @@ Each item is one pull request; the plan says when each milestone is done.
   scripts): each test removed or folded says why it fails the keep bar,
   and a widget's criterion left with no test says so in its spec, with
   its proof. Done when every area has had its pass. Done: the scripts
-  (2026-12-13: nearly all guard a release, a deploy or the guardrails).
+  (2026-12-13: nearly all guard a release, a deploy or the guardrails),
+  the CLI (2026-12-13: the same, and the demo document's contract).
 
 ## 3. After 0.8.0
 

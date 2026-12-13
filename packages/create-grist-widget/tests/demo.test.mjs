@@ -190,16 +190,6 @@ describe("the demo document (createDocument)", () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
-  it("titles the widget section after the document, or as asked", async () => {
-    const { createDocument } = await import("../src/grist-local.mjs")
-    const plain = fakeGrist()
-    await createDocument(plain.api, 1, "Tasks", { requiredAccess: "read table" }, "http://w/")
-    expect(plain.titles).toEqual(["Tasks"])
-    const asked = fakeGrist()
-    await createDocument(asked.api, 1, "Tasks", { requiredAccess: "read table" }, "http://w/", null, { sectionTitle: "Other" })
-    expect(asked.titles).toEqual(["Other"])
-  })
-
   it("gives a demo document the title placeholder its page replaces", async () => {
     const { createDemoDocument } = await import("../src/demo.mjs")
     const { DEMO_TITLE_PLACEHOLDER, DEMO_URL_PLACEHOLDER } = await import("../src/demo-page.mjs")

@@ -4,7 +4,7 @@ import { defineGristWidget, type GristColumnInfo } from "grist-widget-sdk"
 import { gristBulkUpdateRecordAction } from "grist-widget-sdk/actions"
 
 import { fieldOf, fromForm, sameValue, toForm, type Field, type FormValue } from "@shared/grist-fields"
-import { useT } from "@shared/i18n"
+import { LOCALES, useT } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
@@ -18,6 +18,7 @@ export const widget = defineGristWidget({
   title: "Bulk editor",
   description: "Set one column to one value on every row the section shows, after a confirmation, in one action you can undo.",
   reportUrl: reportUrl(),
+  languages: LOCALES,
   requiredAccess: "full",
   columns: [{ name: "Target", title: "Column to set" }],
 })

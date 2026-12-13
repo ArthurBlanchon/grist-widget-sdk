@@ -11,6 +11,7 @@
  * rows for `onRecords`), the shape widget code reads.
  */
 
+import { basesOf } from "../helpers/column-types"
 import { normalizeWidgetInteraction } from "../helpers/grist-widget-interaction"
 import type { GristColumnsToMap, GristWidgetColumnMap, GristWidgetInteraction } from "../types"
 
@@ -86,7 +87,7 @@ let referenceIds = false
 export function declaresReferences(columns: GristColumnsToMap | undefined): boolean {
   return (columns ?? []).some((c) => {
     if (typeof c === "string" || !c.type) return false
-    const bases = c.type.split(",").map((t) => t.trim().split(":")[0])
+    const bases = basesOf(c.type)
     return bases.some((b) => b === "Ref" || b === "RefList") && !bases.includes("Text")
   })
 }
@@ -99,7 +100,7 @@ export function declaresReferences(columns: GristColumnsToMap | undefined): bool
 export function mixesReferenceKinds(columns: GristColumnsToMap | undefined): boolean {
   const textRef = (columns ?? []).some((c) => {
     if (typeof c === "string" || !c.type) return false
-    const bases = c.type.split(",").map((t) => t.trim().split(":")[0])
+    const bases = basesOf(c.type)
     return bases.some((b) => b === "Ref" || b === "RefList") && bases.includes("Text")
   })
   return textRef && declaresReferences(columns)

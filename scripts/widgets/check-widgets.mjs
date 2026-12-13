@@ -460,6 +460,10 @@ export function declarationProblems({ options, metadata, pkg, spec }) {
     // ADR 0019: "Report a problem" leads to this widget's prefilled form.
     const report = reportUrlFor(spec.data.slug, pkg.version)
     if (metadata.reportUrl !== report) problems.push(`reportUrl: the declaration has ${metadata.reportUrl ?? "none"}; write \`reportUrl: reportUrl()\`, from "@shared/report-url"`)
+    // ADR 0021: the chrome speaks the catalog's languages, widgets/_shared/i18n.ts's LOCALES.
+    if ((metadata.languages ?? []).join() !== "en,fr") {
+      problems.push(`languages: the declaration has ${metadata.languages ? JSON.stringify(metadata.languages) : "none"}; write \`languages: LOCALES\`, from "@shared/i18n"`)
+    }
     const documented = new Map(columnsSection(spec.body).rows.map(columnSpec).map((c) => [c.name, c]))
     const declared = new Set()
     for (const col of options.columns ?? []) {

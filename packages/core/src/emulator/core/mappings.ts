@@ -42,8 +42,7 @@ export function resolveMappings(state: EmulatorDocumentState): GristWidgetColumn
   if (!request?.length) return mapping
   const columns = state.tables.get(state.selection.tableId)?.columns ?? {}
   const typeOf = (colId: string) => (Object.prototype.hasOwnProperty.call(columns, colId) ? pureType(columns[colId].type) : null)
-  // Grist sends null for an unmapped column, which GristWidgetColumnMap doesn't spell.
-  const result: Record<string, string | string[] | null> = {}
+  const result: GristWidgetColumnMap = {}
   for (const declared of request) {
     const name = typeof declared === "string" ? declared : declared.name
     const multiple = typeof declared !== "string" && Boolean(declared.allowMultiple)
@@ -63,5 +62,5 @@ export function resolveMappings(state: EmulatorDocumentState): GristWidgetColumn
       result[name] = canBeMapped(declared, t) ? mapped : null
     }
   }
-  return result as GristWidgetColumnMap
+  return result
 }

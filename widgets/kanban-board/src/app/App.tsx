@@ -7,7 +7,7 @@ import { choiceStyles } from "@shared/choice-colors"
 import { display } from "@shared/grist-fields"
 import { fromStored } from "@shared/stored"
 
-import { detectLocale, useT } from "@shared/i18n"
+import { detectLocale, LOCALES, useT } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
@@ -30,6 +30,7 @@ export const widget = defineGristWidget({
   title: "Kanban board",
   description: "Move cards between status columns by dragging, or with the arrow keys.",
   reportUrl: reportUrl(),
+  languages: LOCALES,
   requiredAccess: "full",
   // Options carry their version (ADR 0017): version 1, read as before.
   optionsVersion: 1,

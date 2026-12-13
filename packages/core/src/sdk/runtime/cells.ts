@@ -12,6 +12,7 @@
  * dependency.
  */
 
+import { basesOf } from "../helpers/column-types"
 import type { GristColumnsToMap, GristWidgetColumnMap } from "../types"
 
 /** A mapped cell that didn't match its declared type, or a rule of the widget's schema. */
@@ -112,19 +113,6 @@ function checkOne(base: string, value: unknown, encoded: boolean | undefined): G
     default:
       return ok(value)
   }
-}
-
-/**
- * `value` as its declared `type` promises ("Numeric", "Ref:Tasks",
- * "Text,Ref"…): a match of any listed type, or a failure that says why.
- * Without a type (or "Any"), the value as it is.
- */
-/** The base types a declared type accepts: `"Text,Ref:People"` → `["Text", "Ref"]`. */
-function basesOf(type: string | undefined): string[] {
-  return (type ?? "Any")
-    .split(",")
-    .map((t) => t.trim().split(":")[0]!)
-    .filter(Boolean)
 }
 
 /**

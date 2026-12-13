@@ -6,10 +6,6 @@ belongs in an issue, not here (600 words at most).
 
 ## Next batches (ADR 0034)
 
-- [ ] **The old process's leftovers:** `routine-changeset.mjs` (it
-  counts Dependabot's commits, and there are none now) and what cites it;
-  `release.yml`'s pointers to `releasing.md`'s one-time setup, now in
-  `maintainer-setup.md`.
 - [ ] **A first release on the new cycle,** launched by the maintainer,
   then a short look back.
 
@@ -27,8 +23,6 @@ belongs in an issue, not here (600 words at most).
 
 ## Product
 
-- [ ] **`w.mappings` spells Grist's `null`:** add `| null` to
-  `GristWidgetColumnMap`, with the API report, and one `basesOf` helper.
 - [ ] **A fresh install in the real-Grist check:** no mapping, no options,
   nothing linked; the mapping screen, then the widget once mapped in
   Grist's own panel, and "Open configuration" clicked as a person does.
@@ -37,7 +31,6 @@ belongs in an issue, not here (600 words at most).
 - [ ] **Linking in the emulator and by mode:** `createGristEmulator({ linking })`,
   and `requiredLinking` depending on the widget's options.
 - [ ] **Attachments on the static demo pages** (grist-static serves none).
-- [ ] **The catalog declares `languages: ["en", "fr"]`**.
 - [ ] **"Report a problem" clicked once inside Grist** on a `/dev/` page.
 - [ ] **Firefox in the real-Grist check,** next to Chromium (#161).
 - [ ] **The template's CSP and standard criteria,** with a pinned plugin
@@ -48,7 +41,6 @@ belongs in an issue, not here (600 words at most).
   builder 255; trim them.
 - [ ] **Gantt's scroll to today made deterministic,** so the comparison
   with its last release reads unchanged.
-- [ ] **The `@types/react` overrides kept equal to the catalog** by a check.
 - [ ] **Back to `ubuntu-latest`** once actions/runner-images#15501 is
   closed (the jobs installing Playwright's system deps are on 24.04).
 - [ ] **A rollback runbook** for a bad release on `/v<major>/`.

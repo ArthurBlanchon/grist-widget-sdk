@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from "react"
 
 import { defineGristWidget } from "grist-widget-sdk"
 
-import { useT } from "@shared/i18n"
+import { LOCALES, useT } from "@shared/i18n"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
 
@@ -13,6 +13,7 @@ export const widget = defineGristWidget({
   title: "Attachment viewer",
   description: "The selected row's files shown large, images and PDFs in the widget; or every row's files in a gallery.",
   reportUrl: reportUrl(),
+  languages: LOCALES,
   requiredAccess: "full",
   allowSelectBy: true,
   columns: [

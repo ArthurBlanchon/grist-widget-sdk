@@ -74,6 +74,10 @@ gh api -X POST repos/ArthurBlanchon/grist-widget-sdk/actions/workflows/real-gris
 ```
 
 It reports on its run and writes nothing: whoever launched it reads it.
+The gallery step compares the branch's catalog with the list the
+production site serves: a widget, or a major, not published yet fails it
+until the publication. A failure on the pinned image is a regression of
+the branch, read as the same check's failure in CI.
 
 When it fails on `latest`:
 1. Open the run: its summary names the image's version and each widget's

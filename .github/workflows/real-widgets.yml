@@ -13,8 +13,8 @@ name: Real widgets
 # each build embedded in a real Grist (e2e-grist.mjs; `grist-image`, or the
 # pinned image), with screenshots kept as an artifact.
 #
-# It runs the widgets' code, so: pull_request and push only (never
-# pull_request_target), a read-only token (`contents: read`; this repo and
+# It runs the widgets' code, so: called from pull_request, push and
+# workflow_dispatch only (never pull_request_target), a read-only token (`contents: read`; this repo and
 # the widget repos are public, and no checkout keeps the token),
 # no secrets, no dependency cache, and only the reference widgets, which the
 # maintainer curates in the registry. Each name is validated before use and
@@ -34,8 +34,9 @@ on:
 permissions: {}
 
 concurrency:
-  # github.workflow is the caller's: ci and Real Grist don't cancel each other.
-  group: real-widgets-${{ github.workflow }}-${{ github.ref }}
+  # github.workflow is the caller's: ci and Real Grist don't cancel each
+  # other, nor a pinned and a latest Real Grist run.
+  group: real-widgets-${{ github.workflow }}-${{ github.ref }}-${{ inputs.grist-image }}
   cancel-in-progress: true
 
 jobs:

@@ -46,7 +46,7 @@ domain root). `grep -o 'href="[^"]*_next[^"]*"' site/index.html` gives
 
 ## The publication
 
-Nothing reaches the people using the site without one, launched by the
+Nothing reaches the site's users without one, launched by the
 agent and approved by the maintainer
 ([ADR 0034](../decisions/0034-the-solo-factory.md)).
 
@@ -67,15 +67,14 @@ agent and approved by the maintainer
    `publication` environment or rejects it.
 
 `publish.yml` then runs:
-- **`plan`**: fails unless `vars.MAINTAINER` or `vars.RELEASE_AGENT`
-  launched it, from `main`, at its tip, with `main`'s `ci` green there; a
-  commit that doesn't raise the site's version ends green, publishing
-  nothing.
+- **`plan`**: `release.yml`'s checks of who launched it, from where and
+  `main`'s `ci` ([releasing.md](./releasing.md)); a commit that doesn't
+  raise the site's version ends green, publishing nothing.
 - **`build`**, read-only: each new widget version into `widgets-dist`
   (`scripts/widgets/release.mjs`, refused without its changelog entry),
   with its demo document from a real Grist (`scripts/widgets/demos.mjs`);
-  then both production sites from that copy, archived with their digests,
-  and the approval brief (`scripts/release/approval-brief.mjs`).
+  then both production sites from that copy, archived with their digests.
+- **`brief`**: the approval brief, as in [releasing.md](./releasing.md).
 - **`publish`**, holding the deploy key and installing nothing: the
   digests, `scripts/site/publication-check.mjs` (the archive's shape, no
   dev build, the commit is the one raising the site's version) and

@@ -144,7 +144,9 @@ approves, as well informed as possible before they do.
   approve, reject or cancel a deployment, nor change a repository
   variable.
 
-So decision 4's launch is the agent's, and decision 5 reads: nothing
+This departs from the Context's "a release launched by a human": the
+launch is the agent's, the approval stays the maintainer's. So decision
+4's launch is the agent's, and decision 5 reads: nothing
 waits on the maintainer unless they asked for it. The price: a
 compromised agents' account can start a release run, which still waits
 for the maintainer's approval and publishes nothing without it.

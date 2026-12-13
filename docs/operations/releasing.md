@@ -53,8 +53,10 @@ Credentials never meet the code they publish
   `main`'s `ci` green there (`scripts/release/main-ci.mjs`); then
   `scripts/release/release-plan.mjs`: a version not on npm, raised by
   that commit, no changeset pending. Nothing to publish: green.
-- **`publish-build`**, read-only: install, build, `pnpm pack`, the
-  approval brief (`scripts/release/approval-brief.mjs`).
+- **`publish-build`**, read-only: install, build, `pnpm pack`.
+- **`brief`**, read-only, installing nothing: the approval brief
+  (`scripts/release/approval-brief.mjs`), which `publish` waits for (a ⚠
+  if it fails).
 - **`publish`**, with npm's OIDC token, installing nothing: the digest,
   each tarball against the commit, `npm publish --ignore-scripts`, the
   tags, the GitHub Releases with npm's provenance bundle (a warning when

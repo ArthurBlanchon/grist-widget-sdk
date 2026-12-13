@@ -18,7 +18,8 @@ doubt between a minor and a major, a major.
 
 ## Steps
 
-1. **Find the widgets whose build changed.** Paths don't tell: the build
+1. **Find the widgets whose build changed.** Paths don't tell (the SDK,
+   `widgets/_shared/` and the lockfile reach every bundle): the build
    does. On a clean checkout of `main`, as the publication builds:
 
    ```bash
@@ -33,14 +34,13 @@ doubt between a minor and a major, a major.
 2. **Choose each version** as
    [`widgets/AGENTS.md`](../../../widgets/AGENTS.md)'s Versions says.
 3. **Write each changelog entry** on top of the widget's `CHANGELOG.md`:
-   `## x.y.z (date)`, then what changed for its users ("the map loads
-   faster"), never pasted from an issue or a package's notes.
+   `## x.y.z (date)`, then what changed for its users, never pasted from an issue or a package's notes.
 4. **Raise the site's version** (`apps/www/package.json`, a patch unless
    the site changed more): without it nothing is released.
-5. **Open one pull request** with every widget released: the widgets,
-   their versions and why. Read the comparison with the last releases in
-   `main`'s last `ci` run (the `widgets` jobs' summaries) and say, for
-   every change on screen, whether it is intended.
+5. **Open one pull request:** the widgets released, their versions and
+   why. Read the comparison with the last releases in `main`'s last `ci`
+   run (the `widgets` jobs' summaries; a pull request has none) and say,
+   for every change on screen, whether it is intended.
 6. **The release review**
    ([independent-review.md](../../../docs/operations/independent-review.md#the-release-review)):
    bring the branch up to date with `main`; a fresh Opus subagent reads,
@@ -56,10 +56,9 @@ doubt between a minor and a major, a major.
 8. **Once `main`'s `ci` run on the merge is green, launch** (red:
    nothing; fix or revert, then a new pull request):
    `gh workflow run publish.yml --ref main -f sha=<the merge commit>`.
-   Once `build` wrote the approval brief in the run's summary, give the
-   maintainer, in the conversation and on the pull request: the run's
-   link, the brief's key lines, what changes for users, the main risk,
-   and what you would look at. Wait for their approval; a failed run is
+   Once its `brief` job wrote the approval brief, post in the conversation
+   and on the pull request the run's link, the brief's key lines, what
+   changes for users, the main risk and what to look at. Wait for their approval; a failed run is
    re-run at the same commit, never launched again.
 9. **Check each release is served,** on both origins:
 
@@ -75,5 +74,5 @@ doubt between a minor and a major, a major.
    (site-deploy.md, "Two origins"). A missing version is a red release.
 10. **Tell the issues** it ships: for each widget,
     `git log --first-parent --format=%s <its last release.json's commit>..<merge> -- widgets/<slug>`
-    gives the pull requests; each one's `Closes #n` (in its body) gets one
-    comment naming the version.
+    gives the pull requests; each one's `Closes #n` gets one comment
+    naming the version.

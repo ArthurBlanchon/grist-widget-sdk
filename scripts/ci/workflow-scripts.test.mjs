@@ -146,9 +146,9 @@ export function sparseJobs(text) {
   })
 }
 
-/** Whether a sparse checkout holds a file: a path it lists, or under one; in cone mode also a file at the root or directly in a listed folder's parents. */
+/** Whether a sparse checkout holds a file: a path it lists (a leading `/` anchors a non-cone one at the root), or under one; in cone mode also a file at the root or directly in a listed folder's parents. */
 export function holds({ paths, cone }, file) {
-  const dirs = paths.map((p) => p.replace(/\/$/, ""))
+  const dirs = paths.map((p) => (cone ? p : p.replace(/^\//, "")).replace(/\/$/, ""))
   if (dirs.some((p) => file === p || file.startsWith(`${p}/`))) return true
   if (!cone) return false
   const parent = file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : ""

@@ -1,16 +1,21 @@
 #!/usr/bin/env node
 // The approval brief (ADR 0034, amended): what the maintainer reads before
 // approving the `npm` or `publication` environment. The agent launches
-// release.yml and publish.yml; their build job runs this and appends it to
-// its job summary, which the run page shows above "Review deployments",
-// where GitHub's notification takes the reviewer.
+// release.yml and publish.yml; their `brief` job runs this and appends it
+// to its job summary, which the run page shows above "Review deployments",
+// where GitHub's notification takes the reviewer. That job installs
+// nothing and runs only this commit's scripts, on the build's artifacts
+// once their digests are checked: no code the build ran can write it.
 //
 //   node scripts/release/approval-brief.mjs npm --packed <dir of tarballs>
-//   node scripts/release/approval-brief.mjs widgets --dist <widgets-dist checkout> [slug@version ...]
+//   node scripts/release/approval-brief.mjs widgets --dist <widgets-dist checkout, with the build's archive over it> [slug@version ...]
 //
-// Environment: GITHUB_REPOSITORY, SHA (the commit released; GITHUB_SHA
-// otherwise), GH_TOKEN for gh, DEV_URL (unset: https://dev.gristwidgets.com),
-// GITHUB_STEP_SUMMARY (unset: the brief goes to stdout).
+// Without slug@version, the widget versions are those whose release.json
+// names the commit. Environment: GITHUB_REPOSITORY, SHA (the commit
+// released; GITHUB_SHA otherwise), GH_TOKEN for gh, MAINTAINER and
+// RELEASE_AGENT (whose `## Release review` comments count), DEV_URL
+// (unset: https://dev.gristwidgets.com), GITHUB_STEP_SUMMARY (unset: the
+// brief goes to stdout).
 //
 // It says what is released and where it comes from, what users will read,
 // what can't be taken back, and where to try it. Each fact it can't fetch
@@ -215,11 +220,15 @@ export function originSection(origin) {
   const lines = ["### Where it comes from", ""]
   const { pr, review, ci } = origin
   if (pr?.number) lines.push(`- Pull request [#${pr.number}](${pr.url}): ${pr.title}`)
-  else lines.push(`- ⚠ **No pull request found merged at this commit**${pr?.error ? ` (${pr.error})` : ""}`)
+  else {
+    const contains = pr?.contains?.length ? `; ${pr.contains.map((n) => `#${n}`).join(", ")} only contains it` : ""
+    lines.push(`- ⚠ **No pull request merged at this commit**${pr?.error ? ` (${pr.error})` : ""}${contains}`)
+  }
   if (review?.url) {
-    const head = review.namesHead ? `, naming the head merged (${short(pr.head)})` : `. ⚠ **It doesn't name the head merged (${short(pr?.head)})**`
+    const head = review.namesHead ? `, naming the head merged (${short(pr.head)})` : `. ⚠ **It doesn't name the head merged (${pr?.head ?? "unknown"})**`
     lines.push(`- [Its release review](${review.url}), by ${review.author}${head}`)
-  } else lines.push(`- ⚠ **No release review found**${review?.error ? ` (${review.error})` : pr?.number ? ` on #${pr.number}` : ""}`)
+  } else if (pr?.number) lines.push(`- ⚠ **No release review found**${review?.error ? ` (${review.error})` : ` on #${pr.number} by the maintainer or the release agent`}`)
+  for (const other of review?.others ?? []) lines.push(`- ⚠ **A [\`## Release review\` comment](${other.url}) by ${other.author}**, neither the maintainer nor the release agent: not the review`)
   if (ci?.ok) lines.push(`- main's ci at this commit: green ([run](${ci.url}))`)
   else lines.push(`- ⚠ **main's ci at this commit: ${ci?.message ?? "unknown"}**`)
   return `${lines.join("\n")}\n`
@@ -253,8 +262,10 @@ function proofLines(jobs, names) {
 }
 
 /** The npm release's brief. */
-export function npmBrief({ sha, packages, origin }) {
-  const head = packages.map((p) => {
+export function npmBrief({ sha, packages: all, origin }) {
+  const packages = all.filter((p) => !p.onNpm)
+  const head = all.map((p) => {
+    if (p.onNpm) return `- **${p.name}** ${p.to}: already on npm, not published by this run`
     const from = p.from ? `${p.from} → ` : ""
     const size = sizeChange(p.size?.from?.unpackedSize, p.size?.to?.unpackedSize, mb)
     const files = p.size?.to ? `, ${p.size.to.files} files${p.size.from && p.size.from.files !== p.size.to.files ? ` (was ${p.size.from.files})` : ""}` : ""
@@ -387,21 +398,32 @@ function pages(api, path) {
   return out
 }
 
-/** The pull request merged at `sha`, its release review, main's ci run and its jobs. */
-export function gatherOrigin(io, sha) {
+/**
+ * The pull request merged at `sha` (only one whose merge commit it is),
+ * its release review (the last `## Release review` comment by one of
+ * `reviewers`, the maintainer and the release agent; any other author's is
+ * listed apart), main's ci run and its jobs.
+ */
+export function gatherOrigin(io, sha, reviewers = []) {
   const origin = { pr: null, review: null, ci: null, jobs: null }
+  const trusted = new Set(reviewers.filter(Boolean).map((r) => r.toLowerCase()))
   try {
     const pulls = io.api(`repos/${io.repo}/commits/${sha}/pulls`)
-    const pr = pulls.find((p) => p.merge_commit_sha === sha) ?? pulls[0]
-    origin.pr = pr ? { number: pr.number, title: pr.title, url: pr.html_url, head: pr.head?.sha } : { error: "none associated with the commit" }
+    const pr = pulls.find((p) => p.merge_commit_sha === sha)
+    origin.pr = pr ? { number: pr.number, title: pr.title, url: pr.html_url, head: pr.head?.sha } : { contains: pulls.map((p) => p.number) }
   } catch (e) {
     origin.pr = { error: reason(e) }
   }
   if (origin.pr?.number) {
     try {
       const comments = pages(io.api, `repos/${io.repo}/issues/${origin.pr.number}/comments`)
-      const found = comments.filter((c) => String(c.body ?? "").trimStart().startsWith("## Release review")).at(-1)
-      origin.review = found ? { url: found.html_url, author: found.user?.login ?? "unknown", namesHead: Boolean(origin.pr.head) && found.body.includes(short(origin.pr.head)) } : null
+      const reviews = comments.filter((c) => String(c.body ?? "").trimStart().startsWith("## Release review"))
+      const author = (c) => c.user?.login ?? "unknown"
+      const found = reviews.filter((c) => trusted.has(author(c).toLowerCase())).at(-1)
+      const others = reviews.filter((c) => !trusted.has(author(c).toLowerCase())).map((c) => ({ url: c.html_url, author: author(c) }))
+      // The whole head, never a prefix anyone can type.
+      const namesHead = Boolean(found) && /^[0-9a-f]{40}$/.test(origin.pr.head ?? "") && found.body.includes(origin.pr.head)
+      origin.review = { ...(found ? { url: found.html_url, author: author(found), namesHead } : {}), others }
     } catch (e) {
       origin.review = { error: reason(e) }
     }
@@ -422,9 +444,12 @@ export function gatherNpm(io, sha, packedDir) {
   return PUBLISHED.map((dir) => {
     const manifest = JSON.parse(io.readAt(sha, `${dir}/package.json`))
     const { name, version: to } = manifest
-    const p = { name, to, from: null, fromSource: "unknown", deps: null, size: { from: null, to: null }, changelog: null }
+    const p = { name, to, from: null, fromSource: "unknown", deps: null, size: { from: null, to: null }, changelog: null, onNpm: false }
     try {
-      p.from = previousVersion([].concat(io.npmJson(["view", name, "versions"]) ?? []), to)
+      const versions = [].concat(io.npmJson(["view", name, "versions"]) ?? [])
+      // release.yml's publish skips it: nothing of it is released here.
+      if (versions.includes(to)) return { ...p, onNpm: true, fromSource: "npm" }
+      p.from = previousVersion(versions, to)
       p.fromSource = "npm"
     } catch {
       try {
@@ -465,8 +490,23 @@ function bundleBytes(dir) {
   return jsGzipBytes(dir, readdirSync(dir).filter((f) => /^grist-plugin-api-.*\.js$/.test(f)))
 }
 
-/** Each widget version released (`slug@version`), from the widgets-dist checkout the build filled. */
-export function gatherWidgets(io, sha, distDir, released) {
+/** `slug@version` of each version in a widgets-dist checkout whose release.json names `sha`: the ones this publication releases. */
+export function releasedAt(distDir, sha) {
+  const out = []
+  for (const [slug, list] of Object.entries(releasedVersions(distDir))) {
+    for (const v of list) {
+      try {
+        if (JSON.parse(readFileSync(join(distDir, slug, v, "release.json"), "utf8")).commit === sha) out.push(`${slug}@${v}`)
+      } catch {
+        // No release.json: not a release of this commit.
+      }
+    }
+  }
+  return out.sort()
+}
+
+/** Each widget version released (`slug@version`), from a widgets-dist checkout with the build's archive over it. */
+export function gatherWidgets(io, sha, distDir, released = releasedAt(distDir, sha)) {
   const versions = releasedVersions(distDir)
   return released.map((entry) => {
     const [slug, to] = entry.split("@")
@@ -524,13 +564,13 @@ function main() {
   let brief
   try {
     const io = realIo(root, repo)
-    const origin = gatherOrigin(io, sha)
+    const origin = gatherOrigin(io, sha, [process.env.MAINTAINER, process.env.RELEASE_AGENT])
     if (what === "npm") brief = npmBrief({ sha, packages: gatherNpm(io, sha, flag("--packed")), origin })
     else {
       const dist = flag("--dist")
-      const released = args.filter((a, i) => /^[a-z0-9-]+@\d+\.\d+\.\d+$/.test(a) && args[i - 1] !== "--dist")
+      const listed = args.filter((a, i) => /^[a-z0-9-]+@\d+\.\d+\.\d+$/.test(a) && args[i - 1] !== "--dist")
       const devUrl = (process.env.DEV_URL || "https://dev.gristwidgets.com").replace(/\/+$/, "")
-      brief = widgetsBrief({ sha, site: gatherSite(io, sha), widgets: gatherWidgets(io, sha, dist, released), origin, devUrl })
+      brief = widgetsBrief({ sha, site: gatherSite(io, sha), widgets: gatherWidgets(io, sha, dist, listed.length ? listed : undefined), origin, devUrl })
     }
   } catch (e) {
     brief = `## ⚠ The approval brief failed\n\n${reason(e)}\n\nDon't approve on this page alone: ask the agent, or reject.\n`

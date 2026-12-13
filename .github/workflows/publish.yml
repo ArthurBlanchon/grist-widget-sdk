@@ -22,9 +22,12 @@ run-name: Publish at ${{ inputs.sha }}
 #     (scripts/widgets/release.mjs, demos.mjs), then the production site
 #     twice (scripts/build-site.mjs, SITE_TARGET=production), github.io's
 #     into docs/ and gristwidgets.com's into root/. Each handed on as an
-#     archive with its sha256. Its summary ends with the approval brief
-#     (scripts/release/approval-brief.mjs), which the run page shows above
-#     "Review deployments".
+#     archive with its sha256.
+#   - `brief`: the approval brief (scripts/release/approval-brief.mjs) in
+#     its summary, which the run page shows above "Review deployments":
+#     from this commit's scripts and a fresh widgets-dist with the
+#     digest-checked archive over it, as `publish` will check it,
+#     installing nothing, so no code the build ran writes it.
 #   - `publish`: in the `publication` environment, whose only reviewer is
 #     the maintainer and which only main may use, holding the deploy key.
 #     It installs nothing and runs no code of the repository's but the
@@ -126,8 +129,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      actions: read          # the brief: main's ci run and its jobs
-      pull-requests: read    # the brief: the pull request and its release review
     outputs:
       base: ${{ steps.release.outputs.base }}
       widgets-digest: ${{ steps.release.outputs.digest }}
@@ -167,7 +168,6 @@ jobs:
             demos=$(node scripts/widgets/demos.mjs "$dist" --released "$added")
           fi
           echo "Released: ${added:-none}. Demos: ${demos:-none}." | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "released=$(printf '%s' "$added" | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
           git -C "$dist" add -A
           git -C "$dist" diff --cached --name-only --no-renames -z > "$RUNNER_TEMP/changed"
           if [ -s "$RUNNER_TEMP/changed" ]; then
@@ -217,22 +217,85 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-      # Each version against its last release, from widgets-dist as the
-      # build filled it. Never fails the job: what it can't read, it says.
-      - name: The approval brief
-        env:
-          SHA: ${{ inputs.sha }}
-          GH_TOKEN: ${{ github.token }}
-          RELEASED: ${{ steps.release.outputs.released }}
-          DEV_URL: ${{ vars.DEV_URL }}
+  # The approval brief the maintainer reads before approving `publication`.
+  # A job of its own: build ran the install, the widgets' builds and their
+  # demos, any of which could rewrite the brief's script or its inputs.
+  # This one installs nothing, checks out only what the brief reads at
+  # `sha`, and lays the archive over a fresh widgets-dist once its digest
+  # is build's: what `publish` will push.
+  brief:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read          # main's ci run and its jobs
+      pull-requests: read    # the pull request and its release review
+    env:
+      SHA: ${{ inputs.sha }}
+      BASE: ${{ needs.build.outputs.base }}
+      WIDGETS_DIGEST: ${{ needs.build.outputs.widgets-digest }}
+      WIDGETS_CHANGED: ${{ needs.build.outputs.widgets-changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          path: src
+          persist-credentials: false
+          sparse-checkout: |
+            /scripts/
+            /widgets/_shared/
+            /widgets/*/SPEC.md
+            /widgets/*/CHANGELOG.md
+            /apps/www/package.json
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - if: needs.build.outputs.widgets-changed == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.widgets-artifact }}
+          path: ${{ runner.temp }}/in
+
+      - name: Checkout widgets-dist
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: widgets-dist
+          path: widgets-dist
+          persist-credentials: false
+
+      - name: The new versions over widgets-dist, from the archive build made
         run: |
           set -euo pipefail
-          read -ra released <<< "$RELEASED"
-          node scripts/release/approval-brief.mjs widgets --dist "$WIDGETS_DIST_DIR" "${released[@]}"
+          [ "$(git -C widgets-dist rev-parse HEAD)" = "$BASE" ] || echo "::warning::widgets-dist moved since build read it ($BASE): publish will refuse this run" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$WIDGETS_CHANGED" = true ] || exit 0
+          file="$RUNNER_TEMP/in/widgets-release.tgz"
+          [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$WIDGETS_DIGEST" ] || { echo "::error::widgets-release.tgz is not the archive build made"; exit 1; }
+          tar -C widgets-dist -xzf "$file" --no-same-owner --no-same-permissions
 
+      # What it can't read, it says it couldn't, and never fails on that.
+      - name: The approval brief
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAINTAINER: ${{ vars.MAINTAINER }}
+          RELEASE_AGENT: ${{ vars.RELEASE_AGENT }}
+          DEV_URL: ${{ vars.DEV_URL }}
+        run: node src/scripts/release/approval-brief.mjs widgets --dist widgets-dist
+
+      - name: A warning, if the brief couldn't be written
+        if: failure()
+        run: |
+          printf '## ⚠ The approval brief failed\n\nThis run has no brief: reject it, or ask the agent why before approving.\n' >> "$GITHUB_STEP_SUMMARY"
+
+  # After `brief`, so the brief is on the page before the approval prompt.
+  # Its failure doesn't hold a publication back (a fix waits on no GitHub
+  # hiccup): its job shows red, its summary warns, and the maintainer's
+  # approval stays the lock.
   publish:
-    needs: [plan, build]
-    if: needs.build.result == 'success'
+    needs: [plan, build, brief]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     environment: publication
     # One publication at a time, never cancelled mid-flight. On this job

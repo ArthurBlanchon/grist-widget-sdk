@@ -49,7 +49,7 @@ never add a token.
    gh workflow run release.yml --ref main -f sha=<the merge commit>
    ```
 
-7. **Hand it to the maintainer,** once `publish-build` wrote the
+7. **Hand it to the maintainer,** once its `brief` job wrote the
    approval brief in the run's summary, in the conversation and on the
    release pull request: the run's link; the brief's key lines (versions,
    review, ci); what changes for users; the main risk; what you would

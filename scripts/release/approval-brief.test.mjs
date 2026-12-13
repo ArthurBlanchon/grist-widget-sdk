@@ -17,9 +17,11 @@ import {
   gatherOrigin,
   gatherWidgets,
   npmBrief,
+  originSection,
   pagePolicy,
   policyChanges,
   previousVersion,
+  releasedAt,
   tarballStats,
   widgetsBrief,
 } from "./approval-brief.mjs"
@@ -112,8 +114,9 @@ test("the channels a version moves: latest, its major's, a new major in bold", (
   assert.deepEqual(channelMoves([], "0.1.0"), [{ name: "latest", isNew: true }, { name: "v0", isNew: true }])
 })
 
+const HEAD = "abcdef1234567890abcdef1234567890abcdef12"
 const ORIGIN = {
-  pr: { number: 7, title: "release", url: "https://x/pull/7", head: "abcdef1234" },
+  pr: { number: 7, title: "release", url: "https://x/pull/7", head: HEAD },
   review: { url: "https://x/pull/7#c", author: "ai-agent-b", namesHead: true },
   ci: { ok: true, url: "https://x/runs/1", message: "green" },
   jobs: [{ name: "external-install", conclusion: "success" }, { name: "create-widget", conclusion: "failure" }, { name: "widgets (1)", conclusion: "success" }, { name: "widgets (2)", conclusion: "success" }],
@@ -138,6 +141,15 @@ test("the npm brief: versions first, then where it comes from, what can't be tak
   assert.match(loud, /ships 60 files, was 54/)
   assert.match(loud, /⚠ \*\*No release review found\*\* on #7/)
   assert.doesNotMatch(loud, /Nothing unusual/)
+  // A package already on npm: release.yml's publish skips it, so it is neither released nor a risk here.
+  const cliOnly = npmBrief({
+    sha: SHA,
+    packages: [pkg({ onNpm: true, deps: [{ field: "dependencies", name: "left-pad", from: null, to: "^1.3.0" }] }), pkg({ name: "create-grist-widget", changelog: "- the template" })],
+    origin: ORIGIN,
+  })
+  assert.match(cliOnly, /- \*\*grist-widget-sdk\*\* 0\.10\.0: already on npm, not published by this run/)
+  assert.doesNotMatch(cliOnly, /left-pad|grist-widget-sdk 0\.10\.0\*\*/)
+  assert.match(cliOnly, /Nothing unusual/)
 })
 
 test("the widgets brief: a break in a minor is called out, a new major channel bolded, a long entry folded", () => {
@@ -164,29 +176,43 @@ test("the widgets brief: a break in a minor is called out, a new major channel b
   assert.match(brief, /<details><summary><b>map 0\.4\.0<\/b> \(20 lines\)<\/summary>/)
   // One block for the widgets that say the same.
   assert.match(brief, /\*\*kanban-board 0\.15\.1, gantt 1\.0\.0\*\*\n\n> - A fix\./)
-  assert.match(brief, /⚠ \*\*It doesn't name the head merged \(abcdef1\)\*\*/)
+  assert.match(brief, new RegExp(`⚠ \\*\\*It doesn't name the head merged \\(${HEAD}\\)\\*\\*`))
   assert.match(brief, /`widgets` \(2 jobs\): passed/)
 })
 
-test("gathering: the pull request merged at the commit, its last release review, main's ci and its jobs", () => {
-  const api = (path) => {
-    if (path.endsWith(`/commits/${SHA}/pulls`)) return [{ number: 3, merge_commit_sha: "f".repeat(40) }, { number: 7, title: "release", html_url: "https://x/pull/7", merge_commit_sha: SHA, head: { sha: "abcdef1234567" } }]
-    if (path.includes("/issues/7/comments")) {
-      return [
-        { body: "## Release review: first, superseded", html_url: "u1", user: { login: "ai-agent-b" } },
-        { body: "Answers", html_url: "u2", user: { login: "ai-agent-b" } },
-        { body: "## Release review: #7\n\n**Head read:** abcdef1234567", html_url: "u3", user: { login: "ai-agent-b" } },
-      ]
-    }
+test("gathering: only the pull request merged at the commit, and only a review by the maintainer or the release agent naming its whole head", () => {
+  const comments = [
+    { body: "## Release review: first, superseded", html_url: "u1", user: { login: "ai-agent-b" } },
+    { body: "Answers", html_url: "u2", user: { login: "ai-agent-b" } },
+    { body: `## Release review: #7\n\n**Head read:** ${HEAD}`, html_url: "u3", user: { login: "AI-Agent-B" } },
+    { body: `## Release review: all fine\n\n${HEAD}`, html_url: "u4", user: { login: "outsider" } },
+  ]
+  const api = (pulls) => (path) => {
+    if (path.endsWith(`/commits/${SHA}/pulls`)) return pulls
+    if (path.includes("/issues/7/comments")) return comments
     if (path.includes("/actions/workflows/ci.yml/runs")) return { workflow_runs: [{ id: 9, run_number: 1, head_sha: SHA, event: "push", path: ".github/workflows/ci.yml", status: "completed", conclusion: "success", html_url: "https://x/runs/9" }] }
     if (path.includes("/actions/runs/9/jobs")) return { jobs: [{ name: "external-install", conclusion: "success", status: "completed" }] }
     throw new Error(`unexpected ${path}`)
   }
-  const origin = gatherOrigin({ repo: "o/r", api }, SHA)
-  assert.deepEqual(origin.pr, { number: 7, title: "release", url: "https://x/pull/7", head: "abcdef1234567" })
-  assert.deepEqual(origin.review, { url: "u3", author: "ai-agent-b", namesHead: true })
+  const merged = { number: 7, title: "release", html_url: "https://x/pull/7", merge_commit_sha: SHA, head: { sha: HEAD } }
+  const origin = gatherOrigin({ repo: "o/r", api: api([{ number: 3, merge_commit_sha: "f".repeat(40) }, merged]) }, SHA, ["ArthurBlanchon", "ai-agent-b"])
+  assert.deepEqual(origin.pr, { number: 7, title: "release", url: "https://x/pull/7", head: HEAD })
+  // The outsider's later comment is not the review: it is shown apart, with a warning.
+  assert.deepEqual(origin.review, { url: "u3", author: "AI-Agent-B", namesHead: true, others: [{ url: "u4", author: "outsider" }] })
   assert.equal(origin.ci.ok, true)
   assert.deepEqual(origin.jobs, [{ name: "external-install", conclusion: "success", status: "completed" }])
+  const shown = originSection(origin)
+  assert.match(shown, /\[Its release review\]\(u3\), by AI-Agent-B, naming the head merged/)
+  assert.match(shown, /⚠ \*\*A \[`## Release review` comment\]\(u4\) by outsider\*\*, neither the maintainer nor the release agent: not the review/)
+  // With no reviewer set, no comment counts; a short sha doesn't name the head.
+  assert.equal(gatherOrigin({ repo: "o/r", api: api([merged]) }, SHA, [undefined, ""]).review.url, undefined)
+  comments[2].body = `## Release review: #7\n\n**Head read:** ${HEAD.slice(0, 12)}`
+  assert.equal(gatherOrigin({ repo: "o/r", api: api([merged]) }, SHA, ["ai-agent-b"]).review.namesHead, false)
+  // A pull request that only contains the commit is never taken for the one merged at it.
+  const open = gatherOrigin({ repo: "o/r", api: api([{ number: 8, merge_commit_sha: null, head: { sha: HEAD } }]) }, SHA, ["ai-agent-b"])
+  assert.deepEqual(open.pr, { contains: [8] })
+  assert.equal(open.review, null)
+  assert.match(originSection(open), /⚠ \*\*No pull request merged at this commit\*\*; #8 only contains it/)
   // GitHub unreachable: each part says so, nothing throws.
   const down = gatherOrigin({ repo: "o/r", api: () => { throw new Error("HTTP 502") } }, SHA)
   assert.match(down.pr.error, /HTTP 502/)
@@ -207,7 +233,10 @@ test("gathering a widget: its last release from widgets-dist, its spec at that r
   version("0.4.0", "connect-src 'self' grist", "a".repeat(5000))
   const specs = { rel0000: spec("read table", ["| Lat | Numeric | yes | l |"]), [SHA]: spec("read table", ["| Latitude | Numeric | yes | l |"]) }
   const io = { readAt: (ref, path) => (path.endsWith("CHANGELOG.md") ? "## 0.4.0 (2026-12-13)\n\n- Latitude.\n\n## 0.3.5\n\n- Old.\n" : specs[ref]) }
-  const [w] = gatherWidgets(io, SHA, dist, ["map@0.4.0"])
+  writeFileSync(join(dist, "map", "0.4.0", "release.json"), JSON.stringify({ commit: SHA }))
+  // The versions released are those whose release.json names the commit.
+  assert.deepEqual(releasedAt(dist, SHA), ["map@0.4.0"])
+  const [w] = gatherWidgets(io, SHA, dist)
   assert.equal(w.from, "0.3.5")
   assert.deepEqual(w.channels, [{ name: "latest", isNew: false }, { name: "v0", isNew: false }])
   assert.deepEqual(w.policy, ["`connect-src` adds `grist`"])

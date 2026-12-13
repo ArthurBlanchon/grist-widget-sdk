@@ -23,10 +23,12 @@ run-name: release at ${{ inputs.sha }}
 #                  commit, with no changeset pending. Nothing to publish:
 #                  the run ends green (a dry dispatch). A version left
 #                  unpublished by another commit fails it.
-#   publish-build  The packages packed, with their release notes, and the
-#                  approval brief in its summary
-#                  (scripts/release/approval-brief.mjs), which the run page
-#                  shows above "Review deployments".
+#   publish-build  The packages packed, with their release notes.
+#   brief          The approval brief (scripts/release/approval-brief.mjs)
+#                  in its summary, which the run page shows above "Review
+#                  deployments": from this commit's scripts and the
+#                  digest-checked tarballs, installing nothing, so no code
+#                  the build ran writes it.
 #   publish        Published over OIDC (tag: latest), with their git tags
 #                  at the commit and GitHub Releases. Only this job uses
 #                  the `npm` environment, whose reviewer is the maintainer.
@@ -114,16 +116,13 @@ jobs:
         name: What this commit asks for
         run: node scripts/release/release-plan.mjs
 
-  # The tarballs npm will get and their release notes, with no credential,
-  # and the approval brief the maintainer reads before approving `npm`.
+  # The tarballs npm will get and their release notes, with no credential.
   publish-build:
     needs: plan
     if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      actions: read          # the brief: main's ci run and its jobs
-      pull-requests: read    # the brief: the pull request and its release review
     outputs:
       digest: ${{ steps.pack.outputs.digest }}
       artifact: ${{ steps.upload.outputs.artifact-id }}
@@ -167,18 +166,71 @@ jobs:
           path: ${{ runner.temp }}/npm.tgz
           retention-days: 30
           if-no-files-found: error
-      # Never fails the job: what it can't read, it says it couldn't.
+
+  # The approval brief the maintainer reads before approving `npm`. A job of
+  # its own: publish-build ran the install, the build and prepack, any of
+  # which could rewrite the brief's script or its inputs. This one installs
+  # nothing, checks out only what the brief reads at `sha`, and reads the
+  # tarballs once their digest is publish-build's.
+  brief:
+    needs: [plan, publish-build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read          # main's ci run and its jobs
+      pull-requests: read    # the pull request and its release review
+    env:
+      SHA: ${{ inputs.sha }}
+      DIGEST: ${{ needs.publish-build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            /scripts/
+            /widgets/_shared/
+            /packages/core/package.json
+            /packages/core/CHANGELOG.md
+            /packages/create-grist-widget/package.json
+            /packages/create-grist-widget/CHANGELOG.md
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.publish-build.outputs.artifact }}
+          path: ${{ runner.temp }}/in
+      - name: The tarballs publish-build made
+        run: |
+          set -euo pipefail
+          file="$RUNNER_TEMP/in/npm.tgz"
+          [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$DIGEST" ] || { echo "::error::npm.tgz is not the artifact publish-build made"; exit 1; }
+          mkdir "$RUNNER_TEMP/npm"
+          tar -C "$RUNNER_TEMP/npm" -xzf "$file" --no-same-owner --no-same-permissions
+      # What it can't read, it says it couldn't, and never fails on that.
       - name: The approval brief
         env:
-          SHA: ${{ inputs.sha }}
           GH_TOKEN: ${{ github.token }}
+          MAINTAINER: ${{ vars.MAINTAINER }}
+          RELEASE_AGENT: ${{ vars.RELEASE_AGENT }}
         run: node scripts/release/approval-brief.mjs npm --packed "$RUNNER_TEMP/npm"
+      - name: A warning, if the brief couldn't be written
+        if: failure()
+        run: |
+          printf '## ⚠ The approval brief failed\n\nThis run has no brief: reject it, or ask the agent why before approving.\n' >> "$GITHUB_STEP_SUMMARY"
 
   # Publishes the tarballs over OIDC, then tags and releases. Installs
   # nothing and runs no code of the repository's, the packages' lifecycle
   # scripts included.
+  # After `brief`, so the brief is on the page before the approval prompt.
+  # Its failure doesn't hold a release back (a security fix waits on no
+  # GitHub hiccup): its job shows red, its summary warns, and the
+  # maintainer's approval stays the lock.
   publish:
-    needs: [plan, publish-build]
+    needs: [plan, publish-build, brief]
+    if: ${{ !cancelled() && needs.publish-build.result == 'success' }}
     runs-on: ubuntu-latest
     # One publish at a time, never cancelled half-way.
     concurrency:

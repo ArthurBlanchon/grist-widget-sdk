@@ -1,6 +1,6 @@
 # 0004. One version, one weekly train, published from main only
 
-- **Status:** accepted; amended by
+- **Status:** superseded by [0034](./0034-the-solo-factory.md) (2026-12-13); before that, accepted; amended by
   [ADR 0029](./0029-releases-on-demand.md): no weekly cadence, a release
   is cut when the maintainer wants one; and by
   [ADR 0033](./0033-dependabot-replaced.md): a Dependabot pull request

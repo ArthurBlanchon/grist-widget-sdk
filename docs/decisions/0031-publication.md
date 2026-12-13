@@ -1,6 +1,6 @@
 # 0031. Nothing reaches the people using the site without a publication; `main` is dev
 
-- **Status:** accepted on its merge (#218), on the maintainer's go; in
+- **Status:** superseded by [0034](./0034-the-solo-factory.md) (2026-12-13); before that, accepted on its merge (#218), on the maintainer's go; in
   force since 2026-12-12. Parts 1 to 4 have merged (#218; #219; #220,
   #221 and #222; part 4 with the consolidation of the rules), the first
   publication shipped (#223), and decision 6's settings were in place the

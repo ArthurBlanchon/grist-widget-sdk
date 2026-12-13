@@ -1,6 +1,6 @@
 # 0020. What agents do to issues on their own
 
-- **Status:** accepted
+- **Status:** superseded by [0034](./0034-the-solo-factory.md) (2026-12-13); before that, accepted
 - **Date:** 2026-11-16
 - **Extends:** [ADR 0012](./0012-merge-authority.md), which covers pull
   requests and puts "anything the table doesn't list" under the go

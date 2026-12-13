@@ -59,7 +59,6 @@ export const RULES = {
     "scripts/smoke/",
     LOCKFILE,
   ],
-  real_widgets: ["packages/core/", "packages/create-grist-widget/", "scripts/real-widgets/"],
   size: ["packages/core/", "templates/grist-widget-template-vite/", "scripts/ci/size-budget.mjs", LOCKFILE],
   // What every catalog widget builds on: a change here runs them all. A
   // change to one widget's folder runs that one (touchedWidgets).
@@ -70,7 +69,7 @@ export const RULES = {
     // The real-Grist check every batch runs (pnpm e2e:grist is a wrapper over it).
     "packages/create-grist-widget/src/check.mjs",
     "scripts/widgets/",
-    "scripts/real-widgets/e2e-grist.mjs",
+    "scripts/real-grist/e2e-grist.mjs",
     "pnpm-workspace.yaml",
     // The root package.json defines e2e:grist, which every batch runs.
     "package.json",

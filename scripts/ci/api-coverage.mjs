@@ -29,7 +29,7 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url))
 
 /** Names on their way out, each with why it may go unused. A new one is a change to what CI runs: the maintainer's go. */
 export const ALLOWED = {
-  useWidgetMetadata: "deprecated: mountGristWidget() sets the page's metadata; removed with the reference widgets (M7)",
+  useWidgetMetadata: "deprecated: mountGristWidget() sets the page's metadata; kept for the widgets made before it",
 }
 
 /** Kinds that aren't checked: everything else (function, const, class, enum, namespace…) is a runtime name. */

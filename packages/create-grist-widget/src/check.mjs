@@ -1,7 +1,7 @@
 // create-grist-widget check <widget dir>... : embed each widget's build in a
 // real Grist and check it renders (ADR 0026, decision 1: the catalog's check,
 // in the CLI, for every widget). The catalog runs it through
-// scripts/real-widgets/e2e-grist.mjs (`pnpm e2e:grist`), a widget repository
+// scripts/real-grist/e2e-grist.mjs (`pnpm e2e:grist`), a widget repository
 // through `pnpm exec create-grist-widget check`.
 //
 // For each widget:

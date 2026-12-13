@@ -1,5 +1,5 @@
-// node --test "scripts/real-widgets/*.test.mjs": the pure parts of e2e-grist.mjs. The
-// Grist and browser parts run in the "Real widgets" workflow.
+// node --test "scripts/real-grist/*.test.mjs": the pure parts of e2e-grist.mjs. The
+// Grist and browser parts run in ci.yml's `widgets` job and in real-grist.yml.
 
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"

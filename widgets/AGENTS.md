@@ -102,4 +102,4 @@ From the repository root.
 | Shared components, theme, translations | `_shared/ui/`, `_shared/theme.css`, `_shared/i18n.ts` |
 | AC-volume's helper | `_shared/testing.ts` |
 | The build and its CSP | `_shared/vite.ts`, `_shared/csp.mjs` |
-| The real-Grist check | `../scripts/real-widgets/e2e-grist.mjs` |
+| The real-Grist check | `../scripts/real-grist/e2e-grist.mjs` |

@@ -64,5 +64,3 @@ add a token.
    Then the Releases page, and `template-canary.yml`'s run, which must be
    green. Widgets install a version once it is a day old: two releases
    hours apart would have them install one already replaced.
-
-After it, `upgrade-reference-widgets` when the maintainer asks.

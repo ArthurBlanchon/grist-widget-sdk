@@ -78,7 +78,7 @@ counts.
   up a widget through Grist's MCP server, which gained widget settings in
   August 2026.
 
-## Wave 1: the core, 10 reference widgets
+## Wave 1: the core, 10 widgets
 
 These answer the strongest demand, and together they use every part of
 the widget API at least twice: the selected row, all rows, writes, mapped

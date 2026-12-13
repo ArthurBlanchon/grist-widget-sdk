@@ -7,7 +7,7 @@
 // ["E", "KeyError"].
 //
 //   pnpm --filter grist-widget-sdk build
-//   node scripts/real-widgets/write-round-trip.mjs
+//   node scripts/real-grist/write-round-trip.mjs
 //
 // Needs Docker. Run by real-grist.yml, on demand, with the Grist image it is
 // given (GRIST_IMAGE), or the one create-grist-widget pins.

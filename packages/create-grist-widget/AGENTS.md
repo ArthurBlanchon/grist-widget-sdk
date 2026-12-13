@@ -10,14 +10,14 @@ at build time (`scripts/build-template.mjs`).
 
 - **Try a template or CLI change on a real widget before its pull request
   merges.**
-  - The reference widgets hold what unit tests don't foresee: shadcn
-    registries in `components.json`, providers or `lazy()` around `App`,
-    mocks in the smoke test.
-  - On a copy of one, run the changed `upgrade` (or scaffold), then
-    `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` and
-    `pnpm e2e:grist <dir>`.
-  - The Real widgets job repeats the typecheck, test and build on every
-    pull request touching `packages/`.
+  - Scaffold one, or take one made from an older template, and give it
+    what unit tests don't foresee: shadcn registries in `components.json`,
+    providers or `lazy()` around `App`, mocks in the smoke test.
+  - Run the changed `upgrade` (or scaffold), then `pnpm typecheck`,
+    `pnpm lint`, `pnpm test`, `pnpm build` and `pnpm e2e:grist <dir>`.
+  - CI's `create-widget` job scaffolds, upgrades and builds with the
+    packed CLI and SDK on every pull request touching `packages/`;
+    `template-canary.yml` scaffolds and deploys with the published ones.
 - **Before `upgrade` rewrites an older widget's `src/main.tsx`,** compare it
   with the template's, and move what is the widget's own (a provider, a
   `lazy()`) into `src/app/App.tsx` first.

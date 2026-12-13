@@ -64,7 +64,7 @@ Grist document
   declared columns, mapped, with typed rows. The emulator follows Grist,
   not the other way round: a widget that passes in the emulator and fails
   in a real Grist points at a gap in the emulator
-  ([real widgets](./operations/real-widgets.md)).
+  ([testing](./operations/testing.md#real-grist)).
 - **The replica document** is the one JSON shape for a snapshot of a Grist
   document: its tables, columns, and optionally rows. `useGristSchema()`
   produces it, the emulator takes it, and tests use it as fixtures. Its
@@ -101,7 +101,7 @@ origins, GitHub Pages and Cloudflare Pages
 `apps/www` does not depend on `grist-widget-sdk`, so an SDK change cannot
 break the docs deploy.
 
-## The catalog, its channels and the reference widgets
+## The catalog, its channels and the template
 
 - **The catalog** is `widgets/<slug>/`, one `SPEC.md` each, with the shared
   shadcn UI in `widgets/_shared/` ([ADR 0007](./decisions/0007-widget-factory.md),
@@ -114,14 +114,11 @@ break the docs deploy.
   ([ADR 0013](./decisions/0013-widget-channels.md)). Each release carries
   everything it runs, Grist's plugin API included
   ([ADR 0016](./decisions/0016-widget-csp.md)).
-- **The six reference widgets** (separate repositories, made from the
-  template) are checked against every SDK pull request by the Real widgets
-  job ([real widgets](./operations/real-widgets.md)), with the SDK and
-  the CLI packed as npm ships them. They stay for now, as the external
-  widgets of record ([ADR 0026](./history/decisions/0026-one-maintenance-model.md), amending
-  [ADR 0011](./decisions/0011-reference-widgets-retired.md)).
-  awesome-grist-widgets, which lists them, is absorbed into the catalog
-  then archived (the plan to 0.8.0, M7); their entries move with it.
+- **The template is the only external widget the factory checks:**
+  `template-canary.yml` scaffolds it from the published CLI and deploys it
+  ([ADR 0035](./decisions/0035-template-only-external-widget.md)).
+  awesome-grist-widgets is absorbed into the catalog then archived (the
+  plan to 0.8.0, M7).
 
 ## Design rules
 

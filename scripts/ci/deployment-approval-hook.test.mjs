@@ -34,6 +34,26 @@ test("reviewing a deployment is refused, however gh, curl or a script sends it",
   assert.ok(refusal({ tool_name: "mcp__github__cancel_workflow_run", tool_input: { run_id: 123 } }))
 })
 
+test("launching a release or a publication is refused: the maintainer launches them", () => {
+  const SHA = "0123456789abcdef0123456789abcdef01234567"
+  for (const command of [
+    `gh workflow run release.yml -f sha=${SHA}`,
+    `gh workflow run publish.yml --ref main -f sha=${SHA}`,
+    `gh workflow run Publish -f sha=${SHA}`,
+    `cd x && gh workflow run release.yml -f sha=${SHA}`,
+    `gh api -X POST repos/ArthurBlanchon/grist-widget-sdk/actions/workflows/release.yml/dispatches -f ref=main -f inputs[sha]=${SHA}`,
+    `curl -X POST https://api.github.com/repos/o/r/actions/workflows/publish.yml/dispatches -d '{"ref":"main"}'`,
+  ]) {
+    assert.match(bash(command) ?? "", /never launches release\.yml or publish\.yml/, command)
+  }
+  assert.ok(refusal({ tool_name: "mcp__github__actions_run_trigger", tool_input: { method: "run_workflow", workflow_id: "release.yml", ref: "main" } }))
+  // Other workflows, and reading these, go through.
+  assert.equal(bash("gh workflow run real-widgets.yml"), null)
+  assert.equal(bash("gh api repos/o/r/actions/workflows/release.yml/runs"), null)
+  assert.equal(bash("gh workflow view release.yml"), null)
+  assert.equal(bash(`cat > notes.md <<'EOF'\nLaunch it:\n\n    gh workflow run release.yml -f sha=${SHA}\nEOF`), null)
+})
+
 test("reading them, and everything else, goes through", () => {
   for (const command of [
     `gh api ${RUN}/pending_deployments`,

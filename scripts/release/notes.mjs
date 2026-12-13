@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// The text release.yml's credential-holding jobs post, written beforehand in
-// a job that holds none (ADR 0028, decision 2):
+// The release notes, written by a job that holds no credential (ADR 0028,
+// decision 2), and the release pull request's body, written in the session:
 //
-//   node scripts/release/notes.mjs version-pr     the Version Packages pull request's body
+//   node scripts/release/notes.mjs version-pr     the release pull request's body, after `pnpm run version-packages`
 //   node scripts/release/notes.mjs release <dir>  the GitHub Release's notes for <dir>'s version
 //
 // Both read the published packages' package.json and CHANGELOG.md, as
@@ -33,7 +33,7 @@ export function cap(text, max = MAX_BODY) {
   return `${text.slice(0, max)}\n\n…cut here: the full entries are in each package's CHANGELOG.md.`
 }
 
-/** The Version Packages pull request's body, from each package's name, version and changelog. */
+/** The release pull request's body, from each package's name, version and changelog. */
 export function versionPrBody(packages) {
   const sections = packages.map(({ name, version, changelog }) => `## ${name}@${version}\n\n${changelogSection(changelog, version) ?? "No entry."}`)
   return cap(

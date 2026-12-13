@@ -13,16 +13,16 @@ of everything each widget's build takes in since its last release, not
 only the diff (what that review reads is in `independent-review.md`: each
 widget's directory, `widgets/_shared/`, `packages/core`, the lockfile and
 the catalog, `.github/` and `scripts/`, and the warnings merged since),
-answers it, and merges at the head it read (`AGENTS.md`). The
-maintainer's approval of the `publication` environment, after reading
-that review, releases it. If in doubt between a minor and a
+answers it, and merges at the head it read (`AGENTS.md`). The maintainer
+launches `publish.yml` at the merge commit and approves its `publication`
+environment, after reading that review: that releases it. If in doubt between a minor and a
 major, it is a major.
 **Calls:** nothing; `catalog-upgrade` and `fix-issue` leave the work this
 skill releases.
 
 A widget's release is a publication: the pull request raises the site's
-version (`apps/www/package.json`) with the widgets', and on its merge
-`publish.yml` builds each version `widgets-dist` doesn't have, once, for
+version (`apps/www/package.json`) with the widgets', and `publish.yml`,
+launched at its merge commit, builds each version `widgets-dist` doesn't have, once, for
 good, and the site with them
 ([ADR 0009](../../../docs/decisions/0009-install-urls.md),
 [ADR 0013](../../../docs/decisions/0013-widget-channels.md),
@@ -79,19 +79,15 @@ good, and the site with them
    say for every change on screen whether it is intended. Bring it up to
    date with `main`, post the release review on it and answer it, then
    merge pinned to the reviewed head, only while the head is that commit
-   and contains `main`'s tip, and tell the maintainer the release waits
-   for their approval, with the review's link. Just before the merge,
-   disarm any auto-merge into `main` (one would merge behind the release)
-   (`gh api "repos/ArthurBlanchon/grist-widget-sdk/pulls?base=main&state=open&per_page=100" --jq '.[] | select(.auto_merge) | .number'`
-   lists them), and list them again right after it. After it, merge
-   nothing into `main` until `Publish` on the merge commit has pushed
-   `widgets-dist` and `site` (`AGENTS.md`'s freeze): a newer push's run refuses to
-   release from a changed tree, and the release commit's run must then run
-   again.
-5. **After the merge, wait for the publication:** its `publish` job
-   waits for the maintainer's approval of `publication`. Never
-   approve, reject or cancel it yourself (`AGENTS.md`; a hook refuses it):
-   tell the maintainer it waits, and wait. A release they refuse is
+   and contains `main`'s tip. Then give the maintainer the review's link
+   and the command, with the merge commit on `main`:
+   `gh workflow run publish.yml --ref main -f sha=<the merge commit>`
+   (or *Run workflow* in the Actions tab). The run publishes that
+   commit's tree, whatever merges after it.
+5. **After the merge, wait for the publication:** the maintainer launches
+   it and approves its `publication` environment. Never launch it, and
+   never approve, reject or cancel it yourself (`AGENTS.md`; a hook
+   refuses both): wait for them to say it ran. A release they refuse is
    reverted in a pull request of its own. Then **close the issues** whose fixes it ships (their pull
    requests said "Refs #n"), each with one comment naming the version.
    Then **check each release is served** on both origins

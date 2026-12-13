@@ -114,16 +114,29 @@ would weigh on every install. A new version is a change to
 ## The publication
 
 Nothing reaches the people using the site without a publication the
-maintainer approves ([ADR 0031](../decisions/0031-publication.md)). A
-publication is the merge of the pull request that raises the site's
+maintainer launches and approves ([ADR 0031](../decisions/0031-publication.md),
+[ADR 0034](../decisions/0034-the-solo-factory.md)). A publication starts
+with the pull request that raises the site's
 version (`apps/www/package.json`, private) and the versions of the
 catalog widgets it releases, each with its changelog entry. It gets its
 release review (`independent-review.md`), and merges as `AGENTS.md`'s
-release row says. `publish.yml` then runs on that push:
+release row says. The agent then gives the maintainer the command, with
+the merge commit on `main`:
 
-1. **`plan`** reads whether the push raises the site's version. A push
-   that doesn't never names the `publication` environment.
-2. **`build`**, with a read-only token and no secret, from the commit:
+```bash
+gh workflow run publish.yml --ref main -f sha=<the merge commit>
+```
+
+(or *Run workflow* in the Actions tab). No run starts before they launch
+it, and what merges after it doesn't change what it publishes.
+`publish.yml` then runs:
+
+1. **`plan`** fails in seconds unless `vars.MAINTAINER` launched the run
+   (and any re-run), from `main`, at a commit of `main`'s. Then it reads
+   whether that commit raises the site's version. One that doesn't ends
+   green with a warning, publishing nothing, and never names the
+   `publication` environment.
+2. **`build`**, with a read-only token and no secret, from that commit:
    - each widget version the commit declares and `widgets-dist` lacks
      (`scripts/widgets/release.mjs`), into `widgets-dist/<slug>/<version>/`,
      with a `release.json` and the widget's `CHANGELOG.md`. It refuses a
@@ -153,21 +166,19 @@ release row says. `publish.yml` then runs on that push:
    It then pushes `widgets-dist`, then `site`, each failing if the branch
    moved since the run read it: run the workflow again.
 
-- **Approve only the run of a publication's own merge commit,** after
-  reading its release review. The summary's lines (`Released: …`,
+- **Launch and approve only a run at a publication's own merge commit,**
+  after reading its release review. The summary's lines (`Released: …`,
   `Publishing the site …`) are the build's own claim; the checks above
   accept only what that commit declares.
 - **The control is who the environment lists as its reviewer:** the
-  maintainer alone. Agents never approve, reject or cancel a deployment,
-  whatever account they act through; a hook in `.claude/settings.json`
-  refuses the calls that would, by mistake. "Prevent self-review" is a
-  guard against accidents only.
-- **A publication refused** is reverted. A publication whose run can no
-  longer be re-run (GitHub keeps a run re-runnable for 30 days) is raised
-  again, in a new publication pull request: `publication-check` refuses
-  the site's version from any other tree.
-- **Nothing merges into `main` after a publication's merge** until its run
-  has published it (`AGENTS.md`'s freeze).
+  maintainer alone. Agents never launch the workflow, and never approve,
+  reject or cancel a deployment, whatever account they act through; a hook
+  in `.claude/settings.json` refuses the calls that would, by mistake.
+  "Prevent self-review" is off: the maintainer approves the run they
+  launched ([maintainer-setup.md](./maintainer-setup.md)).
+- **A publication refused** is reverted. One that failed is launched
+  again at the same commit: `publication-check` refuses the site's version
+  from any other tree.
 - `widgets-dist` must exist: recreate it from its history rather than
   empty, since a version is never rebuilt. `site` is created by the first
   publication.

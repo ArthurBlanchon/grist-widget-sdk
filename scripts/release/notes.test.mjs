@@ -24,7 +24,7 @@ test("a version's section, without its heading or the next version", () => {
   assert.equal(changelogSection("## 0.9.10\n\nx\n", "0.9.1"), null)
 })
 
-test("the Version Packages body names each package's version and its entries", () => {
+test("the release pull request body names each package's version and its entries", () => {
   const body = versionPrBody([
     { name: "grist-widget-sdk", version: "0.9.1", changelog: CHANGELOG },
     { name: "create-grist-widget", version: "0.9.1", changelog: "# create-grist-widget\n" },

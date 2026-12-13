@@ -2,7 +2,7 @@
 
 > Read this before touching `.github/workflows/release.yml`, the `changeset`
 > job of `.github/workflows/ci.yml`, `.github/workflows/template-canary.yml`
-> or `.changeset/`. The train itself is the `release-train` skill
+> or `.changeset/`. The steps are the `release-train` skill
 > (`.claude/skills/release-train/`).
 
 Releases are driven by **[Changesets](https://github.com/changesets/changesets)**
@@ -99,32 +99,56 @@ Two changelogs, two audiences:
   hand-curated project history (widgets, docs, tooling, process), still
   maintained manually and rendered on the docs site.
 
-## Cutting a release (automated)
+## Cutting a release
 
-`.github/workflows/release.yml` runs on every push to `main`. Its `plan` job
-reads what the push asks for (`scripts/release/release-plan.mjs`), and at
-most one of the two paths runs:
+The maintainer launches each release ([ADR 0034](../decisions/0034-the-solo-factory.md)).
+No run starts, or waits, until they do, and no bot pushes a branch.
 
-1. **With pending changesets** → the **"Version Packages" PR** is opened or
-   updated. It bumps `packages/core/package.json` and writes the new
-   version's entries into `packages/core/CHANGELOG.md`, consuming the
-   changeset files. It has no environment, so it never waits for anyone.
-2. **Merge the Version PR** → a published package's version is no longer
-   on npm and no changeset is pending, so the packages are **published to
-   npm over OIDC**, and the git tags and GitHub Releases created. The
-   `publish` job is the only one in the `npm` environment, whose required
-   reviewer is the maintainer: **one approval per release**, at
-   Actions → the run → *Review deployments*.
+1. **The release pull request,** prepared by an agent in its session, any
+   day the maintainer asks for one, and at once for a security fix:
+   - the routine changeset, if the release carries dependency updates
+     that reached a published package:
 
-Each path is two jobs, so that the credentials never meet the code they
-publish ([ADR 0028](../decisions/0028-continuous-delivery.md), decision 2):
+     ```bash
+     node scripts/release/routine-changeset.mjs           # dry run: what it would write
+     node scripts/release/routine-changeset.mjs --write   # .changeset/routine-dependencies.md
+     ```
+
+   - `pnpm run version-packages` (`changeset version`) raises both packages'
+     versions and writes their `CHANGELOG.md` entries, consuming the
+     changesets. Those entries are what widget owners read when upgrading;
+   - `node scripts/release/notes.mjs version-pr` writes its body.
+   Widgets install a version only once it is a day old (pnpm's
+   `minimumReleaseAge`), so releases hours apart would have them upgrade
+   to a version already replaced.
+2. **Its release review** ([independent-review.md](./independent-review.md#the-release-review)),
+   posted and answered. The agent merges it at the commit that review read,
+   containing `main`'s tip, then gives the maintainer the command with
+   the merge commit on `main`:
+
+   ```bash
+   gh workflow run release.yml --ref main -f sha=<the merge commit>
+   ```
+
+   The Actions tab's *Run workflow* button does the same.
+3. **The release:** the maintainer launches it, then approves the `npm`
+   environment of that run.
+
+`.github/workflows/release.yml` then runs three jobs, so that the
+credentials never meet the code they publish
+([ADR 0028](../decisions/0028-continuous-delivery.md), decision 2):
 
 | Job | Holds | Runs |
 | --- | --- | --- |
-| `version-build` | a read-only token | `pnpm install`, `changeset version`, and `scripts/release/notes.mjs` for the pull request's body: a patch and the body, archived with their sha256 |
-| `version-pr` | `contents` and `pull-requests: write` | nothing installed: checks the archive's digest, applies the patch only if it changes nothing but the two packages' `package.json` (their `version`, raised, and nothing else) and `CHANGELOG.md` and deletes changesets, pushes `changeset-release/main`, opens or updates the pull request |
+| `plan` | a read-only token | fails in seconds unless the run was launched by `vars.MAINTAINER` (both `github.actor` and the actor of a re-run), from `main`, at a commit of `main`'s; then `scripts/release/release-plan.mjs` at that commit: a version not on npm, raised by that commit, no changeset pending |
 | `publish-build` | a read-only token | `pnpm install`, the SDK's build, `pnpm pack` of each package (its `prepack` included) and its release notes |
-| `publish` | npm's OIDC token, `contents: write` | nothing installed: checks the archive's digest, that it holds exactly the two tarballs, each with every entry under `package/` once and written one way (no empty, `.` or `..` segment), files and directories only, and a manifest whose name, version, scripts, `bin`, entry points and dependencies are the merged commit's. Then npm's own reading of the tarball (`npm publish --dry-run --json --ignore-scripts`) must give the same name and version, and `npm publish <tarball> --ignore-scripts`, both packages; only then the tags (`<name>@<version>`, on the commit) and the GitHub Releases, so a tag or a release that fails leaves no package unpublished. Then, in a step that can't fail the release, each release gets npm's SLSA provenance bundle as `<name>-<version>.intoto.jsonl`, its subject matched to the tarball (name and sha512); the signature itself isn't verified there, npm checked it at publish. Without one (npm serves none, an upload fails), a warning |
+| `publish` | npm's OIDC token, `contents: write` | nothing installed: the actor check again (a re-run of failed jobs skips `plan`), then the archive's digest, then that it holds exactly the two tarballs, each with every entry under `package/` once and written one way (no empty, `.` or `..` segment), files and directories only, and a manifest whose name, version, scripts, `bin`, entry points and dependencies are the commit's. Then npm's own reading of the tarball (`npm publish --dry-run --json --ignore-scripts`) must give the same name and version, and `npm publish <tarball> --ignore-scripts`, both packages; only then the tags (`<name>@<version>`, on the commit) and the GitHub Releases, so a tag or a release that fails leaves no package unpublished. Then, in a step that can't fail the release, each release gets npm's SLSA provenance bundle as `<name>-<version>.intoto.jsonl`, its subject matched to the tarball (name and sha512); the signature itself isn't verified there, npm checked it at publish. Without one (npm serves none, an upload fails), a warning |
+
+**Nothing to publish:** every version at that commit is on npm. `plan`
+ends green and nothing else runs: a dry run, to check the workflow.
+**The wrong commit:** a version not on npm, but not raised by that
+commit, or with changesets pending. `plan` fails and says so. Launch it
+again at the release pull request's merge commit.
 
 A re-run of `publish` publishes only what npm doesn't have, and creates
 only the tags, releases and provenance assets that are missing (a
@@ -137,83 +161,17 @@ with a write permission, a secret or an environment installs nothing, runs
 no package manager, and runs only the scripts it lists, which import
 nothing but Node's built-ins.
 
-A push with nothing to version or publish (most of them) runs `plan` alone
-and leaves nothing waiting.
-
-**A publish left behind.** `plan` publishes only from the commit that
-raised the version, the Version Packages merge, whose tree the release
-review read. If that commit's `publish` run is rejected or fails and
-anything is merged before it is redone, later pushes don't publish: `plan`
-warns ("not on npm, but changesets are pending", or "this push isn't the
-commit that raised the version"). Re-run the failed `publish` job of the merge
-commit's run (Actions → that run → Re-run failed jobs): its checkout has no
-changeset, so it publishes the version npm doesn't have. Before 2026-11-15 one job did both, in the `npm`
-environment: every push to `main` asked for an approval, and an unapproved
-run held up every later one, the Version Packages PR included.
-
-So a normal release is just: merge feature PRs (each with a changeset) → merge
-the Version PR. No local publish, no tokens, no OTP.
-
-### The release train: when the maintainer wants one
-
-The Version Packages PR collects every merged changeset until it is merged.
-It is merged when the maintainer decides, any day, with no fixed cadence
-([ADR 0029](../decisions/0029-releases-on-demand.md)), and at once for a
-security fix. Widgets install a version only once it is a day old (pnpm's
-`minimumReleaseAge`): releases hours apart would have them upgrade to a
-version already replaced. Before merging it:
-
-1. Add the routine changeset for the Dependabot updates the release
-   carries, if any reached a published package (the template, or the SDK's
-   own `dependencies`):
-
-   ```bash
-   node scripts/release/routine-changeset.mjs           # dry run: what it would write
-   node scripts/release/routine-changeset.mjs --write   # .changeset/routine-dependencies.md
-   ```
-
-   Commit it in a pull request; once merged, the Version Packages PR
-   includes it.
-2. Read the Version Packages PR's changelog entries: they are what widget
-   owners read when upgrading.
-3. Bring it up to date with `main`, post its release review
-   ([independent-review.md](./independent-review.md#the-release-review))
-   and answer it.
-4. It merges pinned to the reviewed head, while its head is that commit
-   and contains `main`'s tip, by an agent (`AGENTS.md`); the maintainer's
-   approval of the `npm`
-   environment, after reading the review, is the release
-   ([ADR 0031](../decisions/0031-publication.md)). A day later, the
-   reference widgets take the release (`TODO.md`).
-
 ### `CHANGESET_PUSH_TOKEN`: stays unset
 
-`release.yml` pushes on its own: the Version Packages branch, then the
-release tags. Pushed with the default `GITHUB_TOKEN`, GitHub parks every CI
-run they trigger as **action_required**: the pull request shows only the
-Cloudflare check until the maintainer approves its runs from the Actions
-tab (unapproved runs expire as failures after 30 days). `GITHUB_TOKEN` also
-can't push a tag whose history introduces `.github/workflows/` changes
-(hit on `create-grist-widget@0.3.2`).
-
-The workflow still reads a `CHANGESET_PUSH_TOKEN` secret when one exists,
-but this repository keeps it **unset**, and deletes it if present
+`release.yml` pushes only the release tags. `GITHUB_TOKEN` can't push a
+tag whose history introduces `.github/workflows/` changes (hit on
+`create-grist-widget@0.3.2`). The workflow still reads a
+`CHANGESET_PUSH_TOKEN` secret when one exists, but this repository keeps
+it **unset**, and deletes it if present
 ([ADR 0028](../decisions/0028-continuous-delivery.md), decision 1;
-[the maintainer's setup](./maintainer-setup.md)):
-
-- a personal access token with **Workflows** write is a second identity
-  able to change what CI runs, which only the maintainer holds;
-- the Version Packages pull request would be opened as the token's user,
-  not `github-actions[bot]`, and the `guardrails` check reads it as an
-  ordinary pull request only from `releaseAuthors`
-  (`.github/guardrails.json`), on the `changeset-release/main` branch:
-  from anyone else, its versions and changelogs are warnings.
-
-So the maintainer approves the Version Packages pull request's runs by hand
-from the Actions tab, `guardrails` included, and lets them finish
-([guardrails.md](./guardrails.md)). If no `guardrails` run exists for it,
-close and reopen the pull request: that is the maintainer's event, which
-starts one.
+[the maintainer's setup](./maintainer-setup.md)): a personal access token
+with **Workflows** write is a second identity able to change what CI runs,
+which only the maintainer holds.
 
 Verify: `npm view grist-widget-sdk version` and the repo's Releases page.
 
@@ -232,10 +190,11 @@ Verify: `npm view grist-widget-sdk version` and the repo's Releases page.
 
 ## Post-release verification (template canary)
 
-`.github/workflows/template-canary.yml` runs after a `release.yml` run on
-`main` that published: its first job checks that the commit is the one
-tagged `create-grist-widget@<version>`, and skips the canary otherwise (a
-push that only updated the Version Packages PR). It first waits (up to 10 minutes) until npm actually *serves*
+`.github/workflows/template-canary.yml` runs after each successful
+`release.yml` run: its first job reads the version on `main`'s tip when
+the run was launched, and skips the canary while
+`create-grist-widget@<version>` has no tag (a dry run after a release
+re-checks what is live). It first waits (up to 10 minutes) until npm actually *serves*
 the versions on the triggering commit — `workflow_run` fires once
 `npm publish` returns, not once the registry serves it, and on 0.3.17 that
 gap (~100s) made it scaffold the previous release and break the promoted

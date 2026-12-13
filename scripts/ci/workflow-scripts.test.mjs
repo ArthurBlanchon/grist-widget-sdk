@@ -92,49 +92,67 @@ test("runScripts reads block and one-line scripts", () => {
 })
 
 /**
- * Each job that checks out part of the repository (`sparse-checkout`): the
- * paths it checks out, where (`path:`), and the scripts its steps run with
- * `node <file>`. Line-based, as `runScripts`: the workflows' own forms.
+ * Each job's checkouts (`actions/checkout`): where each one goes (`path:`),
+ * the paths a sparse one holds (null for a full one) and whether in cone
+ * mode, read from its own `with:` block; and the scripts the job's steps run
+ * with `node <file>`. Line-based, as `runScripts`: the workflows' own forms.
  */
 export function sparseJobs(text) {
-  const jobs = []
   const lines = text.split("\n")
   const start = lines.findIndex((l) => /^jobs:\s*$/.test(l))
-  if (start < 0) return jobs
-  let job = null
-  for (let i = start + 1; i < lines.length; i++) {
-    const head = /^ {2}([\w-]+):\s*$/.exec(lines[i])
-    if (head || i === lines.length - 1) {
-      if (job) jobs.push(job)
-      job = head ? { name: head[1], from: i, to: i } : null
-      continue
-    }
-    if (job) job.to = i
-  }
-  return jobs.flatMap((job) => {
-    const body = lines.slice(job.from, job.to + 1)
-    const paths = []
-    let dir = ""
+  if (start < 0) return []
+  const bounds = []
+  for (let i = start + 1; i < lines.length; i++) if (/^ {2}[\w-]+:\s*$/.test(lines[i])) bounds.push(i)
+  return bounds.flatMap((from, k) => {
+    const body = lines.slice(from, bounds[k + 1] ?? lines.length)
+    const indent = (l) => /^\s*/.exec(l)[0].length
+    const checkouts = []
     for (let i = 0; i < body.length; i++) {
-      const p = /^\s+path:\s*(\S+)\s*$/.exec(body[i])
-      if (p && body.slice(Math.max(0, i - 6), i + 8).some((l) => /sparse-checkout:/.test(l))) dir = p[1].replace(/\/$/, "")
-      const m = /^(\s*)sparse-checkout:\s*(.*)$/.exec(body[i])
-      if (!m) continue
-      if (m[2] && m[2] !== "|") { paths.push(m[2].trim()); continue }
-      for (let j = i + 1; j < body.length; j++) {
-        const l = body[j]
-        if (/^\s*$/.test(l)) continue
-        if (/^\s*[\w-]+:/.test(l) || /^\s*- /.test(l)) break
-        paths.push(l.trim())
+      if (!/uses:\s*actions\/checkout@/.test(body[i])) continue
+      const step = indent(body[i])
+      const co = { dir: "", paths: null, cone: true }
+      const w = body.findIndex((l, n) => n > i && /^\s*with:\s*$/.test(l))
+      const next = body.findIndex((l, n) => n > i && /^\s*- /.test(l) && indent(l) <= step)
+      if (w > 0 && (next < 0 || w < next)) {
+        const inner = indent(body[w])
+        for (let n = w + 1; n < body.length && (body[n].trim() === "" || indent(body[n]) > inner); n++) {
+          const l = body[n]
+          const p = /^\s*path:\s*(\S+)\s*$/.exec(l)
+          if (p && indent(l) === inner + 2) co.dir = p[1].replace(/\/$/, "")
+          if (/^\s*sparse-checkout-cone-mode:\s*false\s*$/.test(l)) co.cone = false
+          const m = /^\s*sparse-checkout:\s*(.*)$/.exec(l)
+          if (!m) continue
+          co.paths = []
+          if (m[1] && m[1] !== "|") { co.paths.push(m[1].trim()); continue }
+          for (let q = n + 1; q < body.length && (body[q].trim() === "" || indent(body[q]) > indent(l)); q++) {
+            if (body[q].trim()) co.paths.push(body[q].trim())
+          }
+        }
       }
+      checkouts.push(co)
     }
-    if (!paths.length) return []
+    if (!checkouts.some((c) => c.paths)) return []
     const scripts = runScripts(body.join("\n")).flatMap(({ script }) =>
       [...script.matchAll(/\bnode\s+(?:--\S+\s+)*([\w./-]+\.m?js)\b/g)].map((m) => m[1].replace(/^\.\//, "")),
     )
-    const own = scripts.flatMap((s) => (dir ? (s.startsWith(`${dir}/`) ? [s.slice(dir.length + 1)] : []) : [s]))
-    return [{ name: job.name, paths, scripts: own }]
+    // Each script with the checkout it lives in: the deepest folder that holds it.
+    const runs = scripts.flatMap((s) => {
+      const co = checkouts
+        .filter((c) => !c.dir || s.startsWith(`${c.dir}/`))
+        .sort((a, b) => b.dir.length - a.dir.length)[0]
+      return co?.paths ? [{ script: co.dir ? s.slice(co.dir.length + 1) : s, checkout: co }] : []
+    })
+    return [{ name: /^ {2}([\w-]+):/.exec(body[0])[1], runs }]
   })
+}
+
+/** Whether a sparse checkout holds a file: a path it lists, or under one; in cone mode also a file at the root or directly in a listed folder's parents. */
+export function holds({ paths, cone }, file) {
+  const dirs = paths.map((p) => p.replace(/\/$/, ""))
+  if (dirs.some((p) => file === p || file.startsWith(`${p}/`))) return true
+  if (!cone) return false
+  const parent = file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : ""
+  return parent === "" || dirs.some((p) => p === parent || p.startsWith(`${parent}/`))
 }
 
 /** A module's relative imports, followed: every file `node <file>` loads from the repository. */
@@ -164,10 +182,9 @@ test("a sparse checkout holds every module its node scripts import", () => {
   let checked = 0
   for (const file of readdirSync(new URL(DIRS[0], ROOT)).filter((f) => /\.ya?ml$/.test(f))) {
     for (const job of sparseJobs(readFileSync(new URL(DIRS[0] + file, ROOT), "utf8"))) {
-      for (const script of job.scripts) {
+      for (const { script, checkout } of job.runs) {
         for (const loaded of importClosure(script)) {
-          const held = job.paths.some((p) => loaded === p || loaded.startsWith(`${p.replace(/\/$/, "")}/`))
-          assert.ok(held, `${file}, job ${job.name}: ${script} loads ${loaded}, which its sparse checkout leaves out`)
+          assert.ok(holds(checkout, loaded), `${file}, job ${job.name}: ${script} loads ${loaded}, which its sparse checkout leaves out`)
           checked++
         }
       }

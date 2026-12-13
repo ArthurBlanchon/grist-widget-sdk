@@ -15,9 +15,11 @@ on:
     branches: [main]
     paths:
       - "widgets/*/SPEC.md"
-      - "scripts/widgets/labels.mjs"
-      - "scripts/widgets/labels-sync.mjs"
-      - "scripts/widgets/check-widgets.mjs"
+      # labels.mjs, labels-sync.mjs and every module they load.
+      - "scripts/widgets/*.mjs"
+      - "scripts/guardrails/**"
+      - "scripts/ci/size-budget.mjs"
+      - "widgets/_shared/**"
       - ".github/workflows/labels.yml"
   workflow_dispatch:
 

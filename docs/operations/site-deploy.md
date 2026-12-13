@@ -89,11 +89,11 @@ released since (`scripts/widgets/demos.test.mjs`).
 
 ## Another host
 
-A clone publishes the same way elsewhere: `site`'s `docs/` for a host
-serving under the repository's name, `root/` for a domain root. The
-repository variables `SITE_URL` and `DEV_URL`, https (unset: this repository's),
-set the canonical origin, the catalog's install URLs and production's
-`/dev/` pages. A dev host building by itself sets
-`WWW_CANONICAL_ORIGIN` and `SITE_ALTERNATE_ORIGIN` in its own environment.
+A clone publishes elsewhere too: `site`'s `docs/` for a host serving
+under the repository's name, `root/` for a domain root. The repository
+variables `SITE_URL`, an https origin, and `DEV_URL`, https (unset:
+ours), set the canonical origin, the catalog's install URLs and
+production's `/dev/` pages. A dev host that builds by itself sets
+`WWW_CANONICAL_ORIGIN` and `SITE_ALTERNATE_ORIGIN` in its environment.
 A host that can't read `_headers` takes the same rules from
 `headers.mjs`; `scripts/site/check-headers.mjs <origin>` checks any host.

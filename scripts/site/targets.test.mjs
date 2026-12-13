@@ -19,10 +19,13 @@ test("a target or a dev URL the build can't read stops it", () => {
   assert.throws(() => siteTarget({ SITE_TARGET: "prod" }), /SITE_TARGET is "prod"/)
   assert.throws(() => siteTarget({ SITE_TARGET: "production", DEV_URL: "http://dev.example.org" }), /DEV_URL/)
   assert.throws(() => siteTarget({ SITE_TARGET: "production", DEV_URL: "javascript:alert(1)" }), /DEV_URL/)
-  for (const bad of ["http://gristwidgets.com", "gristwidgets.com", "https://gristwidgets.com/docs", "https://a@evil.example"]) {
-    assert.throws(() => siteTarget({ SITE_TARGET: "production", WWW_CANONICAL_ORIGIN: bad }), /SITE_URL/, bad)
+  const notOrigins = ["http://x.org", "x.org", "https://x.org/docs", "https://a@x.org", "https://x.org\\evil", "https://x.org//", "https://x:y", "https://X.org"]
+  for (const value of notOrigins) {
+    assert.throws(() => siteTarget({ SITE_TARGET: "production", WWW_CANONICAL_ORIGIN: value }), /SITE_URL/, value)
   }
-  assert.equal(siteTarget({ SITE_TARGET: "production", WWW_CANONICAL_ORIGIN: "https://widgets.example.org/" }).target, "production")
+  for (const value of ["https://widgets.example.org/", " https://widgets.example.org:8443 "]) {
+    assert.equal(siteTarget({ SITE_TARGET: "production", WWW_CANONICAL_ORIGIN: value }).target, "production", value)
+  }
   // Only production uses it: another build ignores a DEV_URL some other tool exported.
   assert.equal(siteTarget({ DEV_URL: "http://localhost:5173" }).target, "dev")
 })

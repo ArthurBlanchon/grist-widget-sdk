@@ -55,14 +55,16 @@ on:
 
 permissions: {}
 
+# One run at a time per pull request; a run replaced while it waits is
+# cancelled whole, before it reports anything. A re-run (attempt 2 and
+# later, which `rerun` below starts) has a group of its own: it neither
+# waits for the run that started it nor cancels another re-run.
+concurrency:
+  group: guardrails-${{ github.event.pull_request.number }}${{ github.run_attempt != '1' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: false
+
 jobs:
   compute:
-    # One computation at a time per pull request, on the job rather than the
-    # workflow: `rerun` below waits for the runs it re-runs, which a
-    # workflow-wide group would hold back until it ended.
-    concurrency:
-      group: guardrails-${{ github.event.pull_request.number }}
-      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -146,11 +148,12 @@ jobs:
   # ones of the pull request's earlier `pull_request` runs on the same head,
   # so a block the maintainer approved stays blocked (seen on #227 and #246).
   # Once this run's checks are green on an approving review, re-run those
-  # runs in full, one after the other: each reads the reviews again and
-  # computes anew (a re-run of their failed jobs alone would reuse their old
-  # result). The job runs nothing of the pull request's, only the API, and
-  # its token can re-run this repository's workflows: nothing else. A fork's
-  # pull request gets a read-only token here: the agent re-runs them by hand
+  # runs in full: each reads the reviews again and computes anew (a re-run
+  # of their failed jobs alone would reuse their old result). A re-run that
+  # stays red is a warning here, with what to do. The job runs nothing of
+  # the pull request's, only the API, and its token can re-run this
+  # repository's workflows: nothing else. A fork's pull request gets a
+  # read-only token here: a warning, and the agent re-runs them by hand
   # (docs/operations/guardrails.md, "A block, once approved").
   rerun:
     needs: [guardrails-main, tests-main]
@@ -166,17 +169,22 @@ jobs:
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          ids="$(gh api "repos/$REPO/actions/workflows/guardrails.yml/runs?event=pull_request&head_sha=$HEAD_SHA&per_page=100" \
-            --jq '[.workflow_runs[] | select(.conclusion == "failure")] | sort_by(.created_at) | .[].id')"
-          [ -n "$ids" ] || { echo "No red pull_request run on $HEAD_SHA."; exit 0; }
-          for id in $ids; do
-            if ! gh api -X POST "repos/$REPO/actions/runs/$id/rerun" --silent; then
+          runs="$(gh api "repos/$REPO/actions/workflows/guardrails.yml/runs?event=pull_request&head_sha=$HEAD_SHA&per_page=100" \
+            --jq '.workflow_runs[] | select(.conclusion == "failure") | "\(.id) \(.run_attempt)"')"
+          [ -n "$runs" ] || { echo "No red pull_request run on $HEAD_SHA."; exit 0; }
+          started=""
+          while read -r id attempt; do
+            if gh api -X POST "repos/$REPO/actions/runs/$id/rerun" --silent; then
+              echo "Re-running run $id (attempt $attempt before)."
+              started="$started $id:$attempt"
+            else
               echo "::warning title=rerun::run $id couldn't be re-run with this token (a fork's pull request?): re-run it in full by hand"
-              continue
             fi
-            echo "Re-running run $id."
-            # One at a time: a third run queued for compute would cancel the second.
-            sleep 10
-            until [ "$(gh api "repos/$REPO/actions/runs/$id" --jq .status)" = completed ]; do sleep 15; done
-            echo "Run $id: $(gh api "repos/$REPO/actions/runs/$id" --jq .conclusion)."
+          done <<< "$runs"
+          for run in $started; do
+            id="${run%%:*}"; before="${run##*:}"
+            until [ "$(gh api "repos/$REPO/actions/runs/$id" --jq 'select(.run_attempt > '"$before"' and .status == "completed") | .id')" = "$id" ]; do sleep 15; done
+            conclusion="$(gh api "repos/$REPO/actions/runs/$id" --jq .conclusion)"
+            echo "Run $id: $conclusion."
+            [ "$conclusion" = success ] || echo "::warning title=rerun::run $id is still $conclusion: if it says main moved, update the branch, and the maintainer approves the new head; otherwise read its compute job"
           done

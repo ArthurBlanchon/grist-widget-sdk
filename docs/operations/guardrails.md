@@ -158,13 +158,15 @@ stay listed beside it.
 request's earlier `pull_request` runs on the same head beside it, so the
 pull request stays blocked (seen on #227 and #246, 2026-12-12). So the
 approval's run, once its checks are green, re-runs each of those red runs
-in full, one after the other (its `rerun` job): each reads the reviews
-again and turns green. Nothing is left to do by hand, unless its `rerun`
-job warns that it couldn't (a fork's pull request gets a read-only
-token): then the agent re-runs them itself
-(`gh api -X POST repos/<owner>/<repo>/actions/runs/<id>/rerun`), in full,
-never their failed jobs alone: those reuse the result `compute` worked
-out before the approval.
+in full (its `rerun` job): each reads the reviews again and turns green.
+The agent reads that job before merging. It warns when it couldn't re-run
+a run (a fork's pull request gets a read-only token): then the agent
+re-runs it itself (`gh api -X POST repos/<owner>/<repo>/actions/runs/<id>/rerun`),
+in full, never its failed jobs alone, which reuse the result `compute`
+worked out before the approval. It warns when a re-run stays red: a
+re-run checks out its first run's merge commit, so once `main` has moved
+since that run, it fails. Then the branch is updated, and the maintainer
+approves the new head.
 
 The Version Packages pull request, from `releaseAuthors`
 (`github-actions[bot]`) on `changeset-release/main` with only what

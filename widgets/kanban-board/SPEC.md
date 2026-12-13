@@ -65,7 +65,9 @@ Sheet, a Radix Dialog) about 10 KB; budget 150 KB.
 - **AC-5** Given two columns, when one is moved right, the saved order
   changes and the board follows it.
 - **AC-6** Given a browser that prefers French, the widget's text is in
-  French.
+  French. (no test: the language is picked once for every widget, and a
+  French dictionary missing a key fails the typecheck; proof:
+  `widgets/_shared/i18n.test.ts`)
 - **AC-7** Given a card whose title is HTML, it is shown as text, never
   rendered.
 - **AC-8** Given an empty table and no saved columns, a message says rows
@@ -89,6 +91,8 @@ Sheet, a Radix Dialog) about 10 KB; budget 150 KB.
   theme's categories in turn, so they still tell apart. That is Auto, the
   default: the widget's settings set a column to one of the theme's six
   colours, or to none, saved in the widget's options for everyone.
+  (no test: colours; proof: the real-Grist check's screenshots, on the
+  demo's coloured choices)
 - **AC-12** Given two of the widget's fields mapped to the same column, the
   widget says so: Grist can't tell which field a write to that column is
   for, and drops it.
@@ -119,6 +123,8 @@ Sheet, a Radix Dialog) about 10 KB; budget 150 KB.
 - **AC-19** Given a Choice Status whose choices have colours, each card has
   a colour bar at its top, in its status's colour. Given a mapped Color, a
   Choice column, the bar takes that column's choice colour instead.
+  (no test: colours; proof: the real-Grist check's screenshots, the
+  demo's Color mapped to Priority)
 - **AC-20** Given a card, Enter, a double click or its "Open" button opens a
   side panel with every column of its row, each edited by its type, as the
   Record editor does; a formula column is shown, not edited. Save writes the
@@ -157,6 +163,8 @@ Sheet, a Radix Dialog) about 10 KB; budget 150 KB.
 - **AC-29** Given a column, its collapse button narrows it to its name and
   count, and the button opens it again. The collapsed columns are saved in
   the widget's options: the board opens the same way for everyone.
+  (no test: layout, and an option with no data behind it; proof: the
+  pull request that added it, #176)
 - **AC-30** Given a limit set for a column in the widget's settings, its
   count shows as "n / limit", flagged once there are more cards than the
   limit. A move into it is never blocked.

@@ -21,7 +21,9 @@ test("supply-chain runs on every pull request and every push, alone, with main's
   assert.match(j, /worktree add --quiet --detach "\$RUNNER_TEMP\/base" HEAD\^1/)
   // main's copy only (the parent's, on a push): never the change's own, whatever it adds.
   assert.match(j, /^ {12}HEAD_SHA="\$PR_HEAD" node "\$RUNNER_TEMP\/base\/scripts\/guardrails\/supply-chain\.mjs"$/m)
-  assert.match(j, /^ {12}PUSHED_SHA="\$GITHUB_SHA" node "\$RUNNER_TEMP\/base\/scripts\/guardrails\/supply-chain\.mjs"$/m)
+  assert.match(j, /^ {12}GH_TOKEN="\$TOKEN" PUSHED_SHA="\$GITHUB_SHA" node "\$RUNNER_TEMP\/base\/scripts\/guardrails\/supply-chain\.mjs"$/m)
+  // Its token reads, and only that.
+  assert.match(j, /^ {4}permissions:\n {6}contents: read +#[^\n]*\n {6}checks: read +#[^\n]*\n {6}pull-requests: read +#[^\n]*\n/m)
   assert.equal(j.match(/\bnode /g).length, 2)
 })
 

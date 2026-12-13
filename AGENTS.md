@@ -49,7 +49,11 @@ rewritten to match (`TODO.md`, "Next batches").
 
 ## A batch
 
-1. **The brief.**
+1. **The brief,** read against `pnpm status`: `main` and its last runs,
+   a release waiting for its launch, the open pull requests and issues,
+   the widgets not released, `pnpm audit`. The SessionStart hook in
+   [`.claude/settings.json`](./.claude/settings.json) prints it into each
+   session.
 2. **The plan,** ten lines at most: the pull requests (one problem each),
    which are sensitive, what needs the maintainer. Their go covers the
    batch.
@@ -79,8 +83,6 @@ refuses it. A widget's version, once released, is published for good: in
 doubt between a minor and a major, a major. A security fix is prepared in a
 private advisory ([`SECURITY.md`](./SECURITY.md)).
 
-**Until the CI batch lands** (`TODO.md`), no release is prepared.
-
 ## Three ways to hurt yourself
 
 1. **Trusting the emulator over real Grist.** A widget is proven in a real
@@ -98,6 +100,7 @@ private advisory ([`SECURITY.md`](./SECURITY.md)).
 | Intent | Command |
 | --- | --- |
 | Install everything | `pnpm install` |
+| What needs attention (the session's first view; `node scripts/ci/status.mjs` reads only, where `pnpm` may install first) | `pnpm status` |
 | Build the SDK | `pnpm --filter grist-widget-sdk build` |
 | Test the SDK | `pnpm --filter grist-widget-sdk test` |
 | Type-check the SDK | `pnpm --filter grist-widget-sdk typecheck` |

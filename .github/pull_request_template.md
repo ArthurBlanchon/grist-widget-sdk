@@ -1,32 +1,17 @@
-## Summary
+## Problem
 
-<!-- What changed and why. Link the TODO.md item or the issue it closes. -->
+<!-- What is wrong or missing, for whom. -->
 
-## Merge authority
+## Change
 
-<!-- The row of AGENTS.md's "Who merges what" this pull request falls under
-     (the stricter one if it touches two), and, when that row asks for it,
-     the maintainer's go (quote it). -->
+<!-- What this pull request does about it, one problem per pull request. -->
 
-- Row:
-- Maintainer's go: <!-- not needed / when and where it was given (a record of it, not a grant) -->
-- Independent review: <!-- not needed / the reviewing session's comment, linked -->
+## Verification
 
-## Checks
+<!-- What was run, and what it showed: the proof first, then the checks. -->
 
-<!-- Tick what applies; say why for anything left out. -->
+## Tests kept
 
-- [ ] `pnpm test` (SDK, site), or the parts this touches
-- [ ] A changeset, if a published package or the template changes for its users
-- [ ] Docs updated with the behaviour (`apps/www/content/docs/`)
-- [ ] Public API changed: `pnpm --filter grist-widget-sdk api:report` regenerated, `packages/core/api/` committed
-- [ ] An `AGENTS.md` changed: `pnpm check:agents-md`
-- [ ] `TODO.md`: the item done removed, any new one added
+<!-- A test removed or weakened, and why (ADR 0032); otherwise "none removed". -->
 
-### For a catalog widget (`widgets/<slug>/`)
-
-- [ ] `SPEC.md` up to date, each acceptance criterion with its test (`it("AC-n …")`)
-- [ ] `node scripts/widgets/check-widgets.mjs`, then typecheck, lint, test and build for the widget
-- [ ] Its `version` raised in `package.json` (patch, minor, or a major with the maintainer's go)
-- [ ] The real-Grist check (CI's `widgets` job, or `pnpm e2e:grist widgets/<slug> --build --axe --themes`), light and dark screenshots looked at
-- [ ] English and French text, no hard-coded colour or pixel size, links from data http(s) only
+<!-- Closes #n, when it fixes an issue. -->

@@ -56,6 +56,36 @@ test("every workflow step's script parses in bash", () => {
   assert.ok(checked > 50, `only ${checked} scripts found: has the parsing missed the workflows' form?`)
 })
 
+/**
+ * The apostrophes inside each multi-line `node -e '…'` of a script, other than
+ * the `'"'"'` escape: bash ends the JavaScript at the first one. An odd count
+ * fails `bash -n`; an even one parses, and hands node a cut script and stray
+ * arguments, so it is checked on its own.
+ */
+export function strayQuotes(script) {
+  const out = []
+  const lines = script.split("\n")
+  for (let i = 0; i < lines.length; i++) {
+    if (!/node -e '$/.test(lines[i])) continue
+    for (let j = i + 1; j < lines.length && !/^\s*'/.test(lines[j]); j++) {
+      if (lines[j].replaceAll(`'"'"'`, "").includes("'")) out.push(j - i)
+    }
+  }
+  return out
+}
+
+test("no node -e block has an apostrophe bash would end it on", () => {
+  for (const dir of DIRS) {
+    const base = new URL(dir, ROOT)
+    for (const file of readdirSync(base).filter((f) => /\.ya?ml$/.test(f))) {
+      for (const { line, script } of runScripts(readFileSync(new URL(file, base), "utf8"))) {
+        assert.deepEqual(strayQuotes(script), [], `${dir}${file}:${line}: an apostrophe inside node -e '…' (write it '"'"', or reword)`)
+      }
+    }
+  }
+  assert.deepEqual(strayQuotes(["node -e '", "  // the commit's and the tarball's", `  x("the tarball'"'"'s")`, "' a b"].join("\n")), [1])
+})
+
 test("runScripts reads block and one-line scripts", () => {
   const yaml = ["      - run: echo one", "      - name: x", "        run: |", "          a", "            b", "", "          c", "      - run: >-", "          d", "          e", "        env: {}"].join("\n")
   assert.deepEqual(runScripts(yaml).map((s) => s.script), ["echo one", "a\n  b\n\nc", "d e"])

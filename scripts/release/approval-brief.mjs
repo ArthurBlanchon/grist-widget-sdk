@@ -1,0 +1,543 @@
+#!/usr/bin/env node
+// The approval brief (ADR 0034, amended): what the maintainer reads before
+// approving the `npm` or `publication` environment. The agent launches
+// release.yml and publish.yml; their build job runs this and appends it to
+// its job summary, which the run page shows above "Review deployments",
+// where GitHub's notification takes the reviewer.
+//
+//   node scripts/release/approval-brief.mjs npm --packed <dir of tarballs>
+//   node scripts/release/approval-brief.mjs widgets --dist <widgets-dist checkout> [slug@version ...]
+//
+// Environment: GITHUB_REPOSITORY, SHA (the commit released; GITHUB_SHA
+// otherwise), GH_TOKEN for gh, DEV_URL (unset: https://dev.gristwidgets.com),
+// GITHUB_STEP_SUMMARY (unset: the brief goes to stdout).
+//
+// It says what is released and where it comes from, what users will read,
+// what can't be taken back, and where to try it. Each fact it can't fetch
+// says so in the brief; a fault in the brief itself is written there too
+// and never fails the run: the maintainer then reads a warning, and rejects.
+// Network and git sit behind `io`, so the rest is tested with plain inputs.
+// Node's built-ins only.
+
+import { execFileSync } from "node:child_process"
+import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+import { gunzipSync } from "node:zlib"
+import { fileURLToPath } from "node:url"
+
+import { jsGzipBytes } from "../ci/size-budget.mjs"
+import { changelogEntries, columnsSection, columnSpec, parseFrontMatter } from "../widgets/check-widgets.mjs"
+import { compareVersions, latestVersion, majorChannels, releasedVersions, SEMVER } from "../widgets/dist.mjs"
+import { ciVerdict, findCiRun, ghApi } from "./main-ci.mjs"
+import { changelogSection } from "./notes.mjs"
+import { PUBLISHED } from "./release-plan.mjs"
+
+const DEPENDENCY_FIELDS = ["dependencies", "peerDependencies", "optionalDependencies"]
+/** A change in size worth a line under "Irreversible": a tenth either way. */
+const NOTABLE = 0.1
+/** A changelog longer than this many lines is folded. */
+const FOLD_LINES = 12
+/** The access levels a widget asks for, least first. */
+const ACCESS = ["none", "read table", "full"]
+
+// ── The pure parts ──────────────────────────────────────────────────────
+
+/** "major", "minor" or "patch" from one x.y.z to the next; "first" without a previous one. */
+export function bumpKind(from, to) {
+  if (!from) return "first"
+  const a = SEMVER.exec(from)
+  const b = SEMVER.exec(to)
+  if (!a || !b) return "unknown"
+  if (a[1] !== b[1]) return "major"
+  if (a[2] !== b[2]) return "minor"
+  return "patch"
+}
+
+/** The bump as the brief writes it: during 0.x an npm minor may break (releasing.md). */
+export function bumpLabel(from, to, { zeroMinorBreaks = false } = {}) {
+  const kind = bumpKind(from, to)
+  if (kind === "first") return "first release"
+  return zeroMinorBreaks && kind === "minor" && SEMVER.exec(to)?.[1] === "0" ? "minor (0.x: may break)" : kind
+}
+
+/** The highest of `versions` below `version`, or null. */
+export function previousVersion(versions, version) {
+  return latestVersion(versions.filter((v) => SEMVER.test(v) && compareVersions(v, version) < 0))
+}
+
+/** `[{ field, name, from, to }]`: what a manifest's dependencies gain, lose or change (from or to null). */
+export function dependencyChanges(before, after) {
+  const out = []
+  for (const field of DEPENDENCY_FIELDS) {
+    const a = before?.[field] ?? {}
+    const b = after?.[field] ?? {}
+    for (const name of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+      if (a[name] !== b[name]) out.push({ field, name, from: a[name] ?? null, to: b[name] ?? null })
+    }
+  }
+  return out
+}
+
+/** `{ files, unpackedSize }` of a gzipped tarball, as npm counts them: regular files and their bytes. */
+export function tarballStats(gz) {
+  const tar = gunzipSync(gz)
+  let files = 0
+  let unpackedSize = 0
+  for (let at = 0; at + 512 <= tar.length; ) {
+    const header = tar.subarray(at, at + 512)
+    if (header.every((b) => b === 0)) break
+    const size = parseInt(header.subarray(124, 136).toString("latin1").replace(/\0.*$/s, "").trim() || "0", 8)
+    const type = String.fromCharCode(header[156] || 48)
+    if (type === "0" || type === "7") {
+      files++
+      unpackedSize += size
+    }
+    at += 512 + Math.ceil(size / 512) * 512
+  }
+  return { files, unpackedSize }
+}
+
+/** `{ directive: [sources] }` of a Content-Security-Policy's text. */
+export function parsePolicy(text) {
+  const out = {}
+  for (const part of String(text ?? "").split(";").map((p) => p.trim()).filter(Boolean)) {
+    const [directive, ...sources] = part.split(/\s+/)
+    out[directive] = sources
+  }
+  return out
+}
+
+/** The policy a built widget page declares (its `<meta http-equiv="Content-Security-Policy">`), or null. */
+export function pagePolicy(html) {
+  const m = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"/i.exec(String(html ?? ""))
+  return m ? m[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&") : null
+}
+
+/** `["connect-src adds grist.example.com", …]`: how one policy differs from another, directive by directive. */
+export function policyChanges(before, after) {
+  const a = parsePolicy(before)
+  const b = parsePolicy(after)
+  const out = []
+  for (const d of [...new Set([...Object.keys(a), ...Object.keys(b)])]) {
+    const added = (b[d] ?? []).filter((s) => !(a[d] ?? []).includes(s))
+    const removed = (a[d] ?? []).filter((s) => !(b[d] ?? []).includes(s))
+    if (!(d in a)) out.push(`\`${d}\` added: ${(b[d] ?? []).map((s) => `\`${s}\``).join(" ")}`)
+    else if (!(d in b)) out.push(`\`${d}\` removed`)
+    else {
+      if (added.length) out.push(`\`${d}\` adds ${added.map((s) => `\`${s}\``).join(" ")}`)
+      if (removed.length) out.push(`\`${d}\` drops ${removed.map((s) => `\`${s}\``).join(" ")}`)
+    }
+  }
+  return out
+}
+
+/** A spec's access and columns, read as check-widgets reads them (which holds them to the declaration). */
+function specDeclaration(text) {
+  const { data, body } = parseFrontMatter(String(text ?? ""))
+  const columns = new Map(columnsSection(body).rows.map(columnSpec).map((c) => [c.name, c]))
+  return { access: data?.access ?? "read table", columns }
+}
+
+/**
+ * `{ breaking, notes }`: what changed in a widget's declaration between two
+ * versions of its SPEC.md, whose access and Columns table check-widgets
+ * holds to the declaration. Breaking (risk 3 in AGENTS.md: a document using
+ * the widget breaks): a column removed or renamed, a type narrowed, one
+ * column where it took several, a column now required, access raised.
+ */
+export function declarationChanges(beforeSpec, afterSpec) {
+  const a = specDeclaration(beforeSpec)
+  const b = specDeclaration(afterSpec)
+  const breaking = []
+  const notes = []
+  if (a.access !== b.access) {
+    const raised = ACCESS.indexOf(b.access) > ACCESS.indexOf(a.access)
+    ;(raised ? breaking : notes).push(`access ${raised ? "raised" : "lowered"}: \`${a.access}\` → \`${b.access}\``)
+  }
+  const accepts = (c, type) => c.types.includes("Any") || c.types.includes(type)
+  for (const [name, old] of a.columns) {
+    const now = b.columns.get(name)
+    if (!now) {
+      breaking.push(`column **${name}** removed or renamed: a document mapping it loses that mapping`)
+      continue
+    }
+    const lost = old.types.includes("Any") && !now.types.includes("Any") ? ["Any"] : old.types.filter((t) => !accepts(now, t))
+    if (lost.length) breaking.push(`column **${name}** narrowed: ${old.types.join(", ")} → ${now.types.join(", ")}`)
+    if (!old.required && now.required) breaking.push(`column **${name}** now required`)
+    if (old.multiple && !now.multiple) breaking.push(`column **${name}** takes one column, no longer several`)
+  }
+  for (const [name, now] of b.columns) {
+    if (a.columns.has(name)) continue
+    ;(now.required ? breaking : notes).push(`column **${name}** added${now.required ? ", required: a document must map it" : ""}`)
+  }
+  return { breaking, notes }
+}
+
+/**
+ * The channels a version moves, from the versions released before it
+ * (ADR 0013): `latest` when it is the newest of all, `v<major>` when the
+ * newest of its major; `isNew` for a major channel that didn't exist.
+ */
+export function channelMoves(before, version) {
+  const all = [...before.filter((v) => v !== version), version]
+  const moves = []
+  if (latestVersion(all) === version) moves.push({ name: "latest", isNew: before.length === 0 })
+  const major = `v${SEMVER.exec(version)[1]}`
+  if (majorChannels(all)[major] === version) moves.push({ name: major, isNew: !(major in majorChannels(before.filter((v) => v !== version))) })
+  return moves
+}
+
+const kb = (bytes) => `${(bytes / 1000).toFixed(1)} KB`
+const mb = (bytes) => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(2)} MB` : kb(bytes))
+const short = (sha) => String(sha ?? "").slice(0, 7)
+
+/** "2.52 MB (+3.1 %)" and whether the change is notable. */
+export function sizeChange(before, after, unit = kb) {
+  if (after == null) return { text: "unknown", notable: false }
+  if (before == null || before === 0) return { text: unit(after), notable: false }
+  const ratio = (after - before) / before
+  const pct = `${ratio >= 0 ? "+" : ""}${(ratio * 100).toFixed(1)} %`
+  return { text: `${unit(after)} (${pct}, was ${unit(before)})`, notable: Math.abs(ratio) >= NOTABLE }
+}
+
+/** A changelog entry verbatim, folded when long. */
+export function changelogBlock(title, text) {
+  const body = String(text ?? "").trim() || "_No entry._"
+  const lines = body.split("\n").length
+  // Quoted, so its own headings stay inside it.
+  const quoted = body.split("\n").map((l) => (l ? `> ${l}` : ">")).join("\n")
+  if (lines <= FOLD_LINES) return `**${title}**\n\n${quoted}\n`
+  return `<details><summary><b>${title}</b> (${lines} lines)</summary>\n\n${quoted}\n\n</details>\n`
+}
+
+/** "Where it comes from": the pull request, its release review, main's ci. */
+export function originSection(origin) {
+  const lines = ["### Where it comes from", ""]
+  const { pr, review, ci } = origin
+  if (pr?.number) lines.push(`- Pull request [#${pr.number}](${pr.url}): ${pr.title}`)
+  else lines.push(`- ⚠ **No pull request found merged at this commit**${pr?.error ? ` (${pr.error})` : ""}`)
+  if (review?.url) {
+    const head = review.namesHead ? `, naming the head merged (${short(pr.head)})` : `. ⚠ **It doesn't name the head merged (${short(pr?.head)})**`
+    lines.push(`- [Its release review](${review.url}), by ${review.author}${head}`)
+  } else lines.push(`- ⚠ **No release review found**${review?.error ? ` (${review.error})` : pr?.number ? ` on #${pr.number}` : ""}`)
+  if (ci?.ok) lines.push(`- main's ci at this commit: green ([run](${ci.url}))`)
+  else lines.push(`- ⚠ **main's ci at this commit: ${ci?.message ?? "unknown"}**`)
+  return `${lines.join("\n")}\n`
+}
+
+/** "Irreversible, look here first": the lines given, or that nothing applies. */
+function irreversibleSection(lines) {
+  return ["### Irreversible: look here first", "", ...(lines.length ? lines.map((l) => `- ${l}`) : ["- Nothing unusual."]), ""].join("\n")
+}
+
+const REJECT = "**If anything surprises you: Reject.** Nothing is published; tell the agent why.\n"
+
+/** What main's ci jobs prove, by the job's name. */
+const PROOFS = {
+  "external-install": "the packed SDK installed into the template outside the workspace, which then built",
+  "create-widget": "`npm create grist-widget` with the packed CLI scaffolded a widget that built against the packed SDK",
+  "template-deploy": "a scaffold's two-channel deploy (release, re-release, dev channel)",
+  "core-react18": "the SDK's tests on React 18",
+  size: "the template's JavaScript within its size budget",
+}
+
+/** One line per job of main's ci run that proves `names`, with its conclusion. */
+function proofLines(jobs, names) {
+  if (!jobs) return ["main's ci jobs couldn't be read: open the run"]
+  return names.map((name) => {
+    const found = jobs.filter((j) => j.name === name || j.name.startsWith(`${name} (`))
+    if (!found.length) return `\`${name}\`: not in main's run`
+    const ok = found.every((j) => j.conclusion === "success")
+    return `\`${name}\`${found.length > 1 ? ` (${found.length} jobs)` : ""}: ${ok ? "passed" : `⚠ **${found.map((j) => j.conclusion ?? j.status).join(", ")}**`}, ${PROOFS[name] ?? ""}`.replace(/, $/, "")
+  })
+}
+
+/** The npm release's brief. */
+export function npmBrief({ sha, packages, origin }) {
+  const head = packages.map((p) => {
+    const from = p.from ? `${p.from} → ` : ""
+    const size = sizeChange(p.size?.from?.unpackedSize, p.size?.to?.unpackedSize, mb)
+    const files = p.size?.to ? `, ${p.size.to.files} files${p.size.from && p.size.from.files !== p.size.to.files ? ` (was ${p.size.from.files})` : ""}` : ""
+    return `- **${p.name}** ${from}**${p.to}**: ${bumpLabel(p.from, p.to, { zeroMinorBreaks: true })}. Unpacked ${size.text}${files}`
+  })
+  const sources = [...new Set(packages.map((p) => p.fromSource))]
+  const risks = []
+  for (const p of packages) {
+    if (!p.from) risks.push(`**${p.name}**: no previous version found (${p.fromSource}): nothing to compare with`)
+    if (p.deps === null) risks.push(`**${p.name}**: its previous package.json couldn't be read: compare its dependencies by hand`)
+    for (const d of p.deps ?? []) {
+      const what = d.from === null ? `added \`${d.to}\`` : d.to === null ? `removed (was \`${d.from}\`)` : `\`${d.from}\` → \`${d.to}\``
+      risks.push(`**${p.name}** ${d.field}: \`${d.name}\` ${what}`)
+    }
+    const size = sizeChange(p.size?.from?.unpackedSize, p.size?.to?.unpackedSize, mb)
+    if (size.notable) risks.push(`**${p.name}** unpacked size ${size.text}`)
+    if (p.size?.from && p.size?.to && p.size.from.files !== p.size.to.files) risks.push(`**${p.name}** ships ${p.size.to.files} files, was ${p.size.from.files}`)
+  }
+  return [
+    `## Approve or reject: npm release at ${short(sha)}`,
+    "",
+    ...head,
+    "",
+    `Previous versions from ${sources.join(", ")}. A version on npm is published for good.`,
+    "",
+    originSection(origin),
+    irreversibleSection(risks),
+    "### What users will read",
+    "",
+    ...packages.map((p) => changelogBlock(`${p.name} ${p.to}`, p.changelog)),
+    "### Try it before approving",
+    "",
+    ...proofLines(origin.jobs, ["external-install", "create-widget", "template-deploy", "core-react18", "size"]).map((l) => `- ${l}`),
+    "- This run's `npm-packages` artifact holds the tarballs: `pnpm add <tarball>` in a throwaway widget tries one (releasing.md).",
+    "",
+    REJECT,
+  ].join("\n")
+}
+
+/** `[[title, text]]`: the widgets' changelog entries, one block for each distinct text. */
+export function sameEntries(widgets) {
+  const groups = new Map()
+  for (const w of widgets) {
+    const text = String(w.changelog ?? "").trim()
+    groups.set(text, [...(groups.get(text) ?? []), `${w.slug} ${w.to}`])
+  }
+  return [...groups].map(([text, names]) => [names.join(", "), text])
+}
+
+/** The publication's brief. */
+export function widgetsBrief({ sha, site, widgets, origin, devUrl }) {
+  const head = widgets.length
+    ? [
+        "| Widget | Version | Channels it moves | JavaScript (gzip) | Try it on dev |",
+        "| --- | --- | --- | --- | --- |",
+        ...widgets.map((w) => {
+          const channels = w.channels.map((c) => (c.isNew ? `**\`${c.name}\` (new)**` : `\`${c.name}\``)).join(", ") || "none (an older line)"
+          const version = w.from ? `${w.from} → **${w.to}** (${bumpLabel(w.from, w.to)})` : `**${w.to}** (first release)`
+          const tryIt = `[build](${devUrl}/widgets/${w.slug}/dev/) · [page](${devUrl}/widgets/${w.slug}/)`
+          return `| ${w.slug} | ${version} | ${channels} | ${sizeChange(w.bundle?.from, w.bundle?.to).text} | ${tryIt} |`
+        }),
+      ]
+    : ["No widget version: the site only."]
+  const risks = []
+  for (const w of widgets) {
+    const breaking = w.declaration?.breaking ?? []
+    if (breaking.length && bumpKind(w.from, w.to) !== "major") {
+      risks.push(`**${w.slug}**: ⚠ **breaks documents in a ${bumpKind(w.from, w.to)}**: every document on \`v${SEMVER.exec(w.to)[1]}\` gets it`)
+    }
+    for (const line of [...breaking, ...(w.declaration?.notes ?? [])]) risks.push(`**${w.slug}**: ${line}`)
+    if (w.declaration === null) risks.push(`**${w.slug}**: its last release's SPEC.md couldn't be read: compare its declaration by hand`)
+    for (const line of w.policy ?? []) risks.push(`**${w.slug}** policy (CSP): ${line}`)
+    const size = sizeChange(w.bundle?.from, w.bundle?.to)
+    if (size.notable) risks.push(`**${w.slug}** JavaScript ${size.text}`)
+  }
+  const siteFrom = site.from ? `${site.from} → ` : ""
+  return [
+    `## Approve or reject: publication of the site ${site.to} at ${short(sha)}`,
+    "",
+    ...head,
+    "",
+    `The site: ${siteFrom}**${site.to}** (previous from ${site.fromSource}). A widget version, once released, is served for good.`,
+    "",
+    originSection(origin),
+    irreversibleSection(risks),
+    "### What users will read",
+    "",
+    ...(widgets.length ? sameEntries(widgets).map(([title, text]) => changelogBlock(title, text)) : ["The site only: no changelog entry.", ""]),
+    "### Try it before approving",
+    "",
+    `- [${devUrl.replace(/^https?:\/\//, "")}](${devUrl}/) builds \`main\`, which is this commit until anything else merges. Each widget's **build** link above is this commit's widget: paste it as a custom widget URL in a Grist document.`,
+    ...proofLines(origin.jobs, ["widgets"]).map((l) => `- ${l}: each widget in a real Grist, both themes, axe, compared with its last release in the jobs' summaries`),
+    "",
+    REJECT,
+  ].join("\n")
+}
+
+// ── What it reads: git, GitHub, npm and the disk ───────────────────────
+
+/** The real `io`: git in `root`, `gh api`, npm. */
+export function realIo(root, repo) {
+  const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 })
+  return {
+    repo,
+    api: ghApi,
+    /** A file at a commit or tag: from git, or GitHub's contents API on a shallow checkout. */
+    readAt(ref, path) {
+      try {
+        return run("git", ["show", `${ref}:${path}`])
+      } catch {
+        return run("gh", ["api", "-H", "Accept: application/vnd.github.raw", `repos/${repo}/contents/${path}?ref=${encodeURIComponent(ref)}`])
+      }
+    },
+    npmJson(args) {
+      return JSON.parse(run("npm", [...args, "--json"]) || "null")
+    },
+  }
+}
+
+const reason = (e) => String(e?.stderr || e?.message || e).trim().split("\n")[0].slice(0, 160)
+
+/** Every page of a list endpoint (`per_page=100`). */
+function pages(api, path) {
+  const out = []
+  for (let page = 1; page <= 10; page++) {
+    const got = api(`${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${page}`)
+    out.push(...got)
+    if (got.length < 100) break
+  }
+  return out
+}
+
+/** The pull request merged at `sha`, its release review, main's ci run and its jobs. */
+export function gatherOrigin(io, sha) {
+  const origin = { pr: null, review: null, ci: null, jobs: null }
+  try {
+    const pulls = io.api(`repos/${io.repo}/commits/${sha}/pulls`)
+    const pr = pulls.find((p) => p.merge_commit_sha === sha) ?? pulls[0]
+    origin.pr = pr ? { number: pr.number, title: pr.title, url: pr.html_url, head: pr.head?.sha } : { error: "none associated with the commit" }
+  } catch (e) {
+    origin.pr = { error: reason(e) }
+  }
+  if (origin.pr?.number) {
+    try {
+      const comments = pages(io.api, `repos/${io.repo}/issues/${origin.pr.number}/comments`)
+      const found = comments.filter((c) => String(c.body ?? "").trimStart().startsWith("## Release review")).at(-1)
+      origin.review = found ? { url: found.html_url, author: found.user?.login ?? "unknown", namesHead: Boolean(origin.pr.head) && found.body.includes(short(origin.pr.head)) } : null
+    } catch (e) {
+      origin.review = { error: reason(e) }
+    }
+  }
+  try {
+    const run = findCiRun(io.repo, sha, io.api)
+    const verdict = ciVerdict(run, sha)
+    origin.ci = { ok: verdict.ok, url: run?.html_url, message: verdict.message }
+    if (run) origin.jobs = pages((p) => io.api(p).jobs, `repos/${io.repo}/actions/runs/${run.id}/jobs`).map((j) => ({ name: j.name, conclusion: j.conclusion, status: j.status }))
+  } catch (e) {
+    origin.ci = { ok: false, message: `unknown (${reason(e)})` }
+  }
+  return origin
+}
+
+/** Each published package: its versions, dependencies, sizes and changelog entry. */
+export function gatherNpm(io, sha, packedDir) {
+  return PUBLISHED.map((dir) => {
+    const manifest = JSON.parse(io.readAt(sha, `${dir}/package.json`))
+    const { name, version: to } = manifest
+    const p = { name, to, from: null, fromSource: "unknown", deps: null, size: { from: null, to: null }, changelog: null }
+    try {
+      p.from = previousVersion([].concat(io.npmJson(["view", name, "versions"]) ?? []), to)
+      p.fromSource = "npm"
+    } catch {
+      try {
+        const tags = io.api(`repos/${io.repo}/git/matching-refs/tags/${name}@`).map((r) => r.ref.slice(`refs/tags/${name}@`.length))
+        p.from = previousVersion(tags, to)
+        p.fromSource = "the git tags (npm unreachable)"
+      } catch {
+        p.fromSource = "nowhere (npm and the tags unreachable)"
+      }
+    }
+    if (p.from) {
+      try {
+        p.deps = dependencyChanges(JSON.parse(io.readAt(`${name}@${p.from}`, `${dir}/package.json`)), manifest)
+      } catch {
+        p.deps = null
+      }
+      try {
+        const d = io.npmJson(["view", `${name}@${p.from}`, "dist.unpackedSize", "dist.fileCount"])
+        if (d) p.size.from = { unpackedSize: d["dist.unpackedSize"], files: d["dist.fileCount"] }
+      } catch {
+        // npm unreachable: the previous size is left out.
+      }
+    } else p.deps = []
+    const tarball = packedDir && join(packedDir, `${name}-${to}.tgz`)
+    if (tarball && existsSync(tarball)) p.size.to = tarballStats(readFileSync(tarball))
+    try {
+      p.changelog = changelogSection(io.readAt(sha, `${dir}/CHANGELOG.md`), to)
+    } catch {
+      p.changelog = null
+    }
+    return p
+  })
+}
+
+/** A built widget's JavaScript, gzipped, without Grist's plugin API it ships (check-widgets' measure). */
+function bundleBytes(dir) {
+  if (!existsSync(dir)) return null
+  return jsGzipBytes(dir, readdirSync(dir).filter((f) => /^grist-plugin-api-.*\.js$/.test(f)))
+}
+
+/** Each widget version released (`slug@version`), from the widgets-dist checkout the build filled. */
+export function gatherWidgets(io, sha, distDir, released) {
+  const versions = releasedVersions(distDir)
+  return released.map((entry) => {
+    const [slug, to] = entry.split("@")
+    const before = (versions[slug] ?? []).filter((v) => v !== to)
+    const from = previousVersion(before, to)
+    const w = { slug, to, from, channels: channelMoves(before, to), bundle: { from: null, to: bundleBytes(join(distDir, slug, to)) }, declaration: { breaking: [], notes: [] }, policy: [], changelog: null }
+    try {
+      w.changelog = changelogEntries(io.readAt(sha, `widgets/${slug}/CHANGELOG.md`)).find(([v]) => v === to)?.[1] ?? null
+    } catch {
+      w.changelog = null
+    }
+    if (!from) return w
+    w.bundle.from = bundleBytes(join(distDir, slug, from))
+    const page = (v) => {
+      const file = join(distDir, slug, v, "index.html")
+      return existsSync(file) ? pagePolicy(readFileSync(file, "utf8")) : null
+    }
+    const [policyBefore, policyAfter] = [page(from), page(to)]
+    w.policy = policyBefore && policyAfter ? policyChanges(policyBefore, policyAfter) : ["one of the two pages has no policy: compare them by hand"]
+    try {
+      const { commit } = JSON.parse(readFileSync(join(distDir, slug, from, "release.json"), "utf8"))
+      w.declaration = declarationChanges(io.readAt(commit, `widgets/${slug}/SPEC.md`), io.readAt(sha, `widgets/${slug}/SPEC.md`))
+    } catch {
+      w.declaration = null
+    }
+    return w
+  })
+}
+
+/** The site's version at `sha`, and the one the `site` branch publishes. */
+export function gatherSite(io, sha) {
+  const to = JSON.parse(io.readAt(sha, "apps/www/package.json")).version
+  try {
+    const message = io.api(`repos/${io.repo}/commits?sha=site&per_page=1`)[0].commit.message
+    const from = /^Publish the site (\S+)/.exec(message)?.[1] ?? null
+    return { to, from, fromSource: from ? "the `site` branch" : "nowhere (the `site` branch names none)" }
+  } catch (e) {
+    return { to, from: null, fromSource: `nowhere (${reason(e)})` }
+  }
+}
+
+function main() {
+  const [what, ...args] = process.argv.slice(2)
+  const flag = (name) => {
+    const i = args.indexOf(name)
+    return i >= 0 ? args[i + 1] : null
+  }
+  const root = fileURLToPath(new URL("../..", import.meta.url))
+  const repo = process.env.GITHUB_REPOSITORY
+  const sha = process.env.SHA || process.env.GITHUB_SHA
+  if (!["npm", "widgets"].includes(what) || !repo || !/^[0-9a-f]{40}$/.test(sha ?? "")) {
+    console.error("Usage: GITHUB_REPOSITORY=<owner/repo> SHA=<sha> node scripts/release/approval-brief.mjs npm --packed <dir> | widgets --dist <dir> [slug@version ...]")
+    process.exit(2)
+  }
+  let brief
+  try {
+    const io = realIo(root, repo)
+    const origin = gatherOrigin(io, sha)
+    if (what === "npm") brief = npmBrief({ sha, packages: gatherNpm(io, sha, flag("--packed")), origin })
+    else {
+      const dist = flag("--dist")
+      const released = args.filter((a, i) => /^[a-z0-9-]+@\d+\.\d+\.\d+$/.test(a) && args[i - 1] !== "--dist")
+      const devUrl = (process.env.DEV_URL || "https://dev.gristwidgets.com").replace(/\/+$/, "")
+      brief = widgetsBrief({ sha, site: gatherSite(io, sha), widgets: gatherWidgets(io, sha, dist, released), origin, devUrl })
+    }
+  } catch (e) {
+    brief = `## ⚠ The approval brief failed\n\n${reason(e)}\n\nDon't approve on this page alone: ask the agent, or reject.\n`
+    console.error(e)
+  }
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${brief}\n`)
+  process.stdout.write(`${brief}\n`)
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main()

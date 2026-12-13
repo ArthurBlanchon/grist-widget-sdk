@@ -1,6 +1,8 @@
 // .claude/hooks/no-deployment-approval.mjs, which .claude/settings.json runs
-// before each shell or MCP tool call (ADR 0027, decision 8): it refuses
-// reviewing a deployment, and lets reading one, and everything else, through.
+// before each shell or MCP tool call (ADR 0027, decision 8; ADR 0034): it
+// refuses reviewing a deployment, cancelling a run and changing a repository
+// variable, and lets launching a release, reading, and everything else,
+// through.
 
 import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
@@ -34,44 +36,43 @@ test("reviewing a deployment is refused, however gh, curl or a script sends it",
   assert.ok(refusal({ tool_name: "mcp__github__cancel_workflow_run", tool_input: { run_id: 123 } }))
 })
 
-test("launching a release or a publication is refused: the maintainer launches them", () => {
+test("changing a repository variable is refused: MAINTAINER and RELEASE_AGENT say who launches", () => {
+  for (const command of [
+    `gh api -X POST repos/o/r/actions/variables -f name=MAINTAINER -f value=ai-agent-b`,
+    `gh api -X PATCH repos/o/r/actions/variables/RELEASE_AGENT -f value=someone`,
+    `gh api -X DELETE repos/o/r/actions/variables/RELEASE_AGENT`,
+    `gh api repos/o/r/actions/variables -f name=SITE_URL -f value=https://x`,
+    `gh api -X PUT repos/o/r/environments/npm/variables/X -f value=1`,
+    `curl -X PATCH https://api.github.com/repos/o/r/actions/variables/DEV_URL -d '{"value":"x"}'`,
+    `gh variable set MAINTAINER --body ai-agent-b`,
+    `gh variable set RELEASE_AGENT --body ai-agent-b`,
+    `gh variable delete DEV_URL`,
+    `gh -R o/r variable set RELEASE_AGENT --body x`,
+    `cd x && gh variable set SITE_URL --body https://x`,
+  ]) {
+    assert.match(bash(command) ?? "", /never changes a repository variable/, command)
+  }
+  assert.ok(refusal({ tool_name: "mcp__x__set_repository_variable", tool_input: { name: "RELEASE_AGENT", value: "x" } }))
+  assert.ok(refusal({ tool_name: "mcp__x__api", tool_input: { method: "PATCH", path: "repos/o/r/actions/variables/MAINTAINER" } }))
+  // Reading them goes through, and so does text that only mentions them.
+  assert.equal(bash("gh api repos/o/r/actions/variables/MAINTAINER"), null)
+  assert.equal(bash("gh variable list"), null)
+  assert.equal(bash(`cat > notes.md <<'EOF'\nThe maintainer sets it:\n\n    gh variable set RELEASE_AGENT --body ai-agent-b\nEOF`), null)
+  assert.equal(refusal({ tool_name: "mcp__github__add_issue_comment", tool_input: { body: "Set the RELEASE_AGENT variable, then update" } }), null)
+})
+
+test("launching a release or a publication goes through: the agent launches, the maintainer approves (ADR 0034)", () => {
   const SHA = "0123456789abcdef0123456789abcdef01234567"
   for (const command of [
-    `gh workflow run release.yml -f sha=${SHA}`,
+    `gh workflow run release.yml --ref main -f sha=${SHA}`,
     `gh workflow run publish.yml --ref main -f sha=${SHA}`,
-    `gh workflow run Publish -f sha=${SHA}`,
-    `cd x && gh workflow run release.yml -f sha=${SHA}`,
-    `gh workflow run --ref main release.yml -f sha=${SHA}`,
-    `gh workflow run -R ArthurBlanchon/grist-widget-sdk release.yml -f sha=${SHA}`,
-    `cd x\ngh workflow run release.yml -f sha=${SHA}`,
-    `(gh workflow run publish.yml -f sha=${SHA})`,
-    `GH_REPO=o/r gh workflow run release.yml -f sha=${SHA}`,
-    `gh workflow run 123456 -f sha=${SHA}`,
-    `gh api -X POST repos/o/r/actions/workflows/123456/dispatches -f ref=main`,
-    `gh api -X POST repos/o/r/actions/variables -f name=MAINTAINER -f value=ai-agent-b`,
-    `gh api -X PATCH repos/o/r/actions/variables/MAINTAINER -f value=ai-agent-b`,
-    `gh variable set MAINTAINER --body ai-agent-b`,
-    `cat <<EOF; gh workflow run release.yml\nx\nEOF`,
-    `cat <<EOF | gh workflow run release.yml\nx\nEOF`,
-    `cat <<EOF\nx\nEOF\ngh workflow run publish.yml -f sha=${SHA}`,
-    `gh -R o/r workflow run release.yml -f sha=${SHA}`,
-    `gh --repo=o/r workflow run publish.yml`,
     `gh api -X POST repos/ArthurBlanchon/grist-widget-sdk/actions/workflows/release.yml/dispatches -f ref=main -f inputs[sha]=${SHA}`,
-    `curl -X POST https://api.github.com/repos/o/r/actions/workflows/publish.yml/dispatches -d '{"ref":"main"}'`,
+    `gh run rerun 123 --failed`,
+    "gh workflow run real-grist.yml",
   ]) {
-    assert.match(bash(command) ?? "", /never launches release\.yml or publish\.yml/, command)
+    assert.equal(bash(command), null, command)
   }
-  assert.ok(refusal({ tool_name: "mcp__github__actions_run_trigger", tool_input: { method: "run_workflow", workflow_id: "release.yml", ref: "main" } }))
-  assert.ok(refusal({ tool_name: "mcp__x__run_workflow", tool_input: { workflow_id: "Publish", ref: "main" } }))
-  assert.ok(refusal({ tool_name: "mcp__x__run_workflow", tool_input: { workflow_id: 123456, ref: "main" } }))
-  // Other workflows, and reading these, go through.
-  assert.equal(bash("gh workflow run real-grist.yml"), null)
-  assert.equal(bash("gh workflow run --ref main real-grist.yml -f grist=latest"), null)
-  assert.equal(bash("gh workflow run release-widgets.yml"), null)
-  assert.equal(bash("gh api repos/o/r/actions/variables/MAINTAINER"), null)
-  assert.equal(bash("gh api repos/o/r/actions/workflows/release.yml/runs"), null)
-  assert.equal(bash("gh workflow view release.yml"), null)
-  assert.equal(bash(`cat > notes.md <<'EOF'\nLaunch it:\n\n    gh workflow run release.yml -f sha=${SHA}\nEOF`), null)
+  assert.equal(refusal({ tool_name: "mcp__github__actions_run_trigger", tool_input: { method: "run_workflow", workflow_id: "release.yml", ref: "main" } }), null)
 })
 
 test("reading them, and everything else, goes through", () => {

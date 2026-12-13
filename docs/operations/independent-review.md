@@ -60,10 +60,10 @@ the head commit you reviewed.
 
 A release pull request's diff is versions and changelogs: what it ships
 merged before. So a fresh Opus subagent reads everything it ships since
-the last release, at a head up to date with `main`, posted and answered as
-above. A defect in what ships is fixed on `main` in its own pull request,
+the last release, at a head up to date with `main`, posted under a
+`## Release review` heading (the approval brief links it) and answered. A defect in what ships is fixed on `main` in its own pull request,
 then reviewed the same way. The release merges only at the commit the
-review read, which is what the maintainer launches
+review read, which is what the agent launches
 ([releasing.md](./releasing.md), [site-deploy.md](./site-deploy.md#the-publication)).
 
 ```text

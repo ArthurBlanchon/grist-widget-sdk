@@ -1,25 +1,30 @@
 name: Publish
 run-name: Publish at ${{ inputs.sha }}
 
-# The publication (ADR 0031, decision 1; ADR 0034): launched by the
-# maintainer, from main, at the commit that raises the site's version
-# (apps/www/package.json), which the publication's review read. It releases
+# The publication (ADR 0031, decision 1; ADR 0034): launched by the agent
+# (vars.RELEASE_AGENT) or the maintainer, from main, at the commit that
+# raises the site's version (apps/www/package.json), which the
+# publication's review read, once main's ci is green there. It releases
 # the catalog widget versions that commit raises and the site, at both
 # origins, on the maintainer's approval of the `publication` environment.
-# No run starts, or waits, before they launch it. Nothing else reaches the people using the
-# site: `main` is dev, built by its own Cloudflare project
-# (dev.gristwidgets.com, SITE_TARGET=dev), never by this workflow.
+# Nothing else reaches the people using the site: `main` is dev, built by
+# its own Cloudflare project (dev.gristwidgets.com, SITE_TARGET=dev), never
+# by this workflow.
 #
-#   - `plan`: fails in seconds unless the maintainer launched it, from
-#     main, at main's tip; then whether that commit raises the
-#     site's version. One that doesn't publishes nothing: the run ends
-#     green with a warning, and never names the environment.
-#   - `build`: with a read-only token and no secret, from the commit's
+#   - `plan`: fails in seconds unless the maintainer or the release agent
+#     launched it, from main, at main's tip, and main's ci run for that
+#     push concluded success (scripts/release/main-ci.mjs); then whether
+#     that commit raises the site's version. One that doesn't publishes
+#     nothing: the run ends green with a warning, and never names the
+#     environment.
+#   - `build`: with read-only tokens and no secret, from the commit's
 #     tree: each widget version widgets-dist doesn't have and its demo
 #     (scripts/widgets/release.mjs, demos.mjs), then the production site
 #     twice (scripts/build-site.mjs, SITE_TARGET=production), github.io's
 #     into docs/ and gristwidgets.com's into root/. Each handed on as an
-#     archive with its sha256.
+#     archive with its sha256. Its summary ends with the approval brief
+#     (scripts/release/approval-brief.mjs), which the run page shows above
+#     "Review deployments".
 #   - `publish`: in the `publication` environment, whose only reviewer is
 #     the maintainer and which only main may use, holding the deploy key.
 #     It installs nothing and runs no code of the repository's but the
@@ -49,26 +54,29 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read          # main's ci run at this commit
     outputs:
       version: ${{ steps.plan.outputs.version }}
     steps:
-      # Fails in seconds unless the maintainer launched this run, from main,
-      # at main's tip (ADR 0034). An agent's dispatch stops here; the
-      # environment's reviewer stays the lock. Only the tip: a dispatched run
-      # runs this file as main's tip has it, so it must be the commit the
-      # publication's review read. Every job then checks out the run's own
-      # commit, which is `sha`.
-      - name: The maintainer, from main, at main's tip
+      # Fails in seconds unless the maintainer or the release agent launched
+      # this run, and this attempt, from main, at main's tip (ADR 0034).
+      # RELEASE_AGENT is the agents' account, set by the maintainer alone;
+      # unset or empty, it matches no one and only the maintainer launches.
+      # The environment's reviewer stays the lock. Only the tip: a
+      # dispatched run runs this file as main's tip has it, so it must be
+      # the commit the publication's review read. Every job then checks out
+      # the run's own commit, which is `sha`.
+      - name: The maintainer or the release agent, from main, at main's tip
         env:
           MAINTAINER: ${{ vars.MAINTAINER }}
+          RELEASE_AGENT: ${{ vars.RELEASE_AGENT }}
           SHA: ${{ inputs.sha }}
-          REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [ -n "$MAINTAINER" ] || { echo "::error::the repository variable MAINTAINER is not set (docs/operations/maintainer-setup.md)"; exit 1; }
           for who in "$GITHUB_ACTOR" "$GITHUB_TRIGGERING_ACTOR"; do
-            [ "${who,,}" = "${MAINTAINER,,}" ] || { echo "::error::launched by $who: only $MAINTAINER launches this workflow"; exit 1; }
+            w="${who,,}"
+            [ -n "$w" ] && { [ "$w" = "${MAINTAINER,,}" ] || { [ -n "$RELEASE_AGENT" ] && [ "$w" = "${RELEASE_AGENT,,}" ]; }; } || { echo "::error::launched by $who: only the maintainer (vars.MAINTAINER) or the release agent (vars.RELEASE_AGENT) launches this workflow"; exit 1; }
           done
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::run from $GITHUB_REF: run it from main"; exit 1; }
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a whole commit id, 40 lowercase hex characters"; exit 1; }
@@ -81,6 +89,15 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             apps/www/package.json
+            scripts/release/main-ci.mjs
+
+      # A publication only from a green main: main runs every check, the
+      # widgets in a real Grist included. Still running: launch again after.
+      - name: main's ci at this commit is green
+        env:
+          SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/main-ci.mjs "$SHA"
 
       - name: Does this commit raise the site's version?
         id: plan
@@ -109,6 +126,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read          # the brief: main's ci run and its jobs
+      pull-requests: read    # the brief: the pull request and its release review
     outputs:
       base: ${{ steps.release.outputs.base }}
       widgets-digest: ${{ steps.release.outputs.digest }}
@@ -148,6 +167,7 @@ jobs:
             demos=$(node scripts/widgets/demos.mjs "$dist" --released "$added")
           fi
           echo "Released: ${added:-none}. Demos: ${demos:-none}." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "released=$(printf '%s' "$added" | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
           git -C "$dist" add -A
           git -C "$dist" diff --cached --name-only --no-renames -z > "$RUNNER_TEMP/changed"
           if [ -s "$RUNNER_TEMP/changed" ]; then
@@ -197,6 +217,19 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+      # Each version against its last release, from widgets-dist as the
+      # build filled it. Never fails the job: what it can't read, it says.
+      - name: The approval brief
+        env:
+          SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASED: ${{ steps.release.outputs.released }}
+          DEV_URL: ${{ vars.DEV_URL }}
+        run: |
+          set -euo pipefail
+          read -ra released <<< "$RELEASED"
+          node scripts/release/approval-brief.mjs widgets --dist "$WIDGETS_DIST_DIR" "${released[@]}"
+
   publish:
     needs: [plan, build]
     if: needs.build.result == 'success'
@@ -220,13 +253,15 @@ jobs:
       SHA: ${{ inputs.sha }}
     steps:
       # "Re-run failed jobs" runs this job without plan: the guard again.
-      - name: The maintainer launched this attempt
+      - name: The maintainer or the release agent launched this attempt
         env:
           MAINTAINER: ${{ vars.MAINTAINER }}
+          RELEASE_AGENT: ${{ vars.RELEASE_AGENT }}
         run: |
           set -euo pipefail
           for who in "$GITHUB_ACTOR" "$GITHUB_TRIGGERING_ACTOR"; do
-            [ -n "$MAINTAINER" ] && [ "${who,,}" = "${MAINTAINER,,}" ] || { echo "::error::launched by $who: only the maintainer (vars.MAINTAINER) runs this job"; exit 1; }
+            w="${who,,}"
+            [ -n "$w" ] && [ -n "$MAINTAINER" ] && { [ "$w" = "${MAINTAINER,,}" ] || { [ -n "$RELEASE_AGENT" ] && [ "$w" = "${RELEASE_AGENT,,}" ]; }; } || { echo "::error::launched by $who: only the maintainer (vars.MAINTAINER) or the release agent (vars.RELEASE_AGENT) runs this job"; exit 1; }
           done
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

@@ -2,8 +2,9 @@
 
 - **Status:** accepted on its merge, on the maintainer's go of 2026-12-13
   for the target operating model
-- **Amended by:** the maintainer's brief of 2026-12-13 (below): pull
-  requests run fast checks and `main` everything; the work left is issues
+- **Amended by:** the maintainer's briefs of 2026-12-13 (below): pull
+  requests run fast checks and `main` everything; the work left is issues;
+  the agent launches a release, the maintainer approves it
 - **Date:** 2026-12-13
 - **Supersedes:** the process records [0004](../history/decisions/0004-release-train.md),
   [0012](../history/decisions/0012-merge-authority.md), [0020](../history/decisions/0020-agents-on-issues.md),
@@ -123,3 +124,27 @@ Following T3 Code:
 
 The price: a defect only the slow checks find lands on `main`, possibly
 under later merges, and is fixed or reverted there before any release.
+
+## Amendment, 2026-12-13: the agent launches, the maintainer approves
+
+The maintainer's brief: the agent launches, the maintainer only
+approves, as well informed as possible before they do.
+- **The agent launches `release.yml` and `publish.yml`,** at the commit
+  the release review read, once `main`'s `ci` is green there. Their
+  `plan` accepts the maintainer or `vars.RELEASE_AGENT`, the agents'
+  account, which only the maintainer sets; unset, only the maintainer
+  launches. `plan` also refuses a commit whose `ci` run on `main` isn't a
+  success.
+- **The maintainer approves the `npm` or `publication` environment,**
+  after the run's approval brief (`scripts/release/approval-brief.mjs`):
+  the versions and channels, the pull request and its release review,
+  `main`'s `ci`, the changelogs, what can't be taken back, and where to
+  try it. The agent posts its link and its own summary in the
+  conversation and on the release pull request. Agents still never
+  approve, reject or cancel a deployment, nor change a repository
+  variable.
+
+So decision 4's launch is the agent's, and decision 5 reads: nothing
+waits on the maintainer unless they asked for it. The price: a
+compromised agents' account can start a release run, which still waits
+for the maintainer's approval and publishes nothing without it.

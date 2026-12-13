@@ -1,0 +1,218 @@
+// The approval brief the maintainer reads before approving a release
+// (scripts/release/approval-brief.mjs): its comparisons, and what it puts
+// first, from plain inputs. Its reads of git, GitHub and npm go through `io`.
+
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { test } from "node:test"
+
+import {
+  bumpLabel,
+  channelMoves,
+  declarationChanges,
+  dependencyChanges,
+  gatherOrigin,
+  gatherWidgets,
+  npmBrief,
+  pagePolicy,
+  policyChanges,
+  previousVersion,
+  tarballStats,
+  widgetsBrief,
+} from "./approval-brief.mjs"
+
+const SHA = "0123456789abcdef0123456789abcdef01234567"
+
+test("versions: the bump, and the version replaced", () => {
+  assert.equal(bumpLabel("0.9.1", "0.10.0", { zeroMinorBreaks: true }), "minor (0.x: may break)")
+  assert.equal(bumpLabel("1.2.0", "1.3.0", { zeroMinorBreaks: true }), "minor")
+  assert.equal(bumpLabel("0.15.0", "0.15.1"), "patch")
+  assert.equal(bumpLabel("0.4.2", "1.0.0"), "major")
+  assert.equal(bumpLabel(null, "0.1.0"), "first release")
+  // The highest below, as numbers: 0.10.0 replaces 0.9.1, not 0.10.1.
+  assert.equal(previousVersion(["0.9.1", "0.10.1", "0.2.0", "0.10.0"], "0.10.0"), "0.9.1")
+  assert.equal(previousVersion([], "0.1.0"), null)
+})
+
+test("a published manifest's dependencies: added, removed, changed, in each field", () => {
+  const before = { dependencies: { zod: "^4.1.0", left: "1.0.0" }, peerDependencies: { react: ">=18" } }
+  const after = { dependencies: { zod: "^4.6.7", added: "^2.0.0" }, peerDependencies: { react: ">=18" }, optionalDependencies: { fsevents: "^2" } }
+  assert.deepEqual(dependencyChanges(before, after), [
+    { field: "dependencies", name: "added", from: null, to: "^2.0.0" },
+    { field: "dependencies", name: "left", from: "1.0.0", to: null },
+    { field: "dependencies", name: "zod", from: "^4.1.0", to: "^4.6.7" },
+    { field: "optionalDependencies", name: "fsevents", from: null, to: "^2" },
+  ])
+})
+
+test("a tarball's files and unpacked size, as npm counts them", () => {
+  const dir = mkdtempSync(join(tmpdir(), "brief-"))
+  mkdirSync(join(dir, "package", "dist"), { recursive: true })
+  writeFileSync(join(dir, "package", "package.json"), "{}")
+  writeFileSync(join(dir, "package", "dist", "index.js"), "x".repeat(1500))
+  execFileSync("tar", ["-czf", join(dir, "p.tgz"), "-C", dir, "package"])
+  assert.deepEqual(tarballStats(readFileSync(join(dir, "p.tgz"))), { files: 2, unpackedSize: 1502 })
+})
+
+const spec = (access, rows) => `---\nslug: w\ntitle: W\naccess: ${access}\n---\n\n## Columns\n\n| Column | Type | Required | Use |\n| --- | --- | --- | --- |\n${rows.join("\n")}\n\n## Access\n`
+
+test("a declaration change that breaks a document using the widget, and one that doesn't", () => {
+  const before = spec("read table", [
+    "| Title | Text | yes | t |",
+    "| Status | Choice, Text | yes | s |",
+    "| Notes | Any | no | n |",
+    "| Owner | Text | no | o |",
+    "| Fields | Any, several columns | no | f |",
+    "| Gone | Text | no | g |",
+    "| Wide | Text | no | w |",
+  ])
+  const after = spec("full", [
+    "| Title | Text | yes | t |",
+    "| Status | Choice | yes | s |",
+    "| Notes | Text | no | n |",
+    "| Owner | Text | yes | o |",
+    "| Fields | Any | no | f |",
+    "| Wide | Text, Numeric | no | w |",
+    "| Due | Date | no | d |",
+    "| Must | Text | yes | m |",
+  ])
+  const { breaking, notes } = declarationChanges(before, after)
+  assert.deepEqual(breaking, [
+    "access raised: `read table` → `full`",
+    "column **Status** narrowed: Choice, Text → Choice",
+    "column **Notes** narrowed: Any → Text",
+    "column **Owner** now required",
+    "column **Fields** takes one column, no longer several",
+    "column **Gone** removed or renamed: a document mapping it loses that mapping",
+    "column **Must** added, required: a document must map it",
+  ])
+  assert.deepEqual(notes, ["column **Due** added"])
+  // Lowering access, widening a type: nothing breaks.
+  assert.deepEqual(declarationChanges(spec("full", ["| A | Text | yes | a |"]), spec("read table", ["| A | Text, Any | yes | a |"])), { breaking: [], notes: ["access lowered: `full` → `read table`"] })
+})
+
+test("a widget page's policy, directive by directive", () => {
+  const page = (policy) => `<meta charset="UTF-8" />\n<meta http-equiv="Content-Security-Policy" content="${policy}" />`
+  const before = pagePolicy(page("default-src 'self'; connect-src 'self'; object-src 'none'"))
+  const after = pagePolicy(page("default-src 'self'; connect-src 'self' https: http:; img-src 'self' https://tiles.example.com"))
+  assert.equal(before, "default-src 'self'; connect-src 'self'; object-src 'none'")
+  assert.deepEqual(policyChanges(before, after), ["`connect-src` adds `https:` `http:`", "`object-src` removed", "`img-src` added: `'self'` `https://tiles.example.com`"])
+  assert.deepEqual(policyChanges(before, before), [])
+  assert.equal(pagePolicy("<html></html>"), null)
+})
+
+test("the channels a version moves: latest, its major's, a new major in bold", () => {
+  assert.deepEqual(channelMoves(["0.15.0"], "0.15.1"), [{ name: "latest", isNew: false }, { name: "v0", isNew: false }])
+  assert.deepEqual(channelMoves(["0.15.0"], "1.0.0"), [{ name: "latest", isNew: false }, { name: "v1", isNew: true }])
+  // A fix on an older major moves only that major's channel.
+  assert.deepEqual(channelMoves(["1.2.0", "2.0.0"], "1.2.1"), [{ name: "v1", isNew: false }])
+  assert.deepEqual(channelMoves([], "0.1.0"), [{ name: "latest", isNew: true }, { name: "v0", isNew: true }])
+})
+
+const ORIGIN = {
+  pr: { number: 7, title: "release", url: "https://x/pull/7", head: "abcdef1234" },
+  review: { url: "https://x/pull/7#c", author: "ai-agent-b", namesHead: true },
+  ci: { ok: true, url: "https://x/runs/1", message: "green" },
+  jobs: [{ name: "external-install", conclusion: "success" }, { name: "create-widget", conclusion: "failure" }, { name: "widgets (1)", conclusion: "success" }, { name: "widgets (2)", conclusion: "success" }],
+}
+
+test("the npm brief: versions first, then where it comes from, what can't be taken back, what users read", () => {
+  const pkg = (over) => ({ name: "grist-widget-sdk", from: "0.9.1", to: "0.10.0", fromSource: "npm", deps: [], size: { from: { files: 54, unpackedSize: 2_500_000 }, to: { files: 54, unpackedSize: 2_510_000 } }, changelog: "### Minor Changes\n\n- a change", ...over })
+  const quiet = npmBrief({ sha: SHA, packages: [pkg()], origin: ORIGIN })
+  assert.match(quiet, /^## Approve or reject: npm release at 0123456\n\n- \*\*grist-widget-sdk\*\* 0\.9\.1 → \*\*0\.10\.0\*\*: minor \(0\.x: may break\)/)
+  assert.match(quiet, /Previous versions from npm/)
+  assert.match(quiet, /### Irreversible: look here first\n\n- Nothing unusual\./)
+  assert.match(quiet, /> ### Minor Changes\n>\n> - a change/)
+  assert.match(quiet, /`create-widget`: ⚠ \*\*failure\*\*/)
+  assert.match(quiet, /\*\*If anything surprises you: Reject\.\*\*/)
+  const loud = npmBrief({
+    sha: SHA,
+    packages: [pkg({ deps: [{ field: "dependencies", name: "left-pad", from: null, to: "^1.3.0" }], size: { from: { files: 54, unpackedSize: 2_500_000 }, to: { files: 60, unpackedSize: 3_000_000 } } })],
+    origin: { ...ORIGIN, review: null },
+  })
+  assert.match(loud, /- \*\*grist-widget-sdk\*\* dependencies: `left-pad` added `\^1\.3\.0`/)
+  assert.match(loud, /unpacked size 3\.00 MB \(\+20\.0 %, was 2\.50 MB\)/)
+  assert.match(loud, /ships 60 files, was 54/)
+  assert.match(loud, /⚠ \*\*No release review found\*\* on #7/)
+  assert.doesNotMatch(loud, /Nothing unusual/)
+})
+
+test("the widgets brief: a break in a minor is called out, a new major channel bolded, a long entry folded", () => {
+  const w = (over) => ({ slug: "kanban-board", from: "0.15.0", to: "0.15.1", channels: [{ name: "latest", isNew: false }, { name: "v0", isNew: false }], bundle: { from: 143_000, to: 143_100 }, declaration: { breaking: [], notes: [] }, policy: [], changelog: "- A fix.", ...over })
+  const brief = widgetsBrief({
+    sha: SHA,
+    site: { from: "0.0.11", to: "0.0.12", fromSource: "the `site` branch" },
+    widgets: [
+      w(),
+      w({ slug: "map", from: "0.3.5", to: "0.4.0", declaration: { breaking: ["column **Lat** removed or renamed: x"], notes: [] }, policy: ["`connect-src` adds `grist`"], changelog: Array.from({ length: 20 }, (_, i) => `- line ${i}`).join("\n") }),
+      w({ slug: "gantt", from: "0.5.3", to: "1.0.0", channels: [{ name: "latest", isNew: false }, { name: "v1", isNew: true }], bundle: { from: 100_000, to: 130_000 } }),
+    ],
+    origin: { ...ORIGIN, review: { ...ORIGIN.review, namesHead: false } },
+    devUrl: "https://dev.example.com",
+  })
+  assert.match(brief, /^## Approve or reject: publication of the site 0\.0\.12 at 0123456/)
+  assert.match(brief, /\| kanban-board \| 0\.15\.0 → \*\*0\.15\.1\*\* \(patch\) \| `latest`, `v0` \| .* \| \[build\]\(https:\/\/dev\.example\.com\/widgets\/kanban-board\/dev\/\)/)
+  assert.match(brief, /\*\*`v1` \(new\)\*\*/)
+  assert.match(brief, /\*\*map\*\*: ⚠ \*\*breaks documents in a minor\*\*: every document on `v0` gets it/)
+  assert.match(brief, /\*\*map\*\*: column \*\*Lat\*\* removed or renamed/)
+  assert.match(brief, /\*\*map\*\* policy \(CSP\): `connect-src` adds `grist`/)
+  assert.match(brief, /\*\*gantt\*\* JavaScript 130\.0 KB \(\+30\.0 %/)
+  assert.doesNotMatch(brief, /breaks documents in a major/)
+  assert.match(brief, /<details><summary><b>map 0\.4\.0<\/b> \(20 lines\)<\/summary>/)
+  // One block for the widgets that say the same.
+  assert.match(brief, /\*\*kanban-board 0\.15\.1, gantt 1\.0\.0\*\*\n\n> - A fix\./)
+  assert.match(brief, /⚠ \*\*It doesn't name the head merged \(abcdef1\)\*\*/)
+  assert.match(brief, /`widgets` \(2 jobs\): passed/)
+})
+
+test("gathering: the pull request merged at the commit, its last release review, main's ci and its jobs", () => {
+  const api = (path) => {
+    if (path.endsWith(`/commits/${SHA}/pulls`)) return [{ number: 3, merge_commit_sha: "f".repeat(40) }, { number: 7, title: "release", html_url: "https://x/pull/7", merge_commit_sha: SHA, head: { sha: "abcdef1234567" } }]
+    if (path.includes("/issues/7/comments")) {
+      return [
+        { body: "## Release review: first, superseded", html_url: "u1", user: { login: "ai-agent-b" } },
+        { body: "Answers", html_url: "u2", user: { login: "ai-agent-b" } },
+        { body: "## Release review: #7\n\n**Head read:** abcdef1234567", html_url: "u3", user: { login: "ai-agent-b" } },
+      ]
+    }
+    if (path.includes("/actions/workflows/ci.yml/runs")) return { workflow_runs: [{ id: 9, run_number: 1, head_sha: SHA, event: "push", path: ".github/workflows/ci.yml", status: "completed", conclusion: "success", html_url: "https://x/runs/9" }] }
+    if (path.includes("/actions/runs/9/jobs")) return { jobs: [{ name: "external-install", conclusion: "success", status: "completed" }] }
+    throw new Error(`unexpected ${path}`)
+  }
+  const origin = gatherOrigin({ repo: "o/r", api }, SHA)
+  assert.deepEqual(origin.pr, { number: 7, title: "release", url: "https://x/pull/7", head: "abcdef1234567" })
+  assert.deepEqual(origin.review, { url: "u3", author: "ai-agent-b", namesHead: true })
+  assert.equal(origin.ci.ok, true)
+  assert.deepEqual(origin.jobs, [{ name: "external-install", conclusion: "success", status: "completed" }])
+  // GitHub unreachable: each part says so, nothing throws.
+  const down = gatherOrigin({ repo: "o/r", api: () => { throw new Error("HTTP 502") } }, SHA)
+  assert.match(down.pr.error, /HTTP 502/)
+  assert.match(down.ci.message, /unknown \(HTTP 502\)/)
+})
+
+test("gathering a widget: its last release from widgets-dist, its spec at that release's commit", () => {
+  const dist = mkdtempSync(join(tmpdir(), "dist-"))
+  const version = (v, policy, js, commit) => {
+    mkdirSync(join(dist, "map", v, "assets"), { recursive: true })
+    writeFileSync(join(dist, "map", v, "index.html"), `<meta http-equiv="Content-Security-Policy" content="${policy}" />`)
+    writeFileSync(join(dist, "map", v, "assets", "index.js"), js)
+    writeFileSync(join(dist, "map", v, "grist-plugin-api-0.1.6.js"), "api".repeat(10000))
+    if (commit) writeFileSync(join(dist, "map", v, "release.json"), JSON.stringify({ commit }))
+  }
+  version("0.3.4", "connect-src 'self'", "a", "old0000")
+  version("0.3.5", "connect-src 'self'", "a", "rel0000")
+  version("0.4.0", "connect-src 'self' grist", "a".repeat(5000))
+  const specs = { rel0000: spec("read table", ["| Lat | Numeric | yes | l |"]), [SHA]: spec("read table", ["| Latitude | Numeric | yes | l |"]) }
+  const io = { readAt: (ref, path) => (path.endsWith("CHANGELOG.md") ? "## 0.4.0 (2026-12-13)\n\n- Latitude.\n\n## 0.3.5\n\n- Old.\n" : specs[ref]) }
+  const [w] = gatherWidgets(io, SHA, dist, ["map@0.4.0"])
+  assert.equal(w.from, "0.3.5")
+  assert.deepEqual(w.channels, [{ name: "latest", isNew: false }, { name: "v0", isNew: false }])
+  assert.deepEqual(w.policy, ["`connect-src` adds `grist`"])
+  assert.deepEqual(w.declaration.breaking, ["column **Lat** removed or renamed: a document mapping it loses that mapping", "column **Latitude** added, required: a document must map it"])
+  assert.equal(w.changelog, "- Latitude.")
+  // Grist's plugin API, the same in every build, isn't counted.
+  assert.ok(w.bundle.from < 100 && w.bundle.to > w.bundle.from)
+})

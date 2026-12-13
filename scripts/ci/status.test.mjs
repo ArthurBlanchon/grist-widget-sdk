@@ -17,7 +17,7 @@ test("a release commit waits for the run that releases each thing it raised, at 
   const before = { "apps/www": "0.0.11", "packages/core": "0.9.1", "widgets/map": "0.3.5", "widgets/gantt": "0.5.3" }
   const site = raised(before, { ...before, "apps/www": "0.0.12", "widgets/map": "0.4.0" })
   assert.deepEqual(site, { site: true, packages: [], widgets: ["map"] })
-  assert.match(releaseWaits(site, [], true)[0], /the maintainer launches it at this commit; merge nothing/)
+  assert.match(releaseWaits(site, [], true)[0], /the agent launches it at this commit once main's ci is green here, the maintainer approves; merge nothing/)
   assert.match(releaseWaits(site, [], false)[0], /main moved past it, so a launch is refused/)
   assert.match(releaseWaits(site, [run("publish", null, "waiting")], true)[0], /waiting for its environment's approval/)
   assert.match(releaseWaits(site, [run("publish", "failure")], true)[0], /re-run that run/)

@@ -47,7 +47,8 @@ domain root). `grep -o 'href="[^"]*_next[^"]*"' site/index.html` gives
 ## The publication
 
 Nothing reaches the people using the site without one, launched by the
-maintainer ([ADR 0034](../decisions/0034-the-solo-factory.md)).
+agent and approved by the maintainer
+([ADR 0034](../decisions/0034-the-solo-factory.md)).
 
 1. **Its pull request** raises the site's version
    (`apps/www/package.json`) and the versions of the widgets it releases,
@@ -55,24 +56,26 @@ maintainer ([ADR 0034](../decisions/0034-the-solo-factory.md)).
    widget raised without the site isn't released, and the next
    publication refuses it once its sources changed.
 2. **Its release review** ([independent-review.md](./independent-review.md#the-release-review)),
-   posted and answered; the agent merges at the commit it read, gives the
-   maintainer the command, and merges nothing else until it ran:
+   posted and answered; the agent merges at the commit it read, merges
+   nothing else until it ran, and launches it once `main`'s `ci` is green:
 
    ```bash
    gh workflow run publish.yml --ref main -f sha=<the merge commit>
    ```
 
-3. **The maintainer launches it** and approves the `publication`
-   environment.
+3. **The maintainer reads the approval brief,** then approves the
+   `publication` environment or rejects it.
 
 `publish.yml` then runs:
-- **`plan`**: fails unless `vars.MAINTAINER` launched it, from `main`, at
-  its tip; a commit that doesn't raise the site's version ends green,
-  publishing nothing.
+- **`plan`**: fails unless `vars.MAINTAINER` or `vars.RELEASE_AGENT`
+  launched it, from `main`, at its tip, with `main`'s `ci` green there; a
+  commit that doesn't raise the site's version ends green, publishing
+  nothing.
 - **`build`**, read-only: each new widget version into `widgets-dist`
   (`scripts/widgets/release.mjs`, refused without its changelog entry),
   with its demo document from a real Grist (`scripts/widgets/demos.mjs`);
-  then both production sites from that copy, archived with their digests.
+  then both production sites from that copy, archived with their digests,
+  and the approval brief (`scripts/release/approval-brief.mjs`).
 - **`publish`**, holding the deploy key and installing nothing: the
   digests, `scripts/site/publication-check.mjs` (the archive's shape, no
   dev build, the commit is the one raising the site's version) and

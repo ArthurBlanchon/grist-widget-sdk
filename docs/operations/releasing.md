@@ -23,39 +23,38 @@ written by hand.
 
 ## Cutting a release
 
-The maintainer launches each release
-([ADR 0034](../decisions/0034-the-solo-factory.md)); nothing starts or
-waits before they do.
+The agent launches each release; the maintainer approves it
+([ADR 0034](../decisions/0034-the-solo-factory.md)).
 
 1. **The release pull request,** prepared by the agent when the
    maintainer asks (at once for a security fix): `pnpm run version-packages`,
    then `node scripts/release/notes.mjs version-pr` for its body.
 2. **Its release review** ([independent-review.md](./independent-review.md#the-release-review)),
    posted and answered. The agent merges at the commit the review read,
-   then gives the maintainer the command with the merge commit, and merges
-   nothing else into `main` until it ran: `plan` accepts only `main`'s
-   tip.
+   and merges nothing else into `main` until the release ran: `plan`
+   accepts only `main`'s tip.
+3. **Once `main`'s `ci` is green there, the agent launches it** and
+   posts the run's link and its summary:
 
    ```bash
    gh workflow run release.yml --ref main -f sha=<the merge commit>
    ```
 
-3. **The maintainer launches it** (or *Run workflow* in the Actions tab),
-   then approves the `npm` environment of that run.
-
-Widgets install a version once it is a day old: two releases hours
-apart would have them install one already replaced.
+4. **The maintainer reads the run's approval brief,** then approves the
+   `npm` environment or rejects it.
 
 ## What `release.yml` runs
 
 Credentials never meet the code they publish
 (`scripts/ci/credential-jobs.test.mjs` holds every workflow to it):
 
-- **`plan`**, read-only: fails unless `vars.MAINTAINER` launched the run,
-  from `main`, at its tip; then `scripts/release/release-plan.mjs`: a
-  version not on npm, raised by that commit, no changeset pending.
-  Nothing to publish: green, a dry run.
-- **`publish-build`**, read-only: install, build, `pnpm pack`.
+- **`plan`**, read-only: fails unless `vars.MAINTAINER` or
+  `vars.RELEASE_AGENT` launched the run, from `main`, at its tip, with
+  `main`'s `ci` green there (`scripts/release/main-ci.mjs`); then
+  `scripts/release/release-plan.mjs`: a version not on npm, raised by
+  that commit, no changeset pending. Nothing to publish: green.
+- **`publish-build`**, read-only: install, build, `pnpm pack`, the
+  approval brief (`scripts/release/approval-brief.mjs`).
 - **`publish`**, with npm's OIDC token, installing nothing: the digest,
   each tarball against the commit, `npm publish --ignore-scripts`, the
   tags, the GitHub Releases with npm's provenance bundle (a warning when

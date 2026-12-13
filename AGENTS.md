@@ -27,8 +27,9 @@ Where another file contradicts this one, this one wins.
    Nothing starts on a schedule. The work left is GitHub issues; a pull
    request that finishes one says `Closes #n`, and a merged pull request
    is the record.
-2. **Nothing waits on the maintainer unless they launched it:** no
-   scheduled run, no bot pull request, no run left pending their approval.
+2. **Nothing waits on the maintainer unless they asked for it:** no
+   scheduled run, no bot pull request; only a release they asked for
+   waits on their approval.
 3. **Public exports only:** `grist-widget-sdk` entry points, never
    `grist-widget-sdk/src/…`. **Widgets use the SDK:** no `window.grist.*`
    in widget code.
@@ -77,11 +78,13 @@ Where another file contradicts this one, this one wins.
 | Is **sensitive**: `.github/`, the build, release and publication scripts, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, a dependency added or a major, `.changeset/config.json`, `.claude/`, the SDK's runtime handling document data or URLs, a widget's CSP, a test removed | The agent, after one review by a fresh Opus subagent ([`independent-review.md`](./docs/operations/independent-review.md)), posted on the pull request and answered |
 | Changes this file, `docs/decisions/` or `docs/operations/` | The agent, after the same review, when the batch's plan named the change before the go; otherwise the maintainer's go on the pull request |
 | Weakens an install's defences (`ci.yml`'s `supply-chain` job fails: `minimumReleaseAge`, the lockfile, a build script, `.npmrc`, `.githooks/`; [`guardrails.md`](./docs/operations/guardrails.md)) | The maintainer only |
-| Is a release: versions and changelogs | The agent, after the release review (Opus, the whole diff since the last release), at the commit that review read; the maintainer launches the release at that commit |
+| Is a release: versions and changelogs | The agent, after the release review (Opus, the whole diff since the last release), at the commit that review read |
 
-**The release itself** (npm, the site, a widget) is the maintainer's: they
-launch it and approve its environment. Agents never approve, reject or
-cancel a deployment; a hook in [`.claude/settings.json`](./.claude/settings.json)
+**The release itself** (npm, the site, a widget): the agent launches it at
+the reviewed commit once `main`'s `ci` is green there, then posts the run's
+approval brief and its own plain summary in the conversation and on the
+release pull request. The maintainer approves its environment. Agents never
+approve, reject or cancel a deployment; a hook in [`.claude/settings.json`](./.claude/settings.json)
 refuses it. A widget's version, once released, is published for good: in
 doubt between a minor and a major, a major. A security fix is prepared in a
 private advisory ([`SECURITY.md`](./SECURITY.md)).

@@ -46,12 +46,13 @@ it (last done with #270).
 ## Settings, environments, variables
 
 - **Head branches are deleted once merged** (Settings → General).
-- **`MAINTAINER`** (Actions → Variables): your login. `release.yml` and
-  `publish.yml` fail in seconds for a run, or a re-run, anyone else
-  launches; unset, every run fails. Only you can set a variable on a
-  personal account's repository.
+- **`MAINTAINER`** and **`RELEASE_AGENT`** (Settings → Secrets and
+  variables → Actions → Variables): your login, and `ai-agent-b`.
+  `release.yml` and `publish.yml` refuse a run, or a re-run, anyone else
+  launches; `RELEASE_AGENT` unset, only you launch. Only you can set
+  them.
 - **`publication`**: `main` only; you as required reviewer, "Prevent
-  self-review" off (you approve the run you launched); holds
+  self-review" off; holds
   `SITE_DEPLOY_KEY`, the repository's only write deploy key.
 - **`npm`**: `main` only, the same reviewer, self-review off. Each
   package's Trusted Publisher names it.
@@ -62,7 +63,8 @@ it (last done with #270).
   repository secret.
 - **Dependabot:** alerts on, version and security updates off.
 
-Launch and approve a run only at the merge commit the release review read.
+Approve a run only at the commit the release review read, after its
+brief.
 
 ## The hosts
 

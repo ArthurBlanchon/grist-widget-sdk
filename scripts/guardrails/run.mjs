@@ -61,7 +61,7 @@ export function registryUrl(name) {
 
 /** The registry's document for a package, cached for the run. */
 const documents = new Map()
-async function lookup(name) {
+export async function lookup(name) {
   if (!documents.has(name)) {
     documents.set(
       name,
@@ -76,7 +76,7 @@ async function lookup(name) {
 }
 
 /** A file's text at a commit, or null. */
-function reader(commit) {
+export function reader(commit) {
   const cache = new Map()
   return (path) => {
     if (!cache.has(path)) {
@@ -92,7 +92,7 @@ function reader(commit) {
   }
 }
 
-const paths = (commit) => git(["ls-tree", "-r", "-z", "--name-only", commit]).split("\0").filter(Boolean)
+export const paths = (commit) => git(["ls-tree", "-r", "-z", "--name-only", commit]).split("\0").filter(Boolean)
 
 /**
  * The run's own commit and base, from its event, against the pull request as

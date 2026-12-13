@@ -47,8 +47,14 @@ node scripts/guardrails/rulesets.mjs branches \
 ```
 
 - **`main`** ("Protect default(main) branch", 27233082):
-  - `gate`, `guardrails-main` and `tests-main` are required from GitHub
-    Actions, with no bypass, on a branch up to date with `main`;
+  - `gate` alone is required from GitHub Actions, on a branch up to date
+    with `main` ([ADR 0034](../decisions/0034-the-solo-factory.md)). It needs
+    `ci.yml`'s `supply-chain` job, which fails what weakens an install
+    ([guardrails.md](./guardrails.md));
+  - the one bypass is the admin role's (you; the agents' identity has
+    `write`), in a pull request only: how you merge a weakened install
+    defence you accept, after your go. Any credential of your account
+    holds it, which is why none reaches an agent ("The agents' identity");
   - the code owner's review is required for the paths `.github/CODEOWNERS`
     gives the maintainer (a weakened install defence), and a push
     dismisses it;
@@ -62,20 +68,23 @@ node scripts/guardrails/rulesets.mjs branches \
   used and stays shut. A direct change to one of these branches (withdrawing
   a version, say) is the maintainer's: they lift the ruleset for it.
 
+Apply it as soon as the pull request that adds `supply-chain` merges.
+Until then, `main` still requires `guardrails-main` and `tests-main` too,
+with no bypass: a blocked pull request can't merge even once approved
+(`gate` stays red), unless you lift the ruleset for it. `guardrails.yml`
+stays until a later pull request removes it.
+
 To check `main`'s once, as the agents' identity, after a change to its
 ruleset:
 1. Open a pull request that changes `.githooks/pre-push` (a comment will
-   do). GitHub must block its merge with "Code owner review required".
-   Then close it.
-2. Approve a blocked pull request: the approval's run re-runs its red
-   `pull_request` runs of `guardrails` in full (its `rerun` job:
-   [guardrails.md](./guardrails.md), "A block, once approved"). Their
-   `guardrails-main` must turn green, and the pull request become
-   mergeable. Then close it.
+   do). Its `supply-chain`, then `gate`, must fail, and GitHub must block
+   its merge ("Code owner review required", and the failing `gate`),
+   with no bypass offered to the agents' identity
+   (`gh api repos/<repo>/rulesets/27233082 --jq .current_user_can_bypass`
+   reads `never`). Then close it.
 
-Done on 2026-12-12 with #227: GitHub requested the code owner's review
-and kept it blocked; once approved, the approval's own run was green but
-left it blocked, until the `pull_request` run was re-run in full.
+Done with the earlier rules on 2026-12-12 with #227: GitHub requested the
+code owner's review and kept it blocked.
 
 ## The repository's settings
 

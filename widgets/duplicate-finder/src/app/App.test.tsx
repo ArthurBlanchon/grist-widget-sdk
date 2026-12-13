@@ -207,11 +207,6 @@ describe("Duplicate finder", () => {
     expect(screen.getAllByRole("group", { name: /^Group \d+$/ })).toHaveLength(25)
   })
 
-  it("AC-11 speaks French to a browser that prefers it", async () => {
-    vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
-    setup()
-    expect(await screen.findByRole("button", { name: "Fusionner…" })).toBeInTheDocument()
-  })
 })
 
 it("AC-volume renders 5,000 rows within the DOM budget", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)

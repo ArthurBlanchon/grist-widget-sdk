@@ -56,6 +56,8 @@ read from the columns' settings, which only full access reads.
 - **AC-4** Given a Status Choice with colours in Grist, each bar takes its
   status's colour, with a text colour that reads on it; without one, bars
   take the theme's colours.
+  (no test: colours; proof: the real-Grist check's screenshots, on the
+  demo's coloured statuses, and its axe contrast check)
 - **AC-5** Given a bar moved or resized, its row's Start and End are written
   as the days it now covers.
 - **AC-6** Given rows without a start or an end date, they are left out and

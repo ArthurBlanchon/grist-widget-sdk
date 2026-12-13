@@ -142,13 +142,6 @@ describe("File uploader", () => {
     expect(screen.queryByRole("region", { name: "Drop files here" })).not.toBeInTheDocument()
   })
 
-  it("AC-9 speaks French to a browser that prefers it", async () => {
-    vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
-    setup()
-    expect(await screen.findByRole("button", { name: "Choisir des fichiers" })).toBeInTheDocument()
-    expect(screen.getByText("Tout type, jusqu'à 25 Mo chacun.")).toBeInTheDocument()
-  })
-
   it("AC-10 shows an HTML file name as text", async () => {
     const { emulator } = setup()
     await screen.findByText("cv-lea.pdf")

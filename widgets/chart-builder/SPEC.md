@@ -59,6 +59,10 @@ a theme and a fill layer, for every chart.
 - **AC-8** Given no rows or no Values column, the widget says what to map.
 - **AC-9** Given a browser that prefers French, the widget's text and
   numbers are in French.
+  (no test: copy, and the language is picked once for every widget, a
+  French dictionary missing a key failing the typecheck, the numbers
+  written by `Intl.NumberFormat` in that language; proof:
+  `widgets/_shared/i18n.test.ts`)
 - **AC-10** Given a label that is HTML, it is shown as text.
 - **AC-11** Given many categories, every row still counts:
   - in a line, an area or a combined chart, or with dates or numbers as

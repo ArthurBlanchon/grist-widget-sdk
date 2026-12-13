@@ -6,7 +6,6 @@ import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 import { GristWidgetApp } from "grist-widget-sdk/app"
 
 import App, { readDefaultScale, Settings, widget, writeDates } from "./App"
-import { readableOn } from "./colors"
 import { expectVolume, VOLUME_NODES, VOLUME_TIMEOUT_MS } from "@shared/testing"
 import { demo } from "./demo"
 
@@ -102,16 +101,6 @@ describe("Gantt chart", () => {
     expect(screen.getAllByText("Team A")).toHaveLength(1)
     const rows = document.querySelectorAll("[data-roadmap-ui='gantt-sidebar'] [style*='--gantt-row-height']")
     expect(rows.length).toBeGreaterThan(0)
-  })
-
-  it("AC-4 colours bars by their status's colour in Grist, and by the theme otherwise", async () => {
-    setup()
-    await screen.findByText("Survey")
-    await waitFor(() => expect(bar("Survey").style.backgroundColor).toBe("rgb(22, 163, 74)"))
-    expect(bar("Survey").style.color).toBe("rgb(255, 255, 255)")
-    expect(bar("Plans").style.backgroundColor).toBe("rgb(253, 230, 138)")
-    expect(readableOn("#FDE68A")).toBe("black")
-    expect(bar("Sketches").style.backgroundColor).toBe("var(--primary)")
   })
 
   it("AC-5 writes the days a moved or resized bar covers to the row's Start and End", async () => {

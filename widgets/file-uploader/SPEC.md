@@ -55,6 +55,9 @@ names from Grist's attachments table.
 - **AC-8** Given no selected row, the widget says so and takes no files.
 - **AC-9** Given a browser that prefers French, the widget's text is in
   French.
+  (no test: copy, and the language is picked once for every widget, a
+  French dictionary missing a key failing the typecheck; proof:
+  `widgets/_shared/i18n.test.ts`)
 - **AC-10** Given a file name that is HTML, it is shown as text.
 - **AC-11** Given files being uploaded, the widget says how many, and takes
   no other files until they are done.

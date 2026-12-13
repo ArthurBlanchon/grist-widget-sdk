@@ -136,11 +136,6 @@ describe("Mermaid diagram", () => {
     expect(diagram).toHaveFocus()
   })
 
-  it("AC-9 speaks French to a browser that prefers it", async () => {
-    vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
-    cell("flowchart TD\n  A --> B")
-    expect(await screen.findByRole("button", { name: "Télécharger le SVG" })).toBeInTheDocument()
-  })
 })
 
 it("AC-volume renders 5,000 rows within the DOM budget", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)

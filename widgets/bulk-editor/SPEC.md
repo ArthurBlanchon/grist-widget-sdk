@@ -50,6 +50,9 @@ from Grist's metadata.
 - **AC-8** Given a write that Grist refuses, the widget shows the error.
 - **AC-9** Given a browser that prefers French, the widget's text is in
   French.
+  (no test: copy, and the language is picked once for every widget, a
+  French dictionary missing a key failing the typecheck; proof:
+  `widgets/_shared/i18n.test.ts`)
 - **AC-10** Given every row already holding the value, the widget says so
   and writes nothing.
 

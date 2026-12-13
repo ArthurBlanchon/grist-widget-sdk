@@ -132,12 +132,6 @@ describe("Bulk editor", () => {
     expect(cells(emulator, "Title")).toEqual(["Plan", "Build", "Ship"])
   })
 
-  it("AC-9 speaks French to a browser that prefers it", async () => {
-    vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
-    setup("Status")
-    expect(await screen.findByLabelText("Nouvelle valeur de Status")).toBeInTheDocument()
-  })
-
   it("AC-10 says when every row has the value already, and writes nothing", async () => {
     const { emulator } = setup("Status", ROWS.map((r) => ({ ...r, Status: "Done" })))
     fireEvent.change(await screen.findByLabelText("New value for Status"), { target: { value: "Done" } })

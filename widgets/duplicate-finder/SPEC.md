@@ -65,6 +65,9 @@ to them, and the report reads the column types from Grist's metadata.
 - **AC-10** Given no duplicates, the widget says so.
 - **AC-11** Given a browser that prefers French, the widget's text is in
   French.
+  (no test: copy, and the language is picked once for every widget, a
+  French dictionary missing a key failing the typecheck; proof:
+  `widgets/_shared/i18n.test.ts`)
 - **AC-12** Given many duplicates, the widget lists 20 groups at a time, with a
   button that shows the next ones, and 10 rows in a group (the kept one
   always among them), with a button that shows all of one group's rows; a

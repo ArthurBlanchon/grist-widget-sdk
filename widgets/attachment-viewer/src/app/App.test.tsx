@@ -146,13 +146,6 @@ describe("Attachment viewer", () => {
     expect(await screen.findByText(/No row is selected/)).toBeInTheDocument()
   })
 
-  it("AC-10 speaks French to a browser that prefers it", async () => {
-    vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
-    setup()
-    expect(await screen.findByText("1 sur 3 : front.jpg")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Suivant" })).toBeInTheDocument()
-  })
-
   it("AC-11 shows HTML file names and captions as text", async () => {
     setup(ROWS, { mode: "gallery" })
     expect(await screen.findByText("<i>Nantes</i>")).toBeInTheDocument()

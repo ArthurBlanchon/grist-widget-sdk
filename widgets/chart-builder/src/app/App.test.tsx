@@ -115,14 +115,6 @@ describe("Chart builder", () => {
     expect(await screen.findByText(/Nothing to chart yet/)).toBeInTheDocument()
   })
 
-  it("AC-9 speaks French and writes numbers the French way", async () => {
-    vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
-    setup({ rows: [{ id: 1, Month: "Jan", Revenue: 1234.5, Costs: 1 }], options: { aggregate: "sum" } })
-    expect(await screen.findByRole("button", { name: "Secteurs" })).toBeInTheDocument()
-    const t = await screen.findByRole("table", { name: "Les données du graphique" })
-    expect(within(t).getAllByRole("cell")[0]!.textContent).toMatch(/1\s234,5/)
-  })
-
   it("AC-10 shows an HTML label as text", async () => {
     setup({ rows: [{ id: 1, Month: "<img src=x onerror=alert(1)>", Revenue: 1, Costs: 1 }] })
     expect(Object.keys(await table())).toEqual(["<img src=x onerror=alert(1)>"])

@@ -53,6 +53,9 @@ writes nothing to the document.
   so.
 - **AC-10** Given a browser that prefers French, the widget's text is in
   French.
+  (no test: copy, and the language is picked once for every widget, a
+  French dictionary missing a key failing the typecheck; proof:
+  `widgets/_shared/i18n.test.ts`)
 - **AC-11** Given a file name or a caption that is HTML, it is shown as
   text.
 

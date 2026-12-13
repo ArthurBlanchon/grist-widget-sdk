@@ -213,15 +213,6 @@ Each item is one pull request; the plan says when each milestone is done.
   protocol, the weekly latest-Grist run sees it and a new release fixes the
   channel, never a pinned `/<version>/`. The catalog pages and the
   install docs say to use the channel, and why.
-- [ ] **The tests pruned to the keep bar** ([ADR 0032](./docs/decisions/0032-tests-keep-bar.md),
-  [testing.md](./docs/operations/testing.md)), on the maintainer's brief,
-  one area per pull request (the SDK, the CLI, the catalog widgets, the
-  scripts): each test removed or folded says why it fails the keep bar,
-  and a widget's criterion left with no test says so in its spec, with
-  its proof. Done when every area has had its pass. Done: the scripts
-  (2026-12-13: nearly all guard a release, a deploy or the guardrails),
-  the CLI (2026-12-13: the same, and the demo document's contract), the
-  SDK (2026-12-13: the Grist protocol, and what a widget's tests run on).
 
 ## 3. After 0.8.0
 

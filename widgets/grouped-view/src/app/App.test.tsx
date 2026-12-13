@@ -126,13 +126,6 @@ describe("Grouped view", () => {
     expect(screen.getAllByText("Both")).toHaveLength(2)
   })
 
-  it("AC-10 speaks French, and writes numbers the French way", async () => {
-    vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
-    renderWithGrist(<App />, { widget, rows })
-    expect(await screen.findByRole("columnheader", { name: "Tout" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /^Food : 80,5\./ })).toBeInTheDocument()
-  })
-
   it("AC-11 shows an HTML group value as text", async () => {
     grouped([{ Group: "<img src=x onerror=alert(1)>", Label: "x", Across: null, Value: 1 }])
     expect(await screen.findByText("<img src=x onerror=alert(1)>")).toBeInTheDocument()

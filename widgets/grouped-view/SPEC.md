@@ -65,7 +65,8 @@ should not ask for.
 - **AC-10** Given a browser that prefers French, the widget's text is in
   French and its numbers are written the French way.
   (no test: copy, and the language is picked once for every widget, a
-  French dictionary missing a key failing the typecheck; proof:
+  French dictionary missing a key failing the typecheck, the numbers
+  written by `Intl.NumberFormat` in that language; proof:
   `widgets/_shared/i18n.test.ts`)
 - **AC-11** Given a Group value that is HTML, it is shown as text.
 - **AC-12** Given no rows, the widget says so.

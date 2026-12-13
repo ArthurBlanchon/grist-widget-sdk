@@ -271,6 +271,11 @@ describe("AC-13 the default scale, set in the Settings view", () => {
     expect(emulator.state.widgetOptions?.defaultScale).toBeUndefined()
   })
 
+  it("AC-13 a read-only document shows no settings icon", async () => {
+    renderWithGrist(<App />, { widget, readOnly: true, emulator: { document: doc(), widgetInteraction: { access_level: "full" } } }).emulator.setColumnMappings(ALL)
+    await screen.findByText("Survey")
+    expect(screen.queryByRole("button", { name: "Settings" })).not.toBeInTheDocument()
+  })
 })
 
 it("AC-volume renders 5,000 rows within the DOM budget", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)

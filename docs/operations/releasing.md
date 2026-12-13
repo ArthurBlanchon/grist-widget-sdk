@@ -224,7 +224,11 @@ Verify: `npm view grist-widget-sdk version` and the repo's Releases page.
 > built it. The `publish` job attaches npm's bundle to the GitHub Release
 > (`<name>-<version>.intoto.jsonl`), which OpenSSF Scorecard's
 > Signed-Releases check reads; it never attaches a file of its own, which
-> would lower that check.
+> would lower that check. npm serves a version's bundle some minutes after
+> its publish: the step waits up to ten minutes for each, then warns,
+> never failing the release. A release left without the asset still has
+> npm's provenance; only that check misses it, until five newer releases
+> carry theirs.
 
 ## Post-release verification (template canary)
 

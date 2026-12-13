@@ -15,9 +15,11 @@ on:
     branches: [main]
     paths:
       - "widgets/*/SPEC.md"
-      - "scripts/widgets/labels.mjs"
-      - "scripts/widgets/labels-sync.mjs"
-      - "scripts/widgets/check-widgets.mjs"
+      # labels.mjs, labels-sync.mjs and every module they load.
+      - "scripts/widgets/*.mjs"
+      - "scripts/guardrails/**"
+      - "scripts/ci/size-budget.mjs"
+      - "widgets/_shared/**"
       - ".github/workflows/labels.yml"
   workflow_dispatch:
 
@@ -42,14 +44,19 @@ jobs:
         with:
           sparse-checkout: |
             scripts/ci
+            scripts/guardrails
             scripts/widgets
             widgets
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      # The list first, then the output: inside `echo "…$(…)"` a failing
+      # script left the output empty, and only `sync` failed, on its JSON.
       - id: list
-        run: echo "labels=$(node scripts/widgets/labels.mjs --compact)" >> "$GITHUB_OUTPUT"
+        run: |
+          labels=$(node scripts/widgets/labels.mjs --compact)
+          echo "labels=$labels" >> "$GITHUB_OUTPUT"
 
   sync:
     needs: list

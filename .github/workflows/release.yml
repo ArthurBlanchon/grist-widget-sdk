@@ -451,13 +451,15 @@ jobs:
               # A partial upload of an earlier run: removed, then uploaded again.
               gh api -X DELETE "repos/$REPO/releases/assets/$asset_id" || { echo "::warning::$tag: a partial $asset couldn't be removed"; continue; }
             fi
+            # npm serves a version's attestations some minutes after its
+            # publish: 0.9.1's were still 404 after a minute. Up to ten.
             got=""
-            for attempt in 1 2 3 4 5 6; do
-              if curl -fsS --proto '=https' "https://registry.npmjs.org/-/npm/v1/attestations/$tag" -o "$RUNNER_TEMP/attestations.json"; then got=1; break; fi
-              sleep 10
+            for attempt in $(seq 1 30); do
+              if curl -fsS --proto '=https' --max-time 30 "https://registry.npmjs.org/-/npm/v1/attestations/$tag" -o "$RUNNER_TEMP/attestations.json" 2> "$RUNNER_TEMP/curl.err"; then got=1; break; fi
+              [ "$attempt" -lt 30 ] && sleep 20
             done
             if [ -z "$got" ]; then
-              echo "::warning::no attestations for $tag on npm: its release has no provenance asset"
+              echo "::warning::no attestations for $tag on npm ($(tr '\n' ' ' < "$RUNNER_TEMP/curl.err")): its release has no provenance asset"
               continue
             fi
             if node -e '

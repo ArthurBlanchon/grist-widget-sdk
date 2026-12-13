@@ -33,12 +33,13 @@ Usage:
                                                  (main, dev, tags), private vulnerability reporting
                                                  and GitHub Pages, with your gh CLI
   create-grist-widget check [<widget dir>...] [--axe] [--themes] [--strict-console] [--standard]
-                           [--baseline <dir>] [--build] [--out <dir>]
+                           [--baseline <dir>] [--browser chromium|firefox] [--build] [--out <dir>]
                                                  The widget's build (dist/) in a real Grist (Docker):
                                                  it renders, with no uncaught error; --axe, --themes,
                                                  --strict-console and --standard add the catalog's
                                                  criteria, --baseline <gh-pages checkout> compares it
-                                                 with its last release, pixel by pixel. Needs
+                                                 with its last release, pixel by pixel; --browser firefox
+                                                 opens it in Firefox instead of Chromium. Needs
                                                  playwright and axe-core in the widget's devDependencies
   create-grist-widget verify-release <version url> [--channel <url>]... [--version <x.y.z>] [--wait <s>]
                                                  After a deploy: the version's folder and the files it

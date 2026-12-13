@@ -14,7 +14,8 @@
 //      a typed column per declared column and sample rows; the widget's
 //      section with the access it requests, every column mapped, and linked
 //      to the table so it has a selected row;
-//   3. its `dist/` is served at /<name>/dev/ and opened in Chromium;
+//   3. its `dist/` is served at /<name>/dev/ and opened in Chromium (or
+//      Firefox, with --browser firefox);
 //   4. it passes when the widget renders past GristBoundary (none of its
 //      connecting / unavailable / error / "map your columns" screens left
 //      after the timeout) with no uncaught exception. Console errors are
@@ -54,9 +55,12 @@
 //                      is opened on the same document and its frame compared with
 //                      this build's, pixel by pixel, in each theme screenshotted
 //                      (<name>[-dark]-diff.png, the changed pixels in red).
-//                      Reported, never failed on (plan 0.8 §3)
+//                      Reported, never failed on (plan 0.8 §3). Chromium only: its
+//                      screenshots are compared with the release's in the same browser
+//   --browser <name>   chromium (default) or firefox: the browser Grist and the
+//                      widget are opened in. Every check but --baseline runs in both
 //
-// Needs Docker (unless --grist-url), and Playwright with its Chromium and
+// Needs Docker (unless --grist-url), and Playwright with its Chromium (or Firefox) and
 // axe-core installed next to the widget (its devDependencies): they are this
 // command's optional peer dependencies, not the CLI's own. The browser path
 // can be forced with CHROMIUM_PATH, the Grist image with GRIST_IMAGE.
@@ -101,8 +105,11 @@ const EMAIL = "e2e@example.com"
 // "The widget stopped working" is the app's screen for a widget that throws (ADR 0019).
 const BOUNDARY_TITLES = ["Connecting to Grist", "Open inside Grist", "Something went wrong", "Map your columns", "The widget stopped working"]
 
+/** The browsers check opens Grist in: Playwright's names. */
+export const BROWSERS = ["chromium", "firefox"]
+
 export function parseArgs(argv) {
-  const out = { dirs: [], build: false, out: "grist-check-output", gristUrl: null, keep: false, timeout: 20, axe: false, themes: false, strictConsole: false, standard: false, baseline: null }
+  const out = { dirs: [], build: false, out: "grist-check-output", gristUrl: null, keep: false, timeout: 20, axe: false, themes: false, strictConsole: false, standard: false, baseline: null, browser: "chromium" }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === "--build") out.build = true
@@ -117,10 +124,17 @@ export function parseArgs(argv) {
       if (!dir || dir.startsWith("--")) throw new Error("--baseline needs a directory: a checkout of widgets-dist or gh-pages, or a released build")
       out.baseline = path.resolve(dir)
     }
+    else if (a === "--browser") {
+      out.browser = argv[++i]
+      if (!BROWSERS.includes(out.browser)) throw new Error(`--browser is ${BROWSERS.join(" or ")}`)
+    }
     else if (a === "--grist-url") out.gristUrl = argv[++i]
     else if (a === "--timeout") out.timeout = Number(argv[++i])
     else out.dirs.push(path.resolve(a))
   }
+  // The comparison's pixels are Chromium's, on both sides: Firefox draws text
+  // and anti-aliasing differently, which would read as a change.
+  if (out.baseline && out.browser !== "chromium") throw new Error("--baseline compares Chromium screenshots: run it without --browser firefox")
   return out
 }
 
@@ -342,7 +356,7 @@ const overflow = (frame) => frame.evaluate(() => Math.max(0, document.documentEl
 
 /** axe on the widget's frame: the failing violations' ids, and every violation as text. */
 async function runAxe(frame) {
-  // Evaluated through the DevTools protocol, not added as a <script>: a
+  // Evaluated through Playwright's protocol, not added as a <script>: a
   // widget's Content Security Policy refuses inline scripts, as it should,
   // and stays in force for the rest of the check.
   if (!(await frame.evaluate(() => Boolean(globalThis.axe)))) await frame.evaluate(readFileSync(resolvePeer("axe-core/axe.min.js"), "utf8"))
@@ -842,7 +856,7 @@ export function visualLine(visual) {
 // ---------------------------------------------------------------------------
 
 export const CHECK_USAGE =
-  "Usage: create-grist-widget check [<widget dir>...] [--build] [--axe] [--themes] [--strict-console] [--standard] [--baseline <dir>] [--out <dir>] [--grist-url <url>] [--keep] [--timeout <s>]\n(no widget dir: the current directory)"
+  "Usage: create-grist-widget check [<widget dir>...] [--build] [--axe] [--themes] [--strict-console] [--standard] [--baseline <dir>] [--browser chromium|firefox] [--out <dir>] [--grist-url <url>] [--keep] [--timeout <s>]\n(no widget dir: the current directory)"
 
 /** The command: checks each widget, prints the results, and returns the exit code. */
 export async function runCheck(argv, { usage = CHECK_USAGE } = {}) {
@@ -864,12 +878,12 @@ export async function runCheck(argv, { usage = CHECK_USAGE } = {}) {
     }
     args.dirs.push(process.cwd())
   }
-  let chromium
+  let browserType
   try {
     // Playwright is CommonJS: imported by its path, its exports are under `default`.
     const playwright = await import(pathToFileURL(resolvePeer("playwright")).href)
-    chromium = playwright.chromium ?? playwright.default?.chromium
-    if (!chromium) throw new Error("check: the playwright found has no chromium")
+    browserType = playwright[args.browser] ?? playwright.default?.[args.browser]
+    if (!browserType) throw new Error(`check: the playwright found has no ${args.browser}`)
   } catch (e) {
     console.error(String(e?.message ?? e))
     return 2
@@ -883,7 +897,7 @@ export async function runCheck(argv, { usage = CHECK_USAGE } = {}) {
     }
   }
   // The browser first: if it can't start, no Grist is left running.
-  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+  const browser = await browserType.launch(args.browser === "chromium" && process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
   let gristUrl
   try {
     gristUrl = args.gristUrl ?? (await startGrist({ container: CONTAINER, port: GRIST_PORT, email: EMAIL }))
@@ -940,7 +954,7 @@ export async function runCheck(argv, { usage = CHECK_USAGE } = {}) {
     const { appendFileSync } = await import("node:fs")
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `### Real Grist (${GRIST_IMAGE})\n\n| Widget | Result |\n| --- | --- |\n` +
+      `### Real Grist (${GRIST_IMAGE}${args.browser === "chromium" ? "" : `, ${args.browser}`})\n\n| Widget | Result |\n| --- | --- |\n` +
         results.map((r) => `| ${r.widget} | ${r.ok ? "renders" : `**fails:** ${tableCell(r.reason)}`} |`).join("\n") +
         "\n" +
         (args.baseline

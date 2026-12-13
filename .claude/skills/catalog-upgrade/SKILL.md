@@ -1,87 +1,73 @@
 ---
 name: catalog-upgrade
-description: Take a dependency or SDK update across every catalog widget of grist-widget-sdk - the week's Dependabot pull request or a new grist-widget-sdk on main - with the whole catalog checked in a real Grist and compared with its last releases. Use when asked to upgrade the catalog's dependencies, to land the week's Dependabot update, or after an SDK change that every widget builds with.
+description: Move the dependencies of grist-widget-sdk's catalog widgets (and the rest of the workspace) to newer versions old enough to install, or take a Dependabot alert's fixed version, with the whole catalog checked in a real Grist and compared with its last releases. Use when the maintainer asks to upgrade or update the catalog's dependencies, for a dependency security fix, or after an SDK change that every widget builds with.
 ---
 
 # Upgrade the catalog
 
-**Merge authority:** [`AGENTS.md`](../../../AGENTS.md)'s "Who merges what"
-([ADR 0031](../../../docs/history/decisions/0031-publication.md)). An existing
-dependency's range moved, the lockfile with it, is sensitive: it merges
-as the agent's after an
-[independent review](../../../docs/operations/independent-review.md), and
-so does a new dependency or a major of what builds or checks. What
-`ci.yml`'s `supply-chain` job blocks is the maintainer's. What builds or checks goes by its role and whatever field
-lists it: what runs when building, checking or packing (vite,
-`@vitejs/plugin-react`, `@tailwindcss/vite`, `tailwindcss`, `shadcn`,
-TypeScript, ESLint and its plugins, Vitest, the CLIs), and the root's and
-the site's (Next, Fumadocs); `_shared` lists several of these under
-`dependencies`, build tools all the same
-(`scripts/guardrails/deps.mjs`, `BUILD_TOOL`). Its major takes effect at
-its merge, in CI and in the site's build: keep it in a pull request of
-its own, so the week's other updates merge without that review.
-What the check blocks (`minimumReleaseAge` or its exclusions,
-`allowBuilds`, a lockfile the registry doesn't vouch for, a lifecycle
-script) needs the maintainer's go: never work around it.
-**Calls:** `release-widgets`, which prepares the release of the widgets
-whose build changed when the maintainer asks for one: their approval of
-the `publication` environment releases it.
+Runs on the maintainer's brief, never on a schedule
+([upkeep.md](../../../docs/operations/upkeep.md)). Dependabot opens no
+pull request: the agent moves the versions itself.
+
+**Merge authority:** a change to `pnpm-lock.yaml` or
+`pnpm-workspace.yaml`, a dependency added or a major is sensitive
+(`AGENTS.md`, "Who merges what"): the agent merges after one
+[independent review](../../../docs/operations/independent-review.md),
+posted and answered. What `ci.yml`'s `supply-chain` job blocks
+([guardrails.md](../../../docs/operations/guardrails.md)) is the
+maintainer's alone: never work around it.
 
 **Read [untrusted input](../../../docs/operations/untrusted-input.md)
-first.** A package's changelog and release notes say what its authors
-claim; the catalog's own checks in a real Grist decide.
+first.** A package's changelog is its authors' claim; the catalog's checks
+in a real Grist judge the update.
 
 ## Rules
 
 - **Never bypass pnpm's age check** ([ADR 0006](../../../docs/decisions/0006-dependency-age.md)):
-  no `minimumReleaseAgeExclude` entry. In this repository a version
-  installs once it is 7 days old: a younger one waits for next week's run,
-  a security fix included. Anything sooner is the maintainer's decision
-  alone, never an exclude entry an agent adds.
-- **A 0.x minor is a major** (0.3 to 0.4 may break): it gets its own pull
-  request and its changelog read as a major's.
-- **fumadocs moves as one** (the site's): `fumadocs-ui` is an `npm:` alias
-  (`npm:@fumadocs/base-ui@<version>` in `apps/www/package.json`) that needs
-  `fumadocs-core` at its own version. So `fumadocs-core`, `fumadocs-mdx` and
-  `fumadocs-typescript` move only together with the alias, in a pull request
-  of their own. Moving the alias is a block: the maintainer's go, then their
-  approving review (#246). A routine update that moves fumadocs without the
-  alias leaves that peer unmet: leave fumadocs out of it.
-- **Nothing commits onto Dependabot's branch** (`docs/operations/releasing.md`):
-  a foreign commit stops it rebasing, leaves its CI waiting, and gets past
-  the changeset check, which lets Dependabot's own pull requests through.
-- **Behind `main` or in conflict, it is replaced**
-  ([ADR 0033](../../../docs/history/decisions/0033-dependabot-replaced.md)):
-  `main` requires an up-to-date branch, and Dependabot rebases only on its
-  own schedule. Open your own pull request from `main` with the same
-  versions: an action pinned to the commit its tag names (`git ls-remote
-  https://github.com/<owner>/<action> 'refs/tags/<tag>' 'refs/tags/<tag>^{}'`,
-  the `^{}` line when there is one), a lockfile made again with `pnpm`
-  under the age check (a version still too young waits, Dependabot's pull
-  request left open), and a changeset for what ships, the template's
-  included. Then close Dependabot's, with a link to yours.
-- **No widget version is raised here.** An update reaches a widget when it
-  is released; `release-widgets` prepares that when the maintainer asks
-  for it, and their approval of `publication` releases it.
+  no `minimumReleaseAgeExclude` entry. A version installs once it is
+  7 days old; a younger one waits, a security fix included. Sooner is the
+  maintainer's call alone.
+- **Patch and minor versions together; each major in its own pull
+  request,** with its changelog read for breaking changes. A 0.x minor is
+  a major.
+- **Held by hand** (upkeep.md): eslint and `@eslint/js` majors leave
+  `apps/www` on eslint 9 (run `pnpm --filter www lint` after any eslint
+  move); TypeScript 7 waits for `typescript-eslint` and tsup.
+- **fumadocs moves as one,** in a pull request of its own:
+  `fumadocs-core`, `fumadocs-mdx` and `fumadocs-typescript` with the
+  `fumadocs-ui` alias (`npm:@fumadocs/base-ui@<version>` in
+  `apps/www/package.json`). Moving the alias has been blocked by
+  `supply-chain` (#246): it is the maintainer's. An update without the
+  alias leaves fumadocs out.
+- **An action** is pinned to the commit its tag names:
+  `git ls-remote https://github.com/<owner>/<action> 'refs/tags/<tag>' 'refs/tags/<tag>^{}'`
+  (the `^{}` line when there is one). That is a `.github/` change:
+  sensitive.
+- **No widget version is raised here.** An update reaches a widget at its
+  release (`release-widgets`).
 
 ## Steps
 
-1. **Read what moves:** the changelog of each package between the two
-   versions, for breaking changes and security notes, and each licence
-   against the allow list ([ADR 0015](../../../docs/decisions/0015-widget-licences.md)).
-2. **Let CI run every widget:** a change to the lockfile runs the whole
-   catalog (`scripts/ci/changes.mjs`): spec checks, typecheck, lint,
-   tests, build, sizes, then each widget in a real Grist.
-3. **Read the comparison with the last releases** in the `widgets` jobs'
-   summaries. A routine update should leave every widget "unchanged" (the
-   Gantt has a known floor of about 0.2 %, `TODO.md`). Anything else: open
-   the `-diff.png`, and say in the pull request why the change is right,
-   or don't merge it.
-4. **A red widget:** fix it in a pull request of its own, merged first;
-   Dependabot's pull request is then behind `main`, and replaced as
-   above. When the update and the fix must land together, the
-   replacement carries both, under the same authority rules.
-5. **Merge it** under the merge authority above, with everything green and
-   the evidence in the pull request: what moved, the comparison lines, any
-   change on screen and why. A sensitive one merges at the head
-   `independent-review.md`'s step 5 names.
+1. **Branch from `main`.** List what moves: `pnpm outdated -r`.
+2. **Raise the ranges** in the `catalog:` of `pnpm-workspace.yaml` and
+   in the `package.json` files, then `pnpm install`. pnpm resolves under
+   the age check: a version still too young stays out.
+3. **Read what moves:** each package's changelog between the two
+   versions, for breaking changes and security notes, and each new
+   licence against [ADR 0015](../../../docs/decisions/0015-widget-licences.md).
+4. **Run the touched packages' tests, `typecheck` and `lint`.** A change
+   that ships in `grist-widget-sdk` or the template gets a changeset
+   (`pnpm changeset`).
+5. **Open the pull request:** Problem, Change (what moved, from and to),
+   Verification, Tests kept. CI runs the whole catalog on a lockfile
+   change (`scripts/ci/changes.mjs`): spec checks, typecheck, lint, tests,
+   build, sizes, and each widget in a real Grist.
+6. **Read the comparison with the last releases** in the `widgets` jobs'
+   summaries. A routine update leaves every widget unchanged (the Gantt
+   has a known floor of about 0.2 %, `TODO.md`). Otherwise open the
+   `-diff.png` and say in the pull request why the change is right, or
+   don't merge it.
+7. **A red widget:** fix it in a pull request of its own, merged first,
+   or in this one when the update and the fix must land together.
+8. **The review,** then **the merge:** squash at the reviewed head, then
+   wait for `main`'s `ci` run on it; red, fix or revert at once.

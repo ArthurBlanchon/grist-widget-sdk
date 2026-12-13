@@ -19,8 +19,7 @@ nothing the release and CI don't already guard. Rules here are defaults:
 if one fights the task, say so and ask.
 
 Why, and what it replaced: [ADR 0034](./docs/decisions/0034-the-solo-factory.md).
-Where another file contradicts this one, this one wins: the rest is being
-rewritten to match (`TODO.md`, "Next batches").
+Where another file contradicts this one, this one wins.
 
 ## The contract
 

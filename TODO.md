@@ -6,9 +6,6 @@ belongs in an issue, not here (600 words at most).
 
 ## Next batches (ADR 0034)
 
-- [ ] **The docs' diet, the rest:** each skill under 600 words and
-  `widgets/AGENTS.md` under 700, with their budgets; `catalog-upgrade`
-  without a Dependabot pull request.
 - [ ] **A first release on the new cycle,** launched by the maintainer,
   then a short look back.
 

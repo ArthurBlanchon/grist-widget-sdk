@@ -1,101 +1,79 @@
 ---
 name: release-widgets
-description: Release the catalog widgets of grist-widget-sdk whose build changed since their last release - the versions raised, the changelogs written, one pull request, then each release checked live on its channels. Use when the maintainer asks for a widget release (their approval releases it), for a security fix, or when asked to release, publish or ship catalog widgets.
+description: Prepare the release of the grist-widget-sdk catalog widgets whose build changed since their last release - the versions raised, the changelogs written, the site's version raised, one pull request, its release review, the merge at the reviewed commit for the maintainer to launch, then each release checked live on its channels. Use when the maintainer asks for a widget release, for a widget security fix, or when asked to release, publish or ship catalog widgets.
 ---
 
 # Release catalog widgets
 
-**Merge authority:** every release is the maintainer's approval
-([ADR 0031](../../../docs/history/decisions/0031-publication.md), `AGENTS.md`'s
-"Who merges what"): the agent prepares the pull request, posts a
-[release review](../../../docs/operations/independent-review.md#the-release-review)
-of everything each widget's build takes in since its last release, not
-only the diff (what that review reads is in `independent-review.md`: each
-widget's directory, `widgets/_shared/`, `packages/core`, the lockfile and
-the catalog, `.github/` and `scripts/`, and the warnings merged since),
-answers it, and merges at the head it read (`AGENTS.md`). The maintainer
-launches `publish.yml` at the merge commit and approves its `publication`
-environment, after reading that review: that releases it. If in doubt between a minor and a
-major, it is a major.
-**Calls:** nothing; `catalog-upgrade` and `fix-issue` leave the work this
-skill releases.
-
-A widget's release is a publication: the pull request raises the site's
-version (`apps/www/package.json`) with the widgets', and `publish.yml`,
-launched at its merge commit, builds each version `widgets-dist` doesn't have, once, for
-good, and the site with them
-([ADR 0009](../../../docs/decisions/0009-install-urls.md),
+Background: [site-deploy.md](../../../docs/operations/site-deploy.md#the-publication),
 [ADR 0013](../../../docs/decisions/0013-widget-channels.md),
-`scripts/widgets/dist.mjs`).
+[ADR 0034](../../../docs/decisions/0034-the-solo-factory.md).
+
+Only on the maintainer's brief (at once for a security fix). A widget's
+release is a publication: the agent prepares the pull request and merges
+it at the commit its release review read; the maintainer launches
+`publish.yml` at that commit and approves its `publication` environment.
+Never launch it, and never approve, reject or cancel a deployment (a hook
+refuses these). A version, once released, is published for good: in doubt
+between a minor and a major, a major.
 
 ## Steps
 
-1. **Find the widgets whose build changed,** with
-   `scripts/widgets/unreleased.mjs` (ADR 0026); CI's widget jobs write
-   the same list in their summary on every pull request. Run it on a
-   clean checkout of `main` with everything installed and the SDK built,
-   as the publication's build does (`pnpm install --frozen-lockfile &&
-   pnpm --filter grist-widget-sdk build`), every widget built at its
-   released version (`pnpm --filter "./widgets/*" --if-present run
-   build`, no `package.json` version changed yet), and a read-only
-   checkout of `widgets-dist` (`git fetch --depth=1 origin widgets-dist`,
-   then `git worktree add <dir> FETCH_HEAD`):
-   `node scripts/widgets/unreleased.mjs <dir> --summary`. Paths don't
-   tell (the SDK, `widgets/_shared/` and the catalog's versions all reach
-   a widget's bundle, and the lockfile is shared): the build does. The
-   script compares each widget's `dist/` with its release's
-   (`widgets-dist/<slug>/<version>/`, apart from the files the
-   publication adds: `release.json`, `CHANGELOG.md`). Same
-   files: it stays where it is, unless its demo is stale. A widget with a
-   merged change of its own and no version raised is in the list too.
-   So is one whose served demo document no longer matches its demo data
-   or declaration (`withStaleDemos` in `unreleased.mjs`, by the hash of
-   `scripts/widgets/demos.mjs`), whose build can be the same: a demo is
-   made again only at a release. For such a widget alone, the release is
-   a patch and its changelog line says what the people trying it see
-   ("the demo shows …").
-2. **Choose each version** from the person's side (`widgets/AGENTS.md`,
-   Releasing): a fix or a dependency update is a patch, a new option or
-   behaviour a minor, anything that breaks a document using it a major.
+1. **Find the widgets whose build changed.** Paths don't tell (the SDK,
+   `widgets/_shared/` and the lockfile reach every bundle): the build
+   does. On a clean checkout of `main`, as the publication builds:
+
+   ```bash
+   pnpm install --frozen-lockfile && pnpm --filter grist-widget-sdk build
+   pnpm --filter "./widgets/*" --if-present run build
+   git fetch --depth=1 origin widgets-dist && git worktree add <dir> FETCH_HEAD
+   node scripts/widgets/unreleased.mjs <dir> --summary
+   ```
+
+   It lists each widget whose `dist/` differs from its release, and each
+   whose demo is stale (a patch; its changelog says what the demo shows).
+2. **Choose each version** from the person's side
+   ([`widgets/AGENTS.md`](../../../widgets/AGENTS.md), Versions): a fix or
+   a dependency update is a patch, a new option or behaviour a minor,
+   anything that breaks a document using it a major.
 3. **Write each changelog entry** on top of the widget's `CHANGELOG.md`:
-   `## x.y.z (date)`, then what changed for the people using it, written
-   for them ("security fixes in the libraries it uses", "the map loads
+   `## x.y.z (date)`, then what changed for its users ("the map loads
    faster"), never pasted from an issue or a package's notes.
-4. **One pull request** with every widget released this time, and the
-   site's version raised (`apps/www/package.json`, a patch unless the
-   site itself changed more): without it no run releases the widgets
-   (`AGENTS.md`). Its
-   body lists the widgets, their versions and why, and, under "Warnings
-   since the last publication", every pull request merged since the last
-   one with a warning, each with its warnings: the publication's summary,
-   which its release review checks. For the range, the last publication
-   is the commit the `site` branch's newest commit names ("From <sha>.";
-   before the first, the commit the newest `release.json` in
-   `widgets-dist` names); then, for each pull request in it
-   (`git log --first-parent --format=%s <that commit>..origin/main`), its
-   body's "Warnings" section
-   (`gh api repos/ArthurBlanchon/grist-widget-sdk/pulls/<n> --jq .body`). CI checks them all in a real
-   Grist and compares each with its last release: read those lines, and
-   say for every change on screen whether it is intended. Bring it up to
-   date with `main`, post the release review on it and answer it, then
-   merge pinned to the reviewed head, only while the head is that commit
-   and contains `main`'s tip. Then give the maintainer the review's link
-   and the command, with the merge commit on `main`:
-   `gh workflow run publish.yml --ref main -f sha=<the merge commit>`
-   (or *Run workflow* in the Actions tab). Merge nothing else into `main`
-   until they have launched it: `publish.yml` runs only at `main`'s tip.
-5. **After the merge, wait for the publication:** the maintainer launches
-   it and approves its `publication` environment. Never launch it, and
-   never approve, reject or cancel it yourself (`AGENTS.md`; a hook
-   refuses both): wait for them to say it ran. A release they refuse is
-   reverted in a pull request of its own. Then **close the issues** whose fixes it ships (their pull
-   requests said "Refs #n"), each with one comment naming the version.
-   Then **check each release is served** on both origins
-   (`pnpm exec create-grist-widget verify-release
-   https://gristwidgets.com/widgets/<slug>/<version>/ --channel
-   …/v<major>/ --channel …/latest/ --version <version>` does the first
-   three, on each origin):
-   `/widgets/<slug>/<version>/` answers 200, `/widgets/<slug>/v<major>/`
-   and `/latest/` serve it, the catalog (`/widgets/catalog.json`) lists the version,
-   and the widget's page shows its changelog entry. A version that isn't
-   there after the deploy is a red release: read `docs/operations/site-deploy.md`.
+4. **Raise the site's version** (`apps/www/package.json`, a patch unless
+   the site changed more): without it nothing is released.
+5. **Open one pull request** with every widget released: the widgets,
+   their versions and why. Read CI's comparison with the last releases
+   and say, for every change on screen, whether it is intended.
+6. **The release review**
+   ([independent-review.md](../../../docs/operations/independent-review.md#the-release-review)):
+   bring the branch up to date with `main`; a fresh Opus subagent reads,
+   for each widget, everything its build takes in since the commit its
+   last `release.json` names, and the site since the last publication.
+   Post its report and answer every finding. A defect is fixed on `main`
+   in its own pull request, reviewed, then the release review runs again.
+7. **Merge at the reviewed commit,** pinned:
+   `gh api -X PUT repos/ArthurBlanchon/grist-widget-sdk/pulls/<n>/merge -f sha=<reviewed head> -f merge_method=squash`.
+   Merge nothing else into `main` until the publication ran: `plan`
+   accepts only `main`'s tip.
+8. **Hand it to the maintainer:** the review's link, and
+
+   ```bash
+   gh workflow run publish.yml --ref main -f sha=<the merge commit>
+   ```
+
+   They launch it and approve `publication`. A publication refused is
+   reverted in its own pull request; one that failed is re-run at the
+   same commit.
+9. **Check each release is served,** on both origins:
+
+   ```bash
+   node packages/create-grist-widget/bin/create-grist-widget.mjs verify-release \
+     https://gristwidgets.com/widgets/<slug>/<version>/ \
+     --channel https://gristwidgets.com/widgets/<slug>/v<major>/ \
+     --channel https://gristwidgets.com/widgets/<slug>/latest/ --version <version>
+   ```
+
+   Then `/widgets/catalog.json` lists the version and the widget's page
+   shows its entry. A missing version is a red release (site-deploy.md).
+10. **Tell the issues** whose fixes it ships, one comment each naming the
+    version.

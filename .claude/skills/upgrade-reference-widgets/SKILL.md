@@ -1,13 +1,17 @@
 ---
 name: upgrade-reference-widgets
-description: Move the six reference widgets (gantt-widget, news-feed-widget, ask-ai-widget, world-map, create-email-draft, scan-with-ai) onto a new grist-widget-sdk / create-grist-widget release on their dev branches, with the template's files upgraded. Use after a release, or when asked to update, upgrade or bump the reference widgets.
+description: Move the six reference widgets (gantt-widget, news-feed-widget, ask-ai-widget, world-map, create-email-draft, scan-with-ai) onto a new grist-widget-sdk / create-grist-widget release on their dev branches, with the template's files upgraded. Use when the maintainer asks, after a release, to update, upgrade or bump the reference widgets.
 ---
 
 # Upgrade the reference widgets
 
-They live in their own repositories under `ArthurBlanchon/`. Each one
-follows its own `AGENTS.md`: develop on `dev`, and release by merging `dev`
-into `main`.
+They live in their own repositories under `ArthurBlanchon/`. Their `dev`
+is the SDK's compatibility check in this repository's CI
+([real-widgets.md](../../../docs/operations/real-widgets.md)); they get no
+new release unless the maintainer asks
+([ADR 0011](../../../docs/decisions/0011-reference-widgets-retired.md)).
+Each follows its own `AGENTS.md`: develop on `dev`, release by merging
+`dev` into `main`. Only on the maintainer's brief.
 
 Rules:
 - **Never bypass pnpm's age check.** A version installs once it is

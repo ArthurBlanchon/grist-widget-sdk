@@ -158,7 +158,8 @@ stay listed beside it.
 request's earlier `pull_request` runs on the same head beside it, so the
 pull request stays blocked (seen on #227 and #246, 2026-12-12). So the
 approval's run, once its checks are green, re-runs each of those red runs
-in full (its `rerun` job): each reads the reviews again and turns green.
+in full (its `rerun` job): each reads the reviews again and turns green
+(first done on #246, 2026-12-13).
 The agent reads that job before merging. It warns when it couldn't re-run
 a run (a fork's pull request gets a read-only token): then the agent
 re-runs it itself (`gh api -X POST repos/<owner>/<repo>/actions/runs/<id>/rerun`),
@@ -198,8 +199,8 @@ weakened to get green (`AGENTS.md`).
 `.github/workflows/guardrails.yml` runs on `pull_request`, for a pull
 request into `main`, and on `pull_request_review`. It uses no privileged
 trigger: it runs from the pull request's merge commit, with no secret and a
-read-only token, apart from `rerun`'s, which can re-run workflows and
-nothing else. The pull request is data:
+read-only token, apart from `rerun`'s `actions: write`, which it uses only
+to re-run runs of this workflow. The pull request is data:
 
 - its metadata and reviews come from the API;
 - its files are read with `git cat-file`, at its merge-base and its head;
@@ -244,10 +245,13 @@ The workflow has four jobs:
 - **`guardrails-main`** and **`tests-main`** are named as `main`'s ruleset
   requires them. Each passes on a success or a warning (`neutral`, with a
   warning annotation), is red on a failure, and a missing result fails.
-- **`rerun`** runs only on an approving review, once both are green. Its
-  token can re-run this repository's workflows, and it runs nothing but
-  `gh api`: it re-runs the head's red `pull_request` runs of this
-  workflow, as "A block, once approved" says above.
+- **`rerun`** runs only on an approving review by someone with write
+  access (owner, member or collaborator: anyone may approve a public pull
+  request), once both are green. Its token holds `actions: write`, which
+  could also cancel or delete runs, their logs, artifacts and caches, and
+  dispatch workflows; it runs nothing but `gh api`, and only re-runs the
+  head's red `pull_request` runs of this workflow, as "A block, once
+  approved" says above.
 
 A result is computed for the run's own head commit, from its event: if the
 pull request has moved on (a re-run of an old run, or a push since), the run

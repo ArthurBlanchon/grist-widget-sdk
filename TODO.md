@@ -63,6 +63,17 @@ only for an incident that calls for it or on the maintainer's brief
   gives them only `.npmrc`, `.pnpmfile.*` and `/.githooks/` since ADR
   0031: a workflow change is a warning, read by its independent review.
   Say so in both (texts only, nothing it protects changes).
+- [ ] **The site's origin, as a fork sets it, is not checked:**
+  `vars.SITE_URL` reaches the build as `WWW_CANONICAL_ORIGIN`
+  (`scripts/build-site.mjs`, `scripts/widgets/catalog.mjs`, #251) and is
+  used as given. A value without `https://`, or with a path, would build
+  a gallery and canonicals that point nowhere. Fail the build unless it is
+  an `https://` origin (#251's review, nit).
+- [ ] **A version going down reads as "raises" or "moves" in the
+  guardrails' warning** (`scripts/guardrails/classify.mjs`, the version
+  branch): #252, the revert of 0.9.1, was warned as moving a published
+  package's version, which a revert doesn't release. Word the warning by
+  direction (#252's release review, nit).
 - [ ] **After each publication, the live checks** (ADR 0028, step 5): site
   headers, hosted Grist, the template canary, the revert's pull request
   opened on a confirmed failure, and the digest.

@@ -16,8 +16,8 @@ name: guardrails
 #
 # Both run with no privileged trigger: on `pull_request` and
 # `pull_request_review`, from the pull request's merge commit, with a
-# read-only token and no secret (only `rerun`, after an approval, can
-# re-run workflows). The pull request's own files are read as
+# read-only token and no secret (apart from `rerun`'s `actions: write`,
+# after an approval). The pull request's own files are read as
 # data with `git cat-file`. Only this file runs as the merge commit has it;
 # scripts/guardrails/, `.github/guardrails.json` and `.github/CODEOWNERS`
 # are main's tip's.
@@ -150,14 +150,21 @@ jobs:
   # Once this run's checks are green on an approving review, re-run those
   # runs in full: each reads the reviews again and computes anew (a re-run
   # of their failed jobs alone would reuse their old result). A re-run that
-  # stays red is a warning here, with what to do. The job runs nothing of
-  # the pull request's, only the API, and its token can re-run this
-  # repository's workflows: nothing else. A fork's pull request gets a
-  # read-only token here: a warning, and the agent re-runs them by hand
-  # (docs/operations/guardrails.md, "A block, once approved").
+  # stays red is a warning here, with what to do. Only a review by someone
+  # with write access starts it: anyone may approve a public pull request,
+  # and a stranger's approval would spend CI minutes for nothing (a re-run
+  # turns green only on the maintainer's approval anyway). The job runs
+  # nothing of the pull request's, only the API. Its token holds
+  # `actions: write`, which could also cancel or delete runs, their logs,
+  # artifacts and caches, and dispatch workflows: the job uses it only to
+  # re-run. A fork's pull request gets a read-only token here: a warning,
+  # and the agent re-runs them by hand (docs/operations/guardrails.md, "A
+  # block, once approved").
   rerun:
     needs: [guardrails-main, tests-main]
-    if: github.event_name == 'pull_request_review' && github.event.review.state == 'approved'
+    if: >-
+      github.event_name == 'pull_request_review' && github.event.review.state == 'approved'
+      && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.review.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

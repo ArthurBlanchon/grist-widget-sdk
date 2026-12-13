@@ -36,8 +36,7 @@ export async function widgetVite(widgetDir) {
 }
 
 const DEMO_FILE = "src/app/demo.ts"
-const ENTRY_FILES = ["src/app/App.tsx", "src/App.tsx"]
-const EXPORT_FILES = ["src/app/widget.ts", "src/app/grist-options.ts", "src/grist-options.ts", ...ENTRY_FILES]
+const EXPORT_FILES = ["src/app/widget.ts", "src/app/grist-options.ts", "src/grist-options.ts", "src/app/App.tsx", "src/App.tsx"]
 
 /**
  * The widget's options and metadata (its `widget` declaration, or GRIST_OPTIONS
@@ -45,7 +44,7 @@ const EXPORT_FILES = ["src/app/widget.ts", "src/app/grist-options.ts", "src/gris
  * config. Options files first: they import no UI, so App.tsx (which may
  * import browser-only code) is loaded only for what they don't export.
  */
-export async function readWidgetExports(widgetDir, { demo: withDemo = false, settings: withSettings = false } = {}) {
+export async function readWidgetExports(widgetDir, { demo: withDemo = false } = {}) {
   const vite = await widgetVite(widgetDir)
   const server = await vite.createServer({
     root: widgetDir,
@@ -56,9 +55,7 @@ export async function readWidgetExports(widgetDir, { demo: withDemo = false, set
     appType: "custom",
     logLevel: "error",
   })
-  // `settings`: whether the entry point exports Settings (mountGristWidget's
-  // Settings view), when it was loaded; null when it wasn't, or couldn't be.
-  const found = { options: null, from: null, metadata: null, metadataFrom: null, demo: null, settings: null }
+  const found = { options: null, from: null, metadata: null, metadataFrom: null, demo: null }
   const errors = []
   try {
     for (const rel of EXPORT_FILES) {
@@ -73,17 +70,9 @@ export async function readWidgetExports(widgetDir, { demo: withDemo = false, set
         const metadata = declared?.metadata?.title ? declared.metadata : mod.WIDGET_METADATA
         if (!found.options && options) Object.assign(found, { options, from: rel })
         if (!found.metadata && metadata) Object.assign(found, { metadata, metadataFrom: rel })
-        if (ENTRY_FILES.includes(rel)) found.settings ??= typeof mod.Settings === "function"
       } catch (e) {
         errors.push(`${rel}: ${String(e?.message ?? e).split("\n")[0]}`)
       }
-    }
-    // Whether it exports Settings, only when asked: the entry point is loaded
-    // for it when the declaration was found before it. One that can't load
-    // in Node (browser-only code) leaves it unknown.
-    if (withSettings && found.settings === null) {
-      const entry = ENTRY_FILES.find((rel) => existsSync(path.join(widgetDir, rel)))
-      if (entry) found.settings = await server.ssrLoadModule("/" + entry).then((mod) => typeof mod.Settings === "function", () => null)
     }
     // Its demo data (GristWidgetDemo), when it has some, and only when asked:
     // the manifest a deploy writes doesn't depend on it.
@@ -391,11 +380,9 @@ export function gristApi(baseUrl, key) {
 /**
  * A document holding the widget, its section linked to the table's own (it
  * follows that table's selected row), or, with `linked: false`, to none, as a
- * widget added to a page with no "Select by". With `fresh: true`, the widget
- * as a person has just added it, on a page of its own: no access granted,
- * no column mapped, no options, linked to nothing.
+ * widget added to a page with no "Select by".
  */
-export async function createDocument(api, wsId, name, options, widgetUrl, demo = null, { sectionTitle = name, linked = true, fresh = false } = {}) {
+export async function createDocument(api, wsId, name, options, widgetUrl, demo = null, { sectionTitle = name, linked = true } = {}) {
   const spec = demo ? demoSpec(options, demo) : documentSpec(options)
   const tables = spec.tables ?? [{ id: "Data", columns: spec.columns, rows: spec.rows }]
   const tableId = spec.table ?? "Data"
@@ -458,41 +445,36 @@ export async function createDocument(api, wsId, name, options, widgetUrl, demo =
   const [recordSection] = await sql(
     `select id from _grist_Views_section where parentId = ${table.primaryViewId} and parentKey = 'record'`
   )
-  // A fresh widget gets a page of its own (view 0: a new one), as "Add New" → "Add Page" makes.
   const res = await api("POST", `/api/docs/${docId}/apply`, [
-    ["CreateViewSection", table.id, fresh ? 0 : table.primaryViewId, "custom", null, null],
+    ["CreateViewSection", table.id, table.primaryViewId, "custom", null, null],
   ])
-  const { sectionRef, viewRef } = res.retValues[0]
-  // Each declared column and the column(s) of the table it maps to, by id
-  // (a column's label is its id): saved here, or picked in Grist's creator
-  // panel by the check's fresh install.
-  const mapping = spec.mapping ?? Object.fromEntries(spec.columns.filter((c) => c.mapped).map((c) => [c.id, c.allowMultiple ? [c.id] : c.id]))
-  const columnsMapping = Object.fromEntries(
-    Object.entries(mapping).map(([declared, cols]) => [declared, Array.isArray(cols) ? cols.map((c) => colRef[c]) : colRef[cols]])
-  )
+  const sectionRef = res.retValues[0].sectionRef
+  const columnsMapping = spec.mapping
+    ? Object.fromEntries(
+        Object.entries(spec.mapping).map(([declared, cols]) => [declared, Array.isArray(cols) ? cols.map((c) => colRef[c]) : colRef[cols]])
+      )
+    : Object.fromEntries(spec.columns.filter((c) => c.mapped).map((c) => [c.id, c.allowMultiple ? [colRef[c.id]] : colRef[c.id]]))
   const customView = {
     mode: "url",
     url: widgetUrl,
-    // A fresh widget has the access Grist gives a new one: none, until a person accepts its request.
-    access: fresh ? "none" : (options.requiredAccess ?? "none"),
+    access: options.requiredAccess ?? "none",
     // No mapping saved when nothing is mapped, as in Grist (it saves one only
     // when a column is mapped): a saved one, even empty, makes Grist send the
     // widget its mapped columns only, so none.
-    columnsMapping: !fresh && Object.keys(columnsMapping).length ? columnsMapping : null,
+    columnsMapping: Object.keys(columnsMapping).length ? columnsMapping : null,
     renderAfterReady: false,
     // An object in customView (grist-core's ViewSectionRec customDef).
-    ...(spec.options && !fresh ? { widgetOptions: spec.options } : {}),
+    ...(spec.options ? { widgetOptions: spec.options } : {}),
   }
   await api("POST", `/api/docs/${docId}/apply`, [
     [
       "UpdateRecord",
       "_grist_Views_section",
       sectionRef,
-      { options: JSON.stringify({ customView: JSON.stringify(customView) }), title: sectionTitle, linkSrcSectionRef: linked && !fresh ? recordSection.id : 0 },
+      { options: JSON.stringify({ customView: JSON.stringify(customView) }), title: sectionTitle, linkSrcSectionRef: linked ? recordSection.id : 0 },
     ],
   ])
-  const viewId = fresh ? (viewRef ?? (await sql(`select parentId from _grist_Views_section where id = ${sectionRef}`))[0].parentId) : table.primaryViewId
-  return { docId, viewId, mapping }
+  return { docId, viewId: table.primaryViewId }
 }
 
 // ---------------------------------------------------------------------------

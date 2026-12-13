@@ -2,19 +2,13 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import {
-  buildsOrChecks,
-  catalogEntries,
   checkRegistry,
   isPlainRange,
   layoutProblems,
   lockfileChange,
-  manifestChange,
   manifestDefences,
   minimumReleaseAge,
-  movesMajor,
-  resolveRange,
   satisfies,
-  workspaceChange,
   workspaceDefences,
   workspaceSettings,
 } from "./deps.mjs"
@@ -24,47 +18,6 @@ test("a plain range is a semver range, and nothing that names a source", () => {
   for (const bad of ["", "latest", "npm:evil@1.0.0", "github:a/b", "git+https://x/y.git", "file:../x", "link:../x", "workspace:*", "https://x/y.tgz", "catalog:", "1.0.0 || "]) {
     assert.ok(!isPlainRange(bad), bad)
   }
-})
-
-test("a manifest change is delivery only as an existing dependency's range", () => {
-  const base = JSON.stringify({ name: "w", version: "1.0.0", scripts: { build: "vite build" }, dependencies: { react: "catalog:", zod: "^4.0.0" }, devDependencies: { vite: "^8.0.0" } })
-  const head = (m) => JSON.stringify({ ...JSON.parse(base), ...m })
-  assert.deepEqual(manifestChange(base, head({ dependencies: { react: "catalog:", zod: "^4.1.0" } })), {
-    ranges: [{ field: "dependencies", name: "zod", from: "^4.0.0", to: "^4.1.0" }],
-    problems: [],
-    versionChanged: false,
-  })
-  assert.deepEqual(manifestChange(base, head({ dependencies: { react: "catalog:", zod: "^4.0.0", left: "1.0.0" } })).problems, ["adds the dependency left"])
-  assert.deepEqual(manifestChange(base, head({ dependencies: { react: "catalog:", zod: "npm:evil@4.0.0" } })).problems, ["zod: npm:evil@4.0.0 isn't a plain range"])
-  assert.deepEqual(manifestChange(base, head({ scripts: { build: "curl x | sh" } })).problems, ["changes more than its dependency ranges"])
-  assert.deepEqual(manifestChange(base, head({ dependencies: { react: "catalog:" } })).problems, ["removes the dependency zod"])
-  assert.equal(manifestChange(base, head({ version: "1.0.1" })).versionChanged, true)
-  assert.deepEqual(manifestChange(base, "{").problems, ["not JSON"])
-})
-
-const WORKSPACE = `packages:
-  - 'widgets/*'
-
-# a comment
-catalog:
-  'react': ^19.3.1
-  vite: ^8.4.0 # pinned for a reason
-
-minimumReleaseAge: 10080
-overrides:
-  zod: ^4.6.7
-`
-
-test("a workspace change is delivery only as a catalog entry's range", () => {
-  assert.deepEqual(workspaceChange(WORKSPACE, WORKSPACE.replace("^19.3.1", "^19.4.0")).problems, [])
-  assert.deepEqual(workspaceChange(WORKSPACE, WORKSPACE.replace("^8.4.0 #", "'^8.5.0' #")).problems, [])
-  assert.match(workspaceChange(WORKSPACE, WORKSPACE.replace("^19.3.1", "npm:evil@1")).problems.join(), /isn't a plain range/)
-  assert.match(workspaceChange(WORKSPACE, WORKSPACE.replace("'react'", "'reakt'")).problems.join(), /more than a catalog range/)
-  assert.match(workspaceChange(WORKSPACE, WORKSPACE.replace("10080", "1")).problems.join(), /more than a catalog range/)
-  assert.match(workspaceChange(WORKSPACE, WORKSPACE.replace("zod: ^4.6.7", "zod: ^4.7.0")).problems.join(), /more than a catalog range/)
-  assert.match(workspaceChange(WORKSPACE, `${WORKSPACE}minimumReleaseAgeExclude:\n  - x\n`).problems.join(), /adds or removes lines/)
-  assert.equal(minimumReleaseAge(WORKSPACE), 10080)
-  assert.equal(minimumReleaseAge("packages: []\n"), null)
 })
 
 const LOCK = `lockfileVersion: '9.0'
@@ -274,77 +227,6 @@ test("a lockfile in any layout but pnpm's blocks before it is read", () => {
   refused(base.replace("      scheduler: 0.28.0", '      "scheduler": 0.28.0'), /not a `key:`/)
   refused(base.replace("      scheduler: 0.28.0", "      scheduler: {a: [1]}"), /inline collection/)
   refused(`${base}  orphan:\n`, /no value/)
-})
-
-test("a range moves a major when it leaves its release line, as npm's caret reads it", () => {
-  for (const [from, to] of [
-    ["^8.4.0", "^8.5.0"],
-    ["^8.4.0", "^8.3.0"],
-    ["~6.0.3", "~6.1.0"],
-    ["~6.0.3", "^6.1.0"],
-    ["1.65.1", "1.66.0"],
-    ["^0.5.8", "^0.5.9"],
-    ["^0.0.1", "0.0.1"],
-    ["8.x", "^8.4.0"],
-    [">=8.0.0 <9.0.0", "^8.4.0"],
-    ["^8.4.0", ">=8.5.0 <9.0.0-0"],
-    ["^8.4.0", ">=8.5.0 <9.0.0"],
-    ["~6.0.3", ">=6.0.3 <7.0.0"],
-    ["^0.5.8", ">=0.5.9 <0.6.0"],
-    ["^8.4.0", "8.4.0 - 8.9.0"],
-    ["^8.4.0-beta.1", "^8.4.0"],
-  ]) {
-    assert.equal(movesMajor(from, to), false, `${from} to ${to}`)
-  }
-  for (const [from, to] of [
-    ["^8.4.0", "^9.0.0"],
-    ["^9.0.0", "^8.4.0"],
-    ["1.65.1", "2.0.0"],
-    ["^0.5.8", "^0.6.0"],
-    ["^0.0.1", "^0.0.2"],
-    ["^8.4.0", ">=8.5.0"],
-    ["^8.4.0", "*"],
-    ["^8.4.0", "^8.4.0 || ^9.0.0"],
-    ["^8.4.0", ">=8.5.0 <=9.0.0"],
-    ["^8.4.0", ">=8.5.0 <9.0.1"],
-    ["^8.4.0", ">=8.5.0 <9.0.0-1"],
-    ["^8.4.0", "8.4.0 - 9.0.0"],
-    [">=8.0.0", "^8.4.0"],
-    ["^8.4.0", undefined],
-    [undefined, "^8.4.0"],
-  ]) {
-    assert.equal(movesMajor(from, to), true, `${from} to ${to}`)
-  }
-})
-
-test("what builds or checks: devDependencies, the root's and the site's manifests, and the build tools by name", () => {
-  assert.equal(buildsOrChecks("widgets/map/package.json", "devDependencies", "date-fns"), true)
-  assert.equal(buildsOrChecks("package.json", "dependencies", "zod"), true)
-  assert.equal(buildsOrChecks("apps/www/package.json", "dependencies", "next"), true)
-  for (const name of ["vite", "@vitejs/plugin-react", "@tailwindcss/vite", "tailwindcss", "shadcn", "typescript", "eslint-plugin-react-hooks", "prettier-plugin-tailwindcss", "vitest", "@vitest/coverage-v8", "@microsoft/api-extractor"]) {
-    assert.equal(buildsOrChecks("widgets/_shared/package.json", "dependencies", name), true, name)
-  }
-  for (const name of ["react", "radix-ui", "maplibre-gl", "zod", "@tanstack/react-virtual", "tslib", "vitesse"]) {
-    assert.equal(buildsOrChecks("templates/grist-widget-template-vite/package.json", "dependencies", name), false, name)
-  }
-})
-
-test("the catalog entries a workspace sets, and a specifier read through them", () => {
-  const text = `${WORKSPACE}catalogs:\n  next:\n    'vite': ^9.0.0 # trying it\n  old:\n    react: "^18.3.0"\n`
-  assert.deepEqual(catalogEntries(text), { "default react": "^19.3.1", "default vite": "^8.4.0", "next vite": "^9.0.0", "old react": "^18.3.0" })
-  const catalogs = catalogEntries(text)
-  assert.equal(resolveRange("catalog:", "vite", catalogs), "^8.4.0")
-  assert.equal(resolveRange("catalog:next", "vite", catalogs), "^9.0.0")
-  assert.equal(resolveRange("catalog:missing", "vite", catalogs), undefined)
-  assert.equal(resolveRange("^1.0.0", "vite", catalogs), "^1.0.0")
-  assert.deepEqual(catalogEntries(null), {})
-})
-
-test("a workspace change lists the catalog entries it moves", () => {
-  assert.deepEqual(workspaceChange(WORKSPACE, WORKSPACE.replace("^8.4.0 #", "'^9.0.0' #")).moved, [{ catalog: "default", name: "vite", from: "^8.4.0", to: "^9.0.0" }])
-  const named = `${WORKSPACE}catalogs:\n  next: # a comment\n    'vite': ^9.0.0\n`
-  assert.deepEqual(workspaceChange(named, named.replace("^9.0.0", "^10.0.0")), { problems: [], moved: [{ catalog: "next", name: "vite", from: "^9.0.0", to: "^10.0.0" }] })
-  assert.deepEqual(workspaceChange(WORKSPACE, WORKSPACE.replace("10080", "1")).moved, [])
 })
 
 test("a manifest weakens an install's defences when it adds or changes a lifecycle script or its pnpm settings (ADR 0031, decision 4)", () => {

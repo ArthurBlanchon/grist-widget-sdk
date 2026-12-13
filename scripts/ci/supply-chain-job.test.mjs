@@ -20,8 +20,9 @@ test("supply-chain runs on every pull request, alone, with main's checker", () =
   assert.match(j, /^ {4}if: github\.event_name == 'pull_request'$/m)
   for (const word of ["needs:", "continue-on-error", "workflow_dispatch"]) assert.ok(!j.includes(word), word)
   assert.match(j, /worktree add --quiet --detach "\$RUNNER_TEMP\/base" HEAD\^1/)
-  assert.match(j, /checker="\$RUNNER_TEMP\/base\/scripts\/guardrails\/supply-chain\.mjs"/)
-  assert.match(j, /node "\$checker"$/m)
+  // main's copy only: never the pull request's own, whatever it adds.
+  assert.match(j, /^ {10}HEAD_SHA="\$PR_HEAD" node "\$RUNNER_TEMP\/base\/scripts\/guardrails\/supply-chain\.mjs"$/m)
+  assert.equal(j.match(/\bnode /g).length, 1)
 })
 
 test("gate fails on a pull request unless supply-chain succeeded", () => {

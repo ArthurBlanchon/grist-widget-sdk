@@ -4,8 +4,7 @@
 // One rule per job, in one place: before ci.yml each workflow carried its own
 // path filter, and a path-filtered required check that doesn't run blocks the
 // merge, so docs-only pull requests needed a bypass. Now every job is listed
-// here and the `gate` job, which always runs, is ci.yml's one required
-// check (guardrails.yml's guardrails-main and tests-main are the others).
+// here and the `gate` job, which always runs, is main's one required check.
 //
 // A change to a workflow or to this file runs every job: CI checks itself.
 //

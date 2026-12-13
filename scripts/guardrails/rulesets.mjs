@@ -2,13 +2,14 @@
 // node scripts/guardrails/rulesets.mjs main
 // node scripts/guardrails/rulesets.mjs branches
 //
-// The rulesets ADR 0028 (decision 1) asks for, as the JSON GitHub's REST API
-// takes. The maintainer applies them (administration is theirs alone):
-// docs/operations/guardrails.md gives the commands. Node's built-ins only.
+// main's rulesets (ADR 0034), as the JSON GitHub's REST API takes. The
+// maintainer applies them (administration is theirs alone):
+// docs/operations/maintainer-setup.md gives the commands. Node's built-ins
+// only.
 
 import { pathToFileURL } from "node:url"
 
-/** GitHub Actions' App: `gate`, `guardrails` and `tests` come from it. */
+/** GitHub Actions' App: `gate` comes from it. */
 export const ACTIONS_APP = 15368
 
 /** The repository's admin role: the maintainer, never the agents' identity (write). */
@@ -36,10 +37,10 @@ export function mainRuleset() {
         type: "pull_request",
         parameters: {
           allowed_merge_methods: ["merge", "squash", "rebase"],
-          // .github/CODEOWNERS gives the maintainer every path where a
-          // change is a guardrail whatever the edit (what decides the
-          // checks among them): their review is required there, for the
-          // head as it is (a push dismisses it), whatever the checks say.
+          // .github/CODEOWNERS gives the maintainer every path where any
+          // change weakens an install (.npmrc, a pnpmfile, .githooks/):
+          // their review is required there, for the head as it is (a push
+          // dismisses it), whatever the checks say.
           // Everything else has no owner, so no review is required there
           // by this rule; ci.yml's `supply-chain` holds what weakens an
           // install outside these paths (docs/operations/guardrails.md).

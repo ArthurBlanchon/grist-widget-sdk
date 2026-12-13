@@ -33,7 +33,6 @@ import { parseCspExtra, PLUGIN_API_URL, specCsp } from "../../widgets/_shared/cs
 import { checkPluginApi, PLUGIN_API_FILE } from "../../widgets/_shared/plugin-api.mjs"
 import { reportUrlFor } from "../../widgets/_shared/report.mjs"
 import { strayFiles, UNRELEASED_PLACEHOLDER } from "./dist.mjs"
-import { untestedCriteria } from "../guardrails/tests-check.mjs"
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 export const WIDGETS_DIR = join(repoRoot, "widgets")
@@ -189,8 +188,21 @@ export const STANDARD_CRITERIA = ["AC-volume", "AC-keyboard", "AC-narrow", "AC-r
 export const namesTest = (tests, id) =>
   new RegExp(`\\bit(?:\\.(?!skip\\b|todo\\b|fails\\b)\\w+)?\\(\\s*["'\`](?:AC-[a-z0-9]+\\s*(?:,|and|&)\\s*)*${id}\\b`).test(tests)
 
-/** The criteria a spec says have no test, with where their proof is (ADR 0032): the `tests` check's own reading. */
-export { untestedCriteria }
+/** A spec's criterion item: `- **AC-n** …`, to the next item, a blank line or a heading. */
+const CRITERION_ITEM = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\*\*(AC-\d+)\*\*([\s\S]*?)(?=\n[ \t]*\n|\n[ \t]*(?:[-*+]|\d+[.)])[ \t]|\n#{1,6}[ \t]|$(?![\s\S]))/gm
+
+/** `(no test: <why>; proof: <where>)`, one level of parentheses allowed inside. */
+const NO_TEST = /\(no test:(?:[^()]|\([^()]*\))*?\bproof:\s*(?:[^()\s]|\([^()]*\))(?:[^()]|\([^()]*\))*\)/i
+
+/**
+ * The criteria a spec says have no test, with where their proof is:
+ * `(no test: <why>; proof: <where>)` in the criterion's own list item (ADR 0032).
+ */
+export function untestedCriteria(spec) {
+  const ids = new Set()
+  for (const [, id, text] of (spec ?? "").matchAll(CRITERION_ITEM)) if (NO_TEST.test(text)) ids.add(id)
+  return ids
+}
 
 /** The standard criteria ids (`**AC-volume**`) a spec's "Standard criteria" section lists. */
 export const standardCriteria = (body) => {

@@ -111,6 +111,10 @@ test("a generated widget passes the static checks it can before its code is writ
   // One test may prove several criteria, and a criterion may have none, said with its proof (ADR 0032).
   assert.ok(namesTest('it("AC-1, AC-3 and AC-12 x")', "AC-3") && namesTest('it("AC-1 & AC-12 x")', "AC-12") && !namesTest('it("AC-10 x")', "AC-1"))
   assert.deepEqual([...untestedCriteria("- **AC-1** a\n- **AC-2** b (no test: layout; proof: the real-Grist screenshots)\n- **AC-3** c (no test: none)\n")], ["AC-2"])
+  // The note counts only for its own item, over several lines: not a criterion it cites, nor prose after the list.
+  assert.deepEqual([...untestedCriteria("- **AC-1** one\n- **AC-2** like **AC-1**,\n  wider (no test: layout; proof: screenshots)\n")], ["AC-2"])
+  assert.deepEqual([...untestedCriteria("- **AC-1** one\n\nA criterion with no test says (no test: <why>; proof: <where>).\n")], [])
+  assert.deepEqual([...untestedCriteria("1. **AC-1** one (no test: layout (jsdom); proof: e2e (dark))\n")], ["AC-1"])
 
   // A widget may talk about to-dos: only new-widget's placeholders count.
   writeFileSync(spec, "---\nslug: gantt-chart\ntitle: T\ncategory: planning\nstatus: beta\naccess: none\n---\n## Job\n\nA TODO list, for TODO items.\n")

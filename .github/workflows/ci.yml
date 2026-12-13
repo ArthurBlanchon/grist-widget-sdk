@@ -293,7 +293,7 @@ jobs:
       # the checks above.
       - run: node scripts/site/docs-check.mjs --strict
 
-  # What weakens an install (ADR 0031, decision 4; ADR 0034): an `.npmrc`,
+  # What weakens an install (ADR 0006; ADR 0034): an `.npmrc`,
   # a pnpmfile, `.githooks/`, `minimumReleaseAge` lowered or a package let
   # past it, a lifecycle script or a build allowed, a lockfile the registry
   # doesn't vouch for. Red until the maintainer merges it with the ruleset's
@@ -322,15 +322,7 @@ jobs:
         run: |
           set -euo pipefail
           git -c core.hooksPath=/dev/null worktree add --quiet --detach "$RUNNER_TEMP/base" HEAD^1
-          checker="$RUNNER_TEMP/base/scripts/guardrails/supply-chain.mjs"
-          if [ ! -f "$checker" ]; then
-            # Only the pull request that adds the checker runs its own copy.
-            git cat-file -e "HEAD^1:scripts/guardrails/classify.mjs" 2>/dev/null || { echo "::error::main has no install checker"; exit 1; }
-            [ -n "$(git diff --name-only --diff-filter=A HEAD^1 HEAD -- scripts/guardrails/supply-chain.mjs)" ] || { echo "::error::main has no supply-chain.mjs, and this change doesn't add it"; exit 1; }
-            echo "::warning::main has no supply-chain.mjs yet: this pull request's own copy judges it"
-            checker=scripts/guardrails/supply-chain.mjs
-          fi
-          HEAD_SHA="$PR_HEAD" node "$checker"
+          HEAD_SHA="$PR_HEAD" node "$RUNNER_TEMP/base/scripts/guardrails/supply-chain.mjs"
 
   # GitHub Actions security lint (zizmor): template injection, excessive
   # permissions, persisted credentials, unpinned or impostor actions, in this

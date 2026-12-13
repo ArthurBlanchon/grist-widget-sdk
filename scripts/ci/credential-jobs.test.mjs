@@ -21,18 +21,18 @@ test("every job that holds a credential runs only the guardrails' own code", () 
     }
   }
   // The checks find the jobs that hold one; if a rename hides them, this says so.
-  for (const known of ["release.yml:publish", "publish.yml:publish", "template-canary.yml:canary", "labels.yml:sync", "guardrails.yml:rerun"]) {
+  for (const known of ["release.yml:publish", "publish.yml:publish", "template-canary.yml:canary", "labels.yml:sync"]) {
     assert.ok(credentialJobs.includes(known), `${known} holds a credential`)
   }
   // And the jobs that build hold none.
-  for (const builder of ["release.yml:plan", "release.yml:publish-build", "publish.yml:plan", "publish.yml:build", "template-canary.yml:scaffold", "labels.yml:list", "guardrails.yml:compute", "guardrails.yml:guardrails-main", "guardrails.yml:tests-main"]) {
+  for (const builder of ["release.yml:plan", "release.yml:publish-build", "publish.yml:plan", "publish.yml:build", "template-canary.yml:scaffold", "labels.yml:list"]) {
     assert.ok(!credentialJobs.includes(builder), `${builder} holds no credential`)
   }
 })
 
 test("no workflow can report a check or a status by itself: the required ones are workflow jobs", () => {
-  // main requires gate, guardrails and tests from GitHub Actions (ADR 0028,
-  // decision 1). A token with checks: write or statuses: write, in a job that
+  // main requires `gate` from GitHub Actions (scripts/guardrails/rulesets.mjs).
+  // A token with checks: write or statuses: write, in a job that
   // runs a branch's code, could post one of those names as GitHub Actions.
   for (const file of readdirSync(WORKFLOWS).filter((f) => /\.ya?ml$/.test(f))) {
     const text = readFileSync(new URL(file, WORKFLOWS), "utf8")

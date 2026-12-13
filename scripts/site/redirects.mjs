@@ -20,7 +20,7 @@ export const REDIRECTS = {
   "/docs/contributing/": `${REPO}/AGENTS.md`,
   "/docs/contributing/deploy/": `${REPO}/docs/operations/site-deploy.md`,
   "/docs/contributing/releasing/": `${REPO}/docs/operations/releasing.md`,
-  "/docs/contributing/real-widgets/": `${REPO}/docs/operations/testing.md`,
+  "/docs/contributing/real-widgets/": `${REPO}/docs/operations/testing.md#real-grist`,
   "/docs/sdk/design/principles/": `${REPO}/docs/architecture.md#design-rules`,
   "/docs/sdk/design/open-questions/": `${REPO}/docs/history/2026-11-14-sdk-open-questions.md`,
   // Merged into the Overview (docs rewrite plan, R2).

@@ -30,5 +30,9 @@ external widget it checks. The six repositories are left as they are.
 - An SDK change is proved by the catalog widgets in a real Grist, the
   external install and scaffold smokes, and the template canary
   ([testing](../operations/testing.md#real-grist)).
+- No job builds widget code written for an older template or SDK against
+  the new packages: a break there shows only in a user's widget. The
+  by-hand check in `packages/create-grist-widget/AGENTS.md` covers it
+  before a release that touches `upgrade` or the template.
 - Bringing the remaining widgets into the catalog (M7) is catalog work,
   unchanged.

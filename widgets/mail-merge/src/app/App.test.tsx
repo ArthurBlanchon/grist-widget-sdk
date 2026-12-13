@@ -183,12 +183,6 @@ describe("Mail merge", () => {
     expect(screen.queryByRole("button", { name: /^Show \d+ more/ })).not.toBeInTheDocument()
   })
 
-  it("AC-10 speaks French to a browser that prefers it", async () => {
-    vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
-    setup(null)
-    expect(await screen.findByRole("button", { name: "Modèle enregistré" })).toBeDisabled()
-    expect(screen.getByLabelText("Objet")).toHaveValue("Bonjour")
-  })
 })
 
 it("AC-volume renders 5,000 rows within the DOM budget", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)

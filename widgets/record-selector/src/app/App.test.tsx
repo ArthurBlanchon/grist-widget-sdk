@@ -71,13 +71,6 @@ describe("Record selector", () => {
     expect(search()).toHaveAttribute("aria-activedescendant", options()[1].id)
   })
 
-  it("AC-6 speaks French to a browser that prefers it", async () => {
-    vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
-    renderWithGrist(<App />, { widget, rows })
-    expect(await screen.findByRole("combobox", { name: "Rechercher" })).toBeInTheDocument()
-    expect(screen.getByText("3 lignes")).toBeInTheDocument()
-  })
-
   it("AC-7 shows an HTML title as text", async () => {
     renderWithGrist(<App />, { widget, rows: [{ Title: "<img src=x onerror=alert(1)>", Subtitle: null, Search: [] }] })
     expect(await screen.findByText("<img src=x onerror=alert(1)>")).toBeInTheDocument()

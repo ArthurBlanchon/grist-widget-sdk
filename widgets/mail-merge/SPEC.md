@@ -67,6 +67,9 @@ column is written, which both need full access.
   the widget warns.
 - **AC-10** Given a browser that prefers French, the widget's text is in
   French.
+  (no test: copy, and the language is picked once for every widget, a
+  French dictionary missing a key failing the typecheck; proof:
+  `widgets/_shared/i18n.test.ts`)
 - **AC-11** Given more than 100 rows, the list shows 100 at a time, with a
   button that shows the next ones; Open the next one goes through all of them.
 

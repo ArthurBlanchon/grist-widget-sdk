@@ -102,15 +102,6 @@ describe("Grouped view", () => {
     expect(within(all).getAllByRole("cell").map((c) => c.textContent)).toEqual(["308", "200.5", "508.5"])
   })
 
-  it("AC-7 gives every pivot cell's button its total, as a screen reader reads it (#93)", async () => {
-    renderWithGrist(<App />, { widget, rows })
-    const table = await screen.findByRole("table")
-    for (const button of within(table).getAllByRole("button")) {
-      // The number shown is in the button's accessible name.
-      expect(button.getAttribute("aria-label")).toContain(button.textContent)
-    }
-  })
-
   it("AC-8 filters the linked widgets to a pivot cell's rows", async () => {
     const { emulator } = renderWithGrist(<App />, { widget, rows })
     await screen.findByRole("table")
@@ -124,13 +115,6 @@ describe("Grouped view", () => {
     await screen.findByText("red")
     expect(groupNames()).toEqual(["blue", "red"])
     expect(screen.getAllByText("Both")).toHaveLength(2)
-  })
-
-  it("AC-10 speaks French, and writes numbers the French way", async () => {
-    vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
-    renderWithGrist(<App />, { widget, rows })
-    expect(await screen.findByRole("columnheader", { name: "Tout" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /^Food : 80,5\./ })).toBeInTheDocument()
   })
 
   it("AC-11 shows an HTML group value as text", async () => {

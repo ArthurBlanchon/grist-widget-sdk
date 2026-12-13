@@ -121,13 +121,6 @@ describe("Map", () => {
     expect(await screen.findByText(/Map a Latitude and a Longitude column/)).toBeInTheDocument()
   })
 
-  it("AC-9 speaks French to a browser that prefers it", async () => {
-    vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
-    setup(POINTS)
-    expect(await screen.findByText("Carte")).toBeInTheDocument()
-    expect(screen.getByText(/2 lignes sans coordonnées valides/)).toBeInTheDocument()
-  })
-
   it("AC-10 shows an HTML label or category as text", async () => {
     setup(POINTS, [
       { Latitude: 1, Longitude: 1, Label: "<img src=x onerror=alert(1)>", Category: "<b>A</b>", Country: null, Value: null },

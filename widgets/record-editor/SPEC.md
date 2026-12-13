@@ -74,6 +74,9 @@ reads.
   keeps the edits.
 - **AC-10** Given a browser that prefers French, the widget's text is in
   French.
+  (no test: copy, and the language is picked once for every widget, a
+  French dictionary missing a key failing the typecheck; proof:
+  `widgets/_shared/i18n.test.ts`)
 - **AC-11** Given a DateTime column, its field shows and writes the time in
   the column's time zone, not the browser's.
 - **AC-12** Given no selected row, the widget says so and offers New.

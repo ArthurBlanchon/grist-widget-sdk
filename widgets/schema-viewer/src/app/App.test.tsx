@@ -130,11 +130,6 @@ describe("Schema viewer", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Copying isn't allowed here: select the text and copy it.")
   })
 
-  it("AC-9 speaks French to a browser that prefers it", async () => {
-    vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
-    setup()
-    expect(await screen.findByRole("button", { name: "Relire" })).toBeInTheDocument()
-  })
 })
 
 it("AC-volume renders 5,000 rows within the DOM budget", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)

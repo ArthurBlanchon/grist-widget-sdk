@@ -206,13 +206,6 @@ describe("Record editor", () => {
     expect(screen.getByText("Not saved")).toBeInTheDocument()
   })
 
-  it("AC-10 speaks French to a browser that prefers it", async () => {
-    vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
-    setup()
-    expect(await screen.findByRole("button", { name: "Enregistrer" })).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "Ligne 1" })).toBeInTheDocument()
-  })
-
   it("AC-11 shows and writes a DateTime in the column's time zone", async () => {
     const { emulator } = setup()
     expect(await screen.findByLabelText("Start")).toHaveValue("2026-03-29T14:30")

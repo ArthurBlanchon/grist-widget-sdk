@@ -170,13 +170,6 @@ describe("Signature pad", () => {
     expect(await screen.findByText(/No row is selected/)).toBeInTheDocument()
   })
 
-  it("AC-9 speaks French to a browser that prefers it", async () => {
-    vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
-    setup()
-    expect(await screen.findByRole("button", { name: "Enregistrer la signature" })).toBeInTheDocument()
-    expect(screen.getByLabelText("Votre nom")).toBeInTheDocument()
-  })
-
   it("AC-10 shows a signer's name that is HTML as text", async () => {
     grist()
     setup({ select: 2, rows: [ROWS[0]!, { ...ROWS[1]!, SignedBy: "<img src=x onerror=alert(1)>" }] })

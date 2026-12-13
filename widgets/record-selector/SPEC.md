@@ -44,6 +44,9 @@ Data): while none does, it says so.
   from the search box.
 - **AC-6** Given a browser that prefers French, the widget's text is in
   French.
+  (no test: copy, and the language is picked once for every widget, a
+  French dictionary missing a key failing the typecheck; proof:
+  `widgets/_shared/i18n.test.ts`)
 - **AC-7** Given a title that is HTML, it is shown as text, never rendered.
 - **AC-8** Given a search that matches nothing, a message says so.
 - **AC-9** Given more than 200 matching rows, the first 200 are listed and

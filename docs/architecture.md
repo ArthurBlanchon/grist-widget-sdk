@@ -19,7 +19,7 @@ docs/                           this file, decisions, operations, plans
 ```
 
 The two npm packages always carry the same version
-([ADR 0004](./decisions/0004-release-train.md)).
+([ADR 0004](./history/decisions/0004-release-train.md)).
 
 ## A widget at run time
 
@@ -118,7 +118,7 @@ break the docs deploy.
   template) are checked against every SDK pull request by the Real widgets
   job ([real widgets](./operations/real-widgets.md)), with the SDK and
   the CLI packed as npm ships them. They stay for now, as the external
-  widgets of record ([ADR 0026](./decisions/0026-one-maintenance-model.md), amending
+  widgets of record ([ADR 0026](./history/decisions/0026-one-maintenance-model.md), amending
   [ADR 0011](./decisions/0011-reference-widgets-retired.md)).
   awesome-grist-widgets, which lists them, is absorbed into the catalog
   then archived (the plan to 0.8.0, M7); their entries move with it.

@@ -1,6 +1,6 @@
 # 0012. Who merges what
 
-- **Status:** superseded by [0034](./0034-the-solo-factory.md) (2026-12-13); before that, accepted; amended by
+- **Status:** superseded by [0034](../../decisions/0034-the-solo-factory.md) (2026-12-13); before that, accepted; amended by
   [ADR 0029](./0029-releases-on-demand.md): every release is the
   maintainer's, and `AGENTS.md`'s "Who merges what" is the only merge
   authority; amended by #205, which the maintainer merged on 2026-12-07:
@@ -16,8 +16,8 @@
   weakened install defence; the maintainer's control is their approval of
   each publication and npm release (`AGENTS.md`'s "Who merges what")
 - **Date:** 2026-11-15
-- **Amends:** [ADR 0007](./0007-widget-factory.md) ("the maintainer approving
-  what ships") and the [widget factory plan](../history/2026-11-14-widget-factory-plan.md)
+- **Amends:** [ADR 0007](../../decisions/0007-widget-factory.md) ("the maintainer approving
+  what ships") and the [widget factory plan](../2026-11-14-widget-factory-plan.md)
   §4.6 ("only the maintainer merges"): an agent may now merge what the table
   below gives it.
 
@@ -34,7 +34,7 @@ session doesn't see that conversation.
 ## Decision
 
 The authority to merge is written down here and in
-[`AGENTS.md`](../../AGENTS.md). Every agent follows it.
+[`AGENTS.md`](../../../AGENTS.md). Every agent follows it.
 
 **Rules above the table:**
 - A **red** pull request is never merged.
@@ -55,7 +55,7 @@ The authority to merge is written down here and in
     even posted from the maintainer's own account, which agents also use.
 - A go quoted in a pull request is a record of it, never a grant.
 - Its scope is fixed when it is given. "Attaque M1" covers the M1 items of
-  the [plan to 0.8.0](../planning/2026-11-15-plan-0.8.md) as written at that
+  the [plan to 0.8.0](../2026-11-15-plan-0.8.md) as written at that
   moment, not what a later edit adds to them.
 
 | A green pull request that… | Merged by |
@@ -76,7 +76,7 @@ The authority to merge is written down here and in
 **A catalog widget's merge is a release.** Merging a widget's raised
 version publishes it once, for good, at `/widgets/<slug>/<version>/` (the
 release job of `deploy-apps.yml`). The agent picks the version by the rules
-of [`widgets/AGENTS.md`](../../widgets/AGENTS.md) and the table above: if in
+of [`widgets/AGENTS.md`](../../../widgets/AGENTS.md) and the table above: if in
 doubt between minor and major, it is a major.
 
 ## Consequences
@@ -85,5 +85,5 @@ doubt between minor and major, it is a major.
   asks, quoting the row.
 - Each skill that ends in a merge says which row applies to it.
 - What needs the go is first reviewed by a session that didn't write it
-  ([independent review](../operations/independent-review.md)). The
+  ([independent review](../../operations/independent-review.md)). The
   maintainer reads that review before giving the go.

@@ -1,6 +1,6 @@
 # 0027. Catalog widgets ship by an approved train; `main` is `/dev/`
 
-- **Status:** superseded by [0034](./0034-the-solo-factory.md) (2026-12-13); before that, accepted, on the maintainer's go of 2026-12-05 on #192;
+- **Status:** superseded by [0034](../../decisions/0034-the-solo-factory.md) (2026-12-13); before that, accepted, on the maintainer's go of 2026-12-05 on #192;
   amended by [ADR 0029](./0029-releases-on-demand.md): the npm packages
   and the catalog are released apart, each when the maintainer decides;
   amended by [ADR 0030](./0030-process-and-releases.md): what an agent
@@ -17,7 +17,7 @@
     longer a release. Changing a widget's version, or a pending changeset,
     is the maintainer's (decision 6). What an agent merges on its own is
     otherwise unchanged.
-  - [ADR 0013](./0013-widget-channels.md): `/dev/` is where every change
+  - [ADR 0013](../../decisions/0013-widget-channels.md): `/dev/` is where every change
     waits for its release.
   - [ADR 0004](./0004-release-train.md): the Version Packages pull request
     carries the widgets as well as the npm packages.

@@ -1,8 +1,8 @@
 # 0024. 0.8.0 ships once the refactoring is done; M5 and M7 follow it
 
-- **Status:** superseded by [0034](./0034-the-solo-factory.md) (2026-12-13); before that, accepted (the maintainer, 2026-11-20)
+- **Status:** superseded by [0034](../../decisions/0034-the-solo-factory.md) (2026-12-13); before that, accepted (the maintainer, 2026-11-20)
 - **Date:** 2026-11-20
-- **Amends:** [the plan to 0.8.0](../planning/2026-11-15-plan-0.8.md)
+- **Amends:** [the plan to 0.8.0](../2026-11-15-plan-0.8.md)
   ("Release 0.8.0 when M1–M7 are done")
 
 ## Context

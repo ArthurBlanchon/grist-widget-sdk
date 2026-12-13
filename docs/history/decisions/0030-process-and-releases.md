@@ -1,6 +1,6 @@
 # 0030. The maintainer approves the releases and the repository's process; agents merge the rest
 
-- **Status:** superseded by [0034](./0034-the-solo-factory.md) (2026-12-13); before that, accepted on its merge, on the maintainer's go on #203;
+- **Status:** superseded by [0034](../../decisions/0034-the-solo-factory.md) (2026-12-13); before that, accepted on its merge, on the maintainer's go on #203;
   amended by the pull request that builds each release from the tree its
   review read, on its merge, which needs the maintainer's go: the risk of
   a release built from a later push's tree is closed (`release-check`,
@@ -51,13 +51,13 @@
     delivery grows by what decision 2 below gives the agents;
   - [ADR 0029](./0029-releases-on-demand.md), decision 4 and its step 4:
     npm-facing code is delivery now, not once `/dev/` is isolated;
-  - [ADR 0017](./0017-widget-options-version.md) and
+  - [ADR 0017](../../decisions/0017-widget-options-version.md) and
     [ADR 0027](./0027-widget-release-train.md) (its "what an agent
     merges"): a `migrate` that reads options differently, a raised access
     or a breaking change merges as the agents' (decision 2), and its
     release review names it. A widget's Content Security Policy, where it
     is placed and what its spec's `csp:` allows, stays the maintainer's
-    (decision 1; [ADR 0016](./0016-widget-csp.md) unchanged).
+    (decision 1; [ADR 0016](../../decisions/0016-widget-csp.md) unchanged).
 
 ## Context
 
@@ -168,7 +168,7 @@ very approval the releases rest on.
 3. **The release review also reads the process** that builds and ships
    what it reviews: `.github/` and `scripts/` since the last release, which
    the maintainer approved one pull request at a time, never together. Its
-   prompt ([independent-review.md](../operations/independent-review.md))
+   prompt ([independent-review.md](../../operations/independent-review.md))
    names them, and asks for every change that breaks a document, raises
    access or adds a host.
 4. **One line, three places.** `AGENTS.md`'s table, the `guardrails`

@@ -64,7 +64,7 @@ files limit soon after. The factory would then stop releasing.
   integrity checks).
 - **Options 2 and 3 not taken** while option 1 keeps the budget under
   60 %. They come back if it doesn't: 3 when the catalog passes 60
-  widgets ([the size check at 30 and 60](../planning/2026-11-15-plan-0.8.md#6-after-080)).
+  widgets ([the size check at 30 and 60](../history/2026-11-15-plan-0.8.md#6-after-080)).
 - **The budget's trend** (bytes and files per deploy) goes into the
   site-deploy runbook, and `release-widgets` reports it.
 

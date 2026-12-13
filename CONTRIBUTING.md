@@ -9,8 +9,8 @@ other agents that support `AGENTS.md` read it natively.
 
 - Plan in conversation with the maintainer.
 - Track the work in [`TODO.md`](./TODO.md): the one ordered list of work
-  left. The plan it comes from is in [`docs/planning/`](./docs/planning/),
-  and finished plans are in [`docs/history/`](./docs/history/).
+  left. Finished plans and superseded records are in
+  [`docs/history/`](./docs/history/).
 - Record a lasting choice in [`docs/decisions/`](./docs/decisions/).
 - Ship history through `pnpm changeset`, which generates the packages'
   `CHANGELOG.md` files on release.

@@ -3,7 +3,7 @@
 > Read this to know what the maintainer set up outside the repository's
 > files (GitHub's settings, the hosts), or to set it up again. Only the
 > maintainer can change any of it: agents read it, and never act on these
-> settings ([ADR 0031](../decisions/0031-publication.md), decision 6).
+> settings ([ADR 0031](../history/decisions/0031-publication.md), decision 6).
 
 All of it was in place on 2026-12-12, `main`'s ruleset last (checked on
 #227). No GitHub App beyond Claude's, and one deploy key.

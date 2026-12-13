@@ -2,7 +2,8 @@
 
 Finished plans, reviews and the old backlog, kept for the reasoning behind
 decisions. Nothing here is current: work left is in [`TODO.md`](../../TODO.md),
-and the plan it comes from, when one is open, in [`docs/planning/`](../planning/).
+and the rules in force in [`AGENTS.md`](../../AGENTS.md) and
+[`docs/decisions/`](../decisions/).
 
 | File | What it was |
 | --- | --- |
@@ -15,3 +16,5 @@ and the plan it comes from, when one is open, in [`docs/planning/`](../planning/
 | `2026-11-12-developer-experience-review.md` | The review behind SDK 0.5.0 and 0.6.0: one declaration (`defineGristWidget`), encoded writes, the template rewrite, `fetchRows`, the deprecations and `upgrade`'s codemods; carried out 2026-11-12 to 11-14 |
 | `TASKS.md`, `ROADMAP.md` | The SDK-1.0 task board and its milestones, replaced by `TODO.md` on 2026-11-09 |
 | `CHANGELOG-pre-changesets.md` | Release notes from before Changesets |
+| `2026-11-15-plan-0.8.md` | The plan to 0.8.0, the production-grade widget factory, approved 2026-11-15 |
+| `decisions/` | The process records [ADR 0034](../decisions/0034-the-solo-factory.md) superseded (0004, 0012, 0020, 0024, 0026 to 0031, 0033), as they stood |

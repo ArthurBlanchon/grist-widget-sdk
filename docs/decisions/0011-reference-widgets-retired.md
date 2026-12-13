@@ -1,6 +1,6 @@
 # 0011. The six reference widgets are retired, not released again
 
-- **Status:** accepted; amended by [ADR 0026](./0026-one-maintenance-model.md)
+- **Status:** accepted; amended by [ADR 0026](../history/decisions/0026-one-maintenance-model.md)
   (2026-11-28, decision 5): the deletion of the six is set aside for now.
   They stay as the external widgets of record, and the real-widgets job
   keeps checking them

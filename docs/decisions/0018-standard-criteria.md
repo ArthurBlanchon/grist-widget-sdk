@@ -40,8 +40,8 @@ Two facts shaped how they are checked:
   once the page stops changing. The budget lives there, not in each widget.
   A widget that shows every row virtualises, pages or groups them.
 - **`AC-keyboard`, `AC-narrow` and `AC-readonly` are checked in a real
-  Grist** by `e2e-grist.mjs --standard`, in the catalog's CI and its weekly
-  run on Grist's latest: Tab reaches the widget's controls without getting
+  Grist** by `e2e-grist.mjs --standard`, in the catalog's CI and on Grist's
+  latest when the maintainer launches `real-grist.yml`: Tab reaches the widget's controls without getting
   stuck in a loop, and axe passes after it; no horizontal overflow at 320 px nor at 1,280 px; the document
   open in view mode renders, and a widget that writes says why it can't
   (the SDK's `read-only` alert). A widget's test may add to them; it doesn't

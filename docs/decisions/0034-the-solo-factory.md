@@ -3,16 +3,16 @@
 - **Status:** accepted on its merge, on the maintainer's go of 2026-12-13
   for the target operating model
 - **Date:** 2026-12-13
-- **Supersedes:** the process records [0004](./0004-release-train.md),
-  [0012](./0012-merge-authority.md), [0020](./0020-agents-on-issues.md),
-  [0024](./0024-release-0.8-before-m5-m7.md),
-  [0026](./0026-one-maintenance-model.md),
-  [0027](./0027-widget-release-train.md),
-  [0028](./0028-continuous-delivery.md),
-  [0029](./0029-releases-on-demand.md),
-  [0030](./0030-process-and-releases.md),
-  [0031](./0031-publication.md) (its two origins, `main` as dev and the
-  `site` branch stay) and [0033](./0033-dependabot-replaced.md)
+- **Supersedes:** the process records [0004](../history/decisions/0004-release-train.md),
+  [0012](../history/decisions/0012-merge-authority.md), [0020](../history/decisions/0020-agents-on-issues.md),
+  [0024](../history/decisions/0024-release-0.8-before-m5-m7.md),
+  [0026](../history/decisions/0026-one-maintenance-model.md),
+  [0027](../history/decisions/0027-widget-release-train.md),
+  [0028](../history/decisions/0028-continuous-delivery.md),
+  [0029](../history/decisions/0029-releases-on-demand.md),
+  [0030](../history/decisions/0030-process-and-releases.md),
+  [0031](../history/decisions/0031-publication.md) (its two origins, `main` as dev and the
+  `site` branch stay) and [0033](../history/decisions/0033-dependabot-replaced.md)
 
 ## Context
 
@@ -32,7 +32,7 @@ asset), because runs belong to the agents' account and nobody is notified.
 And 158 runs sat at "action_required", waiting on the maintainer for work
 they had not launched.
 
-Since [ADR 0031](./0031-publication.md), `main` serves only
+Since [ADR 0031](../history/decisions/0031-publication.md), `main` serves only
 `dev.gristwidgets.com`. What protects the people using the widgets is the
 release: the `npm` and `publication` environments, the rulesets, the
 install's defences and the widgets' checks. Control can sit there.
@@ -82,7 +82,7 @@ request, one required check, a release launched by a human.
    The six reference repositories are left as they are; they stay a
    compatibility check of the SDK in CI, outside the site.
 9. **Models through the maintainer's subscription only, and no extra
-   GitHub App** (from [ADR 0029](./0029-releases-on-demand.md) and the
+   GitHub App** (from [ADR 0029](../history/decisions/0029-releases-on-demand.md) and the
    maintainer's brief), unchanged.
 
 ## Consequences

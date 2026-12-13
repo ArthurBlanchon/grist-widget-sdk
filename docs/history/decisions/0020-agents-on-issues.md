@@ -1,6 +1,6 @@
 # 0020. What agents do to issues on their own
 
-- **Status:** superseded by [0034](./0034-the-solo-factory.md) (2026-12-13); before that, accepted
+- **Status:** superseded by [0034](../../decisions/0034-the-solo-factory.md) (2026-12-13); before that, accepted
 - **Date:** 2026-11-16
 - **Extends:** [ADR 0012](./0012-merge-authority.md), which covers pull
   requests and puts "anything the table doesn't list" under the go
@@ -15,7 +15,7 @@ request, so without a record each label would need a go, and the loop
 couldn't run.
 
 Issues are public and anyone can write in them
-([untrusted input](../operations/untrusted-input.md)); agents act through
+([untrusted input](../../operations/untrusted-input.md)); agents act through
 the maintainer's account.
 
 ## Decision
@@ -44,7 +44,7 @@ it (their own message, typed in the session, naming the issue):
 ## Consequences
 
 - An agent doesn't reply on GitHub to comments it may not act on
-  ([untrusted input](../operations/untrusted-input.md)): it lists them to
+  ([untrusted input](../../operations/untrusted-input.md)): it lists them to
   the maintainer in the session.
 
 - "The maintainer's word" in a skill means this go; a comment on GitHub,

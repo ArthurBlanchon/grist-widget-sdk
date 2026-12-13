@@ -90,7 +90,7 @@ foreign commit stops Dependabot from rebasing them, and a push with
 `GITHUB_TOKEN` leaves their CI waiting for approval. The release train adds
 the changeset instead (below). One behind `main` or in conflict is
 replaced by the agent's own pull request, which carries its own
-changeset ([ADR 0033](../decisions/0033-dependabot-replaced.md)).
+changeset ([ADR 0033](../history/decisions/0033-dependabot-replaced.md)).
 
 Two changelogs, two audiences:
 
@@ -144,7 +144,7 @@ No run starts, or waits, until they do, and no bot pushes a branch.
 
 `.github/workflows/release.yml` then runs three jobs, so that the
 credentials never meet the code they publish
-([ADR 0028](../decisions/0028-continuous-delivery.md), decision 2):
+([ADR 0028](../history/decisions/0028-continuous-delivery.md), decision 2):
 
 | Job | Holds | Runs |
 | --- | --- | --- |
@@ -179,7 +179,7 @@ tag whose history introduces `.github/workflows/` changes (hit on
 `create-grist-widget@0.3.2`). The workflow still reads a
 `CHANGESET_PUSH_TOKEN` secret when one exists, but this repository keeps
 it **unset**, and deletes it if present
-([ADR 0028](../decisions/0028-continuous-delivery.md), decision 1;
+([ADR 0028](../history/decisions/0028-continuous-delivery.md), decision 1;
 [the maintainer's setup](./maintainer-setup.md)): a personal access token
 with **Workflows** write is a second identity able to change what CI runs,
 which only the maintainer holds.

@@ -2,7 +2,7 @@
 // Grist's gallery lists the catalog (plan to 0.8.0, M2's "done when"; ADR
 // 0014): a real Grist (Docker, GRIST_IMAGE) started with the catalog's list
 // as a plugin, the way the docs tell an administrator to add it
-// (apps/www/content/docs/registry), and asked for its widgets
+// (apps/www/content/docs/use/self-hosted.mdx), and asked for its widgets
 // (GET /api/widgets, what its gallery reads). It passes when:
 // - every id the repository's catalog expects (each beta or stable widget's
 //   declared major, scripts/widgets/catalog.mjs) is in the list the site

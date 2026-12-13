@@ -46,10 +46,10 @@ it (last done with #270).
 ## Settings, environments, variables
 
 - **Head branches are deleted once merged** (Settings → General).
-- **`MAINTAINER`** and **`RELEASE_AGENT`** (Actions → Variables): your
-  login, and `ai-agent-b`. `release.yml` and `publish.yml` refuse a run
-  or re-run anyone else launches (`RELEASE_AGENT` unset: only you). Only
-  you set them.
+- **`MAINTAINER`** and **`RELEASE_AGENT`** (Settings → Secrets and variables → Actions):
+  your login, and `ai-agent-b`. Both release workflows refuse anyone
+  else's run or re-run (`RELEASE_AGENT` unset: only you). Only you set
+  them.
 - **`publication`**: `main` only; you as required reviewer, "Prevent
   self-review" off; holds
   `SITE_DEPLOY_KEY`, the repository's only write deploy key.

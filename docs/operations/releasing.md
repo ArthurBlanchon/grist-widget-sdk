@@ -17,17 +17,16 @@ A pull request that changes what a package ships adds one
 else a patch, and a template change says what an existing widget has to
 do. ci.yml's `changeset` job fails a pull request touching
 `packages/core/src/`, `packages/create-grist-widget/{src,scripts}/` or
-`templates/grist-widget-template-vite/` without one. The packages'
-`CHANGELOG.md` are generated from them; the root `CHANGELOG.md` is
-written by hand.
+`templates/grist-widget-template-vite/` without one. They generate the
+packages' `CHANGELOG.md`; the root one is written by hand.
 
 ## Cutting a release
 
 The agent launches each release; the maintainer approves it
 ([ADR 0034](../decisions/0034-the-solo-factory.md)).
 
-1. **The release pull request,** prepared by the agent when the
-   maintainer asks (at once for a security fix): `pnpm run version-packages`,
+1. **The release pull request,** when the maintainer asks (at once for
+   a security fix): `pnpm run version-packages`,
    then `node scripts/release/notes.mjs version-pr` for its body.
 2. **Its release review** ([independent-review.md](./independent-review.md#the-release-review)),
    posted and answered. The agent merges at the commit the review read,

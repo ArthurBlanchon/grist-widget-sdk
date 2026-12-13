@@ -29,7 +29,7 @@ never add a token.
    ([independent-review.md](../../../docs/operations/independent-review.md#the-release-review)):
    bring the branch up to date with `main`, then a fresh Opus subagent
    reads everything the release ships since the highest
-   `grist-widget-sdk@` tag, and names the head it read. Post its report
+   `grist-widget-sdk@` tag, and names the full head it read. Post its report
    under `## Release review` and answer every finding. A defect in what
    ships is fixed on `main` in its own pull request, reviewed the same
    way, then the release review runs again.
@@ -54,7 +54,8 @@ never add a token.
    release pull request: the run's link; the brief's key lines (versions,
    review, ci); what changes for users; the main risk; what you would
    look at before approving. Then wait for their approval. A failed run
-   is re-run at the same commit, never launched again.
+   is re-run at the same commit, never launched again; a run whose only
+   failure is `brief`, after `publish` succeeded, is not re-run.
 8. **Verify, once it ran:**
 
    ```bash

@@ -47,19 +47,20 @@ doubt between a minor and a major, a major.
    for each widget, everything its build takes in since the commit its
    last `release.json` names, and the site since the last publication.
    Post it under `## Release review`; answer every finding. A defect is
-   fixed on `main` in its own pull request, reviewed, then the release
-   review runs again.
+   fixed on `main` in its own reviewed pull request, then the review runs
+   again.
 7. **Merge at the reviewed commit,** pinned:
    `gh api -X PUT repos/ArthurBlanchon/grist-widget-sdk/pulls/<n>/merge -f sha=<reviewed head> -f merge_method=squash`.
    Merge nothing else into `main` until the publication ran: `plan`
    accepts only `main`'s tip.
 8. **Once `main`'s `ci` run on the merge is green, launch** (red:
-   nothing; fix or revert, then a new pull request):
+   fix or revert first):
    `gh workflow run publish.yml --ref main -f sha=<the merge commit>`.
    Once its `brief` job wrote the approval brief, post in the conversation
    and on the pull request the run's link, the brief's key lines, what
-   changes for users, the main risk and what to look at. Wait for their approval; a failed run is
-   re-run at the same commit, never launched again.
+   changes for users, the main risk and what to look at. Wait for
+   their approval. A failed run is re-run at the same commit, never
+   relaunched; not when only `brief` failed after `publish` succeeded.
 9. **Check each release is served,** on both origins:
 
    ```bash

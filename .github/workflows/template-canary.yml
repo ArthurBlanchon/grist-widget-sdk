@@ -38,8 +38,8 @@ name: Template canary
 # canary commit on top of dev's real, continuous history keeps that path
 # open, same as every other widget's dev branch in this project.
 #
-# Runs after every successful release.yml run, which only the maintainer
-# launches, at main's tip (ADR 0034). A dry run, which published nothing,
+# Runs after every successful release.yml run, launched at main's tip and
+# approved by the maintainer (ADR 0034). A dry run, which published nothing,
 # skips the canary below. `workflow_run` only guarantees release.yml's `npm publish` step
 # has *finished*, not that the registry already *serves* what it accepted,
 # so the first step below waits for the versions on the triggering commit
@@ -63,8 +63,9 @@ name: Template canary
 
 on:
   # zizmor: ignore[dangerous-triggers] -- fired only by this repository's
-  # own "release" runs on main (the maintainer's dispatches, never pull
-  # requests); no code from a pull request is checked out or run here.
+  # own "release" runs on main (dispatches by the maintainer or the
+  # release agent, never pull requests); no code from a pull request is
+  # checked out or run here.
   workflow_run:
     workflows: ["release"]
     types: [completed]

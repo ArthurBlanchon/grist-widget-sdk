@@ -77,7 +77,7 @@ export function releaseWaits(what, runs, isTip) {
     if (r?.conclusion === "success") return
     if (r && r.status !== "completed") waits.push(`${label} launched, ${r.status === "waiting" ? "waiting for its environment's approval" : r.status}: ${r.html_url}`)
     else if (r) waits.push(`${label} launched and ${r.conclusion}: re-run that run, never a new launch (releasing.md): ${r.html_url}`)
-    else if (isTip) waits.push(`${label}: the maintainer launches it at this commit; merge nothing into main until it ran`)
+    else if (isTip) waits.push(`${label}: the agent launches it at this commit once main's ci is green here, the maintainer approves; merge nothing into main until it ran`)
     else waits.push(`${label}: never launched, and main moved past it, so a launch is refused: a new release pull request, or a revert (releasing.md)`)
   }
   if (what.site) one(PUBLISH, "the publication (publish.yml)")

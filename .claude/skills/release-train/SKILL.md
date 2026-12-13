@@ -1,6 +1,6 @@
 ---
 name: release-train
-description: Prepare the npm release of grist-widget-sdk and create-grist-widget - the release pull request with its versions and changelogs, its release review, and the merge at the reviewed commit - for the maintainer to launch, at once for a security fix. Use when the maintainer asks to release the SDK or the CLI, or to publish them to npm.
+description: Release grist-widget-sdk and create-grist-widget to npm - the release pull request with its versions and changelogs, its release review, the merge at the reviewed commit, and the launch at that commit for the maintainer to approve, at once for a security fix. Use when the maintainer asks to release the SDK or the CLI, or to publish them to npm.
 ---
 
 # The npm release
@@ -9,11 +9,10 @@ Background: [releasing.md](../../../docs/operations/releasing.md) and
 [ADR 0034](../../../docs/decisions/0034-the-solo-factory.md).
 
 Only on the maintainer's brief (at once for a security fix). The agent
-prepares and merges the release pull request; the maintainer launches
-`release.yml` at the merge commit and approves its `npm` environment.
-Never launch `release.yml` or `publish.yml`, never approve, reject or
-cancel a deployment (a hook refuses these), never publish by hand, and never
-add a token.
+prepares, merges and launches; the maintainer approves the `npm`
+environment. Never approve, reject or cancel a deployment, nor change a
+repository variable (a hook refuses these), never publish by hand, and
+never add a token.
 
 1. **Branch from `main`.** A dependency update that ships already has
    its changeset (`catalog-upgrade`).
@@ -30,10 +29,10 @@ add a token.
    ([independent-review.md](../../../docs/operations/independent-review.md#the-release-review)):
    bring the branch up to date with `main`, then a fresh Opus subagent
    reads everything the release ships since the highest
-   `grist-widget-sdk@` tag, and names the head it read. Post its report
-   and answer every finding. A defect in what ships is fixed on `main` in
-   its own pull request, reviewed the same way, then the release review
-   runs again.
+   `grist-widget-sdk@` tag, and names the full head it read. Post its report
+   under `## Release review` and answer every finding. A defect in what
+   ships is fixed on `main` in its own pull request, reviewed the same
+   way, then the release review runs again.
 5. **Merge at the reviewed commit,** pinned:
 
    ```bash
@@ -42,19 +41,22 @@ add a token.
 
    Merge nothing else into `main` until the release ran: its `plan` job
    accepts only `main`'s tip.
-6. **Once `main`'s `ci` run on the merge is green,** hand it to the
-   maintainer: the review's link, and the command with the merge commit.
-   Red: hand nothing over; fix or revert on `main`, then a new release
-   pull request.
+6. **Wait for `main`'s `ci` run on the merge.** Red: launch nothing; fix
+   or revert on `main`, then a new release pull request. Green: launch
+   (`plan` refuses a run before ci is green there):
 
    ```bash
    gh workflow run release.yml --ref main -f sha=<the merge commit>
    ```
 
-   They launch it (or *Run workflow* in the Actions tab) and approve the
-   `npm` environment of that run. A failed run is re-run, never launched
-   again.
-7. **Verify, once they say it ran:**
+7. **Hand it to the maintainer,** once its `brief` job wrote the
+   approval brief in the run's summary, in the conversation and on the
+   release pull request: the run's link; the brief's key lines (versions,
+   review, ci); what changes for users; the main risk; what you would
+   look at before approving. Then wait for their approval. A failed run
+   is re-run at the same commit, never launched again; a run whose only
+   failure is `brief`, after `publish` succeeded, is not re-run.
+8. **Verify, once it ran:**
 
    ```bash
    npm view grist-widget-sdk version

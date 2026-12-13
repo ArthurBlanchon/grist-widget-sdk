@@ -38,7 +38,7 @@ export function versionPrBody(packages) {
   const sections = packages.map(({ name, version, changelog }) => `## ${name}@${version}\n\n${changelogSection(changelog, version) ?? "No entry."}`)
   return cap(
     [
-      "This pull request versions the packages from the changesets on `main`. Merging it publishes nothing: once `main`'s `ci` is green on the merge, the maintainer launches `.github/workflows/release.yml` at that commit, and nothing else merges into `main` until it ran (docs/operations/releasing.md).",
+      "This pull request versions the packages from the changesets on `main`. Merging it publishes nothing: once `main`'s `ci` is green on the merge, the agent launches `.github/workflows/release.yml` at that commit, the maintainer approves its `npm` environment after reading the run's approval brief, and nothing else merges into `main` until it ran (docs/operations/releasing.md).",
       "",
       "# Releases",
       "",

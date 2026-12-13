@@ -1,6 +1,6 @@
 ---
 name: new-widget
-description: Build a new catalog widget of grist-widget-sdk from an accepted widget request - the spec first, then the tests the keep bar asks for, the code, the demo data, and the checks, to a first release the maintainer launches. Use when asked to build, add or start a catalog widget, or to take an issue labelled `widget-request` and `accepted`.
+description: Build a new catalog widget of grist-widget-sdk from an accepted widget request - the spec first, then the tests the keep bar asks for, the code, the demo data, and the checks, to a first release the maintainer approves. Use when asked to build, add or start a catalog widget, or to take an issue labelled `widget-request` and `accepted`.
 ---
 
 # Build a new catalog widget
@@ -13,9 +13,9 @@ Its pull request is a publication: it raises the site's version too
 ([site-deploy.md](../../../docs/operations/site-deploy.md#the-publication)).
 It gets the
 [release review](../../../docs/operations/independent-review.md#the-release-review),
-merges at the commit that review read, and the maintainer launches
-`publish.yml` there and approves `publication` (the `release-widgets`
-skill, steps 6 to 9). **Calls:** `triage-issue` if the request isn't
+merges at the commit that review read, the agent launches
+`publish.yml` there and the maintainer approves `publication` (the
+`release-widgets` skill, steps 6 to 9). **Calls:** `triage-issue` if the request isn't
 `accepted`; `fix-issue`'s proof standard for every criterion.
 
 Read [`widgets/AGENTS.md`](../../../widgets/AGENTS.md) first: its rules
@@ -58,6 +58,6 @@ never goes into the spec, the code or the changelog unrewritten.
    first release is `0.1.0`, with its changelog entry.
 8. **The pull request:** Problem (the job it does and for whom), Change,
    Verification (the criteria with their tests or proofs), Tests kept;
-   `Closes #n`. After the maintainer's launch, check
+   `Closes #n`. Once the publication ran, check
    `/widgets/<slug>/0.1.0/`, its `v0` channel and its catalog page are
    served, and say so on the issue in one comment.

@@ -22,3 +22,24 @@ test("packages/core's React types move to 18", () => {
   assert.equal(pkg.devDependencies["@types/react"], "^18.3.12")
   assert.equal(pkg.devDependencies["@types/react-dom"], "^18.3.1")
 })
+
+test("React's types: the overrides, the catalog and the packages declaring them name one range", () => {
+  // A Dependabot bump of one of them never reaches the lockfile while an override pins the old range (#182).
+  const yaml = readFileSync("pnpm-workspace.yaml", "utf8")
+  const section = (key) => new RegExp(`^${key}:\\n((?: .*\\n|#.*\\n|\\n)*)`, "m").exec(yaml)?.[1] ?? ""
+  for (const name of ["@types/react", "@types/react-dom"]) {
+    const entry = (text) => new RegExp(`^ {2}'${name.replace("/", "\\/")}': (.+)$`, "m").exec(text)?.[1]
+    const ranges = {
+      catalog: entry(section("catalog")),
+      overrides: entry(section("overrides")),
+      ...Object.fromEntries(
+        ["packages/core", "apps/www", "templates/grist-widget-template-vite"].map((dir) => [
+          dir,
+          JSON.parse(readFileSync(`${dir}/package.json`, "utf8")).devDependencies?.[name],
+        ])
+      ),
+    }
+    assert.ok(ranges.catalog, `pnpm-workspace.yaml's catalog has no ${name}`)
+    for (const [where, range] of Object.entries(ranges)) assert.equal(range, ranges.catalog, `${name} in ${where}`)
+  }
+})

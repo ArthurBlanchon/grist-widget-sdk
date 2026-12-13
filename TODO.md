@@ -47,7 +47,6 @@ belongs in an issue, not here (600 words at most).
   builder 255; trim them.
 - [ ] **Gantt's scroll to today made deterministic,** so the comparison
   with its last release reads unchanged.
-- [ ] **The `@types/react` overrides kept equal to the catalog** by a check.
 - [ ] **The site's origin checked:** `vars.SITE_URL` must be an `https://`
   origin.
 - [ ] **Back to `ubuntu-latest`** once actions/runner-images#15501 is

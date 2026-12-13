@@ -9,7 +9,7 @@
 // their choices (#133, #135).
 //
 //   pnpm --filter grist-widget-sdk build
-//   node scripts/real-widgets/ref-read.mjs
+//   node scripts/real-grist/ref-read.mjs
 //
 // Needs Docker and Chromium. Run by real-grist.yml, on demand, with the
 // Grist image it is given (GRIST_IMAGE), or the one create-grist-widget pins.
@@ -24,7 +24,7 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import { chromium } from "playwright"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
-const fixture = path.join(root, "scripts/real-widgets/ref-read")
+const fixture = path.join(root, "scripts/real-grist/ref-read")
 const { apiKey, createDocument, firstWorkspace, gristApi, openUrl, startGrist, stopGrist, GRIST_IMAGE } = await import(
   pathToFileURL(path.join(root, "packages/create-grist-widget/src/grist-local.mjs")).href
 )

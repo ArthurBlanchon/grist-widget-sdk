@@ -187,7 +187,7 @@ async function main() {
   const parts = [
     part(TITLES[0], async () => {
       const subject = firstLine(await git("log", "-1", "--format=%s", MAIN))
-      // A workflow only another one calls (real-widgets.yml) keeps its last
+      // A workflow only another one calls (`on: workflow_call` alone) keeps its last
       // run of its own forever: it isn't main's state any more.
       const called = async (w) => {
         if (!w.path.startsWith(".github/workflows/")) return false

@@ -21,7 +21,7 @@ link it from where the decision is applied.
 | [0008](./0008-shared-design-system.md) | One design system for every catalog widget |
 | [0009](./0009-install-urls.md) | Install URLs on gristwidgets.com |
 | [0010](./0010-api-keys.md) | API keys never go in widget options |
-| [0011](./0011-reference-widgets-retired.md) | The six reference widgets are retired, not released again (amended by 0026: deletion set aside for now) |
+| [0011](./0011-reference-widgets-retired.md) | The six reference widgets are retired, not released again (amended by 0026: deletion set aside for now) (superseded by 0035) |
 | [0012](../history/decisions/0012-merge-authority.md) | Who merges what (amended by 0029: every release is the maintainer's; by #205: a go names the head and lapses on a push; by 0030: the releases and the process are theirs, the rest the agents'; by 0031: warnings, and their approval of each publication) (superseded by 0034) |
 | [0013](./0013-widget-channels.md) | A catalog widget's channels: one per major, and dev (amended by 0031: dev on its own origin) |
 | [0014](./0014-catalog-lists.md) | The catalog's lists, and an id per major in Grist's |
@@ -45,6 +45,7 @@ link it from where the decision is applied.
 | [0032](./0032-tests-keep-bar.md) | Proof first; a test is kept only past the keep bar (T3 Code's testing rules) |
 | [0033](../history/decisions/0033-dependabot-replaced.md) | A Dependabot pull request behind `main` is replaced by the agent's own (superseded by 0034) |
 | [0034](./0034-the-solo-factory.md) | The solo factory: control at the release, speed everywhere else (supersedes the process records 0004, 0012, 0020, 0024, 0026 to 0031, 0033) |
+| [0035](./0035-template-only-external-widget.md) | The template is the only external widget the factory checks (supersedes 0011) |
 
 ## The rules in force
 

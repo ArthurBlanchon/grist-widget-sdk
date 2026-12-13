@@ -76,7 +76,7 @@ Launch and approve a run only at the merge commit the release review read.
 
 `git grep -lE "ArthurBlanchon|gristwidgets\.com|arthurblanchon\.github\.io"`
 (changelogs aside) finds what names this owner: `CODEOWNERS`, `SITE_URL`
-and `DEV_URL`'s defaults, the reference widgets, the packages' and the
+and `DEV_URL`'s defaults, the packages' and the
 template's URLs, the "Report a problem" link. npm's names are taken: a
 fork renames both packages or publishes none. Then this page again, with
 new ruleset ids, and the tests.

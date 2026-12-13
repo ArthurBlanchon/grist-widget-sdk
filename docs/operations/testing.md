@@ -48,6 +48,44 @@
   `AC-keyboard`, `AC-narrow` and `AC-readonly` are proved by the
   real-Grist check (`--standard`), with no test.
 
+## Real Grist
+
+The emulator checks the SDK alone; these run the widgets in a real Grist
+([ADR 0002](../decisions/0002-real-grist-only.md)).
+
+- **On every pull request:** `ci.yml`'s `widgets` matrix (batches of 8,
+  from `scripts/ci/changes.mjs`). A widget's own change runs it alone; a
+  change to `_shared`, the SDK, the e2e harness, the lockfile or CI runs
+  them all. Each runs its spec checks, typecheck, lint, tests, build,
+  bundle size and the real-Grist check on the pinned image with the
+  standard criteria ([ADR 0018](../decisions/0018-standard-criteria.md)).
+- **On demand:** `real-grist.yml` runs every catalog widget with the
+  standard criteria, Grist's gallery serving the catalog's ids
+  (`scripts/widgets/gallery-check.mjs`), every declared type written and
+  read back (`write-round-trip.mjs`), and references read as row ids
+  (`ref-read.mjs`). Its `grist` input is `pinned` (default) or `latest`.
+  Nothing runs it on a schedule: an agent launches it in a batch that
+  changes the SDK, the CLI or the catalog, before a release, and with
+  `latest` once a Grist release is out:
+
+```bash
+gh api -X POST repos/ArthurBlanchon/grist-widget-sdk/actions/workflows/real-grist.yml/dispatches \
+  -f ref=<branch> -f 'inputs[grist]=latest'
+```
+
+Whoever launched it reads it. The gallery step fails for a widget or a
+major not published yet, until the publication. A failure on the pinned
+image is a regression. On `latest`: read the run's summary and
+screenshots, reproduce with `GRIST_IMAGE=gristlabs/grist:latest pnpm e2e:grist widgets/<slug>`,
+and fix before the pin (`packages/create-grist-widget/src/grist-local.mjs`)
+moves.
+
+By hand, `pnpm e2e:grist widgets/<slug> --build` (`--keep` leaves Grist
+running, with the document's URL) makes a document from the widget's
+demo data, maps every column, and passes when the widget renders past
+`GristBoundary` with no uncaught exception. A widget passing its smoke
+test but failing here points at a gap in the emulator, fixed in the SDK.
+
 ## Waiting for work
 
 A test that needs a timeout to pass is wrong.

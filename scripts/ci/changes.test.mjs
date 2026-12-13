@@ -19,10 +19,10 @@ test("a docs page compiles its snippets: the core job runs, with the site's lint
   assert.equal(changedJobs(["scripts/extract-doc-snippets.mjs"]).core, true)
 })
 
-test("an SDK change runs its tests, the smokes, the real widgets and the catalog", () => {
+test("an SDK change runs its tests, the smokes and the catalog", () => {
   const jobs = changedJobs(["packages/core/src/sdk/index.ts"])
   // The site too: its type tables read the SDK's source.
-  assert.deepEqual(jobs, { ...none, core: true, lint: true, external_install: true, create_widget: true, real_widgets: true, size: true, widgets: true })
+  assert.deepEqual(jobs, { ...none, core: true, lint: true, external_install: true, create_widget: true, size: true, widgets: true })
 })
 
 test("a catalog widget's spec or package.json builds the site too: its catalog page reads them", () => {
@@ -60,7 +60,7 @@ test("a catalog widget's change runs the widgets job only, for that widget", () 
 test("what every widget builds on runs them all; widgets/ files outside a widget run none", () => {
   const slugs = listSlugs()
   assert.ok(slugs.length >= 16 && !slugs.includes("_shared"))
-  for (const file of ["widgets/_shared/ui/button.tsx", "packages/core/src/sdk/index.ts", "pnpm-lock.yaml", "package.json", "scripts/real-widgets/e2e-grist.mjs", "packages/create-grist-widget/src/check.mjs", ".github/workflows/ci.yml"]) {
+  for (const file of ["widgets/_shared/ui/button.tsx", "packages/core/src/sdk/index.ts", "pnpm-lock.yaml", "package.json", "scripts/real-grist/e2e-grist.mjs", "packages/create-grist-widget/src/check.mjs", ".github/workflows/ci.yml"]) {
     assert.deepEqual(touchedWidgets([file]), slugs, file)
   }
   assert.deepEqual(touchedWidgets(null), slugs)

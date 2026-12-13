@@ -4,19 +4,15 @@ name: Real Grist
 # cron, ADR 0034): in a batch that changes the SDK, the CLI or the catalog,
 # before an npm release or a publication, and with `grist: latest` before
 # the pin (GRIST_IMAGE in create-grist-widget's grist-local.mjs) moves.
-# docs/operations/real-widgets.md says what each job checks.
-#   - `reference-widgets`: the reference widgets against this branch's
-#     packed SDK and CLI, each build embedded in a real Grist
-#     (real-widgets.yml, which ci.yml calls without the real Grist);
+# docs/operations/testing.md (Real Grist) says when to launch it. Its jobs:
 #   - `catalog`: every catalog widget, with axe, both themes and no console
 #     error, then Grist's gallery listing the catalog (ADR 0014);
 #   - `write-round-trip` and `ref-read`: the SDK's writes and declared
 #     references in a real Grist (ADR 0022).
 #
 # A result is read on the run, by whoever launched it: nothing waits on it,
-# nothing writes. It runs the branch's own code (and the reference widgets'),
-# never a pull request's: a read-only token, no secret, no checkout keeps
-# the token.
+# nothing writes. It runs the branch's own code, never a pull request's: a
+# read-only token, no secret, no checkout keeps the token.
 
 on:
   workflow_dispatch:
@@ -39,14 +35,6 @@ env:
   GRIST_IMAGE: ${{ inputs.grist == 'latest' && 'gristlabs/grist:latest' || '' }}
 
 jobs:
-  reference-widgets:
-    permissions:
-      contents: read
-    uses: ./.github/workflows/real-widgets.yml # zizmor: ignore[self-repository]
-    with:
-      e2e: true
-      grist-image: ${{ inputs.grist == 'latest' && 'gristlabs/grist:latest' || '' }}
-
   catalog:
     # ubuntu-24.04, not ubuntu-latest, while actions/runner-images#15501 is
     # open: some ubuntu-26.04 runners (image 20261207.23.1) have an empty
@@ -83,7 +71,7 @@ jobs:
       # when unset) added as a plugin, the way the docs say, serves every
       # id, next to Grist Labs' own widgets. A widget, or a major, the
       # branch has and the site doesn't publish yet fails it: expected
-      # until the publication (docs/operations/real-widgets.md).
+      # until the publication (docs/operations/testing.md).
       - name: Grist's gallery lists the catalog
         if: always() && steps.e2e.outcome != 'skipped'
         env:
@@ -116,7 +104,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter grist-widget-sdk build
       - name: Write every declared type into a real Grist and read it back
-        run: node scripts/real-widgets/write-round-trip.mjs
+        run: node scripts/real-grist/write-round-trip.mjs
 
   # A widget declaring Ref:People, RefList:People and a Ref to a table
   # showing numbers, mapped in a real Grist, reads each as the row id it
@@ -139,4 +127,4 @@ jobs:
       - run: pnpm --filter grist-widget-sdk build
       - run: pnpm exec playwright install --with-deps chromium
       - name: Read declared references in a real Grist
-        run: node scripts/real-widgets/ref-read.mjs
+        run: node scripts/real-grist/ref-read.mjs

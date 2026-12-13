@@ -38,7 +38,6 @@ jobs:
       external_install: ${{ steps.diff.outputs.external_install }}
       create_widget: ${{ steps.diff.outputs.create_widget }}
       template_deploy: ${{ steps.diff.outputs.template_deploy }}
-      real_widgets: ${{ steps.diff.outputs.real_widgets }}
       size: ${{ steps.diff.outputs.size }}
       widgets: ${{ steps.diff.outputs.widgets }}
       widget_batches: ${{ steps.diff.outputs.widget_batches }}
@@ -283,8 +282,9 @@ jobs:
       - run: node scripts/template-demo.mjs check
       - run: pnpm check:agents-md
       # The catalog's scripts (spec checks, releases, channels, the catalog's
-      # lists): their own tests, whichever widgets the change touches.
-      - run: node --test scripts/widgets/*.test.mjs
+      # lists, the real-Grist harness): their own tests, whichever widgets
+      # the change touches.
+      - run: node --test scripts/widgets/*.test.mjs scripts/real-grist/*.test.mjs
       # Every public runtime name used by a catalog widget or a compiled docs
       # snippet: scripts/ci/api-coverage.mjs.
       - run: node scripts/ci/api-coverage.mjs
@@ -444,15 +444,9 @@ jobs:
       - run: pnpm --filter grist-widget-template-vite build
       - run: node scripts/ci/size-budget.mjs templates/grist-widget-template-vite/dist
 
-  # The reference widgets against this change's packed SDK and CLI.
-  real-widgets:
-    needs: changes
-    if: needs.changes.outputs.real_widgets == 'true'
-    uses: ./.github/workflows/real-widgets.yml # zizmor: ignore[self-repository]
-
   gate:
     if: always()
-    needs: [changes, core, core-react18, cli, lint, repo, workflows, supply-chain, dependency-review, changeset, external-install, create-widget, template-deploy, real-widgets, size, widgets]
+    needs: [changes, core, core-react18, cli, lint, repo, workflows, supply-chain, dependency-review, changeset, external-install, create-widget, template-deploy, size, widgets]
     runs-on: ubuntu-latest
     steps:
       - name: Every needed job passed

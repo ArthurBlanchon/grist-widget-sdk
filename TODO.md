@@ -18,8 +18,6 @@ belongs in an issue, not here (600 words at most).
   deepmerge alert dismissed if still open (dev only, no fix).
 - [ ] A hosted Grist account and its API key, for a smoke run on
   docs.getgrist.com.
-- [ ] The six reference widgets onto 0.9.0, with cross-spawn 7.1.2 and
-  minimatch 11.0.10: paused by the maintainer on 2026-12-13.
 
 ## Product
 

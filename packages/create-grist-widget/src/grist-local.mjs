@@ -1,7 +1,7 @@
 // A Grist on this machine, from a pinned Docker image, with a document
 // generated from a widget's GRIST_OPTIONS: what `create-grist-widget demo`
-// (a real local demo) and the SDK repo's real-widget checks
-// (scripts/real-widgets/e2e-grist.mjs) share. Plan R3b and step 7 of
+// (a real local demo) and the SDK repo's catalog check
+// (scripts/real-grist/e2e-grist.mjs) share. Plan R3b and step 7 of
 // docs/history/2026-11-01-widget-lifecycle-plan.md.
 //
 // No account and no browser: Grist runs without authentication, as the

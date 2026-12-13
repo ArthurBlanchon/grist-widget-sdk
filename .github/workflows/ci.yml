@@ -314,11 +314,14 @@ jobs:
   # doesn't vouch for. Red until the maintainer merges it with the ruleset's
   # bypass, which the agents' identity doesn't have. Judged by main's
   # checker (the merge commit's first parent), never the pull request's;
-  # it reads the change as data and installs nothing. This job, though, is
-  # the pull request's own ci.yml: scripts/ci/supply-chain-job.test.mjs
-  # pins it, and `gate` fails when it doesn't succeed.
+  # it reads the change as data and installs nothing. On a push to main it
+  # judges the commit as it landed, against its parent, with the parent's
+  # checker: without `strict`, its pull request was judged against an older
+  # main, and a red main blocks any release (guardrails.md). This job,
+  # though, is the pull request's own ci.yml:
+  # scripts/ci/supply-chain-job.test.mjs pins it, and `gate` fails when it
+  # doesn't succeed.
   supply-chain:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -333,11 +336,16 @@ jobs:
           package-manager-cache: false
       - name: What weakens an install, by main's checker
         env:
+          EVENT: ${{ github.event_name }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           git -c core.hooksPath=/dev/null worktree add --quiet --detach "$RUNNER_TEMP/base" HEAD^1
-          HEAD_SHA="$PR_HEAD" node "$RUNNER_TEMP/base/scripts/guardrails/supply-chain.mjs"
+          if [ "$EVENT" = pull_request ]; then
+            HEAD_SHA="$PR_HEAD" node "$RUNNER_TEMP/base/scripts/guardrails/supply-chain.mjs"
+          else
+            PUSHED_SHA="$GITHUB_SHA" node "$RUNNER_TEMP/base/scripts/guardrails/supply-chain.mjs"
+          fi
 
   # GitHub Actions security lint (zizmor): template injection, excessive
   # permissions, persisted credentials, unpinned or impostor actions, in this
@@ -467,9 +475,9 @@ jobs:
       - name: Every needed job passed
         env:
           RESULTS: ${{ toJSON(needs.*.result) }}
-          # Skipped on a pull request is a failure for this one: an `if:`
-          # added by mistake mustn't turn the install's defences off.
-          SUPPLY_CHAIN: ${{ github.event_name != 'pull_request' || needs.supply-chain.result == 'success' }}
+          # Skipped is a failure for this one: an `if:` added by mistake
+          # mustn't turn the install's defences off.
+          SUPPLY_CHAIN: ${{ needs.supply-chain.result == 'success' }}
         run: |
           echo "$RESULTS"
           if echo "$RESULTS" | grep -Eq '"(failure|cancelled)"'; then
@@ -477,6 +485,6 @@ jobs:
             exit 1
           fi
           if [ "$SUPPLY_CHAIN" != "true" ]; then
-            echo "supply-chain didn't pass on this pull request."
+            echo "supply-chain didn't pass."
             exit 1
           fi

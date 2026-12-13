@@ -111,8 +111,9 @@ Following T3 Code:
   request runs the jobs its diff needs, the widgets' static checks
   included; a push to `main` runs every job, the smokes, React 18, the
   size budget and the widgets in a real Grist too, each commit in its own
-  run. `supply-chain`, `dependency-review` and `changeset` stay on pull
-  requests. A widget or the SDK is proven in a real Grist before its
+  run. `dependency-review` and `changeset` stay on pull requests;
+  `supply-chain` runs on both, and on `main` judges each commit as it
+  landed, since pull requests no longer merge up to date. A widget or the SDK is proven in a real Grist before its
   release, no longer before its merge
   ([testing.md](../operations/testing.md)).
 - **Merges chain.** A pull request merges once its `gate` is green, not

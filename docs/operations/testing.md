@@ -54,16 +54,14 @@ A pull request runs fast checks; `main` runs everything
 ([ADR 0034](../decisions/0034-the-solo-factory.md)).
 `scripts/ci/changes.mjs` picks the jobs.
 
-- **On a pull request,** what its diff needs: the SDK's tests, typecheck,
-  lint, API report and bench; the CLI's tests and lint; the site's and the
-  template's lint and the site's build; `repo`, `workflows`,
+- **On a pull request,** the jobs its diff needs; `repo`, `workflows`,
   `supply-chain`, `dependency-review` and `changeset`; and the `widgets`
   matrix's static part (spec checks, typecheck, lint, tests, build, bundle
   size). A widget's own change runs it alone; a change to `_shared`, the
   SDK, the checks, the lockfile or CI runs them all.
 - **On `main`,** every push runs every job, each commit in its own run:
-  the same for every widget, then React 18, the packed SDK and CLI, the
-  template's deploy and size budget, and each widget in a real Grist.
+  React 18, the packed SDK and CLI, the template's deploy and size budget,
+  each widget in a real Grist, and `supply-chain` on what landed.
 
 A widget or the SDK is proven in a real Grist before its release, not
 before its merge: a release is prepared only at a green `main`.

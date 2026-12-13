@@ -17,10 +17,11 @@ A fresh session sees what the author's assumptions hide.
    the maintainer decides.
 4. **One verification, never two.** After a blocking finding's fix, or
    any other push since the review, a fresh Opus subagent verifies it
-   with the second prompt, posted too. What it still finds goes to the
+   with the second prompt, posted. What it still finds goes to the
    maintainer, with the options.
-5. **Merge pinned** to the head the last review read, or to one adding
-   only the fixes the answer names and a merge of `main`:
+5. **Merge pinned** to the head the last review or the verification
+   read, or to one adding only the fixes the answer names and a merge of
+   `main`:
    `gh api -X PUT repos/ArthurBlanchon/grist-widget-sdk/pulls/<n>/merge -f sha=<head> -f merge_method=squash`.
 6. **Thirty minutes.** Unmerged half an hour after it opened, a pull
    request waits for the maintainer's go: they hear where it stands.

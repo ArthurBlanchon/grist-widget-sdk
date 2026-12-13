@@ -71,7 +71,8 @@ export default function App() {
   is selected. **`w.mappedRecords`** is every row of the section the same
   way.
 - **`w.mappings`** says which column each name is mapped to (`{ Title:
-  "Task_name" }`), a list for an `allowMultiple` name.
+  "Task_name" }`), a list for an `allowMultiple` name, `null` for a single
+  name left unmapped.
 - **`w.columnMappingStatus`** says whether the widget can render: `ok`,
   and the `missing` names. `mountGristWidget()` already waits on it; a
   component that renders outside its boundary checks it.

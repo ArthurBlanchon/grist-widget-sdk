@@ -35,9 +35,26 @@ export function siteTarget(env) {
   if (raw === "production") {
     // Only production's /dev/ pages use it.
     if (!/^https:\/\/[^/\s]+(\/[^\s]*)?$/.test(devUrl)) throw new Error(`DEV_URL is ${JSON.stringify(devUrl)}: expected an https URL`)
+    // The canonical origin (vars.SITE_URL, publish.yml): every page's canonical link and the
+    // catalog's install URLs start with it.
+    // Refused unless it is already its own origin, so every reader gets the same value.
+    const canonical = env.WWW_CANONICAL_ORIGIN?.trim().replace(/\/$/, "")
+    if (canonical && !isHttpsOrigin(canonical)) {
+      throw new Error(`SITE_URL (WWW_CANONICAL_ORIGIN) is ${JSON.stringify(canonical)}: expected an https origin, like https://gristwidgets.com`)
+    }
     return { target: raw, buildSource: false, serveUnreleased: false, failOnUnreleased: true, noindex: false, devUrl }
   }
   return { target: "dev", buildSource: true, serveUnreleased: true, failOnUnreleased: false, noindex: true, devUrl }
+}
+
+/** `https://host[:port]`, lowercase, nothing after: a URL that is its own origin. */
+function isHttpsOrigin(value) {
+  try {
+    const url = new URL(value)
+    return url.protocol === "https:" && url.origin === value
+  } catch {
+    return false
+  }
 }
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])

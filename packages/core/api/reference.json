@@ -313,7 +313,7 @@
     {
       "name": "GristWidgetColumnMap",
       "kind": "type",
-      "summary": "Mapping returned by Grist between logical widget column names and real table column ids. Single mappings are `string`; `allowMultiple` columns are `string[]`."
+      "summary": "Mapping returned by Grist between logical widget column names and real table column ids. Single mappings are `string`; `allowMultiple` columns are `string[]`. Grist sends `null` for a declared single column left unmapped."
     },
     {
       "name": "GristWidgetConfiguration",

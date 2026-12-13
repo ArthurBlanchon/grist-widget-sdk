@@ -274,7 +274,7 @@ jobs:
           cache: pnpm
       - run: node --test scripts/ci/*.test.mjs scripts/site/*.test.mjs scripts/release/*.test.mjs scripts/guardrails/*.test.mjs
       - run: pnpm install --frozen-lockfile
-      # A dependency Dependabot can't see (an npm alias) falling behind its
+      # A dependency held by an npm alias (fumadocs) falling behind its
       # peers fails here, in the pull request that causes it.
       - run: pnpm peers check
       # The check loads the template's declaration through Vite, which
@@ -367,7 +367,6 @@ jobs:
           fetch-depth: 0
       - env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: bash scripts/check-changeset.sh "$BASE_REF"
 
   # The SDK and the template for a real external consumer: pack the SDK,

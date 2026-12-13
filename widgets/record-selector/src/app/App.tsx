@@ -2,7 +2,7 @@ import { useMemo, useState, type KeyboardEvent } from "react"
 
 import { defineGristWidget } from "grist-widget-sdk"
 
-import { useT } from "@shared/i18n"
+import { LOCALES, useT } from "@shared/i18n"
 import { Input } from "@shared/ui/input"
 import { reportUrl } from "@shared/report-url"
 
@@ -13,6 +13,7 @@ export const widget = defineGristWidget({
   title: "Record selector",
   description: "Find a row by typing part of its name, and pick it: linked widgets follow.",
   reportUrl: reportUrl(),
+  languages: LOCALES,
   requiredAccess: "read table",
   // It is there to drive the page's other sections: say so when none follows it.
   requiredLinking: "source",

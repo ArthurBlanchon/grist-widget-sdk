@@ -3,7 +3,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, ComposedChart, Line, Lin
 
 import { defineGristWidget } from "grist-widget-sdk"
 
-import { detectLocale, useT } from "@shared/i18n"
+import { detectLocale, LOCALES, useT } from "@shared/i18n"
 import { Button } from "@shared/ui/button"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@shared/ui/chart"
 import { reportUrl } from "@shared/report-url"
@@ -15,6 +15,7 @@ export const widget = defineGristWidget({
   title: "Chart builder",
   description: "Bar, line, area, pie, radar or combined charts of a table, grouped by a column, in the theme's colours.",
   reportUrl: reportUrl(),
+  languages: LOCALES,
   requiredAccess: "full",
   // Options carry their version (ADR 0017): version 1, read as before.
   optionsVersion: 1,

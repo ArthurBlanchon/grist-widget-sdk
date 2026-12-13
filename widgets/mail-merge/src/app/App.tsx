@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 
 import { checkGristCell, defineGristWidget } from "grist-widget-sdk"
 
-import { detectLocale, useT } from "@shared/i18n"
+import { detectLocale, LOCALES, useT } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
@@ -19,6 +19,7 @@ export const widget = defineGristWidget({
   title: "Mail merge",
   description: "A personal e-mail for each row the section shows, from a subject and a body with the row's columns in them, opened in the person's own mail app, Gmail or Outlook.",
   reportUrl: reportUrl(),
+  languages: LOCALES,
   requiredAccess: "full",
   // Options carry their version (ADR 0017): version 1, read as before.
   optionsVersion: 1,

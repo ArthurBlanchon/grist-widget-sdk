@@ -159,11 +159,11 @@ jobs:
       group: release-publish
       cancel-in-progress: false
     # npm's trusted publishers for both packages name this environment, and
-    # the environment only accepts `main` (docs/operations/releasing.md, one-time setup). A
+    # the environment only accepts `main` (docs/operations/maintainer-setup.md). A
     # run launched from a branch carrying a modified copy of this workflow,
     # pushed by anyone with write access (an agent included), can then never
-    # mint a token npm accepts. Its required reviewer is the maintainer (docs/operations/releasing.md,
-    # one-time setup): one approval per release.
+    # mint a token npm accepts. Its required reviewer is the maintainer
+    # (docs/operations/maintainer-setup.md): one approval per release.
     environment: npm
     permissions:
       contents: write        # create tags and releases

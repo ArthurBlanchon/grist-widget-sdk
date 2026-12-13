@@ -196,7 +196,10 @@ const BUDGETS = [
   { label: "AGENTS.md", files: ["AGENTS.md"], max: 1200 },
   { label: "TODO.md", files: ["TODO.md"], max: 600 },
   { label: "docs/operations/ (all pages)", dir: "docs/operations", max: 4800 },
+  { label: "widgets/AGENTS.md", files: ["widgets/AGENTS.md"], max: 700 },
 ]
+
+const SKILL_BUDGET = 600
 
 function words(file) {
   return readFileSync(file, "utf8").split(/\s+/).filter(Boolean).length
@@ -214,6 +217,12 @@ function budgetErrors() {
     if (total > budget.max) {
       errors.push(`${budget.label}: ${total} words, over its budget of ${budget.max}`)
     }
+  }
+  for (const name of readdirSync(join(repoRoot, ".claude/skills"))) {
+    const file = join(".claude/skills", name, "SKILL.md")
+    if (!existsSync(join(repoRoot, file))) continue
+    const count = words(join(repoRoot, file))
+    if (count > SKILL_BUDGET) errors.push(`${file}: ${count} words, over a skill's budget of ${SKILL_BUDGET}`)
   }
   return errors
 }

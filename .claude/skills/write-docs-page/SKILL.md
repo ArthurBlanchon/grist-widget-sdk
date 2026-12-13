@@ -6,8 +6,8 @@ description: Write, rewrite, move or retire a page of the grist-widget-sdk docs 
 # Write a docs page
 
 The site's rules are in [`apps/www/AGENTS.md`](../../../apps/www/AGENTS.md).
-The target structure is in the
-[documentation rewrite plan](../../../docs/history/2026-11-14-docs-rewrite-plan.md).
+Public docs ship with the behaviour they describe, in the same pull
+request (`AGENTS.md`, the contract's item 5).
 
 1. **Pick the kind of page:**
    - a tutorial, which teaches by doing;

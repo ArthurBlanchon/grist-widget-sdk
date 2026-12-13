@@ -6,9 +6,10 @@ belongs in an issue, not here (600 words at most).
 
 ## Next batches (ADR 0034)
 
-- [ ] **The docs' diet, the rest:** each skill under 600 words and
-  `widgets/AGENTS.md` under 700, with their budgets; `catalog-upgrade`
-  without a Dependabot pull request.
+- [ ] **The old process's leftovers:** `routine-changeset.mjs` (it
+  counts Dependabot's commits, and there are none now) and what cites it;
+  `release.yml`'s pointers to `releasing.md`'s one-time setup, now in
+  `maintainer-setup.md`.
 - [ ] **A first release on the new cycle,** launched by the maintainer,
   then a short look back.
 
@@ -17,7 +18,6 @@ belongs in an issue, not here (600 words at most).
 - [ ] `TEMPLATE_CANARY_DEPLOY_KEY` moved from a repository secret into an
   environment restricted to `main`, so a workflow pushed to a branch
   can't read it; then `template-canary.yml` names that environment.
-
 - [ ] Mermaid diagram 0.1.0 shipped elkjs without its notice
   ([ADR 0015](./docs/decisions/0015-widget-licences.md)): withdraw
   `/widgets/mermaid-diagram/0.1.0/` or add the licence beside it.

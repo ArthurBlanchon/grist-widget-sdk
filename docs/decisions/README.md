@@ -54,7 +54,7 @@ kept current with each record:
 
 | Topic | Where |
 | --- | --- |
-| The objective, a batch, who merges what, a release | [`AGENTS.md`](../../AGENTS.md) (where an older page below contradicts it, it wins until that page is rewritten) |
+| The objective, a batch, who merges what, a release | [`AGENTS.md`](../../AGENTS.md) |
 | What blocks an install, what holds `main` | [`guardrails.md`](../operations/guardrails.md) |
 | The independent and release reviews | [`independent-review.md`](../operations/independent-review.md) |
 | The publication, the site's origins, dev | [`site-deploy.md`](../operations/site-deploy.md) |

@@ -10,6 +10,8 @@
 // names a *forbidden* path like `grist-widget-sdk/src/…`) is prose, not a
 // claim of what exists, and checking it would produce false failures.
 //
+// It also holds the word budgets below.
+//
 // Usage: node scripts/check-agents-md.mjs [agentsMdPath...]
 // Defaults to every AGENTS.md in the repository.
 
@@ -187,10 +189,39 @@ function checkFile(path) {
   return errors
 }
 
-const allErrors = targets.flatMap(checkFile)
+// Word budgets (ADR 0034): the files every session reads stay short. A
+// budget is a ceiling, not a target; raise one only in a pull request that
+// says what the extra words buy.
+const BUDGETS = [
+  { label: "AGENTS.md", files: ["AGENTS.md"], max: 1200 },
+  { label: "TODO.md", files: ["TODO.md"], max: 700 },
+  { label: "docs/operations/ (all pages)", dir: "docs/operations", max: 4800 },
+]
+
+function words(file) {
+  return readFileSync(file, "utf8").split(/\s+/).filter(Boolean).length
+}
+
+function budgetErrors() {
+  const errors = []
+  for (const budget of BUDGETS) {
+    const files = budget.dir
+      ? readdirSync(join(repoRoot, budget.dir))
+          .filter((name) => name.endsWith(".md"))
+          .map((name) => join(budget.dir, name))
+      : budget.files
+    const total = files.reduce((sum, file) => sum + words(join(repoRoot, file)), 0)
+    if (total > budget.max) {
+      errors.push(`${budget.label}: ${total} words, over its budget of ${budget.max}`)
+    }
+  }
+  return errors
+}
+
+const allErrors = [...targets.flatMap(checkFile), ...budgetErrors()]
 
 if (allErrors.length > 0) {
-  console.error("check-agents-md: found stale reference(s):\n")
+  console.error("check-agents-md: found stale reference(s) or a budget exceeded:\n")
   for (const line of allErrors) console.error(`  - ${line}`)
   process.exit(1)
 }

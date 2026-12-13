@@ -40,6 +40,3 @@ evidence, beats a long list. Five at most per category per review.
    dates), and labels `improvement` or `widget-request`, the area, the
    widget, and `triage`. End each with the footer the session prompt gives
    for GitHub posts.
-6. **Log the review** in [the upkeep log](../../../docs/operations/upkeep-log.md),
-   in a docs pull request of its own: the category, the date, the issues
-   opened.

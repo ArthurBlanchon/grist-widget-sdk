@@ -1,8 +1,7 @@
 # Testing
 
 > Rules for writing tests, and for asking for them in review
-> ([ADR 0032](../decisions/0032-tests-keep-bar.md)). Adapted from T3
-> Code's testing rules (below).
+> ([ADR 0032](../decisions/0032-tests-keep-bar.md)).
 
 ## What to test
 
@@ -21,7 +20,7 @@
      it guards a high-consequence area: data written to a document,
      what data leaves a widget (links, HTML, outbound hosts), access and
      secrets, the Grist protocol the SDK speaks, a release or a deploy,
-     the guardrails themselves, or a budget (`AC-volume`, the size
+     the install's defences, or a budget (`AC-volume`, the size
      budgets).
 - **Leave out:** what types already guarantee, trivial logic, a mock's
   calls mirrored back, callback wiring, props rendered to static markup,
@@ -40,8 +39,8 @@
 - **The spec lists every criterion** (`**AC-n**` in `SPEC.md`), and each
   one has a proof: a kept test, or the real-Grist check.
 - **A test names the criteria it proves:** `it("AC-2 …")`, or
-  `it("AC-2, AC-5 …")` when one path proves several. `check-widgets` and
-  the `tests` check read the names.
+  `it("AC-2, AC-5 …")` when one path proves several. `check-widgets`
+  reads the names.
 - **A criterion with no test says so** in its spec, after its text:
   `(no test: <why>; proof: <where>)`, for example
   `(no test: layout; proof: the real-Grist check's screenshots)`.
@@ -59,17 +58,14 @@ A test that needs a timeout to pass is wrong.
   assert on what happened, not how long it took.
 - **No per-test timeout and no retry,** apart from `AC-volume`'s
   (`VOLUME_TIMEOUT_MS`). A flaky test is fixed, not retried.
-- **No `.skip`, `.only` or `.todo` on `main`.** The `tests` check warns on
-  a new one.
+- **No `.skip`, `.only` or `.todo` on `main`.** A skip added counts as a
+  test removed: the pull request is sensitive (`AGENTS.md`).
 
 ## In review
 
-- **A reviewer asking for a test** names the realistic regression it
-  would catch, and why the existing checks miss it. Never for exotic
-  edges or cosmetic, focus or layout tweaks.
-- **A new test that fails the rules above** is a nit, with its fix:
-  delete it, fold it into an existing case or table, keep one layer, or
-  move pure logic out of a component test into a unit test beside it.
+A reviewer asking for a test names the regression it would catch and why
+the checks miss it. A new test that fails the rules above is a nit, with
+its fix: delete it, fold it into a case or a table, or keep one layer.
 
 ## Source
 

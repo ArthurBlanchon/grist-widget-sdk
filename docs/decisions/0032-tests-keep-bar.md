@@ -8,6 +8,9 @@
   bar of the [plan to 0.8.0](../history/2026-11-15-plan-0.8.md) ("a test
   per criterion"), which [ADR 0023](./0023-template-is-the-only-start.md)
   repeats
+- **Amended by:** [ADR 0034](./0034-the-solo-factory.md): the `tests`
+  check is retired; `check-widgets` alone refuses a criterion with neither
+  a test nor its proof, and a test removed makes a pull request sensitive
 
 ## Context
 

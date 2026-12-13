@@ -86,5 +86,3 @@ claim; the catalog's own checks in a real Grist decide.
    change on screen and why. With a warning, the review reads a head, and
    a push after it, a merge of `main` included, needs a verification
    review of that push (`independent-review.md`, steps 6 and 7).
-   Then log the run in [the upkeep log](../../../docs/operations/upkeep-log.md),
-   in a docs pull request of its own (an agent's merge: the docs row).

@@ -1,6 +1,6 @@
 # Upkeep log
 
-> One line per upkeep run ([upkeep](./upkeep.md)), latest first: the
+> One line per upkeep run ([upkeep](../operations/upkeep.md)), latest first: the
 > date, the skill, and what it did, or that there was nothing to do.
 
 - 2026-12-12: `release-widgets`, the first publication (ADR 0031, on the

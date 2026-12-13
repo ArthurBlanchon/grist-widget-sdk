@@ -21,9 +21,10 @@ other agents that support `AGENTS.md` read it natively.
 needs:
 - its `changes` job picks the jobs a diff needs (`scripts/ci/changes.mjs`,
   one rule per job);
-- its `gate` job passes when those passed. It is required on `main`,
-  with `guardrails-main` and `tests-main` (`.github/workflows/guardrails.yml`),
-  on a branch up to date with `main`.
+- its `gate` job passes when those passed, and `supply-chain` (nothing
+  in the change weakens what protects an install). It is the check
+  `main`'s ruleset requires, on a branch up to date with `main`
+  ([maintainer-setup.md](./docs/operations/maintainer-setup.md)).
 
 A docs-only pull request runs almost nothing and still merges without a
 bypass. A new check is three changes: a job in `ci.yml`, a rule in

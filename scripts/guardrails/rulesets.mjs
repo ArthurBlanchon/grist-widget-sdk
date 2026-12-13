@@ -11,11 +11,16 @@ import { pathToFileURL } from "node:url"
 /** GitHub Actions' App: `gate`, `guardrails` and `tests` come from it. */
 export const ACTIONS_APP = 15368
 
+/** The repository's admin role: the maintainer, never the agents' identity (write). */
+export const ADMIN_ROLE = 5
+
 /**
  * main: a pull request, the code owner's review where CODEOWNERS names one,
- * and `gate`, `guardrails-main` and `tests-main` from GitHub Actions (a
- * commit status of the same name doesn't count), no bypass, no deletion, no
- * force push. No `review` check: models run only in sessions (ADR 0029).
+ * and `gate` from GitHub Actions (a commit status of the same name doesn't
+ * count; it needs ci.yml's `supply-chain`), no deletion, no force push
+ * (ADR 0034). The one bypass is the admin role's, in a pull request only:
+ * the maintainer merging past a weakened install defence they accept. No
+ * `review` check: models run only in sessions (ADR 0029).
  */
 export function mainRuleset() {
   return {
@@ -23,7 +28,7 @@ export function mainRuleset() {
     target: "branch",
     enforcement: "active",
     conditions: { ref_name: { include: ["~DEFAULT_BRANCH"], exclude: [] } },
-    bypass_actors: [],
+    bypass_actors: [{ actor_id: ADMIN_ROLE, actor_type: "RepositoryRole", bypass_mode: "pull_request" }],
     rules: [
       { type: "deletion" },
       { type: "non_fast_forward" },
@@ -35,9 +40,9 @@ export function mainRuleset() {
           // change is a guardrail whatever the edit (what decides the
           // checks among them): their review is required there, for the
           // head as it is (a push dismisses it), whatever the checks say.
-          // The paths where a change can be delivery have no owner, so no
-          // review is required there by this rule; the `guardrails` check
-          // fails closed without it (docs/operations/guardrails.md).
+          // Everything else has no owner, so no review is required there
+          // by this rule; ci.yml's `supply-chain` holds what weakens an
+          // install outside these paths (docs/operations/guardrails.md).
           dismiss_stale_reviews_on_push: true,
           require_code_owner_review: true,
           // As the ruleset has it today.
@@ -53,10 +58,10 @@ export function mainRuleset() {
         parameters: {
           do_not_enforce_on_create: false,
           // A pull request is checked against main as it is when it
-          // merges: a classifier fix, or an import that guards a file it
+          // merges: a checker fix, or an import that guards a file it
           // changes, applies to it (docs/operations/guardrails.md).
           strict_required_status_checks_policy: true,
-          required_status_checks: ["gate", "guardrails-main", "tests-main"].map((context) => ({ context, integration_id: ACTIONS_APP })),
+          required_status_checks: ["gate"].map((context) => ({ context, integration_id: ACTIONS_APP })),
         },
       },
     ],

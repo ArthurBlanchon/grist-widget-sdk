@@ -32,6 +32,7 @@ belongs in an issue, not here (600 words at most).
   and `requiredLinking` depending on the widget's options.
 - [ ] **Attachments on the static demo pages** (grist-static serves none).
 - [ ] **"Report a problem" clicked once inside Grist** on a `/dev/` page.
+- [ ] **Firefox in the real-Grist check,** next to Chromium (#161).
 - [ ] **The template's CSP and standard criteria,** with a pinned plugin
   API.
 - [ ] **Hosting that holds at 100 widgets**
@@ -40,8 +41,6 @@ belongs in an issue, not here (600 words at most).
   builder 255; trim them.
 - [ ] **Gantt's scroll to today made deterministic,** so the comparison
   with its last release reads unchanged.
-- [ ] **The site's origin checked:** `vars.SITE_URL` must be an `https://`
-  origin.
 - [ ] **Back to `ubuntu-latest`** once actions/runner-images#15501 is
   closed (the jobs installing Playwright's system deps are on 24.04).
 - [ ] **A rollback runbook** for a bad release on `/v<major>/`.

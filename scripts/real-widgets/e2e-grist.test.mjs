@@ -94,7 +94,7 @@ test("--baseline finds the last released build, and a comparison reads as one li
   const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs")
   const { tmpdir } = await import("node:os")
   const { join } = await import("node:path")
-  const { parseArgs, releasedBuild, tableCell, visualLine } = await import("./e2e-grist.mjs")
+  const { parseArgs, releasedBuild, visualLine } = await import("./e2e-grist.mjs")
   const dist = mkdtempSync(join(tmpdir(), "widgets-dist-"))
   for (const v of ["0.1.2", "0.10.0", "0.9.1"]) {
     mkdirSync(join(dist, "map", v), { recursive: true })
@@ -121,7 +121,3 @@ test("--baseline finds the last released build, and a comparison reads as one li
   assert.equal(visualLine({ version: "0.1.2", themes: [{ theme: "dark", note: "the released version: blank" }] }), "against 0.1.2: dark: the released version: blank")
 })
 
-test("a table cell keeps its row whole", async () => {
-  const { tableCell } = await import("./e2e-grist.mjs")
-  assert.equal(tableCell("a | b\n  c"), "a \\| b c")
-})

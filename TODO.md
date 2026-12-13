@@ -1,249 +1,76 @@
 # TODO
 
-The one list of work left, in order. Work starts from the maintainer's
-brief in a conversation, which picks what to take (`AGENTS.md`). Each item
-says why it matters and when it is done. Finished work leaves this file: its record is the merged PR, the
-changelog and, for larger efforts, the plans in [`docs/history/`](./docs/history/).
+The work left, one line each, in order. The maintainer's brief picks what
+to take; an item done leaves this file in the same pull request. Detail
+belongs in an issue, not here (600 words at most).
 
-The reasoning behind 0.4.0, and what it left for later, is the
-[architecture review of 2026-11-09](./docs/history/2026-11-09-architecture-review.md).
+## Next batches (ADR 0034)
 
-## 0. Waiting on the maintainer
+- [ ] **The site:** the landing (the hero stays), the registry as the
+  catalog only, the docs in two paths (Use widgets, Build widgets), no
+  external widget anywhere on the site.
+- [ ] **CI without crons or waiting runs:** no cron, no `owner-actions.yml`
+  (#206 closed); `release.yml` and `publish.yml` launched by the
+  maintainer at a reviewed commit; no Version Packages pull request; one
+  required check; no `dependabot.yml`; one on-demand `real-grist.yml`.
+  Then the maintainer's settings (required check, security updates off,
+  bypass, failure notifications).
+- [ ] **`pnpm status`:** a session's first view of the repository (runs on
+  `main`, pull requests, issues, unreleased widgets, `pnpm audit`), shown
+  by a SessionStart hook; the pull request template (Problem, Change,
+  Verification, Tests kept, `Closes #n`).
+- [ ] **The docs' diet:** the operations docs to about 4,000 words, each
+  skill under 600, `widgets/AGENTS.md` to 700; the word budgets checked by
+  `check-agents-md.mjs`; the process records to `docs/history/`; the
+  guardrails' classifier and the publication check removed.
+- [ ] **A first release on the new cycle,** launched by the maintainer,
+  then a short look back.
 
-- **This repository's settings:** the deepmerge alert dismissed (dev-only,
-  no fix), if it is still open.
-- **Mermaid diagram 0.1.0 shipped elkjs (EPL-2.0 or GPL-3.0) without its
-  notice** ([ADR 0015](./docs/decisions/0015-widget-licences.md)). 0.2.0
-  replaces it on `/v0/`; `/widgets/mermaid-diagram/0.1.0/` still serves it.
-  Either withdraw that version from `widgets-dist`, or add elkjs's licence
-  next to it: both are direct pushes to `widgets-dist`, the maintainer's.
-- **OpenSSF Scorecard, what only the maintainer can do** (the workflow
-  fixes and the property tests are in the repository):
-  - the OpenSSF Best Practices badge (CII-Best-Practices): project
-    [18069](https://www.bestpractices.dev/projects/18069), registered on
-    2026-12-12 and in progress, its badge in `README.md`: finish the
-    questionnaire; "passing" is in reach with what `SECURITY.md`, CI and
-    the changesets already do;
-  - Code-Review and Branch-Protection stay low while every change is
-    authored and merged by the same account, agents included. ADR 0028's
-    step 2 (the agents' own identity, pinned checks, no bypass) raises
-    Branch-Protection in part, without a required approval on `main`;
-    Code-Review stays partial by design, since delivery merges with no
-    approval (npm-facing code too, ADR 0030);
-  - Maintained rises on its own once the repository is 90 days old.
-- **What the setup still has to do**
-  ([maintainer-setup.md](./docs/operations/maintainer-setup.md), "What is
-  left"): whether a branch can carry a fork's workflow, and optionally
-  the owner account's activity issue. Everything else in it was in place
-  on 2026-12-12, `main`'s ruleset last (checked on #227).
-- **A hosted Grist account for the live checks, and its Grist API key**
-  (section 1, "After each publication, the live checks").
+## Waiting on the maintainer
 
-## 1. The publication, then continuous delivery
+- [ ] Mermaid diagram 0.1.0 shipped elkjs without its notice
+  ([ADR 0015](./docs/decisions/0015-widget-licences.md)): withdraw
+  `/widgets/mermaid-diagram/0.1.0/` or add the licence beside it.
+- [ ] The OpenSSF Best Practices questionnaire (project 18069).
+- [ ] A hosted Grist account and its API key, for a smoke run on
+  docs.getgrist.com.
+- [ ] The six reference widgets onto 0.9.0, with cross-spawn 7.1.2 and
+  minimatch 11.0.10: paused by the maintainer on 2026-12-13.
 
-The process is settled (2026-12-12): no new rule or record along the way,
-only for an incident that calls for it or on the maintainer's brief
-(`AGENTS.md`, operating contract 6).
+## Product
 
-- [ ] **The `legacy` build target retired** (`scripts/site/targets.mjs`,
-  `scripts/build-site.mjs`): no host builds with `SITE_TARGET` unset any
-  more, so a build without it could be the `dev` target, and the waits
-  for a release on `main` go. It changes what builds: a warning, with its
-  review.
-- [ ] **`publish.yml`'s `plan` reads a failed `git show HEAD^1:…` as
-  `none`** (the first publication's release review, nit 7): in its sparse,
-  `blob:none` checkout, a read that fails makes any push touching
-  `apps/www/package.json` (a Dependabot bump) wait on `publication`, where
-  `publication-check` then refuses it. Safe, but an approval asked for
-  nothing: fail the step on a failed read, and keep `none` for a file
-  that isn't there.
-- [ ] **The guardrails' texts still say `.github/` is the maintainer's:**
-  `guardrails.yml`'s header and `guardrails.md`'s "A forged check" say a
-  change under `.github/` needs the code owner's review. CODEOWNERS
-  gives them only `.npmrc`, `.pnpmfile.*` and `/.githooks/` since ADR
-  0031: a workflow change is a warning, read by its independent review.
-  Say so in both (texts only, nothing it protects changes).
-- [ ] **The site's origin, as a fork sets it, is not checked:**
-  `vars.SITE_URL` reaches the build as `WWW_CANONICAL_ORIGIN`
-  (`scripts/build-site.mjs`, `scripts/widgets/catalog.mjs`, #251) and is
-  used as given. A value without `https://`, or with a path, would build
-  a gallery and canonicals that point nowhere. Fail the build unless it is
-  an `https://` origin (#251's review, nit).
-- [ ] **A version going down reads as "raises" or "moves" in the
-  guardrails' warning** (`scripts/guardrails/classify.mjs`, the version
-  branch): #252, the revert of 0.9.1, was warned as moving a published
-  package's version, which a revert doesn't release. Word the warning by
-  direction (#252's release review, nit).
-- [ ] **After each publication, the live checks** (ADR 0028, step 5): site
-  headers, hosted Grist, the template canary, the revert's pull request
-  opened on a confirmed failure, and the digest.
-- [ ] **Back to `ubuntu-latest` once [actions/runner-images#15501](https://github.com/actions/runner-images/issues/15501)
-  is closed:** some `ubuntu-26.04` runners have an empty `ubuntu.sources`,
-  so the jobs that run `playwright install --with-deps` are on
-  `ubuntu-24.04` (`ci.yml`'s `widgets`, `real-widgets.yml`'s `widget` and
-  `ref-read`, `widgets-latest-grist.yml`'s `e2e`, the template's `ci.yml`
-  `grist`). Done when they are back on `ubuntu-latest` (the maintainer's
-  go: it changes `.github/` and the template's workflows, with a
-  changeset for the template) and pass there.
+- [ ] **`w.mappings` spells Grist's `null`:** add `| null` to
+  `GristWidgetColumnMap`, with the API report, and one `basesOf` helper.
+- [ ] **A fresh install in the real-Grist check:** no mapping, no options,
+  nothing linked; the mapping screen, then the widget once mapped in
+  Grist's own panel, and "Open configuration" clicked as a person does.
+- [ ] **The SDK's Settings view across the catalog:** Chart builder, Mail
+  merge, Document template and File uploader, a patch each.
+- [ ] **Linking in the emulator and by mode:** `createGristEmulator({ linking })`,
+  and `requiredLinking` depending on the widget's options.
+- [ ] **Attachments on the static demo pages** (grist-static serves none).
+- [ ] **The catalog declares `languages: ["en", "fr"]`**.
+- [ ] **"Report a problem" clicked once inside Grist** on a `/dev/` page.
+- [ ] **The template's CSP and standard criteria,** with a pinned plugin
+  API.
+- [ ] **Hosting that holds at 100 widgets**
+  ([ADR 0025](./docs/decisions/0025-widget-hosting-growth.md), proposed).
+- [ ] **Three budgets raised for now:** Map 410 KB, Kanban 150, Chart
+  builder 255; trim them.
+- [ ] **Gantt's scroll to today made deterministic,** so the comparison
+  with its last release reads unchanged.
+- [ ] **The `@types/react` overrides kept equal to the catalog** by a check.
+- [ ] **The site's origin checked:** `vars.SITE_URL` must be an `https://`
+  origin.
+- [ ] **Back to `ubuntu-latest`** once actions/runner-images#15501 is
+  closed (the jobs installing Playwright's system deps are on 24.04).
+- [ ] **A rollback runbook** for a bad release on `/v<major>/`.
+- [ ] **Install from `/v<major>/` only,** said where people install.
+- [ ] **M7:** bring the remaining widgets home (REST enrichment, Ask AI,
+  Scan with AI), then archive awesome-grist-widgets.
 
-## 2. The plan to 0.8.0: the production-grade AI widget factory
+## Later
 
-From the [plan to 0.8.0](./docs/planning/2026-11-15-plan-0.8.md) §4, in
-its order: M5, then M7 (M1 to M4 and M6 are done).
-Each item is one pull request; the plan says when each milestone is done.
-
-- [ ] **Attachments on the static demo pages.** grist-static serves no
-  attachment, so the demo pages of Attachment viewer, File uploader and
-  Signature pad open with their attachments cells empty (`pnpm demo` and
-  the real-Grist check have the files). Done when grist-static serves them,
-  or the demo page hands them to it.
-- [ ] **M5. The loop, from issue to release.** Left: three real issues
-  from report to release through the skills, with only the maintainer's
-  approvals (the plan's "done when"), each started by the maintainer's
-  brief. Done: the four issue forms, no blank issues, the labels from the
-  catalog, the six skills (`triage-issue`, `fix-issue`, `new-widget`,
-  `catalog-upgrade`, `release-widgets`, `sota-review`), what agents do to
-  issues ([ADR 0020](./docs/decisions/0020-agents-on-issues.md)), the
-  upkeep runs ([upkeep](./docs/operations/upkeep.md)). Every released
-  widget links `widget-bug.yml`, so its file name and its `widget` and
-  `version` ids stay (ADR 0019).
-- [ ] **M7. Bring the widgets home, then retire.** Wave 3 (REST
-  enrichment, Ask AI, Scan with AI) after M1–M4; awesome-grist-widgets
-  absorbed and archived, `REGISTRY_URL` of the real-widgets job pointed at
-  its new home. The six reference repositories stay for now, as the
-  external widgets of record: the maintainer's decision of 2026-11-28
-  ([ADR 0026](./docs/decisions/0026-one-maintenance-model.md), decision 5,
-  setting aside [ADR 0011](./docs/decisions/0011-reference-widgets-retired.md)'s
-  deletion).
-- [ ] **The catalog's widgets declare `languages: ["en", "fr"]`** once the
-  SDK release with it is out ([ADR 0021](./docs/decisions/0021-chrome-language.md)),
-  so their chrome matches their messages: a patch release of each.
-- [ ] **One click on "Report a problem" inside Grist** on `/widgets/<slug>/dev/`
-  before the next widget release: whether Grist's iframe sandbox lets the
-  link open its tab. Done when checked, or the link works around it.
-- [ ] **cross-spawn 7.1.2 and minimatch 11.0.10 in the six reference
-  widgets:** their committed lockfiles still hold cross-spawn 7.0.6
-  (GHSA-ghv9-86vm-4v8m, critical on Windows), minimatch 11.0.9
-  (GHSA-3924-r96c-gp9w, low) and, through eslint's `^10.2.5`, minimatch
-  10.2.5 or 10.2.6, below the root's floor; dev tooling only. With their
-  move onto 0.9.0: `pnpm update cross-spawn` in each, and the root's
-  minimatch override in each widget's `pnpm-workspace.yaml`
-  (`"minimatch@>=7.0.0 <11.0.10": ^11.0.10`), since no update within
-  eslint's range reaches it. New scaffolds already resolve cross-spawn
-  7.1.2: the template ships no lockfile, so it needs no override.
-- [ ] **The six reference widgets onto 0.9.0** (`upgrade-reference-widgets`,
-  now `create-grist-widget update`): from 2026-12-10, once 0.9.0 is past
-  the 7-day age their `pnpm-workspace.yaml` enforces.
-- [ ] **The `@types/react` overrides drift from the catalog** with each
-  Dependabot bump: Dependabot moves the catalog and the manifests, never
-  `overrides`, so the lockfile stays behind with CI green (#182, #191).
-  `catalog:` is refused in this workspace's overrides
-  (`ERR_PNPM_CATALOG_IN_OVERRIDES`): a check in `scripts/ci/` that fails
-  when they differ, on the maintainer's go (it touches `scripts/`).
-- [ ] **Three budgets raised "for now"** (the maintainer, 2026-12-12): the
-  Map to 410 KB (MapLibre 6.21, #242), the Kanban board to 150 (#242), the
-  Chart builder to 255 (recharts 3.11's zoom, theme and fill, #244). Look
-  again at what each could trim: an opt-in for recharts' zoom, or
-  recharts 4; MapLibre's next minors.
-- [ ] **Gantt's comparison with its last release reads ~0.2 % changed** on
-  an identical build (the timeline scrolls to "today" on mount, by layout
-  timing): make that scroll deterministic in the next Gantt change, so
-  `--baseline` reads "unchanged" for it as for the 15 others.
-- [ ] **`w.mappings` spells Grist's `null`**: Grist, and the emulator since
-  #111, send `null` for an unmapped column, which `GristWidgetColumnMap`
-  (`string | string[] | undefined`) doesn't allow. Add `| null`, with the API
-  report, and split a declared type into its bases in one helper (`basesOf`,
-  used in four places). Done when the type and the helper land.
-- [ ] **The template's Content Security Policy and standard criteria**
-  (the plan put them in 0.8.0; ADR 0024 moves them): a scaffold meets the
-  catalog's bar (ADR 0016, ADR 0018). A policy without `unsafe-eval` needs
-  a production plugin API: docs.getgrist.com's is a development build that
-  runs `eval` (ADR 0016's amendment), so the scaffold would ship a pinned
-  copy as the catalog does. Done with M7, or earlier on the train.
-
-- [ ] **Linking in the emulator, and by mode:** the emulator reports no
-  `linking`, so a widget's test can't open it unlinked
-  (`createGristEmulator({ linking })` would); and `requiredLinking` is one
-  value for every mode, so a widget whose viewer mode needs the selected
-  row and whose gallery mode doesn't (Attachment viewer, Document
-  template, Mermaid diagram) declares none. Done when a test can open a
-  widget unlinked and a declaration can depend on its options.
-
-- [ ] **Hosting that holds at 100 widgets** ([ADR 0025](./docs/decisions/0025-widget-hosting-growth.md),
-  proposed). After one week the site is about 230 MB: grist-static
-  89 MB in 1,501 files, `widgets-dist` 131.5 MB in 1,899 files for 16
-  widgets, every release repeating its fonts and Grist's plugin API. At
-  100 widgets released monthly, GitHub Pages' 1 GB and Cloudflare's
-  20,000 files are about a year away (`scripts/site/budget.mjs` warns at
-  60 %). Done when the ADR is decided and applied, and the budget's trend
-  is in the site-deploy runbook. With it, the option to investigate:
-  grist-static from a CDN instead of its 1,501 files.
-- [ ] **A fresh install in the real-Grist check.** `--standard` opens each
-  widget with its columns already mapped through the API, its options set
-  and, until #122, its section linked: kinder than a person adding it to a
-  page. Two of this week's production bugs hid there (the plugin API's
-  `eval`, the false linking alert). Add a scenario per widget: no mapping,
-  no options, linked to nothing; it renders the SDK's mapping screen and no
-  error, then works once mapped through Grist's own panel.
-- [ ] **A weekly smoke run on hosted Grist** (docs.getgrist.com): the
-  pinned Docker image is not the service most people use (its iframe
-  sandbox, its plugin API, "Report a problem" opening a tab). Each
-  widget's `/dev/` in a test document of a dedicated account. Needs the
-  maintainer: the account, and its API key as an environment secret.
-- [ ] **Grist's own UI flows in the check:** mapping a column in the
-  creator panel, and "Open configuration" (`hasCustomOptions`), clicked as
-  a person does. Checked by hand for the Gantt on 2026-11-22 only.
-- [ ] **The SDK's Settings view across the catalog.** The Gantt (0.4.5)
-  exports `Settings`, and `mountGristWidget()` draws the full-panel view,
-  with Grist's Save reminder (`optionsDraft`). The Kanban board (0.9.0)
-  exports one for its column limits; its column order and collapsed columns
-  stay on the board. Chart builder, Mail merge, Document template and File
-  uploader write options too: their settings move into an exported
-  `Settings`, a patch each. What is a
-  setting for everyone moves there; what only changes the view for now
-  (a chart's type, a zoom) stays in the toolbar, in React state.
-- [ ] **A rollback runbook.** A bad release on `/v<major>/` can only be
-  replaced by a new one, and releases are monthly. Write the emergency
-  path in `docs/operations/site-deploy.md`: an immediate revert release
-  through `release-widgets`, and whether the channel may point back at the
-  previous version meanwhile (a direct push to `widgets-dist`: the
-  maintainer's).
-- [ ] **Install from `/v<major>/` only, said where people install.** A
-  release pins Grist's plugin API (ADR 0016): if Grist ever changes its
-  protocol, the weekly latest-Grist run sees it and a new release fixes the
-  channel, never a pinned `/<version>/`. The catalog pages and the
-  install docs say to use the channel, and why.
-
-## 3. After 0.8.0
-
-- **1.0.0:** the API report's baseline reset, the deprecate-first rule in
-  force, the `emulator` entry's unexported implementation types settled.
-  The catalog takes it in the pull request that makes it.
-- **The size check** at 30 widgets, then at 60 (CI time, the site's size,
-  the maintainer's time; the shared runtime past 40 % of the budget).
-- **More catalog widgets,** from issues and `catalog/roadmap.md`'s "Later".
-- **More languages than English and French:** Grist ships about twenty;
-  the chrome follows a widget's `languages` (ADR 0021), the catalog's
-  dictionaries would take contributed ones.
-- **A screen-reader pass** on each category, beyond axe and the keyboard
-  path (in `sota-review`).
-- **The vendored kibo-ui Gantt** now differs from upstream (the day
-  header draws only the months near the view): an upstream update is a
-  merge by hand, noted in `widgets/_shared/kibo-ui/`.
-
-## 4. Later, if they still matter
-
-From the earlier backlog (`docs/history/TASKS.md`, `docs/history/2026-08-09-execution-plan.md`),
-kept only where still relevant after the 0.4.0 review:
-
-- **Secrets guidance** (old batch K): widget options are not a secrets
-  store; document what to do instead.
-- **Landing page with a live widget** (old batch N): a catalog
-  widget's `/widgets/<slug>/demo/`, embedded.
-- **Error-message pass** (task-053): every thrown error names its function
-  and gives a one-line hint.
-
-Dropped with the review: the replica-format tasks (030–034), the
-playground tasks (040–041), the emulator parity audit (013, now the weekly
-real-Grist run), the open-questions sweep (050) and `MIGRATION.md` (054,
-the changesets carry it).
+- 1.0.0: the API report's baseline reset, deprecate-first in force.
+- More catalog widgets, from issues and `catalog/roadmap.md`.
+- More languages, a screen-reader pass, secrets guidance, an error-message pass.

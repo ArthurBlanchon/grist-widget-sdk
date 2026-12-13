@@ -1,6 +1,6 @@
 # 0026. One way to maintain a widget, in the catalog or in its own repository
 
-- **Status:** accepted, on the maintainer's go of 2026-11-28 on #146,
+- **Status:** superseded by [0034](./0034-the-solo-factory.md) (2026-12-13); before that, accepted, on the maintainer's go of 2026-11-28 on #146,
   after its two independent reviews. Accepting it is not a go for the pull
   requests that implement it: each one takes its own, by ADR 0012's
   table. Amended on the maintainer's brief of 2026-12-12 (work starts

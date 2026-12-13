@@ -1,6 +1,6 @@
 # 0027. Catalog widgets ship by an approved train; `main` is `/dev/`
 
-- **Status:** accepted, on the maintainer's go of 2026-12-05 on #192;
+- **Status:** superseded by [0034](./0034-the-solo-factory.md) (2026-12-13); before that, accepted, on the maintainer's go of 2026-12-05 on #192;
   amended by [ADR 0029](./0029-releases-on-demand.md): the npm packages
   and the catalog are released apart, each when the maintainer decides;
   amended by [ADR 0030](./0030-process-and-releases.md): what an agent

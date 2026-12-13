@@ -1,6 +1,6 @@
 # 0033. A Dependabot pull request behind `main` is replaced
 
-- **Status:** accepted on its merge, on the maintainer's brief of
+- **Status:** superseded by [0034](./0034-the-solo-factory.md) (2026-12-13); before that, accepted on its merge, on the maintainer's brief of
   2026-12-12 (they chose, in the session, to have the agent close
   Dependabot's pull requests behind `main` and open its own with the same
   versions, and to describe that in `catalog-upgrade`)

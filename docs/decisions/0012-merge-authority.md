@@ -1,6 +1,6 @@
 # 0012. Who merges what
 
-- **Status:** accepted; amended by
+- **Status:** superseded by [0034](./0034-the-solo-factory.md) (2026-12-13); before that, accepted; amended by
   [ADR 0029](./0029-releases-on-demand.md): every release is the
   maintainer's, and `AGENTS.md`'s "Who merges what" is the only merge
   authority; amended by #205, which the maintainer merged on 2026-12-07:

@@ -167,7 +167,9 @@ in full, never its failed jobs alone, which reuse the result `compute`
 worked out before the approval. It warns when a re-run stays red: a
 re-run checks out its first run's merge commit, so once `main` has moved
 since that run, it fails. Then the branch is updated, and the maintainer
-approves the new head.
+approves the new head. A `rerun` skipped on an approval (a reviewer outside
+the owner, members and collaborators) re-ran nothing: the agent re-runs
+the red runs itself, as above.
 
 The Version Packages pull request, from `releaseAuthors`
 (`github-actions[bot]`) on `changeset-release/main` with only what
@@ -245,9 +247,11 @@ The workflow has four jobs:
 - **`guardrails-main`** and **`tests-main`** are named as `main`'s ruleset
   requires them. Each passes on a success or a warning (`neutral`, with a
   warning annotation), is red on a failure, and a missing result fails.
-- **`rerun`** runs only on an approving review by someone with write
-  access (owner, member or collaborator: anyone may approve a public pull
-  request), once both are green. Its token holds `actions: write`, which
+- **`rerun`** runs only on an approving review by the repository's owner,
+  a member or a collaborator (its `author_association`: anyone may approve
+  a public pull request), once both are green. On a personal account's
+  repository that is who has write access; on an organization's, a member
+  or a read-only collaborator counts too. Its token holds `actions: write`, which
   could also cancel or delete runs, their logs, artifacts and caches, and
   dispatch workflows; it runs nothing but `gh api`, and only re-runs the
   head's red `pull_request` runs of this workflow, as "A block, once

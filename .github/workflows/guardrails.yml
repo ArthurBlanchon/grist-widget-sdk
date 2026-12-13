@@ -150,8 +150,10 @@ jobs:
   # Once this run's checks are green on an approving review, re-run those
   # runs in full: each reads the reviews again and computes anew (a re-run
   # of their failed jobs alone would reuse their old result). A re-run that
-  # stays red is a warning here, with what to do. Only a review by someone
-  # with write access starts it: anyone may approve a public pull request,
+  # stays red is a warning here, with what to do. Only a review by the
+  # repository's owner, a member or a collaborator (`author_association`:
+  # write access on a personal account's repository, roughly so on an
+  # organization's) starts it: anyone may approve a public pull request,
   # and a stranger's approval would spend CI minutes for nothing (a re-run
   # turns green only on the maintainer's approval anyway). The job runs
   # nothing of the pull request's, only the API. Its token holds

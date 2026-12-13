@@ -21,7 +21,7 @@ test("every job that holds a credential runs only the guardrails' own code", () 
     }
   }
   // The checks find the jobs that hold one; if a rename hides them, this says so.
-  for (const known of ["release.yml:version-pr", "release.yml:publish", "publish.yml:publish", "template-canary.yml:canary", "labels.yml:sync", "owner-actions.yml:report"]) {
+  for (const known of ["release.yml:version-pr", "release.yml:publish", "publish.yml:publish", "template-canary.yml:canary", "labels.yml:sync", "owner-actions.yml:report", "guardrails.yml:rerun"]) {
     assert.ok(credentialJobs.includes(known), `${known} holds a credential`)
   }
   // And the jobs that build hold none.

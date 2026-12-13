@@ -21,7 +21,7 @@ export const REACT_18 = {
  */
 export function withReact18Overrides(yaml) {
   const section = /^overrides:\n((?: .*\n|#.*\n|\n)*)/m.exec(yaml)
-  if (!section) throw new Error("pnpm-workspace.yaml has no override for react")
+  if (!section) throw new Error("pnpm-workspace.yaml has no overrides: section")
   let out = section[1]
   for (const [name, range] of Object.entries(REACT_18)) {
     const key = name.startsWith("@") ? `'${name}'` : name

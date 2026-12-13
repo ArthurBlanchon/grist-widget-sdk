@@ -90,8 +90,8 @@ It also writes:
   - **`/grist-static/*`:** readable cross-origin.
 
   `.github/workflows/site-headers.yml` checks what gristwidgets.com
-  actually serves (`scripts/site/check-headers.mjs`), after each deploy and
-  weekly.
+  actually serves (`scripts/site/check-headers.mjs`), after each
+  publication, and on demand.
 
 **Routing files come from this script only**
 ([ADR 0028](../decisions/0028-continuous-delivery.md), decision 2). A

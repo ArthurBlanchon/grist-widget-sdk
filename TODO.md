@@ -6,13 +6,12 @@ belongs in an issue, not here (600 words at most).
 
 ## Next batches (ADR 0034)
 
-- [ ] **CI without crons or waiting runs:** no cron, no `owner-actions.yml`
-  (#206 closed); `release.yml` and `publish.yml` launched by the
-  maintainer at a reviewed commit; no Version Packages pull request; one
-  required check; no `dependabot.yml`; one on-demand `real-grist.yml`;
-  the `legacy` build target retired.
-  Then the maintainer's settings (required check, security updates off,
-  bypass, failure notifications).
+- [ ] **CI without waiting runs:** `release.yml` and `publish.yml`
+  launched by the maintainer at a reviewed commit; no Version Packages
+  pull request; one required check; one on-demand `real-grist.yml`; the
+  `legacy` build target retired. Then the maintainer's settings (required
+  check, Dependabot security updates off, the bypass, failure
+  notifications).
 - [ ] **`pnpm status`:** a session's first view of the repository (runs on
   `main`, pull requests, issues, unreleased widgets, `pnpm audit`), shown
   by a SessionStart hook; the pull request template (Problem, Change,
@@ -20,7 +19,10 @@ belongs in an issue, not here (600 words at most).
 - [ ] **The docs' diet:** the operations docs to about 4,000 words, each
   skill under 600, `widgets/AGENTS.md` to 700; the word budgets checked by
   `check-agents-md.mjs`; the process records to `docs/history/`; the
-  guardrails' classifier and the publication check removed.
+  guardrails' classifier and the publication check removed; `upkeep.md`
+  and `catalog-upgrade` no longer wait for a Dependabot pull request, and
+  keep what its ignore list said (eslint's majors by hand while
+  `eslint-config-next` holds `apps/www` on eslint 9).
 - [ ] **A first release on the new cycle,** launched by the maintainer,
   then a short look back.
 

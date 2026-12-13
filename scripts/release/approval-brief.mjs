@@ -233,7 +233,8 @@ export function originSection(origin) {
   else lines.push(`- ⚠ **main's ci at this commit: ${ci?.message ?? "unknown"}**`)
   const { reds } = origin
   if (reds?.error) lines.push(`- ⚠ **\`supply-chain\` on main since the last release: unknown** (${reds.error})`)
-  else if (reds?.list.length === 0) lines.push("- `supply-chain` on main since the last release: green at every push")
+  else if (reds?.list.length === 0 && !reds.unjudged?.length) lines.push("- `supply-chain` on main since the last release: green at every push")
+  if (reds?.unjudged?.length) lines.push(`- ⚠ **\`supply-chain\` didn't judge ${reds.unjudged.length} push(es) to main since the last release** (missing, cancelled or still running): ${reds.unjudged.map(short).join(", ")}`)
   for (const r of reds?.list ?? []) {
     const pr = r.pr ? `#${r.pr}, merged by ${r.mergedBy ?? "unknown"}` : "no pull request found"
     lines.push(`- ⚠ **\`supply-chain\` red on main at ${short(r.sha)}** ([run](${r.url})): ${pr}. Unless you merged it past the block, ask the agent before approving`)
@@ -447,25 +448,30 @@ export function gatherOrigin(io, sha, reviewers = []) {
 }
 
 /**
- * `{ list }`: each push to `main` since the last release whose `ci` run's
- * `supply-chain` job failed (guardrails.md), with its pull request and who
- * merged it; `{ error }` when it can't be read. The last release is the
- * newest successful run of `workflow` (release.yml or publish.yml), counted
- * from its commit's push, up to `sha`'s. A red the next push hides on
- * `main` stays listed.
+ * `{ list, unjudged }` since the last release: each push to `main` whose
+ * `ci` run's `supply-chain` job failed in any attempt (guardrails.md; a
+ * re-run gone green still counts), with its pull request and who merged
+ * it, and the pushes it hasn't judged green (missing, cancelled, still
+ * running); `{ error }` when it can't be read. The last release is the
+ * newest successful run of `workflow` (release.yml or publish.yml),
+ * counted from its commit's push, up to `sha`'s.
  */
 export function gatherSupplyChainReds(io, sha, workflow) {
   try {
     const previous = io.api(`repos/${io.repo}/actions/workflows/${workflow}/runs?status=success&per_page=1`).workflow_runs?.[0]
     const since = previous ? (findCiRun(io.repo, previous.head_sha, io.api)?.created_at ?? previous.created_at) : null
-    const created = since ? `&created=${encodeURIComponent(`>${since}`)}` : ""
     const until = findCiRun(io.repo, sha, io.api)?.created_at
-    const failed = io.api(`repos/${io.repo}/actions/workflows/${CI_WORKFLOW}/runs?branch=main&event=push&status=failure&per_page=100${created}`).workflow_runs ?? []
+    const created = since ? `&created=${encodeURIComponent(`>${since}`)}` : ""
+    const runs = pages((p) => io.api(p).workflow_runs, `repos/${io.repo}/actions/workflows/${CI_WORKFLOW}/runs?branch=main&event=push${created}`)
     const list = []
-    for (const run of failed) {
+    const unjudged = []
+    for (const run of runs) {
       if ((previous && run.head_sha === previous.head_sha) || (until && run.created_at > until)) continue
-      const jobs = pages((p) => io.api(p).jobs, `repos/${io.repo}/actions/runs/${run.id}/jobs`)
-      if (!jobs.some((j) => j.name === "supply-chain" && j.conclusion === "failure")) continue
+      const jobs = pages((p) => io.api(p).jobs, `repos/${io.repo}/actions/runs/${run.id}/jobs?filter=all`).filter((j) => j.name === "supply-chain")
+      if (!jobs.some((j) => j.conclusion === "failure")) {
+        if (!jobs.some((j) => j.conclusion === "success")) unjudged.push(run.head_sha)
+        continue
+      }
       const r = { sha: run.head_sha, url: run.html_url, pr: null, mergedBy: null }
       const pr = io.api(`repos/${io.repo}/commits/${run.head_sha}/pulls`).find((p) => p.merge_commit_sha === run.head_sha)
       if (pr) {
@@ -474,7 +480,7 @@ export function gatherSupplyChainReds(io, sha, workflow) {
       }
       list.push(r)
     }
-    return { list }
+    return { list, unjudged: [...new Set(unjudged)] }
   } catch (e) {
     return { error: reason(e) }
   }

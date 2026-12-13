@@ -33,7 +33,7 @@ import { fileURLToPath } from "node:url"
 import { jsGzipBytes } from "../ci/size-budget.mjs"
 import { changelogEntries, columnsSection, columnSpec, parseFrontMatter } from "../widgets/check-widgets.mjs"
 import { compareVersions, latestVersion, majorChannels, releasedVersions, SEMVER } from "../widgets/dist.mjs"
-import { ciVerdict, findCiRun, ghApi } from "./main-ci.mjs"
+import { CI_WORKFLOW, ciVerdict, findCiRun, ghApi } from "./main-ci.mjs"
 import { changelogSection } from "./notes.mjs"
 import { PUBLISHED } from "./release-plan.mjs"
 
@@ -231,6 +231,13 @@ export function originSection(origin) {
   for (const other of review?.others ?? []) lines.push(`- ⚠ **A [\`## Release review\` comment](${other.url}) by ${other.author}**, neither the maintainer nor the release agent: not the review`)
   if (ci?.ok) lines.push(`- main's ci at this commit: green ([run](${ci.url}))`)
   else lines.push(`- ⚠ **main's ci at this commit: ${ci?.message ?? "unknown"}**`)
+  const { reds } = origin
+  if (reds?.error) lines.push(`- ⚠ **\`supply-chain\` on main since the last release: unknown** (${reds.error})`)
+  else if (reds?.list.length === 0) lines.push("- `supply-chain` on main since the last release: green at every push")
+  for (const r of reds?.list ?? []) {
+    const pr = r.pr ? `#${r.pr}, merged by ${r.mergedBy ?? "unknown"}` : "no pull request found"
+    lines.push(`- ⚠ **\`supply-chain\` red on main at ${short(r.sha)}** ([run](${r.url})): ${pr}. Unless you merged it past the block, ask the agent before approving`)
+  }
   return `${lines.join("\n")}\n`
 }
 
@@ -439,6 +446,40 @@ export function gatherOrigin(io, sha, reviewers = []) {
   return origin
 }
 
+/**
+ * `{ list }`: each push to `main` since the last release whose `ci` run's
+ * `supply-chain` job failed (guardrails.md), with its pull request and who
+ * merged it; `{ error }` when it can't be read. The last release is the
+ * newest successful run of `workflow` (release.yml or publish.yml), counted
+ * from its commit's push, up to `sha`'s. A red the next push hides on
+ * `main` stays listed.
+ */
+export function gatherSupplyChainReds(io, sha, workflow) {
+  try {
+    const previous = io.api(`repos/${io.repo}/actions/workflows/${workflow}/runs?status=success&per_page=1`).workflow_runs?.[0]
+    const since = previous ? (findCiRun(io.repo, previous.head_sha, io.api)?.created_at ?? previous.created_at) : null
+    const created = since ? `&created=${encodeURIComponent(`>${since}`)}` : ""
+    const until = findCiRun(io.repo, sha, io.api)?.created_at
+    const failed = io.api(`repos/${io.repo}/actions/workflows/${CI_WORKFLOW}/runs?branch=main&event=push&status=failure&per_page=100${created}`).workflow_runs ?? []
+    const list = []
+    for (const run of failed) {
+      if ((previous && run.head_sha === previous.head_sha) || (until && run.created_at > until)) continue
+      const jobs = pages((p) => io.api(p).jobs, `repos/${io.repo}/actions/runs/${run.id}/jobs`)
+      if (!jobs.some((j) => j.name === "supply-chain" && j.conclusion === "failure")) continue
+      const r = { sha: run.head_sha, url: run.html_url, pr: null, mergedBy: null }
+      const pr = io.api(`repos/${io.repo}/commits/${run.head_sha}/pulls`).find((p) => p.merge_commit_sha === run.head_sha)
+      if (pr) {
+        r.pr = pr.number
+        r.mergedBy = io.api(`repos/${io.repo}/pulls/${pr.number}`).merged_by?.login ?? null
+      }
+      list.push(r)
+    }
+    return { list }
+  } catch (e) {
+    return { error: reason(e) }
+  }
+}
+
 /** Each published package: its versions, dependencies, sizes and changelog entry. */
 export function gatherNpm(io, sha, packedDir) {
   return PUBLISHED.map((dir) => {
@@ -565,6 +606,7 @@ function main() {
   try {
     const io = realIo(root, repo)
     const origin = gatherOrigin(io, sha, [process.env.MAINTAINER, process.env.RELEASE_AGENT])
+    origin.reds = gatherSupplyChainReds(io, sha, what === "npm" ? "release.yml" : "publish.yml")
     if (what === "npm") brief = npmBrief({ sha, packages: gatherNpm(io, sha, flag("--packed")), origin })
     else {
       const dist = flag("--dist")

@@ -15,6 +15,7 @@ import {
   declarationChanges,
   dependencyChanges,
   gatherOrigin,
+  gatherSupplyChainReds,
   gatherWidgets,
   npmBrief,
   originSection,
@@ -244,4 +245,43 @@ test("gathering a widget: its last release from widgets-dist, its spec at that r
   assert.equal(w.changelog, "- Latitude.")
   // Grist's plugin API, the same in every build, isn't counted.
   assert.ok(w.bundle.from < 100 && w.bundle.to > w.bundle.from)
+})
+
+test("supply-chain reds on main since the last release: each listed with who merged it, even once main is green again", () => {
+  const PREV = "a".repeat(40)
+  const RED = "b".repeat(40)
+  const FLAKY = "c".repeat(40)
+  const LATER = "d".repeat(40)
+  const seen = []
+  const api = (path) => {
+    seen.push(path)
+    if (path.includes("/actions/workflows/release.yml/runs")) return { workflow_runs: [{ head_sha: PREV, created_at: "2026-12-01T00:00:00Z" }] }
+    if (path.includes("status=failure")) {
+      return {
+        workflow_runs: [
+          { id: 1, head_sha: RED, html_url: "https://x/runs/1", created_at: "2026-12-02T00:00:00Z" },
+          { id: 2, head_sha: FLAKY, html_url: "https://x/runs/2", created_at: "2026-12-03T00:00:00Z" },
+          { id: 3, head_sha: LATER, html_url: "https://x/runs/3", created_at: "2026-12-09T00:00:00Z" },
+        ],
+      }
+    }
+    if (path.includes("/actions/workflows/ci.yml/runs")) {
+      const head = /head_sha=(\w+)/.exec(path)[1]
+      return { workflow_runs: [{ id: 9, head_sha: head, event: "push", created_at: head === PREV ? "2026-12-01T01:00:00Z" : "2026-12-05T00:00:00Z" }] }
+    }
+    if (path.includes("/actions/runs/1/jobs")) return { jobs: [{ name: "supply-chain", conclusion: "failure" }] }
+    if (path.includes("/actions/runs/2/jobs")) return { jobs: [{ name: "supply-chain", conclusion: "success" }, { name: "e2e", conclusion: "failure" }] }
+    if (path.endsWith(`/commits/${RED}/pulls`)) return [{ number: 12, merge_commit_sha: RED }]
+    if (path.endsWith("/pulls/12")) return { merged_by: { login: "ArthurBlanchon" } }
+    throw new Error(`unexpected ${path}`)
+  }
+  const reds = gatherSupplyChainReds({ repo: "o/r", api }, SHA, "release.yml")
+  assert.deepEqual(reds, { list: [{ sha: RED, url: "https://x/runs/1", pr: 12, mergedBy: "ArthurBlanchon" }] })
+  // Counted from the previous release's push to main.
+  assert.ok(seen.some((p) => p.includes(`created=${encodeURIComponent(">2026-12-01T01:00:00Z")}`)))
+  const shown = originSection({ ci: { ok: true, url: "u" }, reds })
+  assert.match(shown, /⚠ \*\*`supply-chain` red on main at bbbbbbb\*\* \(\[run\]\(https:\/\/x\/runs\/1\)\): #12, merged by ArthurBlanchon/)
+  assert.match(originSection({ ci: { ok: true, url: "u" }, reds: { list: [] } }), /`supply-chain` on main since the last release: green at every push/)
+  const down = gatherSupplyChainReds({ repo: "o/r", api: () => { throw new Error("HTTP 502") } }, SHA, "release.yml")
+  assert.match(originSection({ ci: { ok: true, url: "u" }, reds: down }), /⚠ \*\*`supply-chain` on main since the last release: unknown\*\* \(HTTP 502\)/)
 })

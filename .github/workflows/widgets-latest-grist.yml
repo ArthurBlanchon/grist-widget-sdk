@@ -1,19 +1,18 @@
 name: Widgets on Grist's latest
 
 # Plan to 0.8.0, M3: every catalog widget embedded in Grist's newest image
-# (gristlabs/grist:latest), each week, where CI pins one (GRIST_IMAGE in
+# (gristlabs/grist:latest), on demand (no cron, ADR 0034: a widget batch
+# or a release runs it), where CI pins one (GRIST_IMAGE in
 # create-grist-widget's grist-local.mjs). A Grist release that breaks a widget
 # shows up here before the pin moves to it. The same Grist also checks that
 # its gallery lists the catalog (scripts/widgets/gallery-check.mjs, ADR 0014).
 #
 # It reports and never blocks: a failure opens an issue (or comments on the
 # open one), and the next passing run closes it. It runs this repository's own
-# code on a schedule, never a pull request's; only the report job may write,
+# code, never a pull request's; only the report job may write,
 # and only issues.
 
 on:
-  schedule:
-    - cron: "41 5 * * 2"
   workflow_dispatch:
 
 permissions: {}

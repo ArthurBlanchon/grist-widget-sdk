@@ -8,8 +8,8 @@ name: Real widgets
 # counted (check-widget.mjs), so a widget broken on its own doesn't block.
 #
 # Called by ci.yml for a change to the SDK, the CLI or these scripts (part of
-# its `gate`): typecheck, test and build each widget. Weekly and on demand:
-# the same, plus each build embedded in a real Grist (pinned Docker image,
+# its `gate`): typecheck, test and build each widget. On demand (no cron,
+# ADR 0034): the same, plus each build embedded in a real Grist (pinned Docker image,
 # e2e-grist.mjs), with screenshots kept as an artifact.
 #
 # It runs the widgets' code, so: pull_request and push only (never
@@ -21,8 +21,6 @@ name: Real widgets
 
 on:
   workflow_call:
-  schedule:
-    - cron: "23 4 * * 1"
   workflow_dispatch:
 
 permissions: {}

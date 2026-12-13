@@ -32,11 +32,11 @@ test("the declaration matches what the catalog publishes: title, description, co
     columns: [{ name: "Title", type: "Text" }, { name: "Keys", optional: true, allowMultiple: true }, { name: "Notes", type: "Text", optional: true }],
   }
   const reportUrl = "https://github.com/ArthurBlanchon/grist-widget-sdk/issues/new?template=widget-bug.yml&title=%5Bboard%5D+&widget=board&version=1.2.0"
-  const ok = { options, metadata: { title: "Board", description: "Cards.", reportUrl }, pkg: { description: "Cards.", version: "1.2.0" }, spec }
+  const ok = { options, metadata: { title: "Board", description: "Cards.", reportUrl, languages: ["en", "fr"] }, pkg: { description: "Cards.", version: "1.2.0" }, spec }
   assert.deepEqual(declarationProblems(ok), [])
   const problems = declarationProblems({
     ...ok,
-    metadata: { title: "Board", description: "Other.", reportUrl: reportUrl.replace("1.2.0", "1.1.0") },
+    metadata: { title: "Board", description: "Other.", reportUrl: reportUrl.replace("1.2.0", "1.1.0"), languages: ["en", "fr"] },
     options: { requiredAccess: "full", columns: [{ name: "Title", type: "Text,Choice", optional: true }, { name: "Keys", optional: true }] },
   })
   assert.deepEqual(problems.map((p) => p.split(":")[0]), [
@@ -49,10 +49,13 @@ test("the declaration matches what the catalog publishes: title, description, co
   ])
 })
 
-test("a declaration without reportUrl is refused, with what to write", () => {
+test("a declaration without reportUrl or languages is refused, with what to write", () => {
   const spec = { data: { slug: "board", title: "Board", access: "read table" }, body: "## Columns\n\n| Column | Type | Required | Use |\n| --- | --- | --- | --- |\n" }
   const problems = declarationProblems({ options: {}, metadata: { title: "Board", description: "Cards." }, pkg: { description: "Cards.", version: "1.0.0" }, spec })
-  assert.deepEqual(problems, ['reportUrl: the declaration has none; write `reportUrl: reportUrl()`, from "@shared/report-url"'])
+  assert.deepEqual(problems, [
+    'reportUrl: the declaration has none; write `reportUrl: reportUrl()`, from "@shared/report-url"',
+    'languages: the declaration has none; write `languages: LOCALES`, from "@shared/i18n"',
+  ])
 })
 
 test("design rules: colours, pixels and arbitrary values, comments aside", () => {

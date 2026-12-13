@@ -4,7 +4,7 @@ import { Calendar, CalendarDays, CalendarRange, Settings as SettingsIcon } from 
 
 import { defineGristWidget, type GristColumnInfo } from "grist-widget-sdk"
 
-import { detectLocale, useT } from "@shared/i18n"
+import { detectLocale, LOCALES, useT } from "@shared/i18n"
 import {
   GanttFeatureList,
   GanttFeatureListGroupHeader,
@@ -33,6 +33,7 @@ export const widget = defineGristWidget({
   title: "Gantt chart",
   description: "Tasks on a timeline, grouped and in rows; drag a bar to move it, or its ends to change its dates.",
   reportUrl: reportUrl(),
+  languages: LOCALES,
   requiredAccess: "full",
   // Grist's "Open configuration" opens the widget's configuration view, as its settings icon does.
   hasCustomOptions: true,

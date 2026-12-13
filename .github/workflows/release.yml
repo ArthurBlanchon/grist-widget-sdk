@@ -1,47 +1,54 @@
 name: release
+run-name: release at ${{ inputs.sha }}
 
 # Publishes `grist-widget-sdk` and `create-grist-widget` to npm via Trusted
 # Publishing (OIDC) -- no stored NPM_TOKEN. npm Trusted Publishing trust is
 # scoped to an exact `repo + workflow file` pair (npm's UI allows ONE trusted
-# workflow file per package), so everything that publishes lives in this file.
+# workflow file per package), so everything that publishes lives in this
+# file, and the file keeps its name.
 #
-# ── Five jobs, on every push to main ──────────────────────────────────────
-#   plan           Reads what the push asks for (scripts/release/release-plan.mjs):
-#                  pending changesets, and published packages whose version
-#                  isn't on npm yet. Read-only.
-#   version-build  Changesets pending: `changeset version`, handed on as a
-#   version-pr     patch, then pushed to changeset-release/main and the
-#                  "Version Packages" pull request opened or updated. No
-#                  environment, so no approval: it never waits.
-#   publish-build  A version not on npm yet, i.e. the Version Packages pull
-#   publish        request just merged: the packages packed, then published
-#                  over OIDC (tag: latest), with their git tags and GitHub
-#                  Releases. Only `publish` uses the `npm` environment, so a
-#                  release takes one approval, and a push with nothing to
-#                  publish leaves no run waiting for one (plan to 0.8.0, M1).
+# ── Launched by the maintainer, at a commit (ADR 0034) ────────────────────
+# Nothing starts this workflow but the maintainer's dispatch, from main,
+# with the commit the release review read (`sha`): no run waits on anyone
+# in between, and no bot pushes a branch. `changeset version` runs in the
+# agent's session, in the release pull request.
 #
-# Credentials never meet merged code (ADR 0028, decision 2). A *-build job
+#   plan           Fails in seconds unless the maintainer launched it, from
+#                  main, at main's tip. Then reads that commit
+#                  (scripts/release/release-plan.mjs): a published package
+#                  whose version isn't on npm yet, raised by that very
+#                  commit, with no changeset pending. Nothing to publish:
+#                  the run ends green (a dry dispatch). A version left
+#                  unpublished by another commit fails it.
+#   publish-build  The packages packed, with their release notes.
+#   publish        Published over OIDC (tag: latest), with their git tags
+#                  at the commit and GitHub Releases. Only this job uses
+#                  the `npm` environment, whose reviewer is the maintainer.
+#
+# template-canary.yml runs after a successful run.
+#
+# Credentials never meet merged code (ADR 0028, decision 2). publish-build
 # installs, builds and runs the repository's code with a read-only token
 # and no secret, and hands on an artifact with its sha256 as a job output.
-# The job after it holds the credential (a write token, npm's OIDC token)
-# and installs nothing: it runs these steps, the runner's own tools (git,
-# gh, npm, tar) and Node's built-ins, checks the artifact's digest, checks
-# what it holds (the files a patch touches, each tarball's name and
-# version), and only then pushes or publishes it.
+# `publish` holds the credentials (a write token, npm's OIDC token) and
+# installs nothing: it runs these steps, the runner's own tools (git, gh,
+# npm, tar) and Node's built-ins, checks the artifact's digest, checks
+# what it holds (each tarball's name and version), and only then
+# publishes it.
 #
 #   One-time npm setup (see docs/operations/releasing.md): after 0.2.0 was claimed manually,
 #   add a Trusted Publisher for the package pointing at repo + this file.
 #
-# Runs on pushes to `main` only, and grants permissions per job (none at
-# workflow level). A `publish-staging` job used to publish an `-rc.N` SDK,
-# tagged `next`, from any other branch; it was the only path that could
-# publish from a branch other than `main`, and was retired on 2026-11-01
-# (docs/history/2026-11-01-widget-lifecycle-plan.md, U2 / D1).
+# Grants permissions per job (none at workflow level).
 # docs/operations/releasing.md describes how to test an unreleased SDK without publishing.
 
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "The commit to release: the one the release review read, on main (40 characters)"
+        required: true
+        type: string
 
 # Nothing at workflow level: each job states what it needs (principle 5 of
 # docs/history/2026-11-01-widget-lifecycle-plan.md).
@@ -49,14 +56,34 @@ permissions: {}
 
 jobs:
   plan:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
-      version_pr: ${{ steps.plan.outputs.version_pr }}
       publish: ${{ steps.plan.outputs.publish }}
     steps:
+      # Fails in seconds unless the maintainer launched this run, from main,
+      # at main's tip (ADR 0034). An agent's dispatch stops here; the
+      # environment's reviewer stays the lock. Only the tip: a dispatched run
+      # runs this file as main's tip has it, and npm's provenance names the
+      # run's commit, so both must be the commit released. Every job then
+      # checks out the run's own commit, which is `sha`.
+      - name: The maintainer, from main, at main's tip
+        env:
+          MAINTAINER: ${{ vars.MAINTAINER }}
+          SHA: ${{ inputs.sha }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ -n "$MAINTAINER" ] || { echo "::error::the repository variable MAINTAINER is not set (docs/operations/maintainer-setup.md)"; exit 1; }
+          for who in "$GITHUB_ACTOR" "$GITHUB_TRIGGERING_ACTOR"; do
+            [ "${who,,}" = "${MAINTAINER,,}" ] || { echo "::error::launched by $who: only $MAINTAINER launches this workflow"; exit 1; }
+          done
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::run from $GITHUB_REF: run it from main"; exit 1; }
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a whole commit id, 40 lowercase hex characters"; exit 1; }
+          [ "$SHA" = "$GITHUB_SHA" ] || { echo "::error::$SHA is not main's tip ($GITHUB_SHA): a release runs at the release pull request's merge, before anything else merges. Prepare a new release pull request"; exit 1; }
+          echo "Launched by $GITHUB_ACTOR at $SHA, main's tip." | tee -a "$GITHUB_STEP_SUMMARY"
       # With its first parent: release-plan publishes only from the commit
       # that raised the version.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,133 +94,8 @@ jobs:
         with:
           node-version: 24
       - id: plan
-        name: What this push asks for
+        name: What this commit asks for
         run: node scripts/release/release-plan.mjs
-
-  # `changeset version` and the pull request's body, with no credential.
-  version-build:
-    needs: plan
-    if: needs.plan.outputs.version_pr == 'true'
-    runs-on: ubuntu-latest
-    concurrency:
-      group: release-version-build
-      cancel-in-progress: true
-    permissions:
-      contents: read
-    outputs:
-      digest: ${{ steps.pack.outputs.digest }}
-      artifact: ${{ steps.upload.outputs.artifact-id }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          # No cache, as in publish-build: code that runs on main can write
-          # main's cache, and the release review reads the source, not the store.
-          package-manager-cache: false
-      - name: Install deps
-        run: pnpm install --frozen-lockfile
-      - name: Version the packages
-        run: pnpm run version-packages
-      - name: The patch and the pull request's body
-        id: pack
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/version-pr"
-          mkdir -p "$out"
-          node scripts/release/notes.mjs version-pr > "$out/body.md"
-          git add -A
-          git diff --cached --binary > "$out/version.patch"
-          git diff --cached --stat
-          tar -C "$out" -czf "$RUNNER_TEMP/version-pr.tgz" body.md version.patch
-          echo "digest=$(sha256sum "$RUNNER_TEMP/version-pr.tgz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - id: upload
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: version-pr
-          path: ${{ runner.temp }}/version-pr.tgz
-          retention-days: 7
-          if-no-files-found: error
-
-  # Pushes the patch to changeset-release/main and opens or updates the pull
-  # request. Installs nothing and runs no code of the repository's.
-  version-pr:
-    needs: version-build
-    runs-on: ubuntu-latest
-    # A newer push to main supersedes this one's Version Packages update.
-    concurrency:
-      group: release-version-pr
-      cancel-in-progress: true
-    permissions:
-      contents: write        # push the Version Packages branch
-      pull-requests: write   # open/update the "Version Packages" PR
-    env:
-      BRANCH: changeset-release/main
-      REPO: ${{ github.repository }}
-      DIGEST: ${{ needs.version-build.outputs.digest }}
-      # Without CHANGESET_PUSH_TOKEN, pushes with GITHUB_TOKEN park the pull
-      # request's CI as "action_required" (docs/operations/releasing.md).
-      GH_TOKEN: ${{ secrets.CHANGESET_PUSH_TOKEN || github.token }}
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          # This run's artifact, by the id version-build uploaded.
-          artifact-ids: ${{ needs.version-build.outputs.artifact }}
-          path: ${{ runner.temp }}/in
-      - name: The artifact is the one version-build made
-        run: |
-          set -euo pipefail
-          file="$RUNNER_TEMP/in/version-pr.tgz"
-          [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$DIGEST" ] || { echo "::error::version-pr.tgz is not the artifact version-build made"; exit 1; }
-          mkdir "$RUNNER_TEMP/patch"
-          tar -C "$RUNNER_TEMP/patch" -xzf "$file" --no-same-owner body.md version.patch
-          [ -z "$(find "$RUNNER_TEMP/patch" -mindepth 1 ! -type f)" ] || { echo "::error::the artifact holds something other than two files"; exit 1; }
-      - name: Checkout # zizmor: ignore[artipacked] -- this job pushes changeset-release/main, runs no code of the repository's and uploads no artefact
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          token: ${{ secrets.CHANGESET_PUSH_TOKEN || github.token }}
-      - name: Push the Version Packages commit
-        run: |
-          set -euo pipefail
-          git apply --index "$RUNNER_TEMP/patch/version.patch"
-          # The patch changes versions and changelogs, and consumes changesets: nothing else.
-          bad=$(git diff --cached --name-status --no-renames | awk -F'\t' '
-            $1 == "M" && $2 ~ /^packages\/(core|create-grist-widget)\/(package\.json|CHANGELOG\.md)$/ { next }
-            $1 == "D" && $2 ~ /^\.changeset\/[^\/]+\.md$/ && tolower($2) != ".changeset/readme.md" { next }
-            { print }')
-          [ -z "$bad" ] || { echo "::error::the Version Packages patch touches more than versions, changelogs and changesets:"; echo "$bad"; exit 1; }
-          git diff --cached --raw | awk '$2 != "100644" && $2 != "000000" { found = 1 } END { exit found }' || { echo "::error::the patch sets a file mode other than 100644"; exit 1; }
-          git diff --cached --quiet && { echo "::error::the patch is empty"; exit 1; }
-          # In each package.json, only the version changes, and goes up.
-          for f in packages/core/package.json packages/create-grist-widget/package.json; do
-            git show "HEAD:$f" > "$RUNNER_TEMP/before.json"
-            node -e '
-              const fs = require("fs")
-              const [before, after, file] = process.argv.slice(1)
-              const a = JSON.parse(fs.readFileSync(before, "utf8"))
-              const b = JSON.parse(fs.readFileSync(after, "utf8"))
-              const plain = /^\d+\.\d+\.\d+$/
-              const up = (x, y) => { const p = x.split(".").map(Number), q = y.split(".").map(Number); return q[0] > p[0] || (q[0] === p[0] && (q[1] > p[1] || (q[1] === p[1] && q[2] >= p[2]))) }
-              if (!plain.test(b.version) || !up(a.version, b.version)) { console.error(`${file}: version ${a.version} -> ${b.version}`); process.exit(1) }
-              if (JSON.stringify({ ...a, version: null }) !== JSON.stringify({ ...b, version: null })) { console.error(`${file}: the patch changes more than its version`); process.exit(1) }
-            ' "$RUNNER_TEMP/before.json" "$f" "$f"
-          done
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit --no-verify -q -m "chore(release): version packages"
-          git push --force origin "HEAD:refs/heads/$BRANCH"
-      - name: Open or update the pull request
-        run: |
-          set -euo pipefail
-          body="$RUNNER_TEMP/patch/body.md"
-          pr=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty')
-          if [ -n "$pr" ]; then
-            gh api -X PATCH "repos/$REPO/pulls/$pr" -F "body=@$body" --jq .html_url
-          else
-            gh api "repos/$REPO/pulls" -f title="chore(release): version packages" -f head="$BRANCH" -f base=main -F "body=@$body" --jq .html_url
-          fi
 
   # The tarballs npm will get and their release notes, with no credential.
   publish-build:
@@ -258,9 +160,9 @@ jobs:
       cancel-in-progress: false
     # npm's trusted publishers for both packages name this environment, and
     # the environment only accepts `main` (docs/operations/releasing.md, one-time setup). A
-    # branch carrying a modified copy of this workflow, pushed by anyone with
-    # write access (an agent included), can then never mint a token npm
-    # accepts. Its required reviewer is the maintainer (docs/operations/releasing.md,
+    # run launched from a branch carrying a modified copy of this workflow,
+    # pushed by anyone with write access (an agent included), can then never
+    # mint a token npm accepts. Its required reviewer is the maintainer (docs/operations/releasing.md,
     # one-time setup): one approval per release.
     environment: npm
     permissions:
@@ -275,8 +177,20 @@ jobs:
     env:
       REPO: ${{ github.repository }}
       DIGEST: ${{ needs.publish-build.outputs.digest }}
+      # Checked by plan: the run's own commit, main's tip at launch.
+      SHA: ${{ inputs.sha }}
       GH_TOKEN: ${{ secrets.CHANGESET_PUSH_TOKEN || github.token }}
     steps:
+      # "Re-run failed jobs" runs this job without plan: the guard again.
+      - name: The maintainer launched this attempt
+        env:
+          MAINTAINER: ${{ vars.MAINTAINER }}
+        run: |
+          set -euo pipefail
+          for who in "$GITHUB_ACTOR" "$GITHUB_TRIGGERING_ACTOR"; do
+            [ -n "$MAINTAINER" ] && [ "${who,,}" = "${MAINTAINER,,}" ] || { echo "::error::launched by $who: only the maintainer (vars.MAINTAINER) runs this job"; exit 1; }
+          done
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The versions to publish, from the commit itself, not from the artifact.
@@ -415,7 +329,7 @@ jobs:
             if gh api "repos/$REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
               echo "tag $tag exists already"
             else
-              gh api "repos/$REPO/git/refs" -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" --jq .ref
+              gh api "repos/$REPO/git/refs" -f "ref=refs/tags/$tag" -f "sha=$SHA" --jq .ref
             fi
             if gh api "repos/$REPO/releases/tags/$tag" >/dev/null 2>&1; then
               echo "release $tag exists already"

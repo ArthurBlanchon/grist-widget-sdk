@@ -1,14 +1,19 @@
 name: Publish
+run-name: Publish at ${{ inputs.sha }}
 
-# The publication (ADR 0031, decision 1): the merge that raises the site's
-# version (apps/www/package.json) releases the catalog widget versions it
-# raises and the site, at both origins, on the maintainer's approval of
-# the `publication` environment. Nothing else reaches the people using the
+# The publication (ADR 0031, decision 1; ADR 0034): launched by the
+# maintainer, from main, at the commit that raises the site's version
+# (apps/www/package.json), which the publication's review read. It releases
+# the catalog widget versions that commit raises and the site, at both
+# origins, on the maintainer's approval of the `publication` environment.
+# No run starts, or waits, before they launch it. Nothing else reaches the people using the
 # site: `main` is dev, built by its own Cloudflare project
 # (dev.gristwidgets.com, SITE_TARGET=dev), never by this workflow.
 #
-#   - `plan`: whether this push raises the site's version. A push that
-#     doesn't never names the environment.
+#   - `plan`: fails in seconds unless the maintainer launched it, from
+#     main, at main's tip; then whether that commit raises the
+#     site's version. One that doesn't publishes nothing: the run ends
+#     green with a warning, and never names the environment.
 #   - `build`: with a read-only token and no secret, from the commit's
 #     tree: each widget version widgets-dist doesn't have and its demo
 #     (scripts/widgets/release.mjs, demos.mjs), then the production site
@@ -29,23 +34,46 @@ name: Publish
 # key update widgets-dist and site (ADR 0031, decision 6).
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "apps/www/package.json"
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "The commit to publish: the one that raises the site's version, which the review read, on main (40 characters)"
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   plan:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
       version: ${{ steps.plan.outputs.version }}
     steps:
+      # Fails in seconds unless the maintainer launched this run, from main,
+      # at main's tip (ADR 0034). An agent's dispatch stops here; the
+      # environment's reviewer stays the lock. Only the tip: a dispatched run
+      # runs this file as main's tip has it, so it must be the commit the
+      # publication's review read. Every job then checks out the run's own
+      # commit, which is `sha`.
+      - name: The maintainer, from main, at main's tip
+        env:
+          MAINTAINER: ${{ vars.MAINTAINER }}
+          SHA: ${{ inputs.sha }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ -n "$MAINTAINER" ] || { echo "::error::the repository variable MAINTAINER is not set (docs/operations/maintainer-setup.md)"; exit 1; }
+          for who in "$GITHUB_ACTOR" "$GITHUB_TRIGGERING_ACTOR"; do
+            [ "${who,,}" = "${MAINTAINER,,}" ] || { echo "::error::launched by $who: only $MAINTAINER launches this workflow"; exit 1; }
+          done
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::run from $GITHUB_REF: run it from main"; exit 1; }
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a whole commit id, 40 lowercase hex characters"; exit 1; }
+          [ "$SHA" = "$GITHUB_SHA" ] || { echo "::error::$SHA is not main's tip ($GITHUB_SHA): a publication runs at its pull request's merge, before anything else merges. Raise the site's version again in a new publication pull request"; exit 1; }
+          echo "Launched by $GITHUB_ACTOR at $SHA, main's tip." | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,20 +82,22 @@ jobs:
           sparse-checkout: |
             apps/www/package.json
 
-      - name: Does this push raise the site's version?
+      - name: Does this commit raise the site's version?
         id: plan
         run: |
           set -euo pipefail
           now=$(jq -r .version apps/www/package.json)
           before=$(git show HEAD^1:apps/www/package.json 2>/dev/null | jq -r .version || echo none)
           if [ "$now" = "$before" ]; then
-            echo "The site's version stays $now: nothing to publish." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::warning::this commit leaves the site's version at $now: nothing to publish. Launch this workflow at the commit that raises it."
+            echo "The site's version stays $now: nothing to publish." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           # Only a raise publishes: a refused publication's revert lowers it
           # (publication-check.mjs refuses that too).
           if [ "$before" != none ] && [ "$(printf '%s\n%s\n' "$before" "$now" | sort -V | tail -n1)" != "$now" ]; then
-            echo "The site's version goes down, $before -> $now: nothing to publish." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::warning::the site's version goes down, $before -> $now: nothing to publish."
+            echo "The site's version goes down, $before -> $now: nothing to publish." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           echo "Publishing the site $before -> $now." | tee -a "$GITHUB_STEP_SUMMARY"
@@ -169,11 +199,11 @@ jobs:
 
   publish:
     needs: [plan, build]
-    if: github.ref == 'refs/heads/main' && needs.build.result == 'success'
+    if: needs.build.result == 'success'
     runs-on: ubuntu-latest
     environment: publication
     # One publication at a time, never cancelled mid-flight. On this job
-    # only: a push that publishes nothing never joins the group, so it
+    # only: a run that publishes nothing never joins the group, so it
     # can't displace a publication waiting for its approval.
     concurrency:
       group: publication
@@ -186,7 +216,19 @@ jobs:
       WIDGETS_CHANGED: ${{ needs.build.outputs.widgets-changed }}
       SITE_DIGEST: ${{ needs.build.outputs.site-digest }}
       VERSION: ${{ needs.plan.outputs.version }}
+      # Checked by plan: the run's own commit, main's tip at launch.
+      SHA: ${{ inputs.sha }}
     steps:
+      # "Re-run failed jobs" runs this job without plan: the guard again.
+      - name: The maintainer launched this attempt
+        env:
+          MAINTAINER: ${{ vars.MAINTAINER }}
+        run: |
+          set -euo pipefail
+          for who in "$GITHUB_ACTOR" "$GITHUB_TRIGGERING_ACTOR"; do
+            [ -n "$MAINTAINER" ] && [ "${who,,}" = "${MAINTAINER,,}" ] || { echo "::error::launched by $who: only the maintainer (vars.MAINTAINER) runs this job"; exit 1; }
+          done
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.build.outputs.site-artifact }}
@@ -220,7 +262,7 @@ jobs:
       - name: The site is built from the tree the publication's review read
         run: |
           set -euo pipefail
-          version=$(node src/scripts/site/publication-check.mjs "$RUNNER_TEMP/site" src "$GITHUB_SHA")
+          version=$(node src/scripts/site/publication-check.mjs "$RUNNER_TEMP/site" src "$SHA")
           [ "$version" = "$VERSION" ] || { echo "::error::the site's version is $version, not $VERSION"; exit 1; }
 
       - name: Checkout widgets-dist
@@ -235,7 +277,7 @@ jobs:
         run: |
           set -euo pipefail
           [ "$WIDGETS_CHANGED" = true ] || { echo "No widget version to release."; exit 0; }
-          accepted=$(node src/scripts/widgets/release-check.mjs "$RUNNER_TEMP/new" widgets-dist src/widgets "$GITHUB_SHA")
+          accepted=$(node src/scripts/widgets/release-check.mjs "$RUNNER_TEMP/new" widgets-dist src/widgets "$SHA")
           [ -n "$accepted" ] || { echo "The archive adds nothing to widgets-dist."; exit 0; }
           cd widgets-dist
           [ "$(git rev-parse HEAD)" = "$BASE" ] || { echo "::error::widgets-dist moved since build read it ($BASE): run this workflow again"; exit 1; }
@@ -243,7 +285,7 @@ jobs:
           git add -A
           git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit --no-verify -q -m "Release $(echo $accepted)" -m "From $GITHUB_SHA, site $VERSION."
+            commit --no-verify -q -m "Release $(echo $accepted)" -m "From $SHA, site $VERSION."
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "Released: $(echo $accepted)" >> "$GITHUB_STEP_SUMMARY"
 
@@ -257,6 +299,13 @@ jobs:
           if git ls-remote --exit-code --heads origin site >/dev/null; then
             git fetch -q --depth=1 origin site
             git checkout -q -B site FETCH_HEAD
+            # A launch at an older publication's commit would roll the site
+            # back: only the version published, or a higher one.
+            current=$(git log -1 --format=%s | sed -n 's/^Publish the site //p')
+            if [ -n "$current" ] && [ "$current" != "$VERSION" ] && [ "$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -n1)" = "$current" ]; then
+              echo "::error::site $current is published: $VERSION is older, and would roll it back"
+              exit 1
+            fi
             echo "parent=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
             git rm -rq --ignore-unmatch .
           else
@@ -267,7 +316,7 @@ jobs:
           git add -A
           git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit --no-verify -q --allow-empty -m "Publish the site $VERSION" -m "From $GITHUB_SHA."
+            commit --no-verify -q --allow-empty -m "Publish the site $VERSION" -m "From $SHA."
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Checkout to push # zizmor: ignore[artipacked] -- this checkout only fetches the commits above and pushes them; it runs no code and uploads no artefact

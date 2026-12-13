@@ -1,22 +1,12 @@
 #!/usr/bin/env node
-// What a push to main asks of the release workflow (.github/workflows/release.yml):
-//
-// - `version-pr`: changesets are pending, so the Version Packages pull
-//   request is opened or brought up to date. No environment, no approval.
-// - `publish`: a published package's version in its package.json is not on
-//   npm yet, no changeset is pending, and this commit is the one that raises
-//   it (its first parent declares another): the Version Packages pull
-//   request has just merged, and what publishes is the tree its release
-//   review read (ADR 0030). A later push, its tree no longer that one, only
-//   warns. Only then does the `npm` environment (and its approval) come in. With changesets pending, changesets/action would version instead
-//   of publishing, so a version left unpublished behind a newer changeset is
-//   only reported: re-run the failed `publish` job of the Version Packages
-//   merge commit's run, whose checkout has no changeset
-//   (docs/operations/releasing.md).
-//
-// Neither: nothing to do. Most pushes to main are like this, and they no
-// longer leave a run waiting for an approval that publishes nothing (plan to
-// 0.8.0, M1).
+// What the commit the maintainer released asks of release.yml (ADR 0034):
+// `publish` when a published package's version in its package.json is not
+// on npm yet, no changeset is pending, and this commit is the one that
+// raises it (its first parent declares another), so what publishes is the
+// tree the release review read. Nothing unpublished: nothing to do, and the
+// run ends green (a dry dispatch). A version not on npm but not raised by
+// this commit, or with changesets pending, fails the plan: the dispatch
+// named the wrong commit.
 //
 // Usage: node scripts/release/release-plan.mjs   (writes to $GITHUB_OUTPUT when set)
 
@@ -34,7 +24,7 @@ export function pendingChangesets(files) {
 }
 
 /**
- * `{ versionPr, publish, unpublished }` from the pending changesets and, for
+ * `{ publish, unpublished }` from the pending changesets and, for
  * each published package, whether its version is on npm and the version its
  * package.json held at this commit's first parent.
  */
@@ -42,7 +32,22 @@ export function releasePlan({ changesets, packages }) {
   const left = packages.filter((p) => !p.private && !p.onNpm)
   const unpublished = left.map((p) => `${p.name}@${p.version}`)
   const raisedHere = left.every((p) => p.parentVersion !== p.version)
-  return { versionPr: changesets.length > 0, publish: left.length > 0 && changesets.length === 0 && raisedHere, unpublished }
+  return { publish: left.length > 0 && changesets.length === 0 && raisedHere, unpublished }
+}
+
+/**
+ * What the run does with `plan`: `{ ok, message }`. Something to publish,
+ * or nothing at all (a dry run), is ok; a version left unpublished that
+ * this commit can't publish means the launch named the wrong commit.
+ */
+export function verdict(plan, changesets) {
+  if (plan.publish) return { ok: true, message: `publishing ${plan.unpublished.join(", ")}` }
+  if (!plan.unpublished.length) return { ok: true, message: "every published version is on npm: nothing to publish" }
+  const why = changesets.length ? "changesets are pending" : "this commit isn't the one that raised the version"
+  return {
+    ok: false,
+    message: `${plan.unpublished.join(", ")} not on npm, but ${why}: launch release.yml at the commit of the release pull request's merge (docs/operations/releasing.md).`,
+  }
 }
 
 /** The version `dir`'s package.json held at this commit's first parent; null if it had none there. */
@@ -81,21 +86,18 @@ function main() {
   const packages = PUBLISHED.map((dir) => {
     const manifest = JSON.parse(readFileSync(path.join(root, dir, "package.json"), "utf8"))
     const { name, version } = manifest
-    // A package made private is never on npm: it must not ask for a publish on every push.
+    // A package made private is never on npm: it never asks for a publish.
     return manifest.private ? { name, version, private: true, onNpm: false } : { name, version, onNpm: onNpm(name, version), parentVersion: parentVersion(root, dir) }
   })
   const plan = releasePlan({ changesets, packages })
   console.log(`changesets pending: ${changesets.length}`)
   console.log(plan.unpublished.length ? `not on npm yet: ${plan.unpublished.join(", ")}` : "every published version is on npm")
-  if (plan.unpublished.length && !plan.publish) {
-    const why = changesets.length ? "changesets are pending" : "this push isn't the commit that raised the version"
-    console.log(
-      `::warning::${plan.unpublished.join(", ")} not on npm, but ${why}: not publishing from this push. Re-run the failed publish job of the Version Packages merge commit's run (docs/operations/releasing.md).`,
-    )
-  }
-  console.log(`version-pr=${plan.versionPr} publish=${plan.publish}`)
+  const { ok, message } = verdict(plan, changesets)
+  console.log(ok ? message : `::error::${message}`)
+  if (!ok) process.exit(1)
+  console.log(`publish=${plan.publish}`)
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `version_pr=${plan.versionPr}\npublish=${plan.publish}\n`)
+    appendFileSync(process.env.GITHUB_OUTPUT, `publish=${plan.publish}\n`)
   }
 }
 

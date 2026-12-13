@@ -38,10 +38,9 @@ name: Template canary
 # canary commit on top of dev's real, continuous history keeps that path
 # open, same as every other widget's dev branch in this project.
 #
-# Runs after every release.yml completion on main, including ones that only
-# opened/updated the Version Packages PR without actually publishing --
-# a harmless no-op re-check in that case (same published versions, same
-# result). `workflow_run` only guarantees release.yml's `npm publish` step
+# Runs after every successful release.yml run, which only the maintainer
+# launches, at main's tip (ADR 0034). A dry run, which published nothing,
+# skips the canary below. `workflow_run` only guarantees release.yml's `npm publish` step
 # has *finished*, not that the registry already *serves* what it accepted,
 # so the first step below waits for the versions on the triggering commit
 # to be visible before anything reads `npm view` or scaffolds.
@@ -61,8 +60,8 @@ name: Template canary
 
 on:
   # zizmor: ignore[dangerous-triggers] -- fired only by this repository's
-  # own "release" runs on main (pushes, never pull requests); no code from
-  # a pull request is checked out or run here.
+  # own "release" runs on main (the maintainer's dispatches, never pull
+  # requests); no code from a pull request is checked out or run here.
   workflow_run:
     workflows: ["release"]
     types: [completed]
@@ -83,18 +82,17 @@ env:
   CANARY_REPO: grist-widget-template
 
 jobs:
-  # release.yml runs on every push to main, but publishes only when a
-  # Version Packages pull request is merged. That commit is the one
-  # changesets tags create-grist-widget@<version>; any other push leaves the
-  # same version on npm, so there is nothing new to scaffold.
+  # release.yml runs only at main's tip, the commit it releases, and tags
+  # create-grist-widget@<version> there. A run whose commit is not the
+  # tagged one (a dry run) published nothing, so there is nothing new to
+  # scaffold.
   released:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     outputs:
       published: ${{ steps.tag.outputs.published }}
-      # The versions on the commit checked: what its release published, or
-      # what is already live when the run only updated the Version Packages
-      # pull request. Read through the API: no job checks the commit out.
+      # The versions on the commit checked: what its release published.
+      # Read through the API: no job checks the commit out.
       sdk_version: ${{ steps.tag.outputs.sdk_version }}
       cli_version: ${{ steps.tag.outputs.cli_version }}
     steps:
@@ -109,8 +107,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # release.yml only runs on pushes to main, so its commit is on main;
-          # say so rather than assume it. A dispatch from another branch stops here.
+          # release.yml only runs from main, so its commit is on main; say so
+          # rather than assume it. A dispatch from another branch stops here.
           STATUS="$(gh api "repos/${REPO}/compare/main...${HEAD_SHA}" --jq .status)"
           case "$STATUS" in
             identical|behind) ;;

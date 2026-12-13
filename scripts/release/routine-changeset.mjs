@@ -3,7 +3,8 @@
 // updates merged since the last release that reach a published package.
 // Dependabot can't write a changeset itself (scripts/check-changeset.sh lets
 // its pull requests through), so whoever prepares a release runs this before
-// merging the Version Packages pull request (docs/operations/releasing.md).
+// running `pnpm run version-packages` in the release pull request
+// (docs/operations/releasing.md).
 //
 // What counts as reaching a published package:
 // - create-grist-widget: any change under templates/grist-widget-template-vite/
@@ -94,7 +95,7 @@ function main() {
     return
   }
   writeFileSync(CHANGESET_FILE, text)
-  console.log(`Wrote ${CHANGESET_FILE}: commit it in a pull request before merging the Version Packages one.`)
+  console.log(`Wrote ${CHANGESET_FILE}: commit it in the release pull request, before "pnpm run version-packages".`)
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()

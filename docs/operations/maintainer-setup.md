@@ -28,8 +28,7 @@ All of it was in place on 2026-12-12, `main`'s ruleset last (checked on
   `publication` and `npm` remain the gate.
 - **The secret `CHANGESET_PUSH_TOKEN` stays unset**
   ([releasing.md](./releasing.md)). A token with `workflows` would be a
-  second identity holding it, and the Version Packages pull request must
-  come from `github-actions[bot]`, on `changeset-release/main`.
+  second identity holding it.
 - **No Actions policy is needed.** No workflow runs on
   `pull_request_target`, which GitHub blocks by default on public
   repositories since 2026-12-02. Leave that block in place.
@@ -88,20 +87,29 @@ left it blocked, until the `pull_request` run was re-run in full.
 
 ## The publication and npm
 
+The maintainer launches both (ADR 0034): `release.yml` and `publish.yml`
+run only on their dispatch, at the commit the agent names.
+
+- **The variable `MAINTAINER`** (Settings → Secrets and variables →
+  Actions → Variables): the maintainer's login. Each workflow's first job
+  fails in seconds for a run anyone else launches or re-runs. Unset, every
+  run fails there. Only the owner can set a variable on a repository of a
+  personal account, so the agents' identity can't change it; nor an
+  environment's, which would take precedence in its jobs. To set it:
+  `gh api -X POST repos/ArthurBlanchon/grist-widget-sdk/actions/variables -f name=MAINTAINER -f value=<login>`.
 - **`publication`** (Settings → Environments):
   - deployment branches: `main` only;
-  - the maintainer is its required reviewer, with "Prevent self-review" on;
+  - the maintainer is its required reviewer, with "Prevent self-review"
+    **off**: the run is the maintainer's own, so they approve it on the
+    run's page, right after launching it;
   - it holds the secret `SITE_DEPLOY_KEY`, the private half of the
     repository's only deploy key with write access.
-  
-  `publish.yml` names it only for a push that raises the site's version.
-  Approve only the run of the publication's own merge commit. With
-  "Prevent self-review", a run your account starts (your own merge, a
-  re-run) can't be approved, so publication pull requests are merged by
-  the agents' identity.
-- **`npm`:** the same reviewer. It takes `main` only. The Version
-  Packages pull request is merged by the agents' identity, and its run
-  approved only for that merge commit.
+
+  `publish.yml` names it only for a commit that raises the site's version.
+  Launch and approve only a run at the publication's own merge commit.
+- **`npm`:** the same reviewer, "Prevent self-review" off too. It takes
+  `main` only. Launch and approve only a run at the release pull
+  request's merge commit.
 - **`github-pages`** has no reviewer: Pages deploys only what a
   publication pushed to `site`.
 - **The old `widgets-dist` environment and its `WIDGETS_DIST_DEPLOY_KEY`**

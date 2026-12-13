@@ -12,7 +12,8 @@ belongs in an issue, not here (600 words at most).
 - [ ] **CI without crons or waiting runs:** no cron, no `owner-actions.yml`
   (#206 closed); `release.yml` and `publish.yml` launched by the
   maintainer at a reviewed commit; no Version Packages pull request; one
-  required check; no `dependabot.yml`; one on-demand `real-grist.yml`.
+  required check; no `dependabot.yml`; one on-demand `real-grist.yml`;
+  the `legacy` build target retired.
   Then the maintainer's settings (required check, security updates off,
   bypass, failure notifications).
 - [ ] **`pnpm status`:** a session's first view of the repository (runs on
@@ -31,7 +32,8 @@ belongs in an issue, not here (600 words at most).
 - [ ] Mermaid diagram 0.1.0 shipped elkjs without its notice
   ([ADR 0015](./docs/decisions/0015-widget-licences.md)): withdraw
   `/widgets/mermaid-diagram/0.1.0/` or add the licence beside it.
-- [ ] The OpenSSF Best Practices questionnaire (project 18069).
+- [ ] The OpenSSF Best Practices questionnaire (project 18069); the
+  deepmerge alert dismissed if still open (dev only, no fix).
 - [ ] A hosted Grist account and its API key, for a smoke run on
   docs.getgrist.com.
 - [ ] The six reference widgets onto 0.9.0, with cross-spawn 7.1.2 and

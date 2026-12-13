@@ -55,7 +55,11 @@ request, one required check, a release launched by a human.
    one (`AGENTS.md` lists the paths) is the agent's after one review by a
    fresh Opus subagent; a short verification follows only a blocking
    finding. Sonnet is used for broad, mechanical passes, never as a lock.
-   A weakened install defence is the maintainer's alone.
+   A change to the rules (`AGENTS.md`, the decision records, the
+   procedures) is sensitive too, and merges only when the batch's plan
+   named it before the maintainer's go, or on their go on the pull request.
+   A weakened install defence is the maintainer's alone. A test is never
+   skipped, deleted or weakened to get a check green.
 4. **Releasing:** the agent prepares the versions and changelogs, has the
    release review run (a fresh Opus subagent, the whole diff since the
    last release, naming the commit it read) and merges. The maintainer

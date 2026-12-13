@@ -34,7 +34,8 @@ rewritten to match (`TODO.md`, "Next batches").
    in widget code.
 4. **Proof first.** A test is kept only past the keep bar
    ([ADR 0032](./docs/decisions/0032-tests-keep-bar.md),
-   [`testing.md`](./docs/operations/testing.md)).
+   [`testing.md`](./docs/operations/testing.md)), and never skipped,
+   deleted or weakened to get a check green.
 5. **Public docs ship with behaviour,** under `apps/www/content/docs/`.
    Internal docs are rewritten in place, never appended to; no plan, log
    or summary is committed: a merged pull request is the record.
@@ -66,10 +67,10 @@ rewritten to match (`TODO.md`, "Next batches").
 | A green pull request that… | Merged by |
 | --- | --- |
 | Is ordinary (widgets, SDK, docs) | The agent |
-| Is **sensitive**: `.github/`, the build, release and publication scripts, `pnpm-workspace.yaml`, `.changeset/config.json`, `.claude/`, the SDK's runtime handling document data or URLs, a widget's CSP | The agent, after one review by a fresh Opus subagent ([`independent-review.md`](./docs/operations/independent-review.md)), posted on the pull request and answered |
-| Changes this file or a decision record | The agent, once the maintainer has read it (in the batch's plan or its close) |
+| Is **sensitive**: `.github/`, the build, release and publication scripts, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, a dependency added or a major, `.changeset/config.json`, `.claude/`, the SDK's runtime handling document data or URLs, a widget's CSP, a test removed | The agent, after one review by a fresh Opus subagent ([`independent-review.md`](./docs/operations/independent-review.md)), posted on the pull request and answered |
+| Changes this file, `docs/decisions/` or `docs/operations/` | The agent, after the same review, when the batch's plan named the change before the go; otherwise the maintainer's go on the pull request |
 | Weakens an install's defences (the `guardrails` check fails: `minimumReleaseAge`, the lockfile, a build script, `.npmrc`, `.githooks/`) | The maintainer only |
-| Is a release: versions and changelogs | The agent, after the release review (Opus, the whole diff since the last release, naming the commit it read) |
+| Is a release: versions and changelogs | The agent, after the release review (Opus, the whole diff since the last release), at the commit that review read; the maintainer launches the release at that commit |
 
 **The release itself** (npm, the site, a widget) is the maintainer's: they
 launch it and approve its environment. Agents never approve, reject or

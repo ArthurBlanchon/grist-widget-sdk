@@ -11,7 +11,7 @@ run-name: Publish at ${{ inputs.sha }}
 # (dev.gristwidgets.com, SITE_TARGET=dev), never by this workflow.
 #
 #   - `plan`: fails in seconds unless the maintainer launched it, from
-#     main, at a commit of main's; then whether that commit raises the
+#     main, at main's tip; then whether that commit raises the
 #     site's version. One that doesn't publishes nothing: the run ends
 #     green with a warning, and never names the environment.
 #   - `build`: with a read-only token and no secret, from the commit's
@@ -53,12 +53,12 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
     steps:
       # Fails in seconds unless the maintainer launched this run, from main,
-      # at a commit of main's (ADR 0034). An agent's dispatch stops here; the
-      # environment's reviewer stays the lock. A dispatched run runs this
-      # file as main's tip has it: it must be the file at that commit, which
-      # the publication's review read. Every script it runs comes from that
-      # commit's checkout.
-      - name: The maintainer, from main, at a commit of main's
+      # at main's tip (ADR 0034). An agent's dispatch stops here; the
+      # environment's reviewer stays the lock. Only the tip: a dispatched run
+      # runs this file as main's tip has it, so it must be the commit the
+      # publication's review read. Every job then checks out the run's own
+      # commit, which is `sha`.
+      - name: The maintainer, from main, at main's tip
         env:
           MAINTAINER: ${{ vars.MAINTAINER }}
           SHA: ${{ inputs.sha }}
@@ -72,19 +72,11 @@ jobs:
           done
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::run from $GITHUB_REF: run it from main"; exit 1; }
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a whole commit id, 40 lowercase hex characters"; exit 1; }
-          status=$(gh api "repos/$REPO/compare/$SHA...$GITHUB_SHA" --jq .status)
-          case "$status" in
-            identical|ahead) echo "Launched by $GITHUB_ACTOR at $SHA, on main." | tee -a "$GITHUB_STEP_SUMMARY" ;;
-            *) echo "::error::$SHA is not on main (compare: $status)"; exit 1 ;;
-          esac
-          file=.github/workflows/publish.yml
-          at_sha=$(gh api "repos/$REPO/contents/$file?ref=$SHA" --jq .sha)
-          at_tip=$(gh api "repos/$REPO/contents/$file?ref=$GITHUB_SHA" --jq .sha)
-          [ "$at_sha" = "$at_tip" ] || { echo "::error::$file changed on main since $SHA: this run would run a workflow the publication's review didn't read. Raise the site's version again in a new publication pull request"; exit 1; }
+          [ "$SHA" = "$GITHUB_SHA" ] || { echo "::error::$SHA is not main's tip ($GITHUB_SHA): a publication runs at its pull request's merge, before anything else merges. Raise the site's version again in a new publication pull request"; exit 1; }
+          echo "Launched by $GITHUB_ACTOR at $SHA, main's tip." | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.sha }}
           fetch-depth: 2
           persist-credentials: false
           sparse-checkout: |
@@ -128,7 +120,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.sha }}
           persist-credentials: false
 
       - name: Setup pnpm
@@ -225,7 +216,7 @@ jobs:
       WIDGETS_CHANGED: ${{ needs.build.outputs.widgets-changed }}
       SITE_DIGEST: ${{ needs.build.outputs.site-digest }}
       VERSION: ${{ needs.plan.outputs.version }}
-      # Checked by plan: a commit of main's, 40 hex characters.
+      # Checked by plan: the run's own commit, main's tip at launch.
       SHA: ${{ inputs.sha }}
     steps:
       # "Re-run failed jobs" runs this job without plan: the guard again.
@@ -264,7 +255,6 @@ jobs:
       - name: The commit and its history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.sha }}
           path: src
           fetch-depth: 0
           persist-credentials: false

@@ -82,10 +82,8 @@ good, and the site with them
    and contains `main`'s tip. Then give the maintainer the review's link
    and the command, with the merge commit on `main`:
    `gh workflow run publish.yml --ref main -f sha=<the merge commit>`
-   (or *Run workflow* in the Actions tab). The run publishes that
-   commit's tree, whatever merges after it, unless `publish.yml` itself
-   changes: then its `plan` refuses, and the publication needs a new pull
-   request.
+   (or *Run workflow* in the Actions tab). Merge nothing else into `main`
+   until they have launched it: `publish.yml` runs only at `main`'s tip.
 5. **After the merge, wait for the publication:** the maintainer launches
    it and approves its `publication` environment. Never launch it, and
    never approve, reject or cancel it yourself (`AGENTS.md`; a hook

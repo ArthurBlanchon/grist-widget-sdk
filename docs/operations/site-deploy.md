@@ -128,15 +128,15 @@ gh workflow run publish.yml --ref main -f sha=<the merge commit>
 ```
 
 (or *Run workflow* in the Actions tab). No run starts before they launch
-it. What merges after the publication's merge doesn't change what it
-publishes, unless it changes `publish.yml` itself: a dispatched run runs
-the workflow file as `main`'s tip has it, so `plan` refuses to run when
-that file differs from the commit's.
+it, and **the agent merges nothing else into `main` until they have**:
+`plan` accepts only `main`'s tip, because a dispatched run runs the
+workflow file as `main`'s tip has it. If something merged in between, the
+publication needs a new pull request raising the site's version again. A
+re-run of the run, later, keeps its own commit.
 `publish.yml` then runs:
 
 1. **`plan`** fails in seconds unless `vars.MAINTAINER` launched the run
-   (and any re-run), from `main`, at a commit of `main`'s, whose
-   `publish.yml` is the one on `main`'s tip. Then it reads
+   (and any re-run), from `main`, at `main`'s tip. Then it reads
    whether that commit raises the site's version. One that doesn't ends
    green with a warning, publishing nothing, and never names the
    `publication` environment.

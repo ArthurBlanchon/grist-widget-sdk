@@ -49,7 +49,7 @@ export type WidgetApiImpl = {
 
 export type CustomSectionApiImpl = {
   configure: (settings: Record<string, unknown>) => Promise<void>
-  mappings: () => Promise<Record<string, string | string[] | undefined> | null>
+  mappings: () => Promise<Record<string, string | string[] | null | undefined> | null>
 }
 
 /**

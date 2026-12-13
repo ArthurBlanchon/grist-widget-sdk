@@ -28,8 +28,9 @@ export type GristColumnsToMap = ReadonlyArray<string | GristColumnToMap>
 /**
  * Mapping returned by Grist between logical widget column names and real table column ids.
  * Single mappings are `string`; `allowMultiple` columns are `string[]`.
+ * Grist sends `null` for a declared single column left unmapped.
  */
-export type GristWidgetColumnMap = Record<string, string | string[] | undefined>
+export type GristWidgetColumnMap = Record<string, string | string[] | null | undefined>
 
 /** A row from `grist.onRecord` or `fetchTable`. Always carries a numeric `id`. */
 export type GristRowRecord<T = Record<string, unknown>> = T & { id: number }

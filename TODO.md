@@ -6,10 +6,6 @@ belongs in an issue, not here (600 words at most).
 
 ## Next batches (ADR 0034)
 
-- [ ] **The old process's leftovers:** `routine-changeset.mjs` (it
-  counts Dependabot's commits, and there are none now) and what cites it;
-  `release.yml`'s pointers to `releasing.md`'s one-time setup, now in
-  `maintainer-setup.md`.
 - [ ] **A first release on the new cycle,** launched by the maintainer,
   then a short look back.
 
@@ -27,8 +23,6 @@ belongs in an issue, not here (600 words at most).
 
 ## Product
 
-- [ ] **`w.mappings` spells Grist's `null`:** add `| null` to
-  `GristWidgetColumnMap`, with the API report, and one `basesOf` helper.
 - [ ] **A fresh install in the real-Grist check:** no mapping, no options,
   nothing linked; the mapping screen, then the widget once mapped in
   Grist's own panel, and "Open configuration" clicked as a person does.

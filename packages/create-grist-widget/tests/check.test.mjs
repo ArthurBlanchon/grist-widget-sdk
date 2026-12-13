@@ -51,3 +51,14 @@ describe("check's default output", () => {
     expect(readFileSync(path.join(template, ".gitignore"), "utf8").split("\n")).toContain(out)
   })
 })
+
+describe("check's browser", () => {
+  // Widget repositories run `check` with no --browser: it stays Chromium.
+  // The comparison with a release is Chromium's pixels on both sides.
+  it("is Chromium unless Firefox is asked for, and never Firefox with --baseline", () => {
+    expect(parseArgs([]).browser).toBe("chromium")
+    expect(parseArgs(["--browser", "firefox", "w"]).browser).toBe("firefox")
+    expect(() => parseArgs(["--browser", "webkit"])).toThrow(/chromium or firefox/)
+    expect(() => parseArgs(["--browser", "firefox", "--baseline", "dist"])).toThrow(/--baseline/)
+  })
+})

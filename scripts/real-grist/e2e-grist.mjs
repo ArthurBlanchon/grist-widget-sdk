@@ -15,7 +15,7 @@ export * from "../../packages/create-grist-widget/src/check.mjs"
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const argv = process.argv.slice(2)
   // Folders are required here: an empty list (a workflow's empty $DIRS) is a mistake, not the root.
-  if (!argv.some((a, i) => !a.startsWith("--") && !["--out", "--baseline", "--grist-url", "--timeout"].includes(argv[i - 1]))) {
+  if (!argv.some((a, i) => !a.startsWith("--") && !["--out", "--baseline", "--browser", "--grist-url", "--timeout"].includes(argv[i - 1]))) {
     console.error("Usage: pnpm e2e:grist <widget dir>... (the options of create-grist-widget check)")
     process.exit(2)
   }

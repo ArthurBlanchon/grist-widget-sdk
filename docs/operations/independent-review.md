@@ -3,29 +3,27 @@
 > Read this when `AGENTS.md`'s "Who merges what" asks for a review: a
 > sensitive pull request, a change to the rules, a release.
 
-The agent that wrote a change shares its assumptions; a fresh session
-with no context but the pull request reads it instead.
+A fresh session, with no context but the pull request, sees what its
+author's assumptions hide.
 
 ## A sensitive pull request
 
-1. **Bring the branch up to date with `main`,** then start a fresh Opus
-   subagent with the prompt below, only the number filled in, so the
-   author can't steer it.
-2. **Post its report** on the pull request as returned, naming the head
-   it read.
+1. **Start a fresh Opus subagent** with the prompt below, only the number
+   filled in, so the author can't steer it.
+2. **Post its report** as returned, naming the head it read.
 3. **Answer every finding** in one comment: a fix pushed, or one line on
-   why not. A blocking finding is fixed; a should-fix when it is a defect
-   in what the change does, or what `AGENTS.md` requires and the change
-   lacks (docs, a changeset, a test). Never wording or style. A security
-   finding stays open until the maintainer decides: the author never
-   weighs it.
-4. **After a blocking finding's fix,** a fresh Opus subagent verifies it
-   with the second prompt, posted too. A finding still open after that
-   goes to the maintainer.
-5. **Merge pinned** to the head the last review read, or to the head after
-   it that only adds the fixes the answer names and a merge of `main`:
+   why not. Fix what blocks, and a should-fix that is a defect or a
+   missing doc, changeset or test. The simplest fix first: narrow or
+   remove before adding mechanism. A security finding stays open until
+   the maintainer decides.
+4. **One verification, never two.** After a blocking finding's fix, a
+   fresh Opus subagent verifies it with the second prompt, posted too.
+   What it still finds goes to the maintainer, with the options.
+5. **Thirty minutes.** Unmerged half an hour after it opened, a pull
+   request stops: the maintainer hears where it stands, and the options.
+6. **Merge pinned** to the head the last review read, or to one adding
+   only the fixes the answer names and a merge of `main`:
    `gh api -X PUT repos/ArthurBlanchon/grist-widget-sdk/pulls/<n>/merge -f sha=<head> -f merge_method=squash`.
-   Anything else pushed after the review gets the verification too.
 
 ```text
 You are the independent reviewer of pull request #<n> of
@@ -39,10 +37,11 @@ the SDK's runtime and code handling a document's data.
 
 Report, the most severe first: blocking (it breaks something, or opens a
 hole no decision record accepts); should fix (a defect in what the change
-does, or what AGENTS.md requires and the change lacks); nit. Never wording
-or style. Ask for a test only naming the regression it would catch that
-the checks miss (docs/operations/testing.md). Give file, line, the
-failure and a fix, or "no finding" with what you checked. Name the head
+does, or what AGENTS.md requires and the change lacks); nit. Rate by the
+failure likely here, not the worst one conceivable; propose the simplest
+fix. Never wording or style. Ask for a test only naming the regression it
+would catch that the checks miss (docs/operations/testing.md). Give file,
+line, the failure and a fix, or "no finding" with what you checked. Name the head
 commit you reviewed.
 ```
 

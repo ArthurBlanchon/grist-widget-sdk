@@ -26,4 +26,4 @@ held is now taken by hand, in an update the maintainer asks for:
   support it.
 
 After a milestone or a first release on a new cycle, a short look back:
-what slowed the work, each as a `TODO.md` item.
+what slowed the work, each as an issue.

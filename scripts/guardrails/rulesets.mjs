@@ -58,9 +58,11 @@ export function mainRuleset() {
         type: "required_status_checks",
         parameters: {
           do_not_enforce_on_create: false,
-          // A pull request is checked against main as it is when it
-          // merges: a fix to main's supply-chain checker applies to it.
-          strict_required_status_checks_policy: true,
+          // Not up to date with main: pull requests merge one after
+          // another on their own `gate`, main's run checks the result
+          // (ADR 0034). `supply-chain` judges each by main's checker as it
+          // was when its checks ran.
+          strict_required_status_checks_policy: false,
           required_status_checks: ["gate"].map((context) => ({ context, integration_id: ACTIONS_APP })),
         },
       },

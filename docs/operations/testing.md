@@ -48,17 +48,36 @@
   `AC-keyboard`, `AC-narrow` and `AC-readonly` are proved by the
   real-Grist check (`--standard`), with no test.
 
+## Pull requests and main
+
+A pull request runs fast checks; `main` runs everything
+([ADR 0034](../decisions/0034-the-solo-factory.md)).
+`scripts/ci/changes.mjs` picks the jobs.
+
+- **On a pull request,** what its diff needs: the SDK's tests, typecheck,
+  lint, API report and bench; the CLI's tests and lint; the site's and the
+  template's lint and the site's build; `repo`, `workflows`,
+  `supply-chain`, `dependency-review` and `changeset`; and the `widgets`
+  matrix's static part (spec checks, typecheck, lint, tests, build, bundle
+  size). A widget's own change runs it alone; a change to `_shared`, the
+  SDK, the checks, the lockfile or CI runs them all.
+- **On `main`,** every push runs every job, each commit in its own run:
+  the same for every widget, then React 18, the packed SDK and CLI, the
+  template's deploy and size budget, and each widget in a real Grist.
+
+A widget or the SDK is proven in a real Grist before its release, not
+before its merge: a release is prepared only at a green `main`.
+
 ## Real Grist
 
 The emulator checks the SDK alone; these run the widgets in a real Grist
 ([ADR 0002](../decisions/0002-real-grist-only.md)).
 
-- **On every pull request:** `ci.yml`'s `widgets` matrix (batches of 8,
-  from `scripts/ci/changes.mjs`). A widget's own change runs it alone; a
-  change to `_shared`, the SDK, the e2e harness, the lockfile or CI runs
-  them all. Each runs its spec checks, typecheck, lint, tests, build,
-  bundle size and the real-Grist check on the pinned image with the
-  standard criteria ([ADR 0018](../decisions/0018-standard-criteria.md)).
+- **On `main`:** `ci.yml`'s `widgets` matrix (batches of 8), after its
+  static checks: the real-Grist check on the pinned image with the
+  standard criteria ([ADR 0018](../decisions/0018-standard-criteria.md)),
+  axe, both themes, and each widget compared with its last release in the
+  job's summary.
 - **On demand:** `real-grist.yml` runs every catalog widget with the
   standard criteria, Grist's gallery serving the catalog's ids
   (`scripts/widgets/gallery-check.mjs`), every declared type written and

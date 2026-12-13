@@ -67,8 +67,8 @@ Start with `pnpm new-widget <slug>`, and write `SPEC.md` before any code.
 
 `pnpm check:widgets` (`--sizes` after a build) enforces most of the above.
 In a real Grist: `pnpm e2e:grist widgets/<slug> --build --axe --themes --standard`.
-CI compares each widget with its last release: when pixels changed, open
-`<slug>-diff.png` and say in the pull request whether it is intended.
+On `main`, CI compares each widget with its last release: when pixels
+changed, open `<slug>-diff.png`; fix it before a release unless intended.
 
 ## Versions
 

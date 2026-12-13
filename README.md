@@ -59,7 +59,7 @@ pnpm --filter grist-widget-sdk build
 
 ## Working in this repo
 
-Work starts from the maintainer's brief in a conversation; [`TODO.md`](./TODO.md) lists the work left; ship code, docs, tests and a changeset together. Details: [`AGENTS.md`](./AGENTS.md).
+Work starts from the maintainer's brief in a conversation; the work left is [GitHub issues](https://github.com/ArthurBlanchon/grist-widget-sdk/issues); ship code, docs, tests and a changeset together. Details: [`AGENTS.md`](./AGENTS.md).
 
 ## AI-agent friendly docs
 

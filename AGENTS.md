@@ -24,8 +24,9 @@ Where another file contradicts this one, this one wins.
 ## The contract
 
 1. **Work starts from the maintainer's brief,** in the conversation.
-   Nothing starts on a schedule. [`TODO.md`](./TODO.md) is the work left:
-   an item done leaves it in the same pull request.
+   Nothing starts on a schedule. The work left is GitHub issues; a pull
+   request that finishes one says `Closes #n`, and a merged pull request
+   is the record.
 2. **Nothing waits on the maintainer unless they launched it:** no
    scheduled run, no bot pull request, no run left pending their approval.
 3. **Public exports only:** `grist-widget-sdk` entry points, never
@@ -60,8 +61,11 @@ Where another file contradicts this one, this one wins.
    touched package's tests, `typecheck` and `lint` (CI runs the rest). Its
    body: Problem, Change, Verification, Tests kept; `Closes #n` when it
    fixes an issue.
-4. **The merge:** squash, then wait for `main`'s `ci` run on that push.
-   The merge is done when it is green; if it is red, fix or revert at once.
+4. **The merge:** squash once its `gate` is green, without waiting for
+   `main` between merges. After the last merge of a series, wait for
+   `main`'s `ci` run, which adds the slow checks (the smokes, the widgets
+   in a real Grist); if it is red, fix or revert at once. A release is
+   prepared and handed over only at a green `main`.
 5. **The close:** what merged, what to try on `dev.gristwidgets.com`,
    what is ready to release, the risks left open.
 
@@ -85,7 +89,7 @@ private advisory ([`SECURITY.md`](./SECURITY.md)).
 ## Three ways to hurt yourself
 
 1. **Trusting the emulator over real Grist.** A widget is proven in a real
-   Grist (`pnpm e2e:grist`), never in a seeded preview
+   Grist (`pnpm e2e:grist`) before its release, never in a seeded preview
    ([ADR 0002](./docs/decisions/0002-real-grist-only.md)).
 2. **Weakening the install to get green:** a `minimumReleaseAgeExclude`
    entry, a lockfile the registry doesn't vouch for, a build script let

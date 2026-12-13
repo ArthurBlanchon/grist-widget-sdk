@@ -60,12 +60,12 @@ about a widget's runtime: the real-Grist check does
    Verification (the reproduction red then green, the real-Grist lines),
    Tests kept (or none); `Closes #n`.
 8. **Watch it:** subscribe to its activity and end the turn. Fix a red
-   check by reproducing it first. Say in the pull request whether a change
-   on screen in the comparison with the last release is intended.
-9. **Merge** when green, up to date with `main`, and, if sensitive, at
-   the head `independent-review.md`'s step 5 names, every finding
-   answered (a blocking fix verified first). Squash; never `--admin`, never
-   past a red check. Then wait for `main`'s `ci` run on it; red, fix or
-   revert at once.
+   check by reproducing it first.
+9. **Merge** when `gate` is green and, if sensitive, at the head
+   `independent-review.md`'s step 5 names, every finding answered (a
+   blocking fix verified first). Squash; never `--admin`, never past a red
+   check. After a series' last merge, wait for `main`'s `ci` run: red, fix
+   or revert at once. A change on screen in its comparison with the last
+   release is fixed unless intended.
 10. **After the merge,** for a widget: one comment on the issue that the
     fix is on `dev.gristwidgets.com` and ships with the next release.

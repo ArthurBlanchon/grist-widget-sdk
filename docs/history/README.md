@@ -1,8 +1,9 @@
 # History
 
 Finished plans, reviews and the old backlog, kept for the reasoning behind
-decisions. Nothing here is current: work left is in [`TODO.md`](../../TODO.md),
-and the rules in force in [`AGENTS.md`](../../AGENTS.md) and
+decisions. Nothing here is current: work left is in
+[GitHub issues](https://github.com/ArthurBlanchon/grist-widget-sdk/issues)
+(`TODO.md` until 2026-12-13), and the rules in force in [`AGENTS.md`](../../AGENTS.md) and
 [`docs/decisions/`](../decisions/).
 
 | File | What it was |

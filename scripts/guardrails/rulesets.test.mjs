@@ -16,8 +16,8 @@ test("main: gate from GitHub Actions only, the admin role's bypass in a pull req
   assert.equal(pr.require_code_owner_review, true)
   assert.equal(pr.dismiss_stale_reviews_on_push, true)
   assert.equal(pr.required_approving_review_count, 0)
-  // Up to date with main before it merges: checked against main as it is.
-  assert.equal(r.rules.find((x) => x.type === "required_status_checks").parameters.strict_required_status_checks_policy, true)
+  // Not required up to date with main: pull requests merge one after another (ADR 0034).
+  assert.equal(r.rules.find((x) => x.type === "required_status_checks").parameters.strict_required_status_checks_policy, false)
 })
 
 test("widgets-dist, site and gh-pages: only a deploy key creates, updates, deletes or force-pushes them", () => {

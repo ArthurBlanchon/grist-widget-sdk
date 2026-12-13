@@ -2,6 +2,8 @@
 
 - **Status:** accepted on its merge, on the maintainer's go of 2026-12-13
   for the target operating model
+- **Amended by:** the maintainer's brief of 2026-12-13 (below): pull
+  requests run fast checks and `main` everything; the work left is issues
 - **Date:** 2026-12-13
 - **Supersedes:** the process records [0004](../history/decisions/0004-release-train.md),
   [0012](../history/decisions/0012-merge-authority.md), [0020](../history/decisions/0020-agents-on-issues.md),
@@ -49,8 +51,9 @@ request, one required check, a release launched by a human.
    installed widget without the maintainer's release; the install's
    defences hold. Everything else serves speed.
 2. **A batch:** the maintainer's brief, a plan of ten lines at most, their
-   go for the batch, small pull requests, each merge followed until
-   `main`'s run on it is green, and a close in the conversation.
+   go for the batch, small pull requests merged on their own `gate`,
+   `main`'s run followed until green after the last one, and a close in
+   the conversation.
 3. **Merging:** an ordinary green pull request is the agent's. A sensitive
    one (`AGENTS.md` lists the paths) is the agent's after one review by a
    fresh Opus subagent; a short verification follows only a blocking
@@ -71,11 +74,11 @@ request, one required check, a release launched by a human.
    scheduled run; no Dependabot version or security update pull requests
    (its alerts stay, they launch nothing); dependency updates are a batch
    the maintainer asks for.
-6. **What breaks on `main` is seen by the session:** it waits for the run
-   of each merge, and each session starts from the repository's state
-   (`pnpm status`, a later batch).
+6. **What breaks on `main` is seen by the session:** it waits for
+   `main`'s run after a series of merges, and each session starts from the
+   repository's state (`pnpm status`).
 7. **Docs are budgeted and rewritten in place.** `AGENTS.md` about 1,000
-   words, `TODO.md` 600; no plan, log or pull request summary committed.
+   words; no plan, log or pull request summary committed.
    A decision in force is rewritten in place when it changes; git keeps
    its history. The process records above move to `docs/history/`.
 8. **The site** shows the catalog's widgets only: no external widget.
@@ -93,7 +96,30 @@ request, one required check, a release launched by a human.
   review reads everything before it reaches anyone.
 - A new Grist that breaks a widget, or a dependency fix, is seen at the
   next batch that runs the check, not within a week by a cron.
-- The migration runs in batches (`TODO.md`): these rules first, the site,
-  CI without crons or waiting runs, `pnpm status`, the docs' diet, then
-  a first release on the new cycle. Until each lands, the older
-  mechanics it replaces stay in the files and this record decides.
+- The migration ran in batches: these rules first, the site, CI without
+  crons or waiting runs, `pnpm status`, the docs' diet, then a first
+  release on the new cycle. Until each lands, the older mechanics it
+  replaces stay in the files and this record decides.
+
+## Amendment, 2026-12-13
+
+A pull request took about 14 minutes: 6.5 of CI, 3.5 of them in the
+real-Grist check, and 7 waiting for `main`'s run before the next merge.
+Following T3 Code:
+- **Pull requests run fast checks; `main` runs everything.** A pull
+  request runs the jobs its diff needs, the widgets' static checks
+  included; a push to `main` runs every job, the smokes, React 18, the
+  size budget and the widgets in a real Grist too, each commit in its own
+  run. `supply-chain`, `dependency-review` and `changeset` stay on pull
+  requests. A widget or the SDK is proven in a real Grist before its
+  release, no longer before its merge
+  ([testing.md](../operations/testing.md)).
+- **Merges chain.** A pull request merges once its `gate` is green, not
+  up to date with `main`; the session waits for `main`'s run once, after
+  the last merge of a series, and fixes or reverts a red one at once. A
+  release is prepared and handed over only at a green `main`.
+- **The work left is GitHub issues,** not `TODO.md`: a pull request that
+  finishes one closes it. No label, template or format is added.
+
+The price: a defect only the slow checks find lands on `main`, possibly
+under later merges, and is fixed or reverted there before any release.

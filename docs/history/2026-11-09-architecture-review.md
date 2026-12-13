@@ -10,7 +10,7 @@ title: Architecture review — 2026-11-09
 > the whole monorepo (SDK, emulator, app chrome, CLI, template, CI, site,
 > registry), read for performance, robustness, security and simplicity, with
 > the core design open to challenge. The ordered work it leads to is in
-> [`TODO.md`](../../TODO.md).
+> `TODO.md`.
 
 ## 1. Verdict
 

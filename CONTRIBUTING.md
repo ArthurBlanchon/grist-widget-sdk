@@ -8,27 +8,30 @@ other agents that support `AGENTS.md` read it natively.
 ## Workflow
 
 - Plan in conversation with the maintainer.
-- Track the work in [`TODO.md`](./TODO.md): the one ordered list of work
-  left. Finished plans and superseded records are in
-  [`docs/history/`](./docs/history/).
+- Track the work left in [GitHub issues](https://github.com/ArthurBlanchon/grist-widget-sdk/issues):
+  a pull request that finishes one says `Closes #n`. Finished plans and
+  superseded records are in [`docs/history/`](./docs/history/).
 - Record a lasting choice in [`docs/decisions/`](./docs/decisions/).
 - Ship history through `pnpm changeset`, which generates the packages'
   `CHANGELOG.md` files on release.
 
 ## CI
 
-`.github/workflows/ci.yml` runs every check a pull request into `main`
-needs:
+`.github/workflows/ci.yml` runs the checks of a pull request into `main`,
+and of `main` itself:
 - its `changes` job picks the jobs a diff needs (`scripts/ci/changes.mjs`,
-  one rule per job);
+  one rule per job): a pull request runs the fast checks, a push to `main`
+  runs every job, the widgets in a real Grist included
+  ([testing.md](./docs/operations/testing.md));
 - its `gate` job passes when those passed, and `supply-chain` (nothing
   in the change weakens what protects an install). It is the check
-  `main`'s ruleset requires, on a branch up to date with `main`
+  `main`'s ruleset requires
   ([maintainer-setup.md](./docs/operations/maintainer-setup.md)).
 
 A docs-only pull request runs almost nothing and still merges without a
 bypass. A new check is three changes: a job in `ci.yml`, a rule in
-`changes.mjs`, and an entry in `gate`'s `needs`.
+`changes.mjs` (or `MAIN_ONLY` for a slow one), and an entry in `gate`'s
+`needs`.
 
 ## Language
 

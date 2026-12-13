@@ -16,7 +16,7 @@ at build time (`scripts/build-template.mjs`).
   - Run the changed `upgrade` (or scaffold), then `pnpm typecheck`,
     `pnpm lint`, `pnpm test`, `pnpm build` and `pnpm e2e:grist <dir>`.
   - CI's `create-widget` job scaffolds, upgrades and builds with the
-    packed CLI and SDK on every pull request touching `packages/`;
+    packed CLI and SDK on every push to `main`;
     `template-canary.yml` scaffolds and deploys with the published ones.
 - **Before `upgrade` rewrites an older widget's `src/main.tsx`,** compare it
   with the template's, and move what is the widget's own (a provider, a

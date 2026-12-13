@@ -42,7 +42,7 @@ GPL-3.0), through Mermaid 12's default ELK layout.
   stubbed for every widget (`_shared/lib/no-elk.ts`).
 - Mermaid diagram 0.1.0 stays published with elkjs and no notice: a
   released version is never rebuilt (ADR 0013). Whether to withdraw it or
-  add a notice next to it is the maintainer's call (TODO.md §0).
+  add a notice next to it is the maintainer's call (#287).
 - Workspace packages (grist-widget-sdk, `_shared`, MIT, this repository's)
   aren't listed, nor code a package vendors in its own files: that is the
   package's to declare.

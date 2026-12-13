@@ -15,16 +15,22 @@ export const REACT_18 = {
   "@types/react-dom": "^18.3.1",
 }
 
-/** pnpm-workspace.yaml's overrides, with every React entry on 18. */
+/**
+ * pnpm-workspace.yaml's overrides, with every React entry on 18. Only the
+ * `overrides:` section changes: the catalog names the same packages first.
+ */
 export function withReact18Overrides(yaml) {
-  let out = yaml
+  const section = /^overrides:\n((?: .*\n|#.*\n|\n)*)/m.exec(yaml)
+  if (!section) throw new Error("pnpm-workspace.yaml has no override for react")
+  let out = section[1]
   for (const [name, range] of Object.entries(REACT_18)) {
     const key = name.startsWith("@") ? `'${name}'` : name
     const line = new RegExp(`^(  ${key.replace(/[/@']/g, "\\$&")}): .*$`, "m")
     if (!line.test(out)) throw new Error(`pnpm-workspace.yaml has no override for ${name}`)
     out = out.replace(line, `$1: ${range}`)
   }
-  return out
+  const start = section.index + section[0].length - section[1].length
+  return yaml.slice(0, start) + out + yaml.slice(start + section[1].length)
 }
 
 /** packages/core/package.json with its React type packages on 18. */

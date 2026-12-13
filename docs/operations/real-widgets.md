@@ -1,7 +1,7 @@
 # Real widgets
 
-> Read this before touching `.github/workflows/real-widgets.yml` or
-> `scripts/real-widgets/`, or when an SDK pull request's real-widgets job
+> Read this before touching `.github/workflows/real-widgets.yml`,
+> `.github/workflows/real-grist.yml` or `scripts/real-widgets/`, or when an SDK pull request's real-widgets job
 > turns red.
 
 The SDK's own tests and the emulator check the SDK in isolation. The **Real
@@ -16,7 +16,7 @@ its `main` branch on every run.
 | When | What |
 | --- | --- |
 | A pull request or a push to `main` touching `packages/core`, `packages/create-grist-widget` or these scripts (a job of `ci.yml`) | Each reference widget's `dev` branch (its default branch if it has none), with its `grist-widget-sdk` and `create-grist-widget` pointed at the PR's packed builds: typecheck, test, build |
-| On demand (Actions → Real widgets → Run workflow): in a batch that changes the SDK or the CLI, and before an npm release | The same, plus each build embedded in a real Grist, with a screenshot per widget |
+| On demand, in **Real Grist** (`real-grist.yml`, below) | The same, plus each build embedded in a real Grist, with a screenshot per widget |
 
 A widget that fails is checked again with the published versions its
 lockfile pins. If those fail too, the widget was already failing: the run
@@ -47,20 +47,39 @@ standard criteria (`--standard`, plan 0.8 §3):
   `readonly=true`) renders without an error, and a widget asking for full
   access shows the SDK's read-only alert.
 
-**Each week** (Tuesday, and on demand: Actions → Widgets on Grist's latest),
-`widgets-latest-grist.yml` runs every catalog widget in
-`gristlabs/grist:latest` instead of the pin. It also starts that Grist with the catalog's list added as a plugin, the way
-the docs tell an administrator to (`scripts/widgets/gallery-check.mjs`), and
-checks that its gallery serves every catalog id next to Grist Labs' own
-widgets ([ADR 0014](../decisions/0014-catalog-lists.md)). Run it alone with
-`node scripts/widgets/gallery-check.mjs` (Docker). It reports and never
-blocks:
-- a failure of the real-Grist step, on `main`, opens the issue "Catalog
-  widgets fail on Grist's latest image", or comments on it while it stays
-  open (an install or a build failing first reports nothing);
-- the next passing run closes it.
+## Real Grist, on demand
 
-When it fails:
+`real-grist.yml` runs, in one run, everything only a real Grist shows:
+- the reference widgets, each build embedded in a real Grist (the table
+  above);
+- every catalog widget, with the standard criteria, then Grist's gallery
+  serving every catalog id next to Grist Labs' own widgets, with the
+  catalog's list added as a plugin the way the docs tell an administrator
+  to (`scripts/widgets/gallery-check.mjs`,
+  [ADR 0014](../decisions/0014-catalog-lists.md));
+- the SDK's writes, every declared type written and read back
+  (`write-round-trip.mjs`), and declared references read as row ids
+  (`ref-read.mjs`, [ADR 0022](../decisions/0022-declared-references-read-ids.md)).
+
+Its `grist` input picks the image: `pinned` (the default) or `latest`
+(`gristlabs/grist:latest`, before the pin moves). Nothing runs it on a
+schedule ([ADR 0034](../decisions/0034-the-solo-factory.md)): an agent
+launches it in a batch that changes the SDK, the CLI or the catalog,
+before an npm release or a publication, and with `latest` when a Grist
+release is out:
+
+```bash
+gh api -X POST repos/ArthurBlanchon/grist-widget-sdk/actions/workflows/real-grist.yml/dispatches \
+  -f ref=<branch> -f 'inputs[grist]=latest'
+```
+
+It reports on its run and writes nothing: whoever launched it reads it.
+The gallery step compares the branch's catalog with the list the
+production site serves: a widget, or a major, not published yet fails it
+until the publication. A failure on the pinned image is a regression of
+the branch, read as the same check's failure in CI.
+
+When it fails on `latest`:
 1. Open the run: its summary names the image's version and each widget's
    result, and the screenshots are in its artifacts.
 2. Reproduce with `docker pull gristlabs/grist:latest`, then

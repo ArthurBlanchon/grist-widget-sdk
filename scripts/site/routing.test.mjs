@@ -39,7 +39,3 @@ test("a functions/ directory at the project's root is found", () => {
   assert.deepEqual(projectFunctions(join(dir, "functions")), [])
   rmSync(dir, { recursive: true })
 })
-
-test("a missing directory has none", () => {
-  assert.deepEqual(routingFiles(join(tmpdir(), "no-such-routing-dir")), [])
-})

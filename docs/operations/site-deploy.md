@@ -43,8 +43,8 @@ Both origins run `scripts/build-site.mjs`, which assembles `./site`:
 | old URLs | one-line pages that send to where a page moved (`scripts/site/redirects.mjs`) |
 
 ```bash
-node scripts/build-site.mjs                                # gristwidgets.com
-SITE_BASE=/grist-widget-sdk/ node scripts/build-site.mjs   # github.io
+node scripts/build-site.mjs                                # a domain root (gristwidgets.com, dev)
+SITE_BASE=/grist-widget-sdk/ node scripts/build-site.mjs   # github.io's subpath
 ```
 
 `SITE_BASE` is the only base setting. The script derives every other base
@@ -61,15 +61,14 @@ path of the demo pages), so they cannot disagree.
   (`DEV_URL`, by default `https://dev.gristwidgets.com`), with no redirect,
   so a document that installed a `/dev/` URL never moves onto dev's code
   by itself, and to the widget's page.
-- **`dev`**: what `main` builds, on its own origin. Every widget built from
+- **`dev`**, or unset: what `main` builds, on its own origin, and any
+  other build (a preview, a local run). Every widget built from
   source at `/dev/`, a version not released yet served from that build;
   it never waits for a release, and its `_headers` add
   `X-Robots-Tag: noindex`.
 - Both fail when `widgets-dist` can't be fetched or doesn't exist
   (`WIDGETS_DIST=none` skips it on purpose), rather than serve every
   released version as missing.
-- **unset**: a pull request's or a local build, as before the publication:
-  a version not released yet served from its `/dev/` build.
 
 ```bash
 SITE_TARGET=production node scripts/build-site.mjs   # what a publication serves

@@ -9,12 +9,10 @@
 //   is, with no redirect, so a document that installed a /dev/ URL is
 //   never moved onto dev's code without its owner choosing it.
 // - `dev`: what `main` builds, on an origin of its own
-//   (dev.gristwidgets.com). The released versions, and every widget built
-//   from source at /widgets/<slug>/dev/, a version not released yet served
-//   from that build. Never waits, never indexed (`X-Robots-Tag`).
-// - unset (`legacy`): today's deploy, until the publication replaces it. A
-//   build of `main` waits for the release job and serves only released
-//   versions, any other build serves an unreleased one from its source.
+//   (dev.gristwidgets.com), and any other build (a preview, a local run:
+//   SITE_TARGET unset). The released versions, and every widget built from
+//   source at /widgets/<slug>/dev/, a version not released yet served from
+//   that build. Never waits, never indexed (`X-Robots-Tag`).
 
 export const TARGETS = ["production", "dev"]
 
@@ -23,14 +21,10 @@ export const DEFAULT_DEV_URL = "https://dev.gristwidgets.com"
 
 /**
  * How a build behaves, from its environment:
- * - `target`: `production`, `dev` or `legacy`;
+ * - `target`: `production`, or `dev` (SITE_TARGET unset included);
  * - `buildSource`: each widget built from source at /dev/;
  * - `serveUnreleased`: a declared version widgets-dist lacks is served from that build;
- * - `waitForRelease`: a version widgets-dist lacks is waited for (legacy `main` only);
  * - `failOnUnreleased`: a version widgets-dist lacks fails the build;
- * - `failOnFetchError`: widgets-dist that can't be fetched fails the build,
- *   rather than every released version counted as missing (and, in dev,
- *   served from source under its number);
  * - `noindex`: every response asks not to be indexed;
  * - `devUrl`: where dev is, for production's one-line pages.
  */
@@ -41,22 +35,9 @@ export function siteTarget(env) {
   if (raw === "production") {
     // Only production's /dev/ pages use it.
     if (!/^https:\/\/[^/\s]+(\/[^\s]*)?$/.test(devUrl)) throw new Error(`DEV_URL is ${JSON.stringify(devUrl)}: expected an https URL`)
-    return { target: raw, buildSource: false, serveUnreleased: false, waitForRelease: false, failOnUnreleased: true, failOnFetchError: true, noindex: false, devUrl }
+    return { target: raw, buildSource: false, serveUnreleased: false, failOnUnreleased: true, noindex: false, devUrl }
   }
-  if (raw === "dev") {
-    return { target: raw, buildSource: true, serveUnreleased: true, waitForRelease: false, failOnUnreleased: false, failOnFetchError: true, noindex: true, devUrl }
-  }
-  const isMainBuild = env.CF_PAGES_BRANCH ? env.CF_PAGES_BRANCH === "main" : env.GITHUB_REF === "refs/heads/main"
-  return {
-    target: "legacy",
-    buildSource: true,
-    serveUnreleased: !isMainBuild,
-    waitForRelease: isMainBuild && !env.WIDGETS_DIST_DIR,
-    failOnUnreleased: isMainBuild,
-    failOnFetchError: isMainBuild,
-    noindex: false,
-    devUrl,
-  }
+  return { target: "dev", buildSource: true, serveUnreleased: true, failOnUnreleased: false, noindex: true, devUrl }
 }
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])

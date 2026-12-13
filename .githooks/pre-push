@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Ruleset test (ADR 0034): never merged.
 # Local early-warning for two CI gates -- runs the exact same checks before
 # a push instead of finding out after opening a PR. Best-effort only:
 # skippable with `git push --no-verify`, and only installed at all if

@@ -86,7 +86,7 @@ reverted; one that failed is re-run at the same commit. `widgets-dist`
 is recreated from its history if lost, never empty.
 
 **A bad release on `/v<major>/`** is reverted on `main` and followed at
-once by the next patch, as a security fix (`release-widgets`): the
+once by the next patch, in a public pull request (`release-widgets`): the
 channel serves the newest version. The bad one keeps its URL;
 withdrawing it is the maintainer's ([maintainer-setup.md](./maintainer-setup.md)).
 

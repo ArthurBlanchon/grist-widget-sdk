@@ -1,18 +1,13 @@
-# ADR 0031, decision 4: the paths where every change weakens what protects
-# an install, or runs at one or at a commit, are the maintainer's. Once
-# main's ruleset requires the code owner's review (docs/operations/
-# guardrails.md, the setup), GitHub then asks for their review whatever the
-# `guardrails` check says: a second lock on the one block left. GitHub reads
-# this file from the pull request's base branch, and the last matching line
-# wins.
-#
-# Everything else has no owner: agents merge it, with a warning where the
-# check finds one (ADR 0031, decision 3), and the publication is the
-# maintainer's approval (decision 1). A lifecycle script or a pnpm setting
-# blocks too, but lives in a file where most changes don't (a package.json,
-# pnpm-workspace.yaml): the check alone holds those.
-# scripts/guardrails/codeowners.test.mjs holds that the paths here are
-# exactly those the check always blocks.
+# The paths where every change weakens what protects an install, or runs at
+# one or at a commit (ADR 0006): an `.npmrc`, a pnpmfile, the git hooks.
+# main's ruleset requires the code owner's review, so GitHub asks for the
+# maintainer's whatever ci.yml's `supply-chain` job says: a second lock.
+# GitHub reads this file from the pull request's base branch, and the last
+# matching line wins. Everything else has no owner. A lifecycle script or a
+# pnpm setting blocks too, but lives in a file where most changes don't (a
+# package.json, pnpm-workspace.yaml): the job alone holds those.
+# scripts/guardrails/install.test.mjs holds that the paths here are exactly
+# those the job always blocks.
 
 .npmrc @ArthurBlanchon
 .pnpmfile.* @ArthurBlanchon

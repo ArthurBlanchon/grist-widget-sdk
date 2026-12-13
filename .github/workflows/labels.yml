@@ -17,7 +17,6 @@ on:
       - "widgets/*/SPEC.md"
       # labels.mjs, labels-sync.mjs and every module they load.
       - "scripts/widgets/*.mjs"
-      - "scripts/guardrails/**"
       - "scripts/ci/size-budget.mjs"
       - "widgets/_shared/**"
       - ".github/workflows/labels.yml"
@@ -44,7 +43,6 @@ jobs:
         with:
           sparse-checkout: |
             scripts/ci
-            scripts/guardrails
             scripts/widgets
             widgets
           persist-credentials: false

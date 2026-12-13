@@ -6,11 +6,10 @@ description: Fix a reproduced issue of grist-widget-sdk end to end - a failing p
 # Fix an issue
 
 **Merge authority:** [`AGENTS.md`](../../../AGENTS.md)'s "Who merges what"
-table, the stricter row winning: with no warning the agent merges; with a
-warning from the `guardrails` or `tests` check, after an
-[independent review](../../../docs/operations/independent-review.md),
-the warnings written on the pull request and told to the maintainer;
-what the check blocks waits for the maintainer's go.
+table, the stricter row winning: an ordinary change the agent merges once
+green; a sensitive one after an
+[independent review](../../../docs/operations/independent-review.md);
+what the `supply-chain` job blocks is the maintainer's.
 On top of the table:
 - **a change to what the spec says** (an existing `AC-n` changed or
   removed, or a fix that contradicts `SPEC.md`) is a request, not a bug:

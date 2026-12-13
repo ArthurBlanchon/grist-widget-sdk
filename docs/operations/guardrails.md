@@ -39,10 +39,10 @@ text, asks the registry and runs none of it.
   `scripts/guardrails/supply-chain.mjs` **as `main`'s tip has it** (the
   first parent), never the pull request's: a change to the checker is
   judged by `main`'s.
-- On a push to `main`, it judges the commit as it landed: two pull
-  requests judged alone, merged without updating, can land an unjudged
-  combination. A pull request the maintainer merged past the block
-  leaves that run red: their decision, never fixed nor reverted.
+- On a push to `main`, it judges the commit as it landed, against its
+  parent only: pull requests judged alone can land an unjudged
+  combination. One the maintainer merged past its red `supply-chain`
+  leaves that job red, never fixed nor reverted; anything else red is.
 - `gate` fails unless `supply-chain` succeeded: a job skipped by mistake
   fails closed. `scripts/ci/supply-chain-job.test.mjs` pins both.
 - The job itself is the pull request's own `ci.yml`: a pull request that

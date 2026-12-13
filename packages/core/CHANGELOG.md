@@ -1,5 +1,11 @@
 # grist-widget-sdk
 
+## 0.10.0
+
+### Minor Changes
+
+- 083a8da: `w.mappings` now types what Grist sends: `GristWidgetColumnMap` allows `null` for a declared single column left unmapped (an `allowMultiple` one reads `[]`). Code that read a mapping as `string | string[] | undefined` checks for `null` too (`if (!mapping)` already does).
+
 ## 0.9.1
 
 No changes in this release.

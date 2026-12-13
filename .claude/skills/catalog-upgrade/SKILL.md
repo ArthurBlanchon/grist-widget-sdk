@@ -42,6 +42,13 @@ claim; the catalog's own checks in a real Grist decide.
   alone, never an exclude entry an agent adds.
 - **A 0.x minor is a major** (0.3 to 0.4 may break): it gets its own pull
   request and its changelog read as a major's.
+- **fumadocs moves as one** (the site's): `fumadocs-ui` is an `npm:` alias
+  (`npm:@fumadocs/base-ui@<version>` in `apps/www/package.json`) that needs
+  `fumadocs-core` at its own version. So `fumadocs-core`, `fumadocs-mdx` and
+  `fumadocs-typescript` move only together with the alias, in a pull request
+  of their own. Moving the alias is a block: the maintainer's go, then their
+  approving review (#246). A routine update that moves fumadocs without the
+  alias leaves that peer unmet: leave fumadocs out of it.
 - **Nothing commits onto Dependabot's branch** (`docs/operations/releasing.md`):
   a foreign commit stops it rebasing, leaves its CI waiting, and gets past
   the changeset check, which lets Dependabot's own pull requests through.

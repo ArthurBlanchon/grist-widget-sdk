@@ -45,10 +45,6 @@ The process is settled (2026-12-12): no new rule or record along the way,
 only for an incident that calls for it or on the maintainer's brief
 (`AGENTS.md`, operating contract 6).
 
-- [ ] **The publication's portability** ([ADR 0031](./docs/decisions/0031-publication.md),
-  part 5, on the maintainer's go): the production and dev URLs as
-  repository variables, and the headers translated in `site-deploy.md`
-  for another host.
 - [ ] **The `legacy` build target retired** (`scripts/site/targets.mjs`,
   `scripts/build-site.mjs`): no host builds with `SITE_TARGET` unset any
   more, so a build without it could be the `dev` target, and the waits
@@ -61,6 +57,12 @@ only for an incident that calls for it or on the maintainer's brief
   `publication-check` then refuses it. Safe, but an approval asked for
   nothing: fail the step on a failed read, and keep `none` for a file
   that isn't there.
+- [ ] **The guardrails' texts still say `.github/` is the maintainer's:**
+  `guardrails.yml`'s header and `guardrails.md`'s "A forged check" say a
+  change under `.github/` needs the code owner's review. CODEOWNERS
+  gives them only `.npmrc`, `.pnpmfile.*` and `/.githooks/` since ADR
+  0031: a workflow change is a warning, read by its independent review.
+  Say so in both (texts only, nothing it protects changes).
 - [ ] **After each publication, the live checks** (ADR 0028, step 5): site
   headers, hosted Grist, the template canary, the revert's pull request
   opened on a confirmed failure, and the digest.
@@ -102,24 +104,12 @@ Each item is one pull request; the plan says when each milestone is done.
   ([ADR 0026](./docs/decisions/0026-one-maintenance-model.md), decision 5,
   setting aside [ADR 0011](./docs/decisions/0011-reference-widgets-retired.md)'s
   deletion).
-- [ ] **recharts 3.11 adds 16 KB gzip to the Chart builder** (227 to 243 KB,
-  over its 240 KB budget), measured on 2026-11-29 with nothing else changed.
-  `pnpm-workspace.yaml` holds it on `~3.10.1`. Find what 3.11 pulls in (a
-  new default import, a lost tree-shake), then take it, with a budget change
-  if the weight is worth it, or keep the hold and say why.
 - [ ] **The catalog's widgets declare `languages: ["en", "fr"]`** once the
   SDK release with it is out ([ADR 0021](./docs/decisions/0021-chrome-language.md)),
   so their chrome matches their messages: a patch release of each.
 - [ ] **One click on "Report a problem" inside Grist** on `/widgets/<slug>/dev/`
   before the next widget release: whether Grist's iframe sandbox lets the
   link open its tab. Done when checked, or the link works around it.
-- [ ] **The real-Grist check's dark frame changes size** on a build that
-  didn't change: `dark: resized 421×737 → 421×773`, seen on bulk-editor,
-  attachment-viewer and kanban-board (#172, #176, #178), each `unchanged`
-  on a re-run then; since 2026-12-10 on attachment-viewer in every run
-  (#203 to #223), ones that change no widget included. The frame is sized by Grist's layout after the
-  reload into dark mode: wait for that layout to settle before the
-  screenshot, so a resize means a change.
 - [ ] **cross-spawn 7.1.2 and minimatch 11.0.10 in the six reference
   widgets:** their committed lockfiles still hold cross-spawn 7.0.6
   (GHSA-ghv9-86vm-4v8m, critical on Windows), minimatch 11.0.9
@@ -139,6 +129,11 @@ Each item is one pull request; the plan says when each milestone is done.
   `catalog:` is refused in this workspace's overrides
   (`ERR_PNPM_CATALOG_IN_OVERRIDES`): a check in `scripts/ci/` that fails
   when they differ, on the maintainer's go (it touches `scripts/`).
+- [ ] **Three budgets raised "for now"** (the maintainer, 2026-12-12): the
+  Map to 410 KB (MapLibre 6.21, #242), the Kanban board to 150 (#242), the
+  Chart builder to 255 (recharts 3.11's zoom, theme and fill, #244). Look
+  again at what each could trim: an opt-in for recharts' zoom, or
+  recharts 4; MapLibre's next minors.
 - [ ] **Gantt's comparison with its last release reads ~0.2 % changed** on
   an identical build (the timeline scrolls to "today" on mount, by layout
   timing): make that scroll deterministic in the next Gantt change, so

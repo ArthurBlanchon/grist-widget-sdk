@@ -25,9 +25,12 @@ import { fileURLToPath } from "node:url"
 
 import { CATEGORIES, changelogEntries, columnSpec, columnsSection, listWidgets, parseFrontMatter, WIDGETS_DIR } from "./check-widgets.mjs"
 
+// The production origins (ADR 0031, decision 5): a publication passes the
+// repository's variables (publish.yml); unset, this repository's own.
+const origin = (value, fallback) => (value?.trim() || fallback).replace(/\/+$/, "")
 export const ORIGINS = {
-  primary: "https://gristwidgets.com",
-  alternate: "https://arthurblanchon.github.io/grist-widget-sdk",
+  primary: origin(process.env.WWW_CANONICAL_ORIGIN, "https://gristwidgets.com"),
+  alternate: origin(process.env.SITE_ALTERNATE_ORIGIN, "https://arthurblanchon.github.io/grist-widget-sdk"),
 }
 export const SOURCE_URL = "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets"
 const LISTED = new Set(["beta", "stable"])

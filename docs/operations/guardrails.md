@@ -154,13 +154,19 @@ commit, after their go: a new push needs a new approval. Its warnings
 stay listed beside it.
 
 **A block, once approved.** The approval's own run reports a green
-`guardrails-main`, but GitHub keeps counting the red one of the pull
-request's `pull_request` run beside it, so the pull request stays blocked
-(seen on #227, 2026-12-12). Once the maintainer has approved, the agent
-re-runs that run in full
-(`gh api -X POST repos/<owner>/<repo>/actions/runs/<id>/rerun`), never
-its failed jobs alone: those reuse the result `compute` worked out before
-the approval.
+`guardrails-main`, but GitHub keeps counting the red ones of the pull
+request's earlier `pull_request` runs on the same head beside it, so the
+pull request stays blocked (seen on #227 and #246, 2026-12-12). So the
+approval's run, once its checks are green, re-runs each of those red runs
+in full (its `rerun` job): each reads the reviews again and turns green.
+The agent reads that job before merging. It warns when it couldn't re-run
+a run (a fork's pull request gets a read-only token): then the agent
+re-runs it itself (`gh api -X POST repos/<owner>/<repo>/actions/runs/<id>/rerun`),
+in full, never its failed jobs alone, which reuse the result `compute`
+worked out before the approval. It warns when a re-run stays red: a
+re-run checks out its first run's merge commit, so once `main` has moved
+since that run, it fails. Then the branch is updated, and the maintainer
+approves the new head.
 
 The Version Packages pull request, from `releaseAuthors`
 (`github-actions[bot]`) on `changeset-release/main` with only what
@@ -191,8 +197,9 @@ weakened to get green (`AGENTS.md`).
 
 `.github/workflows/guardrails.yml` runs on `pull_request`, for a pull
 request into `main`, and on `pull_request_review`. It uses no privileged
-trigger: it runs from the pull request's merge commit, with a read-only token
-and no secret, so it can change nothing. The pull request is data:
+trigger: it runs from the pull request's merge commit, with no secret and a
+read-only token, apart from `rerun`'s, which can re-run workflows and
+nothing else. The pull request is data:
 
 - its metadata and reviews come from the API;
 - its files are read with `git cat-file`, at its merge-base and its head;
@@ -231,12 +238,16 @@ what weakens an install itself. The check reads rulesets
 (`rules/branches`), not classic branch protection: keep `main`'s rules in
 rulesets only ([the maintainer's setup](./maintainer-setup.md)).
 
-The workflow has three jobs:
+The workflow has four jobs:
 
 - **`compute`** holds a read-only token and computes both results.
 - **`guardrails-main`** and **`tests-main`** are named as `main`'s ruleset
   requires them. Each passes on a success or a warning (`neutral`, with a
   warning annotation), is red on a failure, and a missing result fails.
+- **`rerun`** runs only on an approving review, once both are green. Its
+  token can re-run this repository's workflows, and it runs nothing but
+  `gh api`: it re-runs the head's red `pull_request` runs of this
+  workflow, as "A block, once approved" says above.
 
 A result is computed for the run's own head commit, from its event: if the
 pull request has moved on (a re-run of an old run, or a push since), the run

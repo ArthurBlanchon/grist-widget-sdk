@@ -56,9 +56,9 @@ it (last done with #270).
   package's Trusted Publisher names it.
 - **`github-pages`**: no reviewer; Pages deploys only what a publication
   pushed.
-- **`template-canary`**: `main` only, no reviewer; holds
-  `TEMPLATE_CANARY_DEPLOY_KEY`, `grist-widget-template`'s deploy key. The
-  repository holds no secret.
+- **`template-canary`**: the branch `main` only, no reviewer; holds
+  `TEMPLATE_CANARY_DEPLOY_KEY`, `grist-widget-template`'s deploy key. No
+  repository secret.
 - **Dependabot:** alerts on, version and security updates off.
 
 Launch and approve a run only at the merge commit the release review read.

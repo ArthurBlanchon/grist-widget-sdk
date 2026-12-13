@@ -442,6 +442,19 @@ describe("Kanban board", () => {
     expect(screen.getByText("Third put back in To do")).toBeInTheDocument()
   })
 
+  it("AC-29 collapses a column to its name and count, saved in the widget's options (#169)", async () => {
+    const { emulator } = setupPlaced()
+    await screen.findByRole("button", { name: /First/ })
+    fireEvent.click(screen.getByRole("button", { name: "Collapse To do" }))
+    await waitFor(() => expect(emulator.state.widgetOptions.collapsed).toEqual(["To do"]))
+    expect(within(column("To do")).queryByRole("button", { name: /First/ })).toBeNull()
+    expect(within(column("To do")).getByText("3")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Expand To do" })).toHaveAttribute("aria-expanded", "false")
+    fireEvent.click(screen.getByRole("button", { name: "Expand To do" }))
+    await waitFor(() => expect(emulator.state.widgetOptions.collapsed).toEqual([]))
+    expect(within(column("To do")).getByRole("button", { name: /First/ })).toBeInTheDocument()
+  })
+
   it("AC-30 shows a column's count against its limit, flagged once passed, without blocking a move (#169)", async () => {
     const { emulator } = setupPlaced()
     await act(() => emulator.setOptions({ limits: { "To do": 2, Doing: 3 } }))
@@ -617,13 +630,13 @@ describe("Kanban board", () => {
     expect(data.get("text/plain")).toBe("First")
   })
 
-  it("AC-1 puts each row in its status's column, saved order first", async () => {
+  it("AC-1, AC-10 puts each row in its status's column, saved order first, a card named with its notes", async () => {
     const { emulator } = renderWithGrist(<App />, { widget, rows })
     await act(() => emulator.setOptions({ columns: ["To do", "Doing"] }))
     await screen.findByRole("region", { name: "Done" })
     const names = screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))
     expect(names).toEqual(["To do", "Doing", "Done"])
-    expect(within(column("Doing")).getByRole("button", { name: /Write the spec/ })).toBeInTheDocument()
+    expect(within(column("Doing")).getByRole("button", { name: "Write the spec, Ask Léa, in Doing" })).toBeInTheDocument()
     expect(within(column("Doing")).getByText("Ask Léa")).toBeInTheDocument()
   })
 

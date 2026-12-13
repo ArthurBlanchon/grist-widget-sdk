@@ -163,8 +163,6 @@ Sheet, a Radix Dialog) about 10 KB; budget 150 KB.
 - **AC-29** Given a column, its collapse button narrows it to its name and
   count, and the button opens it again. The collapsed columns are saved in
   the widget's options: the board opens the same way for everyone.
-  (no test: layout, and an option with no data behind it; proof: the
-  pull request that added it, #176)
 - **AC-30** Given a limit set for a column in the widget's settings, its
   count shows as "n / limit", flagged once there are more cards than the
   limit. A move into it is never blocked.

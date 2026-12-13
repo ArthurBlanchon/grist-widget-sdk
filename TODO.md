@@ -6,10 +6,6 @@ belongs in an issue, not here (600 words at most).
 
 ## Next batches (ADR 0034)
 
-- [ ] **`pnpm status`:** a session's first view of the repository (runs on
-  `main`, pull requests, issues, unreleased widgets, `pnpm audit`), shown
-  by a SessionStart hook; the pull request template (Problem, Change,
-  Verification, Tests kept, `Closes #n`).
 - [ ] **The docs' diet:** the operations docs to about 4,000 words, each
   skill under 600, `widgets/AGENTS.md` to 700; the word budgets checked by
   `check-agents-md.mjs`; the process records to `docs/history/`; the

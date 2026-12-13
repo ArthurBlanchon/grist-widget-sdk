@@ -419,6 +419,19 @@ async function keyboardPath(page, frame) {
   return { reached, trapped }
 }
 
+/**
+ * A console message's text, with each Error it logged spelled out (name,
+ * message, the start of its stack): Firefox gives a logged Error's text as a
+ * bare "Error".
+ */
+async function consoleText(m) {
+  const errors = await Promise.all(
+    m.args().map((h) => h.evaluate((v) => (v instanceof Error ? `${v.name}: ${v.message} ${String(v.stack ?? "").split("\n").slice(0, 3).join(" ← ")}` : null)).catch(() => null)),
+  )
+  const spelled = errors.filter(Boolean)
+  return (spelled.length ? `${m.text().slice(0, 120)} (${spelled.join("; ")})` : m.text()).slice(0, 600)
+}
+
 async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, timeout, build, axe, themes, strictConsole, standard, baseline }) {
   const pkg = JSON.parse(readFileSync(path.join(widgetDir, "package.json"), "utf8"))
   // A scoped name (@grist-widgets/kanban-board) keeps its last part: it names a URL path and a file.
@@ -449,13 +462,14 @@ async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, ti
   }, origin)
   await servePluginApi(context, gristUrl)
   const uncaught = []
+  const consoleReads = []
   try {
     await context.request.get(`${gristUrl}/login`)
     const page = await context.newPage()
     page.on("pageerror", (e) => uncaught.push(String(e).slice(0, 300)))
     page.on("console", (m) => {
       if (m.type() === "error" && ((m.location().url ?? "").startsWith(origin) || m.text().startsWith("[csp-violation]"))) {
-        result.console.push(m.text().slice(0, 300))
+        consoleReads.push(consoleText(m).then((t) => result.console.push(t)))
       }
     })
     await page.goto(result.doc)
@@ -538,10 +552,11 @@ async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, ti
       const view = await context.newPage()
       const viewUncaught = []
       const viewConsole = []
+      const viewReads = []
       view.on("pageerror", (e) => viewUncaught.push(String(e).slice(0, 300)))
       view.on("console", (m) => {
         if (m.type() === "error" && ((m.location().url ?? "").startsWith(origin) || m.text().startsWith("[csp-violation]"))) {
-          viewConsole.push(m.text().slice(0, 300))
+          viewReads.push(consoleText(m).then((t) => viewConsole.push(t)))
         }
       })
       await view.goto(result.doc.replace("/p/", "/m/view/p/"))
@@ -551,6 +566,7 @@ async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, ti
         ? await ro.frame.evaluate(() => [...document.querySelectorAll("h2, [role=status]")].some((h) => /Read-only document/.test(h.textContent ?? ""))).catch(() => false)
         : false
       result.standard.push(`read-only: ${ro.state}${writes ? (says ? ", says so" : ", doesn't say so") : ""}`)
+      await Promise.all(viewReads)
       if (ro.state !== "rendered" && !standardFailure) standardFailure = `read-only: ${ro.state}`
       else if (viewUncaught.length && !standardFailure) standardFailure = `read-only: uncaught: ${viewUncaught[0]}`
       else if (strictConsole && viewConsole.length && !standardFailure) standardFailure = `read-only: console error: ${viewConsole[0]}`
@@ -596,6 +612,7 @@ async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, ti
           : { note: `not compared: this build didn't render (${state})` }
     }
 
+    await Promise.all(consoleReads)
     if (state !== "rendered") result.reason = state
     else if (uncaught.length) result.reason = `uncaught: ${uncaught[0]}`
     else if (strictConsole && result.console.length) result.reason = `console error: ${result.console[0]}`
@@ -897,7 +914,14 @@ export async function runCheck(argv, { usage = CHECK_USAGE } = {}) {
     }
   }
   // The browser first: if it can't start, no Grist is left running.
-  const browser = await browserType.launch(args.browser === "chromium" && process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+  const browser = await browserType.launch(
+    args.browser === "firefox"
+      ? // Headless Firefox refuses WebGL without a GPU: a map would fail on the runner and not for its users.
+        { firefoxUserPrefs: { "webgl.force-enabled": true, "webgl.disable-fail-if-major-performance-caveat": true } }
+      : process.env.CHROMIUM_PATH
+        ? { executablePath: process.env.CHROMIUM_PATH }
+        : {},
+  )
   let gristUrl
   try {
     gristUrl = args.gristUrl ?? (await startGrist({ container: CONTAINER, port: GRIST_PORT, email: EMAIL }))

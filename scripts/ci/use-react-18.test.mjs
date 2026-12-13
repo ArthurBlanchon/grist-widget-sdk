@@ -8,8 +8,10 @@ test("every React override in the real pnpm-workspace.yaml moves to 18", () => {
   const out = withReact18Overrides(readFileSync("pnpm-workspace.yaml", "utf8"))
   assert.match(out, /^ {2}react: \^18\.3\.1$/m)
   assert.match(out, /^ {2}react-dom: \^18\.3\.1$/m)
-  assert.match(out, /^ {2}'@types\/react': \^18\.3\.12$/m)
-  assert.match(out, /^ {2}'@types\/react-dom': \^18\.3\.1$/m)
+  // The overrides, not the catalog's entries of the same names, which come first in the file.
+  const overrides = /^overrides:\n((?: .*\n|#.*\n|\n)*)/m.exec(out)[1]
+  assert.match(overrides, /^ {2}'@types\/react': \^18\.3\.12$/m)
+  assert.match(overrides, /^ {2}'@types\/react-dom': \^18\.3\.1$/m)
   assert.doesNotMatch(out, /^ {2}react(-dom)?: \^19/m)
 })
 

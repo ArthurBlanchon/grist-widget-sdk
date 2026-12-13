@@ -13,10 +13,10 @@ see Deploy notes for the difference.
 
 | Path | What's there |
 | --- | --- |
-| `content/docs/**` | All doc pages (`.mdx`). One sidebar in four sections (Get started, Guides, Reference, Concepts), from `content/docs/meta.json`, which lists every page by its path. |
+| `content/docs/**` | All doc pages (`.mdx`). One sidebar in sections (Use widgets, Build widgets, then the build guides, reference and concepts), from `content/docs/meta.json`, which lists every page by its path. |
 | `app/(home)` | The landing page. |
 | `app/docs` | The docs layout and `[[...slug]]` catch-all route. |
-| `app/widgets` | The community widget registry browser. |
+| `app/widgets` | The catalog: the widgets built and released from `widgets/`. |
 | `app/api/search` | The docs search route handler. |
 | `lib/source.ts` | The Fumadocs content-source loader — frontmatter schema (length/uniqueness refinement), `<include>`/`AutoTypeTable` wiring. |
 | `lib/layout.shared.tsx` | Shared top-nav options. |

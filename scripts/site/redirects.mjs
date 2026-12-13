@@ -32,6 +32,9 @@ export const REDIRECTS = {
   // examples/ retired for the catalog (ADR 0023): its page and each
   // example's demo page send the reader to the catalog.
   "/docs/quickstart/examples/": "/widgets/",
+  // The registry page became the catalog's self-hosted gallery page; the
+  // community list left the site (ADR 0034).
+  "/docs/registry/": "/docs/use/self-hosted/",
   ...Object.fromEntries(RETIRED_EXAMPLES.map((id) => [`/examples/${id}/demo/`, "/widgets/"])),
 }
 

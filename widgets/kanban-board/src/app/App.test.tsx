@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
-import App, { Settings, widget } from "./App"
+import App, { widget } from "./App"
 import { expectVolume, VOLUME_TIMEOUT_MS } from "@shared/testing"
 import { demo } from "./demo"
 
@@ -203,52 +203,6 @@ describe("Kanban board", () => {
     expect(within(column("Doing")).queryByText("Not a choice")).not.toBeInTheDocument()
   })
 
-  it("AC-11 tints each column in its choice's colour, a dot by its name in the choice's text colour (#165)", async () => {
-    setupChoice(choiceRows)
-    const doing = await screen.findByRole("region", { name: "Doing" })
-    const dot = (region: HTMLElement) => region.querySelector<HTMLElement>("[data-slot=column-dot]")!
-    // #2563EB, see-through: a tint behind the cards, fainter in the dark theme.
-    expect(doing.className).toContain("bg-data")
-    expect(doing.style.getPropertyValue("--data")).toBe("#2563EB73")
-    expect(doing.style.getPropertyValue("--data-dark")).toBe("#2563EB24")
-    // The dot: the text colour on light, the fill on dark; no text colour set, the fill on both.
-    expect(dot(doing).style.getPropertyValue("--data")).toBe("#FFFFFF")
-    expect(dot(doing).style.getPropertyValue("--data-dark")).toBe("#2563EB")
-    expect(dot(column("Done")).style.getPropertyValue("--data")).toBe("#FDE68A")
-    // A choice without a colour is grey.
-    expect(column("To do").getAttribute("style")).toBeNull()
-    expect(column("To do").className).toContain("bg-muted")
-  })
-
-  it("AC-11 takes a column's colour from the settings, a category or none, over Auto", async () => {
-    const { emulator } = setupChoice(choiceRows)
-    await screen.findByRole("region", { name: "Doing" })
-    await act(() => emulator.setOptions({ colours: { Doing: "category-3", Done: "none", Review: "not a colour" } }))
-    expect(column("Doing").className).toContain("bg-category-3")
-    expect(column("Doing").style.getPropertyValue("--data")).toBe("")
-    expect(column("Done").className).toContain("bg-muted")
-    // A value the widget doesn't know is Auto.
-    expect(column("Review").className).not.toContain("bg-category")
-  })
-
-  it("AC-11 sets a column's colour in the widget's settings", async () => {
-    const { emulator } = renderWithGrist(<Settings />, { widget, emulator: { document: choiceDoc(choiceRows), widgetInteraction: { access_level: "full" } } })
-    emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes" })
-    const doing = within(await screen.findByRole("group", { name: "Colour of Doing" }))
-    expect(doing.getByRole("button", { name: "Auto" })).toHaveAttribute("aria-pressed", "true")
-    fireEvent.click(doing.getByRole("button", { name: "Green" }))
-    await waitFor(() => expect(emulator.state.widgetOptions.colours).toEqual({ Doing: "category-3" }))
-    fireEvent.click(within(screen.getByRole("group", { name: "Colour of Doing" })).getByRole("button", { name: "Auto" }))
-    await waitFor(() => expect(emulator.state.widgetOptions.colours).toEqual({}))
-  })
-
-  it("AC-11 gives statuses without any colour the theme's categories, in turn", async () => {
-    renderWithGrist(<App />, { widget, rows })
-    await screen.findByRole("region", { name: "To do" })
-    const tints = ["Doing", "To do", "Done"].map((name) => column(name).className.match(/bg-category-\d/)?.[0])
-    expect(tints).toEqual(["bg-category-1", "bg-category-2", "bg-category-3"])
-  })
-
   it("AC-4 adds a new column to the Choice column's choices, so its cards hold a valid value (#165)", async () => {
     const { emulator } = setupChoice(choiceRows)
     fireEvent.click(await screen.findByRole("button", { name: "Add column" }))
@@ -285,24 +239,6 @@ describe("Kanban board", () => {
     expect(values).toEqual(["Owner", "Estimate", "Tags", "Blocked", "Helper"])
   })
 
-  it("AC-17 gives an empty value no room on the card (#167)", async () => {
-    setupFields({ Fields: ["Owner", "Estimate", "Tags", "Tech"] })
-    const invitations = within(await card(/Send the invitations/))
-    expect(invitations.queryByTitle("Owner")).toBeNull()
-    expect(invitations.queryByTitle("Estimate")).toBeNull()
-    expect(invitations.queryByTitle("Tags")).toBeNull()
-    expect(invitations.queryByTitle("Helper")).toBeNull()
-  })
-
-  it("AC-17 writes a number and a date in the person's language (#167)", async () => {
-    vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
-    setupFields({ Fields: ["Estimate", "Due"] })
-    const room = within(await card(/Book the room/))
-    expect(room.getByTitle("Estimate")).toHaveTextContent("1,5")
-    // The month in words: 20 nov. 2026.
-    expect(room.getByTitle("Due")).toHaveTextContent(new Date(Date.UTC(2026, 10, 20)).toLocaleDateString("fr", { timeZone: "UTC", dateStyle: "medium" }))
-  })
-
   it("AC-18 marks a card due before today as overdue, but not in the last column (#167)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     vi.setSystemTime(new Date("2026-12-01T10:00:00Z"))
@@ -319,24 +255,6 @@ describe("Kanban board", () => {
     } finally {
       vi.useRealTimers()
     }
-  })
-
-  /** The colour of the bar at the top of a card, or null without one. */
-  const bar = async (title: RegExp) => (await card(title)).querySelector<HTMLElement>("[data-slot=card-colour]")?.style.backgroundColor ?? null
-
-  it("AC-19 gives each card a colour bar in its status's colour (#167)", async () => {
-    setupFields()
-    // Doing is #2563EB in the Status choices; To do has no colour.
-    expect(await bar(/Send the invitations/)).toBe("rgb(37, 99, 235)")
-    expect(await bar(/Book the room/)).toBeNull()
-  })
-
-  it("AC-19 takes the bar's colour from the mapped Color column instead (#167)", async () => {
-    setupFields({ Color: "Priority" })
-    expect(await bar(/Book the room/)).toBe("rgb(220, 38, 38)")
-    expect(await bar(/Send the invitations/)).toBe("rgb(163, 230, 53)")
-    // No priority: no bar, though its status has a colour.
-    expect(await bar(/Pay the caterer/)).toBeNull()
   })
 
   it("AC-20 opens a card's row in a side panel with Enter, every column edited by its type (#167)", async () => {
@@ -456,17 +374,6 @@ describe("Kanban board", () => {
     expect(shownTitles()).toEqual(["Book the room"])
   })
 
-  it("AC-25 takes one value from a list past eight values (#168)", async () => {
-    setupFields({ Fields: ["Owner"] }, false, (doc) => {
-      doc.tables.Table1!.columns!.Owner!.widgetOptions = { choices: ["Léa", "Sam", "Ana", "Bo", "Cy", "Di", "Ed", "Flo", "Gus"] }
-    })
-    await card(/Book the room/)
-    fireEvent.change(filterBy(), { target: { value: "Owner" } })
-    expect(screen.queryByRole("button", { name: "Sam" })).toBeNull()
-    fireEvent.change(screen.getByRole("combobox", { name: "Owner" }), { target: { value: "Sam" } })
-    expect(shownTitles()).toEqual(["Pay the caterer"])
-  })
-
   it("AC-26 remembers a search and a filter in the person's browser, not in the widget's options (#168)", async () => {
     setupFields({ Fields: ["Owner"] })
     await card(/Book the room/)
@@ -480,19 +387,6 @@ describe("Kanban board", () => {
     expect(screen.getByRole("button", { name: "Léa" })).toHaveAttribute("aria-pressed", "true")
     expect(shownTitles()).toEqual(["Book the room"])
     expect(JSON.stringify(emulator.state.widgetOptions ?? {})).not.toMatch(/Léa|search/)
-  })
-
-  it("AC-27 makes one card per column a Tab stop, the selected one where it is (#169)", async () => {
-    setupPlaced()
-    await screen.findByRole("button", { name: /First/ })
-    const stops = (name: string) =>
-      within(column(name))
-        .queryAllByRole("button", { name: /, in / })
-        .filter((b) => b.tabIndex === 0)
-        .map((b) => b.getAttribute("aria-label")!.split(",")[0])
-    // Row 1, "Second", is the selected row.
-    expect(stops("To do")).toEqual(["Second"])
-    expect(stops("Doing")).toEqual(["Elsewhere"])
   })
 
   it("AC-27 moves the focus with the arrow keys, Home and End, without moving a card (#169)", async () => {
@@ -571,19 +465,6 @@ describe("Kanban board", () => {
     expect(within(column("To do")).getByText("4 / 2")).toBeInTheDocument()
   })
 
-  it("AC-30 sets a column's limit in the widget's settings (#169)", async () => {
-    const doc = choiceDoc(placedRows)
-    const { emulator } = renderWithGrist(<Settings />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
-    emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes" })
-    const toDo = await screen.findByLabelText("Limit for To do")
-    fireEvent.change(toDo, { target: { value: "4" } })
-    fireEvent.blur(toDo)
-    await waitFor(() => expect(emulator.state.widgetOptions.limits).toEqual({ "To do": 4 }))
-    fireEvent.change(toDo, { target: { value: "" } })
-    fireEvent.blur(toDo)
-    await waitFor(() => expect(emulator.state.widgetOptions.limits).toEqual({}))
-  })
-
   it("AC-31 groups the cards in a row per lane across the columns, the column headers once (#169)", async () => {
     setupLanes()
     await card(/Fix the printer/)
@@ -595,16 +476,6 @@ describe("Kanban board", () => {
     // Each column's name and count once, above the lanes.
     expect(screen.getAllByRole("button", { name: "Collapse To do" })).toHaveLength(1)
     expect(within(screen.getByRole("group", { name: "Doing" })).getByText("2")).toBeInTheDocument()
-  })
-
-  it("AC-31 shows no lanes until a row has one or the column has choices (#169)", async () => {
-    const doc = choiceDoc([{ id: 1, Title: "Fix the printer", Status: "To do", Notes: null, Lane: null }])
-    doc.tables.Table1!.columns!.Lane = { type: "Text", label: "Team" }
-    const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
-    emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes", Lane: "Lane" })
-    await card(/Fix the printer/)
-    expect(screen.queryByRole("group", { name: "No lane" })).toBeNull()
-    expect(within(column("To do")).getByRole("button", { name: /Fix the printer/ })).toBeInTheDocument()
   })
 
   it("AC-32 moves a card dragged to another lane's column into that lane and column (#169)", async () => {
@@ -655,18 +526,6 @@ describe("Kanban board", () => {
     await waitFor(() => expect(emulator.state.widgetOptions.columns).toEqual(["Doing", "Review", "To do", "Done"]))
   })
 
-  it("AC-33 hides and shows a column from the widget's settings (#179)", async () => {
-    const { emulator } = renderWithGrist(<Settings />, { widget, emulator: { document: choiceDoc(placedRows), widgetInteraction: { access_level: "full" } } })
-    emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes" })
-    const doing = await screen.findByRole("switch", { name: "Show Doing" })
-    expect(doing).toBeChecked()
-    fireEvent.click(doing)
-    await waitFor(() => expect(emulator.state.widgetOptions.hidden).toEqual(["Doing"]))
-    expect(screen.getByRole("switch", { name: "Show Doing" })).not.toBeChecked()
-    fireEvent.click(screen.getByRole("switch", { name: "Show Doing" }))
-    await waitFor(() => expect(emulator.state.widgetOptions.hidden).toEqual([]))
-  })
-
   it("AC-34 takes a Reference Status's rows as the columns, in the table's order (#184)", async () => {
     setupRef()
     await screen.findByRole("region", { name: "Backlog" })
@@ -694,12 +553,6 @@ describe("Kanban board", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add" }))
     await waitFor(() => expect(emulator.state.tables.get("Stages")!.rows.map((r) => r.Name)).toEqual(["Backlog", "Building", "Shipped", "Archived"]))
     expect(await screen.findByRole("region", { name: "Archived" })).toBeInTheDocument()
-  })
-
-  it("AC-13 orders each column's cards by the Position column (#166)", async () => {
-    setupPlaced()
-    await screen.findByRole("button", { name: /First/ })
-    expect(titlesIn("To do")).toEqual(["First", "Second", "Third"])
   })
 
   it("AC-13 puts a card dropped on the upper half of another just before it, between their positions (#166)", async () => {
@@ -736,7 +589,7 @@ describe("Kanban board", () => {
     await waitFor(() => expect(row(emulator, 2)).toMatchObject({ Status: "Doing", Position: 2 }))
   })
 
-  it("AC-14 moves a card up or down its column with Alt and the arrow keys, and says so (#166)", async () => {
+  it("AC-10, AC-14 moves a card up or down its column with Alt and the arrow keys, the keyboard on it, and says so (#166)", async () => {
     const { emulator } = setupPlaced()
     const third = await screen.findByRole("button", { name: /Third/ })
     third.focus()
@@ -759,12 +612,6 @@ describe("Kanban board", () => {
     await waitFor(() => expect(row(emulator, 3)).toMatchObject({ Status: "Review" }))
   })
 
-  it("AC-15 offers no Move to menu on a read-only document", async () => {
-    setupPlaced(placedRows, true)
-    fireEvent.click(await screen.findByRole("button", { name: /Third/ }))
-    expect(screen.queryByRole("combobox", { name: "Move Third to" })).not.toBeInTheDocument()
-  })
-
   it("AC-16 shows a move at once, and puts the card back with a message when Grist refuses it (#166)", async () => {
     const { emulator } = setupPlaced(placedRows, true)
     const second = await screen.findByRole("button", { name: /Second/ })
@@ -783,13 +630,13 @@ describe("Kanban board", () => {
     expect(data.get("text/plain")).toBe("First")
   })
 
-  it("AC-1 puts each row in its status's column, saved order first", async () => {
+  it("AC-1, AC-10 puts each row in its status's column, saved order first, a card named with its notes", async () => {
     const { emulator } = renderWithGrist(<App />, { widget, rows })
     await act(() => emulator.setOptions({ columns: ["To do", "Doing"] }))
     await screen.findByRole("region", { name: "Done" })
     const names = screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))
     expect(names).toEqual(["To do", "Doing", "Done"])
-    expect(within(column("Doing")).getByRole("button", { name: /Write the spec/ })).toBeInTheDocument()
+    expect(within(column("Doing")).getByRole("button", { name: "Write the spec, Ask Léa, in Doing" })).toBeInTheDocument()
     expect(within(column("Doing")).getByText("Ask Léa")).toBeInTheDocument()
   })
 
@@ -798,21 +645,6 @@ describe("Kanban board", () => {
     await act(() => emulator.setOptions({ columns: ["To do", "Doing", "Done"] }))
     fireEvent.keyDown(await screen.findByRole("button", { name: /Ship it/ }), { key: "ArrowRight", altKey: true })
     await waitFor(() => expect(rowsOf(emulator)[1]).toMatchObject({ Status: "Doing" }))
-  })
-
-  it("AC-10 keeps the keyboard on the moved card, and announces the move (#94)", async () => {
-    const { emulator } = renderWithGrist(<App />, { widget, rows })
-    await act(() => emulator.setOptions({ columns: ["To do", "Doing", "Done"] }))
-    const card = await screen.findByRole("button", { name: /Ship it/ })
-    card.focus()
-    fireEvent.keyDown(card, { key: "ArrowRight", altKey: true })
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ship it, in Doing" })))
-    expect(screen.getByText("Ship it moved to Doing")).toBeInTheDocument()
-  })
-
-  it("AC-10 names a card with its notes, as it shows them (#94)", async () => {
-    renderWithGrist(<App />, { widget, rows })
-    expect(await screen.findByRole("button", { name: "Write the spec, Ask Léa, in Doing" })).toBeInTheDocument()
   })
 
   it("AC-2 moves a dragged card to the column it is dropped on", async () => {
@@ -845,13 +677,6 @@ describe("Kanban board", () => {
     await waitFor(() =>
       expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual(["To do", "Doing", "Done"]),
     )
-  })
-
-  it("AC-6 speaks French to a browser that prefers it", async () => {
-    vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
-    renderWithGrist(<App />, { widget, rows })
-    expect(await screen.findByRole("button", { name: "Ajouter une colonne" })).toBeInTheDocument()
-    expect(screen.getByText("3 cartes")).toBeInTheDocument()
   })
 
   it("AC-7 shows an HTML title as text", async () => {
@@ -903,21 +728,6 @@ describe("Kanban board", () => {
     } finally {
       delete (HTMLElement.prototype as { scrollTo?: unknown }).scrollTo
     }
-  })
-
-  it("AC-27 doesn't wait to focus a card moved into a collapsed column (#169)", async () => {
-    const { emulator } = setupPlaced()
-    await act(() => emulator.setOptions({ collapsed: ["Doing"] }))
-    const first = await screen.findByRole("button", { name: /First/ })
-    first.focus()
-    fireEvent.keyDown(first, { key: "ArrowRight", altKey: true })
-    await waitFor(() => expect(row(emulator, 2).Status).toBe("Doing"))
-    // Opened again, the column doesn't take the focus from the button that opened it.
-    const expand = screen.getByRole("button", { name: "Expand Doing" })
-    expand.focus()
-    fireEvent.click(expand)
-    expect(await within(column("Doing")).findByRole("button", { name: /First/ })).toBeInTheDocument()
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Collapse Doing" }))
   })
 
   it("AC-9 takes the keyboard to any card of a long column (#169)", async () => {

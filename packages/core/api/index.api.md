@@ -378,7 +378,7 @@ export type GristWidget<D extends GristWidgetDefinition = GristWidgetDefinition>
 export type GristWidgetActionStatus = "idle" | "running" | "error";
 
 // @public
-export type GristWidgetColumnMap = Record<string, string | string[] | undefined>;
+export type GristWidgetColumnMap = Record<string, string | string[] | null | undefined>;
 
 // @public
 export type GristWidgetConfiguration = {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 
 import { defineGristWidget } from "grist-widget-sdk"
 
-import { useT } from "@shared/i18n"
+import { LOCALES, useT } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
@@ -17,6 +17,7 @@ export const widget = defineGristWidget({
   title: "Duplicate finder",
   description: "Find the rows that are the same on key columns, exactly or approximately, and merge them; with a data-quality report per column.",
   reportUrl: reportUrl(),
+  languages: LOCALES,
   requiredAccess: "full",
   columns: [{ name: "Keys", allowMultiple: true, title: "Columns that identify a row" }],
 })

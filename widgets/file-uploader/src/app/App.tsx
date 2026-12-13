@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "rea
 
 import { defineGristWidget } from "grist-widget-sdk"
 
-import { useT } from "@shared/i18n"
+import { LOCALES, useT } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
@@ -15,6 +15,7 @@ export const widget = defineGristWidget({
   title: "File uploader",
   description: "Drop files onto the selected row's attachments, within the types and size its owner allows.",
   reportUrl: reportUrl(),
+  languages: LOCALES,
   requiredAccess: "full",
   // It shows the row selected in another section: unlinked, it would show one row for good.
   requiredLinking: "target",

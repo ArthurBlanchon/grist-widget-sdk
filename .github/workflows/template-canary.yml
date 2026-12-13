@@ -68,12 +68,7 @@ on:
   workflow_run:
     workflows: ["release"]
     types: [completed]
-    # release.yml used to run on every branch push (its since-retired
-    # publish-staging job), and the canary re-ran after each one -- found
-    # live: five runs in five minutes when Dependabot opened four PRs right
-    # after the 0.3.18 release. release.yml now runs on main only; this
-    # filter stays as a guard, since only main's release run can publish
-    # what this checks.
+    # Only main's release run can publish what this checks.
     branches: [main]
   workflow_dispatch:
 

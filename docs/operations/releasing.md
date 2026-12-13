@@ -28,11 +28,8 @@ The maintainer launches each release
 waits before they do.
 
 1. **The release pull request,** prepared by the agent when the
-   maintainer asks (at once for a security fix):
-   `node scripts/release/routine-changeset.mjs --write` when dependency
-   updates reached a published package (without `--write`, a dry run),
-   then `pnpm run version-packages`, then
-   `node scripts/release/notes.mjs version-pr` for its body.
+   maintainer asks (at once for a security fix): `pnpm run version-packages`,
+   then `node scripts/release/notes.mjs version-pr` for its body.
 2. **Its release review** ([independent-review.md](./independent-review.md#the-release-review)),
    posted and answered. The agent merges at the commit the review read,
    then gives the maintainer the command with the merge commit, and merges

@@ -171,7 +171,8 @@ jobs:
       # `workflows` is not a valid key here: it is a GitHub App permission,
       # and adding it makes the whole file invalid (found live). The tags are
       # made through the REST API, which GITHUB_TOKEN can do whatever the
-      # history touches (0.9.0 and 0.9.1, across workflow changes); a
+      # history touches (0.9.0 by changesets/action, 0.9.1 by this step,
+      # across workflow changes); a
       # `git push` of a tag can't (create-grist-widget@0.3.2). No other
       # token: CHANGESET_PUSH_TOKEN stays unset (docs/operations/releasing.md).
     env:

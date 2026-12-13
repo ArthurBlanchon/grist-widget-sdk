@@ -16,12 +16,16 @@ with no context but the pull request reads it instead.
 3. **Answer every finding** in one comment: a fix pushed, or one line on
    why not. A blocking finding is fixed; a should-fix when it is a defect
    in what the change does, or what `AGENTS.md` requires and the change
-   lacks (docs, a changeset, a test). Never wording or style.
-4. **After a blocking finding's fix,** a Sonnet subagent verifies it with
-   the second prompt, posted too. A finding still open after that goes to
-   the maintainer.
-5. **Merge at the head the last review read,** pinned:
+   lacks (docs, a changeset, a test). Never wording or style. A security
+   finding stays open until the maintainer decides: the author never
+   weighs it.
+4. **After a blocking finding's fix,** a fresh Opus subagent verifies it
+   with the second prompt, posted too. A finding still open after that
+   goes to the maintainer.
+5. **Merge pinned** to the head the last review read, or to the head after
+   it that only adds the fixes the answer names and a merge of `main`:
    `gh api -X PUT repos/ArthurBlanchon/grist-widget-sdk/pulls/<n>/merge -f sha=<head> -f merge_method=squash`.
+   Anything else pushed after the review gets the verification too.
 
 ```text
 You are the independent reviewer of pull request #<n> of

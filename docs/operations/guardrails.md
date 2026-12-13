@@ -72,7 +72,9 @@ agents' identity doesn't have.
 - **A malicious package still unreported after `minimumReleaseAge`**
   (seven days).
 - **A workflow pushed to a branch here** (the agents' identity holds
-  `workflows`) could report a `gate` check on that branch's head. It is a
+  `workflows`) runs where it is pushed, with the repository's secrets
+  (`TEMPLATE_CANARY_DEPLOY_KEY`), and could report a `gate` check on that
+  branch's head. It is a
   `.github/` change, reviewed; it can't publish (`npm` and `publication`
   take `main` only) nor push `main` or the published branches.
 - **A ref made at a fork's commit** would run that fork's workflows here:

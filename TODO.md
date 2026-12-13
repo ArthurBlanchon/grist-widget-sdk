@@ -6,16 +6,17 @@ belongs in an issue, not here (600 words at most).
 
 ## Next batches (ADR 0034)
 
-- [ ] **The docs' diet:** the operations docs to about 4,000 words, each
-  skill under 600, `widgets/AGENTS.md` to 700; the word budgets checked by
-  `check-agents-md.mjs`;
-  `upkeep.md` and `catalog-upgrade` no longer wait for a Dependabot pull
-  request, and keep what its ignore list said (eslint's majors by hand
-  while `eslint-config-next` holds `apps/www` on eslint 9).
+- [ ] **The docs' diet, the rest:** each skill under 600 words and
+  `widgets/AGENTS.md` under 700, with their budgets; `catalog-upgrade`
+  without a Dependabot pull request.
 - [ ] **A first release on the new cycle,** launched by the maintainer,
   then a short look back.
 
 ## Waiting on the maintainer
+
+- [ ] `TEMPLATE_CANARY_DEPLOY_KEY` moved from a repository secret into an
+  environment restricted to `main`, so a workflow pushed to a branch
+  can't read it; then `template-canary.yml` names that environment.
 
 - [ ] Mermaid diagram 0.1.0 shipped elkjs without its notice
   ([ADR 0015](./docs/decisions/0015-widget-licences.md)): withdraw

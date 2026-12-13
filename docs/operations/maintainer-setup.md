@@ -47,7 +47,8 @@ it (last done with #270).
 - **Head branches are deleted once merged** (Settings → General).
 - **`MAINTAINER`** (Actions → Variables): your login. `release.yml` and
   `publish.yml` fail in seconds for a run, or a re-run, anyone else
-  launches; unset, every run fails.
+  launches; unset, every run fails. Only you can set a variable on a
+  personal account's repository.
 - **`publication`**: `main` only; you as required reviewer, "Prevent
   self-review" off (you approve the run you launched); holds
   `SITE_DEPLOY_KEY`, the repository's only write deploy key.

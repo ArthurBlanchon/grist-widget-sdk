@@ -29,9 +29,9 @@ setup behind them is in [the maintainer's setup](./maintainer-setup.md).
   is read as any file: none is installed from);
 - turns a manifest, workspace or lockfile into a symlink or a submodule.
 
-Keeping or tightening any of these is free. The code is
-`scripts/guardrails/install.mjs` and `deps.mjs`, with their tests; they
-read the change as text and ask the registry, and run none of it.
+Keeping or tightening any is free. The code,
+`scripts/guardrails/install.mjs` and `deps.mjs`, reads the change as
+text, asks the registry and runs none of it.
 
 ## How it runs
 
@@ -41,8 +41,8 @@ read the change as text and ask the registry, and run none of it.
   judged by `main`'s.
 - On a push to `main`, it judges the commit as it landed: two pull
   requests judged alone, merged without updating, can land an unjudged
-  combination. It passes only a pull request merged past its failed
-  `supply-chain`.
+  combination. A pull request the maintainer merged past the block
+  leaves that run red: their decision, never fixed nor reverted.
 - `gate` fails unless `supply-chain` succeeded: a job skipped by mistake
   fails closed. `scripts/ci/supply-chain-job.test.mjs` pins both.
 - The job itself is the pull request's own `ci.yml`: a pull request that

@@ -65,8 +65,10 @@ Where another file contradicts this one, this one wins.
 4. **The merge:** squash once its `gate` is green, without waiting for
    `main` between merges. After the last merge of a series, wait for
    `main`'s `ci` run, which adds the slow checks (the smokes, the widgets
-   in a real Grist); if it is red, fix or revert at once. A release is
-   prepared and handed over only at a green `main`.
+   in a real Grist); if it is red, fix or revert at once, unless the
+   maintainer merged it past `supply-chain`
+   ([`guardrails.md`](./docs/operations/guardrails.md#how-it-runs)). A
+   release is prepared and handed over only at a green `main`.
 5. **The close:** what merged, what to try on `dev.gristwidgets.com`,
    what is ready to release, the risks left open.
 

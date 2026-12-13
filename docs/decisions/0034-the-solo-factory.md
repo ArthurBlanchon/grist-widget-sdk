@@ -118,7 +118,8 @@ Following T3 Code:
   ([testing.md](../operations/testing.md)).
 - **Merges chain.** A pull request merges once its `gate` is green, not
   up to date with `main`; the session waits for `main`'s run once, after
-  the last merge of a series, and fixes or reverts a red one at once. A
+  the last merge of a series, and fixes or reverts a red one at once,
+  but for a pull request the maintainer merged past `supply-chain`. A
   release is prepared and handed over only at a green `main`.
 - **The work left is GitHub issues,** not `TODO.md`: a pull request that
   finishes one closes it. No label, template or format is added.

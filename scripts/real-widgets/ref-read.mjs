@@ -11,8 +11,8 @@
 //   pnpm --filter grist-widget-sdk build
 //   node scripts/real-widgets/ref-read.mjs
 //
-// Needs Docker and Chromium. Run by real-widgets.yml weekly and on demand,
-// with the pinned Grist image create-grist-widget uses.
+// Needs Docker and Chromium. Run by real-grist.yml, on demand, with the
+// Grist image it is given (GRIST_IMAGE), or the one create-grist-widget pins.
 
 import { mkdtempSync, readFileSync, rmSync, createReadStream, existsSync, statSync } from "node:fs"
 import http from "node:http"

@@ -6,10 +6,6 @@ belongs in an issue, not here (600 words at most).
 
 ## Next batches (ADR 0034)
 
-- [ ] **CI without waiting runs:** one required check (`gate`, with the
-  install's defences in `ci.yml`); one on-demand `real-grist.yml`. Then
-  the maintainer's settings (the required check, the bypass, failure
-  notifications).
 - [ ] **`pnpm status`:** a session's first view of the repository (runs on
   `main`, pull requests, issues, unreleased widgets, `pnpm audit`), shown
   by a SessionStart hook; the pull request template (Problem, Change,
@@ -17,15 +13,20 @@ belongs in an issue, not here (600 words at most).
 - [ ] **The docs' diet:** the operations docs to about 4,000 words, each
   skill under 600, `widgets/AGENTS.md` to 700; the word budgets checked by
   `check-agents-md.mjs`; the process records to `docs/history/`; the
-  guardrails' classifier and the publication check removed; `upkeep.md`
-  and `catalog-upgrade` no longer wait for a Dependabot pull request, and
-  keep what its ignore list said (eslint's majors by hand while
-  `eslint-config-next` holds `apps/www` on eslint 9).
+  guardrails' classifier, `guardrails.yml`, `tests-check` and the
+  publication check removed, with `supply-chain`'s bootstrap fallback in
+  `ci.yml`, and `AGENTS.md`'s "the `guardrails` check fails" reworded;
+  `upkeep.md` and `catalog-upgrade` no longer wait for a Dependabot pull
+  request, and keep what its ignore list said (eslint's majors by hand
+  while `eslint-config-next` holds `apps/www` on eslint 9).
 - [ ] **A first release on the new cycle,** launched by the maintainer,
   then a short look back.
 
 ## Waiting on the maintainer
 
+- [ ] main's ruleset applied: `gate` alone, with the admin role's
+  bypass (`scripts/guardrails/rulesets.mjs main`, maintainer-setup.md,
+  "The rulesets"); failure notifications for `main`'s runs.
 - [ ] Mermaid diagram 0.1.0 shipped elkjs without its notice
   ([ADR 0015](./docs/decisions/0015-widget-licences.md)): withdraw
   `/widgets/mermaid-diagram/0.1.0/` or add the licence beside it.

@@ -148,6 +148,24 @@ protects every install, the maintainer's machine, the agents' and CI's:
   added;
 - a manifest, workspace or lockfile that isn't a regular file (a symlink).
 
+`ci.yml`'s `supply-chain` job fails on the same list
+(`scripts/guardrails/supply-chain.mjs`, `main`'s copy reading the pull
+request as data), and `gate` needs it ([ADR 0034](../decisions/0034-the-solo-factory.md)).
+Once `main`'s ruleset requires `gate` alone
+([maintainer-setup.md](./maintainer-setup.md), "The rulesets"), a block
+is a red `gate`, and the maintainer merges it, after their go, with the
+ruleset's bypass (the admin role's, in a pull request only), which the
+agents' identity doesn't have. The maintainer applies that ruleset right
+after `supply-chain` reaches `main`: until then, the approval below turns
+`guardrails-main` green but not `gate`, so a block waits (or the
+maintainer lifts the ruleset for it).
+
+The checker is `main`'s, but the job that runs it is the pull request's
+own `ci.yml`: a change to `ci.yml` is what the independent review of a
+sensitive pull request reads for it. `gate` fails on a pull request
+unless `supply-chain` succeeded, so a job skipped by mistake fails
+closed, and `scripts/ci/supply-chain-job.test.mjs` pins the job.
+
 Keeping or tightening these is free. A block passes once the maintainer's
 latest decisive review (approve, or request changes) approves its head
 commit, after their go: a new push needs a new approval. Its warnings

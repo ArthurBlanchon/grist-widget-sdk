@@ -65,8 +65,8 @@ test("launching a release or a publication is refused: the maintainer launches t
   assert.ok(refusal({ tool_name: "mcp__x__run_workflow", tool_input: { workflow_id: "Publish", ref: "main" } }))
   assert.ok(refusal({ tool_name: "mcp__x__run_workflow", tool_input: { workflow_id: 123456, ref: "main" } }))
   // Other workflows, and reading these, go through.
-  assert.equal(bash("gh workflow run real-widgets.yml"), null)
-  assert.equal(bash("gh workflow run --ref main widgets-latest-grist.yml"), null)
+  assert.equal(bash("gh workflow run real-grist.yml"), null)
+  assert.equal(bash("gh workflow run --ref main real-grist.yml -f grist=latest"), null)
   assert.equal(bash("gh workflow run release-widgets.yml"), null)
   assert.equal(bash("gh api repos/o/r/actions/variables/MAINTAINER"), null)
   assert.equal(bash("gh api repos/o/r/actions/workflows/release.yml/runs"), null)

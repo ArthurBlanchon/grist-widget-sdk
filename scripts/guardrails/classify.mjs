@@ -600,6 +600,26 @@ export function approvedHead(reviews, maintainer, headSha) {
   return Boolean(last && last.state === "APPROVED" && last.commit_id === headSha)
 }
 
+/** What the registry doesn't vouch for in the lockfile's changes: a frozen install trusts the lockfile. */
+async function registryBlocks(sorted, { read, tip, lookup, now }) {
+  if (!sorted.checks.length && !sorted.edges.length) return []
+  // The stricter of the merge-base's and the tip's minimumReleaseAge.
+  const ages = [read.base("pnpm-workspace.yaml"), tip?.read("pnpm-workspace.yaml")].filter((t) => t != null).map(minimumReleaseAge)
+  const minAge = ages.some((x) => x === null) ? null : Math.max(...ages)
+  const problems = await checkRegistry(sorted.checks, { lookup, minAgeMinutes: minAge ?? NaN, now, edges: sorted.edges })
+  return problems.map((p) => `registry: ${oneLine(p)}`)
+}
+
+/**
+ * ci.yml's `supply-chain` job (ADR 0034): what in a change weakens an
+ * install's defences (ADR 0031, decision 4), and nothing else. Each line
+ * blocks; only the maintainer merges past it.
+ */
+export async function supplyChainProblems({ files, read, basePaths, tip, lookup, now }) {
+  const sorted = sortChanges({ files, read, basePaths, releaseAuthor: false, tip })
+  return [...sorted.blocked, ...(await registryBlocks(sorted, { read, tip, lookup, now }))]
+}
+
 /**
  * What a Version Packages pull request may change, as release.yml's
  * `version-pr` writes it: the two published packages' `package.json`
@@ -672,15 +692,7 @@ export async function guardrailsCheck({ pr, reviews, files, read, basePaths, tip
   }
   const sorted = sortChanges({ files, read, basePaths, releaseAuthor, tip })
   warnings.push(...sorted.reasons)
-  const blocked = [...sorted.blocked]
-  if (sorted.checks.length || sorted.edges.length) {
-    // The stricter of the merge-base's and the tip's. What the registry
-    // doesn't vouch for blocks: a frozen install trusts the lockfile.
-    const ages = [read.base("pnpm-workspace.yaml"), tip?.read("pnpm-workspace.yaml")].filter((t) => t != null).map(minimumReleaseAge)
-    const minAge = ages.some((x) => x === null) ? null : Math.max(...ages)
-    const problems = await checkRegistry(sorted.checks, { lookup, minAgeMinutes: minAge ?? NaN, now, edges: sorted.edges })
-    for (const p of problems) blocked.push(`registry: ${oneLine(p)}`)
-  }
+  const blocked = [...sorted.blocked, ...(await registryBlocks(sorted, { read, tip, lookup, now }))]
   if (!sameRepo) warnings.push("its commits come from a fork")
   if (![...config.agents, config.dependabot].includes(author)) warnings.push(`its author, ${code(author)}, isn't the agents' identity or Dependabot`)
 

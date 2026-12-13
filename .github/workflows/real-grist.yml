@@ -1,0 +1,142 @@
+name: Real Grist
+
+# Everything only a real Grist (Docker) shows, in one run, on demand (no
+# cron, ADR 0034): in a batch that changes the SDK, the CLI or the catalog,
+# before an npm release or a publication, and with `grist: latest` before
+# the pin (GRIST_IMAGE in create-grist-widget's grist-local.mjs) moves.
+# docs/operations/real-widgets.md says what each job checks.
+#   - `reference-widgets`: the reference widgets against this branch's
+#     packed SDK and CLI, each build embedded in a real Grist
+#     (real-widgets.yml, which ci.yml calls without the real Grist);
+#   - `catalog`: every catalog widget, with axe, both themes and no console
+#     error, then Grist's gallery listing the catalog (ADR 0014);
+#   - `write-round-trip` and `ref-read`: the SDK's writes and declared
+#     references in a real Grist (ADR 0022).
+#
+# A result is read on the run, by whoever launched it: nothing waits on it,
+# nothing writes. It runs the branch's own code (and the reference widgets'),
+# never a pull request's: a read-only token, no secret, no checkout keeps
+# the token.
+
+on:
+  workflow_dispatch:
+    inputs:
+      grist:
+        description: Which Grist image
+        type: choice
+        options: [pinned, latest]
+        default: pinned
+
+permissions: {}
+
+concurrency:
+  # A pinned and a latest run on one ref don't cancel each other.
+  group: real-grist-${{ github.ref }}-${{ inputs.grist }}
+  cancel-in-progress: true
+
+env:
+  # Empty: the pinned image.
+  GRIST_IMAGE: ${{ inputs.grist == 'latest' && 'gristlabs/grist:latest' || '' }}
+
+jobs:
+  reference-widgets:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/real-widgets.yml # zizmor: ignore[self-repository]
+    with:
+      e2e: true
+      grist-image: ${{ inputs.grist == 'latest' && 'gristlabs/grist:latest' || '' }}
+
+  catalog:
+    # ubuntu-24.04, not ubuntu-latest, while actions/runner-images#15501 is
+    # open: some ubuntu-26.04 runners (image 20261207.23.1) have an empty
+    # ubuntu.sources, so Playwright's --with-deps finds no Ubuntu package.
+    # Back to ubuntu-latest once it is closed.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter grist-widget-sdk build
+      - run: pnpm --filter "./widgets/**" -r --workspace-concurrency=1 --if-present run build
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Pull the image, and say which Grist it is
+        run: |
+          image=$(node --input-type=module -e 'import { GRIST_IMAGE } from "./packages/create-grist-widget/src/grist-local.mjs"; console.log(GRIST_IMAGE)')
+          docker pull "$image"
+          docker image inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.version" }} {{ .Id }}' \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Every catalog widget in that Grist, with axe, both themes and no console error
+        id: e2e
+        run: |
+          dirs=$(find widgets -mindepth 1 -maxdepth 1 -type d ! -name '_*' | sort)
+          pnpm e2e:grist $dirs --axe --themes --strict-console --standard --out "$RUNNER_TEMP/screenshots"
+      # Grist's gallery lists the catalog (ADR 0014): this Grist, with the
+      # list the production site serves (vars.SITE_URL, gristwidgets.com
+      # when unset) added as a plugin, the way the docs say, serves every
+      # id, next to Grist Labs' own widgets. A widget, or a major, the
+      # branch has and the site doesn't publish yet fails it: expected
+      # until the publication (docs/operations/real-widgets.md).
+      - name: Grist's gallery lists the catalog
+        if: always() && steps.e2e.outcome != 'skipped'
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: node scripts/widgets/gallery-check.mjs --list "${SITE_URL:-https://gristwidgets.com}/widgets/grist-widgets.json"
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: catalog-screenshots
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # What typed reads give, encoded by the SDK (encodeGristCell, what mapBack
+  # does), written into a real Grist and read back, every declared type. A
+  # bare list is an error cell in Grist and nowhere else.
+  write-round-trip:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter grist-widget-sdk build
+      - name: Write every declared type into a real Grist and read it back
+        run: node scripts/real-widgets/write-round-trip.mjs
+
+  # A widget declaring Ref:People, RefList:People and a Ref to a table
+  # showing numbers, mapped in a real Grist, reads each as the row id it
+  # points to (ADR 0022). Grist maps a column by its base type, so only a
+  # real Grist shows whether the declaration can be mapped at all.
+  ref-read:
+    # ubuntu-24.04: as `catalog` above (actions/runner-images#15501).
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter grist-widget-sdk build
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Read declared references in a real Grist
+        run: node scripts/real-widgets/ref-read.mjs

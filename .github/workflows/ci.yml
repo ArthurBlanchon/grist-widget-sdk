@@ -11,7 +11,9 @@ name: ci
 # are skipped, and `gate` always runs: it fails when a job it depends on failed
 # or was cancelled, and passes when they passed or were skipped.
 #
-# Required check in the main ruleset: `gate` only.
+# Required check in the main ruleset: `gate` only (ADR 0034). It needs
+# `supply-chain`, which fails what weakens an install: the maintainer alone
+# merges past it, with the ruleset's bypass.
 
 on:
   pull_request:
@@ -291,6 +293,45 @@ jobs:
       # the checks above.
       - run: node scripts/site/docs-check.mjs --strict
 
+  # What weakens an install (ADR 0031, decision 4; ADR 0034): an `.npmrc`,
+  # a pnpmfile, `.githooks/`, `minimumReleaseAge` lowered or a package let
+  # past it, a lifecycle script or a build allowed, a lockfile the registry
+  # doesn't vouch for. Red until the maintainer merges it with the ruleset's
+  # bypass, which the agents' identity doesn't have. Judged by main's
+  # checker (the merge commit's first parent), never the pull request's;
+  # it reads the change as data and installs nothing. This job, though, is
+  # the pull request's own ci.yml: scripts/ci/supply-chain-job.test.mjs
+  # pins it, and `gate` fails when it doesn't succeed.
+  supply-chain:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          # Read nothing of the pull request's (its packageManager would turn caching on).
+          package-manager-cache: false
+      - name: What weakens an install, by main's checker
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git -c core.hooksPath=/dev/null worktree add --quiet --detach "$RUNNER_TEMP/base" HEAD^1
+          checker="$RUNNER_TEMP/base/scripts/guardrails/supply-chain.mjs"
+          if [ ! -f "$checker" ]; then
+            # Only the pull request that adds the checker runs its own copy.
+            git cat-file -e "HEAD^1:scripts/guardrails/classify.mjs" 2>/dev/null || { echo "::error::main has no install checker"; exit 1; }
+            [ -n "$(git diff --name-only --diff-filter=A HEAD^1 HEAD -- scripts/guardrails/supply-chain.mjs)" ] || { echo "::error::main has no supply-chain.mjs, and this change doesn't add it"; exit 1; }
+            echo "::warning::main has no supply-chain.mjs yet: this pull request's own copy judges it"
+            checker=scripts/guardrails/supply-chain.mjs
+          fi
+          HEAD_SHA="$PR_HEAD" node "$checker"
+
   # GitHub Actions security lint (zizmor): template injection, excessive
   # permissions, persisted credentials, unpinned or impostor actions, in this
   # repository's workflows and in the template's, which every widget runs.
@@ -420,15 +461,22 @@ jobs:
 
   gate:
     if: always()
-    needs: [changes, core, core-react18, cli, lint, repo, workflows, dependency-review, changeset, external-install, create-widget, template-deploy, real-widgets, size, widgets]
+    needs: [changes, core, core-react18, cli, lint, repo, workflows, supply-chain, dependency-review, changeset, external-install, create-widget, template-deploy, real-widgets, size, widgets]
     runs-on: ubuntu-latest
     steps:
       - name: Every needed job passed
         env:
           RESULTS: ${{ toJSON(needs.*.result) }}
+          # Skipped on a pull request is a failure for this one: an `if:`
+          # added by mistake mustn't turn the install's defences off.
+          SUPPLY_CHAIN: ${{ github.event_name != 'pull_request' || needs.supply-chain.result == 'success' }}
         run: |
           echo "$RESULTS"
           if echo "$RESULTS" | grep -Eq '"(failure|cancelled)"'; then
             echo "A job this change needs failed or was cancelled."
+            exit 1
+          fi
+          if [ "$SUPPLY_CHAIN" != "true" ]; then
+            echo "supply-chain didn't pass on this pull request."
             exit 1
           fi

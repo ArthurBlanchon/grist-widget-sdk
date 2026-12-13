@@ -1605,7 +1605,10 @@ export const GanttProvider: FC<GanttProviderProps> = ({
   );
 
   // Opens on today, a quarter of the timeline's view from its left (upstream
-  // opened mid-way through the three years, months away from the work).
+  // opened mid-way through the three years, months away from the work). The
+  // view's width is the one it settles at: until the person scrolls, a change
+  // of the chart's size (the page still laying out around the widget) puts
+  // today back in place, so the same page always opens on the same pixels.
   useEffect(() => {
     const element = scrollRef.current;
     if (!element) {
@@ -1623,10 +1626,26 @@ export const GanttProvider: FC<GanttProviderProps> = ({
       timelineData,
       ref: scrollRef,
     });
-    // The sticky sidebar takes part of the view: today goes a quarter into
-    // what is left.
-    element.scrollLeft = Math.max(0, today - (element.clientWidth - sidebarWidth) / 4);
-    setScrollX(element.scrollLeft);
+    let placed = -1;
+    const place = () => {
+      // The sticky sidebar takes part of the view: today goes a quarter into
+      // what is left. A whole pixel, as the browser keeps it.
+      placed = Math.max(0, Math.round(today - (element.clientWidth - sidebarWidth) / 4));
+      element.scrollLeft = placed;
+      setScrollX(element.scrollLeft);
+    };
+    place();
+    // Moved from there (by the person, or clamped at an end), the view stays.
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(() => {
+            if (element.scrollLeft === placed) {
+              place();
+            }
+          });
+    observer?.observe(element);
+    return () => observer?.disconnect();
     // On mount, and again once the sidebar is measured (an effect below, right
     // after mount); a later zoom or a scroll by the person keeps their place.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -51,6 +51,11 @@ test("launching a release or a publication is refused: the maintainer launches t
     `gh api -X POST repos/o/r/actions/variables -f name=MAINTAINER -f value=ai-agent-b`,
     `gh api -X PATCH repos/o/r/actions/variables/MAINTAINER -f value=ai-agent-b`,
     `gh variable set MAINTAINER --body ai-agent-b`,
+    `cat <<EOF; gh workflow run release.yml\nx\nEOF`,
+    `cat <<EOF | gh workflow run release.yml\nx\nEOF`,
+    `cat <<EOF\nx\nEOF\ngh workflow run publish.yml -f sha=${SHA}`,
+    `gh -R o/r workflow run release.yml -f sha=${SHA}`,
+    `gh --repo=o/r workflow run publish.yml`,
     `gh api -X POST repos/ArthurBlanchon/grist-widget-sdk/actions/workflows/release.yml/dispatches -f ref=main -f inputs[sha]=${SHA}`,
     `curl -X POST https://api.github.com/repos/o/r/actions/workflows/publish.yml/dispatches -d '{"ref":"main"}'`,
   ]) {

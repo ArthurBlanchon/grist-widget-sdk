@@ -29,9 +29,9 @@ function isRelease(name) {
   return RELEASE_NAMES.has(n) || /^\d+$/.test(n)
 }
 
-/** The command without its heredocs' bodies: text written to a file is not run. */
+/** The command without its heredocs' bodies (text written to a file is not run); the line that opens one stays. */
 function withoutHeredocs(command) {
-  return command.replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2[ \t]*(?=\n|$)/g, "")
+  return command.replace(/(<<-?\s*(['"]?)(\w+)\2[^\n]*)\n[\s\S]*?\n\s*\3[ \t]*(?=\n|$)/g, "$1")
 }
 
 /** Whether a shell command launches one: `gh workflow run <it>`, or a POST to its `dispatches`. */
@@ -41,6 +41,8 @@ function launches(command) {
     // Leading variable assignments (GH_REPO=o/r gh …) don't change the command.
     const words = segment.trim().split(/\s+/).filter(Boolean)
     while (words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words.shift()
+    // gh's own flags before the subcommand (gh -R o/r workflow run …).
+    while (words[0] === "gh" && /^(-R|--repo)(=|$)/.test(words[1] ?? "")) words.splice(1, words[1].includes("=") ? 1 : 2)
     if (words[0] !== "gh" || words[1] !== "workflow" || words[2] !== "run") continue
     // The workflow is the first word that isn't a flag or a flag's value.
     const rest = words.slice(3)

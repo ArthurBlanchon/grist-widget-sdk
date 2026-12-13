@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState } from "react"
 
 import { defineGristWidget } from "grist-widget-sdk"
 
-import { detectLocale, useT } from "@shared/i18n"
+import { detectLocale, LOCALES, useT } from "@shared/i18n"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
@@ -14,6 +14,7 @@ export const widget = defineGristWidget({
   title: "Grouped view",
   description: "Rows grouped by a column, with counts and totals; with a second column, a pivot table. Clicking a group filters the linked widgets.",
   reportUrl: reportUrl(),
+  languages: LOCALES,
   requiredAccess: "read table",
   allowSelectBy: true,
   columns: [

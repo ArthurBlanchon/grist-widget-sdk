@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react"
 
 import { defineGristWidget, type GristColumnInfo } from "grist-widget-sdk"
 
-import { useT } from "@shared/i18n"
+import { LOCALES, useT } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
@@ -16,6 +16,7 @@ export const widget = defineGristWidget({
   title: "Record editor",
   description: "Edit the selected row in a form, each field typed by its column, with Save and Cancel; or add a row.",
   reportUrl: reportUrl(),
+  languages: LOCALES,
   requiredAccess: "full",
   // It shows the row selected in another section: unlinked, it would show one row for good.
   requiredLinking: "target",

@@ -31,7 +31,6 @@ belongs in an issue, not here (600 words at most).
 - [ ] **Linking in the emulator and by mode:** `createGristEmulator({ linking })`,
   and `requiredLinking` depending on the widget's options.
 - [ ] **Attachments on the static demo pages** (grist-static serves none).
-- [ ] **The catalog declares `languages: ["en", "fr"]`**.
 - [ ] **"Report a problem" clicked once inside Grist** on a `/dev/` page.
 - [ ] **The template's CSP and standard criteria,** with a pinned plugin
   API.

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { defineGristWidget } from "grist-widget-sdk"
 
-import { useT } from "@shared/i18n"
+import { LOCALES, useT } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
@@ -17,6 +17,7 @@ export const widget = defineGristWidget({
   title: "Schema viewer",
   description: "An entity-relationship diagram of the document: its tables, their columns and the references between them, with the schema as text for an AI.",
   reportUrl: reportUrl(),
+  languages: LOCALES,
   // The document's columns and their types are in Grist's metadata tables, readable with full access.
   requiredAccess: "full",
 })

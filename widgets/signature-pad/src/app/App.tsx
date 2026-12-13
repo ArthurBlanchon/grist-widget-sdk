@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react"
 
 import { defineGristWidget } from "grist-widget-sdk"
 
-import { detectLocale, useT } from "@shared/i18n"
+import { detectLocale, LOCALES, useT } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
@@ -15,6 +15,7 @@ export const widget = defineGristWidget({
   title: "Signature pad",
   description: "Have the selected row signed on a tablet, a phone or with a mouse; the signature is saved as an image with the signer's name and the time.",
   reportUrl: reportUrl(),
+  languages: LOCALES,
   requiredAccess: "full",
   // It shows the row selected in another section: unlinked, it would show one row for good.
   requiredLinking: "target",

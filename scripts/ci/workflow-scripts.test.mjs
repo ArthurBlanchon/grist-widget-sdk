@@ -90,3 +90,88 @@ test("runScripts reads block and one-line scripts", () => {
   const yaml = ["      - run: echo one", "      - name: x", "        run: |", "          a", "            b", "", "          c", "      - run: >-", "          d", "          e", "        env: {}"].join("\n")
   assert.deepEqual(runScripts(yaml).map((s) => s.script), ["echo one", "a\n  b\n\nc", "d e"])
 })
+
+/**
+ * Each job that checks out part of the repository (`sparse-checkout`): the
+ * paths it checks out, where (`path:`), and the scripts its steps run with
+ * `node <file>`. Line-based, as `runScripts`: the workflows' own forms.
+ */
+export function sparseJobs(text) {
+  const jobs = []
+  const lines = text.split("\n")
+  const start = lines.findIndex((l) => /^jobs:\s*$/.test(l))
+  if (start < 0) return jobs
+  let job = null
+  for (let i = start + 1; i < lines.length; i++) {
+    const head = /^ {2}([\w-]+):\s*$/.exec(lines[i])
+    if (head || i === lines.length - 1) {
+      if (job) jobs.push(job)
+      job = head ? { name: head[1], from: i, to: i } : null
+      continue
+    }
+    if (job) job.to = i
+  }
+  return jobs.flatMap((job) => {
+    const body = lines.slice(job.from, job.to + 1)
+    const paths = []
+    let dir = ""
+    for (let i = 0; i < body.length; i++) {
+      const p = /^\s+path:\s*(\S+)\s*$/.exec(body[i])
+      if (p && body.slice(Math.max(0, i - 6), i + 8).some((l) => /sparse-checkout:/.test(l))) dir = p[1].replace(/\/$/, "")
+      const m = /^(\s*)sparse-checkout:\s*(.*)$/.exec(body[i])
+      if (!m) continue
+      if (m[2] && m[2] !== "|") { paths.push(m[2].trim()); continue }
+      for (let j = i + 1; j < body.length; j++) {
+        const l = body[j]
+        if (/^\s*$/.test(l)) continue
+        if (/^\s*[\w-]+:/.test(l) || /^\s*- /.test(l)) break
+        paths.push(l.trim())
+      }
+    }
+    if (!paths.length) return []
+    const scripts = runScripts(body.join("\n")).flatMap(({ script }) =>
+      [...script.matchAll(/\bnode\s+(?:--\S+\s+)*([\w./-]+\.m?js)\b/g)].map((m) => m[1].replace(/^\.\//, "")),
+    )
+    const own = scripts.flatMap((s) => (dir ? (s.startsWith(`${dir}/`) ? [s.slice(dir.length + 1)] : []) : [s]))
+    return [{ name: job.name, paths, scripts: own }]
+  })
+}
+
+/** A module's relative imports, followed: every file `node <file>` loads from the repository. */
+function importClosure(file) {
+  const seen = new Set()
+  const walk = (rel) => {
+    if (seen.has(rel)) return
+    seen.add(rel)
+    let text
+    try {
+      text = readFileSync(new URL(rel, ROOT), "utf8")
+    } catch {
+      return
+    }
+    for (const m of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)["'](\.{1,2}\/[^"']+)["']/g)) {
+      walk(new URL(m[1], new URL(rel, ROOT)).pathname.slice(new URL(ROOT).pathname.length))
+    }
+  }
+  walk(file)
+  return [...seen]
+}
+
+test("a sparse checkout holds every module its node scripts import", () => {
+  // The Labels workflow checked out scripts/widgets but not scripts/guardrails,
+  // which check-widgets.mjs came to import: it failed on main for two days,
+  // in a job no pull request runs.
+  let checked = 0
+  for (const file of readdirSync(new URL(DIRS[0], ROOT)).filter((f) => /\.ya?ml$/.test(f))) {
+    for (const job of sparseJobs(readFileSync(new URL(DIRS[0] + file, ROOT), "utf8"))) {
+      for (const script of job.scripts) {
+        for (const loaded of importClosure(script)) {
+          const held = job.paths.some((p) => loaded === p || loaded.startsWith(`${p.replace(/\/$/, "")}/`))
+          assert.ok(held, `${file}, job ${job.name}: ${script} loads ${loaded}, which its sparse checkout leaves out`)
+          checked++
+        }
+      }
+    }
+  }
+  assert.ok(checked >= 4, `only ${checked} modules checked: has the parsing missed the workflows' form?`)
+})

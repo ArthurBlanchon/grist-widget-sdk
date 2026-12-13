@@ -15,15 +15,8 @@ Never launch `release.yml` or `publish.yml`, never approve, reject or
 cancel a deployment (a hook refuses these), never publish by hand, and never
 add a token.
 
-1. **Branch from `main`.** When dependency updates reached a published
-   package since the last release, add the routine changeset and commit
-   it:
-
-   ```bash
-   node scripts/release/routine-changeset.mjs           # dry run
-   node scripts/release/routine-changeset.mjs --write   # .changeset/routine-dependencies.md
-   ```
-
+1. **Branch from `main`.** A dependency update that ships already has
+   its changeset (`catalog-upgrade`).
 2. **Version the packages:** `pnpm run version-packages`. It raises both
    versions together (`.changeset/config.json`'s `fixed`) and writes
    their `CHANGELOG.md` entries from the changesets. Read the entries as a
@@ -49,8 +42,10 @@ add a token.
 
    Merge nothing else into `main` until the release ran: its `plan` job
    accepts only `main`'s tip.
-6. **Hand it to the maintainer:** the review's link, and the command with
-   the merge commit:
+6. **Once `main`'s `ci` run on the merge is green,** hand it to the
+   maintainer: the review's link, and the command with the merge commit.
+   Red: hand nothing over; fix or revert on `main`, then a new release
+   pull request.
 
    ```bash
    gh workflow run release.yml --ref main -f sha=<the merge commit>

@@ -1,6 +1,6 @@
 ---
 name: release-widgets
-description: Prepare the release of the grist-widget-sdk catalog widgets whose build changed since their last release - the versions raised, the changelogs written, the site's version raised, one pull request, its release review, the merge at the reviewed commit for the maintainer to launch, then each release checked live on its channels. Use when the maintainer asks for a widget release, for a widget security fix, or when asked to release, publish or ship catalog widgets.
+description: Prepare the release of the grist-widget-sdk catalog widgets whose build changed since their last release - versions, changelogs, one pull request and its release review, merged for the maintainer to launch, then each release checked live. Use when the maintainer asks for a widget release, for a widget security fix, or when asked to release, publish or ship catalog widgets.
 ---
 
 # Release catalog widgets
@@ -32,10 +32,8 @@ between a minor and a major, a major.
 
    It lists each widget whose `dist/` differs from its release, and each
    whose demo is stale (a patch; its changelog says what the demo shows).
-2. **Choose each version** from the person's side
-   ([`widgets/AGENTS.md`](../../../widgets/AGENTS.md), Versions): a fix or
-   a dependency update is a patch, a new option or behaviour a minor,
-   anything that breaks a document using it a major.
+2. **Choose each version** as
+   [`widgets/AGENTS.md`](../../../widgets/AGENTS.md)'s Versions says.
 3. **Write each changelog entry** on top of the widget's `CHANGELOG.md`:
    `## x.y.z (date)`, then what changed for its users ("the map loads
    faster"), never pasted from an issue or a package's notes.
@@ -55,15 +53,16 @@ between a minor and a major, a major.
    `gh api -X PUT repos/ArthurBlanchon/grist-widget-sdk/pulls/<n>/merge -f sha=<reviewed head> -f merge_method=squash`.
    Merge nothing else into `main` until the publication ran: `plan`
    accepts only `main`'s tip.
-8. **Hand it to the maintainer:** the review's link, and
+8. **Once `main`'s `ci` run on the merge is green,** hand it to the
+   maintainer (red: nothing; fix or revert, then a new pull request): the
+   review's link, and
 
    ```bash
    gh workflow run publish.yml --ref main -f sha=<the merge commit>
    ```
 
-   They launch it and approve `publication`. A publication refused is
-   reverted in its own pull request; one that failed is re-run at the
-   same commit.
+   They launch it and approve `publication`; a failed run is re-run at
+   the same commit.
 9. **Check each release is served,** on both origins:
 
    ```bash
@@ -74,6 +73,9 @@ between a minor and a major, a major.
    ```
 
    Then `/widgets/catalog.json` lists the version and the widget's page
-   shows its entry. A missing version is a red release (site-deploy.md).
-10. **Tell the issues** whose fixes it ships, one comment each naming the
-    version.
+   shows its entry. Run it again on the GitHub Pages origin
+   (site-deploy.md, "Two origins"). A missing version is a red release.
+10. **Tell the issues** it ships: for each widget,
+    `git log --first-parent --format=%s <its last release.json's commit>..<merge> -- widgets/<slug>`
+    gives the pull requests; each one's `Closes #n` (in its body) gets one
+    comment naming the version.

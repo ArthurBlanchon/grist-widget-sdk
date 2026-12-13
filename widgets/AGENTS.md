@@ -18,8 +18,7 @@ Each `widgets/<slug>/` is one widget, a private workspace package;
   `demo.ts` (demo data, files in `demo/`), and the tests.
 - **`package.json`**: `@grist-widgets/<slug>`, private, MIT.
 
-Start with `pnpm new-widget <slug>`, write `SPEC.md` before any code, and
-read the closest catalog widget first.
+Start with `pnpm new-widget <slug>`, and write `SPEC.md` before any code.
 
 ## The spec and its proof
 
@@ -50,7 +49,9 @@ read the closest catalog widget first.
   written by the build: scripts from the widget's files only. Other
   sources go in `csp:` (`connect-src`, `img-src`, `font-src`, `style-src`,
   `frame-src`, `media-src`, `object-src`), never scripts; `grist` (the
-  document's server) is required for attachments and `fetchWithAuth`.
+  document's server: any http(s) origin, `connect-src`'s only wildcard) is
+  needed for attachments and `fetchWithAuth`; each `connect-src` source is
+  an outbound data flow.
 - **`requiredLinking`** only when the widget can't work unlinked.
 - **`reportUrl: reportUrl()`** in the declaration
   ([ADR 0019](../docs/decisions/0019-report-a-problem.md)).
@@ -71,18 +72,18 @@ CI compares each widget with its last release: when pixels changed, open
 
 ## Versions
 
-A merge raises no version: `release-widgets` prepares a release on the
-maintainer's brief. Semver from the person's side: a fix is a patch, a new
+A merge raises no version (a new widget's first, `0.1.0`, aside):
+`release-widgets` prepares a release on the maintainer's brief. Semver from the person's side: a fix is a patch, a new
 option or behaviour a minor, anything that breaks a document using it (a
 column removed, renamed or retyped, access raised) a major; in doubt, a
-major. The first release is `0.1.0`. A release adds `## x.y.z (date)` on
+major. A release adds `## x.y.z (date)` on
 top of `CHANGELOG.md` and raises the site's version
 ([site-deploy.md](../docs/operations/site-deploy.md)). A version is served
 at `/widgets/<slug>/<version>/`, `/v<major>/` (the install URL) and
 `/latest/`, never rebuilt ([ADR 0013](../docs/decisions/0013-widget-channels.md)).
 
-A change to `csp:`, a test removed or a skip added is sensitive
-(`AGENTS.md`, "Who merges what").
+Sensitive (`AGENTS.md`, "Who merges what"), among others: a change to
+`csp:` or to `_shared/`'s build, a test removed or a skip added.
 
 ## Commands
 

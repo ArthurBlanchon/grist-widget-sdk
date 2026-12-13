@@ -917,7 +917,8 @@ export async function runCheck(argv, { usage = CHECK_USAGE } = {}) {
   const browser = await browserType.launch(
     args.browser === "firefox"
       ? // Headless Firefox refuses WebGL without a GPU: a map would fail on the runner and not for its users.
-        { firefoxUserPrefs: { "webgl.force-enabled": true, "webgl.disable-fail-if-major-performance-caveat": true } }
+        // CHECK_HEADED=1 opens it headed, for a virtual display (xvfb-run) where headless has no WebGL2.
+        { headless: process.env.CHECK_HEADED !== "1", firefoxUserPrefs: { "webgl.force-enabled": true, "webgl.disable-fail-if-major-performance-caveat": true } }
       : process.env.CHROMIUM_PATH
         ? { executablePath: process.env.CHROMIUM_PATH }
         : {},

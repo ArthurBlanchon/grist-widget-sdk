@@ -77,7 +77,8 @@ jobs:
         if: always() && steps.e2e.outcome != 'skipped'
         run: |
           dirs=$(find widgets -mindepth 1 -maxdepth 1 -type d ! -name '_*' | sort)
-          pnpm e2e:grist $dirs --browser firefox --axe --strict-console --out "$RUNNER_TEMP/screenshots/firefox"
+          # Headed under a virtual display: headless Firefox has no WebGL2 (map's MapLibre).
+          CHECK_HEADED=1 xvfb-run -a pnpm e2e:grist $dirs --browser firefox --axe --strict-console --out "$RUNNER_TEMP/screenshots/firefox"
       # Grist's gallery lists the catalog (ADR 0014): this Grist, with the
       # list the production site serves (vars.SITE_URL, gristwidgets.com
       # when unset) added as a plugin, the way the docs say, serves every

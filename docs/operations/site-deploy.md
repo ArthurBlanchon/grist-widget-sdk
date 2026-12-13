@@ -1,15 +1,13 @@
 # Site deploy
 
 > Read this before a publication, or before touching `scripts/build-site.mjs`,
-> `scripts/site/`, `publish.yml` or `site-headers.yml`. A widget
-> repository's own deploy is `grist-widget-deploy`
-> (`packages/create-grist-widget/src/deploy.mjs`).
+> `scripts/site/`, `publish.yml` or `site-headers.yml`.
 
 ## Two origins
 
 Two independent origins serve the whole site
-([ADR 0001](../decisions/0001-two-site-origins.md)), neither redirecting
-to the other; `gristwidgets.com` is canonical, and no `CNAME` is written.
+([ADR 0001](../decisions/0001-two-site-origins.md));
+`gristwidgets.com` is canonical.
 
 | Origin | Host | Serves | `SITE_BASE` |
 | --- | --- | --- | --- |
@@ -19,8 +17,8 @@ to the other; `gristwidgets.com` is canonical, and no `CNAME` is written.
 
 ## The build
 
-`scripts/build-site.mjs` assembles `./site`: `apps/www` (the landing
-page, the docs, each widget's page), the widgets' channels
+`scripts/build-site.mjs` assembles `./site`: `apps/www`, the widgets'
+channels
 (`/widgets/<slug>/<version>/`, `/v<major>/`, `/latest/`, `/dev/`, `/demo/`;
 [ADR 0013](../decisions/0013-widget-channels.md)), the catalog's lists
 ([ADR 0014](../decisions/0014-catalog-lists.md)), the pinned grist-static
@@ -85,9 +83,12 @@ agent and approved by the maintainer
 
 A version is never rebuilt or replaced. A publication refused is
 reverted; one that failed is re-run at the same commit. `widgets-dist`
-is recreated from its history if lost, never empty. A change to
-`demo-page.mjs`'s contract breaks the demo page of every widget not
-released since (`scripts/widgets/demos.test.mjs`).
+is recreated from its history if lost, never empty.
+
+**A bad release on `/v<major>/`** is reverted on `main` and followed at
+once by the next patch, as a security fix (`release-widgets`): the
+channel serves the newest version. The bad one keeps its URL;
+withdrawing it is the maintainer's ([maintainer-setup.md](./maintainer-setup.md)).
 
 ## Another host
 

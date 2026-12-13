@@ -23,9 +23,12 @@ rules decide whether a change to the public surface is accepted.
 - **The emulator follows Grist.** A behaviour change in the runtime is
   mirrored in the emulator, never papered over with a test-only shim.
   Writes go through `mapBack`, in both.
-- **React 18 and 19.** CI runs the tests on both (`core-react18`).
-- **The size budget** (`size` job) and the render budget (`bench`) hold.
-  Check `bench` before raising the bench baseline.
+- **React 18 and 19.** `main`'s CI runs the tests on both
+  (`core-react18`); a pull request runs React 19 only.
+- **The size budget** (`size`, on `main`) and the render budget (`bench`)
+  hold. A change that adds weight runs
+  `node scripts/ci/size-budget.mjs templates/grist-widget-template-vite/dist`
+  after building the template. Check `bench` before raising its baseline.
 - **No new runtime dependency** without a decision record: a widget's
   runtime path stays small.
 

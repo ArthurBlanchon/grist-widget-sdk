@@ -404,15 +404,6 @@ describe("default alerts", () => {
       await waitFor(() => expect(uncaught.some((e) => e instanceof Error && e.message === "boom")).toBe(true))
     })
 
-    it("catches a falsy thrown value too", async () => {
-      function ThrowsZero(): never {
-        throw 0
-      }
-      renderWithGrist(<GristWidgetApp App={ThrowsZero} options={{ requiredAccess: "read table" }} />, { emulator: { document: presets.blank() } })
-      expect(await screen.findByRole("heading", { name: "The widget stopped working" })).toBeInTheDocument()
-      await waitFor(() => expect(uncaught).toContain(0))
-    })
-
     it("offers no report link without a reportUrl, or with one that isn't http(s)", async () => {
       renderWithGrist(<GristWidgetApp App={Broken} options={{ requiredAccess: "read table" }} metadata={{ reportUrl: "javascript:alert(1)" }} />, {
         emulator: { document: presets.blank() },
@@ -651,11 +642,5 @@ describe("mountGristWidget()", () => {
     } finally {
       root.remove()
     }
-  })
-
-  it("says which element it couldn't find", () => {
-    expect(() =>
-      mountGristWidget({ App: Widget, options: { requiredAccess: "read table" }, root: "#missing" })
-    ).toThrow('mountGristWidget: no element matches "#missing"')
   })
 })

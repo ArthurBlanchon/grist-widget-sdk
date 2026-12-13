@@ -220,7 +220,8 @@ Each item is one pull request; the plan says when each milestone is done.
   and a widget's criterion left with no test says so in its spec, with
   its proof. Done when every area has had its pass. Done: the scripts
   (2026-12-13: nearly all guard a release, a deploy or the guardrails),
-  the CLI (2026-12-13: the same, and the demo document's contract).
+  the CLI (2026-12-13: the same, and the demo document's contract), the
+  SDK (2026-12-13: the Grist protocol, and what a widget's tests run on).
 
 ## 3. After 0.8.0
 

@@ -104,10 +104,6 @@ Each item is one pull request; the plan says when each milestone is done.
   ([ADR 0026](./docs/decisions/0026-one-maintenance-model.md), decision 5,
   setting aside [ADR 0011](./docs/decisions/0011-reference-widgets-retired.md)'s
   deletion).
-- [ ] **fumadocs 16.19.x waits,** left out of #237: `fumadocs-ui` is an
-  `npm:` alias (`@fumadocs/base-ui`), which must move with `fumadocs-core`
-  (an exact peer): moving it is a block, the maintainer's go and approving
-  review.
 - [ ] **The catalog's widgets declare `languages: ["en", "fr"]`** once the
   SDK release with it is out ([ADR 0021](./docs/decisions/0021-chrome-language.md)),
   so their chrome matches their messages: a patch release of each.

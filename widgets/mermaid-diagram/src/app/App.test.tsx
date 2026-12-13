@@ -128,6 +128,14 @@ describe("Mermaid diagram", () => {
     expect(await screen.findByText(/No row is selected/)).toBeInTheDocument()
   })
 
+  it("AC-10 lets the keyboard reach and scroll the diagram", async () => {
+    cell("flowchart TD\n  A --> B")
+    const diagram = await screen.findByRole("img", { name: "The diagram" })
+    expect(diagram).toHaveAttribute("tabindex", "0")
+    diagram.focus()
+    expect(diagram).toHaveFocus()
+  })
+
 })
 
 it("AC-volume renders 5,000 rows within the DOM budget", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)

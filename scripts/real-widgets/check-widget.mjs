@@ -116,7 +116,11 @@ function main() {
     let e2e = ""
     if (args.e2e) {
       try {
-        run("node", [path.join(HERE, "e2e-grist.mjs"), packedDir, "--out", path.join(args.work, "screenshots")], args.work)
+        // From the repository's root: the check takes Playwright from the
+        // current directory first, and the root's is the one the workflow
+        // installed Chromium for. From the work directory it fell back to
+        // the CLI package's own, another version, whose browser wasn't there.
+        run("node", [path.join(HERE, "e2e-grist.mjs"), packedDir, "--out", path.join(args.work, "screenshots")], path.resolve(HERE, "../.."))
         e2e = "; renders in a real Grist"
       } catch {
         summary([head, `**Fails in a real Grist** with this SDK (typecheck, test and build pass). See the screenshot artifact.`])

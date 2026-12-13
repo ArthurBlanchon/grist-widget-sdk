@@ -1,6 +1,6 @@
 # 0028. Continuous delivery: approval by design, not by go
 
-- **Status:** accepted, on the maintainer's go of 2026-12-05 on #193;
+- **Status:** superseded by [0034](./0034-the-solo-factory.md) (2026-12-13); before that, accepted, on the maintainer's go of 2026-12-05 on #193;
   amended on 2026-12-06, at the maintainer's direction, to create no
   GitHub App (decisions 1, 3, 4 and 6); amended by
   [ADR 0029](./0029-releases-on-demand.md): no release ships on its own,

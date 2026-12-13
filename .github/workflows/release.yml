@@ -169,17 +169,18 @@ jobs:
       contents: write        # create tags and releases
       id-token: write        # OIDC Trusted Publishing
       # `workflows` is not a valid key here: it is a GitHub App permission,
-      # and adding it makes the whole file invalid (found live). GITHUB_TOKEN
-      # can't create a tag whose history introduces .github/workflows/
-      # changes (found live on create-grist-widget@0.3.2); the tags are made
-      # with CHANGESET_PUSH_TOKEN when that secret exists
-      # (docs/operations/releasing.md). npm publishing doesn't go through it.
+      # and adding it makes the whole file invalid (found live). The tags are
+      # made through the REST API, which GITHUB_TOKEN can do whatever the
+      # history touches (0.9.0 by changesets/action, 0.9.1 by this step,
+      # across workflow changes); a
+      # `git push` of a tag can't (create-grist-widget@0.3.2). No other
+      # token: CHANGESET_PUSH_TOKEN stays unset (docs/operations/releasing.md).
     env:
       REPO: ${{ github.repository }}
       DIGEST: ${{ needs.publish-build.outputs.digest }}
       # Checked by plan: the run's own commit, main's tip at launch.
       SHA: ${{ inputs.sha }}
-      GH_TOKEN: ${{ secrets.CHANGESET_PUSH_TOKEN || github.token }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       # "Re-run failed jobs" runs this job without plan: the guard again.
       - name: The maintainer launched this attempt

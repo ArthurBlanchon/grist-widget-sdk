@@ -5,8 +5,8 @@
 //   node scripts/release/notes.mjs version-pr     the release pull request's body, after `pnpm run version-packages`
 //   node scripts/release/notes.mjs release <dir>  the GitHub Release's notes for <dir>'s version
 //
-// Both read the published packages' package.json and CHANGELOG.md, as
-// changesets/action did before the jobs were split. Node's built-ins only.
+// Both read the published packages' package.json and CHANGELOG.md. Node's
+// built-ins only.
 
 import { readFileSync } from "node:fs"
 import path from "node:path"
@@ -38,7 +38,7 @@ export function versionPrBody(packages) {
   const sections = packages.map(({ name, version, changelog }) => `## ${name}@${version}\n\n${changelogSection(changelog, version) ?? "No entry."}`)
   return cap(
     [
-      "This pull request was opened by `.github/workflows/release.yml` from the changesets on `main`. Merging it publishes these versions to npm (docs/operations/releasing.md).",
+      "This pull request versions the packages from the changesets on `main`. Merging it publishes nothing: once `main`'s `ci` is green on the merge, the maintainer launches `.github/workflows/release.yml` at that commit, and nothing else merges into `main` until it ran (docs/operations/releasing.md).",
       "",
       "# Releases",
       "",

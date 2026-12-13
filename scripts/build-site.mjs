@@ -100,38 +100,24 @@ function run(args, env) {
 // the newest of each major at /widgets/<slug>/v<major>/, the install URL
 // (ADR 0013); the newest of all at /widgets/<slug>/latest/; and the source
 // being built at /widgets/<slug>/dev/: on main, what is merged and not
-// released yet, to check in a real Grist before a release. A build of main (either origin's
-// production) serves only released versions: a version main declares and the
-// branch doesn't have yet is waited for, since the release job builds it on the
-// same push; it is never built here. Any other build (a pull request's preview,
-// a local run) serves such a version from its /dev/ build, so a preview shows it.
+// released yet, to check in a real Grist before a release.
 //
-// SITE_TARGET says which: `production` (what a publication releases, no
-// widget built from source), `dev` (main's own origin), or unset for the
-// deploy above, until the publication replaces it (scripts/site/targets.mjs,
-// ADR 0031).
+// SITE_TARGET says which: `production` (what a publication releases: only
+// released versions, none built from source), or `dev` (main's own origin,
+// and any other build when unset: a version not released yet served from
+// its /dev/ build) (scripts/site/targets.mjs, ADR 0031).
 const WIDGETS_DIST_REPO = process.env.WIDGETS_DIST_REPO?.trim() || "ArthurBlanchon/grist-widget-sdk"
 const target = siteTarget(process.env)
 
-/** A copy of the widgets-dist branch in `dest`, or null when there is none yet. */
+/** A copy of the widgets-dist branch in `dest`, or null with WIDGETS_DIST=none. */
 async function fetchReleasedWidgets(dest) {
   if (process.env.WIDGETS_DIST_DIR) return resolve(process.env.WIDGETS_DIST_DIR)
   if (process.env.WIDGETS_DIST === "none") return null
   const url = `https://codeload.github.com/${WIDGETS_DIST_REPO}/tar.gz/refs/heads/${RELEASE_BRANCH}`
-  let res
-  try {
-    res = await fetch(url, { cache: "no-store" })
-  } catch (err) {
-    if (target.failOnFetchError) throw err
-    console.warn(`::warning::${url}: ${err.message}; building without released widgets`)
-    return null
-  }
-  if (res.status === 404) {
-    // No branch yet, or the wrong repository: dev would serve main under
-    // released numbers. Only a legacy build (a preview, a local run) goes on.
-    if (target.failOnFetchError) throw new Error(`${url}: HTTP 404, no ${RELEASE_BRANCH} branch (WIDGETS_DIST=none builds without it)`)
-    return null
-  }
+  const res = await fetch(url, { cache: "no-store" })
+  // No branch yet, or the wrong repository: the build would serve main under
+  // released numbers.
+  if (res.status === 404) throw new Error(`${url}: HTTP 404, no ${RELEASE_BRANCH} branch (WIDGETS_DIST=none builds without it)`)
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
   mkdirSync(dest, { recursive: true })
   const archive = `${dest}.tgz`
@@ -146,17 +132,8 @@ async function buildCatalogWidgets() {
   mkdirSync(out)
   const declared = declaredVersions(join(repoRoot, "widgets"))
 
-  let attempt = 0
-  let distDir = await fetchReleasedWidgets(join(scratch, `dist-${attempt}`))
-  let missing = unreleased(declared, releasedVersions(distDir))
-  // Cloudflare builds main on the same push as the release job: wait for it.
-  while (missing.length && target.waitForRelease && attempt < 20) {
-    console.log(`Waiting for the release of ${missing.map((m) => `${m.slug}@${m.version}`).join(", ")}`)
-    await new Promise((r) => setTimeout(r, 30_000))
-    attempt++
-    distDir = await fetchReleasedWidgets(join(scratch, `dist-${attempt}`))
-    missing = unreleased(declared, releasedVersions(distDir))
-  }
+  const distDir = await fetchReleasedWidgets(join(scratch, "dist"))
+  const missing = unreleased(declared, releasedVersions(distDir))
   if (missing.length && target.failOnUnreleased) {
     throw new Error(
       `the tree declares widget versions ${RELEASE_BRANCH} doesn't have: ` +
@@ -186,7 +163,7 @@ async function buildCatalogWidgets() {
     )
   }
   for (const { slug, version } of target.serveUnreleased ? missing : []) {
-    console.log(`${slug}@${version} is not released yet: the preview serves its source build there`)
+    console.log(`${slug}@${version} is not released yet: this build serves its source build there`)
     cpSync(join(out, slug, "dev"), join(out, slug, version), { recursive: true })
     versions[slug] = [...(versions[slug] ?? []), version]
   }

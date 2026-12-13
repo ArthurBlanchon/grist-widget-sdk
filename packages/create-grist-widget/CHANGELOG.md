@@ -1,16 +1,5 @@
 # create-grist-widget
 
-## 0.9.1
-
-### Patch Changes
-
-- 6279dd1: `check` and `demo` start their Grist with its automatic version check off. The pinned image checked for a newer Grist 20 seconds after it started. Once one was out, every page loaded after the answer showed an "outdated" banner, which shortened the widget's frame, so `check --baseline` could report a frame "resized" on a build that hadn't changed. It also means one outbound request fewer from your machine. Existing widgets get it with this release; nothing to do by hand.
-- 7c93a2f: The template's development dependencies move up (Dependabot #182): `@types/node` 26.6.11, `@types/react` 19.3.3, `typescript-eslint` 8.74.0 and `vitest` 5.1.2. A new scaffold gets them. Existing widgets get the same updates from their own Dependabot pull requests, or with `pnpm exec create-grist-widget upgrade` once they are on this release; nothing to do by hand.
-- 01d4180: The template's `grist` CI job (the check a pull request into `main` runs in a real Grist) runs on `ubuntu-24.04` instead of `ubuntu-latest`: some GitHub `ubuntu-26.04` runners come with an empty `ubuntu.sources` (actions/runner-images#15501), so `playwright install --with-deps` fails there before the check runs. A new scaffold gets it. Existing widgets can take it with `pnpm exec create-grist-widget upgrade` once they are on this release, which rewrites `.github/workflows/ci.yml`; until then a failed `grist` job showing `Unable to locate package` is that runner's, and a re-run on another runner passes.
-- bbba646: The template's `radix-ui` moves to 1.8.2, `lucide-react` to 1.88.0 and `shadcn` to 4.24.1. A new scaffold gets them. Existing widgets can take them through their own Dependabot pull requests, or with `pnpm exec create-grist-widget upgrade` once they are on this release.
-- ea2b1a6: The template's dependencies move to their latest patch and minor releases: `@vitejs/plugin-react` 6.3.1, `vite` 8.4.1, `globals` 17.15.0, `lucide-react` 1.87.0, `tailwind-merge` 3.7.3, `shadcn` 4.24.0, `playwright` 1.65.2, `prettier` 3.10.2. A new scaffold gets them. Existing widgets can take them through their own Dependabot pull requests, or with `pnpm exec create-grist-widget upgrade` once they are on this release.
-- 1936c4a: The template's workflows (`ci.yml`, `deploy.yml`, `sdk-update.yml`) use `actions/setup-node` 7.2.0, pinned to its commit as before. A new scaffold gets it. Existing widgets can take it with `pnpm exec create-grist-widget upgrade` once they are on this release; their own Dependabot may also open the same update.
-
 ## 0.9.0
 
 ### Minor Changes

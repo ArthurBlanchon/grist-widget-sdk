@@ -41,14 +41,29 @@ test("launching a release or a publication is refused: the maintainer launches t
     `gh workflow run publish.yml --ref main -f sha=${SHA}`,
     `gh workflow run Publish -f sha=${SHA}`,
     `cd x && gh workflow run release.yml -f sha=${SHA}`,
+    `gh workflow run --ref main release.yml -f sha=${SHA}`,
+    `gh workflow run -R ArthurBlanchon/grist-widget-sdk release.yml -f sha=${SHA}`,
+    `cd x\ngh workflow run release.yml -f sha=${SHA}`,
+    `(gh workflow run publish.yml -f sha=${SHA})`,
+    `GH_REPO=o/r gh workflow run release.yml -f sha=${SHA}`,
+    `gh workflow run 123456 -f sha=${SHA}`,
+    `gh api -X POST repos/o/r/actions/workflows/123456/dispatches -f ref=main`,
+    `gh api -X POST repos/o/r/actions/variables -f name=MAINTAINER -f value=ai-agent-b`,
+    `gh api -X PATCH repos/o/r/actions/variables/MAINTAINER -f value=ai-agent-b`,
+    `gh variable set MAINTAINER --body ai-agent-b`,
     `gh api -X POST repos/ArthurBlanchon/grist-widget-sdk/actions/workflows/release.yml/dispatches -f ref=main -f inputs[sha]=${SHA}`,
     `curl -X POST https://api.github.com/repos/o/r/actions/workflows/publish.yml/dispatches -d '{"ref":"main"}'`,
   ]) {
     assert.match(bash(command) ?? "", /never launches release\.yml or publish\.yml/, command)
   }
   assert.ok(refusal({ tool_name: "mcp__github__actions_run_trigger", tool_input: { method: "run_workflow", workflow_id: "release.yml", ref: "main" } }))
+  assert.ok(refusal({ tool_name: "mcp__x__run_workflow", tool_input: { workflow_id: "Publish", ref: "main" } }))
+  assert.ok(refusal({ tool_name: "mcp__x__run_workflow", tool_input: { workflow_id: 123456, ref: "main" } }))
   // Other workflows, and reading these, go through.
   assert.equal(bash("gh workflow run real-widgets.yml"), null)
+  assert.equal(bash("gh workflow run --ref main widgets-latest-grist.yml"), null)
+  assert.equal(bash("gh workflow run release-widgets.yml"), null)
+  assert.equal(bash("gh api repos/o/r/actions/variables/MAINTAINER"), null)
   assert.equal(bash("gh api repos/o/r/actions/workflows/release.yml/runs"), null)
   assert.equal(bash("gh workflow view release.yml"), null)
   assert.equal(bash(`cat > notes.md <<'EOF'\nLaunch it:\n\n    gh workflow run release.yml -f sha=${SHA}\nEOF`), null)

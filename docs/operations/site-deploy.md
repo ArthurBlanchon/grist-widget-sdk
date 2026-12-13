@@ -128,11 +128,15 @@ gh workflow run publish.yml --ref main -f sha=<the merge commit>
 ```
 
 (or *Run workflow* in the Actions tab). No run starts before they launch
-it, and what merges after it doesn't change what it publishes.
+it. What merges after the publication's merge doesn't change what it
+publishes, unless it changes `publish.yml` itself: a dispatched run runs
+the workflow file as `main`'s tip has it, so `plan` refuses to run when
+that file differs from the commit's.
 `publish.yml` then runs:
 
 1. **`plan`** fails in seconds unless `vars.MAINTAINER` launched the run
-   (and any re-run), from `main`, at a commit of `main`'s. Then it reads
+   (and any re-run), from `main`, at a commit of `main`'s, whose
+   `publish.yml` is the one on `main`'s tip. Then it reads
    whether that commit raises the site's version. One that doesn't ends
    green with a warning, publishing nothing, and never names the
    `publication` environment.
@@ -164,7 +168,9 @@ it, and what merges after it doesn't change what it publishes.
      the tree its review read, and their demos.
 
    It then pushes `widgets-dist`, then `site`, each failing if the branch
-   moved since the run read it: run the workflow again.
+   moved since the run read it: run the workflow again. It refuses a site
+   version older than the one `site` holds: a launch at an older
+   publication's commit would roll the site back.
 
 - **Launch and approve only a run at a publication's own merge commit,**
   after reading its release review. The summary's lines (`Released: …`,

@@ -83,7 +83,9 @@ good, and the site with them
    and the command, with the merge commit on `main`:
    `gh workflow run publish.yml --ref main -f sha=<the merge commit>`
    (or *Run workflow* in the Actions tab). The run publishes that
-   commit's tree, whatever merges after it.
+   commit's tree, whatever merges after it, unless `publish.yml` itself
+   changes: then its `plan` refuses, and the publication needs a new pull
+   request.
 5. **After the merge, wait for the publication:** the maintainer launches
    it and approves its `publication` environment. Never launch it, and
    never approve, reject or cancel it yourself (`AGENTS.md`; a hook

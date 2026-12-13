@@ -42,7 +42,8 @@ same two steps:
 
    After this, CI publishes with no stored token. npm only allows **one**
    trusted workflow file per package, which is why everything that publishes
-   lives in this single file. It runs on pushes to `main` only.
+   lives in this single file, which keeps its name. It runs only when the
+   maintainer launches it, from `main`.
 3. **Bind publishing to `main`** (once per repository, then once per
    package's Trusted Publisher):
    - GitHub → Settings → Environments → `npm` (created by `release.yml`'s
@@ -53,8 +54,9 @@ same two steps:
    - On each package's npm **Trusted Publishing** settings, set
      **Environment** to `npm`.
 
-   The trigger already limits `release.yml` to `main`, but a branch with a
-   modified copy of the file could request an OIDC token of its own. With
+   The workflow's `plan` refuses any ref but `main`, but a branch with a
+   modified copy of the file, launched from that branch, could request an
+   OIDC token of its own. With
    the environment restricted to `main` and named on npm, such a token is
    refused. Agents push branches to this repo, so this is what keeps them,
    and anyone else with write access, from publishing
@@ -114,17 +116,23 @@ No run starts, or waits, until they do, and no bot pushes a branch.
      node scripts/release/routine-changeset.mjs --write   # .changeset/routine-dependencies.md
      ```
 
+     committed before the next step;
    - `pnpm run version-packages` (`changeset version`) raises both packages'
      versions and writes their `CHANGELOG.md` entries, consuming the
      changesets. Those entries are what widget owners read when upgrading;
    - `node scripts/release/notes.mjs version-pr` writes its body.
+
    Widgets install a version only once it is a day old (pnpm's
    `minimumReleaseAge`), so releases hours apart would have them upgrade
    to a version already replaced.
 2. **Its release review** ([independent-review.md](./independent-review.md#the-release-review)),
    posted and answered. The agent merges it at the commit that review read,
    containing `main`'s tip, then gives the maintainer the command with
-   the merge commit on `main`:
+   the merge commit, and **merges nothing else into `main` until they have
+   launched it**: `plan` accepts only `main`'s tip. A dispatched run runs
+   the workflow file as `main`'s tip has it, and npm's provenance names the
+   run's commit, so both must be the commit released. If something merged
+   in between, the release needs a new release pull request.
 
    ```bash
    gh workflow run release.yml --ref main -f sha=<the merge commit>
@@ -140,7 +148,7 @@ credentials never meet the code they publish
 
 | Job | Holds | Runs |
 | --- | --- | --- |
-| `plan` | a read-only token | fails in seconds unless the run was launched by `vars.MAINTAINER` (both `github.actor` and the actor of a re-run), from `main`, at a commit of `main`'s; then `scripts/release/release-plan.mjs` at that commit: a version not on npm, raised by that commit, no changeset pending |
+| `plan` | a read-only token | fails in seconds unless the run was launched by `vars.MAINTAINER` (both `github.actor` and the actor of a re-run), from `main`, at `main`'s tip; then `scripts/release/release-plan.mjs` at that commit: a version not on npm, raised by that commit, no changeset pending |
 | `publish-build` | a read-only token | `pnpm install`, the SDK's build, `pnpm pack` of each package (its `prepack` included) and its release notes |
 | `publish` | npm's OIDC token, `contents: write` | nothing installed: the actor check again (a re-run of failed jobs skips `plan`), then the archive's digest, then that it holds exactly the two tarballs, each with every entry under `package/` once and written one way (no empty, `.` or `..` segment), files and directories only, and a manifest whose name, version, scripts, `bin`, entry points and dependencies are the commit's. Then npm's own reading of the tarball (`npm publish --dry-run --json --ignore-scripts`) must give the same name and version, and `npm publish <tarball> --ignore-scripts`, both packages; only then the tags (`<name>@<version>`, on the commit) and the GitHub Releases, so a tag or a release that fails leaves no package unpublished. Then, in a step that can't fail the release, each release gets npm's SLSA provenance bundle as `<name>-<version>.intoto.jsonl`, its subject matched to the tarball (name and sha512); the signature itself isn't verified there, npm checked it at publish. Without one (npm serves none, an upload fails), a warning |
 
@@ -152,7 +160,10 @@ again at the release pull request's merge commit.
 
 A re-run of `publish` publishes only what npm doesn't have, and creates
 only the tags, releases and provenance assets that are missing (a
-partial upload is replaced). A run that ended green with a provenance
+partial upload is replaced). Re-run the failed run (GitHub keeps it
+re-runnable for 30 days) rather than launching a new one: once both
+packages are on npm, a new run's `plan` finds nothing to publish, and
+creates no missing tag. A run that ended green with a provenance
 warning is left as it is: adding the asset means re-running `publish`,
 which the `npm` environment's reviewer approves again.
 
@@ -238,7 +249,8 @@ files.
 
 ## Testing a change before it's released
 
-Nothing publishes to npm except a merge to `main`. There is no pre-release
+Nothing publishes to npm except the maintainer's launch of `release.yml`
+at `main`'s tip. There is no pre-release
 channel: `publish-staging`, which published an `-rc.N` SDK tagged `next` from
 any branch, was retired on 2026-11-01. It was the only path that could
 publish from a branch other than `main`

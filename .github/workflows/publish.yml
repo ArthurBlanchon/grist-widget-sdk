@@ -54,7 +54,10 @@ jobs:
     steps:
       # Fails in seconds unless the maintainer launched this run, from main,
       # at a commit of main's (ADR 0034). An agent's dispatch stops here; the
-      # environment's reviewer stays the lock.
+      # environment's reviewer stays the lock. A dispatched run runs this
+      # file as main's tip has it: it must be the file at that commit, which
+      # the publication's review read. Every script it runs comes from that
+      # commit's checkout.
       - name: The maintainer, from main, at a commit of main's
         env:
           MAINTAINER: ${{ vars.MAINTAINER }}
@@ -74,6 +77,10 @@ jobs:
             identical|ahead) echo "Launched by $GITHUB_ACTOR at $SHA, on main." | tee -a "$GITHUB_STEP_SUMMARY" ;;
             *) echo "::error::$SHA is not on main (compare: $status)"; exit 1 ;;
           esac
+          file=.github/workflows/publish.yml
+          at_sha=$(gh api "repos/$REPO/contents/$file?ref=$SHA" --jq .sha)
+          at_tip=$(gh api "repos/$REPO/contents/$file?ref=$GITHUB_SHA" --jq .sha)
+          [ "$at_sha" = "$at_tip" ] || { echo "::error::$file changed on main since $SHA: this run would run a workflow the publication's review didn't read. Raise the site's version again in a new publication pull request"; exit 1; }
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -302,6 +309,13 @@ jobs:
           if git ls-remote --exit-code --heads origin site >/dev/null; then
             git fetch -q --depth=1 origin site
             git checkout -q -B site FETCH_HEAD
+            # A launch at an older publication's commit would roll the site
+            # back: only the version published, or a higher one.
+            current=$(git log -1 --format=%s | sed -n 's/^Publish the site //p')
+            if [ -n "$current" ] && [ "$current" != "$VERSION" ] && [ "$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -n1)" = "$current" ]; then
+              echo "::error::site $current is published: $VERSION is older, and would roll it back"
+              exit 1
+            fi
             echo "parent=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
             git rm -rq --ignore-unmatch .
           else

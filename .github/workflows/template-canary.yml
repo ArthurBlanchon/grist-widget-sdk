@@ -39,8 +39,8 @@ name: Template canary
 # open, same as every other widget's dev branch in this project.
 #
 # Runs after every successful release.yml run, which only the maintainer
-# launches (ADR 0034), including a dry one that published nothing -- a
-# harmless re-check of what is live in that case. `workflow_run` only guarantees release.yml's `npm publish` step
+# launches, at main's tip (ADR 0034). A dry run, which published nothing,
+# skips the canary below. `workflow_run` only guarantees release.yml's `npm publish` step
 # has *finished*, not that the registry already *serves* what it accepted,
 # so the first step below waits for the versions on the triggering commit
 # to be visible before anything reads `npm view` or scaffolds.
@@ -82,18 +82,17 @@ env:
   CANARY_REPO: grist-widget-template
 
 jobs:
-  # release.yml runs at a commit the maintainer names, and the run's own
-  # commit is main's tip when it was launched, which declares the version
-  # released or a later one. The tag create-grist-widget@<that version>
-  # exists once it is released; until then there is nothing to scaffold.
+  # release.yml runs only at main's tip, the commit it releases, and tags
+  # create-grist-widget@<version> there. A run whose commit is not the
+  # tagged one (a dry run) published nothing, so there is nothing new to
+  # scaffold.
   released:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     outputs:
       published: ${{ steps.tag.outputs.published }}
-      # The versions on the commit checked: what its release published, or
-      # what is already live after a dry run. Read through the API: no job
-      # checks the commit out.
+      # The versions on the commit checked: what its release published.
+      # Read through the API: no job checks the commit out.
       sdk_version: ${{ steps.tag.outputs.sdk_version }}
       cli_version: ${{ steps.tag.outputs.cli_version }}
     steps:
@@ -131,11 +130,11 @@ jobs:
           REFS="$(git ls-remote "https://github.com/${REPO}" "refs/tags/${TAG}" "refs/tags/${TAG}^{}")"
           TAG_SHA="$(echo "$REFS" | awk '/\^\{\}$/ {print $1}')"
           [ -n "$TAG_SHA" ] || TAG_SHA="$(echo "$REFS" | awk 'NR==1 {print $1}')"
-          if [ "$EVENT" = "workflow_dispatch" ] || [ -n "$TAG_SHA" ]; then
+          if [ "$EVENT" = "workflow_dispatch" ] || [ "$TAG_SHA" = "$HEAD_SHA" ]; then
             echo "published=true" >> "$GITHUB_OUTPUT"
           else
             echo "published=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::${HEAD_SHA} declares ${TAG}, which has no tag yet: nothing was published, the canary is skipped."
+            echo "::notice::${HEAD_SHA} is not ${TAG} (${TAG_SHA:-no such tag}): nothing was published, the canary is skipped."
           fi
 
   # Both scaffolds, made with no credential: `npm create grist-widget` runs

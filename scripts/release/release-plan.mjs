@@ -35,6 +35,21 @@ export function releasePlan({ changesets, packages }) {
   return { publish: left.length > 0 && changesets.length === 0 && raisedHere, unpublished }
 }
 
+/**
+ * What the run does with `plan`: `{ ok, message }`. Something to publish,
+ * or nothing at all (a dry run), is ok; a version left unpublished that
+ * this commit can't publish means the launch named the wrong commit.
+ */
+export function verdict(plan, changesets) {
+  if (plan.publish) return { ok: true, message: `publishing ${plan.unpublished.join(", ")}` }
+  if (!plan.unpublished.length) return { ok: true, message: "every published version is on npm: nothing to publish" }
+  const why = changesets.length ? "changesets are pending" : "this commit isn't the one that raised the version"
+  return {
+    ok: false,
+    message: `${plan.unpublished.join(", ")} not on npm, but ${why}: launch release.yml at the commit of the release pull request's merge (docs/operations/releasing.md).`,
+  }
+}
+
 /** The version `dir`'s package.json held at this commit's first parent; null if it had none there. */
 function parentVersion(root, dir) {
   // Fails on a checkout without the parent (fetch-depth 1): no plan then, rather than a publish from the wrong commit.
@@ -77,13 +92,9 @@ function main() {
   const plan = releasePlan({ changesets, packages })
   console.log(`changesets pending: ${changesets.length}`)
   console.log(plan.unpublished.length ? `not on npm yet: ${plan.unpublished.join(", ")}` : "every published version is on npm")
-  if (plan.unpublished.length && !plan.publish) {
-    const why = changesets.length ? "changesets are pending" : "this commit isn't the one that raised the version"
-    console.log(
-      `::error::${plan.unpublished.join(", ")} not on npm, but ${why}: launch release.yml at the commit of the release pull request's merge (docs/operations/releasing.md).`,
-    )
-    process.exit(1)
-  }
+  const { ok, message } = verdict(plan, changesets)
+  console.log(ok ? message : `::error::${message}`)
+  if (!ok) process.exit(1)
   console.log(`publish=${plan.publish}`)
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `publish=${plan.publish}\n`)

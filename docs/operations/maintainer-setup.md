@@ -93,7 +93,9 @@ run only on their dispatch, at the commit the agent names.
 - **The variable `MAINTAINER`** (Settings → Secrets and variables →
   Actions → Variables): the maintainer's login. Each workflow's first job
   fails in seconds for a run anyone else launches or re-runs. Unset, every
-  run fails there. To set it:
+  run fails there. Only the owner can set a variable on a repository of a
+  personal account, so the agents' identity can't change it; nor an
+  environment's, which would take precedence in its jobs. To set it:
   `gh api -X POST repos/ArthurBlanchon/grist-widget-sdk/actions/variables -f name=MAINTAINER -f value=<login>`.
 - **`publication`** (Settings → Environments):
   - deployment branches: `main` only;

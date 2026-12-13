@@ -14,7 +14,8 @@ for anyone else, and a hook refuses the call. Never publish by hand, and
 never add a token.
 
 1. **Branch from `main`, and add the routine changeset** if the release
-   carries dependency updates that reached a published package:
+   carries dependency updates that reached a published package, then
+   commit it:
 
    ```bash
    node scripts/release/routine-changeset.mjs           # dry run: what it would write
@@ -25,13 +26,15 @@ never add a token.
    versions together and writes their `CHANGELOG.md` entries, consuming
    the changesets. Read the entries as a widget owner would: each says
    what changed and, for the template, what an existing widget has to do.
-   A wrong one is fixed in its `.changeset/*.md`: restore the tree
-   (`git checkout -- . && git clean -fd .changeset`), fix it, version again.
+   A wrong one is fixed in its `.changeset/*.md`: go back to the commit
+   before versioning (`git reset --hard <it>`), fix it, version again.
 3. **Open the release pull request,** with
    `node scripts/release/notes.mjs version-pr` as its body.
 4. **Its release review** (`docs/operations/independent-review.md`, the
    release review), posted and answered. Merge it pinned to the head the
-   review read, once it contains `main`'s tip.
+   review read, once it contains `main`'s tip. Then merge nothing else into
+   `main` until the maintainer has launched it: `release.yml` runs only at
+   `main`'s tip.
 5. **Hand it to the maintainer,** with the merge commit on `main`:
 
    ```bash

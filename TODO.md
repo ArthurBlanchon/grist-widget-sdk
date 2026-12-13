@@ -15,9 +15,6 @@ belongs in an issue, not here (600 words at most).
 
 ## Waiting on the maintainer
 
-- [ ] The `template-canary` environment (#276): a Branch rule `main`
-  set first, then `TEMPLATE_CANARY_DEPLOY_KEY` in it, then the
-  repository secret deleted. Until then a branch's workflow can read it.
 - [ ] Mermaid diagram 0.1.0 shipped elkjs without its notice
   ([ADR 0015](./docs/decisions/0015-widget-licences.md)): withdraw
   `/widgets/mermaid-diagram/0.1.0/` or add the licence beside it.

@@ -16,7 +16,7 @@ its `main` branch on every run.
 | When | What |
 | --- | --- |
 | A pull request or a push to `main` touching `packages/core`, `packages/create-grist-widget` or these scripts (a job of `ci.yml`) | Each reference widget's `dev` branch (its default branch if it has none), with its `grist-widget-sdk` and `create-grist-widget` pointed at the PR's packed builds: typecheck, test, build |
-| Weekly, and on demand (Actions → Real widgets → Run workflow) | The same, plus each build embedded in a real Grist, with a screenshot per widget |
+| On demand (Actions → Real widgets → Run workflow): in a batch that changes the SDK or the CLI, and before an npm release | The same, plus each build embedded in a real Grist, with a screenshot per widget |
 
 A widget that fails is checked again with the published versions its
 lockfile pins. If those fail too, the widget was already failing: the run

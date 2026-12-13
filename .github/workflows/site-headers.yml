@@ -8,8 +8,8 @@ name: Site headers
 #
 # Cloudflare serves the `site` branch as it is: it takes a publication's
 # push a little after publish.yml pushes it, so this runs once that
-# workflow finishes and retries for up to 15 minutes. Weekly too, so a change on Cloudflare's side
-# shows without a push.
+# workflow finishes and retries for up to 15 minutes. No cron (ADR 0034):
+# run it on demand to check Cloudflare between two publications.
 
 on:
   # zizmor: ignore[dangerous-triggers] -- fired only by this repository's
@@ -19,8 +19,6 @@ on:
     workflows: ["Publish"]
     types: [completed]
     branches: [main]
-  schedule:
-    - cron: "17 5 * * 1"
   workflow_dispatch:
 
 permissions:

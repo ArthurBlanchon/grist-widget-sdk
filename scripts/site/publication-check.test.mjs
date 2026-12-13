@@ -33,6 +33,8 @@ test("a site archive holds docs/ and root/, each with its index.html and its own
   assert.match(archiveProblems(archive({ ...GOOD, "root/index.html": undefined, "root/a.html": "" })).join(), /root\/index\.html: missing|expected/)
   assert.match(archiveProblems(archive({ ...GOOD, "root/widgets/map/v1/_headers": "" })).join(), /root\/widgets\/map\/v1\/_headers: a routing file/)
   assert.match(archiveProblems(archive({ ...GOOD, "root/_redirects": "" })).join(), /root\/_redirects: a routing file/)
+  // A build that lost SITE_TARGET=production is dev's: never indexed.
+  assert.match(archiveProblems(archive({ ...GOOD, "root/_headers": "/*\n  X-Robots-Tag: noindex\n" })).join(), /root\/_headers: asks not to be indexed/)
   assert.match(archiveProblems(archive({ ...GOOD, "docs/_worker.js/index.js": "" })).join(), /docs\/_worker\.js: a routing file/)
   assert.match(archiveProblems(archive({ ...GOOD, "root/functions/x.js": "" })).join(), /root\/functions: a functions\/ directory/)
   const linked = archive(GOOD)

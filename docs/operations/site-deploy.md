@@ -43,7 +43,7 @@ Both origins run `scripts/build-site.mjs`, which assembles `./site`:
 | old URLs | one-line pages that send to where a page moved (`scripts/site/redirects.mjs`) |
 
 ```bash
-node scripts/build-site.mjs                                # a domain root (gristwidgets.com, dev)
+node scripts/build-site.mjs                                # a domain root (a dev build: SITE_TARGET below)
 SITE_BASE=/grist-widget-sdk/ node scripts/build-site.mjs   # github.io's subpath
 ```
 

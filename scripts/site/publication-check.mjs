@@ -9,6 +9,8 @@
 //     folder) and `root/` (gristwidgets.com, which the production
 //     Cloudflare project serves as its output), and nothing else, so the
 //     branch's root holds no `functions/` or other file a host reads;
+//   - neither folder's `_headers` asks not to be indexed (`X-Robots-Tag`:
+//     a build without SITE_TARGET=production is dev's, scripts/site/targets.mjs);
 //   - every entry is a regular file or a directory, each folder has an
 //     `index.html`, and the only routing file is each folder's own
 //     `_headers` (scripts/site/routing.mjs's names, at any depth, refused);
@@ -21,7 +23,7 @@
 // (scripts/ci/credential-jobs.mjs); git is the runner's.
 
 import { execFileSync } from "node:child_process"
-import { existsSync, lstatSync, readdirSync } from "node:fs"
+import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 
@@ -45,6 +47,9 @@ export function archiveProblems(dir) {
       }
       const ownHeaders = name === "_headers" && SITE_FOLDERS.includes(rel)
       if (ROUTING_NAMES.includes(name) && !ownHeaders) problems.push(`${path}: a routing file only the build's own _headers may be`)
+      if (ownHeaders && stat.isFile() && /x-robots-tag/i.test(readFileSync(join(dir, path), "utf8"))) {
+        problems.push(`${path}: asks not to be indexed, a dev build (SITE_TARGET=production builds a publication)`)
+      }
       if (name === "functions" && SITE_FOLDERS.includes(rel)) problems.push(`${path}: a functions/ directory a host would compile`)
       if (stat.isDirectory()) walk(path)
     }

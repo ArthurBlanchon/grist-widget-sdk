@@ -109,7 +109,7 @@ function run(args, env) {
 const WIDGETS_DIST_REPO = process.env.WIDGETS_DIST_REPO?.trim() || "ArthurBlanchon/grist-widget-sdk"
 const target = siteTarget(process.env)
 
-/** A copy of the widgets-dist branch in `dest`, or null when there is none yet. */
+/** A copy of the widgets-dist branch in `dest`, or null with WIDGETS_DIST=none. */
 async function fetchReleasedWidgets(dest) {
   if (process.env.WIDGETS_DIST_DIR) return resolve(process.env.WIDGETS_DIST_DIR)
   if (process.env.WIDGETS_DIST === "none") return null
@@ -163,7 +163,7 @@ async function buildCatalogWidgets() {
     )
   }
   for (const { slug, version } of target.serveUnreleased ? missing : []) {
-    console.log(`${slug}@${version} is not released yet: the preview serves its source build there`)
+    console.log(`${slug}@${version} is not released yet: this build serves its source build there`)
     cpSync(join(out, slug, "dev"), join(out, slug, version), { recursive: true })
     versions[slug] = [...(versions[slug] ?? []), version]
   }

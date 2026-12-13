@@ -9,7 +9,7 @@ export function baseOptions(): BaseLayoutProps {
     },
     githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
     // Just two top-level entries, deliberately: the docs sidebar holds the
-    // rest, in its four sections (content/docs/meta.json).
+    // rest, in its sections (content/docs/meta.json).
     links: [
       { text: 'Widgets', url: '/widgets' },
       { text: 'Docs', url: '/docs' },

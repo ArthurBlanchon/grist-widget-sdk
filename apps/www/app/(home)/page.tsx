@@ -149,8 +149,8 @@ export default function HomePage() {
           <p className="text-sm text-muted-foreground">
             The URL takes the widget&apos;s fixes and new features, never a breaking change.
             Running your own Grist? Offer the whole catalog in its widget gallery:{' '}
-            <Link href="/docs/use" className="underline underline-offset-4">
-              Use widgets
+            <Link href="/docs/use/self-hosted" className="underline underline-offset-4">
+              Self-hosted Grist
             </Link>
             .
           </p>

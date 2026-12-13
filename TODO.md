@@ -6,9 +6,6 @@ belongs in an issue, not here (600 words at most).
 
 ## Next batches (ADR 0034)
 
-- [ ] **The site:** the landing (the hero stays), the registry as the
-  catalog only, the docs in two paths (Use widgets, Build widgets), no
-  external widget anywhere on the site.
 - [ ] **CI without waiting runs:** one required check (`gate`, with the
   install's defences in `ci.yml`); one on-demand `real-grist.yml`; the
   `legacy` build target retired. Then the maintainer's settings (the

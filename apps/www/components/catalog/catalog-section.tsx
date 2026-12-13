@@ -17,9 +17,9 @@ export function CatalogSection() {
           Widgets
         </h1>
         <p className="max-w-xl text-muted-foreground">
-          Custom widgets for Grist, built and maintained in grist-widget-sdk&apos;s repository. Each
-          one installs from a URL that takes its fixes and new features, never a breaking
-          change.
+          Custom widgets for Grist, each with a spec, tests and a check in a real Grist before it is
+          released. Each one installs from a URL that takes its fixes and new features, never a
+          breaking change. <Link href="/docs/use" className="underline underline-offset-4">How to install a widget</Link>.
         </p>
       </div>
       {categories.map((category) => (

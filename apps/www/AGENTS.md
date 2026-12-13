@@ -28,6 +28,8 @@ sets them; in short:
   (`widgets/<slug>/`).
 - **Users only.** Maintainer material goes in the repository
   ([`docs/`](../../docs/)), never on the site.
+- **The catalog only.** The site shows and links the catalog's widgets,
+  never a widget from another repository ([ADR 0034](../../docs/decisions/0034-the-solo-factory.md)).
 - **A retired or moved page gets a redirect** in `scripts/site/redirects.mjs`.
 - **A behaviour change ships with its page** in the same pull request.
 
@@ -46,7 +48,7 @@ sets them; in short:
 | Concept | Path |
 | --- | --- |
 | Docs content | `content/docs/` |
-| Navigation: four sections (Get started, Guides, Reference, Concepts), every page listed | `content/docs/meta.json` |
+| Navigation: two paths, Use widgets then Build widgets (get started, guides, reference, concepts), every page listed | `content/docs/meta.json` |
 | Next configuration | `next.config.mjs` |
 | The site build (both origins) | `../../scripts/build-site.mjs` |
 | Redirects for retired pages | `../../scripts/site/redirects.mjs` |

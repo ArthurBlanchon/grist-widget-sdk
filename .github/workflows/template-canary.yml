@@ -52,7 +52,10 @@ name: Template canary
 #
 # Needs TEMPLATE_CANARY_DEPLOY_KEY: an SSH deploy key (write access)
 # scoped to ONLY arthurblanchon/grist-widget-template -- deliberately not
-# a PAT, so a leak of this secret can't reach any other repo. The key never
+# a PAT, so a leak of this secret can't reach any other repo. It lives in
+# the `template-canary` environment, which takes main only and has no
+# reviewer: a workflow pushed to another branch can't read it, and no run
+# waits on anyone. The key never
 # meets the code it publishes (ADR 0028, decision 2): `scaffold` runs the
 # CLI and its install with no credential and hands on an archive of both
 # trees; `canary` holds the key, installs nothing, checks the archive's
@@ -295,6 +298,7 @@ jobs:
   canary:
     needs: scaffold
     runs-on: ubuntu-latest
+    environment: template-canary
     env:
       DIGEST: ${{ needs.scaffold.outputs.digest }}
       DEV_VERSION: ${{ needs.scaffold.outputs.dev_version }}

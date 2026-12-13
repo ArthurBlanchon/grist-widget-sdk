@@ -59,8 +59,7 @@ export function mainRuleset() {
         parameters: {
           do_not_enforce_on_create: false,
           // A pull request is checked against main as it is when it
-          // merges: a checker fix, or an import that guards a file it
-          // changes, applies to it (docs/operations/guardrails.md).
+          // merges: a fix to main's supply-chain checker applies to it.
           strict_required_status_checks_policy: true,
           required_status_checks: ["gate"].map((context) => ({ context, integration_id: ACTIONS_APP })),
         },

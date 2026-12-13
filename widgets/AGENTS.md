@@ -116,10 +116,9 @@ version too (`apps/www/package.json`), or no run releases it
 release review is posted and answered, at the head that review read, as
 the agent's. The maintainer's approval of the `publication` environment then releases it (`AGENTS.md`'s
 "Who merges what"); a version they refuse is reverted. A change can merge
-without raising it, as the agent's, with a warning where the `guardrails`
-check finds one (a widget's `csp:`, its `index.html` or `public/`, a raised
-`bundle-kb:`, a criterion removed: [guardrails](../docs/operations/guardrails.md)):
-it publishes no version and changes no served demo document
+without raising it, as the agent's, after an independent review where
+`AGENTS.md` calls it sensitive (a widget's `csp:`, a test removed): it
+publishes no version and changes no served demo document
 ([site deploy](../docs/operations/site-deploy.md)), and its release is
 prepared when the maintainer asks for one (`release-widgets`). `/dev/` serves `main`
 on the dev origin only (`dev.gristwidgets.com`), which no released widget

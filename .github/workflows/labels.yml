@@ -43,7 +43,6 @@ jobs:
         with:
           sparse-checkout: |
             scripts/ci
-            scripts/guardrails
             scripts/widgets
             widgets
           persist-credentials: false

@@ -70,6 +70,24 @@ test("supply-chain: the blocks, one line each, and no registry call without a lo
   assert.ok(!odd.join().includes("\n"))
 })
 
+test("supply-chain: the root lockfile's changes are held to the registry, at the stricter minimumReleaseAge", async () => {
+  const lock = (v, i) => `lockfileVersion: '9.0'\n\npackages:\n\n  zod@${v}:\n    resolution: {integrity: sha512-${i}}\n`
+  const files = [{ status: "M", path: "pnpm-lock.yaml", mode: "100644" }]
+  const texts = { base: { "pnpm-lock.yaml": lock("4.0.0", "A"), "pnpm-workspace.yaml": "minimumReleaseAge: 10080\n" }, head: { "pnpm-lock.yaml": lock("4.1.0", "B") } }
+  const read = { base: (p) => texts.base[p] ?? null, head: (p) => texts.head[p] ?? texts.base[p] ?? null }
+  const now = Date.parse("2026-12-13T00:00:00Z")
+  // Published 15,000 minutes ago: past the base's 10,080, under main's tip's 20,160.
+  const doc = { versions: { "4.1.0": { dist: { integrity: "sha512-B" } } }, time: { "4.1.0": new Date(now - 15_000 * 60_000).toISOString() } }
+  const tip = { read: (p) => (p === "pnpm-workspace.yaml" ? "minimumReleaseAge: 20160\n" : null) }
+  assert.deepEqual(await supplyChainProblems({ files, read, lookup: async () => doc, now }), [])
+  const young = await supplyChainProblems({ files, read, tip, lookup: async () => doc, now })
+  assert.deepEqual(young, [`registry: zod@4.1.0: published ${doc.time["4.1.0"]}, under minimumReleaseAge (20160 minutes)`])
+  const unread = await supplyChainProblems({ files, read, lookup: noRegistry, now })
+  assert.match(unread.join(), /^registry: zod: the registry couldn't be read/)
+  const tampered = { ...doc, versions: { "4.1.0": { dist: { integrity: "sha512-C" } } } }
+  assert.match((await supplyChainProblems({ files, read, lookup: async () => tampered, now })).join(), /zod@4\.1\.0: its integrity isn't the registry's/)
+})
+
 test("CODEOWNERS gives the maintainer exactly the paths that always block", () => {
   const lines = readFileSync(new URL("../../.github/CODEOWNERS", import.meta.url), "utf8")
     .split("\n")

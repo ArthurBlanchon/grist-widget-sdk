@@ -27,8 +27,9 @@ setup behind them is in [the maintainer's setup](./maintainer-setup.md).
   section of settings other than `overrides`, or adds or changes a package that isn't a registry
   version resolved by integrity, whose integrity isn't the registry's,
   younger than `minimumReleaseAge`, or that its dependent doesn't declare
-  on the registry; or adds a lockfile;
-- turns a manifest, workspace or lockfile into a symlink.
+  on the registry; or adds a lockfile anywhere (a nested lockfile changed
+  is read as any file: none is installed from);
+- turns a manifest, workspace or lockfile into a symlink or a submodule.
 
 Keeping or tightening any of these is free. The code is
 `scripts/guardrails/install.mjs` and `deps.mjs`, with their tests; they

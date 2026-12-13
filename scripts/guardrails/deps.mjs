@@ -127,33 +127,6 @@ export function satisfies(versionText, range) {
   })
 }
 
-/** A plain range's one interval, `{ low, high: { v, op } }`; null with `||`, or with no bound on either side. */
-function interval(range) {
-  if (!isPlainRange(range) || range.includes("||")) return null
-  const s = range.trim()
-  const list = []
-  const hyphen = /^(\S+)\s+-\s+(\S+)$/.exec(s)
-  if (hyphen) list.push(...(bounds(">=", hyphen[1]) ?? []), ...(bounds("<=", hyphen[2]) ?? []))
-  else {
-    for (const c of s.split(/\s+/)) {
-      const m = /^(<=|>=|<|>|=|\^|~)?(.+)$/.exec(c)
-      const b = m && bounds(m[1] ?? "", m[2])
-      if (!b) return null
-      list.push(...b)
-    }
-  }
-  let low = null
-  let high = null
-  for (const [op, v] of list) {
-    if ((op === ">=" || op === ">" || op === "=") && (!low || compare(v, low) > 0)) low = v
-    if (op === "<" || op === "<=" || op === "=") {
-      const c = high ? compare(v, high.v) : -1
-      if (c < 0 || (c === 0 && op === "<")) high = { v, op: op === "<" ? "<" : "<=" }
-    }
-  }
-  return low && high ? { low, high } : null
-}
-
 /** A specifier a manifest or the lockfile may move to: a plain range, or the workspace catalog. */
 const isRangeOrCatalog = (value) => isPlainRange(value) || /^catalog:[A-Za-z0-9_-]*$/.test(value ?? "")
 

@@ -7,13 +7,11 @@ description: Take a dependency or SDK update across every catalog widget of gris
 
 **Merge authority:** [`AGENTS.md`](../../../AGENTS.md)'s "Who merges what"
 ([ADR 0031](../../../docs/decisions/0031-publication.md)). An existing
-dependency's range moved merges as the agent's once green. Whatever the
-`guardrails` check warns about (a new dependency, an override, a lockfile
-change it can't read as a plain move, a major of what builds or checks)
-merges as the agent's after an
-[independent review](../../../docs/operations/independent-review.md),
-with each warning written on the pull request and told to the
-maintainer. What builds or checks goes by its role and whatever field
+dependency's range moved, the lockfile with it, is sensitive: it merges
+as the agent's after an
+[independent review](../../../docs/operations/independent-review.md), and
+so does a new dependency or a major of what builds or checks. What
+`ci.yml`'s `supply-chain` job blocks is the maintainer's. What builds or checks goes by its role and whatever field
 lists it: what runs when building, checking or packing (vite,
 `@vitejs/plugin-react`, `@tailwindcss/vite`, `tailwindcss`, `shadcn`,
 TypeScript, ESLint and its plugins, Vitest, the CLIs), and the root's and

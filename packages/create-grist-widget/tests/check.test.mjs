@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { releasedBuild } from "../src/check.mjs"
+import { parseArgs, releasedBuild } from "../src/check.mjs"
 
 function build(dir, meta) {
   mkdirSync(dir, { recursive: true })
@@ -36,5 +36,18 @@ describe("releasedBuild", () => {
 
   it("is null when there is nothing released", () => {
     expect(releasedBuild(mkdtempSync(path.join(tmpdir(), "empty-")), "x")).toBeNull()
+  })
+})
+
+describe("check's default output", () => {
+  // Every scaffolded widget runs `check` with no arguments, then keeps what
+  // it wrote (the screenshots) and ignores it in git: a default moved alone
+  // would lose them silently (if-no-files-found: ignore).
+  it("is the current directory's widget, and what the template's CI keeps and git ignores", () => {
+    const { dirs, out } = parseArgs([])
+    expect(dirs).toEqual([])
+    const template = path.resolve(import.meta.dirname, "../../../templates/grist-widget-template-vite")
+    expect(readFileSync(path.join(template, ".github/workflows/ci.yml"), "utf8")).toContain(`path: widget/${out}\n`)
+    expect(readFileSync(path.join(template, ".gitignore"), "utf8").split("\n")).toContain(out)
   })
 })

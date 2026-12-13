@@ -3,8 +3,7 @@
 > Read this when `AGENTS.md`'s "Who merges what" asks for a review: a
 > sensitive pull request, a change to the rules, a release.
 
-A fresh session, with no context but the pull request, sees what its
-author's assumptions hide.
+A fresh session sees what the author's assumptions hide.
 
 ## A sensitive pull request
 
@@ -16,14 +15,15 @@ author's assumptions hide.
    missing doc, changeset or test. The simplest fix first: narrow or
    remove before adding mechanism. A security finding stays open until
    the maintainer decides.
-4. **One verification, never two.** After a blocking finding's fix, a
-   fresh Opus subagent verifies it with the second prompt, posted too.
-   What it still finds goes to the maintainer, with the options.
-5. **Thirty minutes.** Unmerged half an hour after it opened, a pull
-   request stops: the maintainer hears where it stands, and the options.
-6. **Merge pinned** to the head the last review read, or to one adding
+4. **One verification, never two.** After a blocking finding's fix, or
+   any other push since the review, a fresh Opus subagent verifies it
+   with the second prompt, posted too. What it still finds goes to the
+   maintainer, with the options.
+5. **Merge pinned** to the head the last review read, or to one adding
    only the fixes the answer names and a merge of `main`:
    `gh api -X PUT repos/ArthurBlanchon/grist-widget-sdk/pulls/<n>/merge -f sha=<head> -f merge_method=squash`.
+6. **Thirty minutes.** Unmerged half an hour after it opened, a pull
+   request waits for the maintainer's go: they hear where it stands.
 
 ```text
 You are the independent reviewer of pull request #<n> of

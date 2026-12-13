@@ -99,5 +99,3 @@ good, and the site with them
    and `/latest/` serve it, the catalog (`/widgets/catalog.json`) lists the version,
    and the widget's page shows its changelog entry. A version that isn't
    there after the deploy is a red release: read `docs/operations/site-deploy.md`.
-6. **Log the run** in [the upkeep log](../../../docs/operations/upkeep-log.md),
-   in a docs pull request of its own (an agent's merge: the docs row).

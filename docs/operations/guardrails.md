@@ -13,11 +13,9 @@ setup behind them is in [the maintainer's setup](./maintainer-setup.md).
 - changes an `.npmrc` (anywhere, any case), a pnpmfile (`.pnpmfile.*`,
   code pnpm runs at every install) or `.githooks/` (the root's `prepare`
   makes them git's hooks);
-- adds or changes a lifecycle script in a `package.json` (`preinstall`,
-  `install`, `postinstall`, `prepare`, `prepack`, `prepublishOnly`,
-  `dependencies`, `pnpm:devPreinstall`, and the pre and post scripts of
-  install, prepare, publish, pack, uninstall, version, shrinkwrap), or its
-  `pnpm` field, a new manifest included;
+- adds or changes a lifecycle script in a `package.json`
+  (`deps.mjs`'s `LIFECYCLE_SCRIPTS`), or its `pnpm` field, a new manifest
+  included;
 - in `pnpm-workspace.yaml`, lowers, removes or garbles
   `minimumReleaseAge`; adds a package to `minimumReleaseAgeExclude`,
   `allowBuilds` or `onlyBuiltDependencies`; changes any setting other than
@@ -72,13 +70,12 @@ agents' identity doesn't have.
 ## What is left
 
 - **A malicious package still unreported after `minimumReleaseAge`**
-  (seven days): the registry vouches for it.
+  (seven days).
 - **A workflow pushed to a branch here** (the agents' identity holds
-  `workflows`) runs where it is pushed and could report a `gate` check on
-  that branch's head. It can't merge without its own review as a
-  `.github/` change, can't publish (`npm` and `publication` take `main`
-  only, with the maintainer as reviewer), and can't push `main` or the
-  published branches. The agents' rules and the release review stop the
-  rest.
+  `workflows`) runs where it is pushed, with the repository's secrets
+  (`TEMPLATE_CANARY_DEPLOY_KEY`), and could report a `gate` check on that
+  branch's head. It is a
+  `.github/` change, reviewed; it can't publish (`npm` and `publication`
+  take `main` only) nor push `main` or the published branches.
 - **A ref made at a fork's commit** would run that fork's workflows here:
   agents never make one ([untrusted-input.md](./untrusted-input.md)).

@@ -83,8 +83,5 @@ claim; the catalog's own checks in a real Grist decide.
    replacement carries both, under the same authority rules.
 5. **Merge it** under the merge authority above, with everything green and
    the evidence in the pull request: what moved, the comparison lines, any
-   change on screen and why. With a warning, the review reads a head, and
-   a push after it, a merge of `main` included, needs a verification
-   review of that push (`independent-review.md`, steps 6 and 7).
-   Then log the run in [the upkeep log](../../../docs/operations/upkeep-log.md),
-   in a docs pull request of its own (an agent's merge: the docs row).
+   change on screen and why. A sensitive one merges at the head
+   `independent-review.md`'s step 5 names.

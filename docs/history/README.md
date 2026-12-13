@@ -17,4 +17,5 @@ and the rules in force in [`AGENTS.md`](../../AGENTS.md) and
 | `TASKS.md`, `ROADMAP.md` | The SDK-1.0 task board and its milestones, replaced by `TODO.md` on 2026-11-09 |
 | `CHANGELOG-pre-changesets.md` | Release notes from before Changesets |
 | `2026-11-15-plan-0.8.md` | The plan to 0.8.0, the production-grade widget factory, approved 2026-11-15 |
+| `upkeep-log.md` | One line per upkeep run, 2026-11 to 2026-12, closed by ADR 0034: the merged pull request is the record |
 | `decisions/` | The process records [ADR 0034](../decisions/0034-the-solo-factory.md) superseded (0004, 0012, 0020, 0024, 0026 to 0031, 0033), as they stood |

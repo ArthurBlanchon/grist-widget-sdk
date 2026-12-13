@@ -36,9 +36,9 @@ read the change as text and ask the registry, and run none of it.
 ## How it runs
 
 - The job checks out the pull request's merge commit and runs
-  `scripts/guardrails/supply-chain.mjs` **as `main`'s tip has it** (the
-  first parent), never the pull request's: a change to the checker is
-  judged by the one on `main`.
+  `scripts/guardrails/supply-chain.mjs` **as `main`'s tip has it** when
+  the job runs (the first parent), never the pull request's: a change to
+  the checker is judged by the one on `main`.
 - `gate` fails on a pull request unless `supply-chain` succeeded, so a job
   skipped by mistake fails closed. `scripts/ci/supply-chain-job.test.mjs`
   pins both.
@@ -55,9 +55,8 @@ agents' identity doesn't have.
 ## What holds main and the published branches
 
 - **`main`** (`scripts/guardrails/rulesets.mjs main`): a pull request,
-  `gate` from GitHub Actions, up to date with `main`, the code owner's
-  review on CODEOWNERS' paths (dismissed by a push), no deletion, no force
-  push. No workflow grants `checks: write` or `statuses: write`, and each
+  `gate` from GitHub Actions, the code owner's review on CODEOWNERS' paths
+  (dismissed by a push), no deletion, no force push. No workflow grants `checks: write` or `statuses: write`, and each
   sets its permissions at the top (`scripts/ci/credential-jobs.test.mjs`).
 - **`widgets-dist`, `site` and `gh-pages`** take pushes only from the
   deploy key, held by the `publication` environment for `main` alone and

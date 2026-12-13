@@ -40,8 +40,9 @@ between a minor and a major, a major.
 4. **Raise the site's version** (`apps/www/package.json`, a patch unless
    the site changed more): without it nothing is released.
 5. **Open one pull request** with every widget released: the widgets,
-   their versions and why. Read CI's comparison with the last releases
-   and say, for every change on screen, whether it is intended.
+   their versions and why. Read the comparison with the last releases in
+   `main`'s last `ci` run (the `widgets` jobs' summaries; a pull request
+   has none) and say, for every change on screen, whether it is intended.
 6. **The release review**
    ([independent-review.md](../../../docs/operations/independent-review.md#the-release-review)):
    bring the branch up to date with `main`; a fresh Opus subagent reads,

@@ -1,7 +1,11 @@
 name: ci
 
-# Every check a pull request into main needs, in one workflow, behind one
-# required status: `gate`.
+# Every check of a pull request into main, and of main itself, in one
+# workflow, behind one required status: `gate`.
+#
+# A pull request runs the fast checks its diff needs; a push to main runs
+# every job, the slow ones too (the smokes, React 18, the size budget, the
+# widgets in a real Grist), each main commit in its own run (ADR 0034).
 #
 # Before this file each check was its own path-filtered workflow, and a
 # required check that a path filter skips never reports, so every docs-only or
@@ -24,8 +28,10 @@ on:
 permissions:
   contents: read
 
+# A pull request's new push cancels its older run; main's runs are never
+# cancelled: each commit keeps its own.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -39,6 +45,8 @@ jobs:
       create_widget: ${{ steps.diff.outputs.create_widget }}
       template_deploy: ${{ steps.diff.outputs.template_deploy }}
       size: ${{ steps.diff.outputs.size }}
+      core_react18: ${{ steps.diff.outputs.core_react18 }}
+      real_grist: ${{ steps.diff.outputs.real_grist }}
       widgets: ${{ steps.diff.outputs.widgets }}
       widget_batches: ${{ steps.diff.outputs.widget_batches }}
     steps:
@@ -49,14 +57,18 @@ jobs:
       - id: diff
         name: Which jobs this change needs
         env:
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.sha }}
         run: |
-          # An unknown base (a new branch, a force push) runs every job.
-          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            git diff --name-only "$BASE...$HEAD" | node scripts/ci/changes.mjs | tee -a "$GITHUB_OUTPUT"
-          else
+          if [ "$EVENT" != "pull_request" ]; then
+            # A push to main: every job.
             node scripts/ci/changes.mjs --all < /dev/null | tee -a "$GITHUB_OUTPUT"
+          elif git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            git diff --name-only "$BASE...$HEAD" | node scripts/ci/changes.mjs --pull-request | tee -a "$GITHUB_OUTPUT"
+          else
+            # An unknown base: every fast check.
+            node scripts/ci/changes.mjs --all --pull-request < /dev/null | tee -a "$GITHUB_OUTPUT"
           fi
 
   # The SDK: build, types, lint, unit tests, and the render budget
@@ -91,12 +103,12 @@ jobs:
   # The catalog widgets (widgets/*), as a matrix: the widgets this change
   # touches (scripts/ci/changes.mjs), in batches of at most 8. A change to one
   # widget runs that one; a change to what they all build on (_shared, the
-  # SDK, the e2e harness, the lockfile) runs them all. Each batch: the spec,
-  # its acceptance criteria and the design rules
-  # (scripts/widgets/check-widgets.mjs); typecheck, lint, tests and build; the
-  # bundle against its budget; then each widget embedded in a real Grist
-  # (Docker), with axe and a light and a dark screenshot, compared with its
-  # last release's.
+  # SDK, the e2e harness, the lockfile) runs them all; a push to main runs
+  # them all. Each batch: the spec, its acceptance criteria and the design
+  # rules (scripts/widgets/check-widgets.mjs); typecheck, lint, tests and
+  # build; the bundle against its budget. On main only (`real_grist`), each
+  # widget is then embedded in a real Grist (Docker), with axe and a light
+  # and a dark screenshot, compared with its last release's.
   widgets:
     needs: changes
     if: needs.changes.outputs.widgets == 'true'
@@ -149,11 +161,13 @@ jobs:
       - run: pnpm $FILTERS --workspace-concurrency=1 run test
       - run: pnpm $FILTERS --workspace-concurrency=1 --if-present run build
       - run: node scripts/widgets/check-widgets.mjs --sizes $BATCH
-      - run: pnpm exec playwright install --with-deps chromium
+      - if: needs.changes.outputs.real_grist == 'true'
+        run: pnpm exec playwright install --with-deps chromium
       # The released builds (widgets-dist, read-only): each widget's last
       # release is screenshotted on the same document and compared with this
       # build, in the job summary. Reported, never failed on (plan 0.8 §3).
       - name: The released widgets, to compare with
+        if: needs.changes.outputs.real_grist == 'true'
         run: |
           set -euo pipefail
           if git ls-remote --exit-code --heads origin widgets-dist >/dev/null; then
@@ -170,9 +184,10 @@ jobs:
         continue-on-error: true
         run: node scripts/widgets/unreleased.mjs "$RUNNER_TEMP/widgets-dist" --summary $BATCH >> "$GITHUB_STEP_SUMMARY"
       - name: In a real Grist, with axe, both themes and no console error
+        if: needs.changes.outputs.real_grist == 'true'
         run: pnpm e2e:grist $DIRS --axe --themes --strict-console --standard $BASELINE --out "$RUNNER_TEMP/screenshots"
       - name: Keep the screenshots
-        if: always()
+        if: always() && needs.changes.outputs.real_grist == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: widgets-screenshots-${{ strategy.job-index }}
@@ -184,7 +199,7 @@ jobs:
   # peer range (`>=18`) accepts; the workspace itself is on React 19.
   core-react18:
     needs: changes
-    if: needs.changes.outputs.core == 'true'
+    if: needs.changes.outputs.core_react18 == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

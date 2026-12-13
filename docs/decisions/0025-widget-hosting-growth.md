@@ -59,7 +59,7 @@ files limit soon after. The factory would then stop releasing.
   channel they send to. ADR 0013's "a released version is served for
   good" becomes "a released version stays installable: it, or its major's
   newest release".
-- **Option 4 investigated,** as a TODO item: it is decided on its own
+- **Option 4 investigated,** as an issue: it is decided on its own
   numbers (the CDN's file and package limits, and the demo pages'
   integrity checks).
 - **Options 2 and 3 not taken** while option 1 keeps the budget under

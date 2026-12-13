@@ -44,7 +44,7 @@ link it from where the decision is applied.
 | [0031](../history/decisions/0031-publication.md) | Nothing reaches the people using the site without a publication; `main` is dev (in force since 2026-12-12) (superseded by 0034) |
 | [0032](./0032-tests-keep-bar.md) | Proof first; a test is kept only past the keep bar (T3 Code's testing rules) |
 | [0033](../history/decisions/0033-dependabot-replaced.md) | A Dependabot pull request behind `main` is replaced by the agent's own (superseded by 0034) |
-| [0034](./0034-the-solo-factory.md) | The solo factory: control at the release, speed everywhere else (supersedes the process records 0004, 0012, 0020, 0024, 0026 to 0031, 0033) |
+| [0034](./0034-the-solo-factory.md) | The solo factory: control at the release, speed everywhere else (supersedes the process records 0004, 0012, 0020, 0024, 0026 to 0031, 0033) (amended 2026-12-13: fast checks on pull requests, everything on `main`; the work left is issues) |
 | [0035](./0035-template-only-external-widget.md) | The template is the only external widget the factory checks (supersedes 0011) |
 
 ## The rules in force

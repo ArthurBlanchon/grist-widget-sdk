@@ -41,8 +41,7 @@ Remove `triage` when one of them is set. Labels come from
    `improvement`) and its area (`area:*`). For a widget, check the slug
    against the catalog (`ls widgets/`) and set `widget:<slug>`; an unknown
    slug is `needs-info`.
-2. **Look for a duplicate** among open and closed issues, and in
-   `TODO.md`. A duplicate gets a link to the original and is closed as a
+2. **Look for a duplicate** among open and closed issues. A duplicate gets a link to the original and is closed as a
    duplicate.
 3. **Reproduce a bug.** A widget's: on its demo document in a real Grist,
    `pnpm e2e:grist widgets/<slug> --build --keep`, which prints the

@@ -5,30 +5,46 @@ import { readdirSync, readFileSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-import { batches, BATCH_SIZE, changedJobs, listSlugs, RULES, touchedWidgets } from "./changes.mjs"
+import { batches, BATCH_SIZE, changedJobs, listSlugs, MAIN_ONLY, RULES, touchedWidgets } from "./changes.mjs"
 
-const none = Object.fromEntries(Object.keys(RULES).map((k) => [k, false]))
-const all = Object.fromEntries(Object.keys(RULES).map((k) => [k, true]))
+const OUTPUTS = [...Object.keys(RULES), ...MAIN_ONLY]
+const none = Object.fromEntries(OUTPUTS.map((k) => [k, false]))
+const all = Object.fromEntries(OUTPUTS.map((k) => [k, true]))
+const fast = Object.fromEntries(OUTPUTS.map((k) => [k, !MAIN_ONLY.includes(k)]))
+/** A pull request's jobs. */
+const pr = (files) => changedJobs(files, { pullRequest: true })
+
+test("a push to main runs every job, the slow ones too", () => {
+  assert.deepEqual(changedJobs(null), all)
+  // Whatever the diff: main runs what pull requests leave out.
+  for (const job of MAIN_ONLY) assert.equal(changedJobs(["README.md"])[job], true, job)
+})
+
+test("a pull request never runs the slow jobs, whatever it touches", () => {
+  for (const files of [null, [".github/workflows/ci.yml"], ["packages/core/src/sdk/index.ts"], ["pnpm-lock.yaml"]]) {
+    for (const job of MAIN_ONLY) assert.equal(pr(files)[job], false, `${files}: ${job}`)
+  }
+  assert.deepEqual(pr(null), fast)
+})
 
 test("docs-only changes run no job (the gate still passes)", () => {
-  assert.deepEqual(changedJobs(["TODO.md", "docs/planning/x.md", "README.md"]), none)
+  assert.deepEqual(pr(["docs/planning/x.md", "README.md", "docs/operations/testing.md"]), none)
 })
 
 test("a docs page compiles its snippets: the core job runs, with the site's lint", () => {
-  assert.deepEqual(changedJobs(["apps/www/content/docs/sdk/api/helpers.mdx"]), { ...none, core: true, lint: true })
-  assert.equal(changedJobs(["scripts/extract-doc-snippets.mjs"]).core, true)
+  assert.deepEqual(pr(["apps/www/content/docs/sdk/api/helpers.mdx"]), { ...none, core: true, lint: true })
+  assert.equal(pr(["scripts/extract-doc-snippets.mjs"]).core, true)
 })
 
-test("an SDK change runs its tests, the smokes and the catalog", () => {
-  const jobs = changedJobs(["packages/core/src/sdk/index.ts"])
+test("an SDK change runs its tests and the catalog", () => {
   // The site too: its type tables read the SDK's source.
-  assert.deepEqual(jobs, { ...none, core: true, lint: true, external_install: true, create_widget: true, size: true, widgets: true })
+  assert.deepEqual(pr(["packages/core/src/sdk/index.ts"]), { ...none, core: true, lint: true, widgets: true })
 })
 
 test("a catalog widget's spec or package.json builds the site too: its catalog page reads them", () => {
-  assert.deepEqual(changedJobs(["widgets/map/SPEC.md"]), { ...none, lint: true, widgets: true })
-  assert.deepEqual(changedJobs(["widgets/map/package.json"]), { ...none, lint: true, widgets: true })
-  assert.deepEqual(changedJobs(["widgets/map/CHANGELOG.md"]), { ...none, lint: true, widgets: true })
+  assert.deepEqual(pr(["widgets/map/SPEC.md"]), { ...none, lint: true, widgets: true })
+  assert.deepEqual(pr(["widgets/map/package.json"]), { ...none, lint: true, widgets: true })
+  assert.deepEqual(pr(["widgets/map/CHANGELOG.md"]), { ...none, lint: true, widgets: true })
   assert.equal(changedJobs(["scripts/widgets/catalog.mjs"]).lint, true)
   assert.equal(changedJobs(["scripts/widgets/check-widgets.mjs"]).lint, true)
 })
@@ -53,15 +69,30 @@ test("everything the site reads from outside apps/www builds it: type tables and
 })
 
 test("a catalog widget's change runs the widgets job only, for that widget", () => {
-  assert.deepEqual(changedJobs(["widgets/kanban-board/src/app/App.tsx"]), { ...none, widgets: true })
+  assert.deepEqual(pr(["widgets/kanban-board/src/app/App.tsx"]), { ...none, widgets: true })
   assert.deepEqual(touchedWidgets(["widgets/kanban-board/src/app/App.tsx", "widgets/map/SPEC.md"]), ["kanban-board", "map"])
 })
 
 test("what every widget builds on runs them all; widgets/ files outside a widget run none", () => {
   const slugs = listSlugs()
   assert.ok(slugs.length >= 16 && !slugs.includes("_shared"))
-  for (const file of ["widgets/_shared/ui/button.tsx", "packages/core/src/sdk/index.ts", "pnpm-lock.yaml", "package.json", "scripts/real-grist/e2e-grist.mjs", "packages/create-grist-widget/src/check.mjs", ".github/workflows/ci.yml"]) {
+  for (const file of [
+    "widgets/_shared/ui/button.tsx",
+    "packages/core/src/sdk/index.ts",
+    "pnpm-lock.yaml",
+    "package.json",
+    "scripts/widgets/check-widgets.mjs",
+    "scripts/widgets/dist.mjs",
+    "scripts/ci/size-budget.mjs",
+    "scripts/real-grist/e2e-grist.mjs",
+    "packages/create-grist-widget/src/check.mjs",
+    ".github/workflows/ci.yml",
+  ]) {
     assert.deepEqual(touchedWidgets([file]), slugs, file)
+  }
+  // The catalog's other scripts have their own tests, in the repo job.
+  for (const file of ["scripts/widgets/release.mjs", "scripts/widgets/labels.mjs", "scripts/widgets/new-widget.mjs"]) {
+    assert.deepEqual(touchedWidgets([file]), [], file)
   }
   assert.deepEqual(touchedWidgets(null), slugs)
   assert.deepEqual(touchedWidgets(["widgets/AGENTS.md"]), [])
@@ -84,31 +115,33 @@ test("batches: as few as it takes, at most BATCH_SIZE each, balanced, nothing lo
   }
 })
 
-test("the template deploy smoke runs only for the deploy's files", () => {
-  assert.equal(changedJobs(["packages/create-grist-widget/src/upgrade.mjs"]).template_deploy, false)
-  assert.equal(changedJobs(["packages/create-grist-widget/src/deploy.mjs"]).template_deploy, true)
-})
-
-test("a workflow change, a CI-script change or an unknown diff runs everything", () => {
-  assert.deepEqual(changedJobs([".github/workflows/release.yml"]), all)
-  assert.deepEqual(changedJobs(["scripts/ci/changes.mjs"]), all)
-  assert.deepEqual(changedJobs(null), all)
+test("a workflow change or this script's runs every fast check; another CI script's, its tests only", () => {
+  assert.deepEqual(pr([".github/workflows/release.yml"]), fast)
+  assert.deepEqual(pr(["scripts/ci/changes.mjs"]), fast)
+  // The repo job, which always runs, runs scripts/ci's tests.
+  assert.deepEqual(pr(["scripts/ci/use-react-18.mjs"]), none)
+  assert.deepEqual(pr(["scripts/ci/status.mjs"]), none)
 })
 
 test("a file rule matches that file only, not a prefix of it", () => {
-  assert.equal(changedJobs(["packages/create-grist-widget/src/deploy.mjs.bak"]).template_deploy, false)
+  assert.equal(pr(["scripts/widgets/check-widgets.mjs.bak"]).widgets, false)
 })
 
-test("ci.yml: gate needs every job, and changes outputs every rule", async () => {
+test("ci.yml: gate needs every job, and changes outputs every rule and main-only job", async () => {
   const { readFileSync } = await import("node:fs")
   const yml = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8")
   const jobs = [...yml.slice(yml.indexOf("\njobs:")).matchAll(/^ {2}([a-z][a-z0-9-]*):$/gm)].map((m) => m[1])
   const needs = /^ {4}needs: \[(.*)\]$/m.exec(yml.slice(yml.indexOf("\n  gate:")))[1].split(",").map((s) => s.trim())
   assert.deepEqual([...needs].sort(), jobs.filter((j) => j !== "gate").sort())
-  for (const rule of Object.keys(RULES)) {
+  for (const rule of OUTPUTS) {
     assert.match(yml, new RegExp(`^ {6}${rule}: \\$\\{\\{ steps\\.diff\\.outputs\\.${rule} \\}\\}$`, "m"))
     assert.match(yml, new RegExp(`needs\\.changes\\.outputs\\.${rule} == 'true'`))
   }
+  // Each main commit keeps its own run: a third push mustn't cancel the second's.
+  assert.match(yml, /^ {2}group: ci-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}$/m)
+  // A push runs every job; a pull request, its fast checks.
+  assert.match(yml, /"\$EVENT" != "pull_request" ];[^\n]*\n.*\n +node scripts\/ci\/changes\.mjs --all < \/dev\/null/)
+  assert.match(yml, /\| node scripts\/ci\/changes\.mjs --pull-request \|/)
 })
 
 test("a widgets/ folder that isn't a valid widget is listed, so its batch fails on it", async () => {

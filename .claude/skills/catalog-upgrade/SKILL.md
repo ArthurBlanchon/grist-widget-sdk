@@ -59,16 +59,15 @@ in a real Grist judge the update.
    that ships in `grist-widget-sdk` or the template gets a changeset
    (`pnpm changeset`).
 5. **Open the pull request:** Problem, Change (what moved, from and to),
-   Verification, Tests kept. CI runs the whole catalog on a lockfile
-   change (`scripts/ci/changes.mjs`): spec checks, typecheck, lint, tests,
-   build, sizes, and each widget in a real Grist.
-6. **Read the comparison with the last releases** in the `widgets` jobs'
-   summaries. A routine update leaves every widget unchanged (the Gantt
-   has a known floor of about 0.2 %, `TODO.md`). Otherwise open the
-   `-diff.png` and say in the pull request why the change is right, or
-   don't merge it.
-7. **A red widget:** fix it in a pull request of its own, merged first,
-   or in this one when the update and the fix must land together.
-8. **The review,** then **the merge:** squash at the head
-   `independent-review.md`'s step 5 names, then
-   wait for `main`'s `ci` run on it; red, fix or revert at once.
+   Verification, Tests kept. CI runs the whole catalog's static checks on
+   a lockfile change (`scripts/ci/changes.mjs`): spec checks, typecheck,
+   lint, tests, build, sizes. A red widget: fix it in a pull request of
+   its own, merged first, or in this one when both must land together.
+6. **The review,** then **the merge:** squash at the head
+   `independent-review.md`'s step 5 names, then wait for `main`'s `ci`
+   run on it, which puts each widget in a real Grist.
+7. **Read the comparison with the last releases** in that run's `widgets`
+   jobs' summaries. A routine update leaves every widget unchanged (the
+   Gantt has a known floor of about 0.2 %, #299). Otherwise open the
+   `-diff.png`: a change you can't call right, or a red run, is fixed or
+   reverted at once, before any release.

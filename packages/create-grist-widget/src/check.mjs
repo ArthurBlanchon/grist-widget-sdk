@@ -59,11 +59,13 @@
 //                      screenshots are compared with the release's in the same browser
 //   --browser <name>   chromium (default) or firefox: the browser Grist and the
 //                      widget are opened in. Every check but --baseline runs in both
+//                      (--standard and --themes are proven in Chromium only)
 //
 // Needs Docker (unless --grist-url), and Playwright with its Chromium (or Firefox) and
 // axe-core installed next to the widget (its devDependencies): they are this
 // command's optional peer dependencies, not the CLI's own. The browser path
-// can be forced with CHROMIUM_PATH, the Grist image with GRIST_IMAGE.
+// can be forced with CHROMIUM_PATH, the Grist image with GRIST_IMAGE;
+// CHECK_HEADED=1 opens Firefox headed (under xvfb-run: WebGL2 for a map).
 
 /* global document, location, window, Image -- the functions passed to page.evaluate() run in the widget's page */
 
@@ -674,9 +676,12 @@ async function freshInstall({ context, gristUrl, api, wsId, name, options, setti
   const page = await context.newPage()
   const uncaught = []
   const consoleErrors = []
+  const consoleReads = []
   page.on("pageerror", (e) => uncaught.push(String(e).slice(0, 300)))
   page.on("console", (m) => {
-    if (m.type() === "error" && ((m.location().url ?? "").startsWith(origin) || m.text().startsWith("[csp-violation]"))) consoleErrors.push(m.text().slice(0, 300))
+    if (m.type() === "error" && ((m.location().url ?? "").startsWith(origin) || m.text().startsWith("[csp-violation]"))) {
+      consoleReads.push(consoleText(m).then((t) => consoleErrors.push(t)))
+    }
   })
   const fail = (failure) => ({ lines, failure })
   // What the pass was doing, for a failure's message.
@@ -752,6 +757,7 @@ async function freshInstall({ context, gristUrl, api, wsId, name, options, setti
     }
     if (required.length) lines.push(`fresh install: ${required.map((c) => `${c.name} → ${[doc.mapping[c.name]].flat().join(", ")}`).join("; ")} mapped in the panel`)
     // From here on the widget is installed: what it logs counts.
+    await Promise.all(consoleReads)
     consoleErrors.length = 0
     const { state, frame } = await waitRendered(page, origin, timeout)
     lines.push(`fresh install, mapped: ${state}`)
@@ -781,6 +787,7 @@ async function freshInstall({ context, gristUrl, api, wsId, name, options, setti
       if (!viewOpen && settings !== false) return fail(`"Open configuration" clicked, and the SDK's Settings view doesn't open`)
     }
     if (uncaught.length) return fail(`uncaught: ${uncaught[0]}`)
+    await Promise.all(consoleReads)
     if (strictConsole && consoleErrors.length) return fail(`console error: ${consoleErrors[0]}`)
     return { lines, failure: null }
   } catch (e) {

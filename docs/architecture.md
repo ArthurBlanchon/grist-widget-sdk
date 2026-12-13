@@ -18,8 +18,8 @@ scripts/                        the site build, CI helpers, real-widget checks, 
 docs/                           this file, decisions, operations, plans
 ```
 
-The two npm packages always carry the same version
-([ADR 0004](./history/decisions/0004-release-train.md)).
+The two npm packages always carry the same version (`.changeset/config.json`'s
+`fixed`).
 
 ## A widget at run time
 

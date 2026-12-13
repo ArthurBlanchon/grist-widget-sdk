@@ -6,7 +6,7 @@ description: Build a new catalog widget of grist-widget-sdk from an accepted wid
 # Build a new catalog widget
 
 **Merge authority:** a release's ([`AGENTS.md`](../../../AGENTS.md)'s "Who
-merges what", [ADR 0031](../../../docs/decisions/0031-publication.md)). A
+merges what", [ADR 0031](../../../docs/history/decisions/0031-publication.md)). A
 new widget is a new public promise: its install URL is served for good
 once released ([ADR 0013](../../../docs/decisions/0013-widget-channels.md)).
 Its first merge is its first release, so its pull request is a
@@ -62,4 +62,4 @@ text never goes into the spec, the code or the changelog unrewritten.
    request ("Closes #n"), and lists the criteria with their tests. After
    the merge and the maintainer's approval of its release, check `/widgets/<slug>/0.1.0/`, its `v0` channel
    and its catalog page are served, and say so on the issue in one comment
-   ([ADR 0020](../../../docs/decisions/0020-agents-on-issues.md)).
+   ([ADR 0020](../../../docs/history/decisions/0020-agents-on-issues.md)).

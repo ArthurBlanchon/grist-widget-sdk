@@ -13,12 +13,12 @@ what the `supply-chain` job blocks is the maintainer's.
 On top of the table:
 - **a change to what the spec says** (an existing `AC-n` changed or
   removed, or a fix that contradicts `SPEC.md`) is a request, not a bug:
-  it goes back to `proposed` ([ADR 0020](../../../docs/decisions/0020-agents-on-issues.md));
+  it goes back to `proposed` ([ADR 0020](../../../docs/history/decisions/0020-agents-on-issues.md));
 - **a change to how a widget handles data** (how it renders, sanitises or
   links it: `httpUrl()`, HTML, `href`/`src`; what data leaves it) merges
   as the table says, and its
   pull request says so in its first line, for the release review
-  ([ADR 0030](../../../docs/decisions/0030-process-and-releases.md));
+  ([ADR 0030](../../../docs/history/decisions/0030-process-and-releases.md));
 - **a change to the spec's `csp:`** (the hosts the widget may reach) is a
   warning: say on the pull request why each host is needed, for the
   widget's release review;
@@ -75,7 +75,7 @@ screen.
    publishes no version, and its release is prepared when the maintainer
    asks for one (`release-widgets`), made by their approval of the
    `publication` environment
-   ([ADR 0031](../../../docs/decisions/0031-publication.md)). Its
+   ([ADR 0031](../../../docs/history/decisions/0031-publication.md)). Its
    changelog line is written there, for the people using the widget, never
    pasted from the issue. **A security fix** doesn't wait for that brief:
    prepare its release pull request at once (`release-widgets`) and tell

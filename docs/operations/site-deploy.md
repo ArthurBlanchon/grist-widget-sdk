@@ -52,7 +52,7 @@ from it (`WWW_BASE` for Next, each example's Vite `base`, the grist-static
 path of the demo pages), so they cannot disagree.
 
 `SITE_TARGET` says what the build serves (`scripts/site/targets.mjs`,
-[ADR 0031](../decisions/0031-publication.md)):
+[ADR 0031](../history/decisions/0031-publication.md)):
 - **`production`**: what a publication releases. Only the versions
   `widgets-dist` holds; a version the tree declares that the branch lacks
   fails the build, which never makes one: a publication passes
@@ -93,7 +93,7 @@ It also writes:
   publication, and on demand.
 
 **Routing files come from this script only**
-([ADR 0028](../decisions/0028-continuous-delivery.md), decision 2). A
+([ADR 0028](../history/decisions/0028-continuous-delivery.md), decision 2). A
 `_headers`, `_redirects`, `_routes.json` or `_worker.js` decides what every
 path of the origin answers, the released widgets' included, and so does a
 `functions/` directory at the repository's root on Cloudflare Pages. The
@@ -113,7 +113,7 @@ would weigh on every install. A new version is a change to
 ## The publication
 
 Nothing reaches the people using the site without a publication the
-maintainer launches and approves ([ADR 0031](../decisions/0031-publication.md),
+maintainer launches and approves ([ADR 0031](../history/decisions/0031-publication.md),
 [ADR 0034](../decisions/0034-the-solo-factory.md)). A publication starts
 with the pull request that raises the site's
 version (`apps/www/package.json`, private) and the versions of the
@@ -155,7 +155,7 @@ re-run of the run, later, keeps its own commit.
    the maintainer and which only `main` may use. It holds the deploy key
    (`SITE_DEPLOY_KEY`), installs nothing and runs no code of the
    repository's but the checks, from the commit (Node's built-ins only,
-   [ADR 0028](../decisions/0028-continuous-delivery.md), decision 2):
+   [ADR 0028](../history/decisions/0028-continuous-delivery.md), decision 2):
    - the digests;
    - `scripts/site/publication-check.mjs`: the site archive holds `docs/`
      and `root/` only, regular files and directories, an `index.html` in
@@ -225,7 +225,7 @@ every build. It warns at 60 % of GitHub Pages' 1 GB or of Cloudflare's
 
 `main` is dev, on an origin of its own: a second Cloudflare Pages project
 on this repository serves `dev.gristwidgets.com`
-([ADR 0031](../decisions/0031-publication.md), decision 2):
+([ADR 0031](../history/decisions/0031-publication.md), decision 2):
 - **production branch:** `main`;
 - **build command:** `pnpm install --frozen-lockfile && SITE_TARGET=dev node scripts/build-site.mjs`;
 - **output directory:** `site`.
@@ -270,7 +270,7 @@ Common errors of a build (dev's, or a local one):
 ## Another host
 
 A clone of this repository publishes the same way elsewhere
-([ADR 0031](../decisions/0031-publication.md), decision 5). A publication's
+([ADR 0031](../history/decisions/0031-publication.md), decision 5). A publication's
 output is static files in the `site` branch: `docs/` for a host serving
 under the repository's name (GitHub Pages), `root/` for a domain root.
 Any host that serves a branch's folder, or a server or bucket that syncs

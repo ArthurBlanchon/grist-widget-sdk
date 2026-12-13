@@ -1,6 +1,6 @@
 # 0033. A Dependabot pull request behind `main` is replaced
 
-- **Status:** superseded by [0034](./0034-the-solo-factory.md) (2026-12-13); before that, accepted on its merge, on the maintainer's brief of
+- **Status:** superseded by [0034](../../decisions/0034-the-solo-factory.md) (2026-12-13); before that, accepted on its merge, on the maintainer's brief of
   2026-12-12 (they chose, in the session, to have the agent close
   Dependabot's pull requests behind `main` and open its own with the same
   versions, and to describe that in `catalog-upgrade`)
@@ -24,7 +24,7 @@ merges.
    same versions, on a branch from `main`: an action's pin is the commit
    its tag names (the `^{}` line of `git ls-remote` for an annotated tag);
    a package's lockfile is made again with `pnpm`, under the age check
-   ([ADR 0006](./0006-dependency-age.md)), never an exclude entry: a
+   ([ADR 0006](../../decisions/0006-dependency-age.md)), never an exclude entry: a
    version still too young waits for a later run, and Dependabot's pull
    request stays open until then. A
    change that ships (the template's included) gets its changeset, since

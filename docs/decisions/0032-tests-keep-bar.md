@@ -5,7 +5,7 @@
   trancher")
 - **Date:** 2026-12-12
 - **Amends:** `widgets/AGENTS.md`'s "every criterion has a test", and the
-  bar of the [plan to 0.8.0](../planning/2026-11-15-plan-0.8.md) ("a test
+  bar of the [plan to 0.8.0](../history/2026-11-15-plan-0.8.md) ("a test
   per criterion"), which [ADR 0023](./0023-template-is-the-only-start.md)
   repeats
 

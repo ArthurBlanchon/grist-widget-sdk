@@ -6,7 +6,7 @@ description: Take a dependency or SDK update across every catalog widget of gris
 # Upgrade the catalog
 
 **Merge authority:** [`AGENTS.md`](../../../AGENTS.md)'s "Who merges what"
-([ADR 0031](../../../docs/decisions/0031-publication.md)). An existing
+([ADR 0031](../../../docs/history/decisions/0031-publication.md)). An existing
 dependency's range moved, the lockfile with it, is sensitive: it merges
 as the agent's after an
 [independent review](../../../docs/operations/independent-review.md), and
@@ -51,7 +51,7 @@ claim; the catalog's own checks in a real Grist decide.
   a foreign commit stops it rebasing, leaves its CI waiting, and gets past
   the changeset check, which lets Dependabot's own pull requests through.
 - **Behind `main` or in conflict, it is replaced**
-  ([ADR 0033](../../../docs/decisions/0033-dependabot-replaced.md)):
+  ([ADR 0033](../../../docs/history/decisions/0033-dependabot-replaced.md)):
   `main` requires an up-to-date branch, and Dependabot rebases only on its
   own schedule. Open your own pull request from `main` with the same
   versions: an action pinned to the commit its tag names (`git ls-remote

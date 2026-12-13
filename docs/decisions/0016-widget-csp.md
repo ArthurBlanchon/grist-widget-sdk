@@ -76,8 +76,9 @@ host, `connect-src` the hosts the spec declares".
   file, so it sees the change.
 - A released version speaks the plugin API of its copy to every later
   Grist, where docs.getgrist.com's file moved with Grist. That holds while
-  Grist keeps its plugin protocol compatible, as it means to; the weekly
-  run against the latest Grist (`widgets-latest-grist.yml`) sees a break,
+  Grist keeps its plugin protocol compatible, as it means to; the
+  real-Grist run against the latest Grist (`real-grist.yml`, launched on
+  demand) sees a break,
   and a new copy reaches the widgets in their next release, not the
   versions already out. Newer calls (`reportWidgetErrors`) wait for a copy
   that has them.

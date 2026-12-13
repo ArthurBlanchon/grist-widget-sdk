@@ -1,6 +1,6 @@
 # 0026. One way to maintain a widget, in the catalog or in its own repository
 
-- **Status:** superseded by [0034](./0034-the-solo-factory.md) (2026-12-13); before that, accepted, on the maintainer's go of 2026-11-28 on #146,
+- **Status:** superseded by [0034](../../decisions/0034-the-solo-factory.md) (2026-12-13); before that, accepted, on the maintainer's go of 2026-11-28 on #146,
   after its two independent reviews. Accepting it is not a go for the pull
   requests that implement it: each one takes its own, by ADR 0012's
   table. Amended on the maintainer's brief of 2026-12-12 (work starts
@@ -10,7 +10,7 @@
   changed (CI's summary, `scripts/widgets/unreleased.mjs`); a release is
   prepared when the maintainer asks for one (`release-widgets`).
 - **Date:** 2026-11-28
-- **Amends:** [ADR 0011](./0011-reference-widgets-retired.md)
+- **Amends:** [ADR 0011](../../decisions/0011-reference-widgets-retired.md)
   (the six reference widgets stay, as the external widgets of record)
 
 ## Context
@@ -19,7 +19,7 @@ A widget built with the SDK is maintained in one of two places:
 
 - **In the catalog** (`widgets/`, 16 widgets). It builds against the SDK
   of the workspace. A merge to `main` publishes each version that
-  `widgets-dist` doesn't have yet ([ADR 0013](./0013-widget-channels.md)).
+  `widgets-dist` doesn't have yet ([ADR 0013](../../decisions/0013-widget-channels.md)).
   CI checks every touched widget in a real Grist and compares it with its
   last release.
 - **In a repository of its own**, scaffolded by `npm create grist-widget`.
@@ -165,7 +165,7 @@ same code.**
    version, the result, and the uses to change by hand. A second job,
    which runs no package code, writes the issue. Its body comes from
    running a just-published package, so whoever then runs `update`
-   reads it as data ([untrusted input](../operations/untrusted-input.md)).
+   reads it as data ([untrusted input](../../operations/untrusted-input.md)).
 
    Dependabot stops updating the two packages. An `ignore` entry also
    stops its security updates for them. So the issue is their notice,
@@ -226,7 +226,7 @@ same code.**
   (`apps/www/content/docs/cli/`) change with decisions 3 and 4, and each
   template change carries its "Existing widgets can …" changeset.
 - The pages that followed ADR 0011 change with this record:
-  `docs/architecture.md` and `docs/planning/2026-11-15-plan-0.8.md`.
+  `docs/architecture.md` and `docs/history/2026-11-15-plan-0.8.md`.
   ADR 0011's status is "amended by 0026": its deletion of the six is set
   aside for now (decision 5). The six keep their entries
   in the registry, which moves with awesome-grist-widgets into this

@@ -109,7 +109,7 @@ fails without it). Follow semver from the person's side:
   using it is a major.
 
 Every release is the maintainer's approval
-([ADR 0031](../docs/decisions/0031-publication.md)): a pull request that
+([ADR 0031](../docs/history/decisions/0031-publication.md)): a pull request that
 changes a widget's version is a publication: it raises the site's
 version too (`apps/www/package.json`), or no run releases it
 ([site deploy](../docs/operations/site-deploy.md)). It merges once its
@@ -133,7 +133,7 @@ install URL) and at `/latest/`
 new version publishes no version, and a released version is never rebuilt:
 the pull request's summary lists those widgets, and a widget release,
 prepared when the maintainer asks for one (`release-widgets`), raises them
-([ADR 0026](../docs/decisions/0026-one-maintenance-model.md)).
+([ADR 0026](../docs/history/decisions/0026-one-maintenance-model.md)).
 Before releasing, check what `main` holds in a real Grist document at
 `/widgets/<slug>/dev/`; a pull request's preview serves its branch the same
 way. Whoever merges a widget's pull request reads its "Compared with the

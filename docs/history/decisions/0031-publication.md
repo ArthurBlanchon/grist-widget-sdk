@@ -1,17 +1,17 @@
 # 0031. Nothing reaches the people using the site without a publication; `main` is dev
 
-- **Status:** superseded by [0034](./0034-the-solo-factory.md) (2026-12-13); before that, accepted on its merge (#218), on the maintainer's go; in
+- **Status:** superseded by [0034](../../decisions/0034-the-solo-factory.md) (2026-12-13); before that, accepted on its merge (#218), on the maintainer's go; in
   force since 2026-12-12. Parts 1 to 4 have merged (#218; #219; #220,
   #221 and #222; part 4 with the consolidation of the rules), the first
   publication shipped (#223), and decision 6's settings were in place the
-  same day ([maintainer-setup.md](../operations/maintainer-setup.md)),
+  same day ([maintainer-setup.md](../../operations/maintainer-setup.md)),
   `main`'s ruleset last, checked on #227. Part 5 is left. Of the risks
   accepted until those settings, only the classifier's stays: a mistake
   in it, merged with a warning, would lift decision 4's block for later
   pull requests (`guardrails.md`, "What the checks can't stop")
 - **Date:** 2026-12-11
 - **Amends:**
-  - [ADR 0001](./0001-two-site-origins.md): the two origins stay, each
+  - [ADR 0001](../../decisions/0001-two-site-origins.md): the two origins stay, each
     served from the same published branch, `site`, and only by a
     publication;
   - [ADR 0012](./0012-merge-authority.md) and
@@ -19,7 +19,7 @@
     becomes their approval of each publication; what the `guardrails`
     check reports becomes a warning, apart from a weakened install
     defence (decision 4);
-  - [ADR 0013](./0013-widget-channels.md): a catalog widget's `/dev/`
+  - [ADR 0013](../../decisions/0013-widget-channels.md): a catalog widget's `/dev/`
     channel leaves the production origins for the dev origin;
   - [ADR 0027](./0027-widget-release-train.md): its train is not built.
     Its goals are met otherwise (releases on the maintainer's decision,

@@ -39,7 +39,7 @@ export default defineConfig([
       // capture-pattern test doubles) that are established, deliberate
       // patterns in a hand-written hooks library, not bugs -- auditing
       // each one against actual compiler-safety risk is real, separate
-      // work (tracked in docs/planning/), not something to wave through
+      // work, not something to wave through
       // silently while wiring up lint. `rules-of-hooks` and
       // `exhaustive-deps` -- the well-established, low-false-positive
       // rules -- stay on.

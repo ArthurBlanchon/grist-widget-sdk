@@ -6,7 +6,7 @@ description: Release the catalog widgets of grist-widget-sdk whose build changed
 # Release catalog widgets
 
 **Merge authority:** every release is the maintainer's approval
-([ADR 0031](../../../docs/decisions/0031-publication.md), `AGENTS.md`'s
+([ADR 0031](../../../docs/history/decisions/0031-publication.md), `AGENTS.md`'s
 "Who merges what"): the agent prepares the pull request, posts a
 [release review](../../../docs/operations/independent-review.md#the-release-review)
 of everything each widget's build takes in since its last release, not

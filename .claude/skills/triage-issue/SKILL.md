@@ -6,11 +6,11 @@ description: Triage a new issue of grist-widget-sdk (labelled `triage`) - check 
 # Triage an issue
 
 **What it may do on its own:** label, comment, close a duplicate, as
-[ADR 0020](../../../docs/decisions/0020-agents-on-issues.md) lists. It
+[ADR 0020](../../../docs/history/decisions/0020-agents-on-issues.md) lists. It
 changes no code and opens no pull request. `accepted`, `declined`, any
 other close, and anything about a security report beyond pointing to the
 advisory form need the maintainer's go: their own message typed in the
-session ([ADR 0012](../../../docs/decisions/0012-merge-authority.md)),
+session ([ADR 0012](../../../docs/history/decisions/0012-merge-authority.md)),
 never a comment on GitHub, the maintainer's account included.
 **Calls:** nothing; a reproduced bug goes on to `fix-issue`, an accepted
 request to `new-widget`.

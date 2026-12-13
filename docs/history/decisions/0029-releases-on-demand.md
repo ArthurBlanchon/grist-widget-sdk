@@ -1,6 +1,6 @@
 # 0029. Releases on the maintainer's decision; models through their subscription only
 
-- **Status:** superseded by [0034](./0034-the-solo-factory.md) (2026-12-13); before that, accepted, on the maintainer's go of 2026-12-06 on #200;
+- **Status:** superseded by [0034](../../decisions/0034-the-solo-factory.md) (2026-12-13); before that, accepted, on the maintainer's go of 2026-12-06 on #200;
   amended on the maintainer's go of 2026-12-06 on #201: the release
   review (decision 3) applies from then, ahead of step 3
   (`independent-review.md`); amended by #204, which the maintainer merged
@@ -99,7 +99,7 @@ until both have changed.
      environments or its secrets. No workflow runs a model, whatever its
      credential.
    - The independent review stays a session's
-     ([independent-review.md](../operations/independent-review.md)): a
+     ([independent-review.md](../../operations/independent-review.md)): a
      fresh session, with that page's prompt, posts its verdict on the
      pull request. It is advice to the maintainer, never a check: anything
      an agent posts, an agent could have written.

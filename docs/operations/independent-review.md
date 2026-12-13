@@ -3,8 +3,8 @@
 > Read this before merging a pull request that gets a warning from the
 > `guardrails` or `tests` check, a release, or one that `AGENTS.md`'s "Who
 > merges what" gives to the maintainer's go
-> ([ADR 0012](../decisions/0012-merge-authority.md),
-> [ADR 0031](../decisions/0031-publication.md)).
+> ([ADR 0012](../history/decisions/0012-merge-authority.md),
+> [ADR 0031](../history/decisions/0031-publication.md)).
 
 The agent that wrote a change is badly placed to judge it, because it shares
 its own assumptions. Before such a pull request merges, a session that did
@@ -166,7 +166,7 @@ reviewed.
 ## The release review
 
 Every release is the maintainer's
-([ADR 0029](../decisions/0029-releases-on-demand.md)), and a release pull
+([ADR 0029](../history/decisions/0029-releases-on-demand.md)), and a release pull
 request's own diff holds only versions and changelogs: what it ships merged
 before, often with no review. So before the maintainer approves one, a
 fresh session reviews everything it ships since the last release:

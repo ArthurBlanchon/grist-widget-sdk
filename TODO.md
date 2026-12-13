@@ -15,9 +15,6 @@ belongs in an issue, not here (600 words at most).
 
 ## Waiting on the maintainer
 
-- [ ] `TEMPLATE_CANARY_DEPLOY_KEY` moved from a repository secret into an
-  environment restricted to `main`, so a workflow pushed to a branch
-  can't read it; then `template-canary.yml` names that environment.
 - [ ] Mermaid diagram 0.1.0 shipped elkjs without its notice
   ([ADR 0015](./docs/decisions/0015-widget-licences.md)): withdraw
   `/widgets/mermaid-diagram/0.1.0/` or add the licence beside it.

@@ -496,6 +496,8 @@ describe("outside Grist", () => {
       expect(screen.getByRole("link", { name: "latest" })).toHaveAttribute("href", "/my-widget/latest/")
       expect(screen.getByRole("link", { name: "dev" })).toHaveAttribute("href", "/my-widget/dev/")
       expect(screen.getByLabelText("Widget URL")).toHaveValue(window.location.href)
+      // A pinned version is offered with its cost: it never gets a fix.
+      expect(screen.getByText(/never gets a fix, security fixes included/)).toBeInTheDocument()
     } finally {
       vi.unstubAllGlobals()
     }
@@ -521,6 +523,7 @@ describe("outside Grist", () => {
       expect(screen.getByRole("link", { name: "v1" })).toHaveAttribute("href", "/widgets/map/v1/")
       expect(screen.getByRole("link", { name: "v0.1.1" })).toHaveAttribute("href", "/widgets/map/0.1.1/")
       expect(screen.getByLabelText("Widget URL")).toHaveValue(window.location.href)
+      expect(screen.queryByText(/never gets a fix/)).not.toBeInTheDocument()
     } finally {
       vi.unstubAllGlobals()
     }

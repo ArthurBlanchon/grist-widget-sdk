@@ -33,7 +33,7 @@ export function ReleasePage({ channel }: { channel: DeployChannel }) {
         was released.
       </p>
       <ChannelLinks current={channel} />
-      {channel.kind === "dev" ? <DevNotice /> : <InstallUrl />}
+      {channel.kind === "dev" ? <DevNotice /> : <InstallUrl pinned={channel.kind === "version"} />}
     </main>
   )
 }
@@ -108,14 +108,14 @@ function DevNotice() {
       <h2 style={cardTitleStyle}>Not for a Grist document</h2>
       <p style={cardTextStyle}>
         This build follows every change merged before its release, breaking ones included. Use it to check a change in a
-        real Grist, then paste a released channel into your documents: <code style={codeStyle}>latest</code>, a
-        version, or a major's channel such as <code style={codeStyle}>v1</code> where there is one.
+        real Grist, then paste a released channel into your documents: a major's channel such as{" "}
+        <code style={codeStyle}>v1</code> where there is one, or <code style={codeStyle}>latest</code>.
       </p>
     </section>
   )
 }
 
-function InstallUrl() {
+function InstallUrl({ pinned }: { pinned: boolean }) {
   const url = window.location.href
   const [copied, setCopied] = useState(false)
 
@@ -129,7 +129,12 @@ function InstallUrl() {
   return (
     <section style={cardStyle}>
       <h2 style={cardTitleStyle}>Use it as a Grist custom widget</h2>
-      <p style={{ ...cardTextStyle, marginBottom: "1rem" }}>Paste this URL into a custom widget's URL field in Grist.</p>
+      <p style={{ ...cardTextStyle, marginBottom: "1rem" }}>
+        Paste this URL into a custom widget's URL field in Grist.
+        {pinned
+          ? " This version never changes and never gets a fix, security fixes included: only for a document that must never change. Otherwise, paste its major's channel or latest."
+          : ""}
+      </p>
       <div style={{ display: "flex", gap: "0.5rem" }}>
         <input
           readOnly

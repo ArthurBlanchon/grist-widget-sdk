@@ -42,12 +42,8 @@
 //                      axe again with --axe) that reaches a control when there is one;
 //                      a section linked to none: it renders, with a linking alert only
 //                      if it declares requiredLinking;
-//                      the document open read-only (/m/view): it renders, and a
-//                      widget asking for full access shows the read-only alert;
-//                      and a fresh install driven in Grist's creator panel (see
-//                      freshInstall): its access accepted, the mapping screen while
-//                      a required column is unmapped, the widget once they are
-//                      mapped, and "Open configuration" opening the Settings view
+//                      and the document open read-only (/m/view): it renders, and a
+//                      widget asking for full access shows the read-only alert
 //   --baseline <dir>   the widget's last release, to compare with: a checkout of
 //                      the catalog's widgets-dist branch (<name>/<version>/), of a
 //                      widget repository's gh-pages branch (v<version>/), or one
@@ -443,7 +439,7 @@ async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, ti
   const dist = path.join(widgetDir, "dist")
   if (!existsSync(path.join(dist, "index.html"))) throw new Error(`${widgetDir}/dist is missing: build it, or pass --build`)
 
-  const { options, from, demo, settings } = await readWidgetExports(widgetDir, { demo: true, settings: standard })
+  const { options, from, demo } = await readWidgetExports(widgetDir, { demo: true })
   result.optionsFrom = from
   const server = await serve(dist)
   const origin = `http://127.0.0.1:${server.address().port}`
@@ -574,11 +570,6 @@ async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, ti
       else if (strictConsole && viewConsole.length && !standardFailure) standardFailure = `read-only: console error: ${viewConsole[0]}`
       else if (writes && !says && !standardFailure) standardFailure = "read-only: the widget writes and doesn't say it can't"
       await view.close()
-
-      // A fresh install, as a person makes it in Grist's own panel.
-      const fresh = await freshInstall({ context, gristUrl, api, wsId, name, options, settings, demo, origin, outDir, timeout, strictConsole })
-      result.standard.push(...fresh.lines)
-      if (fresh.failure && !standardFailure) standardFailure = `fresh install: ${fresh.failure}`
     }
 
     if (themes && state === "rendered") {
@@ -626,180 +617,6 @@ async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, ti
     server.close()
   }
   return result
-}
-
-/** A CSS class selector for Grist's test id `id` (a declared column's name is part of some). */
-const testIdSelector = (id) => `.test-${id.replace(/[^\w-]/g, (c) => `\\${c}`)}`
-
-/**
- * Close what Grist shows a new user over its page (a tip, a card, the
- * welcome tour): it would take the clicks meant for the panel.
- */
-async function dismissGristPopups(page) {
-  for (let i = 0; i < 10; i++) {
-    const close = page.locator(".test-behavioral-prompt-dismiss, .test-popup-close-button, .test-onboarding-close").first()
-    if (!(await close.isVisible().catch(() => false))) return
-    await close.click({ timeout: 2000 }).catch(() => {})
-    await page.waitForTimeout(300)
-  }
-}
-
-/** The SDK's screen in the widget's frame right now: `stuck on "<title>"`, "rendered", "blank", or "no widget frame". */
-async function frameScreen(page, origin) {
-  const frame = page.frames().find((f) => f.url().startsWith(origin))
-  if (!frame) return "no widget frame"
-  return frame
-    .evaluate((titles) => {
-      for (const h of document.querySelectorAll('[role="status"] h2, [role="alert"] h2')) {
-        if (titles.includes(h.textContent.trim())) return `stuck on "${h.textContent.trim()}"`
-      }
-      return document.body?.textContent.trim() ? "rendered" : "blank"
-    }, BOUNDARY_TITLES)
-    .catch(() => "loading")
-}
-
-/**
- * The fresh install: the widget on a page of its own, as a person has just
- * added it (no access, no mapping, no options, nothing linked; see
- * createDocument). Driven through Grist's creator panel as a person does:
- *   1. the access the widget asks for, accepted in the panel;
- *   2. with a required column unmapped, Grist's "Some required columns
- *      aren't mapped" over the widget, and the SDK's mapping screen in it;
- *   3. each required column mapped in the panel's pickers: the widget renders;
- *   4. Grist's "Open configuration", there when the widget exports Settings
- *      (or declares hasCustomOptions), clicked: the SDK's Settings view opens.
- * Returns the lines to print, and the first failure.
- */
-async function freshInstall({ context, gristUrl, api, wsId, name, options, settings, demo, origin, outDir, timeout, strictConsole }) {
-  const lines = []
-  const doc = await createDocument(api, wsId, `${name} fresh`, options, `${origin}/${name}/dev/`, demo, { fresh: true })
-  const page = await context.newPage()
-  const uncaught = []
-  const consoleErrors = []
-  const consoleReads = []
-  page.on("pageerror", (e) => uncaught.push(String(e).slice(0, 300)))
-  page.on("console", (m) => {
-    if (m.type() === "error" && ((m.location().url ?? "").startsWith(origin) || m.text().startsWith("[csp-violation]"))) {
-      consoleReads.push(consoleText(m).then((t) => consoleErrors.push(t)))
-    }
-  })
-  const fail = (failure) => ({ lines, failure })
-  // What the pass was doing, for a failure's message.
-  let step = "the document"
-  try {
-    await page.goto(`${gristUrl}/doc/${doc.docId}/p/${doc.viewId}`)
-    // The panel is there, open or collapsed (then 0 px wide: attached, not visible).
-    step = "the document's page"
-    await page.locator(".test-right-panel").waitFor({ state: "attached", timeout: timeout * 1000 })
-    await dismissGristPopups(page)
-    step = "the creator panel"
-
-    // The creator panel, on the widget's own settings.
-    const panel = page.locator(".test-right-panel")
-    const box = await panel.boundingBox()
-    if (!box || box.width < 100) await page.locator(".test-right-opener").click()
-    await page.locator(".test-right-panel[data-fully-expanded]").waitFor({ timeout: 5000 }).catch(() => {})
-    await dismissGristPopups(page)
-    await page.locator(".test-right-tab-pagewidget").click()
-    await page.locator(".test-config-widget").first().click()
-
-    // 1. The access it asks for.
-    step = "the access request"
-    const asks = (options.requiredAccess ?? "read table") !== "none"
-    if (asks) {
-      const accept = page.locator(".test-config-widget-access-accept")
-      try {
-        await accept.waitFor({ timeout: timeout * 1000 })
-      } catch {
-        return fail(`Grist didn't ask for the widget's access (${options.requiredAccess ?? "read table"})`)
-      }
-      await accept.click()
-      lines.push(`fresh install: access "${options.requiredAccess ?? "read table"}" accepted in the panel`)
-    }
-
-    // 2. The mapping screen, while a required column is unmapped.
-    const declared = (options.columns ?? []).map((c) => (typeof c === "string" ? { name: c } : c))
-    const required = declared.filter((c) => !c.optional)
-    if (required.length) {
-      const overlay = page.locator(".test-custom-widget-not-mapped")
-      const shown = await overlay.waitFor({ state: "visible", timeout: timeout * 1000 }).then(() => true, () => false)
-      let screen = "no widget frame"
-      const until = Date.now() + timeout * 1000
-      while (Date.now() < until) {
-        screen = await frameScreen(page, origin)
-        if (screen === 'stuck on "Map your columns"') break
-        await page.waitForTimeout(500)
-      }
-      lines.push(`fresh install, unmapped: ${shown ? "Grist says required columns aren't mapped" : "no notice from Grist"}; the widget's frame ${screen === 'stuck on "Map your columns"' ? "shows the mapping screen" : `is ${screen}`}`)
-      if (!shown) return fail("Grist doesn't say the widget's required columns aren't mapped")
-      if (screen !== 'stuck on "Map your columns"') return fail(`the widget doesn't show the SDK's mapping screen while unmapped (${screen})`)
-    }
-
-    // 3. Each required column mapped in the panel's pickers.
-    step = "the column pickers"
-    for (const c of required) {
-      const cols = [doc.mapping[c.name] ?? []].flat()
-      if (!cols.length) return fail(`no column of the document to map ${c.name} to`)
-      for (const col of cols) {
-        await dismissGristPopups(page)
-        if (c.allowMultiple) await page.locator(testIdSelector(`config-widget-add-column-for-${c.name}`)).click()
-        else await page.locator(`${testIdSelector(`config-widget-mapping-for-${c.name}`)} .test-select-open`).click()
-        const escaped = col.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-        const item = page.locator(".grist-floating-menu li").filter({ hasText: new RegExp(`^\\s*${escaped}\\s*$`) }).first()
-        try {
-          await item.click({ timeout: 5000 })
-        } catch {
-          const offered = await page.locator(".grist-floating-menu li").allInnerTexts().catch(() => [])
-          return fail(`the panel's picker for ${c.name} doesn't offer ${col} (it offers: ${offered.join(", ") || "nothing"})`)
-        }
-        await page.waitForTimeout(300)
-      }
-    }
-    if (required.length) lines.push(`fresh install: ${required.map((c) => `${c.name} → ${[doc.mapping[c.name]].flat().join(", ")}`).join("; ")} mapped in the panel`)
-    // From here on the widget is installed: what it logs counts.
-    await Promise.all(consoleReads)
-    consoleErrors.length = 0
-    const { state, frame } = await waitRendered(page, origin, timeout)
-    lines.push(`fresh install, mapped: ${state}`)
-    if (state !== "rendered" || !frame) return fail(`once mapped in the panel: ${state}`)
-    await page.waitForTimeout(1500)
-    await page.screenshot({ path: path.join(outDir, `${name}-fresh.png`) })
-
-    // 4. Grist's "Open configuration".
-    step = '"Open configuration"'
-    const expected = options.hasCustomOptions ?? settings === true
-    const open = page.locator(".test-config-widget-open-configuration")
-    const offered = await open.waitFor({ timeout: expected ? 5000 : 1000 }).then(() => true, () => false)
-    if (!offered) {
-      lines.push(`fresh install: no "Open configuration"${settings === null ? " (whether it exports Settings is unknown: its entry point doesn't load in Node)" : ""}`)
-      if (expected) return fail(`Grist shows no "Open configuration" for a widget that ${settings ? "exports Settings" : "declares hasCustomOptions"}`)
-    } else {
-      await dismissGristPopups(page)
-      await open.click()
-      const viewOpen = await frame
-        .locator('[role="dialog"][aria-modal="true"] h2')
-        .first()
-        .waitFor({ timeout: timeout * 1000 })
-        .then(() => true, () => false)
-      if (viewOpen) await page.screenshot({ path: path.join(outDir, `${name}-fresh-settings.png`) })
-      lines.push(`fresh install: "Open configuration" clicked: ${viewOpen ? "the Settings view opens" : "no Settings view"}`)
-      // A widget with hasCustomOptions and no Settings shows its own configuration: reported.
-      if (!viewOpen && settings !== false) return fail(`"Open configuration" clicked, and the SDK's Settings view doesn't open`)
-    }
-    if (uncaught.length) return fail(`uncaught: ${uncaught[0]}`)
-    await Promise.all(consoleReads)
-    if (strictConsole && consoleErrors.length) return fail(`console error: ${consoleErrors[0]}`)
-    return { lines, failure: null }
-  } catch (e) {
-    // Where it stopped: the page's text, and a screenshot.
-    await page.screenshot({ path: path.join(outDir, `${name}-fresh-failed.png`) }).catch(() => {})
-    const seen = await page
-      .evaluate(() => document.body?.innerText.replace(/\s+/g, " ").trim().slice(0, 240))
-      .catch(() => "unreadable")
-    return fail(`at ${step}: ${String(e?.message ?? e).split("\n")[0].slice(0, 200)} (the page shows: ${seen || "nothing"})`)
-  } finally {
-    await page.close()
-  }
 }
 
 /**

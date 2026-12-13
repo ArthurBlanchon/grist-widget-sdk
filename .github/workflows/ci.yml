@@ -316,8 +316,9 @@ jobs:
   # checker (the merge commit's first parent), never the pull request's;
   # it reads the change as data and installs nothing. On a push to main it
   # judges the commit as it landed, against its parent, with the parent's
-  # checker: without `strict`, its pull request was judged against an older
-  # main, and a red main blocks any release (guardrails.md). This job,
+  # checker, and fails on what its pull request didn't raise: without
+  # `strict`, that pull request was judged against an older main, and a
+  # red main blocks any release (guardrails.md). This job,
   # though, is the pull request's own ci.yml:
   # scripts/ci/supply-chain-job.test.mjs pins it, and `gate` fails when it
   # doesn't succeed.

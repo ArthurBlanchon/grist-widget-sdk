@@ -38,12 +38,12 @@ read the change as text and ask the registry, and run none of it.
 - The job checks out the pull request's merge commit and runs
   `scripts/guardrails/supply-chain.mjs` **as `main`'s tip has it** (the
   first parent), never the pull request's: a change to the checker is
-  judged by the one on `main`.
-- On a push to `main`, it judges the commit as it landed: pull requests
-  merge without updating, so two judged alone can land an unjudged
-  combination. A red `main` blocks any release.
-- `gate` fails unless `supply-chain` succeeded, so a job skipped by
-  mistake fails closed. `scripts/ci/supply-chain-job.test.mjs` pins both.
+  judged by `main`'s.
+- On a push to `main`, it fails on what the commit as it landed adds to
+  its pull request's own findings: two pull requests judged alone, merged
+  without updating, can land an unjudged combination.
+- `gate` fails unless `supply-chain` succeeded: a job skipped by mistake
+  fails closed. `scripts/ci/supply-chain-job.test.mjs` pins both.
 - The job itself is the pull request's own `ci.yml`: a pull request that
   edits it could turn it off. That is why `.github/` is sensitive
   (`AGENTS.md`), and why `.github/CODEOWNERS` gives the maintainer the

@@ -4,7 +4,7 @@ import { test } from "node:test"
 
 import { specCsp as sharedSpecCsp } from "../../widgets/_shared/csp.mjs"
 import { parseFrontMatter } from "../widgets/check-widgets.mjs"
-import { approvedHead, guardrailsCheck, importClosure, onlyAddsRunLines, onlyRemovesLines, sortChanges, specBundleKb, specCsp } from "./classify.mjs"
+import { approvedHead, guardrailsCheck, importClosure, onlyAddsRunLines, onlyRemovesLines, sortChanges, specBundleKb, specCsp, supplyChainProblems } from "./classify.mjs"
 
 const SPEC = "## Acceptance criteria\n\n- **AC-1** one\n- **AC-2** two\n"
 const BASE = {
@@ -676,4 +676,20 @@ test("what weakens an install's defences blocks, apart from the warnings (ADR 00
   assert.match(warned.title, /^2 warnings: an independent review before an agent merges$/)
   assert.match(warned.summary, /`scripts\/x\.mjs`[\s\S]*`\.github\/workflows\/ci\.yml`/)
   for (const p of ["pnpm-workspace.yaml", ".githooks/pre-push", "pnpm-lock.yaml"]) delete BASE[p]
+})
+
+test("supply-chain: only what weakens an install fails, never a warning", async () => {
+  const lookup = async () => {
+    throw new Error("no registry call expected")
+  }
+  // A workflow and the agents' rules are warnings for the guardrails check, not install defences.
+  assert.deepEqual(await supplyChainProblems({ ...change({ ".github/workflows/ci.yml": "x\n", "AGENTS.md": "x\n", "widgets/map/src/App.tsx": "export {}\n" }), lookup }), [])
+  const blocked = await supplyChainProblems({ ...change({ ".npmrc": "registry=https://evil.example\n" }), lookup })
+  assert.equal(blocked.length, 1)
+  assert.match(blocked[0], /\.npmrc/)
+  const script = await supplyChainProblems({
+    ...change({ "package.json": JSON.stringify({ ...JSON.parse(BASE["package.json"]), scripts: { test: "turbo test", postinstall: "node x.js" } }) }),
+    lookup,
+  })
+  assert.equal(script.length, 1)
 })

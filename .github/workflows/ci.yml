@@ -299,7 +299,9 @@ jobs:
   # doesn't vouch for. Red until the maintainer merges it with the ruleset's
   # bypass, which the agents' identity doesn't have. Judged by main's
   # checker (the merge commit's first parent), never the pull request's;
-  # it reads the change as data and installs nothing.
+  # it reads the change as data and installs nothing. This job, though, is
+  # the pull request's own ci.yml: scripts/ci/supply-chain-job.test.mjs
+  # pins it, and `gate` fails when it doesn't succeed.
   supply-chain:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -315,6 +317,8 @@ jobs:
           # Read nothing of the pull request's (its packageManager would turn caching on).
           package-manager-cache: false
       - name: What weakens an install, by main's checker
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           git -c core.hooksPath=/dev/null worktree add --quiet --detach "$RUNNER_TEMP/base" HEAD^1
@@ -326,7 +330,7 @@ jobs:
             echo "::warning::main has no supply-chain.mjs yet: this pull request's own copy judges it"
             checker=scripts/guardrails/supply-chain.mjs
           fi
-          node "$checker"
+          HEAD_SHA="$PR_HEAD" node "$checker"
 
   # GitHub Actions security lint (zizmor): template injection, excessive
   # permissions, persisted credentials, unpinned or impostor actions, in this
@@ -463,9 +467,16 @@ jobs:
       - name: Every needed job passed
         env:
           RESULTS: ${{ toJSON(needs.*.result) }}
+          # Skipped on a pull request is a failure for this one: an `if:`
+          # added by mistake mustn't turn the install's defences off.
+          SUPPLY_CHAIN: ${{ github.event_name != 'pull_request' || needs.supply-chain.result == 'success' }}
         run: |
           echo "$RESULTS"
           if echo "$RESULTS" | grep -Eq '"(failure|cancelled)"'; then
             echo "A job this change needs failed or was cancelled."
+            exit 1
+          fi
+          if [ "$SUPPLY_CHAIN" != "true" ]; then
+            echo "supply-chain didn't pass on this pull request."
             exit 1
           fi

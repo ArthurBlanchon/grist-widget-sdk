@@ -21,8 +21,8 @@ import { lookup, parseRawDiff, paths, reader } from "./run.mjs"
 const git = (args) => execFileSync("git", ["-c", "core.hooksPath=/dev/null", ...args], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })
 
 const parents = git(["rev-list", "--parents", "-n", "1", "HEAD"]).trim().split(" ").slice(1)
-if (parents.length !== 2) {
-  console.error("::error::this checkout isn't a pull request's merge commit")
+if (parents.length !== 2 || (process.env.HEAD_SHA && parents[1] !== process.env.HEAD_SHA)) {
+  console.error("::error::this checkout isn't the pull request's merge commit")
   process.exit(1)
 }
 const [tipSha, head] = parents

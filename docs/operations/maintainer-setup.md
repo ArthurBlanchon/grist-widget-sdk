@@ -53,7 +53,8 @@ node scripts/guardrails/rulesets.mjs branches \
     ([guardrails.md](./guardrails.md));
   - the one bypass is the admin role's (you; the agents' identity has
     `write`), in a pull request only: how you merge a weakened install
-    defence you accept, after your go;
+    defence you accept, after your go. Any credential of your account
+    holds it, which is why none reaches an agent ("The agents' identity");
   - the code owner's review is required for the paths `.github/CODEOWNERS`
     gives the maintainer (a weakened install defence), and a push
     dismisses it;
@@ -67,9 +68,11 @@ node scripts/guardrails/rulesets.mjs branches \
   used and stays shut. A direct change to one of these branches (withdrawing
   a version, say) is the maintainer's: they lift the ruleset for it.
 
-Until you apply it, `main` still requires `guardrails-main` and
-`tests-main` too, with no bypass (as `guardrails.yml` reports them, until
-a later pull request removes it).
+Apply it as soon as the pull request that adds `supply-chain` merges.
+Until then, `main` still requires `guardrails-main` and `tests-main` too,
+with no bypass: a blocked pull request can't merge even once approved
+(`gate` stays red), unless you lift the ruleset for it. `guardrails.yml`
+stays until a later pull request removes it.
 
 To check `main`'s once, as the agents' identity, after a change to its
 ruleset:

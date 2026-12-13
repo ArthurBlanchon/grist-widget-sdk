@@ -96,7 +96,7 @@ echo "   checking a default (installing) scaffold commits its pnpm lockfile in t
 # when npm runs the CLI, as `npm create grist-widget` (and this npx call)
 # does: the workflows only read pnpm-lock.yaml (U4b). No --pm here, so this
 # is the documented path. Needs the SDK version the CLI pins on npm, which
-# isn't the case on a Version Packages PR.
+# isn't the case on a release pull request.
 SDK_VERSION="$(node -p "require('$REPO_ROOT/packages/core/package.json').version")"
 CLI_VERSION="$(node -p "require('$REPO_ROOT/packages/create-grist-widget/package.json').version")"
 # The scaffold depends on both, at the versions this CLI pins (S1: the deploy
@@ -123,7 +123,7 @@ if npm view "grist-widget-sdk@$SDK_VERSION" version >/dev/null 2>&1 &&
     }
   ' "$REPO_ROOT/packages/create-grist-widget/src/age-exceptions.mjs" "$INSTALLED/pnpm-workspace.yaml" "grist-widget-sdk@$SDK_VERSION" "create-grist-widget@$CLI_VERSION"
 else
-  echo "   (skipped: grist-widget-sdk@$SDK_VERSION or create-grist-widget@$CLI_VERSION isn't on npm yet, as on a Version Packages PR)"
+  echo "   (skipped: grist-widget-sdk@$SDK_VERSION or create-grist-widget@$CLI_VERSION isn't on npm yet, as on a release pull request)"
 fi
 
 echo "   checking a scaffold made without pnpm installs nothing, rather than falling back to npm"
@@ -215,7 +215,7 @@ node -e '
   const pkg = JSON.parse(fs.readFileSync(p, "utf8"));
   pkg.dependencies["grist-widget-sdk"] = "file:" + tarball;
   // The scaffold also depends on the CLI (its deploy command): the packed
-  // one, the version this run tests, not yet on npm on a Version Packages PR.
+  // one, the version this run tests, not yet on npm on a release pull request.
   pkg.devDependencies["create-grist-widget"] = "file:" + process.argv[3];
   fs.writeFileSync(p, JSON.stringify(pkg, null, 2) + "\n");
 ' "$USE_PROJECT/package.json" "$SDK_TARBALL" "$CLI_TARBALL"

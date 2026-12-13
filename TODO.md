@@ -7,8 +7,7 @@ belongs in an issue, not here (600 words at most).
 ## Next batches (ADR 0034)
 
 - [ ] **CI without waiting runs:** one required check (`gate`, with the
-  install's defences in `ci.yml`); one on-demand `real-grist.yml`; the
-  `legacy` build target retired. Then the maintainer's settings (the
+  install's defences in `ci.yml`); the `legacy` build target retired. Then the maintainer's settings (the
   required check, the bypass, failure notifications).
 - [ ] **`pnpm status`:** a session's first view of the repository (runs on
   `main`, pull requests, issues, unreleased widgets, `pnpm audit`), shown

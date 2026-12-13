@@ -648,20 +648,27 @@ async function freshInstall({ context, gristUrl, api, wsId, name, options, setti
     if (m.type() === "error" && ((m.location().url ?? "").startsWith(origin) || m.text().startsWith("[csp-violation]"))) consoleErrors.push(m.text().slice(0, 300))
   })
   const fail = (failure) => ({ lines, failure })
+  // What the pass was doing, for a failure's message.
+  let step = "the document"
   try {
     await page.goto(`${gristUrl}/doc/${doc.docId}/p/${doc.viewId}`)
-    await page.locator(".test-right-panel").waitFor({ timeout: timeout * 1000 })
+    // The panel is there, open or collapsed (then 0 px wide: attached, not visible).
+    step = "the document's page"
+    await page.locator(".test-right-panel").waitFor({ state: "attached", timeout: timeout * 1000 })
     await dismissGristPopups(page)
+    step = "the creator panel"
 
     // The creator panel, on the widget's own settings.
     const panel = page.locator(".test-right-panel")
-    if (!/-open\b/.test((await panel.getAttribute("class")) ?? "")) await page.locator(".test-right-opener").click()
+    const box = await panel.boundingBox()
+    if (!box || box.width < 100) await page.locator(".test-right-opener").click()
     await page.locator(".test-right-panel[data-fully-expanded]").waitFor({ timeout: 5000 }).catch(() => {})
     await dismissGristPopups(page)
     await page.locator(".test-right-tab-pagewidget").click()
     await page.locator(".test-config-widget").first().click()
 
     // 1. The access it asks for.
+    step = "the access request"
     const asks = (options.requiredAccess ?? "read table") !== "none"
     if (asks) {
       const accept = page.locator(".test-config-widget-access-accept")
@@ -693,6 +700,7 @@ async function freshInstall({ context, gristUrl, api, wsId, name, options, setti
     }
 
     // 3. Each required column mapped in the panel's pickers.
+    step = "the column pickers"
     for (const c of required) {
       const cols = [doc.mapping[c.name] ?? []].flat()
       if (!cols.length) return fail(`no column of the document to map ${c.name} to`)
@@ -721,6 +729,7 @@ async function freshInstall({ context, gristUrl, api, wsId, name, options, setti
     await page.screenshot({ path: path.join(outDir, `${name}-fresh.png`) })
 
     // 4. Grist's "Open configuration".
+    step = '"Open configuration"'
     const expected = options.hasCustomOptions ?? settings === true
     const open = page.locator(".test-config-widget-open-configuration")
     const offered = await open.waitFor({ timeout: expected ? 5000 : 1000 }).then(() => true, () => false)
@@ -744,7 +753,12 @@ async function freshInstall({ context, gristUrl, api, wsId, name, options, setti
     if (strictConsole && consoleErrors.length) return fail(`console error: ${consoleErrors[0]}`)
     return { lines, failure: null }
   } catch (e) {
-    return fail(String(e?.message ?? e).split("\n")[0].slice(0, 300))
+    // Where it stopped: the page's text, and a screenshot.
+    await page.screenshot({ path: path.join(outDir, `${name}-fresh-failed.png`) }).catch(() => {})
+    const seen = await page
+      .evaluate(() => document.body?.innerText.replace(/\s+/g, " ").trim().slice(0, 240))
+      .catch(() => "unreadable")
+    return fail(`at ${step}: ${String(e?.message ?? e).split("\n")[0].slice(0, 200)} (the page shows: ${seen || "nothing"})`)
   } finally {
     await page.close()
   }

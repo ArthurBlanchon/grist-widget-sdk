@@ -69,6 +69,7 @@ Start with `pnpm new-widget <slug>`, and write `SPEC.md` before any code.
 In a real Grist: `pnpm e2e:grist widgets/<slug> --build --axe --themes --standard`.
 On `main`, CI compares each widget with its last release: when pixels
 changed, open `<slug>-diff.png`; fix it before a release unless intended.
+UI previews: `pnpm preview:local|shots|live <slug>` (`scripts/preview/`).
 
 ## Versions
 
@@ -91,8 +92,7 @@ From the repository root.
 
 | Intent | Command |
 | --- | --- |
-| Start a widget | `node scripts/widgets/new-widget.mjs <slug>` |
-| Check the widgets' specs, criteria and design rules | `node scripts/widgets/check-widgets.mjs` |
+| Check specs, criteria and design rules | `node scripts/widgets/check-widgets.mjs` |
 | Test one widget (or typecheck, lint, build) | `pnpm --filter @grist-widgets/kanban-board test` |
 
 ## Path map

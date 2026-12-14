@@ -15,8 +15,11 @@ export const ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)))
 
 /** The catalog widget `slug`'s folder; exits with a message when there is none. */
 export function widgetDir(slug) {
-  const dir = join(ROOT, "widgets", slug || "")
-  if (!slug || slug.startsWith("_") || !existsSync(join(dir, "vite.config.ts"))) {
+  // A plain name: it becomes a folder under .preview/ (emptied first), a
+  // Pages branch and a host name.
+  const named = /^[a-z0-9][a-z0-9-]*$/.test(slug ?? "")
+  const dir = join(ROOT, "widgets", named ? slug : "_")
+  if (!named || !existsSync(join(dir, "vite.config.ts"))) {
     console.error(`usage: <command> <widget>, one of widgets/*: no catalog widget "${slug ?? ""}"`)
     process.exit(2)
   }
@@ -75,7 +78,12 @@ const TYPES = {
  */
 export function serveStatic(port, routes) {
   const server = createServer((req, res) => {
-    const path = decodeURIComponent(new URL(req.url, "http://localhost").pathname)
+    let path
+    try {
+      path = decodeURIComponent(new URL(req.url, "http://localhost").pathname)
+    } catch {
+      return res.writeHead(400).end()
+    }
     for (const [prefix, target] of Object.entries(routes)) {
       if (!(path === prefix || path.startsWith(prefix.endsWith("/") ? prefix : prefix + "/"))) continue
       if (typeof target === "function") {

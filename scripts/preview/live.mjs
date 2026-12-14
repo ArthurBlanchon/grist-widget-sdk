@@ -11,9 +11,12 @@
 // release is still proven in a real Grist (`pnpm e2e:grist`, ADR 0002).
 //
 // Needs LIVE_PAGES_PROJECT (a Direct Upload Pages project) and
-// CLOUDFLARE_ACCOUNT_ID. The token is CLOUDFLARE_API_TOKEN; in a cloud
-// session it stays out of the machine: the network proxy adds it to
-// requests to api.cloudflare.com, and wrangler gets a stand-in.
+// CLOUDFLARE_ACCOUNT_ID, of a Cloudflare account holding nothing else:
+// a Pages token can't be narrowed to one project, so one on the site's
+// account could change gristwidgets.com without a release. The token is
+// CLOUDFLARE_API_TOKEN; in a cloud session it stays out of the machine:
+// the network proxy adds it to requests to api.cloudflare.com, and
+// wrangler gets a stand-in.
 
 import { spawn } from "node:child_process"
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -29,6 +32,10 @@ const dir = widgetDir(slug)
 const project = process.env.LIVE_PAGES_PROJECT
 if (!project || !process.env.CLOUDFLARE_ACCOUNT_ID) {
   console.error("preview:live needs LIVE_PAGES_PROJECT (a Direct Upload Pages project) and CLOUDFLARE_ACCOUNT_ID")
+  process.exit(2)
+}
+if (/^gristwidgets-(prod|dev)$/.test(project)) {
+  console.error(`preview:live: ${project} is the site's project; previews go to a Cloudflare account of their own`)
   process.exit(2)
 }
 
@@ -66,7 +73,8 @@ function stamp() {
   const widget = join(out, "widget")
   const index = join(widget, "index.html")
   const tag = `<script src="./self-reload.js" data-build="${build}"></script>`
-  writeFileSync(index, readFileSync(index, "utf8").replace("</body>", `${tag}\n</body>`))
+  const html = readFileSync(index, "utf8").replace(/<script src="\.\/self-reload\.js"[^>]*><\/script>\n?/g, "")
+  writeFileSync(index, html.replace("</body>", `${tag}\n</body>`))
   writeFileSync(join(widget, "self-reload.js"), selfReload)
   writeFileSync(join(widget, "version.json"), JSON.stringify({ build }))
 }
@@ -85,6 +93,7 @@ async function upload() {
         "pnpm",
         ["dlx", WRANGLER, "pages", "deploy", out, "--project-name", project, "--branch", slug, "--commit-dirty=true"],
         {
+          cwd: ROOT, // the workspace's pnpm settings, its minimumReleaseAge included
           stdio: ["ignore", "ignore", "inherit"],
           env: { ...process.env, CLOUDFLARE_API_TOKEN: process.env.CLOUDFLARE_API_TOKEN || "set-by-the-proxy", WRANGLER_SEND_METRICS: "false" },
         },
@@ -104,13 +113,15 @@ const watcher = await build({
   logLevel: "warn",
   build: { outDir: join(out, "widget"), emptyOutDir: true, watch: {} },
 })
+// A failed build (Vite logs it) still ends with END: upload only after a
+// BUNDLE_END, so the widget stays on its last good build.
+let built = false
 watcher.on("event", (event) => {
-  if (event.code === "END") {
+  if (event.code === "START") built = false
+  else if (event.code === "BUNDLE_END") built = true
+  else if (event.code === "END" && built) {
     stamp()
     void upload()
-  } else if (event.code === "ERROR") {
-    console.error(event.error?.message ?? event.error)
-    event.result?.close()
   }
 })
 

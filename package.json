@@ -22,7 +22,10 @@
     "e2e:grist": "node scripts/real-grist/e2e-grist.mjs",
     "check:widgets": "node scripts/widgets/check-widgets.mjs",
     "new-widget": "node scripts/widgets/new-widget.mjs",
-    "status": "node scripts/ci/status.mjs"
+    "status": "node scripts/ci/status.mjs",
+    "preview:local": "node scripts/preview/local.mjs",
+    "preview:shots": "node scripts/preview/shots.mjs",
+    "preview:live": "node scripts/preview/live.mjs"
   },
   "keywords": [],
   "author": "",

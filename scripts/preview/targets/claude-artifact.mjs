@@ -118,8 +118,12 @@ async function update(slug, all) {
   const { out, title, build } = await new Promise((done) =>
     previewSite(slug, { watch: false, reload: false, onBuild: (b) => done(b) }),
   )
+  // What this machine sent before: each file's chunks, and every document
+  // written (each once, so at version 1), to delete what the new build
+  // no longer uses: the database holds 100 MB.
   const statePath = join(HERE, "sent.json")
-  const sent = !all && existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : {}
+  const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : { files: {}, docs: [] }
+  const sent = all ? {} : state.files
   const docs = join(HERE, "docs")
   rmSync(docs, { recursive: true, force: true })
   mkdirSync(docs, { recursive: true })
@@ -156,6 +160,9 @@ async function update(slug, all) {
   const head = join(docs, `${build}.json`)
   writeFileSync(head, JSON.stringify({ at: Date.now(), slug, title, files }))
   writes.push({ op: "set", collection: "preview-builds", doc_id: build, file_path: head })
+  const used = new Set(Object.values(files).flatMap((f) => f.chunks.map((id) => `preview-chunks/${id}`)))
+  used.add(`preview-builds/${build}`)
+  const stale = state.docs.filter((path) => !used.has(path))
 
   // Batches of at most 50 writes and 1 MiB; the build's own document last,
   // so the page never reads a build whose chunks aren't there yet.
@@ -167,8 +174,16 @@ async function update(slug, all) {
     batches.at(-1).push(w)
     size += bytes
   }
+  // Then the documents no other build of this machine's uses, once the new
+  // build is in.
+  for (let i = 0; i < stale.length; i += 50) {
+    batches.push(stale.slice(i, i + 50).map((path) => {
+      const [collection, doc_id] = path.split("/")
+      return { op: "delete", collection, doc_id, if_version: 1 }
+    }))
+  }
   writeFileSync(join(HERE, "batches.json"), JSON.stringify(batches, null, 1))
-  writeFileSync(statePath, JSON.stringify(sent))
-  console.log(`${slug}, build ${build}: ${writes.length} document(s) in ${batches.length} batch(es), ${join(HERE, "batches.json")}`)
-  console.log("Send each batch in order (ArtifactData, action \"batch\", its `writes`); if one fails, run again with --all.")
+  writeFileSync(statePath, JSON.stringify({ files: sent, docs: [...used] }))
+  console.log(`${slug}, build ${build}: ${writes.length} document(s) to write, ${stale.length} to delete, in ${batches.length} batch(es): ${join(HERE, "batches.json")}`)
+  console.log("Send each batch in order (ArtifactData, action \"batch\", its `writes`); if a write fails, run again with --all.")
 }

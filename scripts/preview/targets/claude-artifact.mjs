@@ -1,0 +1,174 @@
+// pnpm preview <widget> --target claude-artifact [--page] [--all]
+//
+// The preview in a claude.ai artifact, for a Claude session: one artifact,
+// published once, shows any catalog widget. Its page (--page) holds only
+// grist-static; each widget build reaches it through the artifact's
+// database, and the open page reloads the widget's frame alone, without
+// reloading Grist (a new demo document reloads the page). Everything
+// claude.ai-specific lives in this file and claude-artifact.html; the
+// workflow is the widget-preview skill (.claude/skills/widget-preview/).
+//
+// Why the detours: the artifact's viewer refuses to open its own HTML
+// files in a frame (the widget is inlined, srcdoc), serves only some file
+// types (.whl and .zip go up as .wasm), and refuses text with control
+// characters (escaped); a page republish reloads every open view, while a
+// database write reaches the open page at once.
+//
+//   --page  writes .preview/claude-artifact/page/ and the file maps to
+//           publish it with (once per artifact).
+//   (none)  builds the widget once and writes the database writes that
+//           send it: .preview/claude-artifact/batches.json. Only what
+//           changed since the last run is sent; --all sends everything
+//           (a new session, or a batch that failed).
+
+import { createHash } from "node:crypto"
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { dirname, extname, join, relative } from "node:path"
+import { parseArgs } from "node:util"
+
+import { patchDemoDocument, patchDemoTitle } from "../../../packages/create-grist-widget/src/demo-page.mjs"
+import { gristStaticPackage } from "../../site/grist-static.mjs"
+import { previewSite, ROOT, serveStatic, widgetDrawn } from "../preview.mjs"
+
+const HERE = join(ROOT, ".preview", "claude-artifact")
+const CHUNK = 200_000 // characters per database document (each is capped at 256 KiB)
+const BATCH = 900_000 // bytes per batch (capped at 1 MiB)
+const TEXT = new Set([".html", ".js", ".mjs", ".css", ".json", ".txt", ".svg", ".md"])
+
+export async function run(argv) {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: { page: { type: "boolean", default: false }, all: { type: "boolean", default: false } },
+  })
+  if (values.page) await page(positionals[0])
+  else await update(positionals[0], values.all)
+}
+
+// ---------------------------------------------------------------- the page
+
+// The viewer serves these types only; and refuses a text file holding a
+// control character or U+FFFD, which grist-static's bundles hold only
+// inside string literals, where an escape means the same.
+const escapeText = (text) => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffd]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"))
+const published = (rel) => (/\.(whl|zip)$/.test(rel) ? rel + ".wasm" : rel)
+const WORKER_FETCH = `/* claude-artifact: .whl and .zip are published as .wasm */(function(){var f=self.fetch;self.fetch=function(u,o){var s=typeof u==="string"?u:(u&&u.url)||String(u);if(/\\.(whl|zip)(\\?|$)/.test(s))return f.call(self,s.replace(/\\.(whl|zip)(\\?|$)/,".$1.wasm$2"),o);return f.call(self,u,o)}})();\n`
+
+async function page(slug) {
+  const gs = `${await gristStaticPackage()}/dist`
+  // The files a demo page loads, read from a real load of `slug`'s preview
+  // (English and French), plus every locale and Python package, which
+  // load on demand.
+  const used = new Set()
+  const { out } = await previewSite(slug, { gristStatic: "/gs/" })
+  const server = await serveStatic(4199, { "/gs/": gs, "/": out })
+  const { chromium } = await import("playwright")
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+  try {
+    for (const locale of ["en-US", "fr-FR"]) {
+      const view = await browser.newPage({ locale })
+      view.on("request", (r) => {
+        const path = new URL(r.url()).pathname
+        if (path.startsWith("/gs/")) used.add(path.slice(4))
+      })
+      await view.goto("http://127.0.0.1:4199/")
+      await widgetDrawn(view)
+      await view.waitForTimeout(2000)
+      await view.close()
+    }
+  } finally {
+    await browser.close()
+    server.close()
+  }
+  const walk = (d) => readdirSync(join(gs, d)).flatMap((n) => (statSync(join(gs, d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]))
+  for (const rel of [...walk("locales"), ...walk("pipe/packages")]) used.add(rel)
+
+  const dest = join(HERE, "page")
+  rmSync(dest, { recursive: true, force: true })
+  const files = {}
+  for (const rel of [...used].filter((r) => existsSync(join(gs, r))).sort()) {
+    const to = join(dest, "gs", published(rel))
+    mkdirSync(dirname(to), { recursive: true })
+    if (TEXT.has(extname(rel))) {
+      const text = escapeText(readFileSync(join(gs, rel), "utf8"))
+      writeFileSync(to, (rel === "webworker.bundle.js" ? WORKER_FETCH : "") + text)
+    } else copyFileSync(join(gs, rel), to)
+    files[`gs/${published(rel)}`] = to
+  }
+  const template = readFileSync(new URL("./claude-artifact.html", import.meta.url), "utf8")
+  writeFileSync(join(dest, "index.html"), template.replace("/* PATCH_FUNCTIONS */", `${patchDemoDocument}\n${patchDemoTitle}`))
+
+  // A publish sends at most 255 files and 64 MB.
+  const groups = [{}]
+  let size = 0
+  for (const [path, from] of Object.entries(files)) {
+    const bytes = statSync(from).size
+    if (Object.keys(groups.at(-1)).length >= 250 || size + bytes > 60e6) groups.push({}), (size = 0)
+    groups.at(-1)[path] = from
+    size += bytes
+  }
+  groups.forEach((group, i) => writeFileSync(join(HERE, `files-${i + 1}.json`), JSON.stringify(group, null, 1)))
+  console.log(`The page: ${join(dest, "index.html")}, with ${Object.keys(files).length} grist-static files in ${groups.length} publish(es):`)
+  groups.forEach((_, i) => console.log(`  ${join(HERE, `files-${i + 1}.json`)}  (the Artifact tool's \`files\`)`))
+}
+
+// -------------------------------------------------------------- an update
+
+async function update(slug, all) {
+  const { out, title, build } = await new Promise((done) =>
+    previewSite(slug, { watch: false, reload: false, onBuild: (b) => done(b) }),
+  )
+  const statePath = join(HERE, "sent.json")
+  const sent = !all && existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : {}
+  const docs = join(HERE, "docs")
+  rmSync(docs, { recursive: true, force: true })
+  mkdirSync(docs, { recursive: true })
+
+  // Every file the page needs: the demo document and the widget's build.
+  const list = (d) => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? list(join(d, n)) : [join(d, n)]))
+  const rels = ["demo.grist", ...list(join(out, "widget")).map((f) => relative(out, f).split("\\").join("/"))].filter((r) => r !== "widget/build.json")
+  const files = {}
+  const writes = []
+  let n = 0
+  for (const rel of rels) {
+    const bytes = readFileSync(join(out, rel))
+    const sha = createHash("sha256").update(bytes).digest("hex")
+    const text = TEXT.has(extname(rel))
+    const type = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png" }[extname(rel)] ?? "application/octet-stream"
+    if (sent[rel]?.sha === sha) {
+      files[rel] = sent[rel].file
+      continue
+    }
+    const data = text ? bytes.toString("utf8") : bytes.toString("base64")
+    const chunks = []
+    for (let at = 0, size = CHUNK; at < data.length; at += size, size = CHUNK) {
+      let body = JSON.stringify({ data: data.slice(at, at + size) })
+      while (Buffer.byteLength(body) > 240_000) body = JSON.stringify({ data: data.slice(at, at + (size = Math.floor(size / 2))) })
+      const id = `${build}-${n++}`
+      const path = join(docs, `${id}.json`)
+      writeFileSync(path, body)
+      writes.push({ op: "set", collection: "preview-chunks", doc_id: id, file_path: path })
+      chunks.push(id)
+    }
+    files[rel] = { type, encoding: text ? "text" : "base64", chunks }
+    sent[rel] = { sha, file: files[rel] }
+  }
+  const head = join(docs, `${build}.json`)
+  writeFileSync(head, JSON.stringify({ at: Date.now(), slug, title, files }))
+  writes.push({ op: "set", collection: "preview-builds", doc_id: build, file_path: head })
+
+  // Batches of at most 50 writes and 1 MiB; the build's own document last,
+  // so the page never reads a build whose chunks aren't there yet.
+  const batches = [[]]
+  let size = 0
+  for (const w of writes) {
+    const bytes = statSync(w.file_path).size
+    if (batches.at(-1).length >= 50 || size + bytes > BATCH) batches.push([]), (size = 0)
+    batches.at(-1).push(w)
+    size += bytes
+  }
+  writeFileSync(join(HERE, "batches.json"), JSON.stringify(batches, null, 1))
+  writeFileSync(statePath, JSON.stringify(sent))
+  console.log(`${slug}, build ${build}: ${writes.length} document(s) in ${batches.length} batch(es), ${join(HERE, "batches.json")}`)
+  console.log("Send each batch in order (ArtifactData, action \"batch\", its `writes`); if one fails, run again with --all.")
+}

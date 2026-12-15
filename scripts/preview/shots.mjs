@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // pnpm preview:shots [url] [--out dir]
 //
-// Screenshots of a widget's demo page (by default `pnpm preview:local`'s,
+// Screenshots of a widget's demo page (by default `pnpm preview`'s,
 // http://127.0.0.1:4173/): light and dark, on a laptop and a phone, once
 // the widget has drawn inside Grist. For looking at a UI change while it is
 // made; the real-Grist check's screenshots remain the proof.
@@ -11,6 +11,8 @@ import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 
 import { chromium } from "playwright"
+
+import { widgetDrawn } from "./preview.mjs"
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string", default: ".preview/shots" } } })
 const url = positionals[0] ?? "http://127.0.0.1:4173/"
@@ -30,21 +32,7 @@ try {
       const errors = []
       page.on("pageerror", (e) => errors.push(e.message))
       await page.goto(url)
-      // Drawn: the widget's frame has text other than the SDK's
-      // "Connecting to Grist" screen.
-      const drawn = async () => {
-        for (const frame of page.frames()) {
-          if (frame === page.mainFrame() || !/^https?:/.test(frame.url())) continue
-          const text = await frame.evaluate(() => document.body?.innerText ?? "").catch(() => "")
-          if (text.trim() !== "" && !text.includes("Connecting to Grist")) return true
-        }
-        return false
-      }
-      const until = Date.now() + 60_000
-      while (!(await drawn())) {
-        if (Date.now() > until) throw new Error(`${url}: the widget didn't draw within 60 s`)
-        await page.waitForTimeout(250)
-      }
+      await widgetDrawn(page)
       await page.waitForTimeout(500)
       const file = join(out, `${scheme}-${size.name}.png`)
       await page.screenshot({ path: file })

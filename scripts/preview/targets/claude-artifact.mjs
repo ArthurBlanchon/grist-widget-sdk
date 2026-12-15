@@ -140,13 +140,23 @@ async function update(slug, all) {
   rmSync(docs, { recursive: true, force: true })
   mkdirSync(docs, { recursive: true })
 
-  // Every file the page needs: the demo document and the widget's build.
+  // Every file the page needs: the demo document, and the files the
+  // widget's index.html loads (with its CSS's fonts and images), which the
+  // page inlines. Anything else the widget would fetch at run time can't be
+  // shown: it is named, and not sent.
   const list = (d) => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? list(join(d, n)) : [join(d, n)]))
-  const rels = ["demo.grist", ...list(join(out, "widget")).map((f) => relative(out, f).split("\\").join("/"))].filter((r) => r !== "widget/build.json")
-  // The page inlines what index.html loads (and the fonts its CSS loads).
-  const index = readFileSync(join(out, "widget", "index.html"), "utf8")
-  const loose = rels.filter((r) => /\.(js|mjs|wasm)$/.test(r) && !index.includes(r.slice("widget/".length)))
-  if (loose.length) console.warn(`Loaded at run time, so not shown in the artifact (use the local or static target for this part): ${loose.join(", ")}`)
+  const built = list(join(out, "widget")).map((f) => relative(out, f).split("\\").join("/"))
+  const refs = (text, pattern, from) =>
+    [...text.matchAll(pattern)].map((m) => m[1]).filter((u) => !/^(data:|https?:|\/\/|#)/.test(u))
+      .map((u) => new URL(u.split(/[?#]/)[0], `http://x/${from}`).pathname.slice(1))
+  const rels = ["demo.grist", "widget/index.html"]
+  for (const rel of refs(readFileSync(join(out, "widget", "index.html"), "utf8"), /(?:src|href)="([^"]+)"/g, "widget/index.html")) {
+    if (!built.includes(rel) || rels.includes(rel)) continue
+    rels.push(rel)
+    if (rel.endsWith(".css")) for (const asset of refs(readFileSync(join(out, rel), "utf8"), /url\(\s*["']?([^"')]+)["']?\s*\)/g, rel)) if (built.includes(asset) && !rels.includes(asset)) rels.push(asset)
+  }
+  const unshown = built.filter((r) => !rels.includes(r) && !/(build\.json|NOTICES|LICENSE|ATTRIBUTION|licenses\.json)/i.test(r))
+  if (unshown.length) console.warn(`Not loaded by index.html, so not in the artifact (the widget can't fetch them there; use the local target's screenshots for what needs them): ${unshown.join(", ")}`)
   const files = {}
   const writes = []
   let n = 0
@@ -179,7 +189,9 @@ async function update(slug, all) {
   writes.push({ op: "set", collection: "preview-builds", doc_id: build, file_path: head })
   const used = new Set(Object.values(files).flatMap((f) => f.chunks.map((id) => `preview-chunks/${id}`)))
   used.add(`preview-builds/${build}`)
-  const stale = state.docs.filter((path) => !used.has(path))
+  // --all follows a failed batch: the saved list may name documents never
+  // written, and one missing pinned delete voids its batch. --prune cleans.
+  const stale = all ? [] : state.docs.filter((path) => !used.has(path))
 
   // Batches of at most 50 writes and 1 MiB; the build's own document last,
   // so the page never reads a build whose chunks aren't there yet.
@@ -202,7 +214,7 @@ async function update(slug, all) {
   writeFileSync(join(HERE, "batches.json"), JSON.stringify(batches, null, 1))
   writeFileSync(statePath, JSON.stringify({ files: sent, docs: [...used] }))
   console.log(`${slug}, build ${build}: ${writes.length} document(s) to write, ${stale.length} to delete, in ${batches.length} batch(es): ${join(HERE, "batches.json")}`)
-  console.log("Send each batch in order (ArtifactData, action \"batch\", its `writes`); if one fails, run again with --all, then --prune.")
+  console.log("Send each batch in order (ArtifactData, action \"batch\", its `writes`); if one fails, run again with --all, send it, then --prune.")
 }
 
 // -------------------------------------------------------------- the prune
@@ -213,8 +225,11 @@ function prune(dir) {
     const d = join(dir, collection)
     return existsSync(d) ? readdirSync(d).filter((n) => n.endsWith(".json")).map((n) => ({ id: n.slice(0, -5), ...JSON.parse(readFileSync(join(d, n), "utf8")) })) : []
   }
+  for (const c of ["preview-builds", "preview-chunks"])
+    if (!existsSync(join(dir, c))) throw new Error(`${join(dir, c)}: no listing (ArtifactData "list" of ${c}, with out_dir ${dir})`)
   const builds = read("preview-builds")
   const chunks = read("preview-chunks")
+  if (!builds.length && chunks.length) throw new Error(`${dir}: chunks but no build listed; list preview-builds again rather than delete them all`)
   const newest = builds.reduce((a, b) => (b.at > (a?.at ?? -1) ? b : a), null)
   const keep = new Set(newest ? Object.values(newest.files).flatMap((f) => f.chunks) : [])
   const stale = [

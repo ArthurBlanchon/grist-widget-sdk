@@ -3,7 +3,7 @@
 :root{color-scheme:light}
 html,body{height:100%;margin:0;background:#fff}
 #wait{position:fixed;inset:0;display:grid;place-items:center;font:15px/1.5 system-ui,sans-serif;color:#444;padding:16px;text-align:center}
-#reload{position:fixed;right:12px;bottom:12px;z-index:99999;padding:8px 14px;font:600 13px system-ui,sans-serif;border:1px solid #c9c9c9;border-radius:8px;background:#fff;color:#111;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+#reload{position:fixed;right:12px;bottom:12px;max-width:calc(100vw - 24px);overflow-wrap:anywhere;z-index:99999;padding:8px 14px;font:600 13px system-ui,sans-serif;border:1px solid #c9c9c9;border-radius:8px;background:#fff;color:#111;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15)}
 #reload:hover{background:#f3f3f3}
 #reload[disabled]{opacity:.6;cursor:default}
 #reload[hidden]{display:none}
@@ -130,7 +130,7 @@ html,body{height:100%;margin:0;background:#fff}
       clearTimeout(timer)
       var doc = snap.docs[0]
       if (doc && (!latest || doc.data().at !== latest.at)) onBuild(doc.data())
-    }, function (e) { wait.textContent = "The database answered: " + (e && (e.code || e.message)) })
+    }, function (e) { fail("the database answered " + (e && (e.code || e.message))) })
   })()
 })()
 </script>

@@ -36,16 +36,12 @@ changes: every open view reloads.
 
 ## Each change the maintainer should see
 
-At the start of a session, and after any batch that failed, clear what
-earlier runs left: `ArtifactData` `list` of `preview-builds` and of
-`preview-chunks` (`query.limit` 1000, `out_dir` one new folder), then
-`pnpm preview <widget> --target claude-artifact --prune <that folder>` and
-send its batches. Then, after every change to the widget's look, in the
-same step, without being asked:
+After every change to the widget's look, in the same step, without being
+asked:
 
-1. `pnpm preview <widget> --target claude-artifact` (`--all` in a new
-   session or after a failed batch). It builds apart from the local
-   preview's folder, so both run side by side.
+1. `pnpm preview <widget> --target claude-artifact`. It builds apart from
+   the local preview's folder, so both run side by side. Each edit sends
+   the widget's whole script again (a big widget is several batches).
 2. Send each batch of `.preview/claude-artifact/batches.json`, in order:
    `ArtifactData`, action `batch`, the artifact's `url`, `writes` the
    batch as written. Never skip one: the next run counts it as sent.
@@ -54,8 +50,20 @@ The open page reloads the widget's frame alone, a second or two later;
 another widget or demo document restarts Grist. Say in one line what
 changed and what to look at.
 
-A failed batch writes nothing: run again with `--all`, send that, then
-prune. What the build loads at run time (a worker, a file in `public/`)
-is named by the run and can't be shown; nor can what the artifact's
-viewer refuses to fetch, such as a map's tiles. Show those parts with
-the local target's screenshots instead.
+## Clearing what is left
+
+A new session, or a batch that failed (a failed batch writes nothing):
+
+1. Run with `--all` and send its batches: everything, deleting nothing.
+2. `ArtifactData` `list` of `preview-builds`, then of `preview-chunks`
+   (`query.limit` 1000, following `next_cursor`; `out_dir` one new
+   folder for both).
+3. `pnpm preview <widget> --target claude-artifact --prune <that folder>`,
+   and send its batches: it deletes what the newest build doesn't use.
+
+## What it can't show
+
+What the widget fetches at run time (a file in `public/`, a worker) is
+named by the run and not sent; nor can the page fetch what the artifact's
+viewer refuses, such as a map's tiles. Show those parts with the local
+target's screenshots instead.

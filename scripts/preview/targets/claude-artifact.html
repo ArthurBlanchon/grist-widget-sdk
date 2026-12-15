@@ -87,6 +87,14 @@ html,body{height:100%;margin:0;background:#fff}
     bootstrapGrist({ initialFile: URL.createObjectURL(new Blob([bytes])), name: build.title + " — preview", singlePage: true })
   }
 
+  // An error stays shown: on the waiting message before Grist starts, on
+  // the button after (a click tries again).
+  function fail(e) {
+    var msg = "This build can't be shown: " + (e && (e.message || e))
+    if (wait.isConnected) wait.textContent = msg
+    else { btn.disabled = false; btn.textContent = msg; btn.title = msg }
+  }
+
   async function reloadWidget() {
     btn.disabled = true
     btn.textContent = "Reloading…"
@@ -94,19 +102,22 @@ html,body{height:100%;margin:0;background:#fff}
       widgetHtml = await inline(latest)
       frames.forEach(function (el) { if (el.isConnected) el.srcdoc = widgetHtml })
       btn.textContent = "Reloaded at " + new Date().toLocaleTimeString()
-    } catch (e) { btn.textContent = "Failed: " + (e.message || e) }
-    setTimeout(function () { btn.disabled = false; btn.textContent = "Reload widget" }, 2500)
+      setTimeout(function () { btn.disabled = false; btn.textContent = "Reload widget" }, 2500)
+    } catch (e) { fail(e) }
   }
   btn.addEventListener("click", reloadWidget)
 
-  async function onBuild(build) {
+  // One build at a time, in order: Grist starts once.
+  var queue = Promise.resolve()
+  function onBuild(build) {
     latest = build
-    try {
+    queue = queue.then(async function () {
+      if (build !== latest) return // a newer one is queued
       if (!booted) await boot(build)
       // Another widget, or another demo document: Grist starts again.
       else if (build.slug !== booted.slug || file(build, "demo.grist").chunks.join() !== booted.demo) location.reload()
       else await reloadWidget()
-    } catch (e) { wait.textContent = "This build can't be shown: " + (e.message || e) }
+    }).catch(fail)
   }
 
   ;(async function () {

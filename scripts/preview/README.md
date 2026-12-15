@@ -19,9 +19,10 @@ pnpm preview:shots [url]   # light and dark, laptop and phone
   each build, and a small script makes the open widget reload when it
   changes.
 - **A target** (`targets/<name>.mjs`) shows that folder somewhere. It
-  exports `run(argv)` and calls `previewSite(slug, options)`:
-  `gristStatic` (where the page loads grist-static from), `watch`,
-  `reload`, `onBuild({ out, build, title })`.
+  exports `run(argv)` and calls `previewSite(slug, options)`: `out` (its
+  own folder, so targets run side by side), `gristStatic` (where the page
+  loads grist-static from), `watch`, `reload`, `vite` (build options
+  added), `onBuild({ out, build, title })`.
 
 ## The targets
 
@@ -29,7 +30,7 @@ pnpm preview:shots [url]   # light and dark, laptop and phone
 | --- | --- |
 | `local` (the default) | Serves the folder at `http://127.0.0.1:4173/`, grist-static included. |
 | `static` | Keeps the folder for any host; `--publish "<command>"` runs after each build, `{dir}` standing for the folder; `--once` builds once. |
-| `claude-artifact` | One claude.ai artifact for every widget, fed through its database; the workflow is the `widget-preview` skill. |
+| `claude-artifact` | One claude.ai artifact for every widget, fed through its database, built apart (`.preview/claude-artifact/`) with its code and assets inlined; the workflow is the `widget-preview` skill. |
 
 A new platform is a new file in `targets/`; nothing in the core changes.
 Often `static --publish` is enough: the host's own CLI, with its own

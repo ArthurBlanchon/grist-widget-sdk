@@ -20,6 +20,15 @@
 //           send it: .preview/claude-artifact/batches.json. Only what
 //           changed since the last run is sent; --all sends everything
 //           (a new session, or a batch that failed).
+//   --prune <dir>  reads the artifact's database as listed into <dir>
+//           (ArtifactData "list" of preview-builds and preview-chunks, with
+//           out_dir) and writes the deletes of every document the newest
+//           build doesn't use: what earlier sessions or failed batches left.
+//
+// It builds into .preview/claude-artifact/, never into the folder another
+// target serves, with every dynamic import and asset inlined: the page can
+// only show what the widget's index.html loads. What still loads a file at
+// run time (a worker, a file in public/) is named, and won't work there.
 
 import { createHash } from "node:crypto"
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
@@ -33,15 +42,17 @@ import { previewSite, ROOT, serveStatic, widgetDrawn } from "../preview.mjs"
 const HERE = join(ROOT, ".preview", "claude-artifact")
 const CHUNK = 200_000 // characters per database document (each is capped at 256 KiB)
 const BATCH = 900_000 // bytes per batch (capped at 1 MiB)
+const INLINE = { rolldownOptions: { output: { codeSplitting: false } }, assetsInlineLimit: () => true }
 const TEXT = new Set([".html", ".js", ".mjs", ".css", ".json", ".txt", ".svg", ".md"])
 
 export async function run(argv) {
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
-    options: { page: { type: "boolean", default: false }, all: { type: "boolean", default: false } },
+    options: { page: { type: "boolean", default: false }, all: { type: "boolean", default: false }, prune: { type: "string" } },
   })
-  if (values.page) await page(positionals[0])
+  if (values.prune) prune(values.prune)
+  else if (values.page) await page(positionals[0])
   else await update(positionals[0], values.all)
 }
 
@@ -58,9 +69,10 @@ async function page(slug) {
   const gs = `${await gristStaticPackage()}/dist`
   // The files a demo page loads, read from a real load of `slug`'s preview
   // (English and French), plus every locale and Python package, which
-  // load on demand.
+  // load on demand. Grist features the demo view never opens (charts, the
+  // formula editor) aren't published: the preview is the widget's.
   const used = new Set()
-  const { out } = await previewSite(slug, { gristStatic: "/gs/" })
+  const { out } = await previewSite(slug, { out: join(HERE, "site"), gristStatic: "/gs/", vite: INLINE })
   const server = await serveStatic(4199, { "/gs/": gs, "/": out })
   const { chromium } = await import("playwright")
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
@@ -116,7 +128,7 @@ async function page(slug) {
 
 async function update(slug, all) {
   const { out, title, build } = await new Promise((done) =>
-    previewSite(slug, { watch: false, reload: false, onBuild: (b) => done(b) }),
+    previewSite(slug, { out: join(HERE, "build"), reload: false, vite: INLINE, onBuild: (b) => done(b) }),
   )
   // What this machine sent before: each file's chunks, and every document
   // written (each once, so at version 1), to delete what the new build
@@ -131,6 +143,10 @@ async function update(slug, all) {
   // Every file the page needs: the demo document and the widget's build.
   const list = (d) => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? list(join(d, n)) : [join(d, n)]))
   const rels = ["demo.grist", ...list(join(out, "widget")).map((f) => relative(out, f).split("\\").join("/"))].filter((r) => r !== "widget/build.json")
+  // The page inlines what index.html loads (and the fonts its CSS loads).
+  const index = readFileSync(join(out, "widget", "index.html"), "utf8")
+  const loose = rels.filter((r) => /\.(js|mjs|wasm)$/.test(r) && !index.includes(r.slice("widget/".length)))
+  if (loose.length) console.warn(`Loaded at run time, so not shown in the artifact (use the local or static target for this part): ${loose.join(", ")}`)
   const files = {}
   const writes = []
   let n = 0
@@ -157,6 +173,7 @@ async function update(slug, all) {
     files[rel] = { type, encoding: text ? "text" : "base64", chunks }
     sent[rel] = { sha, file: files[rel] }
   }
+  for (const rel of Object.keys(sent)) if (!rels.includes(rel)) delete sent[rel] // its chunks are deleted below
   const head = join(docs, `${build}.json`)
   writeFileSync(head, JSON.stringify({ at: Date.now(), slug, title, files }))
   writes.push({ op: "set", collection: "preview-builds", doc_id: build, file_path: head })
@@ -185,5 +202,27 @@ async function update(slug, all) {
   writeFileSync(join(HERE, "batches.json"), JSON.stringify(batches, null, 1))
   writeFileSync(statePath, JSON.stringify({ files: sent, docs: [...used] }))
   console.log(`${slug}, build ${build}: ${writes.length} document(s) to write, ${stale.length} to delete, in ${batches.length} batch(es): ${join(HERE, "batches.json")}`)
-  console.log("Send each batch in order (ArtifactData, action \"batch\", its `writes`); if a write fails, run again with --all.")
+  console.log("Send each batch in order (ArtifactData, action \"batch\", its `writes`); if one fails, run again with --all, then --prune.")
+}
+
+// -------------------------------------------------------------- the prune
+
+// Every document is written once, under an id of its build: at version 1.
+function prune(dir) {
+  const read = (collection) => {
+    const d = join(dir, collection)
+    return existsSync(d) ? readdirSync(d).filter((n) => n.endsWith(".json")).map((n) => ({ id: n.slice(0, -5), ...JSON.parse(readFileSync(join(d, n), "utf8")) })) : []
+  }
+  const builds = read("preview-builds")
+  const chunks = read("preview-chunks")
+  const newest = builds.reduce((a, b) => (b.at > (a?.at ?? -1) ? b : a), null)
+  const keep = new Set(newest ? Object.values(newest.files).flatMap((f) => f.chunks) : [])
+  const stale = [
+    ...builds.filter((b) => b !== newest).map((b) => ({ op: "delete", collection: "preview-builds", doc_id: b.id, if_version: 1 })),
+    ...chunks.filter((c) => !keep.has(c.id)).map((c) => ({ op: "delete", collection: "preview-chunks", doc_id: c.id, if_version: 1 })),
+  ]
+  const batches = []
+  for (let i = 0; i < stale.length; i += 50) batches.push(stale.slice(i, i + 50))
+  writeFileSync(join(HERE, "batches.json"), JSON.stringify(batches, null, 1))
+  console.log(`Keeping build ${newest?.id ?? "(none)"}: ${stale.length} document(s) to delete, in ${batches.length} batch(es): ${join(HERE, "batches.json")}`)
 }

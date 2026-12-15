@@ -118,18 +118,21 @@ const RELOAD_SCRIPT = `/* pnpm preview: reload when build.json names a newer bui
 `
 
 /**
- * The widget `slug`'s preview, as static files in `.preview/<slug>/`: its
+ * The widget `slug`'s preview, as static files in `out` (`.preview/<slug>/`): its
  * demo page (grist-static from `gristStatic`), its last release's demo
  * document, and the widget built from its source into `widget/`, with
  * `widget/build.json` naming the build. With `watch`, it rebuilds on each
  * save (a failed build changes nothing) and, with `reload` (the default
  * when watching), the widget reloads itself when build.json changes.
- * `onBuild({ out, build, title })` runs after each build. Resolves with
+ * `vite` adds to Vite's build options. `onBuild({ out, build, title })`
+ * runs after each build. Resolves with
  * `{ out, title }` once the first build is done.
  */
-export async function previewSite(slug, { gristStatic = GRIST_STATIC_BASE, watch = false, reload = watch, onBuild = () => {} } = {}) {
+export async function previewSite(
+  slug,
+  { out = join(ROOT, ".preview", slug), gristStatic = GRIST_STATIC_BASE, watch = false, reload = watch, vite = {}, onBuild = () => {} } = {},
+) {
   const dir = widgetDir(slug)
-  const out = join(ROOT, ".preview", slug)
   rmSync(out, { recursive: true, force: true })
   mkdirSync(out, { recursive: true })
   const { bytes, title } = demoDocument(slug)
@@ -152,13 +155,13 @@ export async function previewSite(slug, { gristStatic = GRIST_STATIC_BASE, watch
   const { build } = await viteFor(dir)
   const options = { root: dir, configFile: join(dir, "vite.config.ts"), logLevel: "warn" }
   if (!watch) {
-    await build({ ...options, build: { outDir: join(out, "widget"), emptyOutDir: true } })
+    await build({ ...options, build: { ...vite, outDir: join(out, "widget"), emptyOutDir: true } })
     await stamp()
     return { out, title }
   }
   // A failed build (Vite logs it) still ends with END: stamp only after a
   // BUNDLE_END, so the widget stays on its last good build.
-  const watcher = await build({ ...options, build: { outDir: join(out, "widget"), emptyOutDir: true, watch: {} } })
+  const watcher = await build({ ...options, build: { ...vite, outDir: join(out, "widget"), emptyOutDir: true, watch: {} } })
   return new Promise((ready) => {
     let built = false
     let first = true

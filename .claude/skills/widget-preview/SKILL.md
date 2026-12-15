@@ -36,11 +36,16 @@ changes: every open view reloads.
 
 ## Each change the maintainer should see
 
-After every change to the widget's look, in the same step, without
-being asked:
+At the start of a session, and after any batch that failed, clear what
+earlier runs left: `ArtifactData` `list` of `preview-builds` and of
+`preview-chunks` (`query.limit` 1000, `out_dir` one new folder), then
+`pnpm preview <widget> --target claude-artifact --prune <that folder>` and
+send its batches. Then, after every change to the widget's look, in the
+same step, without being asked:
 
 1. `pnpm preview <widget> --target claude-artifact` (`--all` in a new
-   session, after a failed write, or on another machine's artifact).
+   session or after a failed batch). It builds apart from the local
+   preview's folder, so both run side by side.
 2. Send each batch of `.preview/claude-artifact/batches.json`, in order:
    `ArtifactData`, action `batch`, the artifact's `url`, `writes` the
    batch as written. Never skip one: the next run counts it as sent.
@@ -49,5 +54,8 @@ The open page reloads the widget's frame alone, a second or two later;
 another widget or demo document restarts Grist. Say in one line what
 changed and what to look at.
 
-A failed delete (a document already gone) changes nothing that matters:
-carry on. A failed write: run again with `--all` and send that.
+A failed batch writes nothing: run again with `--all`, send that, then
+prune. What the build loads at run time (a worker, a file in `public/`)
+is named by the run and can't be shown; nor can what the artifact's
+viewer refuses to fetch, such as a map's tiles. Show those parts with
+the local target's screenshots instead.

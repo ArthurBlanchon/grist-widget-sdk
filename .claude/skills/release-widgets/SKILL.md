@@ -18,11 +18,13 @@ doubt between a minor and a major, a major.
 
 ## Steps
 
-1. **Find the widgets whose build changed** in `main`'s last `ci` run,
-   not by rebuilding: its two `widgets` jobs' logs print them
+1. **Find the widgets whose build changed** in the green `ci` run at
+   `main`'s tip, not by rebuilding: each `widgets` job's log prints them
    (`gh api repos/ArthurBlanchon/grist-widget-sdk/actions/jobs/<id>/logs | grep -A30 'Unreleased widget'`),
    each widget whose `dist/` differs from its release, and each whose demo
-   is stale (a patch; its changelog says what the demo shows).
+   is stale (a patch; its changelog says what the demo shows). A job whose
+   log lacks `### Unreleased widget changes` or `visual:` lines: rebuild
+   and run `scripts/widgets/unreleased.mjs` as `ci.yml` does.
 2. **Choose each version** as
    [`widgets/AGENTS.md`](../../../widgets/AGENTS.md)'s Versions says.
 3. **Write each changelog entry** on top of the widget's `CHANGELOG.md`:
@@ -50,7 +52,8 @@ doubt between a minor and a major, a major.
    `gh workflow run publish.yml --ref main -f sha=<the merge commit>`.
    Once its `brief` job wrote the approval brief, post in the conversation
    and on the pull request the run's link, the brief's key lines, what
-   changes for users, the main risk and what to look at. Wait for
+   changes for users, the main risk and what to look at (a visual
+   change the diff does not explain). Wait for
    their approval. A failed run is re-run at the same commit, never
    relaunched; not when only `brief` failed after `publish` succeeded.
 9. **Check each release is served,** on both origins:

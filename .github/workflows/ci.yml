@@ -182,7 +182,7 @@ jobs:
       - name: The widgets whose build differs from their release
         if: env.BASELINE != ''
         continue-on-error: true
-        run: node scripts/widgets/unreleased.mjs "$RUNNER_TEMP/widgets-dist" --summary $BATCH >> "$GITHUB_STEP_SUMMARY"
+        run: set -o pipefail; node scripts/widgets/unreleased.mjs "$RUNNER_TEMP/widgets-dist" --summary $BATCH | tee -a "$GITHUB_STEP_SUMMARY"
       - name: In a real Grist, with axe, both themes and no console error
         if: needs.changes.outputs.real_grist == 'true'
         run: pnpm e2e:grist $DIRS --axe --themes --strict-console --standard $BASELINE --out "$RUNNER_TEMP/screenshots"

@@ -162,7 +162,11 @@ jobs:
       - run: pnpm $FILTERS --workspace-concurrency=1 --if-present run build
       - run: node scripts/widgets/check-widgets.mjs --sizes $BATCH
       - if: needs.changes.outputs.real_grist == 'true'
-        run: pnpm exec playwright install --with-deps chromium
+        run: |
+          # The runner's Microsoft apt source (PowerShell, Azure CLI) is none of ours, and its
+          # 403s fail the apt-get update that --with-deps runs: it goes first.
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d/ || true; } | xargs -r sudo rm -f
+          pnpm exec playwright install --with-deps chromium
       # The released builds (widgets-dist, read-only): each widget's last
       # release is screenshotted on the same document and compared with this
       # build, in the job summary. Reported, never failed on (plan 0.8 §3).

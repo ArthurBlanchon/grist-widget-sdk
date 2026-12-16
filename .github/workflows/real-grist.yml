@@ -55,7 +55,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter grist-widget-sdk build
       - run: pnpm --filter "./widgets/**" -r --workspace-concurrency=1 --if-present run build
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: |
+          # The runner's Microsoft apt source (PowerShell, Azure CLI) is none of ours, and its
+          # 403s fail the apt-get update that --with-deps runs: it goes first.
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d/ || true; } | xargs -r sudo rm -f
+          pnpm exec playwright install --with-deps chromium
       - name: Pull the image, and say which Grist it is
         run: |
           image=$(node --input-type=module -e 'import { GRIST_IMAGE } from "./packages/create-grist-widget/src/grist-local.mjs"; console.log(GRIST_IMAGE)')
@@ -71,7 +75,11 @@ jobs:
       # renders past GristBoundary with no uncaught exception, no console
       # error and axe passing. No themes, standard criteria or comparison
       # with the release: those are layout and pixels, Chromium's above.
-      - run: pnpm exec playwright install --with-deps firefox
+      - run: |
+          # The runner's Microsoft apt source (PowerShell, Azure CLI) is none of ours, and its
+          # 403s fail the apt-get update that --with-deps runs: it goes first.
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d/ || true; } | xargs -r sudo rm -f
+          pnpm exec playwright install --with-deps firefox
         if: always() && steps.e2e.outcome != 'skipped'
       - name: Every catalog widget in Firefox, with axe and no console error
         if: always() && steps.e2e.outcome != 'skipped'
@@ -138,6 +146,10 @@ jobs:
           node-version: 22
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter grist-widget-sdk build
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: |
+          # The runner's Microsoft apt source (PowerShell, Azure CLI) is none of ours, and its
+          # 403s fail the apt-get update that --with-deps runs: it goes first.
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d/ || true; } | xargs -r sudo rm -f
+          pnpm exec playwright install --with-deps chromium
       - name: Read declared references in a real Grist
         run: node scripts/real-grist/ref-read.mjs

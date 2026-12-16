@@ -508,12 +508,37 @@ export async function waitFor(url, seconds) {
 }
 
 /**
+ * Pulls `image` unless Docker has it, trying `waits.length + 1` times: a
+ * registry refuses now and then ("toomanyrequests") and answers a minute
+ * later. The last failure is thrown.
+ */
+export async function pullImage(image, { run = docker, waits = [10, 30, 60], sleep = (s) => new Promise((r) => setTimeout(r, s * 1000)) } = {}) {
+  try {
+    run(["image", "inspect", image])
+    return
+  } catch {
+    // not here yet
+  }
+  for (let attempt = 0; ; attempt++) {
+    try {
+      run(["pull", "--quiet", image])
+      return
+    } catch (error) {
+      if (attempt >= waits.length) throw error
+      console.warn(`docker pull ${image} failed (${String(error.stderr || error.message).trim().split("\n").pop()}); again in ${waits[attempt]} s`)
+      await sleep(waits[attempt])
+    }
+  }
+}
+
+/**
  * Starts Grist in a container named `container` (replacing one of that name),
  * on localhost:`port`, without authentication: every visitor is `email`.
  * Returns its URL. `stopGrist(container)` removes it.
  */
 export async function startGrist({ container, port, email = "you@example.com", image = GRIST_IMAGE }) {
   stopGrist(container)
+  await pullImage(image)
   const url = `http://localhost:${port}`
   docker([
     "run", "-d", "--name", container, "-p", `127.0.0.1:${port}:8484`,

@@ -63,7 +63,7 @@ jobs:
       - name: Pull the image, and say which Grist it is
         run: |
           image=$(node --input-type=module -e 'import { GRIST_IMAGE } from "./packages/create-grist-widget/src/grist-local.mjs"; console.log(GRIST_IMAGE)')
-          docker pull "$image"
+          node --input-type=module -e 'import { GRIST_IMAGE, pullImage } from "./packages/create-grist-widget/src/grist-local.mjs"; await pullImage(GRIST_IMAGE)'
           docker image inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.version" }} {{ .Id }}' \
             | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Every catalog widget in that Grist, with axe, both themes and no console error

@@ -4,7 +4,7 @@ import path from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { DEMO_GRIST_PORT, demoArgs, demoRefusal, localPluginApi } from "../src/demo.mjs"
-import { GRIST_IMAGE, openUrl } from "../src/grist-local.mjs"
+import { GRIST_IMAGE, openUrl, pullImage } from "../src/grist-local.mjs"
 
 function dirWith(pkg) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "demo-test-"))
@@ -272,5 +272,33 @@ describe("the demo's files (src/app/demo/)", () => {
     expect(withDemoFiles(demo(["photo.jpg"]), widget).files).toEqual({ "photo.jpg": Buffer.from("jpg").toString("base64") })
     expect(() => withDemoFiles(demo(["notes.txt"]), widget)).toThrow(/isn't a plain file of that folder/)
     expect(() => withDemoFiles(demo(["gone.pdf"]), widget)).toThrow(/gone.pdf isn't in src\/app\/demo/)
+  })
+
+  // Docker Hub refuses a runner now and then ("toomanyrequests") and answers
+  // a minute later: Grist's image is pulled again before the check fails.
+  it("pulls Grist's image again after a refusal, waiting longer each time, but not after an unknown image", async () => {
+    const refused = Object.assign(new Error("pull failed"), { stderr: "toomanyrequests: too many failed login attempts" })
+    const unknown = Object.assign(new Error("pull failed"), { stderr: "manifest unknown" })
+    const absent = new Error("no such image")
+    const docker = (outcomes, calls) => (args) => {
+      calls.push(args[0])
+      const next = outcomes.shift()
+      if (next) throw next
+    }
+    const waited = []
+    const sleep = async (s) => waited.push(s)
+
+    const once = []
+    await pullImage("grist:x", { run: docker([absent, refused, undefined], once), sleep })
+    expect(once).toEqual(["image", "pull", "pull"])
+
+    const always = []
+    await expect(pullImage("grist:x", { run: docker([absent, refused, refused, refused, refused], always), sleep })).rejects.toBe(refused)
+    expect(always.filter((c) => c === "pull")).toHaveLength(4)
+    expect(waited).toEqual([10, 10, 30, 60])
+
+    const typo = []
+    await expect(pullImage("grist:x", { run: docker([absent, unknown], typo), sleep })).rejects.toBe(unknown)
+    expect(typo).toEqual(["image", "pull"])
   })
 })

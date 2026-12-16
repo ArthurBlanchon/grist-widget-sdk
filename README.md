@@ -1,20 +1,25 @@
-# grist-widget-sdk
+# Grist Widgets
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ArthurBlanchon/grist-widget-sdk/badge)](https://scorecard.dev/viewer/?uri=github.com/ArthurBlanchon/grist-widget-sdk)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18069/badge)](https://www.bestpractices.dev/projects/18069)
 
-Monorepo (`grist-widget-sdk-monorepo`) for building Grist widgets with React and TypeScript.
+A catalog of widgets tested in a real [Grist](https://www.getgrist.com), that you add to a document by pasting a URL, and the React SDK to build your own.
 
-Documentation: **[gristwidgets.com](https://gristwidgets.com)** (source in `apps/www/content/docs/`).
+- **Install a widget:** pick one in [the catalog](https://gristwidgets.com/widgets/) (boards, timelines, maps, charts, forms, documents), try its demo, and paste its URL into a custom widget section of your document. [Install a widget](https://gristwidgets.com/docs/use/) has the steps, and [Self-hosted Grist](https://gristwidgets.com/docs/use/self-hosted/) offers the whole catalog in your own Grist's widget gallery.
+- **Build your own:** `npm create grist-widget@latest my-widget` scaffolds a widget with [`grist-widget-sdk`](https://www.npmjs.com/package/grist-widget-sdk), its tests and its deploy to GitHub Pages. [Your first widget](https://gristwidgets.com/docs/quickstart/) walks through it.
+- **Ask for a widget, or report a problem:** [open an issue](https://github.com/ArthurBlanchon/grist-widget-sdk/issues/new/choose).
+
+Documentation: **[gristwidgets.com/docs](https://gristwidgets.com/docs/)** (source in `apps/www/content/docs/`).
 
 ## What is inside
 
-- `packages/core` - `grist-widget-sdk`, the reusable SDK package
 - `widgets` - the catalog widgets, each with its `SPEC.md`, code and tests; the site serves each one in a real Grist at `/widgets/<slug>/demo/`
+- `packages/core` - [`grist-widget-sdk`](https://www.npmjs.com/package/grist-widget-sdk), the SDK on npm
+- `packages/create-grist-widget` - [`create-grist-widget`](https://www.npmjs.com/package/create-grist-widget), the CLI on npm that scaffolds, upgrades and releases a widget
+- `templates/grist-widget-template-vite` - the template the CLI scaffolds from
 - `apps/www` - landing site + documentation (Next.js + fumadocs + shadcn/ui, static export), deployed at the site root
-- `templates/grist-widget-template-vite` - standalone starter template
 
-## Quick start
+## Develop in this repository
 
 Requirements:
 
@@ -29,9 +34,7 @@ pnpm install
 pnpm dev
 ```
 
-## Common commands
-
-From root:
+Common commands, from root:
 
 ```bash
 pnpm dev          # turbo: the SDK in watch mode (docs excluded)

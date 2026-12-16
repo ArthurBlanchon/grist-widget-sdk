@@ -102,3 +102,17 @@ export function positionAt(column: readonly Placed[], beforeId: number | null): 
   const known = column.map((c) => c.position).filter((p): p is number => p !== null)
   return known.length > 0 ? Math.max(...known) + 1 : 1
 }
+
+/** The card panel's fields, set in the widget's settings: their order, and the ones hidden from it. */
+export type FormFields = { order: string[]; hidden: string[] }
+
+const strings = (saved: unknown): string[] => (Array.isArray(saved) ? saved.filter((c): c is string => typeof c === "string") : [])
+
+export function readFormFields(options: Record<string, unknown> | null): FormFields {
+  return { order: strings(options?.formOrder), hidden: strings(options?.formHidden) }
+}
+
+/** The table's columns as the panel lists them: the saved order first, then the others in the table's order. */
+export function formOrder(colIds: readonly string[], order: readonly string[]): string[] {
+  return boardColumns(order.filter((c) => colIds.includes(c)), colIds)
+}

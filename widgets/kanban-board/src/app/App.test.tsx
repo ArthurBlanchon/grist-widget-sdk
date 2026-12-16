@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
-import App, { widget } from "./App"
+import App, { Settings, widget } from "./App"
 import { expectVolume, VOLUME_TIMEOUT_MS } from "@shared/testing"
 import { demo } from "./demo"
 
@@ -553,6 +553,67 @@ describe("Kanban board", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add" }))
     await waitFor(() => expect(emulator.state.tables.get("Stages")!.rows.map((r) => r.Name)).toEqual(["Backlog", "Building", "Shipped", "Archived"]))
     expect(await screen.findByRole("region", { name: "Archived" })).toBeInTheDocument()
+  })
+
+  it("AC-35 shows the card form's fields in the settings' order, without the hidden ones", async () => {
+    const { emulator } = setupFields()
+    await act(() => emulator.setOptions({ formOrder: ["Owner", "Title", "Estimate", "Notes", "Status"], formHidden: ["Notes", "Tags"] }))
+    fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })
+    const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
+    await waitFor(() => expect(panel.getByLabelText("Owner")).toHaveValue("Léa"))
+    const labels = [...panel.getAllByText(/^(Owner|Title|Status|Notes|Tags|Estimate)$/)].map((el) => el.textContent)
+    // The saved order first, then the others; Notes and Tags hidden.
+    expect(labels).toEqual(["Owner", "Title", "Estimate", "Status"])
+  })
+
+  it("AC-35 hides a field and moves another from the settings, saved in the widget's options", async () => {
+    const doc = choiceDoc([{ id: 1, Title: "Book the room", Status: "To do", Notes: null }])
+    const { emulator } = renderWithGrist(<Settings />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+    emulator.setColumnMappings({ Title: "Title", Status: "Status" })
+    fireEvent.click(await screen.findByRole("switch", { name: "Show Notes in the card form" }))
+    await waitFor(() => expect(emulator.state.widgetOptions.formHidden).toEqual(["Notes"]))
+    // Up until it is first: the whole order is saved.
+    const up = () => screen.getByRole("button", { name: "Move Status up" })
+    while (!up().hasAttribute("disabled")) {
+      const before = JSON.stringify(emulator.state.widgetOptions.formOrder ?? null)
+      fireEvent.click(up())
+      await waitFor(() => expect(JSON.stringify(emulator.state.widgetOptions.formOrder)).not.toBe(before))
+    }
+    const order = emulator.state.widgetOptions.formOrder as string[]
+    expect(order[0]).toBe("Status")
+    expect([...order].sort()).toEqual(["Notes", "Status", "Title"])
+  })
+
+  it("AC-36 shows a link field as a link that opens in a new tab, never a link that isn't http(s)", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null)
+    try {
+      setupFields({ Fields: ["Site", "Doc", "Bad"] }, false, (doc) => {
+        const t = doc.tables.Table1!
+        Object.assign(t.columns!, {
+          Site: { type: "Text", label: "Site", widgetOptions: { widget: "HyperLink" } },
+          Doc: { type: "Text", label: "Doc" },
+          Bad: { type: "Text", label: "Bad", widgetOptions: { widget: "HyperLink" } },
+        })
+        Object.assign(t.rows![0]!, { Site: "Grist https://getgrist.com", Doc: "https://example.com/a", Bad: "javascript:alert(1)" })
+      })
+      const room = within(await card(/Book the room/))
+      fireEvent.click(room.getByText("Grist"))
+      expect(open).toHaveBeenCalledWith("https://getgrist.com/", "_blank", "noopener,noreferrer")
+      fireEvent.click(room.getByText("https://example.com/a"))
+      expect(open).toHaveBeenLastCalledWith("https://example.com/a", "_blank", "noopener,noreferrer")
+      fireEvent.click(room.getByText("javascript:alert(1)"))
+      expect(open).toHaveBeenCalledTimes(2)
+      // The card stays one button with nothing focusable in it: the panel holds the real link.
+      fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })
+      const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
+      const link = await panel.findByRole("link", { name: "Open the link: Site" })
+      expect(link).toHaveAttribute("href", "https://getgrist.com/")
+      expect(link).toHaveAttribute("target", "_blank")
+      expect(link).toHaveAttribute("rel", "noopener noreferrer")
+      expect(panel.queryByRole("link", { name: "Open the link: Bad" })).toBeNull()
+    } finally {
+      open.mockRestore()
+    }
   })
 
   it("AC-13 puts a card dropped on the upper half of another just before it, between their positions (#166)", async () => {

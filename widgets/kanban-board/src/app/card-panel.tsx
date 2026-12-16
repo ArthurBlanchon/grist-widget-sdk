@@ -1,13 +1,15 @@
 import { useMemo, useState, type FormEvent } from "react"
 
-import type { GristColumnInfo, GristRowRecord } from "grist-widget-sdk"
+import { httpUrl, type GristColumnInfo, type GristRowRecord } from "grist-widget-sdk"
 
 import { fieldOf, fromForm, sameValue, toForm, type FormValue } from "@shared/grist-fields"
 import { FieldRow, refKey, useRefOptions, useStoredRows } from "@shared/record-form"
 import { fromStored } from "@shared/stored"
 import { Button } from "@shared/ui/button"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@shared/ui/sheet"
-import { CheckIcon, Trash2Icon, XIcon } from "lucide-react"
+import { CheckIcon, ExternalLinkIcon, Trash2Icon, XIcon } from "lucide-react"
+
+import { isHyperlink, linkOf } from "./card-fields"
 
 type Text = (key: PanelKey, vars?: Readonly<Record<string, string | number>>) => string
 export type PanelKey =
@@ -27,10 +29,12 @@ export type PanelKey =
   | "readFailed"
   | "loading"
   | "close"
+  | "openLink"
 
 /**
- * The selected card's row in a side panel (#167): every column of the table,
- * each edited by its type with the Record editor's form, a formula shown.
+ * The selected card's row in a side panel (#167): the table's columns the
+ * widget's settings don't hide, in their order, each edited by its type with
+ * the Record editor's form, a formula shown, a link offered to open.
  * Grist sends a widget only its mapped columns, so the row is read from the
  * table itself. Mounted per row: a draft is the row's, and goes when the
  * panel closes. shadcn's Sheet: the board behind is inert, Escape closes
@@ -52,7 +56,7 @@ export function CardPanel({
   title: string
   rowId: number
   tableId: string | null
-  /** The table's columns, in Grist's order. */
+  /** The columns the form shows, in its order. */
   columns: readonly GristColumnInfo[]
   readOnly: boolean
   fetchRows: (tableId?: string) => Promise<GristRowRecord[]>
@@ -65,6 +69,7 @@ export function CardPanel({
   t: Text
 }) {
   const fields = useMemo(() => columns.map((c) => fieldOf(c)), [columns])
+  const hyperlinks = useMemo(() => new Set(columns.filter(isHyperlink).map((c) => c.colId)), [columns])
   const options = useRefOptions(fetchRows, fields)
   const [error, setError] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, FormValue>>({})
@@ -122,19 +127,36 @@ export function CardPanel({
           </SheetClose>
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
             {row ? null : <p className="text-sm text-muted-foreground">{t("loading")}</p>}
-            {(row ? parsed : []).map(({ f, p }) => (
-              <FieldRow
-                key={f.colId}
-                idPrefix="card-field"
-                field={f}
-                value={value(f.colId)}
-                options={f.refTable ? options[refKey(f)] : undefined}
-                error={p && !p.ok ? t(p.error) : null}
-                onChange={(v) => setDraft((d) => ({ ...d, [f.colId]: v }))}
-                labels={{ none: t("none"), readOnly: t("readOnlyField") }}
-                disabled={readOnly}
-              />
-            ))}
+            {(row ? parsed : []).map(({ f, p }) => {
+              const link = f.kind === "text" || f.kind === "longText" || f.kind === "readonly" ? linkOf(value(f.colId), hyperlinks.has(f.colId)) : null
+              return (
+                <div key={f.colId} className="flex flex-col gap-1">
+                  <FieldRow
+                    idPrefix="card-field"
+                    field={f}
+                    value={value(f.colId)}
+                    options={f.refTable ? options[refKey(f)] : undefined}
+                    error={p && !p.ok ? t(p.error) : null}
+                    onChange={(v) => setDraft((d) => ({ ...d, [f.colId]: v }))}
+                    labels={{ none: t("none"), readOnly: t("readOnlyField") }}
+                    disabled={readOnly}
+                  />
+                  {link ? (
+                    <a
+                      href={httpUrl(link.url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={link.url}
+                      className="flex items-center gap-1 self-start text-xs text-primary underline underline-offset-2"
+                    >
+                      <ExternalLinkIcon aria-hidden="true" className="size-3.5" />
+                      {t("openLink")}
+                      <span className="sr-only">: {f.label}</span>
+                    </a>
+                  ) : null}
+                </div>
+              )
+            })}
             {error ? (
               <p role="alert" className="text-sm text-destructive">
                 {error}

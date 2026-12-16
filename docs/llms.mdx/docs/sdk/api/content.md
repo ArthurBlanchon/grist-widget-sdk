@@ -87,7 +87,7 @@ attachment [helpers](/docs/sdk/api/helpers), and the [types](/docs/sdk/api/types
 | `GristUserActionTuple` | type | Grist `docApi.applyUserActions` payloads are arrays of user-action tuples. |
 | `GristWidget` | type | A declared widget. Pass it to `mountGristWidget()` (as `widget`, exported from `src/app/App.tsx`). |
 | `GristWidgetActionStatus` | type | A write's status: none running, one running, or the last one failed (`actionError` says why). |
-| `GristWidgetColumnMap` | type | Mapping returned by Grist between logical widget column names and real table column ids. Single mappings are `string`; `allowMultiple` columns are `string[]`. |
+| `GristWidgetColumnMap` | type | Mapping returned by Grist between logical widget column names and real table column ids. Single mappings are `string`; `allowMultiple` columns are `string[]`. Grist sends `null` for a declared single column left unmapped. |
 | `GristWidgetConfiguration` | type | Last `grist.ready` options mirrored with the emulator (optional on fixtures). |
 | `GristWidgetDefinition` | type | What a widget declares: `UseGristOptions`, plus its title, description and where to report a problem. |
 | `GristWidgetDemo` | type | A widget's demo data (`src/app/demo.ts`, exported as `demo`): the document its demo page, its real-Grist check and `create-grist-widget demo` open, in place of generated sample rows. The demo page is public: invented data only, and never a key in its options. |

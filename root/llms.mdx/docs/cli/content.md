@@ -146,12 +146,13 @@ Usage:
                                                  (main, dev, tags), private vulnerability reporting
                                                  and GitHub Pages, with your gh CLI
   create-grist-widget check [<widget dir>...] [--axe] [--themes] [--strict-console] [--standard]
-                           [--baseline <dir>] [--build] [--out <dir>]
+                           [--baseline <dir>] [--browser chromium|firefox] [--build] [--out <dir>]
                                                  The widget's build (dist/) in a real Grist (Docker):
                                                  it renders, with no uncaught error; --axe, --themes,
                                                  --strict-console and --standard add the catalog's
                                                  criteria, --baseline <gh-pages checkout> compares it
-                                                 with its last release, pixel by pixel. Needs
+                                                 with its last release, pixel by pixel; --browser firefox
+                                                 opens it in Firefox instead of Chromium. Needs
                                                  playwright and axe-core in the widget's devDependencies
   create-grist-widget verify-release <version url> [--channel <url>]... [--version <x.y.z>] [--wait <s>]
                                                  After a deploy: the version's folder and the files it
@@ -258,7 +259,9 @@ mapped and linked to the table. It prints the URL that
 opens that page, signed in as the local default user. Edits reload in place;
 Ctrl-C stops Grist and the dev server, and the next run starts from a fresh
 document. The widget gets the plugin API from that Grist rather than
-docs.getgrist.com, so the demo works offline.
+docs.getgrist.com, so the demo works offline. That Grist doesn't check for a
+newer version of itself either: the image is pinned, so it would only show
+an "outdated" banner.
 
 It is real Grist, not the emulator, so it shows what `pnpm test` can't: the
 real handshake, column mapping and theme. It doesn't replace the `dev`
@@ -274,7 +277,7 @@ Generates the same document as `pnpm demo` in the same Docker Grist, and
 writes it with a page that opens it in Grist running in the browser, from
 static files ([grist-static](https://github.com/gristlabs/grist-static), the
 pinned version gristwidgets.com serves). No server, no account, nothing
-saved: a link you can put in a README or the registry.
+saved: a link you can put in a README.
 
 Commit both files. Vite copies `public/` into every build, so each deployed
 channel serves its own demo next to the widget: `…/latest/demo/`,
@@ -304,20 +307,20 @@ through `GRIST_WIDGET_LIST_URL`:
 
 ```json
 {
-  "name": "World map",
-  "widgetId": "@arthurblanchon/world-map",
-  "url": "https://arthurblanchon.github.io/world-map/v0.2.0/",
+  "name": "Task board",
+  "widgetId": "@you/task-board",
+  "url": "https://you.github.io/task-board/v1.2.0/",
   "published": true,
-  "accessLevel": "read table",
-  "columns": [{ "name": "CountryISO", "type": "Text" }, { "name": "Count", "type": "Numeric" }],
+  "accessLevel": "full",
+  "columns": [{ "name": "Title", "type": "Text" }, { "name": "Status", "type": "Choice" }],
   "renderAfterReady": false,
-  "description": "Choropleth of country counts from a table.",
-  "authors": [{ "name": "ArthurBlanchon", "url": "https://github.com/ArthurBlanchon" }],
+  "description": "Tasks as cards, one column per status.",
+  "authors": [{ "name": "you", "url": "https://github.com/you" }],
   "lastUpdatedAt": "2026-11-07T12:00:00.000Z",
   "gristWidgetSdk": {
-    "schema": 1, "channel": "release", "version": "0.2.0", "license": "MIT",
-    "repository": "https://github.com/ArthurBlanchon/world-map",
-    "sdk": "0.3.27", "createGristWidget": "0.3.32"
+    "schema": 1, "channel": "release", "version": "1.2.0", "license": "MIT",
+    "repository": "https://github.com/you/task-board",
+    "sdk": "0.9.1", "createGristWidget": "0.9.1"
   }
 }
 ```
@@ -327,8 +330,7 @@ declaration, so the manifest always says what the widget
 declares. A `/dev/` build is marked `"published": false`: listed, but not
 offered in Grist's widget picker. `gristWidgetSdk` holds what Grist doesn't
 read: the widget's version and license, and the SDK and CLI versions it was
-built with. The [widget registry](https://github.com/ArthurBlanchon/awesome-grist-widgets)
-reads it from a widget's install URL.
+built with.
 
 > `create`, `init`, `upgrade`, `demo`, `release`, `protect`, `manifest`,
 > `list` and `use` are themselves valid widget names, but

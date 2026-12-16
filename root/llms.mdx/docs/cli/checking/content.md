@@ -13,7 +13,9 @@ pnpm build
 pnpm exec create-grist-widget check
 ```
 
-It starts a real Grist in Docker (a pinned image), makes a document from
+It starts a real Grist in Docker (a pinned image, which doesn't check for a
+newer version of itself: its "outdated" banner would change the page's layout
+partway through a run), makes a document from
 the widget's declaration (its demo data from `src/app/demo.ts` when it has
 some, sample rows otherwise), adds the widget with its columns mapped, and
 opens it in Chromium. It passes when the widget renders past the SDK's
@@ -35,7 +37,8 @@ pnpm exec playwright install chromium
 | `--themes` | A second screenshot with the browser in dark mode |
 | `--strict-console` | Fails on an error the widget logs to the console |
 | `--standard` | The widget at 320 px and 1,280 px without horizontal scrolling; a keyboard path through its controls; the widget unlinked (a linking alert only if it declares `requiredLinking`); the document read-only (the read-only alert for a widget that writes) |
-| `--baseline <dir>` | Compares the build with its last release, pixel by pixel, in each theme: reported, never failed on. `<dir>` is a checkout of the repository's `gh-pages` branch (`git fetch origin gh-pages`, then `git worktree add ../pages FETCH_HEAD`), and the newest `v<version>/` in it is used |
+| `--baseline <dir>` | Compares the build with its last release, pixel by pixel, in each theme: reported, never failed on. `<dir>` is a checkout of the repository's `gh-pages` branch (`git fetch origin gh-pages`, then `git worktree add ../pages FETCH_HEAD`), and the newest `v<version>/` in it is used. Chromium only |
+| `--browser firefox` | Opens Grist and the widget in Firefox instead of Chromium (`pnpm exec playwright install firefox` first). `--baseline` is refused in it; `--standard` and `--themes` are proven in Chromium only. A widget drawing with WebGL (a map) needs Firefox headed: `CHECK_HEADED=1 xvfb-run -a pnpm exec create-grist-widget check … --browser firefox` |
 | `--build` | Runs `vite build` first |
 | `--keep` | Leaves Grist running and prints each document's URL |
 

@@ -13,7 +13,9 @@ pnpm build
 pnpm exec create-grist-widget check
 ```
 
-It starts a real Grist in Docker (a pinned image), makes a document from
+It starts a real Grist in Docker (a pinned image, which doesn't check for a
+newer version of itself: its "outdated" banner would change the page's layout
+partway through a run), makes a document from
 the widget's declaration (its demo data from `src/app/demo.ts` when it has
 some, sample rows otherwise), adds the widget with its columns mapped, and
 opens it in Chromium. It passes when the widget renders past the SDK's
@@ -35,7 +37,8 @@ pnpm exec playwright install chromium
 | `--themes` | A second screenshot with the browser in dark mode |
 | `--strict-console` | Fails on an error the widget logs to the console |
 | `--standard` | The widget at 320 px and 1,280 px without horizontal scrolling; a keyboard path through its controls; the widget unlinked (a linking alert only if it declares `requiredLinking`); the document read-only (the read-only alert for a widget that writes) |
-| `--baseline <dir>` | Compares the build with its last release, pixel by pixel, in each theme: reported, never failed on. `<dir>` is a checkout of the repository's `gh-pages` branch (`git fetch origin gh-pages`, then `git worktree add ../pages FETCH_HEAD`), and the newest `v<version>/` in it is used |
+| `--baseline <dir>` | Compares the build with its last release, pixel by pixel, in each theme: reported, never failed on. `<dir>` is a checkout of the repository's `gh-pages` branch (`git fetch origin gh-pages`, then `git worktree add ../pages FETCH_HEAD`), and the newest `v<version>/` in it is used. Chromium only |
+| `--browser firefox` | Opens Grist and the widget in Firefox instead of Chromium (`pnpm exec playwright install firefox` first). `--baseline` is refused in it; `--standard` and `--themes` are proven in Chromium only. A widget drawing with WebGL (a map) needs Firefox headed: `CHECK_HEADED=1 xvfb-run -a pnpm exec create-grist-widget check … --browser firefox` |
 | `--build` | Runs `vite build` first |
 | `--keep` | Leaves Grist running and prints each document's URL |
 
@@ -207,12 +210,13 @@ Usage:
                                                  (main, dev, tags), private vulnerability reporting
                                                  and GitHub Pages, with your gh CLI
   create-grist-widget check [<widget dir>...] [--axe] [--themes] [--strict-console] [--standard]
-                           [--baseline <dir>] [--build] [--out <dir>]
+                           [--baseline <dir>] [--browser chromium|firefox] [--build] [--out <dir>]
                                                  The widget's build (dist/) in a real Grist (Docker):
                                                  it renders, with no uncaught error; --axe, --themes,
                                                  --strict-console and --standard add the catalog's
                                                  criteria, --baseline <gh-pages checkout> compares it
-                                                 with its last release, pixel by pixel. Needs
+                                                 with its last release, pixel by pixel; --browser firefox
+                                                 opens it in Firefox instead of Chromium. Needs
                                                  playwright and axe-core in the widget's devDependencies
   create-grist-widget verify-release <version url> [--channel <url>]... [--version <x.y.z>] [--wait <s>]
                                                  After a deploy: the version's folder and the files it
@@ -319,7 +323,9 @@ mapped and linked to the table. It prints the URL that
 opens that page, signed in as the local default user. Edits reload in place;
 Ctrl-C stops Grist and the dev server, and the next run starts from a fresh
 document. The widget gets the plugin API from that Grist rather than
-docs.getgrist.com, so the demo works offline.
+docs.getgrist.com, so the demo works offline. That Grist doesn't check for a
+newer version of itself either: the image is pinned, so it would only show
+an "outdated" banner.
 
 It is real Grist, not the emulator, so it shows what `pnpm test` can't: the
 real handshake, column mapping and theme. It doesn't replace the `dev`
@@ -335,7 +341,7 @@ Generates the same document as `pnpm demo` in the same Docker Grist, and
 writes it with a page that opens it in Grist running in the browser, from
 static files ([grist-static](https://github.com/gristlabs/grist-static), the
 pinned version gristwidgets.com serves). No server, no account, nothing
-saved: a link you can put in a README or the registry.
+saved: a link you can put in a README.
 
 Commit both files. Vite copies `public/` into every build, so each deployed
 channel serves its own demo next to the widget: `…/latest/demo/`,
@@ -365,20 +371,20 @@ through `GRIST_WIDGET_LIST_URL`:
 
 ```json
 {
-  "name": "World map",
-  "widgetId": "@arthurblanchon/world-map",
-  "url": "https://arthurblanchon.github.io/world-map/v0.2.0/",
+  "name": "Task board",
+  "widgetId": "@you/task-board",
+  "url": "https://you.github.io/task-board/v1.2.0/",
   "published": true,
-  "accessLevel": "read table",
-  "columns": [{ "name": "CountryISO", "type": "Text" }, { "name": "Count", "type": "Numeric" }],
+  "accessLevel": "full",
+  "columns": [{ "name": "Title", "type": "Text" }, { "name": "Status", "type": "Choice" }],
   "renderAfterReady": false,
-  "description": "Choropleth of country counts from a table.",
-  "authors": [{ "name": "ArthurBlanchon", "url": "https://github.com/ArthurBlanchon" }],
+  "description": "Tasks as cards, one column per status.",
+  "authors": [{ "name": "you", "url": "https://github.com/you" }],
   "lastUpdatedAt": "2026-11-07T12:00:00.000Z",
   "gristWidgetSdk": {
-    "schema": 1, "channel": "release", "version": "0.2.0", "license": "MIT",
-    "repository": "https://github.com/ArthurBlanchon/world-map",
-    "sdk": "0.3.27", "createGristWidget": "0.3.32"
+    "schema": 1, "channel": "release", "version": "1.2.0", "license": "MIT",
+    "repository": "https://github.com/you/task-board",
+    "sdk": "0.9.1", "createGristWidget": "0.9.1"
   }
 }
 ```
@@ -388,8 +394,7 @@ declaration, so the manifest always says what the widget
 declares. A `/dev/` build is marked `"published": false`: listed, but not
 offered in Grist's widget picker. `gristWidgetSdk` holds what Grist doesn't
 read: the widget's version and license, and the SDK and CLI versions it was
-built with. The [widget registry](https://github.com/ArthurBlanchon/awesome-grist-widgets)
-reads it from a widget's install URL.
+built with.
 
 > `create`, `init`, `upgrade`, `demo`, `release`, `protect`, `manifest`,
 > `list` and `use` are themselves valid widget names, but
@@ -1399,7 +1404,8 @@ From that, the SDK:
   [Your first widget](/docs/quickstart) walks through it.
 - **[The catalog](/widgets)** holds ready-made widgets built the same way,
   each with a demo in a real Grist running in your browser. A widget
-  there is installed by pasting its URL into a custom widget section.
+  there is installed by pasting its URL into a custom widget section
+  ([Install a widget](/docs/use)).
 
 ## When the SDK isn't the tool [#when-the-sdk-isnt-the-tool]
 
@@ -1693,107 +1699,6 @@ tags can't be moved.
   errors in tests.
 - [Releasing a widget](/docs/cli/releasing) and
   [the CLI](/docs/cli): every command.
-
-# Widget registry (/docs/registry)
-
-[`/widgets`](/widgets) lists two kinds of widgets:
-- **the catalog,** built and maintained in this repository, each with its
-  own page: what it does, its columns, its access and its install URL;
-- **community widgets,** from
-  [awesome-grist-widgets](https://github.com/ArthurBlanchon/awesome-grist-widgets),
-  a public list of Grist custom widgets **built with `grist-widget-sdk`**.
-
-## The catalog in a self-hosted Grist [#the-catalog-in-a-self-hosted-grist]
-
-A self-hosted Grist can offer the catalog in its custom widget gallery,
-next to Grist Labs' own widgets. Add it as a plugin:
-
-1. Set `GRIST_USER_ROOT` to a directory Grist keeps (in Docker, a mounted
-   volume such as `/persist`), and create `plugins/grist-widgets` in it.
-2. Save the catalog's list there as `widgets.json`:
-   ```bash
-   curl -o widgets.json https://gristwidgets.com/widgets/grist-widgets.json
-   ```
-3. Next to it, write `manifest.yml`:
-   ```yaml
-   name: grist-widget-sdk catalog
-   components:
-     widgets: widgets.json
-   ```
-4. Restart Grist.
-
-Each widget in the list is at its install URL,
-`/widgets/<slug>/v<major>/`: it takes that major version's fixes and
-features, never a breaking change. Your copy of the list never goes stale
-for the documents that use it; download it again to offer a widget's new
-major version, or a new widget.
-
-A document that added a widget from the gallery stays on its major version.
-To move it to a new one, pick the widget again in the gallery: Grist then
-asks for its columns and options again.
-
-<Callout type="warn">
-`GRIST_WIDGET_LIST_URL` also takes a list, but it **replaces** Grist Labs'
-own. Every document that uses one of their widgets (Calendar, Map,
-Markdown…) would show a blank section: Grist finds those widgets by their
-id in that list.
-</Callout>
-
-The same list, with the github.io install URLs, is at
-`https://arthurblanchon.github.io/grist-widget-sdk/widgets/grist-widgets.json`.
-
-## Community widgets [#community-widgets]
-
-### Where the details come from [#where-the-details-come-from]
-
-Each widget's deploy publishes `grist-widget.json` next to the widget, on
-every channel ([`create-grist-widget manifest`](/docs/cli#manifest--the-widgets-grist-manifest)):
-its name, description, access level and the columns it expects from its
-declaration (`defineGristWidget`), its version and license, and the
-SDK version it was built with. The registry reads it from the widget's
-install URL, and so does the [`/widgets`](/widgets) page, live: what you see
-there is what the widget's latest release declares, not text typed into a
-list.
-
-The registry also publishes the list in Grist's own format,
-`grist-widgets.json`. A self-hosted Grist shows those widgets in its custom
-widget gallery with:
-
-```bash
-GRIST_WIDGET_LIST_URL=https://raw.githubusercontent.com/ArthurBlanchon/awesome-grist-widgets/main/grist-widgets.json
-```
-
-Widgets marked **Reference** are checked by this SDK's CI against every
-change before it is released: typecheck, tests and build on each pull
-request, and weekly inside a real Grist ([Real widgets](https://github.com/ArthurBlanchon/grist-widget-sdk/blob/main/docs/operations/real-widgets.md)).
-
-## Submitting a widget [#submitting-a-widget]
-
-1. Add an entry with two URLs to that repo's `registry.json`: `repoUrl`, the
-   widget's GitHub repository, and `widgetUrl`, the install URL its README
-   documents (a widget scaffolded with `npm create grist-widget` writes it
-   there at its first release, `https://<owner>.github.io/<repo>/latest/`).
-2. Run `npm run build`: it fetches the widget's manifest and rewrites the
-   README and the JSON files. Commit them.
-3. Open a pull request. CI fetches every manifest again: it must be a
-   release build that names the entry's own repository.
-
-A coding agent can do this end to end: see that repo's
-[`AGENTS.md`](https://github.com/ArthurBlanchon/awesome-grist-widgets/blob/main/AGENTS.md).
-The one rule it must never break: **never invent a `widgetUrl`**.
-
-## Requirements [#requirements]
-
-- Built with `grist-widget-sdk`, deployed with `create-grist-widget` 0.3.32
-  or later, so it publishes `grist-widget.json`.
-- A public, open-source GitHub repository, with a license, documentation,
-  installation instructions, and active maintenance.
-
-## Building a widget to submit [#building-a-widget-to-submit]
-
-Start with the [quickstart](/docs/quickstart) or the [CLI reference](/docs/cli).
-A widget scaffolded today publishes its manifest from its first deploy; an
-older one gets it with [`create-grist-widget upgrade`](/docs/cli/upgrading).
 
 # Mounting a widget (/docs/sdk/api/app)
 
@@ -2358,7 +2263,7 @@ attachment [helpers](/docs/sdk/api/helpers), and the [types](/docs/sdk/api/types
 | `GristUserActionTuple` | type | Grist `docApi.applyUserActions` payloads are arrays of user-action tuples. |
 | `GristWidget` | type | A declared widget. Pass it to `mountGristWidget()` (as `widget`, exported from `src/app/App.tsx`). |
 | `GristWidgetActionStatus` | type | A write's status: none running, one running, or the last one failed (`actionError` says why). |
-| `GristWidgetColumnMap` | type | Mapping returned by Grist between logical widget column names and real table column ids. Single mappings are `string`; `allowMultiple` columns are `string[]`. |
+| `GristWidgetColumnMap` | type | Mapping returned by Grist between logical widget column names and real table column ids. Single mappings are `string`; `allowMultiple` columns are `string[]`. Grist sends `null` for a declared single column left unmapped. |
 | `GristWidgetConfiguration` | type | Last `grist.ready` options mirrored with the emulator (optional on fixtures). |
 | `GristWidgetDefinition` | type | What a widget declares: `UseGristOptions`, plus its title, description and where to report a problem. |
 | `GristWidgetDemo` | type | A widget's demo data (`src/app/demo.ts`, exported as `demo`): the document its demo page, its real-Grist check and `create-grist-widget demo` open, in place of generated sample rows. The demo page is public: invented data only, and never a key in its options. |
@@ -3400,7 +3305,8 @@ export default function App() {
   is selected. **`w.mappedRecords`** is every row of the section the same
   way.
 - **`w.mappings`** says which column each name is mapped to (`{ Title:
-  "Task_name" }`), a list for an `allowMultiple` name.
+  "Task_name" }`), a list for an `allowMultiple` name, `null` for a single
+  name left unmapped.
 - **`w.columnMappingStatus`** says whether the widget can render: `ok`,
   and the `missing` names. `mountGristWidget()` already waits on it; a
   component that renders outside its boundary checks it.
@@ -4743,3 +4649,99 @@ document is reduced to for tests and tooling.
 - [CLI reference](/docs/cli) — scaffold a new project instead of adding the
   SDK to an existing one.
 - [Emulator](/docs/emulator) — test widgets without a live Grist document.
+
+# Install a widget (/docs/use)
+
+A custom widget is a web page Grist shows in a section of your document.
+Every widget in the [catalog](/widgets) installs the same way, in any
+Grist: docs.getgrist.com, a self-hosted one, or Grist Desktop.
+
+## Add it to a document [#add-it-to-a-document]
+
+1. On the widget's page in the [catalog](/widgets), copy its install URL.
+   Try its demo first if you like: a real Grist runs in your browser, with
+   a document made for the widget.
+2. In your document, add a widget to a page (or change a section's
+   widget), choose **Custom**, then **Enter Custom URL**, and paste.
+3. Grist asks you to allow the access the widget declares: none, read its
+   table, or full access to the document. The widget's page says which,
+   and why.
+4. In the creator panel, map your columns to the ones the widget asks for.
+   Until the required ones are mapped, the widget asks you to map them;
+   the creator panel marks which are required.
+
+A widget with settings has an **Open configuration** button in the creator
+panel: the settings are saved with the section.
+
+## Which URL, which version [#which-url-which-version]
+
+| URL | What it serves |
+| --- | --- |
+| `/widgets/<slug>/v<major>/` | **The install URL.** The newest release of that major version: every fix and feature, never a breaking change |
+| `/widgets/<slug>/<version>/` | One release, never rebuilt, and never fixed, security fixes included: only for a document that must never change |
+
+A breaking change (a column removed or retyped, more access asked) comes as
+a new major version, at a URL of its own. A document keeps the major it
+was set up with until you paste the new URL; Grist then asks for the
+columns and options again. Each widget's page lists its changes.
+
+## Your data [#your-data]
+
+- A widget reads only what Grist gives it for the access you allowed, and
+  writes only through Grist, as you would.
+- **No telemetry.** Each widget ships a Content Security Policy, and its
+  page says which hosts, if any, it contacts (a map's tiles, for example).
+- **"Report a problem"** appears when a write fails or the widget stops
+  working. It opens a prefilled issue in a new tab; nothing is sent until
+  you write and submit it yourself.
+
+## Next [#next]
+
+- [A self-hosted Grist](/docs/use/self-hosted): offer the whole catalog in
+  its widget gallery.
+- [Build your own](/docs/quickstart): a widget of yours, made the same way.
+
+# A self-hosted Grist (/docs/use/self-hosted)
+
+Any Grist can use a catalog widget by its URL ([Install a widget](/docs/use)).
+A self-hosted Grist can also list the whole catalog in its custom widget
+gallery.
+
+## Add the catalog to the gallery [#add-the-catalog-to-the-gallery]
+
+A self-hosted Grist can offer the catalog in its custom widget gallery,
+next to Grist Labs' own widgets. Add it as a plugin:
+
+1. Set `GRIST_USER_ROOT` to a directory Grist keeps (in Docker, a mounted
+   volume such as `/persist`), and create `plugins/grist-widgets` in it.
+2. Save the catalog's list there as `widgets.json`:
+   ```bash
+   curl -o widgets.json https://gristwidgets.com/widgets/grist-widgets.json
+   ```
+3. Next to it, write `manifest.yml`:
+   ```yaml
+   name: grist-widget-sdk catalog
+   components:
+     widgets: widgets.json
+   ```
+4. Restart Grist.
+
+Each widget in the list is at its install URL,
+`/widgets/<slug>/v<major>/`: it takes that major version's fixes and
+features, never a breaking change. Your copy of the list never goes stale
+for the documents that use it; download it again to offer a widget's new
+major version, or a new widget.
+
+A document that added a widget from the gallery stays on its major version.
+To move it to a new one, pick the widget again in the gallery: Grist then
+asks for its columns and options again.
+
+<Callout type="warn">
+`GRIST_WIDGET_LIST_URL` also takes a list, but it **replaces** Grist Labs'
+own. Every document that uses one of their widgets (Calendar, Map,
+Markdown…) would show a blank section: Grist finds those widgets by their
+id in that list.
+</Callout>
+
+The same list, with the github.io install URLs, is at
+`https://arthurblanchon.github.io/grist-widget-sdk/widgets/grist-widgets.json`.

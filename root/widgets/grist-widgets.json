@@ -197,11 +197,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-11T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-16T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.15.1",
+      "version": "0.16.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/kanban-board",
       "license": "MIT"
     }

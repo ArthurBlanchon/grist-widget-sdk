@@ -2,6 +2,12 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.16.0 (2026-12-16)
+
+- Choose the card form's fields in the widget's settings: a new "Card form" section hides a field or moves it up or down. The card's panel then shows its row's fields in that order, without the hidden ones. Saved for everyone.
+- Links open in a new tab. A HyperLink column, or a text that is a single web address (http or https), shows as a link on the cards, and the card's panel has an "Open the link" button next to the field.
+- Updated libraries (icons, styles, the build): no change in how it works.
+
 ## 0.15.1 (2026-12-11)
 
 - Updated libraries (icons, styles, the build): no change in how it works.

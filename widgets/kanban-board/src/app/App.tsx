@@ -16,14 +16,27 @@ import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { Switch } from "@shared/ui/switch"
 import { reportUrl } from "@shared/report-url"
-import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, SettingsIcon, XIcon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpIcon, CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, SettingsIcon, XIcon } from "lucide-react"
 
 import { CardList } from "./card-list"
 import { CATEGORIES, columnPaint, readColours, type ColumnColour } from "./colours"
 import { CardPanel } from "./card-panel"
 import { fold, NO_VIEW, useRememberedView } from "./view"
 import { asDate, cardField, CardFields, dateText, isEmpty, spoken } from "./card-fields"
-import { boardColumns, inOrder, mappingCollisions, moveColumn, neighbour, positionAt, readCollapsed, readHidden, readLimits, readOrder } from "./board"
+import {
+  boardColumns,
+  formOrder,
+  inOrder,
+  mappingCollisions,
+  moveColumn,
+  neighbour,
+  positionAt,
+  readCollapsed,
+  readFormFields,
+  readHidden,
+  readLimits,
+  readOrder,
+} from "./board"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -173,6 +186,8 @@ export default function App() {
   const columns = boardColumns(kept, [...(statuses.includes("") ? [""] : []), ...choices, ...statuses])
   // Columns hidden in the widget's settings (#179): not shown, nor their cards, nor offered as a move.
   const hidden = readHidden(w.widgetOptions)
+  // The card panel's fields, hidden and ordered in the widget's settings.
+  const formFields = readFormFields(w.widgetOptions)
   const shownColumns = columns.filter((status) => !hidden.includes(status))
   // Each column's colour: Auto (Grist's choice colours, else the theme's categories), or set in the settings.
   const colours = readColours(w.widgetOptions)
@@ -961,7 +976,9 @@ export default function App() {
           title={fromRows.find((c) => c.id === w.record?.id)?.title ?? t("untitled")}
           rowId={w.record.id}
           tableId={tableId}
-          columns={[...tableColumns.values()]}
+          columns={formOrder([...tableColumns.keys()], formFields.order)
+            .filter((colId) => !formFields.hidden.includes(colId))
+            .map((colId) => tableColumns.get(colId)!)}
           readOnly={w.readOnly}
           fetchRows={w.fetchRows}
           version={w.records}
@@ -1032,9 +1049,10 @@ function useRefStatuses(
 }
 
 /**
- * The widget's settings, in Grist's "Open configuration" (#169): a limit of
- * cards per column (work in progress). A column past its limit is flagged on
- * the board; a move is never blocked.
+ * The widget's settings, in Grist's "Open configuration" (#169): each
+ * column shown or hidden, its limit of cards (work in progress; a column past
+ * it is flagged, a move never blocked) and its colour; then the card form's
+ * fields, each shown or hidden, in their order.
  */
 export function Settings() {
   const w = widget.useGrist()
@@ -1059,6 +1077,8 @@ export function Settings() {
   const colours = readColours(w.widgetOptions)
   const styles = choiceStyles(statusColumn?.type === "Choice" ? statusColumn.widgetOptions : undefined)
   const locked = w.readOnly || w.optionsIssue !== null
+  const formFields = readFormFields(w.widgetOptions)
+  const formColumns = formOrder([...tableColumns.keys()], formFields.order)
   const setColour = (status: string, colour: ColumnColour | null) => {
     const next = { ...colours }
     if (colour) next[status] = colour
@@ -1154,6 +1174,46 @@ export function Settings() {
           </div>
         )
       })}
+      <h2 className="mt-2 font-medium">{t("formTitle")}</h2>
+      <p id={`${id}-form-hint`} className="text-xs text-muted-foreground">
+        {t("formHint")}
+      </p>
+      <ul className="flex flex-col gap-1">
+        {formColumns.map((colId, index) => {
+          const name = tableColumns.get(colId)?.label?.trim() || colId
+          const shown = !formFields.hidden.includes(colId)
+          return (
+            <li key={colId} className="flex items-center gap-2 rounded-lg border px-2 py-1">
+              <span className={`${shown ? "" : "text-muted-foreground "}flex-1 truncate`}>{name}</span>
+              <Switch
+                aria-label={t("showField", { name })}
+                aria-describedby={`${id}-form-hint`}
+                checked={shown}
+                disabled={locked}
+                onCheckedChange={(on) => void saveOptions({ formHidden: on ? formFields.hidden.filter((c) => c !== colId) : [...formFields.hidden, colId] })}
+              />
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label={t("fieldUp", { name })}
+                disabled={locked || index === 0}
+                onClick={() => void saveOptions({ formOrder: moveColumn(formColumns, colId, -1) })}
+              >
+                <ArrowUpIcon aria-hidden="true" />
+              </Button>
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label={t("fieldDown", { name })}
+                disabled={locked || index === formColumns.length - 1}
+                onClick={() => void saveOptions({ formOrder: moveColumn(formColumns, colId, 1) })}
+              >
+                <ArrowDownIcon aria-hidden="true" />
+              </Button>
+            </li>
+          )
+        })}
+      </ul>
       {error ? (
         <p role="alert" className="text-destructive">
           {error}

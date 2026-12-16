@@ -39,7 +39,7 @@ of the table.
 
 ## Size
 
-About 144 KB of JavaScript (gzip). The virtualized columns (TanStack
+About 146 KB of JavaScript (gzip). The virtualized columns (TanStack
 Virtual, MIT) are about 11 KB of it, and the card's side panel (shadcn's
 Sheet, a Radix Dialog) about 10 KB; budget 150 KB.
 
@@ -126,8 +126,9 @@ Sheet, a Radix Dialog) about 10 KB; budget 150 KB.
   (no test: colours; proof: the real-Grist check's screenshots, the
   demo's Color mapped to Priority)
 - **AC-20** Given a card, Enter, a double click or its "Open" button opens a
-  side panel with every column of its row, each edited by its type, as the
-  Record editor does; a formula column is shown, not edited. Save writes the
+  side panel with every column of its row the settings don't hide (AC-35),
+  each edited by its type, as the Record editor does; a formula column is
+  shown, not edited. Save writes the
   cells changed, and only them. Escape or Cancel closes it without writing.
 - **AC-21** Given a column, "Add a card" at its foot takes a title and adds
   a row with that title and the column's status, at the column's end when
@@ -186,6 +187,18 @@ Sheet, a Radix Dialog) about 10 KB; budget 150 KB.
   "No status" first when a card has none. A move writes the row's
   reference, and adding a column adds a row to the referenced table. The
   columns take the theme's colours in turn, as a table has no colours.
+- **AC-35** Given the card form's fields in the widget's settings, each with
+  a switch and arrows to move it up or down, the panel shows the fields
+  switched on, in that order: the saved order first, then the table's other
+  columns in its order. The order and the hidden fields are saved in the
+  widget's options, the same for everyone.
+- **AC-36** Given a Text column Grist shows as a link (its text, then its
+  URL), or a text that is one http(s) URL, the card shows it as a link: a
+  click opens it in a new tab, without the page reaching back to the
+  widget. Only an http(s) URL is a link; anything else shows as text. The
+  card stays one button with nothing focusable in it, so the keyboard
+  opens the link from the panel, where each field holding one has an
+  "Open the link".
 
 ## Standard criteria
 
@@ -206,4 +219,5 @@ The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-
 A team's tasks: about ten rows across "To do", "Doing", "Review" and
 "Done", some with notes, each with its Position in its column, an owner
 (Choice), a priority (Choice, which colours the cards), a due date, some
-past, and an estimate in days. The Status choices have their own colours.
+past, an estimate in days, and for a few a link (invented URLs on
+example.com). The Status choices have their own colours.

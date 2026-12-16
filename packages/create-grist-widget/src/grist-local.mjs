@@ -507,6 +507,33 @@ export async function waitFor(url, seconds) {
   throw new Error(`${url} did not answer within ${seconds} s`)
 }
 
+const TRANSIENT = /toomanyrequests|timeout|timed out|connection reset|unexpected EOF|TLS handshake|\b5\d\d\b/i
+
+/**
+ * Pulls `image` unless Docker has it. A registry refuses now and then
+ * ("toomanyrequests", a timeout) and answers a minute later: such a failure
+ * is tried again, `waits.length` times; any other (offline, an unknown
+ * image) and the last are thrown at once.
+ */
+export async function pullImage(image, { run = docker, waits = [10, 30, 60], sleep = (s) => new Promise((r) => setTimeout(r, s * 1000)) } = {}) {
+  try {
+    run(["image", "inspect", image])
+    return
+  } catch {
+    // not here yet
+  }
+  for (let attempt = 0; ; attempt++) {
+    try {
+      run(["pull", "--quiet", image])
+      return
+    } catch (error) {
+      if (attempt >= waits.length || !TRANSIENT.test(String(error.stderr || error.message))) throw error
+      console.warn(`docker pull ${image} failed (${String(error.stderr || error.message).trim().split("\n").pop()}); again in ${waits[attempt]} s`)
+      await sleep(waits[attempt])
+    }
+  }
+}
+
 /**
  * Starts Grist in a container named `container` (replacing one of that name),
  * on localhost:`port`, without authentication: every visitor is `email`.
@@ -514,6 +541,7 @@ export async function waitFor(url, seconds) {
  */
 export async function startGrist({ container, port, email = "you@example.com", image = GRIST_IMAGE }) {
   stopGrist(container)
+  await pullImage(image)
   const url = `http://localhost:${port}`
   docker([
     "run", "-d", "--name", container, "-p", `127.0.0.1:${port}:8484`,

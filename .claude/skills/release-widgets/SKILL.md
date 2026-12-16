@@ -18,19 +18,11 @@ doubt between a minor and a major, a major.
 
 ## Steps
 
-1. **Find the widgets whose build changed.** Paths don't tell (the SDK,
-   `widgets/_shared/` and the lockfile reach every bundle): the build
-   does. On a clean checkout of `main`, as the publication builds:
-
-   ```bash
-   pnpm install --frozen-lockfile && pnpm --filter grist-widget-sdk build
-   pnpm --filter "./widgets/*" --if-present run build
-   git fetch --depth=1 origin widgets-dist && git worktree add <dir> FETCH_HEAD
-   node scripts/widgets/unreleased.mjs <dir> --summary
-   ```
-
-   It lists each widget whose `dist/` differs from its release, and each
-   whose demo is stale (a patch; its changelog says what the demo shows).
+1. **Find the widgets whose build changed** in `main`'s last `ci` run,
+   not by rebuilding: its two `widgets` jobs' logs print them
+   (`gh api repos/ArthurBlanchon/grist-widget-sdk/actions/jobs/<id>/logs | grep -A30 'Unreleased widget'`),
+   each widget whose `dist/` differs from its release, and each whose demo
+   is stale (a patch; its changelog says what the demo shows).
 2. **Choose each version** as
    [`widgets/AGENTS.md`](../../../widgets/AGENTS.md)'s Versions says.
 3. **Write each changelog entry** on top of the widget's `CHANGELOG.md`:
@@ -38,9 +30,9 @@ doubt between a minor and a major, a major.
 4. **Raise the site's version** (`apps/www/package.json`, a patch unless
    the site changed more): without it nothing is released.
 5. **Open one pull request:** the widgets released, their versions and
-   why. Read the comparison with the last releases in `main`'s last `ci`
-   run (the `widgets` jobs' summaries; a pull request has none) and say,
-   for every change on screen, whether it is intended.
+   why. For each `visual:` line in those logs, say whether the diff
+   explains the change on screen; one it doesn't, the maintainer opens
+   in the jobs' screenshots: never chased from here.
 6. **The release review**
    ([independent-review.md](../../../docs/operations/independent-review.md#the-release-review)):
    bring the branch up to date with `main`; a fresh Opus subagent reads,

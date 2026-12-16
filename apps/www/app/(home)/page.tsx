@@ -11,7 +11,7 @@ import {
   PageHeaderHeading,
 } from '@/components/site/page-header';
 import { ACCESS_LABEL, getCatalog } from '@/lib/catalog';
-import { gitConfig, withBasePath } from '@/lib/shared';
+import { gitConfig, siteDescription, siteHeading, withBasePath } from '@/lib/shared';
 
 /** Shown first on the landing; the rest are one click away, on /widgets. */
 const FEATURED = ['kanban-board', 'gantt', 'map', 'chart-builder', 'record-editor', 'mermaid-diagram'];
@@ -72,11 +72,8 @@ export default function HomePage() {
     <main className="flex flex-1 flex-col">
       <div className="container mx-auto max-w-6xl px-4">
         <PageHeader>
-          <PageHeaderHeading>Extend Grist with custom widgets</PageHeaderHeading>
-          <PageHeaderDescription>
-            A catalog of widgets tested in a real Grist, that you add to a document by pasting a
-            URL, and the React SDK to build your own.
-          </PageHeaderDescription>
+          <PageHeaderHeading>{siteHeading}</PageHeaderHeading>
+          <PageHeaderDescription>{siteDescription}</PageHeaderDescription>
           <PageActions>
             <Button asChild size="lg">
               <Link href="/widgets">

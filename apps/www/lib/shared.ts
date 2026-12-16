@@ -1,4 +1,11 @@
-export const appName = 'grist-widget-sdk';
+/** The site's name: the tab title, the link previews, the top nav. */
+export const appName = 'Grist Widgets';
+
+/** The landing page's heading and the line under it, also what a search
+ * result or a link preview shows: one wording, so they can't drift apart. */
+export const siteHeading = 'Extend Grist with custom widgets';
+export const siteDescription =
+  'A catalog of widgets tested in a real Grist, that you add to a document by pasting a URL, and the React SDK to build your own.';
 
 // Two origins serve this site (see scripts/build-site.mjs), and metadata has to
 // distinguish them:

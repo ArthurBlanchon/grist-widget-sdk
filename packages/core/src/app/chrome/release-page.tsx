@@ -132,7 +132,7 @@ function InstallUrl({ pinned }: { pinned: boolean }) {
       <p style={{ ...cardTextStyle, marginBottom: "1rem" }}>
         Paste this URL into a custom widget's URL field in Grist.
         {pinned
-          ? " This version never changes and never gets a fix, security fixes included: only for a document that must never change. Otherwise, paste its major's channel or latest."
+          ? " This version never changes and never gets a fix, security fixes included: only for a document that must never change. Otherwise, paste latest, or its major's channel where there is one."
           : ""}
       </p>
       <div style={{ display: "flex", gap: "0.5rem" }}>

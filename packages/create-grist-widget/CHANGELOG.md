@@ -1,5 +1,16 @@
 # create-grist-widget
 
+## 0.11.0
+
+### Minor Changes
+
+- 4e2ab79: `check --browser firefox` opens Grist and the widget in Firefox instead of Chromium, with every option but `--baseline` (whose comparison is Chromium's pixels); `--standard` and `--themes` are proven in Chromium only, and a widget drawing with WebGL (a map) needs Firefox headed (`CHECK_HEADED=1 xvfb-run -a …`, see the Checking page). Chromium stays the default: existing widgets and their CI are unchanged. Run `pnpm exec playwright install firefox` before the first Firefox check.
+
+### Patch Changes
+
+- 23a2679: `check` and `demo` pull Grist's image again when the registry refuses it (Docker Hub's "toomanyrequests"), after 10, 30 and 60 seconds, instead of failing at once. Nothing to change in an existing widget.
+- 15fc380: The template's `grist` CI job removes the runner's Microsoft apt source (packages.microsoft.com, none of the widget's) before `playwright install --with-deps chromium`: when that source answers 403, `apt-get update` failed and the check with it. A new scaffold gets it. Existing widgets can take it with `pnpm exec create-grist-widget upgrade` once they are on this release, which rewrites `.github/workflows/ci.yml`; until then, a failed `grist` job showing `packages.microsoft.com … 403 Forbidden` is the runner's, and a re-run passes.
+
 ## 0.10.0
 
 No changes in this release.

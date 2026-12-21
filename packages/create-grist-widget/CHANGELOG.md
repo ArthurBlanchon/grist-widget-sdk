@@ -1,5 +1,31 @@
 # create-grist-widget
 
+## 0.12.0
+
+### Minor Changes
+
+- 7bf4ee2: The template builds with `create-grist-widget/vite`, the build the catalog's widgets use: its `vite.config.ts` is one line, `export default widgetViteConfig(import.meta.dirname)`. Besides what the template's own configuration did (React, Tailwind, the `@` alias, Vitest on jsdom), `pnpm build` now writes a Content Security Policy into the built page (its own scripts, styles, fonts and requests only; no inline script, no eval), ships a pinned copy of Grist's plugin API next to the page in place of the `docs.getgrist.com` script, and writes `dist/licenses.json` and `dist/THIRD-PARTY-NOTICES.txt`. Assets are referenced by relative URLs. `vite`, `@vitejs/plugin-react` and `@tailwindcss/vite`, which the template already installs, are optional peer dependencies of `create-grist-widget`.
+  
+  Existing widgets get it with `pnpm exec create-grist-widget upgrade` once they are on this release, which rewrites `vite.config.ts` and the `test` script (`vitest run --passWithNoTests`). After it:
+  
+  - A widget that calls another host (an API, images or fonts from elsewhere) must declare it, or the built widget's policy refuses the request: add a `SPEC.md` at the root whose front matter says so, e.g. `csp: connect-src https://api.example.com`. `connect-src grist` is the document's own Grist server, which `fetchWithAuth()` needs. `create-grist-widget check` prints each refusal; the dev server sets no policy.
+  - `index.html` must keep its `<meta charset>` and the `<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>` tag as the template wrote them: the build stops, naming the one it misses.
+  - `vite.config.ts` stays the template's file: `upgrade` replaces an edit made to it (a plugin, an alias), as before.
+- 5e91d20: The template lints with `create-grist-widget/eslint`, the rules the catalog's widgets pass: its `eslint.config.js` is one line, `export { default } from "create-grist-widget/eslint"`. Besides what the template's own configuration checked (ESLint's, typescript-eslint's and React Hooks' recommended rules, and no `grist` global), `pnpm lint` now refuses `dangerouslySetInnerHTML`, `srcDoc`, `eval`, a computed `href` or `src` on an HTML element that doesn't go through `httpUrl()` from `grist-widget-sdk`, and a local function named `httpUrl`. `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks` and `globals`, which the template already installs, are optional peer dependencies of `create-grist-widget`. The template no longer installs `eslint-plugin-react-refresh`, whose one rule it had turned off.
+  
+  Existing widgets get it with `pnpm exec create-grist-widget upgrade` once they are on this release, which rewrites `eslint.config.js`. After it:
+  
+  - `pnpm lint` can fail on code that passed before. A link or source from data goes through `httpUrl()` (`<a href={httpUrl(row.Website)}>`), which keeps `http(s)` only. A URL the widget made itself (a `blob:` it fetched, a `mailto:`) disables the line with its reason: `// eslint-disable-next-line no-restricted-syntax -- <why this URL is safe>`. Data rendered as HTML has to go: render it as text.
+  - A component `shadcn add` wrote into `src/components/ui/` is checked too. shadcn's `chart` sets a `<style>` through `dangerouslySetInnerHTML`: pass the CSS as the element's children instead.
+  - `eslint-plugin-react-refresh` stays in `package.json` (`upgrade` removes no dependency) and nothing uses it: `pnpm remove eslint-plugin-react-refresh`.
+  - `eslint.config.js` stays the template's file: `upgrade` replaces an edit made to it, as before.
+
+### Patch Changes
+
+- 9affd98: The dev channel's reload is a script file the deployed page loads (`dev/dev-reload.js`), where `grist-widget-deploy` wrote an inline script into `dev/index.html`. A page whose Content Security Policy refuses inline scripts keeps reloading on each push to `dev`. Existing widgets get it with the dependency update; there is nothing to change.
+- 61641ab: The template's theme darkens muted text in the light theme (`--muted-foreground: oklch(0.53 0 0)`, where shadcn's default is `0.556`): 4.8:1 on `--muted` and `--accent` backgrounds, where the default's 4.3:1 is under WCAG AA. It is the catalog's value. A new scaffold gets it. Existing widgets can change that line in `:root` of `src/index.css`, which is theirs: `upgrade` doesn't touch it.
+- d3bc2ce: The package now holds the build the catalog's widgets use (`src/vite.mjs`, `src/csp.mjs`, `src/plugin-api.mjs` and the pinned copy of Grist's plugin API): the Vite configuration, the Content Security Policy written into the built page, the plugin API shipped next to it, and the inventory of third-party licences. The package is about 850 kB larger unpacked, the plugin API's file.
+
 ## 0.11.0
 
 ### Minor Changes

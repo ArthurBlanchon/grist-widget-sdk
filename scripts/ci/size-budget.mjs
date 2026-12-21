@@ -20,6 +20,9 @@ import { gzipSync } from "node:zlib"
  */
 export const SIZE_BUDGET_GZIP_BYTES = 105_000
 
+/** Grist's plugin API as a build ships it, at the root of dist/ (create-grist-widget's src/plugin-api.mjs). */
+const PLUGIN_API = /^grist-plugin-api-.*\.js$/
+
 /** The gzipped size of every .js file under `dir`, but those at the paths in `skip` (relative to `dir`). */
 export function jsGzipBytes(dir, skip = []) {
   let total = 0
@@ -41,7 +44,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.error("Usage: node scripts/ci/size-budget.mjs <dist dir>")
     process.exit(2)
   }
-  const size = jsGzipBytes(dir)
+  // Grist's plugin API, which the build ships next to the page, is Grist's
+  // code at a fixed size, not the widget's: out of its budget (ADR 0016).
+  const size = jsGzipBytes(dir, readdirSync(dir).filter((f) => PLUGIN_API.test(f)))
   const kb = (n) => `${(n / 1000).toFixed(1)} KB`
   console.log(`size-budget: ${kb(size)} of JavaScript (gzip), budget ${kb(SIZE_BUDGET_GZIP_BYTES)}`)
   if (size > SIZE_BUDGET_GZIP_BYTES) {

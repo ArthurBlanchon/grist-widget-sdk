@@ -78,7 +78,9 @@ export function widgetCsp(extra = {}) {
 
 /** A spec's `csp:` front matter value, or "" (the same reading check-widgets makes). */
 export function specCsp(specText) {
-  const front = /^---\n([\s\S]*?)\n---/.exec(String(specText))?.[1] ?? ""
+  // As an editor on Windows saves it too: a byte order mark, CRLF line ends.
+  const text = String(specText).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n")
+  const front = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? ""
   for (const line of front.split("\n")) {
     const kv = /^([\w-]+):[ \t]*(.*)$/.exec(line.trim())
     if (kv && kv[1] === "csp") return kv[2].trim()

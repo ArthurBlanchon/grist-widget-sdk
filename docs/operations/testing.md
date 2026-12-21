@@ -77,7 +77,7 @@ The emulator checks the SDK alone; these run the widgets in a real Grist
   axe, both themes, and each widget compared with its last release in its
   summary.
 - **On demand:** `real-grist.yml` runs every catalog widget with the
-  standard criteria and in Firefox, Grist's gallery serving the catalog's ids
+  standard criteria and in Firefox, the template, Grist's gallery serving the catalog's ids
   (`scripts/widgets/gallery-check.mjs`), every declared type written and
   read back (`write-round-trip.mjs`), and references read as row ids
   (`ref-read.mjs`). Its `grist` input is `pinned` (default) or `latest`.

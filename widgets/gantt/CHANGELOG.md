@@ -2,6 +2,13 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.6.0 (2026-12-21)
+
+- The messages around the chart (alerts, the column mapping's notices, the settings' "Back to widget") are in French too when your browser prefers French.
+- When the chart opens, today stays where it belongs, a quarter into the view: it could open a pixel or so off while the page around the widget was still settling.
+- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.
+- Updated libraries (icons, styles, the build): no change in how it works.
+
 ## 0.5.3 (2026-12-11)
 
 - Updated libraries (icons, styles, the build), and the bars' colours read from Grist by code the Kanban board shares: no change in how it works.

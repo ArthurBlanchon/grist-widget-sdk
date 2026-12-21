@@ -53,6 +53,7 @@ at build time (`scripts/build-template.mjs`).
 | check (a widget in a real Grist; the catalog's `pnpm e2e:grist` runs it), verify-release, release-check | `src/check.mjs`, `src/verify-release.mjs`, `src/release-check.mjs` |
 | demo (local Grist, demo page) | `src/demo.mjs`, `src/grist-local.mjs`, `src/demo-page.mjs` |
 | A widget's build: Vite configuration, CSP, the plugin API it ships (the catalog builds with it) | `src/vite.mjs`, `src/csp.mjs`, `src/plugin-api.mjs`, `src/plugin-api/` |
+| A widget's lint rules (the catalog lints with them) | `src/eslint.mjs` |
 | Template embedding | `scripts/build-template.mjs` |
 | The template's source | `../../templates/grist-widget-template-vite/` |
 | Tests | `tests/` |

@@ -89,6 +89,8 @@ test("what every widget builds on runs them all; widgets/ files outside a widget
     // The build _shared/vite.ts loads from the CLI.
     "packages/create-grist-widget/src/vite.mjs",
     "packages/create-grist-widget/src/vite.d.mts",
+    // The lint rules _shared/eslint.config.js re-exports.
+    "packages/create-grist-widget/src/eslint.mjs",
     "packages/create-grist-widget/src/csp.mjs",
     "packages/create-grist-widget/src/plugin-api.mjs",
     "packages/create-grist-widget/src/plugin-api/grist-plugin-api-0.1.6.js",

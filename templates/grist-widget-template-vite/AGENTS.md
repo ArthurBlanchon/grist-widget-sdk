@@ -70,6 +70,16 @@ mapping, and rendering all live in `src/app/App.tsx`: that's the file to edit.
   server, which `fetchWithAuth()` needs): <https://gristwidgets.com/docs/cli#the-build>.
   `pnpm dev` sets no policy, so a call that works there can be refused in the build:
   `create-grist-widget check` prints each refusal.
+- **The lint rules** come with it too (`eslint.config.js` re-exports
+  `create-grist-widget/eslint`), and `pnpm lint` refuses what lets a document's content
+  attack its reader: `dangerouslySetInnerHTML`, `srcDoc`, `eval`, the `grist` global, and
+  a computed `href` or `src` that doesn't go through `httpUrl()` from `grist-widget-sdk`
+  (<https://gristwidgets.com/docs/sdk/api/helpers>), which keeps `http(s)` links only. A
+  URL the widget made itself (a `blob:` it fetched, a `mailto:`) disables that line with
+  the reason: `// eslint-disable-next-line no-restricted-syntax -- <why this URL is safe>`.
+  A component `shadcn add` wrote is checked like the rest: fix it rather than disable the
+  rule (shadcn's `chart` sets a `<style>` through `dangerouslySetInnerHTML`; pass the CSS
+  as the element's children instead).
 
 ## Operating contract
 

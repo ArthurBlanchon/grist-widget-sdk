@@ -61,6 +61,8 @@ export const RULES = {
     // The widgets' build: its configuration, their CSP, the plugin API it ships.
     "packages/create-grist-widget/src/vite.mjs",
     "packages/create-grist-widget/src/vite.d.mts",
+    // Their lint rules.
+    "packages/create-grist-widget/src/eslint.mjs",
     "packages/create-grist-widget/src/csp.mjs",
     "packages/create-grist-widget/src/csp.d.mts",
     "packages/create-grist-widget/src/plugin-api.mjs",

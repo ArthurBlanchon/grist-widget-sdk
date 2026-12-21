@@ -62,6 +62,14 @@ mapping, and rendering all live in `src/app/App.tsx`: that's the file to edit.
   from `grist-widget-sdk`). `README.md`, `index.html`, `public/` and
   `pnpm-workspace.yaml` are the widget's too, and so is `package.json`, apart from the
   scripts and dependency versions the template sets.
+- **The build** comes with `create-grist-widget` (`vite.config.ts` is one line onto
+  `create-grist-widget/vite`). A built widget carries a Content Security Policy: it loads
+  and calls its own files only, and ships its own copy of Grist's plugin API. To reach
+  another host, declare it in the front matter of a `SPEC.md` at the root, e.g.
+  `csp: connect-src https://api.example.com` (`grist` stands for the document's Grist
+  server, which `fetchWithAuth()` needs): <https://gristwidgets.com/docs/cli#the-build>.
+  `pnpm dev` sets no policy, so a call that works there can be refused in the build:
+  `create-grist-widget check` prints each refusal.
 
 ## Operating contract
 

@@ -13,7 +13,7 @@
     "typecheck": "tsc -b",
     "preview": "vite preview",
     "release": "create-grist-widget release",
-    "test": "vitest run"
+    "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",

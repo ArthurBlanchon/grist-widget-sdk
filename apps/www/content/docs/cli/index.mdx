@@ -299,6 +299,36 @@ a file to copy. It sets up React, Tailwind, the `@` alias and Vitest
 The build needs `index.html` to keep its `<meta charset>` and that script
 tag: without one of them it stops and says which.
 
+## The lint rules
+
+`eslint.config.js` re-exports `create-grist-widget/eslint`, the rules the
+catalog's widgets pass too. Besides ESLint's, typescript-eslint's and React
+Hooks' recommended rules, `pnpm lint` refuses what lets a document's content
+attack the person reading it:
+
+- `dangerouslySetInnerHTML` and `srcDoc`: data is never rendered as HTML.
+- `eval`, which the built widget's policy refuses as well.
+- A computed `href`, `src`, `srcSet`, `action`, `formAction`, `poster`,
+  `data` or `xlinkHref` on an HTML element that doesn't go through
+  [`httpUrl()`](/docs/sdk/api/helpers#httpurlvalue): a link from a cell can
+  be `javascript:`, and `httpUrl()` keeps `http(s)` only.
+- The `grist` global: a widget reads Grist through the SDK.
+
+A URL the widget made itself (a `blob:` of an attachment it fetched, a
+`mailto:`) says so on the line, for whoever reviews it:
+
+```tsx
+export function Preview({ blobUrl, name }: { blobUrl: string; name: string }) {
+  // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment this widget fetched
+  return <img src={blobUrl} alt={name} />
+}
+```
+
+A component `shadcn add` wrote into `src/components/ui/` is checked like the
+rest of the widget. The rule sees HTML elements only: a component that
+forwards `href` or `src` to one (`<BreadcrumbLink href={…}>`) has to be given
+`httpUrl(…)` too, and lint won't say so.
+
 ## The bundled deploy pipeline
 
 Every scaffolded repo ships its own `.github/workflows/deploy.yml`, two

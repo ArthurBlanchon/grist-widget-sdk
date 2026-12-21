@@ -42,6 +42,8 @@ export const RULES = {
     "scripts/widgets/check-widgets.mjs",
     /^widgets\/[^/]+\/(SPEC\.md|package\.json|CHANGELOG\.md)$/,
     "templates/grist-widget-template-vite/",
+    // The template's lint rules.
+    "packages/create-grist-widget/src/eslint.mjs",
     "packages/core/api/reference.json",
     "packages/create-grist-widget/src/help.mjs",
     LOCKFILE,
@@ -61,6 +63,8 @@ export const RULES = {
     // The widgets' build: its configuration, their CSP, the plugin API it ships.
     "packages/create-grist-widget/src/vite.mjs",
     "packages/create-grist-widget/src/vite.d.mts",
+    // Their lint rules.
+    "packages/create-grist-widget/src/eslint.mjs",
     "packages/create-grist-widget/src/csp.mjs",
     "packages/create-grist-widget/src/csp.d.mts",
     "packages/create-grist-widget/src/plugin-api.mjs",

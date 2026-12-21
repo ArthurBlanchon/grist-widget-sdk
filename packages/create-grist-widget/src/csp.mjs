@@ -1,9 +1,9 @@
-// A catalog widget's Content Security Policy (plan to 0.8.0 §3, M4): a
-// <meta> the build writes into its page (_shared/vite.ts), from a strict
+// A widget's Content Security Policy (plan to 0.8.0 §3, M4): a
+// <meta> the build writes into its page (vite.mjs), from a strict
 // base and what the widget's spec adds (its front matter's `csp:`).
 //
 // The base: scripts from the widget's own files only, Grist's plugin API
-// included: each build ships its own copy of it (_shared/plugin-api.mjs),
+// included: each build ships its own copy of it (plugin-api.mjs),
 // not docs.getgrist.com's, which Grist may redeploy at any time (it once
 // served a development build that runs on eval, which this policy refuses);
 // styles its own and inline (React's style attributes); images, fonts,
@@ -18,7 +18,7 @@
 // are refused there). Scripts, eval and inline scripts can't be added.
 // ADR 0016.
 
-/** Grist's plugin API as a widget's source page loads it, for `pnpm dev`; a build replaces it (_shared/plugin-api.mjs). */
+/** Grist's plugin API as a widget's source page loads it, for `pnpm dev`; a build replaces it (plugin-api.mjs). */
 export const PLUGIN_API_URL = "https://docs.getgrist.com/grist-plugin-api.js"
 
 export const BASE = {

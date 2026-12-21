@@ -86,6 +86,12 @@ test("what every widget builds on runs them all; widgets/ files outside a widget
     "scripts/ci/size-budget.mjs",
     "scripts/real-grist/e2e-grist.mjs",
     "packages/create-grist-widget/src/check.mjs",
+    // The build _shared/vite.ts loads from the CLI.
+    "packages/create-grist-widget/src/vite.mjs",
+    "packages/create-grist-widget/src/vite.d.mts",
+    "packages/create-grist-widget/src/csp.mjs",
+    "packages/create-grist-widget/src/plugin-api.mjs",
+    "packages/create-grist-widget/src/plugin-api/grist-plugin-api-0.1.6.js",
     ".github/workflows/ci.yml",
   ]) {
     assert.deepEqual(touchedWidgets([file]), slugs, file)

@@ -7,7 +7,8 @@ description: Fix a reproduced issue of grist-widget-sdk end to end - a failing p
 
 **Merge authority:** `AGENTS.md`'s "Who merges what". Ordinary: the agent
 merges once green. Sensitive (its list; for a fix most often a widget's `csp:`,
-the widgets' build in `widgets/_shared/`, a test removed or a skip added,
+the widgets' build (`widgets/_shared/vite.ts` and what it loads from
+`packages/create-grist-widget/src/`), a test removed or a skip added,
 the SDK's handling of document data or URLs): after one
 [independent review](../../../docs/operations/independent-review.md),
 posted and answered. What `supply-chain` blocks is the maintainer's. Also:

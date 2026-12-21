@@ -84,7 +84,7 @@ at `/widgets/<slug>/<version>/`, `/v<major>/` (the install URL) and
 `/latest/`, never rebuilt ([ADR 0013](../docs/decisions/0013-widget-channels.md)).
 
 Sensitive (`AGENTS.md`, "Who merges what"), among others: a change to
-`csp:` or to `_shared/`'s build, a test removed or a skip added.
+`csp:` or to the build (below), a test removed or a skip added.
 
 ## Commands
 
@@ -101,5 +101,5 @@ From the repository root.
 | --- | --- |
 | Shared components, theme, translations | `_shared/ui/`, `_shared/theme.css`, `_shared/i18n.ts` |
 | AC-volume's helper | `_shared/testing.ts` |
-| The build and its CSP | `_shared/vite.ts`, `_shared/csp.mjs` |
+| The build and its CSP | `../packages/create-grist-widget/src/vite.mjs`, `../packages/create-grist-widget/src/csp.mjs`; `_shared/vite.ts` |
 | The real-Grist check | `../scripts/real-grist/e2e-grist.mjs` |

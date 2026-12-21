@@ -17,7 +17,7 @@ host, `connect-src` the hosts the spec declares".
 ## Decision
 
 - **The build writes the policy** into each widget's page
-  (`widgets/_shared/csp.mjs`, `_shared/vite.ts`), right after its
+  (`packages/create-grist-widget/src/csp.mjs`, `vite.mjs` next to it), right after its
   `<meta charset>`, before every script. Builds only: the dev server needs
   its inline scripts. A `<meta>` can't set `frame-ancestors`; the site's
   headers handle framing (`scripts/site/headers.mjs`).
@@ -25,9 +25,9 @@ host, `connect-src` the hosts the spec declares".
   script, no eval.
 - **The plugin API ships with the widget.** Each build writes
   `grist-plugin-api-<version>.js` next to its page and points the page's
-  script at it (`_shared/plugin-api.mjs`, `_shared/vite.ts`): grist-static's
+  script at it (`plugin-api.mjs` and `vite.mjs` there): grist-static's
   `grist-plugin-api.js`, a build without eval, committed in
-  `widgets/_shared/plugin-api/` with grist-static's licence, so a build
+  `packages/create-grist-widget/src/plugin-api/` with grist-static's licence, so a build
   needs no network. It is pinned by its sha512, checked at every build and
   by `check-widgets --sizes`, which leaves it out of the widget's size
   budget; a test checks it against grist-static's npm tarball, whose

@@ -190,6 +190,7 @@ jobs:
           sparse-checkout: |
             /scripts/
             /widgets/_shared/
+            /packages/create-grist-widget/src/
             /packages/core/package.json
             /packages/core/CHANGELOG.md
             /packages/create-grist-widget/package.json

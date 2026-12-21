@@ -15,7 +15,7 @@
 // The catalog widgets run as a matrix: `widget_batches` lists the widgets a
 // change touches, in balanced batches of at most BATCH_SIZE. A widget's own
 // folder runs that widget; what they all build on (`_shared`, the SDK, the
-// checks and the e2e harness, the lockfile, CI itself) runs them all.
+// CLI's build modules, the checks and the e2e harness, the lockfile, CI itself) runs them all.
 
 import { existsSync, readdirSync } from "node:fs"
 import { join } from "node:path"
@@ -58,6 +58,11 @@ export const RULES = {
     // The real-Grist check every batch runs on main (pnpm e2e:grist is a
     // wrapper over it).
     "scripts/real-grist/e2e-grist.mjs",
+    // The widgets' build: its configuration, their CSP, the plugin API it ships.
+    "packages/create-grist-widget/src/vite.mjs",
+    "packages/create-grist-widget/src/csp.mjs",
+    "packages/create-grist-widget/src/plugin-api.mjs",
+    "packages/create-grist-widget/src/plugin-api/",
     "packages/create-grist-widget/src/check.mjs",
     "packages/create-grist-widget/src/grist-local.mjs",
     "pnpm-workspace.yaml",

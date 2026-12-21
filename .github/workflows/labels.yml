@@ -19,6 +19,8 @@ on:
       - "scripts/widgets/*.mjs"
       - "scripts/ci/size-budget.mjs"
       - "widgets/_shared/**"
+      - "packages/create-grist-widget/src/csp.mjs"
+      - "packages/create-grist-widget/src/plugin-api.mjs"
       - ".github/workflows/labels.yml"
   workflow_dispatch:
 
@@ -45,6 +47,7 @@ jobs:
             scripts/ci
             scripts/widgets
             widgets
+            packages/create-grist-widget/src
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

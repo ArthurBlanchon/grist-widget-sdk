@@ -1,11 +1,11 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { BASE, parseCspExtra, specCsp, widgetCsp } from "../../widgets/_shared/csp.mjs"
+import { BASE, parseCspExtra, specCsp, widgetCsp } from "../../packages/create-grist-widget/src/csp.mjs"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { checkPluginApi, PLUGIN_API_DIR, PLUGIN_API_FILE, PLUGIN_API_GRIST_STATIC, pinnedPluginApi } from "../../widgets/_shared/plugin-api.mjs"
+import { checkPluginApi, PLUGIN_API_DIR, PLUGIN_API_FILE, PLUGIN_API_GRIST_STATIC, pinnedPluginApi } from "../../packages/create-grist-widget/src/plugin-api.mjs"
 import { GRIST_STATIC_INTEGRITY, gristStaticPackage } from "../site/grist-static.mjs"
 import { listWidgets, parseFrontMatter, WIDGETS_DIR } from "./check-widgets.mjs"
 
@@ -13,7 +13,7 @@ const directives = (policy) => Object.fromEntries(policy.split("; ").map((d) => 
 
 test("the base runs only the widget's own scripts", () => {
   const p = directives(widgetCsp())
-  // No outside script, Grist's plugin API included: the build ships its own copy (_shared/plugin-api.mjs).
+  // No outside script, Grist's plugin API included: the build ships its own copy (create-grist-widget's src/plugin-api.mjs).
   assert.deepEqual(p["script-src"], ["'self'"])
   assert.deepEqual(p["object-src"], ["'none'"])
   assert.deepEqual(p["connect-src"], ["'self'"])

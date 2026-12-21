@@ -29,8 +29,8 @@ import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { jsGzipBytes } from "../ci/size-budget.mjs"
-import { parseCspExtra, PLUGIN_API_URL, specCsp } from "../../widgets/_shared/csp.mjs"
-import { checkPluginApi, PLUGIN_API_FILE } from "../../widgets/_shared/plugin-api.mjs"
+import { parseCspExtra, PLUGIN_API_URL, specCsp } from "../../packages/create-grist-widget/src/csp.mjs"
+import { checkPluginApi, PLUGIN_API_FILE } from "../../packages/create-grist-widget/src/plugin-api.mjs"
 import { reportUrlFor } from "../../widgets/_shared/report.mjs"
 import { strayFiles, UNRELEASED_PLACEHOLDER } from "./dist.mjs"
 
@@ -124,7 +124,7 @@ export function licenceAllowed(expression, allowed = ALLOWED_LICENCES) {
   }
 }
 
-/** Problems with the licences of what a built widget ships (dist/licenses.json, from _shared/vite.ts). */
+/** Problems with the licences of what a built widget ships (dist/licenses.json, from create-grist-widget's src/vite.mjs). */
 export function checkLicences(dir) {
   const file = join(dir, "dist", "licenses.json")
   if (!existsSync(file)) return ["dist/licenses.json is missing: build the widget before --sizes"]
@@ -310,9 +310,9 @@ export function checkStatic(slug, dir = join(WIDGETS_DIR, slug)) {
   if (!ACCESS.includes(data.access)) problems.push(`SPEC.md: access must be one of ${ACCESS.join(", ")}`)
   const have = sections(body)
   for (const s of SECTIONS) if (!have.includes(s)) problems.push(`SPEC.md: no "## ${s}" section`)
-  // The Content Security Policy's additions (widgets/_shared/csp.mjs), and
+  // The Content Security Policy's additions (packages/create-grist-widget/src/csp.mjs), and
   // the source page's only outside script, Grist's plugin API: the build
-  // replaces it with the copy it ships (_shared/plugin-api.mjs).
+  // replaces it with the copy it ships (plugin-api.mjs, next to it).
   const csp = parseCspExtra(specCsp(readFileSync(specPath, "utf8")))
   problems.push(...csp.problems.map((p) => `SPEC.md: ${p}`))
   const html = existsSync(join(dir, "index.html")) ? readFileSync(join(dir, "index.html"), "utf8") : ""

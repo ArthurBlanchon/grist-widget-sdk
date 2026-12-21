@@ -244,6 +244,7 @@ jobs:
           sparse-checkout: |
             /scripts/
             /widgets/_shared/
+            /packages/create-grist-widget/src/
             /widgets/*/SPEC.md
             /widgets/*/CHANGELOG.md
             /apps/www/package.json

@@ -54,6 +54,8 @@ test("the build and the check read csp: the same way", () => {
   // An empty value is empty, not the next line's key.
   assert.equal(specCsp("---\ncsp:\naccess: full\n---\n"), "")
   assert.equal(specCsp("# no front matter"), "")
+  // A SPEC.md saved on Windows: a dropped declaration would build, and be refused at run time.
+  assert.equal(specCsp("\uFEFF---\r\ncsp: connect-src https://api.example.com\r\n---\r\n# A\r\n"), "connect-src https://api.example.com")
 })
 
 test("the shipped plugin API is pinned: the committed file matches its sha512", () => {

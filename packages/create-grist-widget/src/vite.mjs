@@ -2,8 +2,9 @@
  * The Vite (and Vitest) configuration of a widget: React and Tailwind, the
  * widget's Content Security Policy (csp.mjs), Grist's plugin API shipped
  * with the build (plugin-api.mjs), and the licences of what the build ships.
- * The catalog's widgets build with it (widgets/_shared/vite.ts adds what
- * only they share), so a build setting changes once.
+ * A widget made from the template imports it as create-grist-widget/vite;
+ * the catalog's widgets build with it too (widgets/_shared/vite.ts adds what
+ * only they share), so a build setting changes once, for both.
  *
  * Plain JavaScript, with its types in vite.d.mts: a widget's Vite
  * configuration loads it from node_modules, where no TypeScript is compiled.
@@ -55,7 +56,10 @@ function packageName(specifier) {
 
 /** The licence and notice files a package ships: their text, as its licence asks to keep with copies. */
 function noticeText(dir) {
-  const files = readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice)(\.|-|$)/i.test(f)).sort()
+  const files = readdirSync(dir, { withFileTypes: true })
+    .filter((f) => f.isFile() && /^(licen[cs]e|copying|notice)(\.|-|$)/i.test(f.name))
+    .map((f) => f.name)
+    .sort()
   return files.map((f) => readFileSync(path.join(dir, f), "utf8").trim()).join("\n\n")
 }
 
@@ -199,6 +203,7 @@ export function pluginApiPlugin(widgetDir) {
 /** @param {string} widgetDir */
 export function widgetViteConfig(widgetDir) {
   const pluginApi = pluginApiPlugin(widgetDir)
+  const pkg = JSON.parse(readFileSync(path.join(widgetDir, "package.json"), "utf8"))
   return {
     // Relative URLs: a released version works at any path, on both origins.
     base: "./",
@@ -206,7 +211,10 @@ export function widgetViteConfig(widgetDir) {
     // The widget's folder name and version, for a "Report a problem" link.
     define: {
       __WIDGET_SLUG__: JSON.stringify(path.basename(widgetDir)),
-      __WIDGET_VERSION__: JSON.stringify(JSON.parse(readFileSync(path.join(widgetDir, "package.json"), "utf8")).version),
+      __WIDGET_VERSION__: JSON.stringify(pkg.version),
+      // The create-grist-widget version the widget's template files are from
+      // (src/vite-env.d.ts declares it); null where there is none.
+      __CREATE_GRIST_WIDGET_VERSION__: JSON.stringify(pkg.createGristWidgetVersion ?? null),
     },
     resolve: {
       alias: {

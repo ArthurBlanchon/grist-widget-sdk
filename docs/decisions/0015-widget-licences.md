@@ -20,7 +20,8 @@ GPL-3.0), through Mermaid 12's default ELK layout.
 
 - **What counts is what the build ships:** the modules the output chunks
   render, the assets' source files, and the packages the widget's CSS
-  `@import`s. `widgets/_shared/vite.ts` writes them to `dist/licenses.json`.
+  `@import`s. The build (`packages/create-grist-widget/src/vite.mjs`) writes them to
+  `dist/licenses.json`.
 - **The allow list:** MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0,
   0BSD, Unlicense, CC0-1.0, BlueOak-1.0.0, and OFL-1.1 for fonts. These are
   permissive, or public-domain-like, and need only their notice kept.

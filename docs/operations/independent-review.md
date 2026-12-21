@@ -80,8 +80,8 @@ AGENTS.md and docs/decisions/.
   .github/ and scripts/.
 - Each widget it raises: from the commit its last release.json in
   widgets-dist names (none: its whole directory), diff widgets/<slug>/,
-  widgets/_shared/, packages/core/, the lockfile, pnpm-workspace.yaml,
-  .github/ and scripts/.
+  widgets/_shared/, packages/core/, packages/create-grist-widget/src/, the
+  lockfile, pnpm-workspace.yaml, .github/ and scripts/.
 - A publication: from the commit the site branch's newest commit names
   ("From <sha>."), diff apps/www/, scripts/build-site.mjs, scripts/site/
   and .github/workflows/.

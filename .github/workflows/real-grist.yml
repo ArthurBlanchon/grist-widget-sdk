@@ -6,8 +6,9 @@ name: Real Grist
 # the pin (GRIST_IMAGE in create-grist-widget's grist-local.mjs) moves.
 # docs/operations/testing.md (Real Grist) says when to launch it. Its jobs:
 #   - `catalog`: every catalog widget, with axe, both themes and no console
-#     error, then again in Firefox (it renders, no console error, axe), then
-#     Grist's gallery listing the catalog (ADR 0014);
+#     error, the template the same way, the widgets again in Firefox (it
+#     renders, no console error, axe), then Grist's gallery listing the
+#     catalog (ADR 0014);
 #   - `write-round-trip` and `ref-read`: the SDK's writes and declared
 #     references in a real Grist (ADR 0022).
 #
@@ -71,6 +72,14 @@ jobs:
         run: |
           dirs=$(find widgets -mindepth 1 -maxdepth 1 -type d ! -name '_*' | sort)
           pnpm e2e:grist $dirs --axe --themes --strict-console --standard --out "$RUNNER_TEMP/screenshots"
+      # The template, built the way a scaffold builds (create-grist-widget/vite:
+      # its policy, its own copy of Grist's plugin API), in the same Grist: the
+      # catalog's widgets prove the build, not the template's page under it.
+      - name: The template in that Grist, with axe, both themes and no console error
+        if: always() && steps.e2e.outcome != 'skipped'
+        run: |
+          pnpm --filter grist-widget-template-vite build
+          pnpm e2e:grist templates/grist-widget-template-vite --axe --themes --strict-console --out "$RUNNER_TEMP/screenshots/template"
       # The same widgets in Firefox, on the same build and image: each one
       # renders past GristBoundary with no uncaught exception, no console
       # error and axe passing. No themes, standard criteria or comparison

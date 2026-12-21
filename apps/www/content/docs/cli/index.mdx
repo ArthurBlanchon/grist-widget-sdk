@@ -325,7 +325,9 @@ export function Preview({ blobUrl, name }: { blobUrl: string; name: string }) {
 ```
 
 A component `shadcn add` wrote into `src/components/ui/` is checked like the
-rest of the widget.
+rest of the widget. The rule sees HTML elements only: a component that
+forwards `href` or `src` to one (`<BreadcrumbLink href={…}>`) has to be given
+`httpUrl(…)` too, and lint won't say so.
 
 ## The bundled deploy pipeline
 

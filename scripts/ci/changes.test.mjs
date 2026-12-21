@@ -49,6 +49,11 @@ test("a catalog widget's spec or package.json builds the site too: its catalog p
   assert.equal(changedJobs(["scripts/widgets/check-widgets.mjs"]).lint, true)
 })
 
+test("the lint rules the template and the catalog re-export lint both", () => {
+  const jobs = pr(["packages/create-grist-widget/src/eslint.mjs"])
+  assert.deepEqual(jobs, { ...none, cli: true, lint: true, widgets: true })
+})
+
 test("everything the site reads from outside apps/www builds it: type tables and imports", () => {
   const root = fileURLToPath(new URL("../..", import.meta.url))
   const www = join(root, "apps/www")

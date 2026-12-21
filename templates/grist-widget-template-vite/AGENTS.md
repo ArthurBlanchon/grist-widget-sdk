@@ -79,7 +79,8 @@ mapping, and rendering all live in `src/app/App.tsx`: that's the file to edit.
   the reason: `// eslint-disable-next-line no-restricted-syntax -- <why this URL is safe>`.
   A component `shadcn add` wrote is checked like the rest: fix it rather than disable the
   rule (shadcn's `chart` sets a `<style>` through `dangerouslySetInnerHTML`; pass the CSS
-  as the element's children instead).
+  as the element's children instead). Lint sees HTML elements only: a component that
+  forwards `href` or `src` (`<BreadcrumbLink href={…}>`) needs `httpUrl(…)` too.
 
 ## Operating contract
 

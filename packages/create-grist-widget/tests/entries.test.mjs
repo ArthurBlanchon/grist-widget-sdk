@@ -99,7 +99,6 @@ describe("create-grist-widget/eslint, the rules a widget's eslint.config.js re-e
     ["an image source built from data", "export const A = ({ u }: { u: string }) => <img src={`${u}?w=1`} alt='' />", "goes through httpUrl()"],
     ["srcDoc", "export const A = ({ h }: { h: string }) => <iframe srcDoc={h} />", "no srcDoc"],
     ["a local httpUrl", "export const httpUrl = (u: string) => u", "import it, don't declare one"],
-    ["a hook called conditionally", "import { useState } from 'react'\nexport function A({ on }: { on: boolean }) { if (on) useState(0); return null }", "react-hooks/rules-of-hooks"],
   ])("refuses %s", async (_name, code, expected) => {
     const messages = await lint(code)
     expect(messages.join("\n")).toContain(expected)

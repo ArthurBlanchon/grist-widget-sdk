@@ -3,7 +3,8 @@
 - **Status:** accepted
 - **Date:** 2026-11-15
 - **Amended:** 2026-11-21: scripts from the widget's own files only; each
-  build ships a pinned copy of the plugin API (below)
+  build ships a pinned copy of the plugin API (below). 2026-12-21: a widget
+  made from the template gets the same build (last point of the decision)
 
 ## Context
 
@@ -51,6 +52,11 @@ host, `connect-src` the hosts the spec declares".
   map; and refuses any outside script but the plugin API in the source page.
 - **The e2e check fails on any refusal** in the widget's frames, the ones
   that inherit its policy (`srcdoc`, `blob:`) included.
+- **A widget made from the template gets the same build**
+  (`create-grist-widget/vite`): the same policy and the same plugin API
+  shipped with it, its additions declared in the `csp:` of a `SPEC.md` at
+  its root. `check-widgets` is the catalog's; `create-grist-widget check`
+  prints a template widget's refusals.
 
 ## Consequences
 

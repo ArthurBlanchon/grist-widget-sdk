@@ -255,10 +255,16 @@ export function selfReloadScript() {
 `
 }
 
-/** The tag that loads it, naming this build's short SHA. */
+/**
+ * What marks a page as the dev channel's: the smokes and the canary look for
+ * it in the page, as they did in the inline script the deploy wrote up to 0.11.
+ */
+export const DEV_CHANNEL_MARKER = "grist-widget-sdk dev channel"
+
+/** The tag that loads it, naming this build's short SHA, after a comment carrying the marker. */
 export function selfReloadTag(sha) {
   const value = String(sha).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")
-  return `<script src="${DEV_RELOAD_FILE}" data-sha="${value}"></script>`
+  return `<!-- ${DEV_CHANNEL_MARKER}: reloads when a newer build is published -->\n<script src="${DEV_RELOAD_FILE}" data-sha="${value}"></script>`
 }
 
 /**
@@ -268,7 +274,7 @@ export function selfReloadTag(sha) {
 export function injectSelfReload(html, sha) {
   const out = html
     .replace(/<script>\s*\/\* grist-widget-sdk dev channel[\s\S]*?<\/script>\s*/g, "")
-    .replace(new RegExp(`<script src="${DEV_RELOAD_FILE.replace(".", "\\.")}" data-sha="[^"]*"></script>\\s*`, "g"), "")
+    .replace(new RegExp(`(<!-- ${DEV_CHANNEL_MARKER}[^>]*-->\\s*)?<script src="${DEV_RELOAD_FILE.replace(".", "\\.")}" data-sha="[^"]*"></script>\\s*`, "g"), "")
   const tag = selfReloadTag(sha) + "\n"
   if (out.includes("</body>")) return out.replace("</body>", tag + "</body>")
   return out + tag

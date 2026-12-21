@@ -33,6 +33,8 @@ describe("the dev channel's reload", () => {
     for (const sha of ["abc1234", "def5678"]) placeTarget({ siteDir: site, channel: "dev", distDir: dist, sha, ref: "refs/heads/dev" })
     const html = readFileSync(path.join(site, "dev", "index.html"), "utf8")
     expect(html.match(/<script[^>]*>/g)).toEqual([`<script type="module" src="/w/dev/assets/index.js">`, `<script src="${DEV_RELOAD_FILE}" data-sha="def5678">`])
+    // Once, and with the marker the smokes and the canary look for in the page.
+    expect(html.split("grist-widget-sdk dev channel")).toHaveLength(2)
     expect(readFileSync(path.join(site, "dev", DEV_RELOAD_FILE), "utf8")).toBe(selfReloadScript())
     expect(JSON.parse(readFileSync(path.join(site, "dev", "version.json"), "utf8")).sha).toBe("def5678")
   })

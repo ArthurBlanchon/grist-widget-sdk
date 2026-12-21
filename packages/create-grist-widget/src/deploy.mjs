@@ -17,7 +17,7 @@
 //                                        -- read by the showcase hub/notice)
 //
 //   dev (push to dev)
-//     - mutable    /<repo>/dev/          (+ version.json + self-reload)
+//     - mutable    /<repo>/dev/          (+ version.json + dev-reload.js)
 //
 // Design notes: dependency-free (node builtins only). Pure helpers are
 // exported for testing; the CLI is a thin dispatch in bin/grist-widget-deploy.mjs.
@@ -219,12 +219,18 @@ export function plan(siteDir, repo, event, ref, { force = false, ownerRepo = nul
   }
 }
 
-/** The dev-only self-reload snippet, embedding this build's short SHA. */
-export function selfReloadSnippet(sha) {
-  return `<script>
-/* grist-widget-sdk dev channel: auto-reload when a newer build is published. */
+/** The dev channel's reload script, a file next to its page: a page's Content Security Policy refuses an inline one. */
+export const DEV_RELOAD_FILE = "dev-reload.js"
+
+/**
+ * That file: the same in every deploy. The build it runs in is the
+ * `data-sha` of the tag that loads it.
+ */
+export function selfReloadScript() {
+  return `/* grist-widget-sdk dev channel: auto-reload when a newer build is published. */
 (function () {
-  var CURRENT = ${JSON.stringify(sha)};
+  var CURRENT = document.currentScript && document.currentScript.dataset.sha;
+  if (!CURRENT) return;
   var POLL_MS = 5000;
   async function check() {
     try {
@@ -246,19 +252,32 @@ export function selfReloadSnippet(sha) {
            // black screen up for ~5s on a fresh visit.
   setInterval(check, POLL_MS);
 })();
-</script>`
+`
 }
 
-/** Insert the snippet just before </body> (or append if none). Idempotent-ish: strips a prior block first. */
+/**
+ * What marks a page as the dev channel's: the smokes and the canary look for
+ * it in the page, as they did in the inline script the deploy wrote up to 0.11.
+ */
+export const DEV_CHANNEL_MARKER = "grist-widget-sdk dev channel"
+
+/** The tag that loads it, naming this build's short SHA, after a comment carrying the marker. */
+export function selfReloadTag(sha) {
+  const value = String(sha).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")
+  return `<!-- ${DEV_CHANNEL_MARKER}: reloads when a newer build is published -->\n<script src="${DEV_RELOAD_FILE}" data-sha="${value}"></script>`
+}
+
+/**
+ * Insert the tag just before </body> (or append if none), in place of an
+ * earlier one, or of the inline script the deploy wrote up to 0.11.
+ */
 export function injectSelfReload(html, sha) {
-  const marker = "grist-widget-sdk dev channel"
-  let out = html
-  if (out.includes(marker)) {
-    out = out.replace(/<script>\s*\/\* grist-widget-sdk dev channel[\s\S]*?<\/script>\s*/g, "")
-  }
-  const snippet = selfReloadSnippet(sha) + "\n"
-  if (out.includes("</body>")) return out.replace("</body>", snippet + "</body>")
-  return out + snippet
+  const out = html
+    .replace(/<script>\s*\/\* grist-widget-sdk dev channel[\s\S]*?<\/script>\s*/g, "")
+    .replace(new RegExp(`(<!-- ${DEV_CHANNEL_MARKER}[^>]*-->\\s*)?<script src="${DEV_RELOAD_FILE.replace(".", "\\.")}" data-sha="[^"]*"></script>\\s*`, "g"), "")
+  const tag = selfReloadTag(sha) + "\n"
+  if (out.includes("</body>")) return out.replace("</body>", tag + "</body>")
+  return out + tag
 }
 
 /**
@@ -339,6 +358,7 @@ export function placeTarget({ siteDir, channel, version, distDir, sha, ref, repo
     )
     const indexPath = join(devDir, "index.html")
     if (existsSync(indexPath)) {
+      writeFileSync(join(devDir, DEV_RELOAD_FILE), selfReloadScript())
       writeFileSync(indexPath, injectSelfReload(readFileSync(indexPath, "utf8"), sha))
     }
     return { placed: "dev" }

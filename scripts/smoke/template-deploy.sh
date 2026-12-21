@@ -133,6 +133,7 @@ test -f "$RUN2/site/dev/version.json" || { echo "::error::dev/version.json missi
 node -e 'const m = require(process.argv[1]); if (m.published !== false || m.gristWidgetSdk?.channel !== "dev") process.exit(1)' \
   "$RUN2/site/dev/grist-widget.json" || { echo "::error::dev/grist-widget.json missing or not marked dev"; exit 1; }
 grep -q "grist-widget-sdk dev channel" "$RUN2/site/dev/index.html" || { echo "::error::self-reload snippet missing"; exit 1; }
+grep -q 'src="dev-reload.js" data-sha="dev1234"' "$RUN2/site/dev/index.html" && test -f "$RUN2/site/dev/dev-reload.js" || { echo "::error::dev/dev-reload.js, or the tag that loads it, missing"; exit 1; }
 
 echo "== 5/11 concurrent push: finalize must rebase-and-retry, not lose either commit"
 RUN3="$WORK/run3"

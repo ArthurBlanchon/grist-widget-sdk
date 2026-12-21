@@ -60,8 +60,11 @@ export const RULES = {
     "scripts/real-grist/e2e-grist.mjs",
     // The widgets' build: its configuration, their CSP, the plugin API it ships.
     "packages/create-grist-widget/src/vite.mjs",
+    "packages/create-grist-widget/src/vite.d.mts",
     "packages/create-grist-widget/src/csp.mjs",
+    "packages/create-grist-widget/src/csp.d.mts",
     "packages/create-grist-widget/src/plugin-api.mjs",
+    "packages/create-grist-widget/src/plugin-api.d.mts",
     "packages/create-grist-widget/src/plugin-api/",
     "packages/create-grist-widget/src/check.mjs",
     "packages/create-grist-widget/src/grist-local.mjs",

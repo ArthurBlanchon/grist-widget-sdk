@@ -1,5 +1,12 @@
 # create-grist-widget
 
+## 0.13.1
+
+### Patch Changes
+
+- 76b6316: `create-grist-widget spec` checks a widget's `SPEC.md` against its tests and its declaration: every acceptance criterion (`- **AC-1** …`) is named by a test (`it("AC-1 …")`) or says `(no test: <why>; proof: <where>)`; the `## Columns` table, the `title:` and the `access:` are the ones `defineGristWidget()` declares (a column's Grist type: the table a reference points to, `Ref:People`, may be written or left out); and `**AC-volume**`, when the spec lists it under `## Standard criteria`, has a test that calls `expectVolume()`. It is the check the catalog's widgets pass, without the catalog's own rules. Existing widgets have nothing to do: a widget without a `SPEC.md` doesn't run it.
+- f208d28: A scaffolded widget starts with a `SPEC.md`: its job, its columns, its access and its acceptance criteria, each named by a test of `src/app/App.test.tsx` (`it("AC-1 …")`), and the standard criteria it answers for (5,000 rows within 3,000 DOM nodes, the keyboard, a narrow panel, a read-only document), to keep or remove. `pnpm spec` checks them, and so does `ci.yml` on every pull request. Existing widgets can run `create-grist-widget upgrade`: it adds the `spec` script and the CI step (and the widget's `AGENTS.md`, a template file, now says changes start in `SPEC.md`), which do nothing until the widget's `SPEC.md` names a criterion (`**AC-1**`): a widget without a `SPEC.md`, or with one that only declares its `csp:`, is left alone (copy the template's sections as a start).
+
 ## 0.13.0
 
 ### Minor Changes

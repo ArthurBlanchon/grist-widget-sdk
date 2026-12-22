@@ -49,5 +49,5 @@ export const demo: GristWidgetDemo = {
       ],
     },
   },
-  mapping: { Fields: ["Title", "Status", "Priority", "Scheduled", "Done", "Hours", "Technician", "Notes"] },
+  // No mapping: the form shows every column, the widget as it is first added to a document.
 }

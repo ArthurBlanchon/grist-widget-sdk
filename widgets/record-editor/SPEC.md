@@ -117,3 +117,5 @@ Not planned:
 Interventions: a table of about twenty interventions (title, a Status
 choice, a Priority choice, a date, a done switch, hours as a number, notes,
 a reference to a Technicians table), and a Technicians table of five names.
+No column is mapped to Fields: the demo is the widget as it is first added,
+every column in the form, so the real-Grist check runs that mode.

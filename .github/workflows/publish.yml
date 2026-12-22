@@ -437,7 +437,9 @@ jobs:
             git fetch --no-tags -q ../widgets-dist "$WIDGETS_COMMIT"
             git push --no-verify origin "$WIDGETS_COMMIT:refs/heads/widgets-dist"
           fi
-          git fetch --no-tags -q ../site-branch "$SITE_COMMIT"
+          # site-branch fetched site at depth 1, so its parent is a shallow root there:
+          # without --update-shallow this fetch refuses the commit, and the push fails.
+          git fetch --no-tags -q --update-shallow ../site-branch "$SITE_COMMIT"
           # Fails if site moved since the commit above read it.
           git push --no-verify --force-with-lease="refs/heads/site:$SITE_PARENT" origin "$SITE_COMMIT:refs/heads/site"
           echo "Published the site $VERSION ($SITE_COMMIT)." >> "$GITHUB_STEP_SUMMARY"

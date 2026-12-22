@@ -270,9 +270,11 @@ a file to copy. It sets up React, Tailwind, the `@` alias and Vitest
 (jsdom), and `pnpm build` adds three things to `dist/`:
 
 - **A Content Security Policy**, written into the built page as a `<meta>`:
-  scripts, styles, images, fonts and requests from the widget's own files
-  only, with no inline script and no eval. A widget that reaches another
-  host declares it in the front matter of a `SPEC.md` at its root:
+  scripts and requests from the widget's own files only, with no inline
+  script and no eval; styles, images and fonts from its own files too, or
+  inline (a `style` attribute, a `data:` or `blob:` image, a `data:` font).
+  A widget that reaches another host declares it in the front matter of a
+  `SPEC.md` at its root:
 
   ```md title="SPEC.md"
   ---

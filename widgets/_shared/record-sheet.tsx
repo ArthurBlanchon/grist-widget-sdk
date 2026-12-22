@@ -9,10 +9,11 @@ import { Button } from "@shared/ui/button"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@shared/ui/sheet"
 import { CheckIcon, ExternalLinkIcon, Trash2Icon, XIcon } from "lucide-react"
 
-import { isHyperlink, linkOf } from "./card-fields"
+import { isHyperlink, linkOf } from "@shared/links"
 
-type Text = (key: PanelKey, vars?: Readonly<Record<string, string | number>>) => string
-export type PanelKey =
+type Text = (key: RecordSheetKey, vars?: Readonly<Record<string, string | number>>) => string
+/** The words the sheet shows: each widget writes its own (a card, a task). */
+export type RecordSheetKey =
   | "panelHint"
   | "panelReadOnly"
   | "save"
@@ -32,15 +33,16 @@ export type PanelKey =
   | "openLink"
 
 /**
- * The selected card's row in a side panel (#167): the table's columns the
- * widget's settings don't hide, in their order, each edited by its type with
- * the Record editor's form, a formula shown, a link offered to open.
- * Grist sends a widget only its mapped columns, so the row is read from the
- * table itself. Mounted per row: a draft is the row's, and goes when the
- * panel closes. shadcn's Sheet: the board behind is inert, Escape closes
- * it, and the focus goes back to the card.
+ * A row in a side panel (the Kanban board's card, the Gantt chart's task):
+ * the table's columns the widget's settings don't hide (form-fields.tsx), in
+ * their order, each edited by its type with the Record editor's form, a
+ * formula shown, a link offered to open. Grist sends a widget only its
+ * mapped columns, so the row is read from the table itself. Mounted per
+ * row: a draft is the row's, and goes when the panel closes. shadcn's Sheet:
+ * the widget behind is inert, Escape closes it, and the focus goes back to
+ * what opened it.
  */
-export function CardPanel({
+export function RecordSheet({
   title,
   rowId,
   tableId,
@@ -52,6 +54,7 @@ export function CardPanel({
   onSave,
   onDelete,
   t,
+  idPrefix = "record-field",
 }: {
   title: string
   rowId: number
@@ -67,6 +70,8 @@ export function CardPanel({
   onSave: (cells: Record<string, unknown>) => Promise<void>
   onDelete: () => Promise<void>
   t: Text
+  /** The fields' ids start with it. */
+  idPrefix?: string
 }) {
   const fields = useMemo(() => columns.map((c) => fieldOf(c)), [columns])
   const hyperlinks = useMemo(() => new Set(columns.filter(isHyperlink).map((c) => c.colId)), [columns])
@@ -132,7 +137,7 @@ export function CardPanel({
               return (
                 <div key={f.colId} className="flex flex-col gap-1">
                   <FieldRow
-                    idPrefix="card-field"
+                    idPrefix={idPrefix}
                     field={f}
                     value={value(f.colId)}
                     options={f.refTable ? options[refKey(f)] : undefined}

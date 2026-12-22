@@ -1,6 +1,5 @@
 import { afterEach, beforeAll, it, vi } from "vitest"
-import { cleanup, installJsdomStubs } from "grist-widget-sdk/emulator/testing"
-import { expectVolume, VOLUME_TIMEOUT_MS } from "@shared/testing"
+import { cleanup, installJsdomStubs, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 
 import App, { widget } from "./App"
 import { demo } from "./demo"

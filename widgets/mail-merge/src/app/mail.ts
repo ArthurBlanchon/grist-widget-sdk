@@ -1,4 +1,4 @@
-import { cellText } from "@shared/cell-text"
+import { cellText } from "grist-widget-sdk"
 
 /** Templates as text: `{{Column}}` is the row's cell, written as text. */
 

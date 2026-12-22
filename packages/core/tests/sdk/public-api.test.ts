@@ -37,6 +37,8 @@ const ROOT = [
   "mergeGristAttachmentCellValue",
   // Links and sources from data
   "httpUrl",
+  // A cell read as text
+  "cellText",
   // The widget's own words
   "defineMessages",
   "useMessages",
@@ -75,6 +77,9 @@ const EMULATOR_TESTING = [
   "renderWithGrist",
   "smokeTestWidget",
   "installJsdomStubs",
+  "expectVolume",
+  "VOLUME_NODES",
+  "VOLUME_TIMEOUT_MS",
   "actionsOf",
   "eventsOf",
   "waitForEvent",

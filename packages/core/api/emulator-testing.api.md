@@ -27,6 +27,9 @@ export { cleanup }
 // @public
 export function eventsOf(emulator: GristEmulator): readonly EmulatorEvent[];
 
+// @public
+export function expectVolume(ui: ReactElement, widget: GristWidget, demo: GristWidgetDemo, options?: VolumeOptions): Promise<number>;
+
 export { fireEvent }
 
 // @public
@@ -77,6 +80,18 @@ export type SmokeTestWidgetOptions = {
     Settings?: ComponentType;
     document?: GristReplicaDocument;
     timeout?: number;
+};
+
+// @public
+export const VOLUME_NODES = 3000;
+
+// @public
+export const VOLUME_TIMEOUT_MS = 60000;
+
+// @public
+export type VolumeOptions = {
+    unique?: string[];
+    widgetOptions?: Record<string, unknown>;
 };
 
 export { waitFor }

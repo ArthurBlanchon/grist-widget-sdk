@@ -2,7 +2,7 @@
 // section's rows come decoded, fetchRows(tableId) gives the stored form.
 import { describe, expect, it } from "vitest"
 
-import { cellText } from "./cell-text"
+import { cellText } from "grist-widget-sdk"
 import { display, fieldOf, fromForm, toForm } from "./grist-fields"
 import { fromStored } from "./stored"
 

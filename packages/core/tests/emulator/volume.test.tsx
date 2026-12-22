@@ -1,7 +1,12 @@
-import { describe, expect, it } from "vitest"
-import { defineGristWidget, type GristWidgetDemo } from "grist-widget-sdk"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import React from "react"
+import { cleanup } from "@testing-library/react"
 
-import { volumeDocument } from "./testing"
+import { defineGristWidget, type GristWidgetDemo } from "../../src/sdk"
+import { expectVolume, VOLUME_NODES, VOLUME_TIMEOUT_MS } from "../../src/emulator/testing"
+import { VOLUME_ROWS, volumeDocument } from "../../src/emulator/testing/volume"
+
+afterEach(cleanup)
 
 const widget = defineGristWidget({
   title: "Probe",
@@ -57,4 +62,52 @@ describe("volumeDocument", () => {
     expect(() => volumeDocument(widget, { ...demo, table: "Nope" })).toThrow(/no table Nope/)
     expect(() => volumeDocument(widget, { tables: { Sales: { ...demo.tables.Sales!, rows: [] } } })).toThrow(/has no rows/)
   })
+})
+
+describe("expectVolume", () => {
+  /** A widget that makes `perRow` DOM nodes for each of its first `shown` rows. */
+  function Probe({ shown, perRow = 1 }: { shown: number; perRow?: number }) {
+    const rows = widget.useGrist().mappedRecords ?? []
+    return (
+      <ul aria-label={`${rows.length} rows`}>
+        {rows.slice(0, shown).map((r) => (
+          <li key={r.id}>{Array.from({ length: perRow - 1 }, (_, i) => <i key={i} />)}{String(r.Label)}</li>
+        ))}
+      </ul>
+    )
+  }
+
+  it("resolves to the DOM nodes of a widget that shows a window of its 5,000 rows", async () => {
+    const nodes = await expectVolume(<Probe shown={100} />, widget, demo)
+    expect(document.querySelector("ul")!.getAttribute("aria-label")).toBe(`${VOLUME_ROWS} rows`)
+    expect(nodes).toBeGreaterThan(100)
+    expect(nodes).toBeLessThanOrEqual(VOLUME_NODES)
+  }, VOLUME_TIMEOUT_MS)
+
+  it("throws, with the count, for a widget over the budget", async () => {
+    await expect(expectVolume(<Probe shown={VOLUME_NODES + 1} />, widget, demo)).rejects.toThrow(
+      new RegExp(`^volume: \\d+ DOM nodes for ${VOLUME_ROWS} rows; the budget is ${VOLUME_NODES}$`),
+    )
+  }, VOLUME_TIMEOUT_MS)
+
+  it("throws for a widget that throws: the SDK's crash screen is not the widget", async () => {
+    // The SDK throws the widget's error again outside React; taken here, as a test's runner would report it.
+    const uncaught: unknown[] = []
+    const take = (e: ErrorEvent) => {
+      e.preventDefault()
+      uncaught.push(e.error)
+    }
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    window.addEventListener("error", take)
+    function Broken(): never {
+      throw new Error("too many rows")
+    }
+    try {
+      await expect(expectVolume(<Broken />, widget, demo)).rejects.toThrow(/^volume: the widget threw with 5000 rows/)
+      expect(uncaught.map(String)).toContain("Error: too many rows")
+    } finally {
+      window.removeEventListener("error", take)
+      vi.restoreAllMocks()
+    }
+  }, VOLUME_TIMEOUT_MS)
 })

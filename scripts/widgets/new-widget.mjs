@@ -139,8 +139,7 @@ export default function App() {
 `,
     "src/app/App.test.tsx": `import "@testing-library/jest-dom/vitest"
 import { afterEach, expect, it } from "vitest"
-import { cleanup, renderWithGrist, screen } from "grist-widget-sdk/emulator/testing"
-import { expectVolume, VOLUME_TIMEOUT_MS } from "@shared/testing"
+import { cleanup, expectVolume, renderWithGrist, screen, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 
 import App, { widget } from "./App"
 import { demo } from "./demo"

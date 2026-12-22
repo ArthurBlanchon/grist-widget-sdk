@@ -1,28 +1,30 @@
 /**
- * The standard criterion AC-volume (ADR 0018): a widget renders 5,000 rows
- * with at most VOLUME_NODES DOM nodes. The rows are its demo data's, the
- * widget's table repeated to 5,000, in a document built as the demo's is:
- * every table, the demo's mapping (several columns under one declared
- * column included), references to their tables, cells as Grist stores them.
+ * A widget under volume: it renders 5,000 rows with at most VOLUME_NODES DOM
+ * nodes. The rows are its demo data's, the widget's table repeated to 5,000,
+ * in a document built as the demo's is: every table, the demo's mapping
+ * (several columns under one declared column included), references to their
+ * tables, cells as Grist stores them.
  */
 import type { ReactElement } from "react"
-import { expect } from "vitest"
-import type { GristReplicaColumn, GristReplicaDocument, GristWidget, GristWidgetDemo, GristWidgetColumnMap } from "grist-widget-sdk"
-import { renderWithGrist } from "grist-widget-sdk/emulator/testing"
+
+import { CHROME_MESSAGES } from "../../sdk/chrome-messages"
+import type { GristWidget } from "../../sdk/define-widget"
+import type { GristWidgetDemo } from "../../sdk/demo"
+import type { GristReplicaColumn, GristReplicaDocument } from "../../sdk/replica-document"
+import type { GristWidgetColumnMap } from "../../sdk/types"
+import { renderWithGrist } from "./render-with-grist"
 
 /** The most DOM nodes a widget may make for VOLUME_ROWS rows. */
 export const VOLUME_NODES = 3000
+/** The rows expectVolume() gives the widget. */
 export const VOLUME_ROWS = 5000
 /** A volume test's own timeout: a widget over budget takes long to render, and the count says by how much. */
 export const VOLUME_TIMEOUT_MS = 60_000
 
 /** The DOM nodes the page holds now. */
-export const domNodes = (): number => document.body.getElementsByTagName("*").length
+const domNodes = (): number => document.body.getElementsByTagName("*").length
 
-/**
- * The demo's document with its widget table's rows repeated to `count`, and
- * the mapping of the widget's declared columns to its columns.
- */
+/** What expectVolume() takes beside the widget and its demo data. */
 export type VolumeOptions = {
   /** The widget table's columns whose value is made distinct on every row: the worst case for a widget that groups by them. */
   unique?: string[]
@@ -30,6 +32,10 @@ export type VolumeOptions = {
   widgetOptions?: Record<string, unknown>
 }
 
+/**
+ * The demo's document with its widget table's rows repeated to `count`, and
+ * the mapping of the widget's declared columns to its columns.
+ */
 export function volumeDocument(
   widget: GristWidget,
   demo: GristWidgetDemo,
@@ -105,27 +111,40 @@ function stored(type: string, value: unknown): unknown {
   return value
 }
 
+const titles = (key: "connectingTitle" | "openInGristTitle" | "errorTitle" | "accessTitle" | "mappingTitle" | "crashTitle"): string[] =>
+  Object.values(CHROME_MESSAGES).map((m) => m[key])
+
 /** The screens the SDK shows before a widget renders: counting them would measure nothing. */
-const WAITING = ["Connecting to Grist", "Open inside Grist", "Something went wrong", "Map your columns"]
+const WAITING = (["connectingTitle", "openInGristTitle", "errorTitle", "accessTitle", "mappingTitle"] as const).flatMap(titles)
+/** The screen the SDK shows in place of a widget that threw: a few nodes, and no widget. */
+const CRASHED = titles("crashTitle")
+
+/** The title of the SDK screen the page shows, if it shows one of `screens`. */
+function sdkScreen(screens: string[]): string | undefined {
+  for (const h of document.querySelectorAll('[role="status"] h2, [role="alert"] h2')) {
+    const title = h.textContent?.trim() ?? ""
+    if (screens.includes(title)) return title
+  }
+  return undefined
+}
 
 /** Whether the widget itself is on the page: some content, and none of the SDK's waiting screens. */
 function widgetRendered(): boolean {
-  for (const h of document.querySelectorAll('[role="status"] h2, [role="alert"] h2')) {
-    if (WAITING.includes(h.textContent?.trim() ?? "")) return false
-  }
+  if (sdkScreen(WAITING)) return false
   return domNodes() > 5 && (document.body.textContent?.trim().length ?? 0) > 0
 }
 
 /**
  * The DOM nodes once the widget has rendered and the page has stopped
- * changing for half a second; an error if it never renders.
+ * changing for half a second; an error if it never renders, or throws.
  */
-async function settledNodes(limitMs = VOLUME_TIMEOUT_MS - 5_000): Promise<number> {
+async function settledNodes(rows: number, limitMs = VOLUME_TIMEOUT_MS - 5_000): Promise<number> {
   const until = Date.now() + limitMs
   let last = -1
   let steady = 0
   while (Date.now() < until) {
     await new Promise((r) => setTimeout(r, 100))
+    if (sdkScreen(CRASHED)) throw new Error(`volume: the widget threw with ${rows} rows (the page shows "${sdkScreen(CRASHED)}")`)
     if (!widgetRendered()) {
       steady = 0
       continue
@@ -135,14 +154,18 @@ async function settledNodes(limitMs = VOLUME_TIMEOUT_MS - 5_000): Promise<number
     last = now
     if (steady >= 5) return now
   }
-  if (last < 0) throw new Error(`volume: the widget didn't render within ${limitMs} ms`)
+  if (last < 0) {
+    const screen = sdkScreen(WAITING)
+    throw new Error(`volume: the widget didn't render within ${limitMs} ms${screen ? ` (the page shows "${screen}")` : ""}`)
+  }
   return last
 }
 
 /**
- * AC-volume: `ui` (the widget) on its demo data's widget table repeated to
- * 5,000 rows renders with at most VOLUME_NODES DOM nodes. Give the test
- * VOLUME_TIMEOUT_MS: `it("AC-volume …", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)`.
+ * `ui` (the widget) on its demo data's widget table repeated to 5,000 rows
+ * renders with at most VOLUME_NODES DOM nodes, or this throws and says by
+ * how much. Resolves to the count. Give the test VOLUME_TIMEOUT_MS:
+ * `it("renders 5,000 rows", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)`.
  */
 export async function expectVolume(ui: ReactElement, widget: GristWidget, demo: GristWidgetDemo, options: VolumeOptions = {}): Promise<number> {
   const { document, mapping } = volumeDocument(widget, demo, VOLUME_ROWS, options)
@@ -151,7 +174,7 @@ export async function expectVolume(ui: ReactElement, widget: GristWidget, demo: 
     emulator: { document, ...(options.widgetOptions ? { widgetOptions: options.widgetOptions } : {}) },
   })
   emulator.setColumnMappings(mapping)
-  const nodes = await settledNodes()
-  expect(nodes, `${nodes} DOM nodes for ${VOLUME_ROWS} rows; the budget is ${VOLUME_NODES} (ADR 0018)`).toBeLessThanOrEqual(VOLUME_NODES)
+  const nodes = await settledNodes(VOLUME_ROWS)
+  if (nodes > VOLUME_NODES) throw new Error(`volume: ${nodes} DOM nodes for ${VOLUME_ROWS} rows; the budget is ${VOLUME_NODES}`)
   return nodes
 }

@@ -81,6 +81,39 @@ stand-ins for whichever is missing. For your other tests, call
 `installJsdomStubs()` at the top of the test file or in a Vitest setup file.
 A mock of your own stays in place.
 
+## Volume
+
+`expectVolume()` renders the widget on 5,000 rows and holds it to a budget
+of 3,000 DOM nodes: a widget that draws every row fails it, a widget that
+draws a window of them, or pages, passes.
+
+```tsx no-check
+import { it } from "vitest"
+import { expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
+import App, { widget } from "./App"
+import { demo } from "./demo"
+
+it("renders 5,000 rows within the DOM budget", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)
+```
+
+The rows are the widget's own [demo data](/docs/sdk/api/types#demo-data): its table
+repeated to 5,000 rows, in a document built as the demo's is, with its
+mapping, its other tables and its references. The test waits until the
+widget has rendered and the page has stopped changing, then counts. It:
+
+- resolves to the number of DOM nodes when it is at most `VOLUME_NODES` (3,000);
+- rejects with the count when it is over;
+- rejects if the widget throws, or never renders within the timeout, and
+  names the screen the page showed instead.
+
+Give the test `VOLUME_TIMEOUT_MS` (60 s): a widget over the budget takes long
+to render. Two options cover the cases the demo data doesn't:
+
+| Option | For |
+| --- | --- |
+| `unique: ["Group"]` | A widget that groups rows: these columns get a distinct value on every row, its worst case. |
+| `widgetOptions: { … }` | A widget whose volume depends on a setting (a scale, a view). |
+
 ## Configuration
 
 ```ts

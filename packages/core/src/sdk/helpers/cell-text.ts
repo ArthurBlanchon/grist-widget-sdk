@@ -1,4 +1,9 @@
-/** A decoded cell as text in `locale`: numbers and dates as the language writes them, lists joined. */
+/**
+ * A decoded cell as text in `locale`: numbers and dates as the language
+ * writes them, a list joined with commas, a boolean as a check mark or
+ * nothing, an empty cell as "". For a card's line, a merged letter, a
+ * search: wherever a cell is read rather than edited.
+ */
 export function cellText(value: unknown, locale: string): string {
   if (value === null || value === undefined) return ""
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? "" : value.toLocaleDateString(locale, { timeZone: "UTC" })

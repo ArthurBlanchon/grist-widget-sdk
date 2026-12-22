@@ -2,6 +2,11 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.7.0 (2026-12-22)
+
+- A click on a bar, or Enter on it, selects the task's row in Grist (the widgets linked to the chart follow it) and opens that row in a side panel, the same form as the Kanban board's cards: every column of the table, each edited by its type, a formula shown but not edited, a link offered to open. Save writes what you changed; Delete asks first, then removes the row. Dragging a bar still moves it, without opening the panel. On a document open read-only, the panel shows the row without letting it change.
+- The settings have a "Task form" section: switch a field off to hide it from the panel, and use the arrows to set the fields' order, for everyone using the document.
+
 ## 0.6.1 (2026-12-22)
 
 - Under the title, counts of one read "1 task", "1 row" and "1 group", and "1 row without dates not shown". These counts are written the way your language writes numbers ("1,000", "1 000").

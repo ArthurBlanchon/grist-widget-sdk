@@ -59,7 +59,9 @@ reads.
   is a list of the column's choices, a toggle per choice, a switch, a date
   picker, or a list of the referenced rows by the column they show.
 - **AC-3** Given a formula column, or a RefList or Attachments column, its
-  value is shown and cannot be edited.
+  value is shown and cannot be edited. It reads as the column shows it: a
+  date as the language writes it (a date and time on the column's clock), a
+  reference as the row it points to, an attachment as its file's name.
 - **AC-4** Given edited fields, Save writes only the changed ones to the
   row, each encoded for its column's type, in one action (one undo in
   Grist).

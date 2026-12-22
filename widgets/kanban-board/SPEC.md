@@ -129,7 +129,8 @@ Sheet, a Radix Dialog) about 10 KB; budget 150 KB.
 - **AC-20** Given a card, Enter, a double click or its "Open" button opens a
   side panel with every column of its row the settings don't hide (AC-35),
   each edited by its type, as the Record editor does; a formula column is
-  shown, not edited. Save writes the
+  shown, not edited, as its column shows it (a date as a date, a reference
+  as the row it points to). Save writes the
   cells changed, and only them. Escape or Cancel closes it without writing.
 - **AC-21** Given a column, "Add a card" at its foot takes a title and adds
   a row with that title and the column's status, at the column's end when

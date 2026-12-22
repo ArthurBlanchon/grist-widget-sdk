@@ -272,6 +272,21 @@ describe("Kanban board", () => {
     expect(panel.getByLabelText("Total")).toHaveAttribute("readonly")
   })
 
+  it("AC-20 shows a field that can't be edited as its column shows it: a date, the rows a list of references points to", async () => {
+    setupFields({}, false, (doc) => {
+      const t = doc.tables.Table1!
+      Object.assign(t.columns!, {
+        Ends: { type: "Date", label: "Ends", isFormula: true, formula: "$Due" },
+        Team: { type: "RefList:People", label: "Team", visibleColRef: 90 },
+      })
+      Object.assign(t.rows![0]!, { Ends: day(2026, 11, 20), Team: ["L", 1] })
+    })
+    fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })
+    const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
+    await waitFor(() => expect(panel.getByLabelText("Team")).toHaveValue("Ana"))
+    expect(panel.getByLabelText("Ends")).toHaveValue("Nov 20, 2026")
+  })
+
   it("AC-20 saves the cells changed, and only them (#167)", async () => {
     const { emulator } = setupFields()
     fireEvent.doubleClick(await card(/Book the room/))

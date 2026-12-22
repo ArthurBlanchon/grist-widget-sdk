@@ -9,7 +9,7 @@ export type Field = {
   type: string
   kind: FieldKind
   choices: string[]
-  /** Ref: the referenced table, and the column its cells show. */
+  /** Ref, RefList: the referenced table, and the column its cells show. Attachments: the files' table, and their names. */
   refTable?: string
   visibleCol?: string
   /** DateTime: the column's time zone. */
@@ -47,14 +47,17 @@ export function fieldOf(col: GristColumnInfo): Field {
     type,
     kind,
     choices,
-    refTable: base === "Ref" || base === "RefList" ? arg : undefined,
-    visibleCol: col.visibleCol,
+    refTable: base === "Ref" || base === "RefList" ? arg : base === "Attachments" ? "_grist_Attachments" : undefined,
+    visibleCol: base === "Attachments" ? "fileName" : col.visibleCol,
     timeZone: base === "DateTime" && arg ? arg : "UTC",
   }
 }
 
+/** What a field that can't be edited needs to read as its column shows it: the language, and a referenced row's label. */
+export type Shown = { locale?: string; label?: (rowId: number) => string | undefined }
+
 /** The cell as the form shows it. */
-export function toForm(field: Field, raw: unknown): FormValue {
+export function toForm(field: Field, raw: unknown, shown?: Shown): FormValue {
   // The section's rows come decoded: a ChoiceList's first choice "L" is a choice (#133).
   const check = checkGristCell(field.kind === "readonly" ? undefined : field.type, raw, { encoded: false })
   if (!check.ok) return display(raw)
@@ -71,9 +74,38 @@ export function toForm(field: Field, raw: unknown): FormValue {
     case "ref":
       return typeof v === "number" && v > 0 ? String(v) : ""
     case "readonly":
-      return display(v)
+      return readOnlyText(field, v, shown)
     default:
       return v === null || v === undefined ? "" : typeof v === "string" ? v : display(v)
+  }
+}
+
+/**
+ * A cell that can't be edited (a formula, a list of references, attachments),
+ * as a person reads it. The table's own rows hold a date as seconds and a
+ * reference as a row id; the section's rows hold a `Date` and the text the
+ * reference shows.
+ */
+function readOnlyText(field: Field, v: unknown, shown?: Shown): string {
+  const base = field.type.split(":")[0]
+  // Grist's empty reference is row 0.
+  const label = (id: unknown) => (typeof id === "number" ? (id > 0 ? (shown?.label?.(id) ?? `#${id}`) : "") : display(id))
+  if (base === "Date" || base === "DateTime") {
+    const date = v instanceof Date ? v : typeof v === "number" ? new Date(v * 1000) : null
+    if (date && !Number.isNaN(date.getTime())) return dateText(date, base === "DateTime" ? field.timeZone : null, shown?.locale)
+  }
+  if (base === "Ref" && typeof v === "number") return label(v)
+  if ((base === "RefList" || base === "Attachments") && Array.isArray(v)) return v.map(label).filter(Boolean).join(", ")
+  return display(v)
+}
+
+/** A date as the language writes it: a Date's day as stored, a DateTime on its column's clock. */
+function dateText(date: Date, timeZone: string | null, locale?: string): string {
+  if (timeZone === null) return date.toLocaleDateString(locale, { timeZone: "UTC", dateStyle: "medium" })
+  try {
+    return date.toLocaleString(locale, { timeZone, dateStyle: "medium", timeStyle: "short" })
+  } catch {
+    return date.toLocaleString(locale, { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })
   }
 }
 

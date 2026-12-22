@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react"
 
-import { defineGristWidget, type GristColumnInfo, useMessages } from "grist-widget-sdk"
+import { defineGristWidget, type GristColumnInfo, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
@@ -8,7 +8,7 @@ import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 
 import { fieldOf, fromForm, sameValue, toForm, type Field, type FormValue } from "@shared/grist-fields"
-import { FieldRow, refKey, useRefOptions } from "@shared/record-form"
+import { FieldRow, refKey, shownFor, useRefOptions } from "@shared/record-form"
 import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/form-fields"
 import { fromStored } from "@shared/stored"
 import { reportUrl } from "@shared/report-url"
@@ -73,6 +73,7 @@ export default function App() {
 
   // The rows each Ref field can point to, labelled by the column the reference shows.
   const options = useRefOptions(fetchRows, fields)
+  const locale = useWidgetLanguage()
 
   const record = w.record
   // Grist sends a reference as the text its column shows, not the row id,
@@ -105,10 +106,10 @@ export default function App() {
     const ids = refIds && refIds.tableId === tableId && record ? (refIds.rows.get(record.id as number) ?? null) : null
     for (const f of fields) {
       const cell = allColumns ? (ids ? fromStored(ids[f.colId]) : null) : (record as Record<string, unknown> | null)?.[f.colId]
-      out[f.colId] = toForm(f, adding ? null : f.kind === "ref" ? (ids ? ids[f.colId] : null) : cell)
+      out[f.colId] = toForm(f, adding ? null : f.kind === "ref" ? (ids ? ids[f.colId] : null) : cell, shownFor(f, options, locale))
     }
     return out
-  }, [fields, record, adding, refIds, tableId, allColumns])
+  }, [fields, record, adding, refIds, tableId, allColumns, options, locale])
   const draft = key ? (drafts[key] ?? {}) : {}
   const value = (f: Field) => (f.colId in draft ? draft[f.colId]! : original[f.colId]!)
 

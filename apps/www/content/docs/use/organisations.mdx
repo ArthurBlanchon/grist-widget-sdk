@@ -20,10 +20,13 @@ from your own servers, host the widgets yourself.
 
 ## Host the widgets yourself
 
-Every release is a folder of static files that depends on nothing outside
-it: its paths are relative, and it holds its own copy of Grist's plugin
-API, its fonts and its Content Security Policy. The `widgets-dist` branch
-of the repository keeps them all, as `<slug>/<version>/`.
+The newest release of every widget is a folder of static files that
+depends on nothing outside it: its paths are relative, and it holds its own
+copy of Grist's plugin API, its fonts and its Content Security Policy. The
+`widgets-dist` branch of the repository keeps every release, as
+`<slug>/<version>/`. Host the newest version of each widget: some early
+versions load Grist's plugin API from `docs.getgrist.com`, and the first
+ones have no Content Security Policy.
 
 1. Copy the releases (about 280 MB on disk, every version of every widget):
    ```bash
@@ -42,13 +45,14 @@ your own, such as `gantt/current/`, holding a copy of the version you
 approved, moves every document that uses it at once: the same thing the
 catalog's `/v<major>/` URLs do.
 
-Three kinds of request still leave your servers, each from the user's
-browser:
+Some requests still leave your servers, each from the user's browser:
 
 | Widget | Request |
 | --- | --- |
 | Map | The map's tiles, from `basemaps.cartocdn.com` |
-| Document template | The images, fonts and styles your own templates point to |
+| Document template | The images, fonts, styles, frames and media your own templates point to |
+| Mail merge | On a click, the e-mail (recipients, subject, text) opens in the user's mail application, or in Gmail or Outlook on the web when they chose it |
+| Kanban board, Gantt chart | A link held in a cell opens in a new tab, when the user clicks it |
 | Every widget | "Report a problem" opens a prefilled GitHub issue in a new tab, when the user clicks it |
 
 ## What a widget does with data
@@ -59,8 +63,8 @@ browser:
   widget's [catalog page](/widgets) says the access it asks for.
 - **No telemetry,** no analytics and no account: the project receives
   nothing from a widget.
-- **A Content Security Policy in every release** keeps the page to its own
-  files. Where a widget needs more, its catalog page says so: the map's
+- **A Content Security Policy in each current release** keeps the page to
+  its own files. Where a widget needs more, its catalog page says so: the map's
   tiles; your Grist's own API for the attachment viewer, the file uploader
   and the signature pad; the resources a document template points to.
 - **Nothing is fetched from a third party to run:** fonts and Grist's
@@ -71,14 +75,15 @@ browser:
 - **A release never changes.** `/widgets/<slug>/<version>/` is built once.
   A fix is a new version; a breaking change is a new major version, at a
   URL of its own ([Which URL, which version](/docs/use#which-url-which-version)).
-- **Every release is kept** in the `widgets-dist` branch, with its
-  changelog, the commit it was built from (`release.json`) and the notices
-  of what it ships (`THIRD-PARTY-NOTICES.txt`).
+- **Every release is kept** in the `widgets-dist` branch. A current one
+  comes with its changelog, the commit it was built from (`release.json`)
+  and the notices of what it ships (`THIRD-PARTY-NOTICES.txt`).
 - **Two hosts** serve the catalog, Cloudflare Pages and GitHub Pages: a
   widget installed from one works from the other, at the same path there.
-- **MIT, source included.** Every widget is MIT-licensed, and ships only
-  dependencies under permissive licences (MIT, BSD, Apache-2.0, ISC and
-  the like; OFL for fonts): you may copy, host and change them.
+- **MIT, source included.** Every widget is MIT-licensed, and its current
+  release ships only dependencies under permissive licences (MIT, BSD,
+  Apache-2.0, ISC and the like; OFL for fonts): you may copy, host and
+  change them.
 
 The project offers no support contract and no service-level commitment.
 What protects a document is that none of the above depends on the

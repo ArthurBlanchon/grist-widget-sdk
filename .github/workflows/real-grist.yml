@@ -75,11 +75,11 @@ jobs:
       # The template, built the way a scaffold builds (create-grist-widget/vite:
       # its policy, its own copy of Grist's plugin API), in the same Grist: the
       # catalog's widgets prove the build, not the template's page under it.
-      - name: The template in that Grist, with axe, both themes and no console error
+      - name: The template in that Grist, with axe, both themes, its standard criteria and no console error
         if: always() && steps.e2e.outcome != 'skipped'
         run: |
           pnpm --filter grist-widget-template-vite build
-          pnpm e2e:grist templates/grist-widget-template-vite --axe --themes --strict-console --out "$RUNNER_TEMP/screenshots/template"
+          pnpm e2e:grist templates/grist-widget-template-vite --axe --themes --strict-console --standard --out "$RUNNER_TEMP/screenshots/template"
       # The same widgets in Firefox, on the same build and image: each one
       # renders past GristBoundary with no uncaught exception, no console
       # error and axe passing. No themes, standard criteria or comparison

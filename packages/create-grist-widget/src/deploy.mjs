@@ -537,6 +537,8 @@ function identityEdits({ packageName, title }) {
       ],
     ],
     ["src/app/App.tsx", [['title: "Grist Widget Template",', `title: "${title}",`]]],
+    // The spec's title is the declaration's (create-grist-widget spec).
+    ["SPEC.md", [["Grist Widget Template", title]]],
     // The page's title and the demo section's.
     ["public/demo/index.html", [["Grist Widget Template", title]]],
     // Where the widget lived before the src/app/ layout: a repo copied from

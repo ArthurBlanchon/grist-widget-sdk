@@ -107,6 +107,7 @@ function applyIdentityEdits(target, rawName) {
     ["CHANGELOG.md", [["grist-widget-template-vite", rawName]]],
     ["index.html", [["<title>Grist Widget</title>", `<title>${title}</title>`]]],
     ["src/app/App.tsx", [['title: "Grist Widget Template",', `title: "${title}",`]]],
+    ["SPEC.md", [["Grist Widget Template", title]]],
     // The page's title and the demo section's (which the page writes into the document).
     ["public/demo/index.html", [["Grist Widget Template", title]]],
   ]

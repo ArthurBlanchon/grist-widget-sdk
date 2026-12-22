@@ -51,6 +51,10 @@ jobs:
       - run: pnpm install
       - run: pnpm lint
       - run: pnpm test
+      # SPEC.md against the tests and the declaration, once the widget has
+      # written its criteria there: a widget without a SPEC.md, or with one
+      # that only declares its `csp:`, skips it.
+      - run: if grep -qs '^## Acceptance criteria' SPEC.md; then pnpm spec; fi
       - run: pnpm build
 
   release:

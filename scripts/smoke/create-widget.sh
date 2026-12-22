@@ -185,6 +185,8 @@ echo "== 5/6 install + lint + build + test the scaffolded project standalone"
 ( cd "$PROJECT" && pnpm run lint )
 ( cd "$PROJECT" && pnpm run build )
 ( cd "$PROJECT" && pnpm run test )
+# The scaffold's SPEC.md, its title written by create, against its tests and declaration.
+( cd "$PROJECT" && pnpm run spec )
 # What the bundled deploy.yml runs: the deploy command from the packed CLI.
 mkdir -p "$WORK/empty-site"
 PLAN="$( cd "$PROJECT" && node_modules/.bin/grist-widget-deploy plan --site "$WORK/empty-site" --repo my-widget --event push --ref refs/heads/dev )"

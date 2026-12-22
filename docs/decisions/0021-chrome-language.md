@@ -54,7 +54,8 @@ theirs.
   two differ, the French quotes Grist labels the person's English Grist
   doesn't show. A widget's own messages follow the same rule
   (`useMessages()`, `useWidgetLanguage()`), so the widget and its chrome
-  always agree.
+  agree wherever the SDK speaks the widget's language (English and French
+  today).
 - The chrome's screens, alerts and report link carry `lang`, so a screen
   reader reads the French as French in a page whose `<html lang>` is the
   widget's.

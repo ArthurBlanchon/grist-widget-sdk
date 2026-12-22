@@ -66,8 +66,11 @@ host, `connect-src` the hosts the spec declares".
 - A module worker (the map's) takes its policy from its response's
   headers, which the site doesn't send: the worker runs outside the page's
   policy.
-- Document template's templates load images, stylesheets and fonts over
-  https, never scripts; iframes and video in a template are refused.
+- Document template's templates load images over https, never scripts.
+  The frame a template is drawn in has a policy of its own (`page()` in
+  the widget's `template.ts`), which refuses stylesheets, fonts, iframes
+  and video from outside: the widget's `csp:` allows more than that frame
+  lets through.
 - Amended on 2026-11-21: docs.getgrist.com began serving its plugin API
   as a webpack development build, which runs its modules through `eval`.
   The policy refused it, `window.grist` was never defined, and every

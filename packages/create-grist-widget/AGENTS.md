@@ -1,7 +1,7 @@
 # Agent guide: `create-grist-widget` (`packages/create-grist-widget`)
 
 The CLI (`create`, `upgrade`, `demo`, `release`, `protect`, `check`,
-`verify-release`, `release-check`, `update`) and
+`spec`, `verify-release`, `release-check`, `update`) and
 `grist-widget-deploy`, the deploy that every widget's workflow runs. The
 template it scaffolds is `templates/grist-widget-template-vite/`, embedded
 at build time (`scripts/build-template.mjs`).
@@ -51,6 +51,7 @@ at build time (`scripts/build-template.mjs`).
 | Codemods for renamed SDK names | `src/codemods.mjs` |
 | release, protect, update (a branch and its pull request into dev: `src/branch-pr.mjs`) | `src/release.mjs`, `src/protect.mjs`, `src/update.mjs` |
 | check (a widget in a real Grist; the catalog's `pnpm e2e:grist` runs it), verify-release, release-check | `src/check.mjs`, `src/verify-release.mjs`, `src/release-check.mjs` |
+| spec (a widget's spec against its tests and declaration; the catalog's `pnpm check:widgets` builds on it) | `src/spec.mjs` |
 | demo (local Grist, demo page) | `src/demo.mjs`, `src/grist-local.mjs`, `src/demo-page.mjs` |
 | A widget's build: Vite configuration, CSP, the plugin API it ships (the catalog builds with it) | `src/vite.mjs`, `src/csp.mjs`, `src/plugin-api.mjs`, `src/plugin-api/` |
 | A widget's lint rules (the catalog lints with them) | `src/eslint.mjs` |

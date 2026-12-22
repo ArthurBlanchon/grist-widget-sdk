@@ -226,7 +226,7 @@
     {
       "name": "GristPluralMessage",
       "kind": "type",
-      "summary": "A message with a form per plural category of its language, chosen by the `n` it is given: English and French use `one` and `other` (French says `one` for 0 too), other languages `zero`, `two`, `few` and `many` as well."
+      "summary": "A message with a form per plural category of its language, chosen by the number `n` it is given: English and French use `one` and `other` (French says `one` for 0 too), other languages `zero`, `two`, `few` and `many` as well. `{n}` is written as the language writes numbers (`1,234`, `1 234`)."
     },
     {
       "name": "GristReadyOptions",

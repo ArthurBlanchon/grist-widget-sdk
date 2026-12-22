@@ -14,8 +14,8 @@
  * Every language has the same keys: a missing or an extra one fails the
  * widget's typecheck. The language is the one the declaration's `languages`
  * and the person's browser give (`useWidgetLanguage()`), which the SDK's own
- * screens follow too. Plurals are the browser's (`Intl.PluralRules`): no
- * library, nothing to load.
+ * screens follow too. Plurals and the count's digits are the browser's
+ * (`Intl.PluralRules`, `Intl.NumberFormat`): no library, nothing to load.
  */
 
 import { useMemo } from "react"
@@ -24,8 +24,9 @@ import { formatChrome, matchLanguage, useWidgetLanguage } from "./chrome-message
 
 /**
  * A message with a form per plural category of its language, chosen by the
- * `n` it is given: English and French use `one` and `other` (French says
- * `one` for 0 too), other languages `zero`, `two`, `few` and `many` as well.
+ * number `n` it is given: English and French use `one` and `other` (French
+ * says `one` for 0 too), other languages `zero`, `two`, `few` and `many` as
+ * well. `{n}` is written as the language writes numbers (`1,234`, `1 234`).
  */
 export type GristPluralMessage = Readonly<{ other: string } & Partial<Record<"zero" | "one" | "two" | "few" | "many", string>>>
 
@@ -48,12 +49,12 @@ export function defineMessages<L extends string, K extends string>(messages: {
   return messages
 }
 
-function pluralRules(language: string): Intl.PluralRules {
+/** A language's plural rules and number format; English's for a key that is no language tag. */
+function counting(language: string): { rules: Intl.PluralRules; number: Intl.NumberFormat } {
   try {
-    return new Intl.PluralRules(language)
+    return { rules: new Intl.PluralRules(language), number: new Intl.NumberFormat(language) }
   } catch {
-    // A key that is no language tag: English's two forms.
-    return new Intl.PluralRules("en")
+    return { rules: new Intl.PluralRules("en"), number: new Intl.NumberFormat("en") }
   }
 }
 
@@ -69,14 +70,17 @@ export function useMessages<K extends string>(messages: Readonly<Record<string, 
     const languages = Object.keys(messages)
     const spoken = matchLanguage(languages, wanted) ?? languages[0]
     const dict: Partial<GristMessages<K>> = spoken === undefined ? {} : (messages[spoken] ?? {})
-    let rules: Intl.PluralRules | undefined
+    let count: ReturnType<typeof counting> | undefined
     return (key, vars) => {
       const message: GristMessage | undefined = dict[key]
       // From untyped code: the key, rather than a crash.
       if (message === undefined) return key
       if (typeof message === "string") return formatChrome(message, vars)
-      rules ??= pluralRules(spoken ?? "en")
-      return formatChrome(message[rules.select(Number(vars?.n))] ?? message.other, vars)
+      const n = vars?.n
+      // Without a number to count, the general form, as given.
+      if (typeof n !== "number" || !Number.isFinite(n)) return formatChrome(message.other, vars)
+      count ??= counting(spoken ?? "en")
+      return formatChrome(message[count.rules.select(n)] ?? message.other, { ...vars, n: count.number.format(n) })
     }
   }, [messages, wanted])
 }

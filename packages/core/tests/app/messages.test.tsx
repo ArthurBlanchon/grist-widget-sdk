@@ -49,8 +49,16 @@ describe("useMessages", () => {
     expect([0, 1, 2].map((n) => t("fr")("files", { n }))).toEqual(["0 fichier", "1 fichier", "2 fichiers"])
   })
 
-  it("takes the form `other` when no n is given, or the language has no form for it", () => {
+  it("writes the count as its language writes numbers", () => {
+    expect(t("en")("files", { n: 1234 })).toBe("1,234 files")
+    expect(t("fr")("files", { n: 1234 })).toBe("1\u202f234 fichiers")
+    // Only a plural message's n: an id stays as given.
+    expect(t("en")("greet", { name: 1234 })).toBe("Hello 1234")
+  })
+
+  it("takes the form `other` when n is no number, or the language has no form for it", () => {
     expect(t("en")("files")).toBe("{n} files")
+    expect(t("en")("files", { n: "1" })).toBe("1 files")
     const few = renderHook(() => useMessages({ pl: { files: { one: "{n} plik", other: "{n} pliku" } } }, "pl")).result.current
     // Polish says `few` for 3: the message has none.
     expect(few("files", { n: 3 })).toBe("3 pliku")

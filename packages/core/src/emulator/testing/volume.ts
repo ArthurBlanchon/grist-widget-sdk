@@ -5,7 +5,7 @@
  * (several columns under one declared column included), references to their
  * tables, cells as Grist stores them.
  */
-import type { ReactElement } from "react"
+import { createElement, type ReactElement } from "react"
 
 import { CHROME_MESSAGES } from "../../sdk/chrome-messages"
 import type { GristWidget } from "../../sdk/define-widget"
@@ -128,10 +128,18 @@ function sdkScreen(screens: string[]): string | undefined {
   return undefined
 }
 
-/** Whether the widget itself is on the page: some content, and none of the SDK's waiting screens. */
+/** Marks the element expectVolume() wraps the widget in, as smokeTestWidget() marks its own. */
+const MARKER = "data-grist-volume"
+
+/**
+ * Whether the widget itself has drawn something. The SDK renders it, and so
+ * its marker, only once Grist is ready, allowed and mapped; a child of the
+ * marker is the widget's. Nothing is asked of what it draws: one heading or
+ * a lone canvas is a rendered widget, and one that returns null is not yet.
+ */
 function widgetRendered(): boolean {
   if (sdkScreen(WAITING)) return false
-  return domNodes() > 5 && (document.body.textContent?.trim().length ?? 0) > 0
+  return document.querySelector(`[${MARKER}]`)?.hasChildNodes() ?? false
 }
 
 /**
@@ -169,7 +177,8 @@ async function settledNodes(rows: number, limitMs = VOLUME_TIMEOUT_MS - 5_000): 
  */
 export async function expectVolume(ui: ReactElement, widget: GristWidget, demo: GristWidgetDemo, options: VolumeOptions = {}): Promise<number> {
   const { document, mapping } = volumeDocument(widget, demo, VOLUME_ROWS, options)
-  const { emulator } = renderWithGrist(ui, {
+  const probe = createElement("div", { [MARKER]: "" }, ui)
+  const { emulator } = renderWithGrist(probe, {
     widget,
     emulator: { document, ...(options.widgetOptions ? { widgetOptions: options.widgetOptions } : {}) },
   })

@@ -84,6 +84,28 @@ describe("expectVolume", () => {
     expect(nodes).toBeLessThanOrEqual(VOLUME_NODES)
   }, VOLUME_TIMEOUT_MS)
 
+  it("counts a widget of one heading, or of a lone canvas: what it draws is its own", async () => {
+    function Title() {
+      return <h1>{widget.useGrist().mappedRecords?.length}</h1>
+    }
+    expect(await expectVolume(<Title />, widget, demo)).toBeLessThan(10)
+    expect(document.querySelector("h1")!.textContent).toBe(String(VOLUME_ROWS))
+    cleanup()
+    expect(await expectVolume(<div><canvas /></div>, widget, demo)).toBeLessThan(10)
+  }, VOLUME_TIMEOUT_MS)
+
+  it("waits for a widget that returns null before it draws its rows", async () => {
+    function Late() {
+      const [ready, setReady] = React.useState(false)
+      React.useEffect(() => {
+        const timer = setTimeout(() => setReady(true), 1500)
+        return () => clearTimeout(timer)
+      }, [])
+      return ready ? <Probe shown={VOLUME_NODES + 1} /> : null
+    }
+    await expect(expectVolume(<Late />, widget, demo)).rejects.toThrow(/^volume: \d+ DOM nodes for 5000 rows/)
+  }, VOLUME_TIMEOUT_MS)
+
   it("throws, with the count, for a widget over the budget", async () => {
     await expect(expectVolume(<Probe shown={VOLUME_NODES + 1} />, widget, demo)).rejects.toThrow(
       new RegExp(`^volume: \\d+ DOM nodes for ${VOLUME_ROWS} rows; the budget is ${VOLUME_NODES}$`),

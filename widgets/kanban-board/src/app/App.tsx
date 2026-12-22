@@ -156,6 +156,7 @@ export default function App() {
 
   // More of the row on each card (#167): the Fields columns, a due date, a colour.
   const locale = useWidgetLanguage()
+  const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
   const mappedFields = w.mappings.Fields
   const fieldKey = (Array.isArray(mappedFields) ? mappedFields : typeof mappedFields === "string" && mappedFields ? [mappedFields] : []).join("\n")
   const cardFields = useMemo(() => (fieldKey ? fieldKey.split("\n").map((id) => cardField(id, tableColumns.get(id))) : []), [fieldKey, tableColumns])
@@ -791,7 +792,7 @@ export default function App() {
         <div className="mr-auto flex items-baseline gap-2">
           <h1 className="text-base font-medium">{t("title")}</h1>
           <span className="text-xs text-muted-foreground">
-            {shownCount < cards.length ? t("shownOf", { shown: shownCount, n: cards.length }) : t("cardCount", { n: cards.length })}
+            {shownCount < cards.length ? t("shownOf", { shown: number.format(shownCount), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}
           </span>
         </div>
         <Input

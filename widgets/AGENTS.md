@@ -41,7 +41,7 @@ Start with `pnpm new-widget <slug>`, and write `SPEC.md` before any code.
   once (`pnpm dlx shadcn add <name>`, run there).
 - **No colour, pixel size or arbitrary Tailwind value** outside tests and
   `demo.ts`: the theme (`@shared/theme.css`) holds them.
-- **English and French** through `useT(messages)`.
+- **English and French** through `useMessages(messages)`.
 - **The lowest access that works;** `full` only to write, said why.
 - **Data is never HTML:** no `dangerouslySetInnerHTML`, `eval` or
   `srcDoc`; links from data go through `httpUrl()`.

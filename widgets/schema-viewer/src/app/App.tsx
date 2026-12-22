@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 
-import { defineGristWidget } from "grist-widget-sdk"
+import { defineGristWidget, useMessages } from "grist-widget-sdk"
 
-import { LOCALES, useT } from "@shared/i18n"
+import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
@@ -24,7 +24,7 @@ export const widget = defineGristWidget({
 
 export default function App() {
   const w = widget.useGrist()
-  const t = useT(messages)
+  const t = useMessages(messages)
   const [schema, setSchema] = useState<Schema | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [focus, setFocus] = useState<string>("")

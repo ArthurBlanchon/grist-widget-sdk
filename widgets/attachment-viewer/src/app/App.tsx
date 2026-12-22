@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react"
 
-import { defineGristWidget } from "grist-widget-sdk"
+import { defineGristWidget, useMessages, type GristTranslate } from "grist-widget-sdk"
 
-import { LOCALES, useT } from "@shared/i18n"
+import { LOCALES } from "@shared/i18n"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
 
@@ -26,13 +26,13 @@ export const widget = defineGristWidget({
 export const GALLERY_MAX = 60
 
 type Mode = "viewer" | "gallery"
-type T = ReturnType<typeof useT<keyof (typeof messages)["en"]>>
+type T = GristTranslate<keyof (typeof messages)["en"]>
 
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v))
 
 export default function App() {
   const w = widget.useGrist()
-  const t = useT(messages)
+  const t = useMessages(messages)
   const mode: Mode = w.widgetOptions?.mode === "gallery" ? "gallery" : "viewer"
   const [index, setIndex] = useState(0)
   const [names, setNames] = useState<ReadonlyMap<number, string>>(new Map())

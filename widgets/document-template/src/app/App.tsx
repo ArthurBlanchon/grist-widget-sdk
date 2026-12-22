@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 
-import { checkGristCell, defineGristWidget } from "grist-widget-sdk"
+import { checkGristCell, defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
-import { detectLocale, LOCALES, useT } from "@shared/i18n"
+import { LOCALES } from "@shared/i18n"
 import { Button } from "@shared/ui/button"
 import { Textarea } from "@shared/ui/textarea"
 import { reportUrl } from "@shared/report-url"
@@ -26,8 +26,8 @@ const isHelper = (key: string) => key === "id" || key === "manualSort" || key.st
 
 export default function App() {
   const w = widget.useGrist()
-  const t = useT(messages)
-  const locale = detectLocale()
+  const t = useMessages(messages)
+  const locale = useWidgetLanguage()
   const frame = useRef<HTMLIFrameElement>(null)
   const [draft, setDraft] = useState<string | null>(null)
 

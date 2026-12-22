@@ -2,9 +2,9 @@ import { useCallback, useEffect, useId, useMemo, useState } from "react"
 import { fr } from "date-fns/locale"
 import { Calendar, CalendarDays, CalendarRange, Settings as SettingsIcon } from "lucide-react"
 
-import { defineGristWidget, type GristColumnInfo } from "grist-widget-sdk"
+import { defineGristWidget, type GristColumnInfo, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
-import { detectLocale, LOCALES, useT } from "@shared/i18n"
+import { LOCALES } from "@shared/i18n"
 import {
   GanttFeatureList,
   GanttFeatureListGroupHeader,
@@ -65,8 +65,8 @@ export function writeDates(updateRecord: UpdateRecord, rowId: number, startAt: D
 
 export default function App() {
   const w = widget.useGrist()
-  const t = useT(messages)
-  const locale = detectLocale()
+  const t = useMessages(messages)
+  const locale = useWidgetLanguage()
   // The buttons change the view for now; the configuration sets the scale it opens on.
   const defaultScale = readDefaultScale(w.widgetOptions)
   const [scale, setScale] = useState<Scale>(defaultScale)
@@ -250,7 +250,7 @@ export default function App() {
  */
 export function Settings() {
   const w = widget.useGrist()
-  const t = useT(messages)
+  const t = useMessages(messages)
   const id = useId()
   const [error, setError] = useState<string | null>(null)
   const defaultScale = readDefaultScale(w.widgetOptions)

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { checkGristCell, defineGristWidget } from "grist-widget-sdk"
+import { checkGristCell, defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
-import { detectLocale, LOCALES, useT } from "@shared/i18n"
+import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
@@ -45,11 +45,12 @@ function shown(raw: unknown, label: ReadonlyMap<number, unknown>): unknown {
 
 export default function App() {
   const w = widget.useGrist()
-  const t = useT(messages)
-  const locale = detectLocale()
+  const t = useMessages(messages)
+  const locale = useWidgetLanguage()
   const opts = w.widgetOptions ?? {}
-  const savedSubject = typeof opts.subject === "string" ? opts.subject : DEFAULTS[locale].subject
-  const savedBody = typeof opts.body === "string" ? opts.body : DEFAULTS[locale].body
+  const defaults = locale === "fr" ? DEFAULTS.fr : DEFAULTS.en
+  const savedSubject = typeof opts.subject === "string" ? opts.subject : defaults.subject
+  const savedBody = typeof opts.body === "string" ? opts.body : defaults.body
   const savedClient = CLIENTS.includes(opts.client as Client) ? (opts.client as Client) : "mailto"
   const [subject, setSubject] = useState<string | null>(null)
   const [body, setBody] = useState<string | null>(null)

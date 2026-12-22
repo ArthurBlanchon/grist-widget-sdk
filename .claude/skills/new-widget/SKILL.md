@@ -43,7 +43,7 @@ never goes into the spec, the code or the changelog unrewritten.
    copy) says `(no test: <why>; proof: <where>)`, and its proof goes in
    the pull request.
 4. **The code,** until the tests pass: `@shared/ui/*` only, the theme's
-   tokens, English and French through `useT(messages)`, links through
+   tokens, English and French through `useMessages(messages)`, links through
    `httpUrl()`, no data rendered as HTML. A library only one widget needs
    goes in its own `package.json`, on the licence allow list.
 5. **The demo data** (`src/app/demo.ts`): invented and realistic, as the

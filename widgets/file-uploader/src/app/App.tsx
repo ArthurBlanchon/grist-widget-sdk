@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react"
 
-import { defineGristWidget } from "grist-widget-sdk"
+import { defineGristWidget, useMessages, type GristTranslate } from "grist-widget-sdk"
 
-import { LOCALES, useT } from "@shared/i18n"
+import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
@@ -26,7 +26,7 @@ type Named = { id: number; name: string }
 
 export default function App() {
   const w = widget.useGrist()
-  const t = useT(messages)
+  const t = useMessages(messages)
   const limits = readLimits(w.widgetOptions)
   const row = w.record
   const current = w.mappedRecord?.Files ?? []
@@ -173,7 +173,7 @@ export default function App() {
   )
 }
 
-function Settings({ limits, save, t }: { limits: Limits; save: (next: Limits) => Promise<unknown>; t: ReturnType<typeof useT<keyof (typeof messages)["en"]>> }) {
+function Settings({ limits, save, t }: { limits: Limits; save: (next: Limits) => Promise<unknown>; t: GristTranslate<keyof (typeof messages)["en"]> }) {
   const [accept, setAccept] = useState(limits.accept)
   const [max, setMax] = useState(String(limits.maxSizeMB))
   const n = Number(max.replace(",", "."))

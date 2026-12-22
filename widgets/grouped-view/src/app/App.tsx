@@ -1,8 +1,8 @@
 import { Fragment, useMemo, useState } from "react"
 
-import { defineGristWidget } from "grist-widget-sdk"
+import { defineGristWidget, useMessages, useWidgetLanguage, type GristTranslate } from "grist-widget-sdk"
 
-import { detectLocale, LOCALES, useT } from "@shared/i18n"
+import { LOCALES } from "@shared/i18n"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
@@ -32,8 +32,8 @@ const COLUMNS_SHOWN = 20
 
 export default function App() {
   const w = widget.useGrist()
-  const t = useT(messages)
-  const locale = detectLocale()
+  const t = useMessages(messages)
+  const locale = useWidgetLanguage()
   const [fn, setFn] = useState<Aggregate>("sum")
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   const [listed, setListed] = useState(GROUPS_SHOWN)
@@ -188,7 +188,7 @@ function PivotTable({
   filter: string | null
   filterTo: (key: string, rows: Item[]) => void
   format: (n: number) => string
-  t: ReturnType<typeof useT<keyof (typeof messages)["en"]>>
+  t: GristTranslate<keyof (typeof messages)["en"]>
 }) {
   const p = useMemo(() => pivotItems(items), [items])
   const [rowsListed, setRowsListed] = useState(GROUPS_SHOWN)

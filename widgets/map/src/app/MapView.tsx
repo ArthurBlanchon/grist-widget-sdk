@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react"
 
-import { detectLocale, useT } from "@shared/i18n"
+import { useMessages, useWidgetLanguage } from "grist-widget-sdk"
 import { Map as MapCanvas, MapClusterLayer, MapControls, MapPopup } from "@shared/ui/map"
 
 import { widget } from "./App"
@@ -12,8 +12,8 @@ import { WorldCountryLayer } from "./world-country-layer"
 
 export default function MapView() {
   const w = widget.useGrist()
-  const t = useT(messages)
-  const locale = detectLocale()
+  const t = useMessages(messages)
+  const locale = useWidgetLanguage()
   const palette = usePalette()
   const number = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), [locale])
   const [open, setOpen] = useState<Point | null>(null)

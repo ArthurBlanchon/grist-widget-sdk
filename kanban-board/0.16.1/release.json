@@ -1,0 +1,8 @@
+{
+  "slug": "kanban-board",
+  "version": "0.16.1",
+  "commit": "ac94d770909220bcd4084ee83b24a338cf7c57c1",
+  "released": "2026-12-22T08:08:22.994Z",
+  "changes": "- A count of one reads \"1 card\", \"1 more column\" and \"1 more lane\", not \"1 cards\". In French, zero takes the singular too (\"0 carte\"). When every card is shown, their count is written the way your language writes numbers (\"1,000 cards\").",
+  "changelog": "CHANGELOG.md"
+}

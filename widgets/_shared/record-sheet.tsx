@@ -94,7 +94,9 @@ export function RecordSheet({
   const value = (colId: string) => (colId in draft ? draft[colId]! : original[colId]!)
   const parsed = fields.map((f) => ({ f, p: f.kind === "readonly" ? null : fromForm(f, value(f.colId)) }))
   const changed = parsed.filter(({ f, p }) => p && f.colId in draft && !sameValue(value(f.colId), original[f.colId]!))
-  const invalid = parsed.some(({ p }) => p && !p.ok)
+  // Only an edit can be wrong: text Grist holds in a number column, left as it is, never blocks Save.
+  const wrong = new Set(changed.filter(({ p }) => p && !p.ok).map(({ f }) => f.colId))
+  const invalid = wrong.size > 0
 
   async function act(write: () => Promise<void>) {
     setBusy(true)
@@ -141,7 +143,7 @@ export function RecordSheet({
                     field={f}
                     value={value(f.colId)}
                     options={f.refTable ? options[refKey(f)] : undefined}
-                    error={p && !p.ok ? t(p.error) : null}
+                    error={p && !p.ok && wrong.has(f.colId) ? t(p.error) : null}
                     onChange={(v) => setDraft((d) => ({ ...d, [f.colId]: v }))}
                     labels={{ none: t("none"), readOnly: t("readOnlyField") }}
                     disabled={readOnly}

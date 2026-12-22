@@ -68,7 +68,7 @@ reads.
 - **AC-5** Given edited fields, Cancel puts back the row's values.
 - **AC-6** Given a number field holding something that is not a number
   (or not a whole number for an Int column), the field says so and Save is
-  disabled.
+  disabled. A field left as it was never blocks Save, whatever it holds.
 - **AC-7** Given unsaved edits, when another row is selected and then the
   first one again, the edits are still there, marked as not saved.
 - **AC-8** Given New, the form is empty; Save adds the row and selects it.

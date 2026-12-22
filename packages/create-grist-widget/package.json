@@ -1,6 +1,6 @@
 {
   "name": "create-grist-widget",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Scaffold a new Grist custom widget from the grist-widget-sdk Vite template",
   "license": "MIT",
   "type": "module",

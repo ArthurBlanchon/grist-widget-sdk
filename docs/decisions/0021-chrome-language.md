@@ -52,8 +52,9 @@ theirs.
 - The language follows the browser, read once at mount, not the language a
   person chose in their Grist account (which a widget can't read). When the
   two differ, the French quotes Grist labels the person's English Grist
-  doesn't show. The catalog's own messages follow the same rule
-  (`detectLocale`), so the widget and its chrome always agree.
+  doesn't show. A widget's own messages follow the same rule
+  (`useMessages()`, `useWidgetLanguage()`), so the widget and its chrome
+  always agree.
 - The chrome's screens, alerts and report link carry `lang`, so a screen
   reader reads the French as French in a page whose `<html lang>` is the
   widget's.

@@ -41,6 +41,12 @@ Usage:
                                                  with its last release, pixel by pixel; --browser firefox
                                                  opens it in Firefox instead of Chromium. Needs
                                                  playwright and axe-core in the widget's devDependencies
+  create-grist-widget spec [<widget dir>...]     The widget's SPEC.md against its tests and its declaration:
+                                                 every acceptance criterion (**AC-1**) is named by a test
+                                                 (it("AC-1 …")) or says "(no test: <why>; proof: <where>)";
+                                                 its Columns table, title and access are the declaration's;
+                                                 AC-volume, when the spec lists it, has a test that calls
+                                                 expectVolume() (in a widget: pnpm spec)
   create-grist-widget verify-release <version url> [--channel <url>]... [--version <x.y.z>] [--wait <s>]
                                                  After a deploy: the version's folder and the files it
                                                  references answer, each channel (/latest/) serves the

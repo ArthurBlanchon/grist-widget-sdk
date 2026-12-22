@@ -24,15 +24,46 @@
 // Usage: node scripts/widgets/check-widgets.mjs [--sizes] [slug...]
 
 import { existsSync, readdirSync, readFileSync } from "node:fs"
-import { createRequire } from "node:module"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { jsGzipBytes } from "../ci/size-budget.mjs"
 import { parseCspExtra, PLUGIN_API_URL, specCsp } from "../../packages/create-grist-widget/src/csp.mjs"
 import { checkPluginApi, PLUGIN_API_FILE } from "../../packages/create-grist-widget/src/plugin-api.mjs"
+import {
+  ACCESS,
+  columnProblems,
+  columnsTableProblems,
+  criteriaProblems,
+  identityProblems,
+  loadDeclaration,
+  NO_STANDARD_SECTION,
+  parseFrontMatter,
+  sections,
+  specColumns,
+  srcFilesOf,
+  standardProblems,
+  testsOf,
+} from "../../packages/create-grist-widget/src/spec.mjs"
 import { reportUrlFor } from "../../widgets/_shared/report.mjs"
 import { strayFiles, UNRELEASED_PLACEHOLDER } from "./dist.mjs"
+
+// The spec's own rules are the CLI's (`create-grist-widget spec`): the
+// catalog's scripts read them from here.
+export {
+  ACCESS,
+  columnSpec,
+  columnsSection,
+  criteria,
+  GRIST_TYPES,
+  namesTest,
+  parseFrontMatter,
+  sections,
+  specColumns,
+  STANDARD_CRITERIA,
+  standardCriteria,
+  untestedCriteria,
+} from "../../packages/create-grist-widget/src/spec.mjs"
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 export const WIDGETS_DIR = join(repoRoot, "widgets")
@@ -49,7 +80,6 @@ export const CATEGORIES = [
   "data-quality",
 ]
 export const STATUSES = ["draft", "beta", "stable", "retired"]
-export const ACCESS = ["none", "read table", "full"]
 export const SECTIONS = ["Job", "Columns", "Access", "Acceptance criteria", "Out of scope"]
 
 /** A widget's JavaScript budget, gzipped, unless its spec sets `bundle-kb`: the Kanban board is 98.5 KB. */
@@ -163,103 +193,6 @@ export function listWidgets(dir = WIDGETS_DIR) {
     .sort()
 }
 
-/** `{ data, body }`: `key: value` front matter between `---` lines, and the rest. */
-export function parseFrontMatter(text) {
-  const m = /^---\n([\s\S]*?)\n---\n?/.exec(text)
-  if (!m) return { data: null, body: text }
-  const data = {}
-  for (const line of m[1].split("\n")) {
-    const kv = /^([\w-]+):\s*(.*)$/.exec(line.trim())
-    if (kv) data[kv[1]] = kv[2].trim()
-  }
-  return { data, body: text.slice(m[0].length) }
-}
-
-/** The `## ` headings of a Markdown body. */
-export const sections = (body) => [...body.matchAll(/^## (.+)$/gm)].map((m) => m[1].trim())
-
-/** The standard criteria every catalog spec lists (ADR 0018), and the one a test checks in the widget. */
-export const STANDARD_CRITERIA = ["AC-volume", "AC-keyboard", "AC-narrow", "AC-readonly"]
-
-/**
- * A test named for `id`, not skipped nor left to do: `it("AC-1 …")`, `it.only(…)` but no `it.skip(…)`.
- * One test may name several criteria it proves: `it("AC-1, AC-3 …")`, `it("AC-1 and AC-3 …")` (ADR 0032).
- */
-export const namesTest = (tests, id) =>
-  new RegExp(`\\bit(?:\\.(?!skip\\b|todo\\b|fails\\b)\\w+)?\\(\\s*["'\`](?:AC-[a-z0-9]+\\s*(?:,|and|&)\\s*)*${id}\\b`).test(tests)
-
-/** A spec's criterion item: `- **AC-n** …`, to the next item, a blank line or a heading. */
-const CRITERION_ITEM = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\*\*(AC-\d+)\*\*([\s\S]*?)(?=\n[ \t]*\n|\n[ \t]*(?:[-*+]|\d+[.)])[ \t]|\n#{1,6}[ \t]|$(?![\s\S]))/gm
-
-/** `(no test: <why>; proof: <where>)`, one level of parentheses allowed inside. */
-const NO_TEST = /\(no test:(?:[^()]|\([^()]*\))*?\bproof:\s*(?:[^()\s]|\([^()]*\))(?:[^()]|\([^()]*\))*\)/i
-
-/**
- * The criteria a spec says have no test, with where their proof is:
- * `(no test: <why>; proof: <where>)` in the criterion's own list item (ADR 0032).
- */
-export function untestedCriteria(spec) {
-  const ids = new Set()
-  for (const [, id, text] of (spec ?? "").matchAll(CRITERION_ITEM)) if (NO_TEST.test(text)) ids.add(id)
-  return ids
-}
-
-/** The standard criteria ids (`**AC-volume**`) a spec's "Standard criteria" section lists. */
-export const standardCriteria = (body) => {
-  const section = /^##[ \t]+standard criteria[ \t]*\r?\n([\s\S]*?)(?=^## |(?![\s\S]))/im.exec(body)?.[1]
-  return section === undefined ? null : [...new Set([...section.matchAll(/\*\*(AC-[a-z]+)\*\*/g)].map((m) => m[1]))]
-}
-
-/** The acceptance criteria ids (`**AC-1**`) a spec lists, in order. */
-export const criteria = (body) => [...new Set([...body.matchAll(/\*\*(AC-\d+)\*\*/g)].map((m) => m[1]))]
-
-/** Grist's column types, as a spec's Columns table names them. */
-export const GRIST_TYPES = ["Any", "Text", "Numeric", "Int", "Bool", "Date", "DateTime", "Choice", "ChoiceList", "Ref", "RefList", "Attachments"]
-
-/**
- * A spec's Columns section: its first table, the columns the widget maps
- * (one object per row, keyed by the lower-cased header), and the rest of the
- * section as prose. A later table (record-editor's field types) is prose.
- */
-export function columnsSection(body) {
-  const text = /^## Columns\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(body)?.[1] ?? ""
-  const lines = text.split("\n")
-  const start = lines.findIndex((l) => l.trim().startsWith("|"))
-  if (start === -1) return { header: [], rows: [], prose: text.trim() }
-  let end = start
-  while (end < lines.length && lines[end].trim().startsWith("|")) end++
-  const cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim())
-  const [header = [], ...rest] = lines
-    .slice(start, end)
-    .filter((l) => !/^\|\s*:?-/.test(l.trim()))
-    .map(cells)
-  const keys = header.map((h) => h.toLowerCase())
-  const rows = rest.filter((r) => r[0]).map((r) => Object.fromEntries(keys.map((k, i) => [k, r[i] ?? ""])))
-  return { header: keys, rows, prose: [...lines.slice(0, start), ...lines.slice(end)].join("\n").trim() }
-}
-
-/**
- * One row of the Columns table: its name, the Grist types it takes ("Any"
- * when any), whether it is required, whether it maps several columns
- * ("several columns" in its Type cell), and its use.
- */
-export function columnSpec(row) {
-  const words = (row.type ?? "").split(/,|\bor\b/).map((t) => t.trim()).filter(Boolean)
-  return {
-    name: row.column,
-    types: words.filter((w) => GRIST_TYPES.includes(w)),
-    required: /^yes\b/i.test(row.required ?? ""),
-    multiple: words.some((w) => /^several columns$/i.test(w)),
-    use: row.use ?? "",
-    unknown: words.filter((w) => !GRIST_TYPES.includes(w) && !/^several columns$/i.test(w)),
-  }
-}
-
-/** The column names the spec's Columns table documents. */
-export function specColumns(body) {
-  return columnsSection(body).rows.map((r) => r.column)
-}
-
 const DESIGN_RULES = [
   [/#[0-9a-fA-F]{3,8}\b/, "a hard-coded colour (use a theme token)"],
   [/\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/, "a hard-coded colour (use a theme token)"],
@@ -275,20 +208,6 @@ export function designViolations(text) {
     for (const [re, reason] of DESIGN_RULES) if (re.test(line)) found.push([i + 1, reason])
   })
   return found
-}
-
-/** A widget's source files (src/**, .ts, .tsx, .js, .jsx). */
-function srcFilesOf(dir) {
-  return existsSync(join(dir, "src")) ? walk(join(dir, "src"), (n) => /\.(tsx?|jsx?)$/.test(n)) : []
-}
-
-function walk(dir, keep, out = []) {
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, e.name)
-    if (e.isDirectory()) walk(full, keep, out)
-    else if (keep(e.name)) out.push(full)
-  }
-  return out
 }
 
 /** Problems found without loading the widget: package, spec, criteria, design. */
@@ -330,16 +249,7 @@ export function checkStatic(slug, dir = join(WIDGETS_DIR, slug)) {
   if (/@shared\/ui\/map\b/.test(code) && !connect.includes("https://*.basemaps.cartocdn.com")) {
     problems.push("SPEC.md: the code draws a map (@shared/ui/map): csp: needs connect-src https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com")
   }
-  const table = columnsSection(body)
-  if (table.rows.length) {
-    for (const h of ["column", "type", "required", "use"]) {
-      if (!table.header.includes(h)) problems.push(`SPEC.md: the Columns table has no "${h}" column`)
-    }
-    for (const col of table.rows.map(columnSpec)) {
-      if (!col.types.length) problems.push(`SPEC.md: column ${col.name} names no Grist type (${GRIST_TYPES.join(", ")})`)
-      for (const w of col.unknown) problems.push(`SPEC.md: column ${col.name}: "${w}" isn't a Grist type or "several columns"`)
-    }
-  }
+  problems.push(...columnsTableProblems(body))
   // pnpm new-widget's placeholders, which the catalog would publish as written.
   if (data.status !== "draft") {
     const changelog = join(dir, "CHANGELOG.md")
@@ -359,25 +269,12 @@ export function checkStatic(slug, dir = join(WIDGETS_DIR, slug)) {
     }
   }
 
-  const srcFiles = existsSync(join(dir, "src")) ? walk(join(dir, "src"), (n) => /\.(tsx?|jsx?)$/.test(n)) : []
-  const tests = srcFiles.filter((f) => /\.test\.[tj]sx?$/.test(f)).map((f) => readFileSync(f, "utf8")).join("\n")
-  const ids = criteria(body)
-  if (ids.length === 0) problems.push("SPEC.md: no acceptance criteria (**AC-1** …)")
-  const untested = untestedCriteria(body)
-  for (const id of ids) {
-    if (untested.has(id)) continue
-    if (!namesTest(tests, id)) problems.push(`${id}: no test names it (it("${id} …")), nor does the spec say "(no test: <why>; proof: <where>)"`)
-  }
-  // The standard criteria (ADR 0018), where the spec carries them: the four
-  // listed, and AC-volume's test; the e2e check (--standard) checks the rest.
-  const standard = standardCriteria(body)
-  if (!standard) problems.push("SPEC.md: no Standard criteria section (ADR 0018; new-widget writes it)")
-  if (standard) {
-    const missing = STANDARD_CRITERIA.filter((id) => !standard.includes(id))
-    if (missing.length) problems.push(`SPEC.md: the Standard criteria section lacks ${missing.join(", ")}`)
-    if (!namesTest(tests, "AC-volume")) problems.push('AC-volume: no test names it (it("AC-volume …"))')
-    else if (!tests.includes("expectVolume(")) problems.push("AC-volume: its test doesn't call expectVolume() (grist-widget-sdk/emulator/testing), which holds the budget")
-  }
+  const srcFiles = srcFilesOf(dir)
+  const tests = testsOf(dir)
+  problems.push(...criteriaProblems(body, tests))
+  // The standard criteria (ADR 0018): the four listed, and AC-volume's
+  // test; the e2e check (--standard) checks the rest.
+  problems.push(...standardProblems(body, tests, { required: true }).map((p) => (p === NO_STANDARD_SECTION ? `${p} (ADR 0018; new-widget writes it)` : p)))
 
   // Tests aside, and the demo data, whose colours are a Grist document's choices.
   for (const file of srcFiles.filter((f) => !/\.test\.[tj]sx?$/.test(f) && !/(^|\/)app\/demo\.ts$/.test(f))) {
@@ -420,26 +317,10 @@ export function checkChangelog(dir, version) {
 
 /** Problems between the spec and the widget's declaration, imported through its Vite config. */
 export async function checkDeclaration(slug, spec, dir = join(WIDGETS_DIR, slug)) {
-  const require = createRequire(join(dir, "package.json"))
-  const { createServer } = await import(require.resolve("vite"))
-  const server = await createServer({
-    configFile: join(dir, "vite.config.ts"),
-    root: dir,
-    logLevel: "error",
-    server: { middlewareMode: true, hmr: false, ws: false },
-    appType: "custom",
-  })
-  try {
-    const mod = await server.ssrLoadModule("/src/app/App.tsx")
-    const options = mod.widget?.options
-    if (!options) return ["src/app/App.tsx: no `widget` declaration (defineGristWidget)"]
-    // defineGristWidget keeps the title and description apart from the options.
-    const metadata = mod.widget.metadata ?? {}
-    const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"))
-    return declarationProblems({ options, metadata, pkg, spec })
-  } finally {
-    await server.close()
-  }
+  const declaration = await loadDeclaration(dir)
+  if (!declaration) return ["src/app/App.tsx: no `widget` declaration (defineGristWidget)"]
+  const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"))
+  return declarationProblems({ ...declaration, pkg, spec })
 }
 
 /**
@@ -448,12 +329,7 @@ export async function checkDeclaration(slug, spec, dir = join(WIDGETS_DIR, slug)
  * description (the catalog page's and Grist's widget list's).
  */
 export function declarationProblems({ options, metadata, pkg, spec }) {
-    const problems = []
-    const access = options.requiredAccess ?? "read table"
-    if (access !== spec.data.access) problems.push(`access: the spec says "${spec.data.access}", the declaration "${access}"`)
-    if (metadata.title !== spec.data.title) {
-      problems.push(`title: the spec says "${spec.data.title}", the declaration "${metadata.title}"`)
-    }
+    const problems = identityProblems({ options, metadata, data: spec.data })
     if (metadata.description !== pkg.description) {
       problems.push(`description: package.json says "${pkg.description}", the declaration "${metadata.description}"`)
     }
@@ -464,31 +340,7 @@ export function declarationProblems({ options, metadata, pkg, spec }) {
     if ((metadata.languages ?? []).join() !== "en,fr") {
       problems.push(`languages: the declaration has ${metadata.languages ? JSON.stringify(metadata.languages) : "none"}; write \`languages: LOCALES\`, from "@shared/i18n"`)
     }
-    const documented = new Map(columnsSection(spec.body).rows.map(columnSpec).map((c) => [c.name, c]))
-    const declared = new Set()
-    for (const col of options.columns ?? []) {
-      const c = typeof col === "string" ? { name: col } : col
-      declared.add(c.name)
-      const doc = documented.get(c.name)
-      if (!doc) {
-        problems.push(`column ${c.name}: declared but not in the spec's Columns table`)
-        continue
-      }
-      const types = c.type ? c.type.split(",").map((t) => t.trim()) : ["Any"]
-      if ([...types].sort().join() !== [...doc.types].sort().join()) {
-        problems.push(`column ${c.name}: the spec says ${doc.types.join(", ")}, the declaration ${types.join(", ")}`)
-      }
-      if (doc.required === Boolean(c.optional)) {
-        problems.push(`column ${c.name}: the spec says ${doc.required ? "required" : "optional"}, the declaration ${c.optional ? "optional" : "required"}`)
-      }
-      if (doc.multiple !== Boolean(c.allowMultiple)) {
-        problems.push(`column ${c.name}: the spec says ${doc.multiple ? "several columns" : "one column"}, the declaration ${c.allowMultiple ? "several (allowMultiple)" : "one"}`)
-      }
-    }
-    for (const name of documented.keys()) {
-      if (!declared.has(name)) problems.push(`column ${name}: in the spec's Columns table but not declared`)
-    }
-    return problems
+    return [...problems, ...columnProblems(options, spec.body)]
 }
 
 async function main(argv) {

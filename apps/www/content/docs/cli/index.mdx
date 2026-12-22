@@ -216,6 +216,38 @@ it as a document), edit it, and download it back over the file; leave the
 widget section's URL and title as they are. Attachments and imports aren't
 available in grist-static.
 
+### `spec` — the widget's contract, checked
+
+```bash
+pnpm exec create-grist-widget spec
+```
+
+`SPEC.md`, at the widget's root, says what the widget does before its code
+does it: who it is for, the columns it maps, the access it asks for, and
+acceptance criteria. `spec` checks that the widget still says the same:
+
+- **Every acceptance criterion has its test.** A criterion is a list item
+  `- **AC-1** Given a row, its title is shown.`; its test is named for it,
+  `it("AC-1 shows the row's title", …)`, in `src/`. One test may name
+  several (`it("AC-1, AC-3 …")`); a skipped test doesn't count. A criterion
+  no test can prove says so, and where its proof is:
+  `(no test: needs a browser; proof: the real-Grist check)`.
+- **The columns are the declaration's,** both ways: each row of the
+  `## Columns` table (`| Column | Type | Required | Use |`) is a column
+  `defineGristWidget()` declares, with the same types, required or not, one
+  column or `several columns`.
+- **The title and the access are the declaration's:** `title:` and
+  `access:` (`none`, `read table` or `full`) in the front matter.
+- **A standard criterion the spec lists is held.** Under
+  `## Standard criteria`, `**AC-volume**` needs a test named for it that
+  calls [`expectVolume()`](/docs/emulator/testing#volume). `AC-keyboard`,
+  `AC-narrow` and `AC-readonly` are proved in a real Grist, by
+  `check --standard`. A widget answers only for those it lists.
+
+It reads the declaration by importing `src/app/App.tsx` through the
+widget's own Vite configuration, and exits 1 with each disagreement on a
+line of its own.
+
 ### `manifest` — the widget's Grist manifest
 
 The deploy workflow's build job runs it after `vite build`:

@@ -86,7 +86,9 @@ function Line({ value }: { value: unknown }) {
 
 It takes the section's decoded rows (`w.record`, `w.mappedRecords`), not the
 stored form `fetchRows(tableId)` gives: decode that first with
-`decodeGristValue()`.
+`decodeGristValue(value, column)`. The column matters: without it a stored
+date is a number, and is written as one. A reference decoded this way is an
+object naming a row, not text: look that row up, and write its cell.
 
 ### `normalizeGristChoiceListEntries(widgetOptions)`
 

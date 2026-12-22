@@ -84,6 +84,9 @@ example.
 - `src/app/App.test.tsx` is a working test of that widget, using
   `renderWithGrist(<App />, { widget, rows })` — run it, then edit it
   alongside `App.tsx`.
+- `SPEC.md` is the widget's contract: its job, its columns, its access and
+  its acceptance criteria, each named by a test.
+  [`spec`](#spec--the-widgets-contract-checked) holds the code to it.
 - `src/app/App.smoke.test.tsx` checks that the widget renders inside an
   emulated Grist with every declared column mapped, whatever the widget does
   ([Smoke test](/docs/emulator/testing#smoke-test)).
@@ -104,8 +107,9 @@ example.
 
 After scaffolding, the first edits are typically `SPEC.md`, what the widget
 you want does ([`spec`](#spec--the-widgets-contract-checked) holds the code
-to it), then `src/app/App.tsx`: replace the placeholder with that widget. For a pattern close to yours (drag and
-drop, writes, attachments, a map), read a [catalog widget](/widgets/): each
+to it), then `src/app/App.tsx`: replace the placeholder with that widget.
+For a pattern close to yours (drag and drop, writes, attachments, a map),
+read a [catalog widget](/widgets/): each
 has its spec, its code and its tests in
 [`widgets/<slug>/`](https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets).
 
@@ -253,8 +257,8 @@ line of its own.
 A scaffolded widget starts with the `SPEC.md` of its example, `pnpm spec`,
 and a step in `ci.yml` that runs it on every pull request. A widget made
 before that gets the script and the step from `upgrade`; the step does
-nothing until its `SPEC.md` has an `## Acceptance criteria` section, so a
-`SPEC.md` that only declares a [`csp:`](#the-build) is left alone.
+nothing until its `SPEC.md` names a criterion (`**AC-1**`), so a `SPEC.md`
+that only declares a [`csp:`](#the-build) is left alone.
 
 ### `manifest` — the widget's Grist manifest
 

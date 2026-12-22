@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { checkGristCell, defineGristWidget } from "grist-widget-sdk"
+import { checkGristCell, defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
-import { detectLocale, LOCALES, useT } from "@shared/i18n"
+import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
@@ -45,11 +45,13 @@ function shown(raw: unknown, label: ReadonlyMap<number, unknown>): unknown {
 
 export default function App() {
   const w = widget.useGrist()
-  const t = useT(messages)
-  const locale = detectLocale()
+  const t = useMessages(messages)
+  const locale = useWidgetLanguage()
+  const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
   const opts = w.widgetOptions ?? {}
-  const savedSubject = typeof opts.subject === "string" ? opts.subject : DEFAULTS[locale].subject
-  const savedBody = typeof opts.body === "string" ? opts.body : DEFAULTS[locale].body
+  const defaults = locale === "fr" ? DEFAULTS.fr : DEFAULTS.en
+  const savedSubject = typeof opts.subject === "string" ? opts.subject : defaults.subject
+  const savedBody = typeof opts.body === "string" ? opts.body : defaults.body
   const savedClient = CLIENTS.includes(opts.client as Client) ? (opts.client as Client) : "mailto"
   const [subject, setSubject] = useState<string | null>(null)
   const [body, setBody] = useState<string | null>(null)
@@ -256,7 +258,7 @@ export default function App() {
       <section aria-labelledby="rows" className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h2 id="rows" className="flex-1 text-sm font-medium">
-            {t("rows", { n: withAddress, total: mails.length })}
+            {t("rows", { n: withAddress, total: number.format(mails.length) })}
           </h2>
           {next ? (
             <Button size="sm" asChild>
@@ -300,7 +302,7 @@ export default function App() {
         </ul>
         {mails.length > listed ? (
           <Button size="sm" variant="outline" className="h-auto self-start whitespace-normal" onClick={() => setListed((n) => n + PAGE)}>
-            {t("showMore", { n: Math.min(PAGE, mails.length - listed), left: mails.length - listed })}
+            {t("showMore", { n: Math.min(PAGE, mails.length - listed), left: number.format(mails.length - listed) })}
           </Button>
         ) : null}
       </section>

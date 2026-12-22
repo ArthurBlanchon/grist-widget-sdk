@@ -1,13 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react"
 
-import { defineGristWidget, normalizeGristChoiceListEntries, type GristColumnInfo } from "grist-widget-sdk"
+import { defineGristWidget, normalizeGristChoiceListEntries, type GristColumnInfo, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 import { gristModifyColumnAction } from "grist-widget-sdk/actions"
 
 import { choiceStyles } from "@shared/choice-colors"
 import { display } from "@shared/grist-fields"
 import { fromStored } from "@shared/stored"
 
-import { detectLocale, LOCALES, useT } from "@shared/i18n"
+import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
@@ -90,7 +90,7 @@ const LANES_SHOWN = 20
 
 export default function App() {
   const w = widget.useGrist()
-  const t = useT(messages)
+  const t = useMessages(messages)
   const [dragged, setDragged] = useState<number | null>(null)
   const [newColumn, setNewColumn] = useState("")
   const [error, setError] = useState<string | null>(null)
@@ -155,7 +155,7 @@ export default function App() {
   const styles = useMemo(() => choiceStyles(isChoice ? statusColumn?.widgetOptions : undefined), [isChoice, statusColumn])
 
   // More of the row on each card (#167): the Fields columns, a due date, a colour.
-  const locale = detectLocale()
+  const locale = useWidgetLanguage()
   const mappedFields = w.mappings.Fields
   const fieldKey = (Array.isArray(mappedFields) ? mappedFields : typeof mappedFields === "string" && mappedFields ? [mappedFields] : []).join("\n")
   const cardFields = useMemo(() => (fieldKey ? fieldKey.split("\n").map((id) => cardField(id, tableColumns.get(id))) : []), [fieldKey, tableColumns])
@@ -1056,7 +1056,7 @@ function useRefStatuses(
  */
 export function Settings() {
   const w = widget.useGrist()
-  const t = useT(messages)
+  const t = useMessages(messages)
   const id = useId()
   const tableColumns = useTableColumns()
   const [drafts, setDrafts] = useState<Record<string, string>>({})

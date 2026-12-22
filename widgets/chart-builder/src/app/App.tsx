@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react"
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ComposedChart, Line, LineChart, Pie, PieChart, PolarAngleAxis, PolarGrid, Radar, RadarChart, XAxis, YAxis, Cell } from "recharts"
 
-import { defineGristWidget } from "grist-widget-sdk"
+import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
-import { detectLocale, LOCALES, useT } from "@shared/i18n"
+import { LOCALES } from "@shared/i18n"
 import { Button } from "@shared/ui/button"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@shared/ui/chart"
 import { reportUrl } from "@shared/report-url"
@@ -29,8 +29,8 @@ const colour = (i: number) => `var(--chart-${(i % 5) + 1})`
 
 export default function App() {
   const w = widget.useGrist()
-  const t = useT(messages)
-  const locale = detectLocale()
+  const t = useMessages(messages)
+  const locale = useWidgetLanguage()
   const { kind, fn } = readSettings(w.widgetOptions)
 
   // Series names: the mapped columns' labels in Grist.

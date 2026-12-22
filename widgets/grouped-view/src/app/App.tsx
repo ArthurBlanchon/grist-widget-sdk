@@ -1,8 +1,8 @@
 import { Fragment, useMemo, useState } from "react"
 
-import { defineGristWidget } from "grist-widget-sdk"
+import { defineGristWidget, useMessages, useWidgetLanguage, type GristTranslate } from "grist-widget-sdk"
 
-import { detectLocale, LOCALES, useT } from "@shared/i18n"
+import { LOCALES } from "@shared/i18n"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
@@ -32,8 +32,8 @@ const COLUMNS_SHOWN = 20
 
 export default function App() {
   const w = widget.useGrist()
-  const t = useT(messages)
-  const locale = detectLocale()
+  const t = useMessages(messages)
+  const locale = useWidgetLanguage()
   const [fn, setFn] = useState<Aggregate>("sum")
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   const [listed, setListed] = useState(GROUPS_SHOWN)
@@ -82,7 +82,7 @@ export default function App() {
   return (
     <main className="flex h-svh min-h-0 flex-col gap-3 bg-background p-3 text-foreground">
       <header className="flex flex-wrap items-center gap-2">
-        <p className="flex-1 text-xs text-muted-foreground">{t("count", { n: number.format(items.length) })}</p>
+        <p className="flex-1 text-xs text-muted-foreground">{t("count", { n: items.length })}</p>
         {hasValue ? (
           <div role="group" aria-label={t("total")} className="flex gap-1">
             {AGGREGATES.map((a) => (
@@ -122,7 +122,7 @@ export default function App() {
                     <span aria-hidden>{open ? "▾" : "▸"}</span>
                     <span className="truncate font-medium">{label}</span>
                   </Button>
-                  <Badge variant="secondary">{t("rows", { n: number.format(g.items.length) })}</Badge>
+                  <Badge variant="secondary">{t("rows", { n: g.items.length })}</Badge>
                   <Button
                     variant={filter === g.key ? "default" : "outline"}
                     size="sm"
@@ -151,7 +151,7 @@ export default function App() {
                     {g.items.length > shown ? (
                       <li className="px-2 pt-1">
                         <More
-                          label={t("moreItems", { n: number.format(Math.min(ITEMS_SHOWN * 5, g.items.length - shown)), left: number.format(g.items.length - shown) })}
+                          label={t("moreItems", { n: Math.min(ITEMS_SHOWN * 5, g.items.length - shown), left: number.format(g.items.length - shown) })}
                           onClick={() => setItemsListed((m) => ({ ...m, [g.key]: shown + ITEMS_SHOWN * 5 }))}
                         />
                       </li>
@@ -165,7 +165,7 @@ export default function App() {
       ) : null}
       {groups.length > listed ? (
         <More
-          label={t("moreGroups", { n: number.format(Math.min(GROUPS_SHOWN, groups.length - listed)), left: number.format(groups.length - listed) })}
+          label={t("moreGroups", { n: Math.min(GROUPS_SHOWN, groups.length - listed), left: number.format(groups.length - listed) })}
           onClick={() => setListed((n) => n + GROUPS_SHOWN)}
         />
       ) : null}
@@ -188,7 +188,7 @@ function PivotTable({
   filter: string | null
   filterTo: (key: string, rows: Item[]) => void
   format: (n: number) => string
-  t: ReturnType<typeof useT<keyof (typeof messages)["en"]>>
+  t: GristTranslate<keyof (typeof messages)["en"]>
 }) {
   const p = useMemo(() => pivotItems(items), [items])
   const [rowsListed, setRowsListed] = useState(GROUPS_SHOWN)
@@ -254,13 +254,13 @@ function PivotTable({
       <div className="flex flex-wrap gap-2 p-2 empty:hidden">
         {p.rows.length > rowsListed ? (
           <More
-            label={t("moreGroups", { n: format(Math.min(GROUPS_SHOWN, p.rows.length - rowsListed)), left: format(p.rows.length - rowsListed) })}
+            label={t("moreGroups", { n: Math.min(GROUPS_SHOWN, p.rows.length - rowsListed), left: format(p.rows.length - rowsListed) })}
             onClick={() => setRowsListed((n) => n + GROUPS_SHOWN)}
           />
         ) : null}
         {p.columns.length > columnsListed ? (
           <More
-            label={t("moreColumns", { n: format(Math.min(COLUMNS_SHOWN, p.columns.length - columnsListed)), left: format(p.columns.length - columnsListed) })}
+            label={t("moreColumns", { n: Math.min(COLUMNS_SHOWN, p.columns.length - columnsListed), left: format(p.columns.length - columnsListed) })}
             onClick={() => setColumnsListed((n) => n + COLUMNS_SHOWN)}
           />
         ) : null}

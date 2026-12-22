@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { defineGristWidget, type GristColumnInfo } from "grist-widget-sdk"
+import { defineGristWidget, type GristColumnInfo, useMessages } from "grist-widget-sdk"
 import { gristBulkUpdateRecordAction } from "grist-widget-sdk/actions"
 
 import { fieldOf, fromForm, sameValue, toForm, type Field, type FormValue } from "@shared/grist-fields"
-import { LOCALES, useT } from "@shared/i18n"
+import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
@@ -28,7 +28,7 @@ type Done = { count: number; undo: Change[] }
 
 export default function App() {
   const w = widget.useGrist()
-  const t = useT(messages)
+  const t = useMessages(messages)
   const colId = typeof w.mappings.Target === "string" ? w.mappings.Target : null
 
   const [column, setColumn] = useState<GristColumnInfo | null>(null)

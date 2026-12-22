@@ -67,6 +67,7 @@ Sheet, a Radix Dialog) about 10 KB; budget 150 KB.
 - **AC-6** Given a browser that prefers French, the widget's text is in
   French. (no test: the language is picked once for every widget, and a
   French dictionary missing a key fails the typecheck; proof:
+  `packages/core/tests/app/messages.test.tsx` and
   `widgets/_shared/i18n.test.ts`)
 - **AC-7** Given a card whose title is HTML, it is shown as text, never
   rendered.

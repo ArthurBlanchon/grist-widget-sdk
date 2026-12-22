@@ -111,9 +111,9 @@ export const messages = defineMessages({
   },
 })
 `,
-    "src/app/App.tsx": `import { defineGristWidget } from "grist-widget-sdk"
+    "src/app/App.tsx": `import { defineGristWidget, useMessages } from "grist-widget-sdk"
 
-import { LOCALES, useT } from "@shared/i18n"
+import { LOCALES } from "@shared/i18n"
 import { reportUrl } from "@shared/report-url"
 
 import { messages } from "./messages"
@@ -129,7 +129,7 @@ export const widget = defineGristWidget({
 
 export default function App() {
   const w = widget.useGrist()
-  const t = useT(messages)
+  const t = useMessages(messages)
   return (
     <main className="flex h-svh flex-col gap-3 bg-background p-4 text-foreground">
       <h1 className="text-lg font-medium">{w.mappedRecord?.Title ?? t("empty")}</h1>

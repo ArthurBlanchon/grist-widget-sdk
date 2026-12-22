@@ -46,6 +46,7 @@ Data): while none does, it says so.
   French.
   (no test: copy, and the language is picked once for every widget, a
   French dictionary missing a key failing the typecheck; proof:
+  `packages/core/tests/app/messages.test.tsx` and
   `widgets/_shared/i18n.test.ts`)
 - **AC-7** Given a title that is HTML, it is shown as text, never rendered.
 - **AC-8** Given a search that matches nothing, a message says so.

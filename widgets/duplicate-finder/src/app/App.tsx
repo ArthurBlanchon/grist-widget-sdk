@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { defineGristWidget } from "grist-widget-sdk"
+import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
-import { LOCALES, useT } from "@shared/i18n"
+import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
@@ -30,7 +30,9 @@ const ROWS_SHOWN = 10
 
 export default function App() {
   const w = widget.useGrist()
-  const t = useT(messages)
+  const t = useMessages(messages)
+  const locale = useWidgetLanguage()
+  const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
   const keys = useMemo(() => (Array.isArray(w.mappings.Keys) ? w.mappings.Keys : typeof w.mappings.Keys === "string" ? [w.mappings.Keys] : []), [w.mappings.Keys])
   const records = w.records
   const rows = useMemo(() => (records ?? []) as Row[], [records])
@@ -144,7 +146,7 @@ export default function App() {
               <NativeSelectOption value="close">{t("close")}</NativeSelectOption>
             </NativeSelect>
           </div>
-          <p className="flex-1 text-sm text-muted-foreground">{groups.length ? t("scope", { groups: groups.length, n: rows.length }) : t("none", { n: rows.length })}</p>
+          <p className="flex-1 text-sm text-muted-foreground">{groups.length ? t("scope", { n: groups.length, rows: number.format(rows.length) }) : t("none", { n: rows.length })}</p>
         </div>
 
         {done !== null ? (
@@ -213,7 +215,7 @@ export default function App() {
           <Button size="sm" variant="outline" className="h-auto self-start whitespace-normal" onClick={() => setListed((n) => n + GROUPS_SHOWN)}>
             {groups.length - listed === 1
               ? t("oneMoreGroup")
-              : t("moreGroups", { n: Math.min(GROUPS_SHOWN, groups.length - listed), left: groups.length - listed })}
+              : t("moreGroups", { n: Math.min(GROUPS_SHOWN, groups.length - listed), left: number.format(groups.length - listed) })}
           </Button>
         ) : null}
       </TabsContent>

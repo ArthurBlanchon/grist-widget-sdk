@@ -1,8 +1,8 @@
 import { useMemo, useState, type KeyboardEvent } from "react"
 
-import { defineGristWidget } from "grist-widget-sdk"
+import { defineGristWidget, useMessages } from "grist-widget-sdk"
 
-import { LOCALES, useT } from "@shared/i18n"
+import { LOCALES } from "@shared/i18n"
 import { Input } from "@shared/ui/input"
 import { reportUrl } from "@shared/report-url"
 
@@ -32,7 +32,7 @@ type Result = { id: number; title: string; subtitle: string; fields: unknown[] }
 
 export default function App() {
   const w = widget.useGrist()
-  const t = useT(messages)
+  const t = useMessages(messages)
   const [query, setQuery] = useState("")
   const [active, setActive] = useState(0)
 

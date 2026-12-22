@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react"
 
-import { defineGristWidget } from "grist-widget-sdk"
+import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
-import { detectLocale, LOCALES, useT } from "@shared/i18n"
+import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
@@ -28,8 +28,8 @@ export const widget = defineGristWidget({
 
 export default function App() {
   const w = widget.useGrist()
-  const t = useT(messages)
-  const locale = detectLocale()
+  const t = useMessages(messages)
+  const locale = useWidgetLanguage()
   const row = w.record
   const signed = (w.mappedRecord?.Signature ?? []).at(-1)
   const [again, setAgain] = useState<number | null>(null)
@@ -57,7 +57,7 @@ export default function App() {
 
 function Pad({ onSaved }: { onSaved: () => void }) {
   const w = widget.useGrist()
-  const t = useT(messages)
+  const t = useMessages(messages)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [strokes, setStrokes] = useState<Stroke[]>([])
   const [typing, setTyping] = useState(false)

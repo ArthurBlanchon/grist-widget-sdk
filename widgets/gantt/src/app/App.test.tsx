@@ -120,7 +120,7 @@ describe("Gantt chart", () => {
 
   it("AC-6 leaves out rows without dates, and says how many", async () => {
     setup()
-    expect(await screen.findByText(/1 rows without dates not shown/)).toBeInTheDocument()
+    expect(await screen.findByText(/1 row without dates not shown/)).toBeInTheDocument()
     expect(screen.queryByText("No dates")).not.toBeInTheDocument()
   })
 
@@ -175,7 +175,7 @@ describe("Gantt chart", () => {
   it("AC-12 puts every task on the chart, and draws only the rows in view", async () => {
     const many = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, Title: `Task ${i + 1}`, Start: day(3, 2), End: day(3, 6), Group: "G", Sequence: `S${i + 1}`, Status: null }))
     setup(ALL, many)
-    expect(await screen.findByText(/200 tasks · 200 rows · 1 group/)).toBeInTheDocument()
+    expect(await screen.findByText(/200 tasks · 200 rows · 1 group$/)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /more/ })).not.toBeInTheDocument()
     // The first rows are drawn, the last ones aren't until the chart is scrolled to them.
     expect(screen.getAllByText("S1")).not.toHaveLength(0)
@@ -286,7 +286,7 @@ it("AC-volume holds with 1,000 tasks one after another on one row", async () => 
   // One team's tasks over years, none overlapping: one sub-row, spread along the timeline.
   const rows = Array.from({ length: 1000 }, (_, i) => ({ id: i + 1, Title: `Task ${i + 1}`, Start: day(1, 1) + i * 86_400, End: day(1, 1) + i * 86_400, Group: "G", Sequence: "Team", Status: null }))
   setup(ALL, rows)
-  expect(await screen.findByText(/1,?000 tasks · 1 rows · 1 groups/)).toBeInTheDocument()
+  expect(await screen.findByText(/1,000 tasks · 1 row · 1 group$/)).toBeInTheDocument()
   // As in a browser: the chart is 1,000 px wide, scrolled somewhere along the timeline.
   const chart = document.querySelector<HTMLElement>(".gantt")!
   Object.defineProperty(chart, "clientWidth", { configurable: true, value: 1000 })

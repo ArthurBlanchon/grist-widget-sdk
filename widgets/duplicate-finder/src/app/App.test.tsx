@@ -69,14 +69,14 @@ const groupOf = (n: number) => screen.getByRole("group", { name: `Group ${n}` })
 describe("Duplicate finder", () => {
   it("AC-1 groups rows equal once case, accents, spaces and punctuation are set aside; blank keys never", async () => {
     setup()
-    expect(await screen.findByText("1 groups of duplicates among the 6 rows this section shows.")).toBeInTheDocument()
+    expect(await screen.findByText("1 group of duplicates among the 6 rows this section shows.")).toBeInTheDocument()
     const rows = within(groupOf(1)).getAllByRole("radio")
     expect(rows.map((r) => r.getAttribute("aria-label"))).toEqual(["Keep Row 1", "Keep Row 2"])
   })
 
   it("AC-2 groups keys that differ by a typo in approximate mode", async () => {
     setup()
-    await screen.findByText(/1 groups/)
+    await screen.findByText(/1 group of duplicates/)
     fireEvent.change(screen.getByLabelText("Matching"), { target: { value: "close" } })
     expect(await screen.findByText(/2 groups/)).toBeInTheDocument()
     expect(within(groupOf(2)).getAllByRole("radio").map((r) => r.getAttribute("aria-label"))).toEqual(["Keep Row 3", "Keep Row 6"])
@@ -92,7 +92,7 @@ describe("Duplicate finder", () => {
 
   it("AC-3 keeps the row with the most filled cells, and another can be chosen", async () => {
     setup()
-    await screen.findByText(/1 groups/)
+    await screen.findByText(/1 group of duplicates/)
     // Row 1 and row 2 fill as many cells; row 3 of the close group has more than row 6.
     fireEvent.change(screen.getByLabelText("Matching"), { target: { value: "close" } })
     await screen.findByText(/2 groups/)
@@ -106,18 +106,18 @@ describe("Duplicate finder", () => {
       { id: 1, Name: "Ana", Email: "", City: "", Manager: 0, Score: null, Initial: "A" },
       { id: 2, Name: "Ana", Email: "ana@example.org", City: "Lyon", Manager: 0, Score: 2, Initial: "A" },
     ])
-    await screen.findByText(/1 groups/)
+    await screen.findByText(/1 group of duplicates/)
     await waitFor(() => expect(within(groupOf(1)).getByRole("radio", { name: "Keep Row 2" })).toBeChecked())
   })
 
   it("AC-4 says what a merge does before making it; Cancel changes nothing", async () => {
     const { emulator } = setup()
-    await screen.findByText(/1 groups/)
+    await screen.findByText(/1 group of duplicates/)
     fireEvent.click(within(groupOf(1)).getByRole("button", { name: "Merge…" }))
     const dialog = await screen.findByRole("alertdialog")
     expect(dialog).toHaveTextContent("Keep row 1 and delete row 2?")
-    expect(dialog).toHaveTextContent("1 blank cells of row 1 are filled from them.")
-    expect(dialog).toHaveTextContent("1 references in People move to row 1.")
+    expect(dialog).toHaveTextContent("1 blank cell of row 1 is filled from them.")
+    expect(dialog).toHaveTextContent("1 reference in People moves to row 1.")
     expect(dialog).toHaveTextContent("3 references in Orders move to row 1.")
     const before = actionsOf(emulator).length
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }))
@@ -128,11 +128,11 @@ describe("Duplicate finder", () => {
 
   it("AC-5 deletes the others and fills the kept row's blank cells, formulas aside, in one action", async () => {
     const { emulator } = setup()
-    await screen.findByText(/1 groups/)
+    await screen.findByText(/1 group of duplicates/)
     fireEvent.click(within(groupOf(1)).getByRole("button", { name: "Merge…" }))
     const before = actionsOf(emulator).length
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Yes, merge" }))
-    expect(await screen.findByText("Merged: 1 rows deleted. Grist's Undo puts them back.")).toBeInTheDocument()
+    expect(await screen.findByText("Merged: 1 row deleted. Grist's Undo puts it back.")).toBeInTheDocument()
     const people = table(emulator, "People")
     expect(people.map((r) => r.id)).toEqual([1, 3, 4, 5, 6])
     expect(people[0]).toMatchObject({ Name: "Zoé Martin", Email: "zoe@example.org", City: "Lyon", Initial: "Z" })
@@ -144,7 +144,7 @@ describe("Duplicate finder", () => {
 
   it("AC-6 points references to a deleted row, Ref and RefList, in any table, at the kept row", async () => {
     const { emulator } = setup()
-    await screen.findByText(/1 groups/)
+    await screen.findByText(/1 group of duplicates/)
     fireEvent.click(within(groupOf(1)).getByRole("button", { name: "Merge…" }))
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Yes, merge" }))
     await screen.findByText(/Merged/)
@@ -176,7 +176,7 @@ describe("Duplicate finder", () => {
 
   it("AC-9 shows the error when Grist refuses the merge", async () => {
     const { emulator } = setup()
-    await screen.findByText(/1 groups/)
+    await screen.findByText(/1 group of duplicates/)
     vi.spyOn(emulator.grist!.docApi, "applyUserActions").mockRejectedValue(new Error("Access denied"))
     fireEvent.click(within(groupOf(1)).getByRole("button", { name: "Merge…" }))
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Yes, merge" }))

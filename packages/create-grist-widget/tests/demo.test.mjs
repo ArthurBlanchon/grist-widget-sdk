@@ -152,6 +152,14 @@ describe("a widget's demo data (src/app/demo.ts)", () => {
     expect(bad({ choiceColors: { Status: { Done: { fillColor: "green" } } } })).toThrow(/choiceColors\.Status/)
     expect(bad({ choiceColors: { Title: { Done: { fillColor: "#16A34A" } } } })).toThrow(/choiceColors\.Title/)
   })
+
+  it("shows a Text column as links when hyperlinks names it, and only a Text column", async () => {
+    const { demoSpec } = await import("../src/grist-local.mjs")
+    const tasks = { ...demo.tables.Tasks, hyperlinks: ["Title"] }
+    const spec = demoSpec(options, { ...demo, tables: { ...demo.tables, Tasks: tasks } })
+    expect(JSON.parse(spec.tables[0].columns.find((c) => c.id === "Title").fields.widgetOptions)).toEqual({ widget: "HyperLink" })
+    expect(() => demoSpec(options, { ...demo, tables: { ...demo.tables, Tasks: { ...tasks, hyperlinks: ["Status"] } } })).toThrow(/Tasks\.hyperlinks lists Text columns/)
+  })
 })
 
 describe("the demo document (createDocument)", () => {

@@ -273,6 +273,9 @@ export function checkDemo(demo) {
         Object.values(styles).every((v) => v && typeof v === "object" && Object.entries(v).every(([k, c]) => ["fillColor", "textColor"].includes(k) && hex.test(c)))
       if (!fine) throw new Error(`demo: ${name}.choiceColors.${col} gives a Choice or ChoiceList column's choices a fillColor and textColor, "#RRGGBB"`)
     }
+    if (t.hyperlinks !== undefined && (!Array.isArray(t.hyperlinks) || t.hyperlinks.some((col) => t.columns[col] !== "Text"))) {
+      throw new Error(`demo: ${name}.hyperlinks lists Text columns, which Grist then shows as links`)
+    }
     for (const [col, list] of Object.entries(t.choices ?? {})) {
       if (!["Choice", "ChoiceList"].includes(t.columns[col]) || !Array.isArray(list)) throw new Error(`demo: ${name}.choices.${col} lists the choices of a Choice or ChoiceList column`)
     }
@@ -324,6 +327,7 @@ export function demoSpec(options, demo) {
           const choiceOptions = t.choiceColors?.[col]
           fields.widgetOptions = JSON.stringify({ choices, ...(choiceOptions ? { choiceOptions } : {}) })
         }
+        if (t.hyperlinks?.includes(col)) fields.widgetOptions = JSON.stringify({ widget: "HyperLink" })
         return { id: col, fields, ref: /^(?:Ref|RefList):(.+)$/.exec(type)?.[1] ?? null }
       }),
       rows: t.rows.map((r) => Object.fromEntries(Object.entries(r).map(([col, v]) => [col, demoValue(t.columns[col], v)]))),

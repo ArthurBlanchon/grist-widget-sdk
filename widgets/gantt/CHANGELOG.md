@@ -4,7 +4,7 @@ What changed in each version, for the people using the widget. Newest first.
 
 ## 0.6.1 (2026-12-22)
 
-- Under the chart, counts of one read "1 task", "1 row" and "1 group", and "1 row without dates not shown". In French, zero takes the singular too ("0 tâche"). These counts are written the way your language writes numbers ("1,000", "1 000").
+- Under the title, counts of one read "1 task", "1 row" and "1 group", and "1 row without dates not shown". These counts are written the way your language writes numbers ("1,000", "1 000").
 
 ## 0.6.0 (2026-12-21)
 

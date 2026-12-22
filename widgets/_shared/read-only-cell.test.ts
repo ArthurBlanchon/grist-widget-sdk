@@ -6,13 +6,16 @@ import { describe, expect, it } from "vitest"
 import { fieldOf, toForm } from "./grist-fields"
 
 const formula = { isFormula: true, formula: "1" }
-const shown = { locale: "en-US", label: (id: number) => ({ 1: "Ada", 2: "Linus" })[id] }
+const names = (id: number) => ({ 1: "Ada", 2: "Linus" })[id]
+/** The table's own rows, and the section's. */
+const shown = { stored: true, locale: "en-US", label: names }
+const decoded = { locale: "en-US", label: names }
 
 describe("a read-only cell", () => {
   it("writes a stored date as a day, and a date and time on its column's clock", () => {
     const day = Date.UTC(2026, 2, 2) / 1000
     expect(toForm(fieldOf({ colId: "Ends", type: "Date", ...formula }), day, shown)).toBe("Mar 2, 2026")
-    expect(toForm(fieldOf({ colId: "Ends", type: "Date", ...formula }), new Date(day * 1000), shown)).toBe("Mar 2, 2026")
+    expect(toForm(fieldOf({ colId: "Ends", type: "Date", ...formula }), new Date(day * 1000), decoded)).toBe("Mar 2, 2026")
     const seen = Date.UTC(2026, 2, 29, 12, 30) / 1000
     expect(toForm(fieldOf({ colId: "Seen", type: "DateTime:Europe/Paris", ...formula }), seen, shown)).toBe("Mar 29, 2026, 2:30 PM")
     // A zone the browser doesn't know: the clock of UTC, not an error.
@@ -24,17 +27,37 @@ describe("a read-only cell", () => {
     expect(toForm(fieldOf({ colId: "Total", type: "Numeric", ...formula }), 1772409600, shown)).toBe("1772409600")
   })
 
-  it("names the rows a reference or a list points to, a row it can't name by its number, an empty one by nothing", () => {
+  it("names the rows a stored reference or list points to, a row it can't name by its number, an empty one by nothing", () => {
     const lead = fieldOf({ colId: "Lead", type: "Ref:People", ...formula })
     expect(toForm(lead, 2, shown)).toBe("Linus")
     expect(toForm(lead, 9, shown)).toBe("#9")
     expect(toForm(lead, 0, shown)).toBe("")
-    // The section's rows give the text already.
-    expect(toForm(lead, "Linus", shown)).toBe("Linus")
     const team = fieldOf({ colId: "Team", type: "RefList:People" })
-    expect(toForm(team, [1, 2], shown)).toBe("Ada, Linus")
-    expect(toForm(team, ["Ada", "Linus"], shown)).toBe("Ada, Linus")
+    expect(toForm(team, ["L", 1, 2], shown)).toBe("Ada, Linus")
     expect(toForm(team, null, shown)).toBe("")
-    expect(toForm(fieldOf({ colId: "Files", type: "Attachments" }), [1], shown)).toBe("Ada")
+    expect(toForm(fieldOf({ colId: "Files", type: "Attachments" }), ["L", 1], shown)).toBe("Ada")
+  })
+
+  it("never looks up what the section's rows show: a reference shown as a number is that number, not a row", () => {
+    const lead = fieldOf({ colId: "Lead", type: "Ref:People", ...formula })
+    expect(toForm(lead, "Linus", decoded)).toBe("Linus")
+    expect(toForm(lead, 2, decoded)).toBe("2")
+    const orders = fieldOf({ colId: "Orders", type: "RefList:Orders" })
+    expect(toForm(orders, [2, 1001], decoded)).toBe("2, 1001")
+    expect(toForm(orders, ["Ada", "Linus"], decoded)).toBe("Ada, Linus")
+  })
+
+  it("reads what Grist tags in a stored cell: a date in an Any column, a record, a formula's error, a list's items", () => {
+    const any = fieldOf({ colId: "Calc", type: "Any", ...formula })
+    expect(toForm(any, ["d", Date.UTC(2026, 2, 2) / 1000], shown)).toBe("Mar 2, 2026")
+    expect(toForm(any, ["D", Date.UTC(2026, 2, 29, 12, 30) / 1000, "Europe/Paris"], shown)).toBe("Mar 29, 2026, 2:30 PM")
+    expect(toForm(any, ["R", "People", 2], shown)).toBe("People[2]")
+    expect(toForm(any, ["L", "a", ["d", Date.UTC(2026, 2, 2) / 1000]], shown)).toBe("a, Mar 2, 2026")
+    expect(toForm(fieldOf({ colId: "Rate", type: "Numeric", ...formula }), ["E", "ZeroDivisionError"], shown)).toBe("#DIV/0!")
+    expect(toForm(fieldOf({ colId: "Rate", type: "Numeric", ...formula }), ["E", "TypeError"], shown)).toBe("#TypeError")
+    // A list of choices whose first is "E" or "d" is its choices (#135), stored or not.
+    const grades = fieldOf({ colId: "Grades", type: "ChoiceList", ...formula })
+    expect(toForm(grades, ["L", "E", "M"], shown)).toBe("E, M")
+    expect(toForm(grades, ["E", "M"], decoded)).toBe("E, M")
   })
 })

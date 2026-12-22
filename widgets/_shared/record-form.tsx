@@ -24,10 +24,14 @@ type FetchRows = (tableId?: string) => Promise<GristRowRecord[]>
 export const refKey = (f: Field) => `${f.refTable ?? ""}:${f.visibleCol ?? ""}`
 
 /** A field whose cells name rows of another table: a Ref to choose from, or one only shown (a formula, a list, attachments). */
-const pointsToRows = (f: Field) => Boolean(f.refTable) && (f.kind === "ref" || f.kind === "readonly")
+export const pointsToRows = (f: Field) => Boolean(f.refTable) && (f.kind === "ref" || f.kind === "readonly")
 
-/** The rows each such field can point to, read once per referenced table and shown column. */
-export function useRefOptions(fetchRows: FetchRows, fields: readonly Field[]): Record<string, RefOption[]> {
+/**
+ * The rows each such field can point to, read per referenced table and shown
+ * column, and again when `version` changes (a form that stays open: a file
+ * attached or a row added since must find its name).
+ */
+export function useRefOptions(fetchRows: FetchRows, fields: readonly Field[], version: unknown = 0): Record<string, RefOption[]> {
   const [options, setOptions] = useState<Record<string, RefOption[]>>({})
   const key = fields.filter(pointsToRows).map(refKey).join("|")
   useEffect(() => {
@@ -48,16 +52,20 @@ export function useRefOptions(fetchRows: FetchRows, fields: readonly Field[]): R
     return () => {
       live = false
     }
-    // key stands for the Ref fields' targets: refetch only when they change.
+    // key stands for the Ref fields' targets: refetch only when they or the version change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchRows, key])
+  }, [fetchRows, key, version])
   return options
 }
 
-/** What `toForm` needs to show a field that can't be edited: the language, and its referenced rows' labels once read. */
-export function shownFor(f: Field, options: Record<string, RefOption[]>, locale: string): Shown {
+/**
+ * What `toForm` needs for a field: whether its cell is the table's own
+ * (`stored`) or the section's, the language, and its referenced rows' labels
+ * once read.
+ */
+export function shownFor(f: Field, options: Record<string, RefOption[]>, locale: string, stored: boolean): Shown {
   const rows = options[refKey(f)]
-  return { locale, label: (id) => rows?.find((o) => o.id === id)?.label }
+  return { stored, locale, label: (id) => rows?.find((o) => o.id === id)?.label }
 }
 
 /**

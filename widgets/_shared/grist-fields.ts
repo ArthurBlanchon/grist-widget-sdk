@@ -1,5 +1,7 @@
 import { checkGristCell, encodeGristCell, type GristColumnInfo } from "grist-widget-sdk"
 
+import { fromStored } from "./stored"
+
 /** How a column is edited in the form. */
 export type FieldKind = "text" | "longText" | "number" | "int" | "bool" | "date" | "datetime" | "choice" | "choiceList" | "ref" | "readonly"
 
@@ -53,13 +55,21 @@ export function fieldOf(col: GristColumnInfo): Field {
   }
 }
 
-/** What a field that can't be edited needs to read as its column shows it: the language, and a referenced row's label. */
-export type Shown = { locale?: string; label?: (rowId: number) => string | undefined }
+/**
+ * Where a cell comes from, and what a field that can't be edited needs to
+ * read as its column shows it. `stored`: the cell is the table's own
+ * (`fetchRows(tableId)`), Grist's stored form: a list tagged `"L"`, a
+ * reference a row id, a value of an Any column tagged (`["d", seconds]`).
+ * Otherwise it is the section's, decoded: a list is its items (a first
+ * choice "L" or "E" is a choice, #133, #135), a reference the text it
+ * shows, never a row id to look up.
+ */
+export type Shown = { stored?: boolean; locale?: string; label?: (rowId: number) => string | undefined }
 
 /** The cell as the form shows it. */
 export function toForm(field: Field, raw: unknown, shown?: Shown): FormValue {
-  // The section's rows come decoded: a ChoiceList's first choice "L" is a choice (#133).
-  const check = checkGristCell(field.kind === "readonly" ? undefined : field.type, raw, { encoded: false })
+  if (field.kind === "readonly") return readOnlyText(field, raw, shown)
+  const check = checkGristCell(field.type, shown?.stored ? fromStored(raw) : raw, { encoded: false })
   if (!check.ok) return display(raw)
   const v = check.value
   switch (field.kind) {
@@ -73,29 +83,50 @@ export function toForm(field: Field, raw: unknown, shown?: Shown): FormValue {
       return v instanceof Date ? wallClock(v, field.timeZone) : ""
     case "ref":
       return typeof v === "number" && v > 0 ? String(v) : ""
-    case "readonly":
-      return readOnlyText(field, v, shown)
     default:
       return v === null || v === undefined ? "" : typeof v === "string" ? v : display(v)
   }
 }
 
-/**
- * A cell that can't be edited (a formula, a list of references, attachments),
- * as a person reads it. The table's own rows hold a date as seconds and a
- * reference as a row id; the section's rows hold a `Date` and the text the
- * reference shows.
- */
+/** A cell that can't be edited (a formula, a list of references, attachments), as a person reads it. */
 function readOnlyText(field: Field, v: unknown, shown?: Shown): string {
   const base = field.type.split(":")[0]
-  // Grist's empty reference is row 0.
-  const label = (id: unknown) => (typeof id === "number" ? (id > 0 ? (shown?.label?.(id) ?? `#${id}`) : "") : display(id))
+  const locale = shown?.locale
   if (base === "Date" || base === "DateTime") {
+    // A date column holds seconds in the table's own rows, a `Date` in the section's.
     const date = v instanceof Date ? v : typeof v === "number" ? new Date(v * 1000) : null
-    if (date && !Number.isNaN(date.getTime())) return dateText(date, base === "DateTime" ? field.timeZone : null, shown?.locale)
+    if (date && !Number.isNaN(date.getTime())) return dateText(date, base === "DateTime" ? field.timeZone : null, locale)
   }
+  if (!shown?.stored) return display(v)
+  // Grist's empty reference is row 0.
+  const label = (id: unknown) => (typeof id === "number" ? (id > 0 ? (shown.label?.(id) ?? `#${id}`) : "") : storedText(id, locale))
   if (base === "Ref" && typeof v === "number") return label(v)
-  if ((base === "RefList" || base === "Attachments") && Array.isArray(v)) return v.map(label).filter(Boolean).join(", ")
+  if ((base === "RefList" || base === "Attachments") && Array.isArray(v) && v[0] === "L") return v.slice(1).map(label).filter(Boolean).join(", ")
+  return storedText(v, locale)
+}
+
+/** A stored cell as text: a list's items, and the values Grist tags in an Any column or for a formula's error. */
+function storedText(v: unknown, locale?: string): string {
+  if (!Array.isArray(v)) return display(v)
+  const [tag, a, b] = v
+  switch (tag) {
+    case "L":
+      return v.slice(1).map((item) => storedText(item, locale)).join(", ")
+    case "d":
+      if (typeof a === "number") return dateText(new Date(a * 1000), null, locale)
+      break
+    case "D":
+      if (typeof a === "number") return dateText(new Date(a * 1000), typeof b === "string" ? b : "UTC", locale)
+      break
+    case "R":
+      return `${display(a)}[${display(b)}]`
+    case "E":
+      // As Grist's cell shows a formula's error.
+      return a === "ZeroDivisionError" ? "#DIV/0!" : `#${display(a)}`
+    case "P":
+      // Not computed yet.
+      return ""
+  }
   return display(v)
 }
 

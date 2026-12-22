@@ -29,7 +29,8 @@ export function parseFrontMatter(raw) {
   const data = {}
   for (const line of m[1].split("\n")) {
     const kv = /^([\w-]+):\s*(.*)$/.exec(line.trim())
-    if (kv) data[kv[1]] = kv[2].trim()
+    // A value in quotes is the value, as YAML reads it: title: "My Tasks".
+    if (kv) data[kv[1]] = kv[2].trim().replace(/^(["'])(.*)\1$/, "$2")
   }
   return { data, body: text.slice(m[0].length) }
 }
@@ -44,11 +45,12 @@ export const ACCESS = ["none", "read table", "full"]
 export const STANDARD_CRITERIA = ["AC-volume", "AC-keyboard", "AC-narrow", "AC-readonly"]
 
 /**
- * A test named for `id`, not skipped nor left to do: `it("AC-1 …")`, `it.only(…)` but no `it.skip(…)`.
+ * A test named for `id`, not skipped nor left to do: `it("AC-1 …")` or
+ * `test("AC-1 …")` (the same in Vitest), `it.only(…)` but no `it.skip(…)`.
  * One test may name several criteria it proves: `it("AC-1, AC-3 …")`, `it("AC-1 and AC-3 …")`.
  */
 export const namesTest = (tests, id) =>
-  new RegExp(`\\bit(?:\\.(?!skip\\b|todo\\b|fails\\b)\\w+)?\\(\\s*["'\`](?:AC-[a-z0-9]+\\s*(?:,|and|&)\\s*)*${id}\\b`).test(tests)
+  new RegExp(`\\b(?:it|test)(?:\\.(?!skip\\b|todo\\b|fails\\b)\\w+)?\\(\\s*["'\`](?:AC-[a-z0-9]+\\s*(?:,|and|&)\\s*)*${id}\\b`).test(tests)
 
 /** A spec's criterion item: `- **AC-n** …`, to the next item, a blank line or a heading. */
 const CRITERION_ITEM = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\*\*(AC-\d+)\*\*([\s\S]*?)(?=\n[ \t]*\n|\n[ \t]*(?:[-*+]|\d+[.)])[ \t]|\n#{1,6}[ \t]|$(?![\s\S]))/gm

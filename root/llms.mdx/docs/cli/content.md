@@ -76,6 +76,8 @@ example.
 </Files>
 
 - `index.html` has the `grist-plugin-api.js` script tag wired in.
+- `vite.config.ts` is one line onto [the build](#the-build) that comes
+  with `create-grist-widget`.
 - `src/main.tsx` is one call to [`mountGristWidget()`](/docs/sdk/api/app):
   the widget inside Grist, a local-dev or release page anywhere else. It
   reads what `src/app/App.tsx` exports, so it is never edited.
@@ -337,6 +339,74 @@ built with.
 > `create-grist-widget <one of them>` runs that command (`list` and `use`
 > are retired, and say so). Use the explicit form
 > (`create-grist-widget create list`) for a widget with one of these names.
+
+## The build [#the-build]
+
+`vite.config.ts` calls `widgetViteConfig()` from `create-grist-widget/vite`,
+the build the catalog's widgets use too. It arrives with the
+`create-grist-widget` dependency, so a fix to it is a dependency update, not
+a file to copy. It sets up React, Tailwind, the `@` alias and Vitest
+(jsdom), and `pnpm build` adds three things to `dist/`:
+
+- **A Content Security Policy**, written into the built page as a `<meta>`:
+  scripts, styles, images, fonts and requests from the widget's own files
+  only, with no inline script and no eval. A widget that reaches another
+  host declares it in the front matter of a `SPEC.md` at its root:
+
+  ```md title="SPEC.md"
+  ---
+  csp: connect-src https://api.example.com; img-src https://images.example.com
+  ---
+  ```
+
+  `grist` stands for the document's own Grist server, which no build can
+  know: `csp: connect-src grist` for a widget that calls
+  [`fetchWithAuth()`](/docs/sdk/guide/attachments-and-rest). Sources can be
+  added to `connect-src`, `img-src`, `font-src`, `media-src`, `frame-src`,
+  `style-src` and `object-src`, never to scripts, and a value the build
+  can't accept fails it with the reason. The dev server sets no policy, so
+  look at the built widget: [`check`](/docs/cli/checking) prints each
+  request its policy refused.
+- **Grist's plugin API, shipped with the widget.** `index.html` keeps the
+  `docs.getgrist.com/grist-plugin-api.js` tag, which `pnpm dev` loads; the
+  build replaces it with a pinned copy next to the page, checked by its
+  sha512, so a released widget runs no script but its own.
+- **The licences of what it ships**: `dist/licenses.json` (name, version,
+  SPDX licence) and `dist/THIRD-PARTY-NOTICES.txt` (each package's licence
+  and notice files).
+
+The build needs `index.html` to keep its `<meta charset>` and that script
+tag: without one of them it stops and says which.
+
+## The lint rules [#the-lint-rules]
+
+`eslint.config.js` re-exports `create-grist-widget/eslint`, the rules the
+catalog's widgets pass too. Besides ESLint's, typescript-eslint's and React
+Hooks' recommended rules, `pnpm lint` refuses what lets a document's content
+attack the person reading it:
+
+- `dangerouslySetInnerHTML` and `srcDoc`: data is never rendered as HTML.
+- `eval`, which the built widget's policy refuses as well.
+- A computed `href`, `src`, `srcSet`, `action`, `formAction`, `poster`,
+  `data` or `xlinkHref` on an HTML element that doesn't go through
+  [`httpUrl()`](/docs/sdk/api/helpers#httpurlvalue): a link from a cell can
+  be `javascript:`, and `httpUrl()` keeps `http(s)` only.
+- The `grist` global: a widget reads Grist through the SDK.
+
+A URL the widget made itself (a `blob:` of an attachment it fetched, a
+`mailto:`) says so on the line, for whoever reviews it:
+
+```tsx
+export function Preview({ blobUrl, name }: { blobUrl: string; name: string }) {
+  // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment this widget fetched
+  return <img src={blobUrl} alt={name} />
+}
+```
+
+A component `shadcn add` wrote into `src/components/ui/` is checked like the
+rest of the widget. The rule sees HTML elements only: a component that
+forwards `href` or `src` to one (`<BreadcrumbLink href={…}>`) has to be given
+`httpUrl(…)` too, and lint won't say so.
 
 ## The bundled deploy pipeline [#the-bundled-deploy-pipeline]
 

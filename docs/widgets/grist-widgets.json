@@ -151,11 +151,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-11T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-21T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.5.3",
+      "version": "0.6.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/gantt",
       "license": "MIT"
     }

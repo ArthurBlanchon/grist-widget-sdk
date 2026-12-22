@@ -429,13 +429,18 @@
     "columnsNote": "A row without a start or an end date is not shown; the header says how\nmany.",
     "accessNote": "`full`: moving a bar writes the row's dates, and the Choice colours are\nread from the columns' settings, which only full access reads.",
     "network": null,
-    "version": "0.5.3",
+    "version": "0.6.0",
     "channel": "v0",
     "path": "/widgets/gantt/",
     "installUrl": "https://gristwidgets.com/widgets/gantt/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/gantt/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/gantt",
     "changes": [
+      {
+        "version": "0.6.0",
+        "date": "2026-12-21",
+        "text": "- The messages around the chart (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- When the chart opens, today stays where it belongs, a quarter into the view: it could open a pixel or so off while the page around the widget was still settling.\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
+      },
       {
         "version": "0.5.3",
         "date": "2026-12-11",
@@ -455,11 +460,6 @@
         "version": "0.5.0",
         "date": "2026-11-30",
         "text": "- Every task is on the chart, however long the table: no more 50 tasks at a time, nor \"Show more\" buttons. Scroll the chart to reach the last rows; only the rows in view are drawn, so a table of thousands of tasks stays quick."
-      },
-      {
-        "version": "0.4.7",
-        "date": "2026-11-30",
-        "text": "- With more than 50 tasks, a \"Show more tasks\" button now also comes right after the last row shown, where you look for the rest when you scroll down. The chart still shows 50 tasks at a time, and the button in the header stays."
       }
     ]
   },

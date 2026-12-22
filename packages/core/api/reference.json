@@ -25,6 +25,14 @@
       ]
     },
     {
+      "name": "defineMessages",
+      "kind": "function",
+      "summary": "A widget's messages, keyed by language tag (`en`, `fr`, `pt-BR`). Every language must have exactly the same keys.",
+      "signatures": [
+        "defineMessages<L extends string, K extends string>(messages: { readonly [P in L]: { readonly [Q in K]: GristMessage; }; }): Readonly<Record<L, GristMessages<K>>>"
+      ]
+    },
+    {
       "name": "encodeGristCell",
       "kind": "function",
       "summary": "A value as Grist stores it in a column of the declared `type`: the reverse of what typed reads give. Lists become `[\"L\", ...]` (a RefList's `Reference` items become their row ids), a `Date` for a Date or DateTime column becomes seconds since the epoch, a `Reference` for a Ref column its row id. A RefList or Attachments list already encoded (`[\"L\", ...]`, as the attachment helpers return it) and every other value pass through, so it is safe to call twice on those. A ChoiceList value is always a list of choices: a first choice `\"L\"` is kept, so give it as the choices (`[\"L\", \"M\"]` writes the sizes L and M), never encoded.",
@@ -196,6 +204,16 @@
       "summary": "The mapped record a declaration's columns give: `{ id }` and each declared column, typed from its Grist type. `widget.useGrist()` uses it, and `GristWidgetRow<typeof widget>` names it for a component's props."
     },
     {
+      "name": "GristMessage",
+      "kind": "type",
+      "summary": "A message: a string, or its plural forms. `{name}` stands for a value given at the call."
+    },
+    {
+      "name": "GristMessages",
+      "kind": "type",
+      "summary": "One language's messages."
+    },
+    {
       "name": "GristMinimalRecord",
       "kind": "type",
       "summary": "The least a record has: its row id."
@@ -204,6 +222,11 @@
       "name": "GristNoiseColumnsOptions",
       "kind": "type",
       "summary": "Which of Grist's bookkeeping columns to leave out: the row id, helper columns, logging columns, `manualSort`."
+    },
+    {
+      "name": "GristPluralMessage",
+      "kind": "type",
+      "summary": "A message with a form per plural category of its language, chosen by the `n` it is given: English and French use `one` and `other` (French says `one` for 0 too), other languages `zero`, `two`, `few` and `many` as well."
     },
     {
       "name": "GristReadyOptions",
@@ -294,6 +317,11 @@
       "name": "GristTheme",
       "kind": "type",
       "summary": "The widget's connection to Grist: one store, one `connect()`."
+    },
+    {
+      "name": "GristTranslate",
+      "kind": "type",
+      "summary": "`t(key, vars?)`: the message in the person's language, `{name}` replaced by `vars.name`."
     },
     {
       "name": "GristUserActionTuple",
@@ -494,6 +522,22 @@
       "name": "UseGristSchemaResult",
       "kind": "type",
       "summary": "What `useGristSchema()` returns: the document as a replica, and its JSON."
+    },
+    {
+      "name": "useMessages",
+      "kind": "function",
+      "summary": "`t(key, vars?)` for the widget's language (`useWidgetLanguage()`), or for `language` when given. A language the messages don't have falls back to one that shares its base (`fr` for `fr-CA`), then to the first.",
+      "signatures": [
+        "useMessages<K extends string>(messages: Readonly<Record<string, GristMessages<K>>>, language?: string): GristTranslate<K>"
+      ]
+    },
+    {
+      "name": "useWidgetLanguage",
+      "kind": "function",
+      "summary": "The language the widget speaks to this person: the first of their browser's languages that the declaration lists in `languages`, else the first one it lists (English without `languages`). The SDK's own screens and alerts follow the same choice, so a widget that reads its words with `useMessages()` and formats with `Intl` in this language matches them.",
+      "signatures": [
+        "useWidgetLanguage(): string"
+      ]
     },
     {
       "name": "useWidgetMetadata",

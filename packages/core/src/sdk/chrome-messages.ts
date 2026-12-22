@@ -146,6 +146,19 @@ const fr: GristChromeMessages = {
 /** Each language's chrome. */
 export const CHROME_MESSAGES: Readonly<Record<GristChromeLocale, GristChromeMessages>> = { en, fr }
 
+// A declaration from untyped code may hold anything: keep the strings, never throw above the crash screen.
+const tags = (list: unknown): string[] => (Array.isArray(list) ? list.filter((t): t is string => typeof t === "string") : [])
+const browserTags = (): readonly string[] => (typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language]))
+
+/** @internal A language tag's language: "fr" for "fr-CA". */
+export const languageBase = (tag: string): string => tag.toLowerCase().split(/[-_]/)[0]!
+
+/** @internal The first of `list` that is `tag`, or else speaks its language. */
+export function matchLanguage<T extends string>(list: readonly T[], tag: string): T | undefined {
+  const lower = tag.toLowerCase()
+  return list.find((l) => l.toLowerCase() === lower) ?? list.find((l) => languageBase(l) === languageBase(tag))
+}
+
 /**
  * The chrome's language: the first of the person's languages (the
  * browser's, by default) that the widget ships and the SDK speaks; else the
@@ -153,16 +166,29 @@ export const CHROME_MESSAGES: Readonly<Record<GristChromeLocale, GristChromeMess
  */
 export function chromeLocale(
   widgetLanguages: readonly string[] | undefined,
-  browserLanguages: readonly string[] = typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language])
+  browserLanguages: readonly string[] = browserTags()
 ): GristChromeLocale {
-  // A declaration from untyped code may hold anything: keep the strings, never throw above the crash screen.
-  const tags = (list: unknown): string[] => (Array.isArray(list) ? list.filter((t): t is string => typeof t === "string") : [])
-  const base = (tag: string) => tag.toLowerCase().split(/[-_]/)[0]!
   const spoken = (tag: string): tag is GristChromeLocale => (CHROME_LOCALES as readonly string[]).includes(tag)
   const declared = tags(widgetLanguages)
-  const widget = (declared.length ? declared : ["en"]).map(base)
-  for (const tag of tags(browserLanguages).map(base)) if (widget.includes(tag) && spoken(tag)) return tag
+  const widget = (declared.length ? declared : ["en"]).map(languageBase)
+  for (const tag of tags(browserLanguages).map(languageBase)) if (widget.includes(tag) && spoken(tag)) return tag
   return widget.find(spoken) ?? "en"
+}
+
+/**
+ * The widget's language, for its own words: the first of the person's
+ * languages (the browser's, by default) that the widget declares, as the
+ * declaration writes it; else the first one it declares; English without a
+ * declaration. Where the SDK speaks it, the chrome speaks it too.
+ */
+export function widgetLanguage(widgetLanguages: readonly string[] | undefined, browserLanguages: readonly string[] = browserTags()): string {
+  const declared = tags(widgetLanguages)
+  const widget = declared.length ? declared : ["en"]
+  for (const tag of tags(browserLanguages)) {
+    const hit = matchLanguage(widget, tag)
+    if (hit) return hit
+  }
+  return widget[0]!
 }
 
 /** Replaces `{name}` with `vars.name`. */
@@ -177,16 +203,30 @@ export function chromeAccessLabel(level: GristRequiredAccess, locale: GristChrom
   return level === "full" ? t.accessFull : level === "read table" ? t.accessRead : t.accessNone
 }
 
-const ChromeLocaleContext = createContext<GristChromeLocale>("en")
+const LanguageContext = createContext<{ chrome: GristChromeLocale; widget: string }>({ chrome: "en", widget: "en" })
 
-/** @internal The chrome's language for what renders below; `mountGristWidget()` sets it from the declaration. */
+/** @internal The languages of what renders below, the chrome's and the widget's; `mountGristWidget()` sets them from the declaration. */
 export function GristChromeLocaleProvider({ languages, children }: { languages?: readonly string[]; children: ReactNode }) {
-  const locale = useMemo(() => chromeLocale(languages), [languages])
-  return createElement(ChromeLocaleContext.Provider, { value: locale }, children)
+  const value = useMemo(() => ({ chrome: chromeLocale(languages), widget: widgetLanguage(languages) }), [languages])
+  return createElement(LanguageContext.Provider, { value }, children)
 }
 
 /** @internal The chrome's language and words, for the SDK's own components. */
 export function useChromeMessages(): { locale: GristChromeLocale; t: GristChromeMessages } {
-  const locale = useContext(ChromeLocaleContext)
+  const locale = useContext(LanguageContext).chrome
   return { locale, t: CHROME_MESSAGES[locale] }
+}
+
+/**
+ * The language the widget speaks to this person: the first of their browser's
+ * languages that the declaration lists in `languages`, else the first one it
+ * lists (English without `languages`). The SDK's own screens and alerts
+ * follow the same choice, so a widget that reads its words with
+ * `useMessages()` and formats with `Intl` in this language matches them.
+ *
+ * Under `mountGristWidget()` and `renderWithGrist()`; a widget that renders
+ * its own provider gets `"en"`.
+ */
+export function useWidgetLanguage(): string {
+  return useContext(LanguageContext).widget
 }

@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor } from "grist-widget-sdk/emulator/testing"
+import { act, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
 import { GristWidgetApp } from "grist-widget-sdk/app"
@@ -275,6 +275,87 @@ describe("AC-13 the default scale, set in the Settings view", () => {
     renderWithGrist(<App />, { widget, readOnly: true, emulator: { document: doc(), widgetInteraction: { access_level: "full" } } }).emulator.setColumnMappings(ALL)
     await screen.findByText("Survey")
     expect(screen.queryByRole("button", { name: "Settings" })).not.toBeInTheDocument()
+  })
+})
+
+describe("AC-14, AC-15 a task's row in the side panel, its fields set in the settings", () => {
+  const rowOf = (emulator: { state: { tables: Map<string, { rows: Record<string, unknown>[] }> } }, id: number) =>
+    emulator.state.tables.get("Table1")!.rows.find((r) => r.id === id)
+
+  it("AC-14 opens a task's row from its bar, with a click or Enter, every column edited by its type", async () => {
+    setup()
+    fireEvent.click(await screen.findByRole("button", { name: "Move Survey" }))
+    const panel = within(await screen.findByRole("dialog", { name: "Survey" }))
+    await waitFor(() => expect(panel.getByLabelText("Title")).toHaveValue("Survey"))
+    expect(panel.getByLabelText("Start")).toHaveAttribute("type", "date")
+    expect(panel.getByLabelText("Start")).toHaveValue("2026-03-02")
+    expect(panel.getByLabelText("Status")).toHaveValue("Done")
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    fireEvent.keyDown(screen.getByRole("button", { name: "Move Plans" }), { key: "Enter" })
+    expect(await screen.findByRole("dialog", { name: "Plans" })).toBeInTheDocument()
+  })
+
+  it("AC-14 saves the cells changed, and only them; a drag doesn't open the panel", async () => {
+    const { emulator } = setup()
+    const handle = await screen.findByRole("button", { name: "Move Survey" })
+    // A press that moved is a drag's end, not a click.
+    fireEvent.mouseDown(handle, { clientX: 10 })
+    fireEvent.click(handle, { clientX: 60 })
+    expect(screen.queryByRole("dialog")).toBeNull()
+    fireEvent.click(handle)
+    const panel = within(await screen.findByRole("dialog", { name: "Survey" }))
+    await waitFor(() => expect(panel.getByLabelText("Sequence")).toHaveValue("Team A"))
+    fireEvent.change(panel.getByLabelText("Sequence"), { target: { value: "Team B" } })
+    fireEvent.click(panel.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(rowOf(emulator, 1)!.Sequence).toBe("Team B"))
+    expect(rowOf(emulator, 1)).toMatchObject({ Title: "Survey", Start: day(3, 2), End: day(3, 6), Group: "Design", Status: "Done" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  })
+
+  it("AC-14 asks before deleting a task, then removes its row", async () => {
+    const { emulator } = setup()
+    fireEvent.click(await screen.findByRole("button", { name: "Move Plans" }))
+    const panel = within(await screen.findByRole("dialog", { name: "Plans" }))
+    fireEvent.click(panel.getByRole("button", { name: "Delete" }))
+    expect(rowOf(emulator, 2)).toBeDefined()
+    fireEvent.click(panel.getByRole("button", { name: "Delete the task" }))
+    await waitFor(() => expect(rowOf(emulator, 2)).toBeUndefined())
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  })
+
+  it("AC-14 shows the panel without letting a read-only document change", async () => {
+    renderWithGrist(<App />, { widget, readOnly: true, emulator: { document: doc(), widgetInteraction: { access_level: "full" } } }).emulator.setColumnMappings(ALL)
+    fireEvent.click(await screen.findByRole("button", { name: "Move Survey" }))
+    const panel = within(await screen.findByRole("dialog", { name: "Survey" }))
+    await waitFor(() => expect(panel.getByLabelText("Title")).toBeDisabled())
+    expect(panel.queryByRole("button", { name: "Save" })).toBeNull()
+    expect(panel.queryByRole("button", { name: "Delete" })).toBeNull()
+  })
+
+  it("AC-15 shows the task form's fields in the settings' order, without the hidden ones", async () => {
+    const { emulator } = setup()
+    await act(() => emulator.setOptions({ formOrder: ["Status", "Title", "Start", "End"], formHidden: ["Group", "Sequence"] }))
+    fireEvent.click(await screen.findByRole("button", { name: "Move Survey" }))
+    const panel = within(await screen.findByRole("dialog", { name: "Survey" }))
+    await waitFor(() => expect(panel.getByLabelText("Title")).toHaveValue("Survey"))
+    const labels = [...panel.getAllByText(/^(Title|Start|End|Group|Sequence|Status)$/)].map((el) => el.textContent)
+    expect(labels).toEqual(["Status", "Title", "Start", "End"])
+  })
+
+  it("AC-15 hides a field and moves another from the settings, saved in the widget's options", async () => {
+    const { emulator } = renderWithGrist(<Settings />, { widget, emulator: { document: doc(), widgetInteraction: { access_level: "full" } } })
+    emulator.setColumnMappings(ALL)
+    fireEvent.click(await screen.findByRole("switch", { name: "Show Group in the task form" }))
+    await waitFor(() => expect(emulator.state.widgetOptions.formHidden).toEqual(["Group"]))
+    // The list as shown, then Status one place up: the whole order is saved.
+    const shown = screen.getAllByRole("switch").map((el) => el.getAttribute("aria-label")!.replace(/^Show (.+) in the task form$/, "$1"))
+    const at = shown.indexOf("Status")
+    expect(at).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole("button", { name: "Move Status up" }))
+    const moved = [...shown]
+    moved.splice(at - 1, 0, ...moved.splice(at, 1))
+    await waitFor(() => expect(emulator.state.widgetOptions.formOrder).toEqual(moved))
   })
 })
 

@@ -5,7 +5,7 @@
  * (several columns under one declared column included), references to their
  * tables, cells as Grist stores them.
  */
-import { createElement, Fragment, useEffect, type ReactElement, type ReactNode } from "react"
+import { createElement, type ReactElement } from "react"
 
 import { CHROME_MESSAGES } from "../../sdk/chrome-messages"
 import type { GristWidget } from "../../sdk/define-widget"
@@ -128,31 +128,32 @@ function sdkScreen(screens: string[]): string | undefined {
   return undefined
 }
 
+/** Marks the element expectVolume() wraps the widget in, as smokeTestWidget() marks its own. */
+const MARKER = "data-grist-volume"
+
 /**
- * Tells when the widget itself is mounted. The SDK mounts it only once Grist
- * is ready, allowed and mapped, so this asks nothing of what the widget
- * draws: one heading or a lone canvas is a rendered widget.
+ * Whether the widget itself has drawn something. The SDK renders it, and so
+ * its marker, only once Grist is ready, allowed and mapped; a child of the
+ * marker is the widget's. Nothing is asked of what it draws: one heading or
+ * a lone canvas is a rendered widget, and one that returns null is not yet.
  */
-function Mounted({ children, onChange }: { children?: ReactNode; onChange: (mounted: boolean) => void }) {
-  useEffect(() => {
-    onChange(true)
-    return () => onChange(false)
-  }, [onChange])
-  return createElement(Fragment, null, children)
+function widgetRendered(): boolean {
+  if (sdkScreen(WAITING)) return false
+  return document.querySelector(`[${MARKER}]`)?.hasChildNodes() ?? false
 }
 
 /**
  * The DOM nodes once the widget has rendered and the page has stopped
  * changing for half a second; an error if it never renders, or throws.
  */
-async function settledNodes(rows: number, mounted: () => boolean, limitMs = VOLUME_TIMEOUT_MS - 5_000): Promise<number> {
+async function settledNodes(rows: number, limitMs = VOLUME_TIMEOUT_MS - 5_000): Promise<number> {
   const until = Date.now() + limitMs
   let last = -1
   let steady = 0
   while (Date.now() < until) {
     await new Promise((r) => setTimeout(r, 100))
     if (sdkScreen(CRASHED)) throw new Error(`volume: the widget threw with ${rows} rows (the page shows "${sdkScreen(CRASHED)}")`)
-    if (!mounted() || sdkScreen(WAITING)) {
+    if (!widgetRendered()) {
       steady = 0
       continue
     }
@@ -176,14 +177,13 @@ async function settledNodes(rows: number, mounted: () => boolean, limitMs = VOLU
  */
 export async function expectVolume(ui: ReactElement, widget: GristWidget, demo: GristWidgetDemo, options: VolumeOptions = {}): Promise<number> {
   const { document, mapping } = volumeDocument(widget, demo, VOLUME_ROWS, options)
-  let mounted = false
-  const probe = createElement(Mounted, { onChange: (m: boolean) => void (mounted = m) }, ui)
+  const probe = createElement("div", { [MARKER]: "" }, ui)
   const { emulator } = renderWithGrist(probe, {
     widget,
     emulator: { document, ...(options.widgetOptions ? { widgetOptions: options.widgetOptions } : {}) },
   })
   emulator.setColumnMappings(mapping)
-  const nodes = await settledNodes(VOLUME_ROWS, () => mounted)
+  const nodes = await settledNodes(VOLUME_ROWS)
   if (nodes > VOLUME_NODES) throw new Error(`volume: ${nodes} DOM nodes for ${VOLUME_ROWS} rows; the budget is ${VOLUME_NODES}`)
   return nodes
 }

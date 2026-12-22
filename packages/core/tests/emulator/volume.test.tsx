@@ -94,6 +94,18 @@ describe("expectVolume", () => {
     expect(await expectVolume(<div><canvas /></div>, widget, demo)).toBeLessThan(10)
   }, VOLUME_TIMEOUT_MS)
 
+  it("waits for a widget that returns null before it draws its rows", async () => {
+    function Late() {
+      const [ready, setReady] = React.useState(false)
+      React.useEffect(() => {
+        const timer = setTimeout(() => setReady(true), 1500)
+        return () => clearTimeout(timer)
+      }, [])
+      return ready ? <Probe shown={VOLUME_NODES + 1} /> : null
+    }
+    await expect(expectVolume(<Late />, widget, demo)).rejects.toThrow(/^volume: \d+ DOM nodes for 5000 rows/)
+  }, VOLUME_TIMEOUT_MS)
+
   it("throws, with the count, for a widget over the budget", async () => {
     await expect(expectVolume(<Probe shown={VOLUME_NODES + 1} />, widget, demo)).rejects.toThrow(
       new RegExp(`^volume: \\d+ DOM nodes for ${VOLUME_ROWS} rows; the budget is ${VOLUME_NODES}$`),

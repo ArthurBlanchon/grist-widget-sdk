@@ -10,7 +10,6 @@ import { Button } from "@shared/ui/button"
 import { fieldOf, fromForm, sameValue, toForm, type Field, type FormValue } from "@shared/grist-fields"
 import { FieldRow, refKey, shownFor, useRefOptions } from "@shared/record-form"
 import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/form-fields"
-import { fromStored } from "@shared/stored"
 import { reportUrl } from "@shared/report-url"
 import { messages } from "./messages"
 
@@ -71,17 +70,21 @@ export default function App() {
     return formColumns(columns, formFields).map((c) => fieldOf(c))
   }, [columns, allColumns, mappedIds, formFields])
 
-  // The rows each Ref field can point to, labelled by the column the reference shows.
-  const options = useRefOptions(fetchRows, fields)
+  // Grist sends a widget only the mapped columns, a reference as what its
+  // column shows (not the row id), an attachment as its id. So the table's
+  // own rows are read for every column when no field is mapped, and with a
+  // mapping for a reference to edit (its row id) and for attachments (their
+  // names). A mapped reference only shown stays the section's: its text is
+  // there, whatever the person may read of the referenced table.
+  const stored = (f: Field) => allColumns || f.kind === "ref" || f.refTable === "_grist_Attachments"
+  // The rows those fields point to, labelled by the column they show, read
+  // again with the section's rows: a file attached since has its name.
+  const options = useRefOptions(fetchRows, fields.filter(stored), w.records)
   const locale = useWidgetLanguage()
 
   const record = w.record
-  // Grist sends a reference as the text its column shows, not the row id,
-  // and only the mapped columns: the ids, and every column's values when
-  // no field is mapped, come from the table itself, read once and again
-  // when its rows change (not on each move of the cursor).
-  const hasRef = fields.some((f) => f.kind === "ref")
-  const fromTable = hasRef || allColumns
+  // The table's own rows, read once and again when its rows change (not on each move of the cursor).
+  const fromTable = allColumns || fields.some(stored)
   const records = w.records
   const [refIds, setRefIds] = useState<{ tableId: string; rows: ReadonlyMap<number, Record<string, unknown>> } | null>(null)
   useEffect(() => {
@@ -105,10 +108,12 @@ export default function App() {
     const out: Record<string, FormValue> = {}
     const ids = refIds && refIds.tableId === tableId && record ? (refIds.rows.get(record.id as number) ?? null) : null
     for (const f of fields) {
-      const cell = allColumns ? (ids ? fromStored(ids[f.colId]) : null) : (record as Record<string, unknown> | null)?.[f.colId]
-      out[f.colId] = toForm(f, adding ? null : f.kind === "ref" ? (ids ? ids[f.colId] : null) : cell, shownFor(f, options, locale))
+      const cell = stored(f) ? (ids ? ids[f.colId] : null) : (record as Record<string, unknown> | null)?.[f.colId]
+      out[f.colId] = toForm(f, adding ? null : cell, shownFor(f, options, locale, stored(f)))
     }
     return out
+    // stored() reads allColumns only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fields, record, adding, refIds, tableId, allColumns, options, locale])
   const draft = key ? (drafts[key] ?? {}) : {}
   const value = (f: Field) => (f.colId in draft ? draft[f.colId]! : original[f.colId]!)

@@ -263,6 +263,41 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Paint the hall"))
     for (const label of ["Ends", "Seen", "Lead", "Team", "Files"]) expect(screen.getByLabelText(label)).toHaveValue("")
   })
+
+  it("AC-3 shows the rows a mapped list of references points to, a number its rows show never taken for a row", async () => {
+    const doc = computed()
+    // Orders shows each job's number: job 1 is No 2, and job 2 exists.
+    Object.assign(doc.tables.Interventions!.columns!, { Orders: { type: "RefList:Jobs", label: "Orders", colRef: 17, visibleColRef: 30 } })
+    Object.assign(doc.tables.Interventions!.rows![0]!, { Orders: ["L", 1, 2] })
+    doc.tables.Jobs = {
+      columns: { No: { type: "Int", label: "No", colRef: 30 } },
+      rows: [
+        { id: 1, No: 2 },
+        { id: 2, No: 1001 },
+      ],
+    }
+    const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+    emulator.setColumnMappings({ Fields: ["Title", "Orders", "Lead", "Team", "Files", "Ends"] })
+    emulator.selectRow(1)
+    await waitFor(() => expect(screen.getByLabelText("Orders")).toHaveValue("2, 1001"))
+    await waitFor(() => expect(screen.getByLabelText("Lead")).toHaveValue("Marc"))
+    expect(screen.getByLabelText("Team")).toHaveValue("Léa, Marc")
+    expect(screen.getByLabelText("Ends")).toHaveValue("Mar 2, 2026")
+    await waitFor(() => expect(screen.getByLabelText("Files")).toHaveValue("quote.pdf, boiler.jpg"))
+  })
+
+  it("AC-3 names a file attached while the form is open", async () => {
+    const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: computed(), widgetInteraction: { access_level: "full" } } })
+    emulator.setColumnMappings({ Fields: [] })
+    emulator.selectRow(1)
+    await waitFor(() => expect(screen.getByLabelText("Files")).toHaveValue("quote.pdf, boiler.jpg"))
+    act(() => {
+      // The next row of the files' table: 13.
+      emulator.mutate.addRow("_grist_Attachments", { fileName: "invoice.pdf" })
+      emulator.mutate.updateRow("Interventions", 1, { Files: ["L", 11, 12, 13] })
+    })
+    await waitFor(() => expect(screen.getByLabelText("Files")).toHaveValue("quote.pdf, boiler.jpg, invoice.pdf"))
+  })
 })
 
 describe("AC-13, AC-14 no field mapped: every column, set in the settings", () => {

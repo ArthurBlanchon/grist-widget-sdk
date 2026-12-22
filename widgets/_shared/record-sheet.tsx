@@ -4,7 +4,6 @@ import { httpUrl, useWidgetLanguage, type GristColumnInfo, type GristRowRecord }
 
 import { fieldOf, fromForm, sameValue, toForm, type FormValue } from "@shared/grist-fields"
 import { FieldRow, refKey, shownFor, useRefOptions, useStoredRows } from "@shared/record-form"
-import { fromStored } from "@shared/stored"
 import { Button } from "@shared/ui/button"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@shared/ui/sheet"
 import { CheckIcon, ExternalLinkIcon, Trash2Icon, XIcon } from "lucide-react"
@@ -89,7 +88,7 @@ export function RecordSheet({
 
   const original = useMemo(() => {
     const out: Record<string, FormValue> = {}
-    for (const f of fields) out[f.colId] = toForm(f, row ? fromStored(row[f.colId]) : null, shownFor(f, options, locale))
+    for (const f of fields) out[f.colId] = toForm(f, row ? row[f.colId] : null, shownFor(f, options, locale, true))
     return out
   }, [fields, row, options, locale])
   const value = (colId: string) => (colId in draft ? draft[colId]! : original[colId]!)

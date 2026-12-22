@@ -1,8 +1,7 @@
-import type { GristColumnInfo } from "grist-widget-sdk"
+import { cellText, type GristColumnInfo } from "grist-widget-sdk"
 
 import { SquareCheckIcon, SquareIcon } from "lucide-react"
 
-import { cellText } from "@shared/cell-text"
 import { isHyperlink, linkOf } from "@shared/links"
 import { choiceColors, choiceStyles, type ChoiceStyle } from "@shared/choice-colors"
 import { Badge } from "@shared/ui/badge"

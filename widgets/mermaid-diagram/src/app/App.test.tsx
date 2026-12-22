@@ -1,10 +1,9 @@
 import "@testing-library/jest-dom/vitest"
 import { act } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, renderWithGrist, screen, waitFor } from "grist-widget-sdk/emulator/testing"
+import { cleanup, fireEvent, renderWithGrist, screen, waitFor, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 
 import App, { widget } from "./App"
-import { expectVolume, VOLUME_TIMEOUT_MS } from "@shared/testing"
 import { demo } from "./demo"
 
 // Mermaid lays diagrams out with the browser's text metrics, which jsdom lacks: it is a

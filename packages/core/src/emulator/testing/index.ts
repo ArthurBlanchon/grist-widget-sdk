@@ -18,6 +18,7 @@ export type {
 
 export { smokeTestWidget, type SmokeTestWidgetOptions } from "./smoke-test-widget"
 export { installJsdomStubs } from "./jsdom-stubs"
+export { expectVolume, VOLUME_NODES, VOLUME_TIMEOUT_MS, type VolumeOptions } from "./volume"
 
 export {
   actionsOf,

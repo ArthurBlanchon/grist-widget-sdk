@@ -1,11 +1,10 @@
 import "@testing-library/jest-dom/vitest"
 import { act } from "react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor } from "grist-widget-sdk/emulator/testing"
+import { cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument } from "grist-widget-sdk"
 
 import App, { widget } from "./App"
-import { expectVolume, VOLUME_TIMEOUT_MS } from "@shared/testing"
 import { demo } from "./demo"
 
 beforeAll(installJsdomStubs)

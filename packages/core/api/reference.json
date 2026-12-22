@@ -1,6 +1,14 @@
 {
   "grist-widget-sdk": [
     {
+      "name": "cellText",
+      "kind": "function",
+      "summary": "A decoded cell as text in `locale`: numbers and dates as the language writes them, a list joined with commas, a boolean as a check mark or nothing, an empty cell as \"\". For a card's line, a merged letter, a search: wherever a cell is read rather than edited.",
+      "signatures": [
+        "cellText(value: unknown, locale: string): string"
+      ]
+    },
+    {
       "name": "checkGristCell",
       "kind": "function",
       "summary": "Checks one value against a Grist column type (`\"Numeric\"`, `\"Ref:People\"`, `\"Text,Ref\"`), as typed reads do: the value the type promises, or why it doesn't fit.",
@@ -896,6 +904,14 @@
       ]
     },
     {
+      "name": "expectVolume",
+      "kind": "function",
+      "summary": "`ui` (the widget) on its demo data's widget table repeated to 5,000 rows renders with at most VOLUME_NODES DOM nodes, or this throws and says by how much. Resolves to the count. Give the test VOLUME_TIMEOUT_MS: `it(\"renders 5,000 rows\", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)`.",
+      "signatures": [
+        "expectVolume(ui: ReactElement, widget: GristWidget, demo: GristWidgetDemo, options?: VolumeOptions): Promise<number>"
+      ]
+    },
+    {
       "name": "fireEvent",
       "kind": "re-export",
       "summary": "Re-exported from `@testing-library/react`, unchanged."
@@ -963,6 +979,21 @@
       "name": "SmokeTestWidgetOptions",
       "kind": "type",
       "summary": "What `smokeTestWidget()` renders, and against which document."
+    },
+    {
+      "name": "VOLUME_NODES",
+      "kind": "const",
+      "summary": "The most DOM nodes a widget may make for VOLUME_ROWS rows."
+    },
+    {
+      "name": "VOLUME_TIMEOUT_MS",
+      "kind": "const",
+      "summary": "A volume test's own timeout: a widget over budget takes long to render, and the count says by how much."
+    },
+    {
+      "name": "VolumeOptions",
+      "kind": "type",
+      "summary": "What expectVolume() takes beside the widget and its demo data."
     },
     {
       "name": "waitFor",

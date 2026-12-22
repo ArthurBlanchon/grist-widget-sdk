@@ -100,6 +100,5 @@ From the repository root.
 | Concept | Path |
 | --- | --- |
 | Shared components, theme, translations | `_shared/ui/`, `_shared/theme.css`, `_shared/i18n.ts` |
-| AC-volume's helper | `_shared/testing.ts` |
 | The build and its CSP | `../packages/create-grist-widget/src/vite.mjs`, `../packages/create-grist-widget/src/csp.mjs`; `_shared/vite.ts` |
 | The real-Grist check | `../scripts/real-grist/e2e-grist.mjs` |

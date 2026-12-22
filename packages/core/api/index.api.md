@@ -8,6 +8,9 @@ import * as react from 'react';
 import { ReactNode } from 'react';
 
 // @public
+export function cellText(value: unknown, locale: string): string;
+
+// @public
 export function checkGristCell(type: string | undefined, value: unknown, options?: {
     encoded?: boolean;
 }): GristCellCheck;

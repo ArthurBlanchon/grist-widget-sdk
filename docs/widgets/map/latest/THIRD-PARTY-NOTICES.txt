@@ -318,7 +318,7 @@ Apache License
 
 ------------------------------------------------------------------------
 
-lucide-react@1.81.0 (ISC)
+lucide-react@1.88.0 (ISC)
 
 ISC License
 
@@ -366,7 +366,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-maplibre-gl@6.19.0 (BSD-3-Clause)
+maplibre-gl@6.21.0 (BSD-3-Clause)
 
 Copyright (c) 2023, MapLibre contributors
 
@@ -565,7 +565,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-shadcn@4.23.1 (MIT)
+shadcn@4.24.1 (MIT)
 
 MIT License
 
@@ -591,7 +591,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-tailwind-merge@3.7.1 (MIT)
+tailwind-merge@3.7.3 (MIT)
 
 MIT License
 

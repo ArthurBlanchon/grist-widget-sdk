@@ -413,9 +413,12 @@ a file to copy. It sets up React, Tailwind, the `@` alias and Vitest
 (jsdom), and `pnpm build` adds three things to `dist/`:
 
 - **A Content Security Policy**, written into the built page as a `<meta>`:
-  scripts, styles, images, fonts and requests from the widget's own files
-  only, with no inline script and no eval. A widget that reaches another
-  host declares it in the front matter of a `SPEC.md` at its root:
+  scripts and requests from the widget's own files only, with no inline
+  script and no eval; styles, images and fonts from its own files too, or
+  inline (a `style` attribute or a `<style>` element, a `data:` or `blob:`
+  image, a `data:` font).
+  A widget that reaches another host declares it in the front matter of a
+  `SPEC.md` at its root:
 
   ```md title="SPEC.md"
   ---
@@ -1903,6 +1906,59 @@ the browser prefers. A widget that lists only other languages gets English
 chrome. `renderWithGrist(<App />, { widget, rows })` uses the same rule, so
 a test can check the French screens.
 
+### The widget's own words [#the-widgets-own-words]
+
+`defineMessages()` and `useMessages()`, from `grist-widget-sdk`, give the
+widget's own texts in the same language as those screens. Messages are
+keyed by language tag, and every language must have the same keys: a
+missing or an extra one fails the typecheck.
+
+```tsx
+import { defineMessages, useMessages } from "grist-widget-sdk"
+
+const messages = defineMessages({
+  en: { empty: "No rows", files: { one: "{n} file", other: "{n} files" } },
+  fr: { empty: "Aucune ligne", files: { one: "{n} fichier", other: "{n} fichiers" } },
+})
+
+export function Count({ rows }: { rows: unknown[] }) {
+  const t = useMessages(messages)
+  return <p>{rows.length ? t("files", { n: rows.length }) : t("empty")}</p>
+}
+```
+
+- `t(key, vars?)` replaces each `{name}` with `vars.name`.
+- A message with plural forms picks one from the number `n`, by the
+  browser's `Intl.PluralRules` for its language: `one` and `other` in
+  English and French (French says `one` for 0 too), `zero`, `two`, `few`
+  and `many` where a language has them. `other` is required, and is the
+  fallback. Its `{n}` is written as the language writes numbers (`1,234`
+  in English, `1 234` in French). Every other value is written as given,
+  and so is the `{n}` of a message without plural forms.
+- The language is the first of the person's browser languages that the
+  declaration lists in `languages`, else the first it lists. A language
+  the messages don't have falls back to one of the same base (`fr` for
+  `fr-CA`), then to the first. List in `languages` every language the
+  messages have: a French dictionary isn't used without `"fr"` there.
+- `useMessages(messages, language)` takes a language instead of the
+  widget's, for a test or a preview.
+
+`useWidgetLanguage()` returns that language tag, for what the messages
+don't cover: `new Intl.DateTimeFormat(language)`, a number format, or the
+`lng` of a translation library the widget brings itself.
+
+```tsx
+import { useWidgetLanguage } from "grist-widget-sdk"
+
+export function Day({ date }: { date: Date }) {
+  const language = useWidgetLanguage()
+  return <time>{new Intl.DateTimeFormat(language, { dateStyle: "long" }).format(date)}</time>
+}
+```
+
+Under a provider the widget renders itself, without `mountGristWidget()`,
+both give English, like the chrome.
+
 ## `<GristWidgetApp>` [#gristwidgetapp]
 
 The same tree as a component, with the same props minus `root`: for a page
@@ -2280,6 +2336,7 @@ attachment [helpers](/docs/sdk/api/helpers), and the [types](/docs/sdk/api/types
 | `checkGristCell` | function | Checks one value against a Grist column type (`"Numeric"`, `"Ref:People"`, `"Text,Ref"`), as typed reads do: the value the type promises, or why it doesn't fit.<br/>`checkGristCell(type: string \| undefined, value: unknown, options?: { encoded?: boolean; }): GristCellCheck` |
 | `decodeGristValue` | function | Decodes a Grist cell value into an idiomatic JS value.<br/>`decodeGristValue(value: unknown, column?: GristReplicaColumn): GristDecodedValue` |
 | `defineGristWidget` | function | Declares a widget. The `const` type parameter keeps the column names and types literal, so the mapped record is typed with no annotation, no `as const` and no generics.<br/>`defineGristWidget<const D extends GristWidgetDefinition>(definition: D): GristWidget<D>` |
+| `defineMessages` | function | A widget's messages, keyed by language tag (`en`, `fr`, `pt-BR`). Every language must have exactly the same keys.<br/>`defineMessages<L extends string, K extends string>(messages: { readonly [P in L]: { readonly [Q in K]: GristMessage; }; }): Readonly<Record<L, GristMessages<K>>>` |
 | `encodeGristCell` | function | A value as Grist stores it in a column of the declared `type`: the reverse of what typed reads give. Lists become `["L", ...]` (a RefList's `Reference` items become their row ids), a `Date` for a Date or DateTime column becomes seconds since the epoch, a `Reference` for a Ref column its row id. A RefList or Attachments list already encoded (`["L", ...]`, as the attachment helpers return it) and every other value pass through, so it is safe to call twice on those. A ChoiceList value is always a list of choices: a first choice `"L"` is kept, so give it as the choices (`["L", "M"]` writes the sizes L and M), never encoded.<br/>`encodeGristCell(type: string \| undefined, value: unknown): unknown` |
 | `encodeGristValue` | function | Encodes a JS value into Grist's expected wire form for a given column type.<br/>`encodeGristValue(value: unknown, column?: GristReplicaColumn): unknown` |
 | `extractGristAttachmentId` | function | First attachment id in the cell, if any (see `extractGristAttachmentIdsFromCell`).<br/>`extractGristAttachmentId(value: unknown): string \| undefined` |
@@ -2310,8 +2367,11 @@ attachment [helpers](/docs/sdk/api/helpers), and the [types](/docs/sdk/api/types
 | `GristFetchSelectedOptions` | type | Options for Grist's own `grist.fetchSelectedTable` / `grist.fetchSelectedRecord` (GristView). |
 | `GristFormulaKind` | type | How Grist treats the column (from `_grist_Tables_column` `isFormula` + `formula`). `empty_slot` is Grist's "empty column" state: `isFormula` true with no formula text. |
 | `GristMappedRow` | type | The mapped record a declaration's columns give: `{ id }` and each declared column, typed from its Grist type. `widget.useGrist()` uses it, and `GristWidgetRow<typeof widget>` names it for a component's props. |
+| `GristMessage` | type | A message: a string, or its plural forms. `{name}` stands for a value given at the call. |
+| `GristMessages` | type | One language's messages. |
 | `GristMinimalRecord` | type | The least a record has: its row id. |
 | `GristNoiseColumnsOptions` | type | Which of Grist's bookkeeping columns to leave out: the row id, helper columns, logging columns, `manualSort`. |
+| `GristPluralMessage` | type | A message with a form per plural category of its language, chosen by the number `n` it is given: English and French use `one` and `other` (French says `one` for 0 too), other languages `zero`, `two`, `few` and `many` as well. `{n}` is written as the language writes numbers (`1,234`, `1 234`). |
 | `GristReadyOptions` | type | Arguments accepted by `grist.ready` for custom widgets. |
 | `GristRecordPatch` | type | A write under declared names: any of the mapped record's fields but its `id`. |
 | `GristReplicaColumn` | type | Column metadata in replica JSON: Grist-native fields only (no samples / scan stats). `formulaKind` is optional UI convenience; use `resolveGristFormulaKind` when missing. |
@@ -2330,6 +2390,7 @@ attachment [helpers](/docs/sdk/api/helpers), and the [types](/docs/sdk/api/types
 | `GristTableUpsertOptions` | type | Options accepted by `TableOperations.upsert`. |
 | `GristTableUpsertRecord` | type | Record for `upsert`: `require` is the match key set, `fields` is what to write. |
 | `GristTheme` | type | The widget's connection to Grist: one store, one `connect()`. |
+| `GristTranslate` | type | `t(key, vars?)`: the message in the person's language, `{name}` replaced by `vars.name`. |
 | `GristUserActionTuple` | type | Grist `docApi.applyUserActions` payloads are arrays of user-action tuples. |
 | `GristWidget` | type | A declared widget. Pass it to `mountGristWidget()` (as `widget`, exported from `src/app/App.tsx`). |
 | `GristWidgetActionStatus` | type | A write's status: none running, one running, or the last one failed (`actionError` says why). |
@@ -2364,6 +2425,8 @@ attachment [helpers](/docs/sdk/api/helpers), and the [types](/docs/sdk/api/types
 | `useGristSchema` | function | Grist replica-document hook: metadata + optional decoded `rows` per table.<br/>`useGristSchema(options?: UseGristSchemaOptions): UseGristSchemaResult` |
 | `UseGristSchemaOptions` | type | What `useGristSchema` reads. The connection (access level, columns) is the widget's declaration, from `defineGristWidget()`: the hook reads it through the provider `mountGristWidget()` renders. |
 | `UseGristSchemaResult` | type | What `useGristSchema()` returns: the document as a replica, and its JSON. |
+| `useMessages` | function | `t(key, vars?)` for the widget's language (`useWidgetLanguage()`), or for `language` when given. A language the messages don't have falls back to one that shares its base (`fr` for `fr-CA`), then to the first.<br/>`useMessages<K extends string>(messages: Readonly<Record<string, GristMessages<K>>>, language?: string): GristTranslate<K>` |
+| `useWidgetLanguage` | function | The language the widget speaks to this person: the first of their browser's languages that the declaration lists in `languages`, else the first one it lists (English without `languages`). The SDK's own screens and alerts follow the same choice, so a widget that reads its words with `useMessages()` and formats with `Intl` in this language matches them.<br/>`useWidgetLanguage(): string` |
 | `useWidgetMetadata` | function | Deprecated: `mountGristWidget()` sets the page's title and meta tags from the declaration. Sets the page's title and its description meta tags.<br/>`useWidgetMetadata(input?: UseWidgetMetadataInput \| null): void` |
 | `UseWidgetMetadataInput` | type | The page's title and description. |
 | `ValidateColumnMappingsResult` | type | Whether the declared columns are mapped: what is missing, and whether Grist has sent the mappings yet. |

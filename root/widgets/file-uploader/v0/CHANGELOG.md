@@ -2,6 +2,13 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.3.0 (2026-12-22)
+
+- The messages around the widget (alerts, the column mapping's notices, the settings' "Back to widget") are in French too when your browser prefers French.
+- While files upload, the message reads "Uploading 1 file…" or "Uploading 3 files…", not "file(s)".
+- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.
+- Updated libraries (icons, styles, the build): no change in how it works.
+
 ## 0.2.4 (2026-12-11)
 
 - Updated libraries (icons, styles, the build): no change in how it works.

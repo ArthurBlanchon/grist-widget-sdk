@@ -131,6 +131,59 @@ the browser prefers. A widget that lists only other languages gets English
 chrome. `renderWithGrist(<App />, { widget, rows })` uses the same rule, so
 a test can check the French screens.
 
+### The widget's own words [#the-widgets-own-words]
+
+`defineMessages()` and `useMessages()`, from `grist-widget-sdk`, give the
+widget's own texts in the same language as those screens. Messages are
+keyed by language tag, and every language must have the same keys: a
+missing or an extra one fails the typecheck.
+
+```tsx
+import { defineMessages, useMessages } from "grist-widget-sdk"
+
+const messages = defineMessages({
+  en: { empty: "No rows", files: { one: "{n} file", other: "{n} files" } },
+  fr: { empty: "Aucune ligne", files: { one: "{n} fichier", other: "{n} fichiers" } },
+})
+
+export function Count({ rows }: { rows: unknown[] }) {
+  const t = useMessages(messages)
+  return <p>{rows.length ? t("files", { n: rows.length }) : t("empty")}</p>
+}
+```
+
+- `t(key, vars?)` replaces each `{name}` with `vars.name`.
+- A message with plural forms picks one from the number `n`, by the
+  browser's `Intl.PluralRules` for its language: `one` and `other` in
+  English and French (French says `one` for 0 too), `zero`, `two`, `few`
+  and `many` where a language has them. `other` is required, and is the
+  fallback. Its `{n}` is written as the language writes numbers (`1,234`
+  in English, `1 234` in French). Every other value is written as given,
+  and so is the `{n}` of a message without plural forms.
+- The language is the first of the person's browser languages that the
+  declaration lists in `languages`, else the first it lists. A language
+  the messages don't have falls back to one of the same base (`fr` for
+  `fr-CA`), then to the first. List in `languages` every language the
+  messages have: a French dictionary isn't used without `"fr"` there.
+- `useMessages(messages, language)` takes a language instead of the
+  widget's, for a test or a preview.
+
+`useWidgetLanguage()` returns that language tag, for what the messages
+don't cover: `new Intl.DateTimeFormat(language)`, a number format, or the
+`lng` of a translation library the widget brings itself.
+
+```tsx
+import { useWidgetLanguage } from "grist-widget-sdk"
+
+export function Day({ date }: { date: Date }) {
+  const language = useWidgetLanguage()
+  return <time>{new Intl.DateTimeFormat(language, { dateStyle: "long" }).format(date)}</time>
+}
+```
+
+Under a provider the widget renders itself, without `mountGristWidget()`,
+both give English, like the chrome.
+
 ## `<GristWidgetApp>` [#gristwidgetapp]
 
 The same tree as a component, with the same props minus `root`: for a page

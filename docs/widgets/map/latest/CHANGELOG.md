@@ -2,6 +2,13 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.4.0 (2026-12-22)
+
+- The messages around the widget (alerts, the column mapping's notices, the settings' "Back to widget") are in French too when your browser prefers French.
+- A count of one reads "1 point", "1 country" and "1 row without valid coordinates not shown". In French, zero takes the singular too ("0 point").
+- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.
+- Updated libraries, MapLibre GL 6.21 (which draws the map) among them: no change in how it works.
+
 ## 0.3.5 (2026-12-11)
 
 - Updated libraries, MapLibre GL 6.19 (which draws the map) among them: no change in how it works.

@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.16.1 (2026-12-22)
+
+- A count of one reads "1 card", "1 more column" and "1 more lane", not "1 cards". In French, zero takes the singular too ("0 carte"). When every card is shown, their count is written the way your language writes numbers ("1,000 cards").
+
 ## 0.16.0 (2026-12-16)
 
 - Choose the card form's fields in the widget's settings: a new "Card form" section hides a field or moves it up or down. The card's panel then shows its row's fields in that order, without the hidden ones. Saved for everyone.

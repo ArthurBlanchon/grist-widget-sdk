@@ -6,12 +6,12 @@
   },
   {
     "name": "@radix-ui/react-compose-refs",
-    "version": "1.1.5",
+    "version": "1.1.6",
     "license": "MIT"
   },
   {
     "name": "@radix-ui/react-slot",
-    "version": "1.5.0",
+    "version": "1.5.1",
     "license": "MIT"
   },
   {
@@ -121,7 +121,7 @@
   },
   {
     "name": "recharts",
-    "version": "3.10.1",
+    "version": "3.11.3",
     "license": "MIT"
   },
   {
@@ -146,12 +146,12 @@
   },
   {
     "name": "shadcn",
-    "version": "4.23.1",
+    "version": "4.24.1",
     "license": "MIT"
   },
   {
     "name": "tailwind-merge",
-    "version": "3.7.1",
+    "version": "3.7.3",
     "license": "MIT"
   },
   {
@@ -176,7 +176,7 @@
   },
   {
     "name": "victory-vendor",
-    "version": "37.4.1",
+    "version": "38.1.1",
     "license": "MIT AND ISC AND BSD-3-Clause"
   }
 ]

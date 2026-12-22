@@ -122,7 +122,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/primitive@1.2.0 (MIT)
+@radix-ui/primitive@1.2.1 (MIT)
 
 MIT License
 
@@ -148,7 +148,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/react-collection@1.2.0 (MIT)
+@radix-ui/react-collection@1.2.1 (MIT)
 
 MIT License
 
@@ -174,7 +174,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/react-compose-refs@1.1.5 (MIT)
+@radix-ui/react-compose-refs@1.1.6 (MIT)
 
 MIT License
 
@@ -200,7 +200,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/react-context@1.3.0 (MIT)
+@radix-ui/react-context@1.3.1 (MIT)
 
 MIT License
 
@@ -226,7 +226,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/react-direction@1.2.0 (MIT)
+@radix-ui/react-direction@1.2.1 (MIT)
 
 MIT License
 
@@ -252,7 +252,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/react-id@1.1.4 (MIT)
+@radix-ui/react-id@1.1.5 (MIT)
 
 MIT License
 
@@ -278,7 +278,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/react-presence@1.1.11 (MIT)
+@radix-ui/react-presence@1.1.12 (MIT)
 
 MIT License
 
@@ -304,7 +304,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/react-primitive@2.2.0 (MIT)
+@radix-ui/react-primitive@2.2.1 (MIT)
 
 MIT License
 
@@ -330,7 +330,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/react-roving-focus@1.2.1 (MIT)
+@radix-ui/react-roving-focus@1.2.2 (MIT)
 
 MIT License
 
@@ -356,7 +356,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/react-slot@1.5.0 (MIT)
+@radix-ui/react-slot@1.5.1 (MIT)
 
 MIT License
 
@@ -382,7 +382,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/react-tabs@1.2.1 (MIT)
+@radix-ui/react-tabs@1.2.2 (MIT)
 
 MIT License
 
@@ -408,7 +408,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/react-use-callback-ref@1.1.5 (MIT)
+@radix-ui/react-use-callback-ref@1.1.6 (MIT)
 
 MIT License
 
@@ -434,7 +434,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/react-use-controllable-state@1.3.0 (MIT)
+@radix-ui/react-use-controllable-state@1.3.1 (MIT)
 
 MIT License
 
@@ -460,7 +460,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/react-use-effect-event@0.0.5 (MIT)
+@radix-ui/react-use-effect-event@0.0.6 (MIT)
 
 MIT License
 
@@ -486,7 +486,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/react-use-is-hydrated@0.1.3 (MIT)
+@radix-ui/react-use-is-hydrated@0.1.4 (MIT)
 
 MIT License
 
@@ -512,7 +512,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/react-use-layout-effect@1.1.4 (MIT)
+@radix-ui/react-use-layout-effect@1.1.5 (MIT)
 
 MIT License
 
@@ -953,7 +953,7 @@ Apache License
 
 ------------------------------------------------------------------------
 
-lucide-react@1.81.0 (ISC)
+lucide-react@1.88.0 (ISC)
 
 ISC License
 
@@ -1079,7 +1079,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-shadcn@4.23.1 (MIT)
+shadcn@4.24.1 (MIT)
 
 MIT License
 
@@ -1105,7 +1105,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-tailwind-merge@3.7.1 (MIT)
+tailwind-merge@3.7.3 (MIT)
 
 MIT License
 

@@ -32,13 +32,18 @@
     "columnsNote": null,
     "accessNote": "`full`: a file's bytes are read from Grist's REST API with a short-lived\naccess token, which Grist gives only to a widget with full access. It\nalso saves the mode (viewer or gallery) in the widget's options. It\nwrites nothing to the document.",
     "network": null,
-    "version": "0.2.4",
+    "version": "0.3.0",
     "channel": "v0",
     "path": "/widgets/attachment-viewer/",
     "installUrl": "https://gristwidgets.com/widgets/attachment-viewer/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/attachment-viewer/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/attachment-viewer",
     "changes": [
+      {
+        "version": "0.3.0",
+        "date": "2026-12-22",
+        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- A gallery of one file reads \"1 file\", not \"1 files\". In French, zero takes the singular too (\"0 fichier\").\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
+      },
       {
         "version": "0.2.4",
         "date": "2026-12-11",
@@ -58,11 +63,6 @@
         "version": "0.2.1",
         "date": "2026-11-21",
         "text": "- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on \"The Grist plugin did not load\". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else."
-      },
-      {
-        "version": "0.2.0",
-        "date": "2026-11-16",
-        "text": "- \"Report a problem\": when a change fails to save, or if the widget ever stops working, a link opens this widget's bug form, filled in with its name and version. Nothing is sent from your document: you write what you choose.\n- If the widget stops working, it says so, with a button to reload it, instead of showing an empty panel."
       }
     ]
   },
@@ -90,13 +90,18 @@
     "columnsNote": "The rows are the ones the section shows: its filters choose them.",
     "accessNote": "`full`: it writes the rows, and the column's type and choices are read\nfrom Grist's metadata.",
     "network": null,
-    "version": "0.2.5",
+    "version": "0.3.0",
     "channel": "v0",
     "path": "/widgets/bulk-editor/",
     "installUrl": "https://gristwidgets.com/widgets/bulk-editor/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/bulk-editor/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/bulk-editor",
     "changes": [
+      {
+        "version": "0.3.0",
+        "date": "2026-12-22",
+        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- One row reads \"1 row\", not \"1 rows\": in the line that says what the change applies to, on the button and in the message once it is done. In French, zero takes the singular too (\"0 ligne\"). These counts are written the way your language writes numbers (\"1,000\", \"1 000\").\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
+      },
       {
         "version": "0.2.5",
         "date": "2026-12-11",
@@ -116,11 +121,6 @@
         "version": "0.2.2",
         "date": "2026-11-21",
         "text": "- No more linking alert (\"Widget linking\") in a section that follows no other, or that no section follows: the widget works either way."
-      },
-      {
-        "version": "0.2.1",
-        "date": "2026-11-21",
-        "text": "- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on \"The Grist plugin did not load\". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else."
       }
     ]
   },
@@ -158,13 +158,18 @@
     "columnsNote": null,
     "accessNote": "`full`: the kind of chart and the total are saved in the widget's\noptions, and the series' names are the columns' labels, which only full\naccess reads. It writes nothing to the document.",
     "network": null,
-    "version": "0.3.5",
+    "version": "0.4.0",
     "channel": "v0",
     "path": "/widgets/chart-builder/",
     "installUrl": "https://gristwidgets.com/widgets/chart-builder/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/chart-builder/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/chart-builder",
     "changes": [
+      {
+        "version": "0.4.0",
+        "date": "2026-12-22",
+        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries, Recharts 3.11 (which draws the charts) among them: no change in how it works."
+      },
       {
         "version": "0.3.5",
         "date": "2026-12-11",
@@ -184,11 +189,6 @@
         "version": "0.3.2",
         "date": "2026-11-21",
         "text": "- No more linking alert (\"Widget linking\") in a section that follows no other, or that no section follows: the widget works either way."
-      },
-      {
-        "version": "0.3.1",
-        "date": "2026-11-21",
-        "text": "- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on \"The Grist plugin did not load\". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else.\n- Built with Recharts 3.10: the charts look the same."
       }
     ]
   },
@@ -206,13 +206,18 @@
     "columnsNote": "None to map: the template names the table's columns, `{{ColumnId}}`.\nGrist sends the widget every column of the selected row.",
     "accessNote": "`full`: the template is saved in the widget's options, which only a\nwidget with full access can write. It writes nothing to the document.",
     "network": null,
-    "version": "0.2.5",
+    "version": "0.3.0",
     "channel": "v0",
     "path": "/widgets/document-template/",
     "installUrl": "https://gristwidgets.com/widgets/document-template/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/document-template/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/document-template",
     "changes": [
+      {
+        "version": "0.3.0",
+        "date": "2026-12-22",
+        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
+      },
       {
         "version": "0.2.5",
         "date": "2026-12-11",
@@ -232,11 +237,6 @@
         "version": "0.2.2",
         "date": "2026-11-21",
         "text": "- No more linking alert (\"Widget linking\") in a section that follows no other, or that no section follows: the widget works either way."
-      },
-      {
-        "version": "0.2.1",
-        "date": "2026-11-21",
-        "text": "- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on \"The Grist plugin did not load\". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else."
       }
     ]
   },
@@ -264,13 +264,18 @@
     "columnsNote": "The rows compared are the ones the section shows: its filters choose them.",
     "accessNote": "`full`: a merge deletes rows and writes cells in every table that refers\nto them, and the report reads the column types from Grist's metadata.",
     "network": null,
-    "version": "0.3.5",
+    "version": "0.4.0",
     "channel": "v0",
     "path": "/widgets/duplicate-finder/",
     "installUrl": "https://gristwidgets.com/widgets/duplicate-finder/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/duplicate-finder/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/duplicate-finder",
     "changes": [
+      {
+        "version": "0.4.0",
+        "date": "2026-12-22",
+        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- Counts of one read as they should: \"1 group of duplicates\", \"1 row deleted\", \"1 blank cell of row 3 is filled\", \"1 reference in Orders moves to row 3\". In French, zero takes the singular too (\"0 ligne\"). These counts are written the way your language writes numbers (\"1,000\", \"1 000\").\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
+      },
       {
         "version": "0.3.5",
         "date": "2026-12-11",
@@ -290,11 +295,6 @@
         "version": "0.3.2",
         "date": "2026-11-21",
         "text": "- No more linking alert (\"Widget linking\") in a section that follows no other, or that no section follows: the widget works either way."
-      },
-      {
-        "version": "0.3.1",
-        "date": "2026-11-21",
-        "text": "- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on \"The Grist plugin did not load\". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else."
       }
     ]
   },
@@ -322,13 +322,18 @@
     "columnsNote": null,
     "accessNote": "`full`: it uploads files to the document, writes the row's attachments\ncell, saves its limits in the widget's options, and reads the files'\nnames from Grist's attachments table.",
     "network": null,
-    "version": "0.2.4",
+    "version": "0.3.0",
     "channel": "v0",
     "path": "/widgets/file-uploader/",
     "installUrl": "https://gristwidgets.com/widgets/file-uploader/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/file-uploader/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/file-uploader",
     "changes": [
+      {
+        "version": "0.3.0",
+        "date": "2026-12-22",
+        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- While files upload, the message reads \"Uploading 1 file…\" or \"Uploading 3 files…\", not \"file(s)\".\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
+      },
       {
         "version": "0.2.4",
         "date": "2026-12-11",
@@ -348,11 +353,6 @@
         "version": "0.2.1",
         "date": "2026-11-21",
         "text": "- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on \"The Grist plugin did not load\". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else."
-      },
-      {
-        "version": "0.2.0",
-        "date": "2026-11-16",
-        "text": "- \"Report a problem\": when a change fails to save, or if the widget ever stops working, a link opens this widget's bug form, filled in with its name and version. Nothing is sent from your document: you write what you choose.\n- If the widget stops working, it says so, with a button to reload it, instead of showing an empty panel."
       }
     ]
   },
@@ -429,13 +429,18 @@
     "columnsNote": "A row without a start or an end date is not shown; the header says how\nmany.",
     "accessNote": "`full`: moving a bar writes the row's dates, and the Choice colours are\nread from the columns' settings, which only full access reads.",
     "network": null,
-    "version": "0.6.0",
+    "version": "0.6.1",
     "channel": "v0",
     "path": "/widgets/gantt/",
     "installUrl": "https://gristwidgets.com/widgets/gantt/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/gantt/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/gantt",
     "changes": [
+      {
+        "version": "0.6.1",
+        "date": "2026-12-22",
+        "text": "- Under the title, counts of one read \"1 task\", \"1 row\" and \"1 group\", and \"1 row without dates not shown\". These counts are written the way your language writes numbers (\"1,000\", \"1 000\")."
+      },
       {
         "version": "0.6.0",
         "date": "2026-12-21",
@@ -455,11 +460,6 @@
         "version": "0.5.1",
         "date": "2026-11-30",
         "text": "- In Firefox, after zooming in, the bottom of the chart could stay blank, without bars or grid lines, below the height it first had. The timeline now takes its height from the chart itself, in every browser."
-      },
-      {
-        "version": "0.5.0",
-        "date": "2026-11-30",
-        "text": "- Every task is on the chart, however long the table: no more 50 tasks at a time, nor \"Show more\" buttons. Scroll the chart to reach the last rows; only the rows in view are drawn, so a table of thousands of tasks stays quick."
       }
     ]
   },
@@ -515,13 +515,18 @@
     "columnsNote": "Grouped by a Ref column, a group shows the referenced row's id: map a\nformula column such as `$Client.Name` instead.",
     "accessNote": "`read table`: it only reads the rows, and filters the linked widgets.\nThe total (sum, average, minimum, maximum) is chosen in the widget, for\nthe session: saving it would need `full` access, which a read-only view\nshould not ask for.",
     "network": null,
-    "version": "0.3.6",
+    "version": "0.4.0",
     "channel": "v0",
     "path": "/widgets/grouped-view/",
     "installUrl": "https://gristwidgets.com/widgets/grouped-view/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/grouped-view/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/grouped-view",
     "changes": [
+      {
+        "version": "0.4.0",
+        "date": "2026-12-22",
+        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- A count of one reads \"1 row\", not \"1 rows\", and so do the buttons that show more rows, groups or columns (\"Show 1 more row\").\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
+      },
       {
         "version": "0.3.6",
         "date": "2026-12-11",
@@ -541,11 +546,6 @@
         "version": "0.3.3",
         "date": "2026-11-21",
         "text": "- No more linking alert (\"Widget linking\") in a section that follows no other, or that no section follows: the widget works either way."
-      },
-      {
-        "version": "0.3.2",
-        "date": "2026-11-21",
-        "text": "- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on \"The Grist plugin did not load\". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else."
       }
     ]
   },
@@ -640,13 +640,18 @@
     "columnsNote": null,
     "accessNote": "`full`: moving a card writes its Status (and its Position and Lane, when mapped), and the column order is saved in\nthe widget's options. Adding a column on a Choice Status adds the choice to\nthat column. Cards are added, edited and deleted from the board, each a row\nof the table.",
     "network": null,
-    "version": "0.16.0",
+    "version": "0.16.1",
     "channel": "v0",
     "path": "/widgets/kanban-board/",
     "installUrl": "https://gristwidgets.com/widgets/kanban-board/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/kanban-board/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/kanban-board",
     "changes": [
+      {
+        "version": "0.16.1",
+        "date": "2026-12-22",
+        "text": "- A count of one reads \"1 card\", \"1 more column\" and \"1 more lane\", not \"1 cards\". In French, zero takes the singular too (\"0 carte\"). When every card is shown, their count is written the way your language writes numbers (\"1,000 cards\")."
+      },
       {
         "version": "0.16.0",
         "date": "2026-12-16",
@@ -666,11 +671,6 @@
         "version": "0.14.0",
         "date": "2026-12-03",
         "text": "- Coloured columns. Each column is tinted with its status's colour in Grist, with a dot by its name; a status without colour is grey. When no status has a colour (a Text or Reference status, or choices left uncoloured), the columns take six colours of the theme in turn. Tints stay faint in Grist's dark theme.\n- Choose a column's colour in the widget's settings: Auto (the default, as above), one of the six colours, or none. Saved for everyone.\n- A gear in the header opens the settings: columns shown, colours and limits.\n- Cards are white on their column's tint, with a soft shadow that lifts on hover, and a short colour bar at their top (their status's or their Color's) instead of the side stripe. The due date is a small chip with a calendar. The selected card has a lighter ring."
-      },
-      {
-        "version": "0.13.0",
-        "date": "2026-12-03",
-        "text": "- A new look. The board sits on a light background, under a header that holds the title, the card count, the search, \"Filter by\" and \"Add column\", which now opens its box on demand. A filter has its own bar: the field's name, its values to press, and \"Show all cards\".\n- Columns have a header of their own. Their moves (‹ ›) show when the pointer or the keyboard is on the column, and always on a touch screen. Icons replace the text arrows.\n- Cards are clearer. Each value has its column's name (\"Days 2\"), choices are badges in their colours, and the due date has a calendar icon and its month in words, in red once overdue. An empty column shows a dashed \"No cards\".\n- The card's panel slides in from the side. Its buttons have icons, and Escape, the × or a click beside it closes it."
       }
     ]
   },
@@ -709,13 +709,18 @@
     "columnsNote": "The rows are the ones the section shows: its filters choose them. The\nplaceholders can name any column of the table the person can read (the\ndocument's access rules apply), hidden from the section or not: Grist sends\na mapped widget only its mapped columns, so the widget reads the others from\nthe table. A reference shows the text of its column, as in the table.",
     "accessNote": "`full`: the template is saved in the widget's options, and the Sent\ncolumn is written, which both need full access.",
     "network": null,
-    "version": "0.3.5",
+    "version": "0.4.0",
     "channel": "v0",
     "path": "/widgets/mail-merge/",
     "installUrl": "https://gristwidgets.com/widgets/mail-merge/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/mail-merge/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/mail-merge",
     "changes": [
+      {
+        "version": "0.4.0",
+        "date": "2026-12-22",
+        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- With a single address, the heading reads \"1 of the 12 rows this section shows has an address\". The heading's counts and the count of rows not shown are written the way your language writes numbers (\"1,000\", \"1 000\").\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
+      },
       {
         "version": "0.3.5",
         "date": "2026-12-11",
@@ -735,11 +740,6 @@
         "version": "0.3.2",
         "date": "2026-11-21",
         "text": "- No more linking alert (\"Widget linking\") in a section that follows no other, or that no section follows: the widget works either way."
-      },
-      {
-        "version": "0.3.1",
-        "date": "2026-11-21",
-        "text": "- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on \"The Grist plugin did not load\". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else."
       }
     ]
   },
@@ -813,13 +813,18 @@
     "columnsNote": "The mode follows the mapping: points when Latitude and Longitude are\nmapped, otherwise countries when Country is.",
     "accessNote": "`read table`: it reads the rows and moves the selection.",
     "network": "The base map's tiles and fonts come from CARTO's basemaps\n(`basemaps.cartocdn.com`), mapcn's default: the widget's only network\ncalls. The countries' shapes are Natural Earth's (public domain), served\nwith the widget.",
-    "version": "0.3.5",
+    "version": "0.4.0",
     "channel": "v0",
     "path": "/widgets/map/",
     "installUrl": "https://gristwidgets.com/widgets/map/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/map/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/map",
     "changes": [
+      {
+        "version": "0.4.0",
+        "date": "2026-12-22",
+        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- A count of one reads \"1 point\", \"1 country\" and \"1 row without valid coordinates not shown\". In French, zero takes the singular too (\"0 point\").\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries, MapLibre GL 6.21 (which draws the map) among them: no change in how it works."
+      },
       {
         "version": "0.3.5",
         "date": "2026-12-11",
@@ -839,11 +844,6 @@
         "version": "0.3.2",
         "date": "2026-11-21",
         "text": "- No more linking alert (\"Widget linking\") in a section that follows no other, or that no section follows: the widget works either way."
-      },
-      {
-        "version": "0.3.1",
-        "date": "2026-11-21",
-        "text": "- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on \"The Grist plugin did not load\". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else.\n- Built with MapLibre 6.18, which fixes how icons scale with their labels and how the map keeps turning after you rotate it."
       }
     ]
   },
@@ -898,13 +898,18 @@
     "columnsNote": "The mode follows the mapping: rows mode when From and To are mapped,\notherwise cell mode.",
     "accessNote": "`read table`: it only reads.",
     "network": null,
-    "version": "0.3.5",
+    "version": "0.4.0",
     "channel": "v0",
     "path": "/widgets/mermaid-diagram/",
     "installUrl": "https://gristwidgets.com/widgets/mermaid-diagram/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/mermaid-diagram/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/mermaid-diagram",
     "changes": [
+      {
+        "version": "0.4.0",
+        "date": "2026-12-22",
+        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries, Mermaid 12.4 (which draws the diagrams) among them: no change in how it works."
+      },
       {
         "version": "0.3.5",
         "date": "2026-12-04",
@@ -924,11 +929,6 @@
         "version": "0.3.2",
         "date": "2026-11-21",
         "text": "- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on \"The Grist plugin did not load\". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else."
-      },
-      {
-        "version": "0.3.1",
-        "date": "2026-11-16",
-        "text": "- A flowchart built from more rows than a diagram can hold (500 arrows) draws the first ones and says how many of how many are drawn, instead of an error about a setting nobody using the widget can change."
       }
     ]
   },
@@ -956,13 +956,18 @@
     "columnsNote": "Each field takes its type, label, choices and referenced table from its\nGrist column, read with `listColumns`.\n\n| Grist type | Field |\n| --- | --- |\n| Text, Any | a text box |\n| Numeric, Int | a number box, checked |\n| Bool | a switch |\n| Date | a date picker |\n| DateTime | a date and time picker, in the column's time zone |\n| Choice | a list of the column's choices |\n| ChoiceList | a toggle for each of the column's choices |\n| Ref | a list of the referenced table's rows, by the column they show |\n| RefList, Attachments, formula columns | shown, not editable |",
     "accessNote": "`full`: it writes the row, and reading the columns' types, choices and\nreferenced tables needs Grist's metadata tables, which only full access\nreads.",
     "network": null,
-    "version": "0.2.6",
+    "version": "0.3.0",
     "channel": "v0",
     "path": "/widgets/record-editor/",
     "installUrl": "https://gristwidgets.com/widgets/record-editor/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/record-editor/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-editor",
     "changes": [
+      {
+        "version": "0.3.0",
+        "date": "2026-12-22",
+        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
+      },
       {
         "version": "0.2.6",
         "date": "2026-12-11",
@@ -982,11 +987,6 @@
         "version": "0.2.3",
         "date": "2026-11-26",
         "text": "- A ChoiceList whose first choice is \"L\" (a size, say) keeps it: the form showed it without that choice, and Save then wrote the list without it."
-      },
-      {
-        "version": "0.2.2",
-        "date": "2026-11-21",
-        "text": "- The alert shown while its section follows no other now says where to link it: SELECT BY, in the widget's panel, Data."
       }
     ]
   },
@@ -1032,13 +1032,18 @@
     "columnsNote": null,
     "accessNote": "`read table`: it only reads the rows and moves the selection.",
     "network": null,
-    "version": "0.2.4",
+    "version": "0.3.0",
     "channel": "v0",
     "path": "/widgets/record-selector/",
     "installUrl": "https://gristwidgets.com/widgets/record-selector/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/record-selector/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-selector",
     "changes": [
+      {
+        "version": "0.3.0",
+        "date": "2026-12-22",
+        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- A list of one row reads \"1 row\", not \"1 rows\". In French, zero takes the singular too (\"0 ligne\"). When nothing is searched, the count of the rows is written the way your language writes numbers (\"1,200 rows\").\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
+      },
       {
         "version": "0.2.4",
         "date": "2026-12-11",
@@ -1058,11 +1063,6 @@
         "version": "0.2.1",
         "date": "2026-11-21",
         "text": "- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on \"The Grist plugin did not load\". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else."
-      },
-      {
-        "version": "0.2.0",
-        "date": "2026-11-16",
-        "text": "- \"Report a problem\": when a change fails to save, or if the widget ever stops working, a link opens this widget's bug form, filled in with its name and version. Nothing is sent from your document: you write what you choose.\n- If the widget stops working, it says so, with a button to reload it, instead of showing an empty panel."
       }
     ]
   },
@@ -1080,13 +1080,18 @@
     "columnsNote": "None: the widget reads the whole document, whatever its section shows.",
     "accessNote": "`full`: the columns, their types and formulas are in Grist's metadata\ntables, which a widget reads with full access. It writes nothing.",
     "network": null,
-    "version": "0.2.3",
+    "version": "0.3.0",
     "channel": "v0",
     "path": "/widgets/schema-viewer/",
     "installUrl": "https://gristwidgets.com/widgets/schema-viewer/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/schema-viewer/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/schema-viewer",
     "changes": [
+      {
+        "version": "0.3.0",
+        "date": "2026-12-22",
+        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- The summary reads \"1 table\" and \"1 reference\" when there is one of them.\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
+      },
       {
         "version": "0.2.3",
         "date": "2026-12-11",
@@ -1106,11 +1111,6 @@
         "version": "0.2.0",
         "date": "2026-11-16",
         "text": "- \"Report a problem\": when a change fails to save, or if the widget ever stops working, a link opens this widget's bug form, filled in with its name and version. Nothing is sent from your document: you write what you choose.\n- If the widget stops working, it says so, with a button to reload it, instead of showing an empty panel."
-      },
-      {
-        "version": "0.1.1",
-        "date": "2026-11-15",
-        "text": "- The widget's page carries a Content Security Policy: only its own code and Grist's plugin API run in it, which keeps a document's content from running anything there."
       }
     ]
   },
@@ -1157,13 +1157,18 @@
     "columnsNote": null,
     "accessNote": "`full`: it uploads the image to the document and writes the row.",
     "network": null,
-    "version": "0.2.4",
+    "version": "0.3.0",
     "channel": "v0",
     "path": "/widgets/signature-pad/",
     "installUrl": "https://gristwidgets.com/widgets/signature-pad/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/signature-pad/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/signature-pad",
     "changes": [
+      {
+        "version": "0.3.0",
+        "date": "2026-12-22",
+        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
+      },
       {
         "version": "0.2.4",
         "date": "2026-12-11",
@@ -1183,11 +1188,6 @@
         "version": "0.2.1",
         "date": "2026-11-21",
         "text": "- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on \"The Grist plugin did not load\". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else."
-      },
-      {
-        "version": "0.2.0",
-        "date": "2026-11-16",
-        "text": "- \"Report a problem\": when a change fails to save, or if the widget ever stops working, a link opens this widget's bug form, filled in with its name and version. Nothing is sent from your document: you write what you choose.\n- If the widget stops working, it says so, with a button to reload it, instead of showing an empty panel."
       }
     ]
   }

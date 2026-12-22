@@ -98,7 +98,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/react-compose-refs@1.1.5 (MIT)
+@radix-ui/react-compose-refs@1.1.6 (MIT)
 
 MIT License
 
@@ -124,7 +124,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@radix-ui/react-slot@1.5.0 (MIT)
+@radix-ui/react-slot@1.5.1 (MIT)
 
 MIT License
 
@@ -1002,7 +1002,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-recharts@3.10.1 (MIT)
+recharts@3.11.3 (MIT)
 
 The MIT License (MIT)
 
@@ -1132,7 +1132,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-shadcn@4.23.1 (MIT)
+shadcn@4.24.1 (MIT)
 
 MIT License
 
@@ -1158,7 +1158,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-tailwind-merge@3.7.1 (MIT)
+tailwind-merge@3.7.3 (MIT)
 
 MIT License
 
@@ -1288,7 +1288,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-victory-vendor@37.4.1 (MIT AND ISC AND BSD-3-Clause)
+victory-vendor@38.1.1 (MIT AND ISC AND BSD-3-Clause)
 
 The MIT License (MIT)
 

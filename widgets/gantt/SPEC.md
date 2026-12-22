@@ -81,8 +81,8 @@ read from the columns' settings, which only full access reads.
   the view says to click it, until Grist's Revert or the view closes. "Back
   to widget" and Escape close it. The scale buttons change the view only. On a
   document open read-only, the settings icon isn't shown.
-- **AC-14** Given a bar clicked, or Enter on it, the task's row opens in a
-  side panel: the table's columns, each edited by its type, a formula shown
+- **AC-14** Given a bar clicked, or Enter on it, the task's row is
+  selected in Grist (linked widgets follow it) and opens in a side panel: the table's columns, each edited by its type, a formula shown
   and not edited, a link offered to open. Save writes the cells changed and
   only them; Delete asks, then removes the row; Escape and Cancel close it
   without writing. A drag doesn't open it. On a document open read-only, the

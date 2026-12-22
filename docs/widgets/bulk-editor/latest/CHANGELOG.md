@@ -2,6 +2,11 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.3.2 (2026-12-22)
+
+- Mapping another column starts again: a value typed for the first column is no longer offered for the next one.
+- A date and time column holding text ("soon") no longer stops the widget, and Undo puts text a date column held back as that text, never as a date read from it.
+
 ## 0.3.1 (2026-12-22)
 
 - The confirmation reads "… on the only row this section shows?" with one row in the section, not "on 1 of the 1 rows", and "… on 2 of the 3 rows?" otherwise, its counts written the way your language writes numbers ("5,000", "5 000").

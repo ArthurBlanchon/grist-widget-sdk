@@ -90,13 +90,18 @@
     "columnsNote": "The rows are the ones the section shows: its filters choose them.",
     "accessNote": "`full`: it writes the rows, and the column's type and choices are read\nfrom Grist's metadata.",
     "network": null,
-    "version": "0.3.1",
+    "version": "0.3.2",
     "channel": "v0",
     "path": "/widgets/bulk-editor/",
     "installUrl": "https://gristwidgets.com/widgets/bulk-editor/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/bulk-editor/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/bulk-editor",
     "changes": [
+      {
+        "version": "0.3.2",
+        "date": "2026-12-22",
+        "text": "- Mapping another column starts again: a value typed for the first column is no longer offered for the next one.\n- A date and time column holding text (\"soon\") no longer stops the widget, and Undo puts text a date column held back as that text, never as a date read from it."
+      },
       {
         "version": "0.3.1",
         "date": "2026-12-22",
@@ -116,11 +121,6 @@
         "version": "0.2.4",
         "date": "2026-11-28",
         "text": "- Built with the latest version of grist-widget-sdk: nothing changes on screen."
-      },
-      {
-        "version": "0.2.3",
-        "date": "2026-11-26",
-        "text": "- A ChoiceList whose first choice is \"L\" (a size, say) keeps it: the field read it without that choice, so Undo would put back the list without it."
       }
     ]
   },
@@ -429,13 +429,18 @@
     "columnsNote": "A row without a start or an end date is not shown; the header says how\nmany.",
     "accessNote": "`full`: moving a bar writes the row's dates, the side panel writes and\ndeletes the task's row, and the Choice colours and the form's fields are\nread from the columns' settings, which only full access reads.",
     "network": null,
-    "version": "0.7.1",
+    "version": "0.7.2",
     "channel": "v0",
     "path": "/widgets/gantt/",
     "installUrl": "https://gristwidgets.com/widgets/gantt/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/gantt/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/gantt",
     "changes": [
+      {
+        "version": "0.7.2",
+        "date": "2026-12-22",
+        "text": "- In the task panel, a field that can't be edited (a formula, a list of references, attachments) reads as its column shows it: a date as your language writes it (a date and time on the column's clock), a reference as the row it points to, an attachment as its file's name. Before, it showed what Grist stores: a number for a date, a row number for a reference.\n- If Grist refuses to give the table's columns again while a task opens, the chart keeps its colours and the panel its fields.\n- A cell left as it was never blocks Save: text in a number column (\"n/a\") no longer keeps the other fields of its row from being saved.\n- Text in a date and time column (\"soon\") no longer stops the widget when the task panel opens on its row."
+      },
       {
         "version": "0.7.1",
         "date": "2026-12-22",
@@ -455,11 +460,6 @@
         "version": "0.6.0",
         "date": "2026-12-21",
         "text": "- The messages around the chart (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- When the chart opens, today stays where it belongs, a quarter into the view: it could open a pixel or so off while the page around the widget was still settling.\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
-      },
-      {
-        "version": "0.5.3",
-        "date": "2026-12-11",
-        "text": "- Updated libraries (icons, styles, the build), and the bars' colours read from Grist by code the Kanban board shares: no change in how it works."
       }
     ]
   },
@@ -640,13 +640,18 @@
     "columnsNote": null,
     "accessNote": "`full`: moving a card writes its Status (and its Position and Lane, when mapped), and the column order is saved in\nthe widget's options. Adding a column on a Choice Status adds the choice to\nthat column. Cards are added, edited and deleted from the board, each a row\nof the table.",
     "network": null,
-    "version": "0.16.4",
+    "version": "0.16.5",
     "channel": "v0",
     "path": "/widgets/kanban-board/",
     "installUrl": "https://gristwidgets.com/widgets/kanban-board/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/kanban-board/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/kanban-board",
     "changes": [
+      {
+        "version": "0.16.5",
+        "date": "2026-12-22",
+        "text": "- In a card's panel, a field that can't be edited (a formula, a list of references, attachments) reads as its column shows it: a date as your language writes it (a date and time on the column's clock), a reference as the row it points to, an attachment as its file's name. Before, it showed what Grist stores: a number for a date, a row number for a reference.\n- A cell left as it was never blocks Save: text in a number column (\"n/a\") no longer keeps the other fields of its row from being saved.\n- Text in a date and time column (\"soon\") no longer stops the widget when a card's panel opens on its row.\n- If Grist refuses to give the table's columns again, a card's panel keeps the fields it had."
+      },
       {
         "version": "0.16.4",
         "date": "2026-12-22",
@@ -666,11 +671,6 @@
         "version": "0.16.1",
         "date": "2026-12-22",
         "text": "- A count of one reads \"1 card\", \"1 more column\" and \"1 more lane\", not \"1 cards\". In French, zero takes the singular too (\"0 carte\"). When every card is shown, their count is written the way your language writes numbers (\"1,000 cards\")."
-      },
-      {
-        "version": "0.16.0",
-        "date": "2026-12-16",
-        "text": "- Choose the card form's fields in the widget's settings: a new \"Card form\" section hides a field or moves it up or down. The card's panel then shows its row's fields in that order, without the hidden ones. Saved for everyone.\n- Links open in a new tab. A Text column with the HyperLink cell format, or a text that is a single web address (http or https), shows as a link on the cards, and the card's panel has an \"Open the link\" button next to the field.\n- The messages around the board (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- Updated libraries (icons, styles, the virtual scrolling of long columns, the build): no change in how it works."
       }
     ]
   },
@@ -956,13 +956,18 @@
     "columnsNote": "Each field takes its type, label, choices and referenced table from its\nGrist column, read with `listColumns`.\n\n| Grist type | Field |\n| --- | --- |\n| Text, Any | a text box |\n| Numeric, Int | a number box, checked |\n| Bool | a switch |\n| Date | a date picker |\n| DateTime | a date and time picker, in the column's time zone |\n| Choice | a list of the column's choices |\n| ChoiceList | a toggle for each of the column's choices |\n| Ref | a list of the referenced table's rows, by the column they show |\n| RefList, Attachments, formula columns | shown, not editable |",
     "accessNote": "`full`: it writes the row, and reading the columns' types, choices and\nreferenced tables needs Grist's metadata tables, which only full access\nreads.",
     "network": null,
-    "version": "0.3.0",
+    "version": "0.4.0",
     "channel": "v0",
     "path": "/widgets/record-editor/",
     "installUrl": "https://gristwidgets.com/widgets/record-editor/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/record-editor/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-editor",
     "changes": [
+      {
+        "version": "0.4.0",
+        "date": "2026-12-22",
+        "text": "- Fields no longer has to be mapped. With no column mapped to Fields, the form shows every column of the table, and Save writes only the cells you changed.\n- In that mode the settings (Grist's \"Open configuration\") have a \"Form\" section: hide a field or move it up or down, for everyone using the document.\n- A document that maps columns to Fields keeps its form: the mapping decides which fields show, and the settings say so.\n- A field that can't be edited reads as its column shows it: a formula of type Date or DateTime as your language writes dates (a date and time on the column's clock), attachments as their files' names. With no column mapped, a reference reads as the row it points to.\n- A cell left as it was never blocks Save: text in a number column (\"n/a\") no longer keeps the other fields of its row from being saved.\n- Text in a date and time column (\"soon\") no longer stops the widget when the form opens on its row."
+      },
       {
         "version": "0.3.0",
         "date": "2026-12-22",
@@ -982,11 +987,6 @@
         "version": "0.2.4",
         "date": "2026-11-28",
         "text": "- A ChoiceList whose first choice is \"E\" (a grade, say) shows its choices: the form took the cell for a formula error and showed none selected."
-      },
-      {
-        "version": "0.2.3",
-        "date": "2026-11-26",
-        "text": "- A ChoiceList whose first choice is \"L\" (a size, say) keeps it: the form showed it without that choice, and Save then wrote the list without it."
       }
     ]
   },

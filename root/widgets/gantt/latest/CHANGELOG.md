@@ -2,6 +2,13 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.7.2 (2026-12-22)
+
+- In the task panel, a field that can't be edited (a formula, a list of references, attachments) reads as its column shows it: a date as your language writes it (a date and time on the column's clock), a reference as the row it points to, an attachment as its file's name. Before, it showed what Grist stores: a number for a date, a row number for a reference.
+- If Grist refuses to give the table's columns again while a task opens, the chart keeps its colours and the panel its fields.
+- A cell left as it was never blocks Save: text in a number column ("n/a") no longer keeps the other fields of its row from being saved.
+- Text in a date and time column ("soon") no longer stops the widget when the task panel opens on its row.
+
 ## 0.7.1 (2026-12-22)
 
 - A click on a bar opens its task even when the pointer moved a few pixels during the press. Before, a press that moved between 5 and 10 pixels neither opened the task nor moved the bar.

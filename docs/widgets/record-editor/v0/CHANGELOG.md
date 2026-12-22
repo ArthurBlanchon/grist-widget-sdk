@@ -2,6 +2,15 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.4.0 (2026-12-22)
+
+- Fields no longer has to be mapped. With no column mapped to Fields, the form shows every column of the table, and Save writes only the cells you changed.
+- In that mode the settings (Grist's "Open configuration") have a "Form" section: hide a field or move it up or down, for everyone using the document.
+- A document that maps columns to Fields keeps its form: the mapping decides which fields show, and the settings say so.
+- A field that can't be edited reads as its column shows it: a formula of type Date or DateTime as your language writes dates (a date and time on the column's clock), attachments as their files' names. With no column mapped, a reference reads as the row it points to.
+- A cell left as it was never blocks Save: text in a number column ("n/a") no longer keeps the other fields of its row from being saved.
+- Text in a date and time column ("soon") no longer stops the widget when the form opens on its row.
+
 ## 0.3.0 (2026-12-22)
 
 - The messages around the widget (alerts, the column mapping's notices, the settings' "Back to widget") are in French too when your browser prefers French.

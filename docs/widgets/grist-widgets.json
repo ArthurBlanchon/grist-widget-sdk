@@ -40,7 +40,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/bulk-editor",
       "license": "MIT"
     }
@@ -155,7 +155,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.7.1",
+      "version": "0.7.2",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/gantt",
       "license": "MIT"
     }
@@ -201,7 +201,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.16.4",
+      "version": "0.16.5",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/kanban-board",
       "license": "MIT"
     }
@@ -293,7 +293,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-editor",
       "license": "MIT"
     }

@@ -2,6 +2,13 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.16.5 (2026-12-22)
+
+- In a card's panel, a field that can't be edited (a formula, a list of references, attachments) reads as its column shows it: a date as your language writes it (a date and time on the column's clock), a reference as the row it points to, an attachment as its file's name. Before, it showed what Grist stores: a number for a date, a row number for a reference.
+- A cell left as it was never blocks Save: text in a number column ("n/a") no longer keeps the other fields of its row from being saved.
+- Text in a date and time column ("soon") no longer stops the widget when a card's panel opens on its row.
+- If Grist refuses to give the table's columns again, a card's panel keeps the fields it had.
+
 ## 0.16.4 (2026-12-22)
 
 - Nothing changes in how it works. The code that writes a cell as text (a number or a date as your language writes them) now comes from the SDK the widget is built with.

@@ -220,5 +220,6 @@ The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-
 A team's tasks: about ten rows across "To do", "Doing", "Review" and
 "Done", some with notes, each with its Position in its column, an owner
 (Choice), a priority (Choice, which colours the cards), a due date, some
-past, an estimate in days, and for a few a link (invented URLs on
-example.com). The Status choices have their own colours.
+past, an estimate in days, and for a few a link (a Text column with
+Grist's HyperLink cell format: a label then an invented URL on
+example.com, or the URL alone). The Status choices have their own colours.

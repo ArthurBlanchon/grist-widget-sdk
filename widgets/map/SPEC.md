@@ -81,6 +81,7 @@ with the widget.
   French.
   (no test: copy, and the language is picked once for every widget, a
   French dictionary missing a key failing the typecheck; proof:
+  `packages/core/tests/app/messages.test.tsx` and
   `widgets/_shared/i18n.test.ts`)
 - **AC-10** Given a label or a category that is HTML, it is shown as text.
 - **AC-11** Given more categories than the theme has category colours

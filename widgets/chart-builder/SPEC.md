@@ -62,6 +62,7 @@ a theme and a fill layer, for every chart.
   (no test: copy, and the language is picked once for every widget, a
   French dictionary missing a key failing the typecheck, the numbers
   written by `Intl.NumberFormat` in that language; proof:
+  `packages/core/tests/app/messages.test.tsx` and
   `widgets/_shared/i18n.test.ts`)
 - **AC-10** Given a label that is HTML, it is shown as text.
 - **AC-11** Given many categories, every row still counts:

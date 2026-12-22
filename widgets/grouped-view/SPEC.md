@@ -67,6 +67,7 @@ should not ask for.
   (no test: copy, and the language is picked once for every widget, a
   French dictionary missing a key failing the typecheck, the numbers
   written by `Intl.NumberFormat` in that language; proof:
+  `packages/core/tests/app/messages.test.tsx` and
   `widgets/_shared/i18n.test.ts`)
 - **AC-11** Given a Group value that is HTML, it is shown as text.
 - **AC-12** Given no rows, the widget says so.

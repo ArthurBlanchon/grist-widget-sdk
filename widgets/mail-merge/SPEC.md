@@ -69,6 +69,7 @@ column is written, which both need full access.
   French.
   (no test: copy, and the language is picked once for every widget, a
   French dictionary missing a key failing the typecheck; proof:
+  `packages/core/tests/app/messages.test.tsx` and
   `widgets/_shared/i18n.test.ts`)
 - **AC-11** Given more than 100 rows, the list shows 100 at a time, with a
   button that shows the next ones; Open the next one goes through all of them.

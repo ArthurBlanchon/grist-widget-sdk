@@ -47,6 +47,7 @@ export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const locale = useWidgetLanguage()
+  const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
   const opts = w.widgetOptions ?? {}
   const defaults = locale === "fr" ? DEFAULTS.fr : DEFAULTS.en
   const savedSubject = typeof opts.subject === "string" ? opts.subject : defaults.subject
@@ -257,7 +258,7 @@ export default function App() {
       <section aria-labelledby="rows" className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h2 id="rows" className="flex-1 text-sm font-medium">
-            {t("rows", { n: withAddress, total: mails.length })}
+            {t("rows", { n: withAddress, total: number.format(mails.length) })}
           </h2>
           {next ? (
             <Button size="sm" asChild>

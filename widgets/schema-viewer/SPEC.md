@@ -59,6 +59,7 @@ it; budget 150 KB.
   French.
   (no test: copy, and the language is picked once for every widget, a
   French dictionary missing a key failing the typecheck; proof:
+  `packages/core/tests/app/messages.test.tsx` and
   `widgets/_shared/i18n.test.ts`)
 
 ## Standard criteria

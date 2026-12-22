@@ -67,6 +67,7 @@ to them, and the report reads the column types from Grist's metadata.
   French.
   (no test: copy, and the language is picked once for every widget, a
   French dictionary missing a key failing the typecheck; proof:
+  `packages/core/tests/app/messages.test.tsx` and
   `widgets/_shared/i18n.test.ts`)
 - **AC-12** Given many duplicates, the widget lists 20 groups at a time, with a
   button that shows the next ones, and 10 rows in a group (the kept one

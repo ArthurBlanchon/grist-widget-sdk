@@ -63,6 +63,7 @@ flowchart, the entry chunk (about 140 KB) and its own chunks.
   French.
   (no test: copy, and the language is picked once for every widget, a
   French dictionary missing a key failing the typecheck; proof:
+  `packages/core/tests/app/messages.test.tsx` and
   `widgets/_shared/i18n.test.ts`)
 - **AC-10** Given a diagram larger than the panel, it can be reached with
   Tab and scrolled from the keyboard, with a visible focus ring.

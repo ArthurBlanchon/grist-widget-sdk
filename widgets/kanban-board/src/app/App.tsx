@@ -16,23 +16,22 @@ import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { Switch } from "@shared/ui/switch"
 import { reportUrl } from "@shared/report-url"
-import { ArrowDownIcon, ArrowUpIcon, CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, SettingsIcon, XIcon } from "lucide-react"
+import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/form-fields"
+import { RecordSheet } from "@shared/record-sheet"
+import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, SettingsIcon, XIcon } from "lucide-react"
 
 import { CardList } from "./card-list"
 import { CATEGORIES, columnPaint, readColours, type ColumnColour } from "./colours"
-import { CardPanel } from "./card-panel"
 import { fold, NO_VIEW, useRememberedView } from "./view"
 import { asDate, cardField, CardFields, dateText, isEmpty, spoken } from "./card-fields"
 import {
   boardColumns,
-  formOrder,
   inOrder,
   mappingCollisions,
   moveColumn,
   neighbour,
   positionAt,
   readCollapsed,
-  readFormFields,
   readHidden,
   readLimits,
   readOrder,
@@ -137,7 +136,7 @@ export default function App() {
   const statusColId = typeof w.mappings.Status === "string" ? w.mappings.Status : null
   const { applyActions } = w
   const [schemaVersion, setSchemaVersion] = useState(0)
-  const tableColumns = useTableColumns(schemaVersion)
+  const tableColumns = useTableColumns(w.listColumns, tableId, schemaVersion)
   const statusColumn = (statusColId && tableColumns.get(statusColId)) || null
   const isChoice = statusColumn?.type === "Choice"
   // A Reference Status (#184): the referenced table's rows are the columns, named as the reference shows them.
@@ -971,14 +970,13 @@ export default function App() {
         </div>
       )}
       {panelOpen && w.record ? (
-        <CardPanel
+        <RecordSheet
           key={w.record.id}
+          idPrefix="card-field"
           title={fromRows.find((c) => c.id === w.record?.id)?.title ?? t("untitled")}
           rowId={w.record.id}
           tableId={tableId}
-          columns={formOrder([...tableColumns.keys()], formFields.order)
-            .filter((colId) => !formFields.hidden.includes(colId))
-            .map((colId) => tableColumns.get(colId)!)}
+          columns={formColumns(tableColumns, formFields)}
           readOnly={w.readOnly}
           fetchRows={w.fetchRows}
           version={w.records}
@@ -994,26 +992,6 @@ export default function App() {
       ) : null}
     </main>
   )
-}
-
-/** The table's columns: their types, names and choices, read once and again when `version` changes. */
-function useTableColumns(version = 0): ReadonlyMap<string, GristColumnInfo> {
-  const w = widget.useGrist()
-  const { listColumns } = w
-  const tableId = w.currentTableId
-  const [columns, setColumns] = useState<ReadonlyMap<string, GristColumnInfo>>(new Map())
-  useEffect(() => {
-    if (!tableId) return
-    let live = true
-    listColumns(tableId).then(
-      (cols) => live && setColumns(new Map(cols.map((c) => [c.colId, c]))),
-      () => live && setColumns(new Map()),
-    )
-    return () => {
-      live = false
-    }
-  }, [listColumns, tableId, version])
-  return columns
 }
 
 /**
@@ -1058,7 +1036,7 @@ export function Settings() {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const id = useId()
-  const tableColumns = useTableColumns()
+  const tableColumns = useTableColumns(w.listColumns, w.currentTableId)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const statusColId = typeof w.mappings.Status === "string" ? w.mappings.Status : null
@@ -1078,7 +1056,6 @@ export function Settings() {
   const styles = choiceStyles(statusColumn?.type === "Choice" ? statusColumn.widgetOptions : undefined)
   const locked = w.readOnly || w.optionsIssue !== null
   const formFields = readFormFields(w.widgetOptions)
-  const formColumns = formOrder([...tableColumns.keys()], formFields.order)
   const setColour = (status: string, colour: ColumnColour | null) => {
     const next = { ...colours }
     if (colour) next[status] = colour
@@ -1174,46 +1151,7 @@ export function Settings() {
           </div>
         )
       })}
-      <h2 className="mt-2 font-medium">{t("formTitle")}</h2>
-      <p id={`${id}-form-hint`} className="text-xs text-muted-foreground">
-        {t("formHint")}
-      </p>
-      <ul className="flex flex-col gap-1">
-        {formColumns.map((colId, index) => {
-          const name = tableColumns.get(colId)?.label?.trim() || colId
-          const shown = !formFields.hidden.includes(colId)
-          return (
-            <li key={colId} className="flex items-center gap-2 rounded-lg border px-2 py-1">
-              <span className={`${shown ? "" : "text-muted-foreground "}flex-1 truncate`}>{name}</span>
-              <Switch
-                aria-label={t("showField", { name })}
-                aria-describedby={`${id}-form-hint`}
-                checked={shown}
-                disabled={locked}
-                onCheckedChange={(on) => void saveOptions({ formHidden: on ? formFields.hidden.filter((c) => c !== colId) : [...formFields.hidden, colId] })}
-              />
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                aria-label={t("fieldUp", { name })}
-                disabled={locked || index === 0}
-                onClick={() => void saveOptions({ formOrder: moveColumn(formColumns, colId, -1) })}
-              >
-                <ArrowUpIcon aria-hidden="true" />
-              </Button>
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                aria-label={t("fieldDown", { name })}
-                disabled={locked || index === formColumns.length - 1}
-                onClick={() => void saveOptions({ formOrder: moveColumn(formColumns, colId, 1) })}
-              >
-                <ArrowDownIcon aria-hidden="true" />
-              </Button>
-            </li>
-          )
-        })}
-      </ul>
+      <FormFieldsSettings id={id} columns={tableColumns} fields={formFields} disabled={locked} save={(patch) => void saveOptions(patch)} t={t} />
       {error ? (
         <p role="alert" className="text-destructive">
           {error}

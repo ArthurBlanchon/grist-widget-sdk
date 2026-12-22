@@ -1,8 +1,9 @@
-import { httpUrl, type GristColumnInfo } from "grist-widget-sdk"
+import type { GristColumnInfo } from "grist-widget-sdk"
 
 import { SquareCheckIcon, SquareIcon } from "lucide-react"
 
 import { cellText } from "@shared/cell-text"
+import { isHyperlink, linkOf } from "@shared/links"
 import { choiceColors, choiceStyles, type ChoiceStyle } from "@shared/choice-colors"
 import { Badge } from "@shared/ui/badge"
 
@@ -13,31 +14,6 @@ export function cardField(colId: string, column: GristColumnInfo | undefined): C
   const type = (column?.type ?? "Any").split(":")[0] ?? "Any"
   const choice = type === "Choice" || type === "ChoiceList"
   return { colId, label: column?.label?.trim() || colId, type, styles: choiceStyles(choice ? column?.widgetOptions : undefined), hyperlink: isHyperlink(column) }
-}
-
-/** A Text column Grist shows as a link (its HyperLink cell format). */
-export function isHyperlink(column: GristColumnInfo | undefined): boolean {
-  return column?.widgetOptions?.widget === "HyperLink"
-}
-
-/**
- * A cell as a link, or null: a HyperLink cell is its text then its URL ("Grist
- * https://getgrist.com"), the URL alone when it has no text; any other text
- * cell is a link when it is one http(s) URL. Only http(s) URLs (httpUrl),
- * a bare host in a HyperLink cell taken as https.
- */
-export function linkOf(value: unknown, hyperlink: boolean): { text: string; url: string } | null {
-  if (typeof value !== "string") return null
-  const text = value.trim()
-  if (!text) return null
-  if (!hyperlink) {
-    const url = /\s/.test(text) ? undefined : httpUrl(text)
-    return url ? { text, url } : null
-  }
-  const at = text.search(/\S+$/)
-  const target = text.slice(at)
-  const url = httpUrl(target) ?? (/^[\w-]+(\.[\w-]+)+([/?#]|$)/.test(target) ? httpUrl(`https://${target}`) : undefined)
-  return url ? { text: text.slice(0, at).trim() || target, url } : null
 }
 
 /** Opens a link in a new tab, without the page it opens reaching back. */

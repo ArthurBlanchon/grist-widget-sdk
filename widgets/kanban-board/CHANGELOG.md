@@ -4,8 +4,7 @@ What changed in each version, for the people using the widget. Newest first.
 
 ## 0.16.1 (2026-12-22)
 
-- A count of one reads "1 card", "1 more column" and "1 more lane", not "1 cards". In French, zero takes the singular too ("0 carte"). Large counts are written the way your language writes numbers ("1,000", "1 000").
-- Updated libraries (icons, styles, the build): no change in how it works.
+- A count of one reads "1 card", "1 more column" and "1 more lane", not "1 cards". In French, zero takes the singular too ("0 carte"). The count of all the cards is written the way your language writes numbers ("1,000 cards").
 
 ## 0.16.0 (2026-12-16)
 

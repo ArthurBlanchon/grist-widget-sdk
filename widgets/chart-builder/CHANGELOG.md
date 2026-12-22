@@ -6,7 +6,7 @@ What changed in each version, for the people using the widget. Newest first.
 
 - The messages around the widget (alerts, the column mapping's notices, the settings' "Back to widget") are in French too when your browser prefers French.
 - The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.
-- Updated libraries (icons, styles, the build): no change in how it works.
+- Updated libraries, Recharts 3.11 (which draws the charts) among them: no change in how it works.
 
 ## 0.3.5 (2026-12-11)
 

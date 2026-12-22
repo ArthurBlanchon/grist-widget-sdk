@@ -3,7 +3,7 @@
 // hold a Date and the text the reference shows.
 import { describe, expect, it } from "vitest"
 
-import { fieldOf, toForm } from "./grist-fields"
+import { fieldOf, fromForm, toForm } from "./grist-fields"
 
 const formula = { isFormula: true, formula: "1" }
 const names = (id: number) => ({ 1: "Ada", 2: "Linus" })[id]
@@ -63,5 +63,16 @@ describe("a read-only cell", () => {
     const grades = fieldOf({ colId: "Grades", type: "ChoiceList", ...formula })
     expect(toForm(grades, ["L", "E", "M"], shown)).toBe("E, M")
     expect(toForm(grades, ["E", "M"], decoded)).toBe("E, M")
+  })
+
+  it("keeps text held in a date column as that text, shown and written back, without failing", () => {
+    for (const type of ["Date", "DateTime:Europe/Paris"]) {
+      const when = fieldOf({ colId: "When", type })
+      expect(toForm(when, "soon", shown)).toBe("soon")
+      expect(fromForm(when, "soon")).toEqual({ ok: true, value: "soon" })
+      expect(fromForm(when, "")).toEqual({ ok: true, value: null })
+    }
+    expect(fromForm(fieldOf({ colId: "When", type: "Date" }), "2026-03-02")).toEqual({ ok: true, value: Date.UTC(2026, 2, 2) / 1000 })
+    expect(fromForm(fieldOf({ colId: "When", type: "DateTime:Europe/Paris" }), "2026-03-29T14:30")).toEqual({ ok: true, value: Date.UTC(2026, 2, 29, 12, 30) / 1000 })
   })
 })

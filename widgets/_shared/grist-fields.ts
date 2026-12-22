@@ -174,11 +174,12 @@ export function fromForm(field: Field, value: FormValue): Parsed {
       cell = value === true
       break
     case "date":
-      cell = text ? Date.UTC(+text.slice(0, 4), +text.slice(5, 7) - 1, +text.slice(8, 10)) / 1000 : null
+    case "datetime": {
+      // A date column can hold text ("soon"): not a time, it stays the text it is.
+      const time = field.kind === "date" ? Date.UTC(+text.slice(0, 4), +text.slice(5, 7) - 1, +text.slice(8, 10)) : fromWallClock(text, field.timeZone)
+      cell = text ? (Number.isFinite(time) ? time / 1000 : text) : null
       break
-    case "datetime":
-      cell = text ? fromWallClock(text, field.timeZone) / 1000 : null
-      break
+    }
     case "choiceList":
       cell = Array.isArray(value) && value.length ? value : null
       break
@@ -239,6 +240,8 @@ export function fromWallClock(text: string, timeZone: string): number {
   const [y, mo, d] = date.split("-").map(Number)
   const [h, mi] = time.split(":").map(Number)
   const asUtc = Date.UTC(y!, mo! - 1, d!, h ?? 0, mi ?? 0)
+  // Not a date and time: no moment, and no clock to read it on.
+  if (!Number.isFinite(asUtc)) return NaN
   const offset = (t: number) => {
     const [py, pmo, pd, ph, pmi] = clockParts(t, timeZone)
     return Date.UTC(py!, pmo! - 1, pd!, ph!, pmi!) - Math.floor(t / 60_000) * 60_000

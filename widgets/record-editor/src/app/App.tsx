@@ -115,7 +115,9 @@ export default function App() {
 
   const parsed = fields.map((f) => ({ f, p: f.kind === "readonly" ? null : fromForm(f, value(f)) }))
   const changed = parsed.filter(({ f, p }) => p && (adding ? f.colId in draft : !sameValue(value(f), original[f.colId]!)))
-  const invalid = parsed.some(({ p }) => p && !p.ok)
+  // Only an edit can be wrong: text Grist holds in a number column, left as it is, never blocks Save.
+  const wrong = new Set(changed.filter(({ p }) => p && !p.ok).map(({ f }) => f.colId))
+  const invalid = wrong.size > 0
   const dirty = changed.length > 0
 
   function edit(colId: string, next: FormValue) {
@@ -199,7 +201,7 @@ export default function App() {
             field={f}
             value={value(f)}
             options={f.refTable ? options[refKey(f)] : undefined}
-            error={p && !p.ok ? t(p.error) : null}
+            error={p && !p.ok && wrong.has(f.colId) ? t(p.error) : null}
             onChange={(v) => edit(f.colId, v)}
             labels={{ none: t("none"), readOnly: t("readOnly") }}
           />

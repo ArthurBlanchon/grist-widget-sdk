@@ -160,6 +160,18 @@ describe("Record editor", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
   })
 
+  it("AC-6 saves a row whose number field, left as it was, holds text", async () => {
+    const { emulator } = setup()
+    act(() => emulator.mutate.updateRow("Interventions", 1, { Hours: "n/a" }))
+    await waitFor(() => expect(screen.getByLabelText("Hours")).toHaveValue("n/a"))
+    expect(screen.queryByText("Enter a number.")).not.toBeInTheDocument()
+    type("Title", "Fix the boiler today")
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled()
+    save()
+    await waitFor(() => expect(row(emulator, 1)?.Title).toBe("Fix the boiler today"))
+    expect(row(emulator, 1)?.Hours).toBe("n/a")
+  })
+
   it("AC-7 keeps a row's unsaved edits when another row is selected and back", async () => {
     const { emulator } = setup()
     await screen.findByLabelText("Title")

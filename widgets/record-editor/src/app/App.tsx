@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useId, useMemo, useState, type FormEvent } from "react"
 
 import { defineGristWidget, type GristColumnInfo, useMessages } from "grist-widget-sdk"
 
@@ -9,6 +9,8 @@ import { Button } from "@shared/ui/button"
 
 import { fieldOf, fromForm, sameValue, toForm, type Field, type FormValue } from "@shared/grist-fields"
 import { FieldRow, refKey, useRefOptions } from "@shared/record-form"
+import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/form-fields"
+import { fromStored } from "@shared/stored"
 import { reportUrl } from "@shared/report-url"
 import { messages } from "./messages"
 
@@ -20,7 +22,10 @@ export const widget = defineGristWidget({
   requiredAccess: "full",
   // It shows the row selected in another section: unlinked, it would show one row for good.
   requiredLinking: "target",
-  columns: [{ name: "Fields", allowMultiple: true, title: "Fields of the form" }],
+  // Grist's "Open configuration" opens the Settings view: the form's fields, when Fields maps none.
+  hasCustomOptions: true,
+  // Unmapped, the form shows every column of the table, as its settings order and hide them.
+  columns: [{ name: "Fields", allowMultiple: true, optional: true, title: "Fields of the form (none: every column)" }],
 })
 
 type Drafts = Record<string, Record<string, FormValue>>
@@ -34,7 +39,9 @@ export default function App() {
   // Stable methods (the SDK keeps them across renders), so the effects below run only when their inputs change.
   const { listColumns, fetchRows } = w
   const mapped = w.mappings.Fields
-  const fieldIds = useMemo(() => (Array.isArray(mapped) ? mapped : mapped ? [mapped] : []), [mapped])
+  const mappedIds = useMemo(() => (Array.isArray(mapped) ? mapped : mapped ? [mapped] : []), [mapped])
+  // No field mapped: every column of the table, in the settings' order, without the hidden ones.
+  const allColumns = mappedIds.length === 0
 
   const [columns, setColumns] = useState<Map<string, GristColumnInfo> | null>(null)
   const [drafts, setDrafts] = useState<Drafts>({})
@@ -57,23 +64,27 @@ export default function App() {
     }
   }, [listColumns, tableId])
 
-  const fields = useMemo<Field[]>(
-    () => (columns ? fieldIds.map((id) => fieldOf(columns.get(id) ?? { colId: id })) : []),
-    [columns, fieldIds],
-  )
+  const formFields = useMemo(() => readFormFields(w.widgetOptions), [w.widgetOptions])
+  const fields = useMemo<Field[]>(() => {
+    if (!columns) return []
+    if (!allColumns) return mappedIds.map((id) => fieldOf(columns.get(id) ?? { colId: id }))
+    return formColumns(columns, formFields).map((c) => fieldOf(c))
+  }, [columns, allColumns, mappedIds, formFields])
 
   // The rows each Ref field can point to, labelled by the column the reference shows.
   const options = useRefOptions(fetchRows, fields)
 
   const record = w.record
-  // Grist sends a reference as the text its column shows, not the row id:
-  // the ids come from the table itself, read once and again when its rows
-  // change (not on each move of the cursor).
+  // Grist sends a reference as the text its column shows, not the row id,
+  // and only the mapped columns: the ids, and every column's values when
+  // no field is mapped, come from the table itself, read once and again
+  // when its rows change (not on each move of the cursor).
   const hasRef = fields.some((f) => f.kind === "ref")
+  const fromTable = hasRef || allColumns
   const records = w.records
   const [refIds, setRefIds] = useState<{ tableId: string; rows: ReadonlyMap<number, Record<string, unknown>> } | null>(null)
   useEffect(() => {
-    if (!tableId || !hasRef) return
+    if (!tableId || !fromTable) return
     let live = true
     fetchRows(tableId).then(
       (rows) => live && setRefIds({ tableId, rows: new Map(rows.map((r) => [r.id, r])) }),
@@ -84,7 +95,7 @@ export default function App() {
     }
     // t is stable for a locale.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchRows, tableId, hasRef, records])
+  }, [fetchRows, tableId, fromTable, records])
   const adding = newFrom !== undefined && newFrom === (record?.id ?? null)
   const setAdding = (on: boolean) => setNewFrom(on ? (record?.id ?? null) : undefined)
 
@@ -93,11 +104,11 @@ export default function App() {
     const out: Record<string, FormValue> = {}
     const ids = refIds && refIds.tableId === tableId && record ? (refIds.rows.get(record.id as number) ?? null) : null
     for (const f of fields) {
-      const cell = (record as Record<string, unknown> | null)?.[f.colId]
+      const cell = allColumns ? (ids ? fromStored(ids[f.colId]) : null) : (record as Record<string, unknown> | null)?.[f.colId]
       out[f.colId] = toForm(f, adding ? null : f.kind === "ref" ? (ids ? ids[f.colId] : null) : cell)
     }
     return out
-  }, [fields, record, adding, refIds, tableId])
+  }, [fields, record, adding, refIds, tableId, allColumns])
   const draft = key ? (drafts[key] ?? {}) : {}
   const value = (f: Field) => (f.colId in draft ? draft[f.colId]! : original[f.colId]!)
 
@@ -180,7 +191,7 @@ export default function App() {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-        {columns === null ? <p className="text-sm text-muted-foreground">{t("loading")}</p> : null}
+        {columns === null || (allColumns && !adding && !refIds) ? <p className="text-sm text-muted-foreground">{t("loading")}</p> : null}
         {parsed.map(({ f, p }) => (
           <FieldRow
             key={f.colId}
@@ -208,5 +219,51 @@ export default function App() {
         </Button>
       </footer>
     </form>
+  )
+}
+
+/**
+ * The Record editor's settings, in the SDK's Settings view (Grist's "Open
+ * configuration"): with no column mapped to Fields, the form's fields, each
+ * shown or hidden, in their order; with Fields mapped, the mapping decides.
+ */
+export function Settings() {
+  const w = widget.useGrist()
+  const t = useMessages(messages)
+  const id = useId()
+  const columns = useTableColumns(w.listColumns, w.currentTableId)
+  const [error, setError] = useState<string | null>(null)
+  const mapped = w.mappings.Fields
+  const anyMapped = Array.isArray(mapped) ? mapped.length > 0 : Boolean(mapped)
+
+  async function save(patch: Record<string, unknown>) {
+    setError(null)
+    try {
+      await w.patchWidgetOptions(patch)
+    } catch (err) {
+      setError(t("saveSettingsFailed", { error: err instanceof Error ? err.message : String(err) }))
+    }
+  }
+
+  return (
+    <div className="flex max-w-xs flex-col gap-2 text-sm">
+      {anyMapped ? (
+        <p className="text-muted-foreground">{t("formMapped")}</p>
+      ) : (
+        <FormFieldsSettings
+          id={id}
+          columns={columns}
+          fields={readFormFields(w.widgetOptions)}
+          disabled={w.readOnly || w.optionsIssue !== null}
+          save={(patch) => void save(patch)}
+          t={t}
+        />
+      )}
+      {error ? (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </div>
   )
 }

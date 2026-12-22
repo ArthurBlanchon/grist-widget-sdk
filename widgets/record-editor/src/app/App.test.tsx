@@ -1,9 +1,9 @@
 import "@testing-library/jest-dom/vitest"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { actionsOf, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within } from "grist-widget-sdk/emulator/testing"
+import { act, actionsOf, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument } from "grist-widget-sdk"
 
-import App, { widget } from "./App"
+import App, { Settings, widget } from "./App"
 import { expectVolume, VOLUME_TIMEOUT_MS } from "@shared/testing"
 import { demo } from "./demo"
 
@@ -224,5 +224,60 @@ describe("Record editor", () => {
     expect(screen.getByRole("heading", { name: "New row" })).toBeInTheDocument()
   })
 })
+
+describe("AC-13, AC-14 no field mapped: every column, set in the settings", () => {
+  function setupAll(options?: Record<string, unknown>) {
+    const result = renderWithGrist(<App />, {
+      widget,
+      emulator: { document: document(), widgetInteraction: { access_level: "full" }, ...(options ? { widgetOptions: options } : {}) },
+    })
+    result.emulator.setColumnMappings({ Fields: [] })
+    result.emulator.selectRow(1)
+    return result
+  }
+
+  it("AC-13 shows every column of the table, read from the table, in the settings' order without the hidden ones", async () => {
+    const { container } = setupAll({ formOrder: ["Notes", "Title"], formHidden: ["Tags", "Start", "Total"] })
+    expect(await screen.findByLabelText("Notes")).toHaveValue("Bring the <b>spare</b> valve")
+    const labels = [...container.querySelectorAll("label, span[id$='-label']")].map((l) => l.textContent)
+    expect(labels.slice(0, 2)).toEqual(["Notes", "Title"])
+    expect([...labels].sort()).toEqual(["Done", "Due", "Hours", "Notes", "Status", "Technician", "Title", "Visits"])
+    expect(screen.getByLabelText("Title")).toHaveValue("Fix the boiler")
+    expect(screen.getByLabelText("Due")).toHaveValue("2026-03-02")
+    await waitFor(() => expect(screen.getByLabelText("Technician")).toHaveValue("2"))
+  })
+
+  it("AC-13 saves only the changed fields of a column no mapping names", async () => {
+    const { emulator } = setupAll()
+    await waitFor(() => expect(screen.getByLabelText("Notes")).toHaveValue("Bring the <b>spare</b> valve"))
+    type("Notes", "Spare valve in the van")
+    const before = actionsOf(emulator).length
+    save()
+    await waitFor(() => expect(row(emulator, 1)?.Notes).toBe("Spare valve in the van"))
+    const fields = actionsOf(emulator).slice(before)[0]!.at(-1) as Record<string, unknown>
+    expect(Object.keys(fields)).toEqual(["Notes"])
+    expect(row(emulator, 1)).toMatchObject({ Title: "Fix the boiler", Tags: ["L", "urgent"], Hours: 3 })
+  })
+
+  it("AC-14 hides a field and moves another from the settings; with Fields mapped, says the mapping decides", async () => {
+    const { emulator } = renderWithGrist(<Settings />, { widget, emulator: { document: document(), widgetInteraction: { access_level: "full" } } })
+    emulator.setColumnMappings({ Fields: [] })
+    fireEvent.click(await screen.findByRole("switch", { name: "Show Notes in the form" }))
+    await waitFor(() => expect(emulator.state.widgetOptions.formHidden).toEqual(["Notes"]))
+    const shown = screen.getAllByRole("switch").map((el) => el.getAttribute("aria-label")!.replace(/^Show (.+) in the form$/, "$1"))
+    const at = shown.indexOf("Title")
+    const name = at > 0 ? "Title" : shown[1]!
+    const from = shown.indexOf(name)
+    fireEvent.click(screen.getByRole("button", { name: `Move ${name} up` }))
+    const moved = [...shown]
+    moved.splice(from - 1, 0, ...moved.splice(from, 1))
+    await waitFor(() => expect(emulator.state.widgetOptions.formOrder).toEqual(moved.map((label) => labelToId[label] ?? label)))
+    act(() => emulator.setColumnMappings({ Fields: ["Title"] }))
+    expect(await screen.findByText(/The form shows the columns mapped to Fields/)).toBeInTheDocument()
+    expect(screen.queryByRole("switch")).toBeNull()
+  })
+})
+
+const labelToId: Record<string, string> = { Technician: "Tech" }
 
 it("AC-volume renders 5,000 rows within the DOM budget", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)

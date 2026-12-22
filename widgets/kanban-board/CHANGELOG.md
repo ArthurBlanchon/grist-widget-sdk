@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.16.3 (2026-12-22)
+
+- While searching or filtering, "35 of 1,200 cards shown" writes its count the way your language writes numbers, as it already did with every card shown.
+
 ## 0.16.2 (2026-12-22)
 
 - The demo shows links with a label: its Link column has Grist's HyperLink cell format, so a cell written as a label then its address ("Venue https://example.com/venue") shows "Venue" as the link on the card. Nothing changes in the widget itself.

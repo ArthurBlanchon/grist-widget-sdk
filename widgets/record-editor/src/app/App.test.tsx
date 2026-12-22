@@ -224,6 +224,47 @@ describe("Record editor", () => {
   })
 })
 
+describe("AC-3 a field that can't be edited reads as its column shows it", () => {
+  function computed(): GristReplicaDocument {
+    const doc = document()
+    const table = doc.tables.Interventions!
+    Object.assign(table.columns!, {
+      Ends: { type: "Date", label: "Ends", colRef: 12, isFormula: true, formula: "$Due" },
+      Seen: { type: "DateTime:Europe/Paris", label: "Seen", colRef: 13, isFormula: true, formula: "$Start" },
+      Lead: { type: "Ref:Technicians", label: "Lead", colRef: 14, visibleColRef: 20, isFormula: true, formula: "$Tech" },
+      Team: { type: "RefList:Technicians", label: "Team", colRef: 15, visibleColRef: 20 },
+      Files: { type: "Attachments", label: "Files", colRef: 16 },
+    })
+    Object.assign(table.rows![0]!, { Ends: day(2026, 3, 2), Seen: Date.UTC(2026, 2, 29, 12, 30) / 1000, Lead: 2, Team: ["L", 1, 2], Files: ["L", 11, 12] })
+    Object.assign(table.rows![1]!, { Ends: null, Seen: null, Lead: 0, Team: null, Files: null })
+    doc.tables._grist_Attachments = {
+      columns: { fileName: { type: "Text" } },
+      rows: [
+        { id: 11, fileName: "quote.pdf" },
+        { id: 12, fileName: "boiler.jpg" },
+      ],
+    }
+    return doc
+  }
+
+  it("AC-3 shows a date, a reference's row and a file's name, not what Grist stores, with no field mapped", async () => {
+    const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: computed(), widgetInteraction: { access_level: "full" } } })
+    emulator.setColumnMappings({ Fields: [] })
+    emulator.selectRow(1)
+    await waitFor(() => expect(screen.getByLabelText("Lead")).toHaveValue("Marc"))
+    expect(screen.getByLabelText("Ends")).toHaveValue("Mar 2, 2026")
+    // 12:30 UTC, read on the column's clock: 14:30 in Paris.
+    expect(screen.getByLabelText("Seen")).toHaveValue("Mar 29, 2026, 2:30 PM")
+    expect(screen.getByLabelText("Team")).toHaveValue("Léa, Marc")
+    await waitFor(() => expect(screen.getByLabelText("Files")).toHaveValue("quote.pdf, boiler.jpg"))
+    for (const label of ["Ends", "Seen", "Lead", "Team", "Files"]) expect(screen.getByLabelText(label)).toHaveAttribute("readonly")
+    // An empty cell stays empty: no row 0, no date of 1970.
+    act(() => emulator.selectRow(2))
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Paint the hall"))
+    for (const label of ["Ends", "Seen", "Lead", "Team", "Files"]) expect(screen.getByLabelText(label)).toHaveValue("")
+  })
+})
+
 describe("AC-13, AC-14 no field mapped: every column, set in the settings", () => {
   function setupAll(options?: Record<string, unknown>) {
     const result = renderWithGrist(<App />, {

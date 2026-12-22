@@ -1,9 +1,9 @@
 import { useMemo, useState, type FormEvent } from "react"
 
-import { httpUrl, type GristColumnInfo, type GristRowRecord } from "grist-widget-sdk"
+import { httpUrl, useWidgetLanguage, type GristColumnInfo, type GristRowRecord } from "grist-widget-sdk"
 
 import { fieldOf, fromForm, sameValue, toForm, type FormValue } from "@shared/grist-fields"
-import { FieldRow, refKey, useRefOptions, useStoredRows } from "@shared/record-form"
+import { FieldRow, refKey, shownFor, useRefOptions, useStoredRows } from "@shared/record-form"
 import { fromStored } from "@shared/stored"
 import { Button } from "@shared/ui/button"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@shared/ui/sheet"
@@ -76,6 +76,7 @@ export function RecordSheet({
   const fields = useMemo(() => columns.map((c) => fieldOf(c)), [columns])
   const hyperlinks = useMemo(() => new Set(columns.filter(isHyperlink).map((c) => c.colId)), [columns])
   const options = useRefOptions(fetchRows, fields)
+  const locale = useWidgetLanguage()
   const [error, setError] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, FormValue>>({})
   const [busy, setBusy] = useState(false)
@@ -88,9 +89,9 @@ export function RecordSheet({
 
   const original = useMemo(() => {
     const out: Record<string, FormValue> = {}
-    for (const f of fields) out[f.colId] = toForm(f, row ? fromStored(row[f.colId]) : null)
+    for (const f of fields) out[f.colId] = toForm(f, row ? fromStored(row[f.colId]) : null, shownFor(f, options, locale))
     return out
-  }, [fields, row])
+  }, [fields, row, options, locale])
   const value = (colId: string) => (colId in draft ? draft[colId]! : original[colId]!)
   const parsed = fields.map((f) => ({ f, p: f.kind === "readonly" ? null : fromForm(f, value(f.colId)) }))
   const changed = parsed.filter(({ f, p }) => p && f.colId in draft && !sameValue(value(f.colId), original[f.colId]!))

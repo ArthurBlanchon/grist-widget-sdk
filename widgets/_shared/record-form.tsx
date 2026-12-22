@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 
 import type { GristRowRecord } from "grist-widget-sdk"
 
-import { display, type Field, type FormValue } from "@shared/grist-fields"
+import { display, type Field, type FormValue, type Shown } from "@shared/grist-fields"
 import { fromStored } from "@shared/stored"
 import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
@@ -23,17 +23,17 @@ type FetchRows = (tableId?: string) => Promise<GristRowRecord[]>
 /** Where a Ref field's options are kept: its table and shown column. */
 export const refKey = (f: Field) => `${f.refTable ?? ""}:${f.visibleCol ?? ""}`
 
-/** The rows each Ref field can point to, read once per referenced table and shown column. */
+/** A field whose cells name rows of another table: a Ref to choose from, or one only shown (a formula, a list, attachments). */
+const pointsToRows = (f: Field) => Boolean(f.refTable) && (f.kind === "ref" || f.kind === "readonly")
+
+/** The rows each such field can point to, read once per referenced table and shown column. */
 export function useRefOptions(fetchRows: FetchRows, fields: readonly Field[]): Record<string, RefOption[]> {
   const [options, setOptions] = useState<Record<string, RefOption[]>>({})
-  const key = fields
-    .filter((f) => f.kind === "ref")
-    .map(refKey)
-    .join("|")
+  const key = fields.filter(pointsToRows).map(refKey).join("|")
   useEffect(() => {
     let live = true
     for (const f of fields) {
-      if (f.kind !== "ref" || !f.refTable) continue
+      if (!pointsToRows(f) || !f.refTable) continue
       const visible = f.visibleCol
       fetchRows(f.refTable).then(
         (rows) =>
@@ -52,6 +52,12 @@ export function useRefOptions(fetchRows: FetchRows, fields: readonly Field[]): R
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchRows, key])
   return options
+}
+
+/** What `toForm` needs to show a field that can't be edited: the language, and its referenced rows' labels once read. */
+export function shownFor(f: Field, options: Record<string, RefOption[]>, locale: string): Shown {
+  const rows = options[refKey(f)]
+  return { locale, label: (id) => rows?.find((o) => o.id === id)?.label }
 }
 
 /**

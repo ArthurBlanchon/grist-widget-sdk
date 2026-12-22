@@ -13,6 +13,7 @@
     "typecheck": "tsc -b",
     "preview": "vite preview",
     "release": "create-grist-widget release",
+    "spec": "create-grist-widget spec",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {

@@ -122,6 +122,7 @@ describe("what upgrade may touch", () => {
     /^CHANGELOG\.md$/,
     /^components\.json$/, // shadcn's configuration, the widget's registries included
     /^README\.md$/,
+    /^SPEC\.md$/, // the widget's contract: its own from the first commit
     /^index\.html$/,
     /^package\.json$/,
     /^pnpm-workspace\.yaml$/,

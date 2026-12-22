@@ -248,6 +248,11 @@ It reads the declaration by importing `src/app/App.tsx` through the
 widget's own Vite configuration, and exits 1 with each disagreement on a
 line of its own.
 
+A scaffolded widget starts with the `SPEC.md` of its example, `pnpm spec`,
+and a step in `ci.yml` that runs it on every pull request. A widget made
+before that gets the script and the step from `upgrade`; they do nothing
+until it has a `SPEC.md`.
+
 ### `manifest` — the widget's Grist manifest
 
 The deploy workflow's build job runs it after `vite build`:

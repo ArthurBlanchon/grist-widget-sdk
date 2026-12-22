@@ -51,6 +51,9 @@ jobs:
       - run: pnpm install
       - run: pnpm lint
       - run: pnpm test
+      # SPEC.md against the tests and the declaration; a widget that has not
+      # written its spec yet skips it.
+      - run: if [ -f SPEC.md ]; then pnpm spec; fi
       - run: pnpm build
 
   release:

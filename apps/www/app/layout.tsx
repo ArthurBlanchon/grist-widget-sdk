@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { Provider } from '@/components/provider';
 import './global.css';
 import { cn } from "@/lib/utils";
-import { canonicalUrl, siteUrl } from '@/lib/shared';
+import { appName, canonicalUrl, siteDescription, siteUrl } from '@/lib/shared';
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
@@ -20,11 +20,10 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   alternates: { canonical: canonicalUrl('/') },
   title: {
-    default: 'grist-widget-sdk',
-    template: '%s · grist-widget-sdk',
+    default: appName,
+    template: `%s · ${appName}`,
   },
-  description:
-    'A tiny, typed, batteries-included React SDK that turns the Grist plugin API into idiomatic React.',
+  description: siteDescription,
 };
 
 export default function Layout({ children }: LayoutProps<'/'>) {

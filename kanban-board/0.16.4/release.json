@@ -1,0 +1,8 @@
+{
+  "slug": "kanban-board",
+  "version": "0.16.4",
+  "commit": "f8c10d94f2ed644d72b620280f86ee7c60f73c13",
+  "released": "2026-12-22T15:20:29.710Z",
+  "changes": "- Nothing changes in how it works. The code that writes a cell as text (a number or a date as your language writes them) now comes from the SDK the widget is built with.",
+  "changelog": "CHANGELOG.md"
+}

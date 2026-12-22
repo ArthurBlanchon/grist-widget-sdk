@@ -1,0 +1,8 @@
+{
+  "slug": "gantt",
+  "version": "0.7.1",
+  "commit": "f8c10d94f2ed644d72b620280f86ee7c60f73c13",
+  "released": "2026-12-22T15:20:28.417Z",
+  "changes": "- A click on a bar opens its task even when the pointer moved a few pixels during the press. Before, a press that moved between 5 and 10 pixels neither opened the task nor moved the bar.\n- Space on a bar opens its task, as Enter does.\n- A column added to the table in Grist shows in the task panel the next time a task is opened, without reloading the page.\n- When the open task leaves the chart, its panel closes, and it does not open again by itself when the task comes back.",
+  "changelog": "CHANGELOG.md"
+}

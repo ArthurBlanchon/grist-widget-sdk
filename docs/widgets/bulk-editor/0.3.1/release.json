@@ -1,0 +1,8 @@
+{
+  "slug": "bulk-editor",
+  "version": "0.3.1",
+  "commit": "b2126143cc844010013f6c7a0094b0f769e95894",
+  "released": "2026-12-22T10:17:42.853Z",
+  "changes": "- The confirmation reads \"… on the only row this section shows?\" with one row in the section, not \"on 1 of the 1 rows\", and \"… on 2 of the 3 rows?\" otherwise, its counts written the way your language writes numbers (\"5,000\", \"5 000\").",
+  "changelog": "CHANGELOG.md"
+}

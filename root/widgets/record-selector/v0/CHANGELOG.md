@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.3.1 (2026-12-22)
+
+- While searching, "35 of 1,200 rows" and "Showing the first 200 of 1,200 matching rows" write their counts the way your language writes numbers, as they already did when nothing is searched.
+
 ## 0.3.0 (2026-12-22)
 
 - The messages around the widget (alerts, the column mapping's notices, the settings' "Back to widget") are in French too when your browser prefers French.

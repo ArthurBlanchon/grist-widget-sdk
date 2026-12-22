@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.3.1 (2026-12-22)
+
+- The confirmation reads "… on the only row this section shows?" with one row in the section, not "on 1 of the 1 rows", and "… on 2 of the 3 rows?" otherwise, its counts written the way your language writes numbers ("5,000", "5 000").
+
 ## 0.3.0 (2026-12-22)
 
 - The messages around the widget (alerts, the column mapping's notices, the settings' "Back to widget") are in French too when your browser prefers French.

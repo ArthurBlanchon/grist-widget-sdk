@@ -41,7 +41,7 @@ export default function MapView() {
         <div>
           <h1 className="font-medium">{t("title")}</h1>
           <p className="text-xs text-muted-foreground">
-            {mode === "points" ? t("points", { n: number.format(points.length) }) : t("countries", { n: counts.size, total: number.format(total) })}
+            {mode === "points" ? t("points", { n: points.length }) : t("countries", { n: counts.size, total: number.format(total) })}
             {mode === "points" && skipped ? ` · ${t("skipped", { n: skipped })}` : ""}
           </p>
         </div>
@@ -50,7 +50,7 @@ export default function MapView() {
             {groups.map((c, i) => (
               <li key={c.other ? "\u0000other" : c.name} className="flex items-center gap-1">
                 <span aria-hidden className="size-3 rounded-full" style={{ background: colour(i) }} />
-                {c.other ? t("other", { n: number.format(c.points.length) }) : c.name || t("noCategory")}
+                {c.other ? t("other", { n: c.points.length }) : c.name || t("noCategory")}
               </li>
             ))}
           </ul>

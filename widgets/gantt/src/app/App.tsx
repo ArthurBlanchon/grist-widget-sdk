@@ -169,7 +169,7 @@ export default function App() {
         <div>
           <h1 className="font-medium">{t("title")}</h1>
           <p className="text-xs text-muted-foreground">
-            {t("stats", { tasks: tasks.length, rows: sequenceCount, groups: groupCount })}
+            {t("stats", { tasks: t("statTasks", { n: tasks.length }), rows: t("statRows", { n: sequenceCount }), groups: t("statGroups", { n: groupCount }) })}
             {skipped ? ` · ${t("skipped", { n: skipped })}` : ""}
           </p>
         </div>

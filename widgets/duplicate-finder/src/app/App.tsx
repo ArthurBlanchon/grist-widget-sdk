@@ -144,7 +144,7 @@ export default function App() {
               <NativeSelectOption value="close">{t("close")}</NativeSelectOption>
             </NativeSelect>
           </div>
-          <p className="flex-1 text-sm text-muted-foreground">{groups.length ? t("scope", { groups: groups.length, n: rows.length }) : t("none", { n: rows.length })}</p>
+          <p className="flex-1 text-sm text-muted-foreground">{groups.length ? t("scope", { n: groups.length, rows: rows.length }) : t("none", { n: rows.length })}</p>
         </div>
 
         {done !== null ? (

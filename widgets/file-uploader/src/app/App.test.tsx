@@ -159,7 +159,7 @@ describe("File uploader", () => {
       () => new Promise<Response>((resolve) => (release = () => resolve(new Response("[12]")))),
     )
     dropOn([file("photo.png", "image/png")])
-    expect(await screen.findByText("Uploading 1 file(s)…")).toBeInTheDocument()
+    expect(await screen.findByText("Uploading 1 file…")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Choose files" })).toBeDisabled()
     expect(screen.getByRole("region", { name: "Drop files here" })).toHaveAttribute("aria-busy", "true")
     release()

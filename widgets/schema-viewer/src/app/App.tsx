@@ -97,7 +97,7 @@ export default function App() {
         <Button size="sm" variant="outline" onClick={() => setReads((n) => n + 1)}>
           {t("refresh")}
         </Button>
-        <p className="flex-1 text-right text-xs text-muted-foreground">{t("summary", { tables: shown.tables.length, links: shown.links.length })}</p>
+        <p className="flex-1 text-right text-xs text-muted-foreground">{t("summary", { tables: t("summaryTables", { n: shown.tables.length }), links: t("summaryLinks", { n: shown.links.length }) })}</p>
       </div>
 
       <TabsContent value="diagram" className="flex min-h-0 flex-1 flex-col gap-2">

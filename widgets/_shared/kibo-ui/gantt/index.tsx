@@ -1053,7 +1053,7 @@ export type GanttFeatureItemCardProps = Pick<GanttFeature, "id" | "status"> & {
   children?: ReactNode;
   /** The bar's accessible name, as a draggable control. */
   label?: string;
-  /** A click on the bar (not a drag), or Enter on it. */
+  /** A click on the bar (not a drag's end), or Enter or Space on it. */
   onOpen?: (id: string) => void;
 };
 
@@ -1067,10 +1067,22 @@ export const GanttFeatureItemCard: FC<GanttFeatureItemCardProps> = ({
   const [, setDragging] = useGanttDragging();
   const { attributes, listeners, setNodeRef } = useDraggable({ id });
   const isPressed = Boolean(attributes["aria-pressed"]);
-  // A drag ends with a click on the bar: only a press that stayed put opens it.
-  const pressedAt = useRef<number | null>(null);
+  // A drag ends with a click on the bar, which dnd-kit swallows: the click
+  // that follows a drag, within a moment, doesn't open the bar either.
+  const dragged = useRef(false);
 
-  useEffect(() => setDragging(isPressed), [isPressed, setDragging]);
+  useEffect(() => {
+    setDragging(isPressed);
+    if (isPressed) {
+      dragged.current = true;
+      return;
+    }
+    if (!dragged.current) return;
+    const timer = setTimeout(() => {
+      dragged.current = false;
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [isPressed, setDragging]);
 
   return (
     <Card
@@ -1088,23 +1100,17 @@ export const GanttFeatureItemCard: FC<GanttFeatureItemCardProps> = ({
         {...attributes}
         aria-label={label}
         {...listeners}
-        onMouseDown={(event) => {
-          pressedAt.current = event.clientX;
-          listeners?.onMouseDown?.(event);
-        }}
         onClick={
           onOpen
-            ? (event) => {
-                const from = pressedAt.current;
-                pressedAt.current = null;
-                if (from === null || Math.abs(event.clientX - from) < 5) onOpen(id);
+            ? () => {
+                if (!dragged.current) onOpen(id);
               }
             : undefined
         }
         onKeyDown={
           onOpen
             ? (event) => {
-                if (event.key === "Enter") {
+                if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
                   onOpen(id);
                 }

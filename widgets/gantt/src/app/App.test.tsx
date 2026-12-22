@@ -294,15 +294,45 @@ describe("AC-14, AC-15 a task's row in the side panel, its fields set in the set
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     fireEvent.keyDown(screen.getByRole("button", { name: "Move Plans" }), { key: "Enter" })
     expect(await screen.findByRole("dialog", { name: "Plans" })).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    fireEvent.keyDown(screen.getByRole("button", { name: "Move Permit" }), { key: " " })
+    expect(await screen.findByRole("dialog", { name: "Permit" })).toBeInTheDocument()
+  })
+
+  it("AC-14 shows a column added in Grist, and closes for good when its task leaves the chart", async () => {
+    const { emulator } = setup()
+    await screen.findByRole("button", { name: "Move Survey" })
+    // A column added in Grist after the chart opened: the next panel opened has it.
+    act(() => {
+      emulator.apply([["AddColumn", "Table1", "Notes", { type: "Text" }]])
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Move Survey" }))
+    const panel = within(await screen.findByRole("dialog", { name: "Survey" }))
+    await waitFor(() => expect(panel.getByLabelText("Notes")).toBeInTheDocument())
+    // Its dates cleared, then put back: the task leaves the chart, and its panel doesn't come back with it.
+    act(() => emulator.mutate.updateRow("Table1", 1, { Start: null }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    act(() => emulator.mutate.updateRow("Table1", 1, { Start: day(3, 2) }))
+    await screen.findByRole("button", { name: "Move Survey" })
+    expect(screen.queryByRole("dialog")).toBeNull()
   })
 
   it("AC-14 saves the cells changed, and only them; a drag doesn't open the panel", async () => {
     const { emulator } = setup()
     const handle = await screen.findByRole("button", { name: "Move Survey" })
-    // A press that moved is a drag's end, not a click.
-    fireEvent.mouseDown(handle, { clientX: 10 })
-    fireEvent.click(handle, { clientX: 60 })
+    // A drag (past dnd-kit's 10 px), then the click its release makes: no panel.
+    fireEvent.mouseDown(handle, { button: 0, clientX: 10, clientY: 10 })
+    fireEvent.mouseMove(document, { clientX: 40, clientY: 10 })
+    await waitFor(() => expect(handle).toHaveAttribute("aria-pressed", "true"))
+    fireEvent.mouseUp(document, { clientX: 40, clientY: 10 })
+    fireEvent.click(handle)
     expect(screen.queryByRole("dialog")).toBeNull()
+    // A moment later, a click opens it, a press that moved a little too.
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    fireEvent.mouseDown(handle, { button: 0, clientX: 10, clientY: 10 })
+    fireEvent.mouseMove(document, { clientX: 17, clientY: 10 })
+    fireEvent.mouseUp(document, { clientX: 17, clientY: 10 })
     fireEvent.click(handle)
     const panel = within(await screen.findByRole("dialog", { name: "Survey" }))
     await waitFor(() => expect(panel.getByLabelText("Sequence")).toHaveValue("Team A"))

@@ -27,7 +27,7 @@ its panel, Data): while its section follows none, it says so.
 
 | Column | Type | Required | Use |
 | --- | --- | --- | --- |
-| Fields | Any, several columns | yes | the columns the form shows, in this order |
+| Fields | Any, several columns | no | the columns the form shows, in this order; none mapped, every column of the table, chosen and ordered in the widget's settings |
 
 Each field takes its type, label, choices and referenced table from its
 Grist column, read with `listColumns`.
@@ -81,6 +81,13 @@ reads.
 - **AC-11** Given a DateTime column, its field shows and writes the time in
   the column's time zone, not the browser's.
 - **AC-12** Given no selected row, the widget says so and offers New.
+- **AC-13** Given no column mapped to Fields, the form shows every column
+  of the table, read from the table itself, in the order set in the
+  settings and without the fields hidden there; Save writes the cells
+  changed, and only them.
+- **AC-14** Given no column mapped to Fields, the Settings view (Grist's
+  "Open configuration") shows or hides each field and moves it up or down,
+  for everyone; with Fields mapped, it says the mapping decides.
 
 ## Standard criteria
 

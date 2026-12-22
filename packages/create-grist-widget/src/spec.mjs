@@ -15,9 +15,15 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { join, resolve } from "node:path"
+import { pathToFileURL } from "node:url"
 
-/** `{ data, body }`: `key: value` front matter between `---` lines, and the rest. */
-export function parseFrontMatter(text) {
+/**
+ * `{ data, body }`: `key: value` front matter between `---` lines, and the
+ * rest. Read as an editor on Windows saves it too: a byte order mark, CRLF
+ * line ends (as `specCsp` reads the same file).
+ */
+export function parseFrontMatter(raw) {
+  const text = String(raw).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n")
   const m = /^---\n([\s\S]*?)\n---\n?/.exec(text)
   if (!m) return { data: null, body: text }
   const data = {}
@@ -72,6 +78,9 @@ export const criteria = (body) => [...new Set([...body.matchAll(/\*\*(AC-\d+)\*\
 /** Grist's column types, as a spec's Columns table names them. */
 export const GRIST_TYPES = ["Any", "Text", "Numeric", "Int", "Bool", "Date", "DateTime", "Choice", "ChoiceList", "Ref", "RefList", "Attachments"]
 
+/** A type without the table or zone it names: `Ref:People` is a `Ref`, `DateTime:UTC` a `DateTime`. */
+const baseType = (type) => type.trim().split(":")[0]
+
 /**
  * A spec's Columns section: its first table, the columns the widget maps
  * (one object per row, keyed by the lower-cased header), and the rest of the
@@ -103,11 +112,11 @@ export function columnSpec(row) {
   const words = (row.type ?? "").split(/,|\bor\b/).map((t) => t.trim()).filter(Boolean)
   return {
     name: row.column,
-    types: words.filter((w) => GRIST_TYPES.includes(w)),
+    types: [...new Set(words.map(baseType).filter((w) => GRIST_TYPES.includes(w)))],
     required: /^yes\b/i.test(row.required ?? ""),
     multiple: words.some((w) => /^several columns$/i.test(w)),
     use: row.use ?? "",
-    unknown: words.filter((w) => !GRIST_TYPES.includes(w) && !/^several columns$/i.test(w)),
+    unknown: words.filter((w) => !GRIST_TYPES.includes(baseType(w)) && !/^several columns$/i.test(w)),
   }
 }
 
@@ -182,7 +191,8 @@ export function columnProblems(options, body) {
       problems.push(`column ${c.name}: declared but not in the spec's Columns table`)
       continue
     }
-    const types = c.type ? c.type.split(",").map((t) => t.trim()) : ["Any"]
+    // The spec names the Grist type; which table a reference points to is the declaration's.
+    const types = c.type ? [...new Set(c.type.split(",").map(baseType))] : ["Any"]
     if ([...types].sort().join() !== [...doc.types].sort().join()) {
       problems.push(`column ${c.name}: the spec says ${doc.types.join(", ")}, the declaration ${types.join(", ")}`)
     }
@@ -234,7 +244,8 @@ export const testsOf = (dir) =>
  */
 export async function loadDeclaration(dir) {
   const require = createRequire(join(dir, "package.json"))
-  const { createServer } = await import(require.resolve("vite"))
+  // A file URL: Node refuses a Windows path (C:\…) as an import specifier.
+  const { createServer } = await import(pathToFileURL(require.resolve("vite")).href)
   const server = await createServer({
     configFile: join(dir, "vite.config.ts"),
     root: dir,

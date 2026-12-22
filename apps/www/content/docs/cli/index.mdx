@@ -241,7 +241,9 @@ acceptance criteria. `spec` checks that the widget still says the same:
 - **The columns are the declaration's,** both ways: each row of the
   `## Columns` table (`| Column | Type | Required | Use |`) is a column
   `defineGristWidget()` declares, with the same types, required or not, one
-  column or `several columns`.
+  column or `several columns`. The table a reference points to and a
+  DateTime's zone (`Ref:People`, `DateTime:UTC`) are the declaration's: the
+  spec may write them or only the type.
 - **The title and the access are the declaration's:** `title:` and
   `access:` (`none`, `read table` or `full`) in the front matter.
 - **A standard criterion the spec lists is held.** Under

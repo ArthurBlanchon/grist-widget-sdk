@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { columnProblems, criteriaProblems, identityProblems, runSpec, specStaticProblems, standardProblems } from "../src/spec.mjs"
+import { columnProblems, columnsTableProblems, criteriaProblems, identityProblems, runSpec, specStaticProblems, standardProblems } from "../src/spec.mjs"
 
 const SPEC = `---
 title: Probe
@@ -83,6 +83,15 @@ describe("a widget's SPEC.md against its declaration", () => {
     expect(columnProblems({ columns: [{ name: "Title", type: "Text" }] }, SPEC)).toEqual(["column Values: in the spec's Columns table but not declared"])
   })
 
+  it("reads a reference to a table, or a DateTime with its zone, as its Grist type, however the spec writes it", () => {
+    const typed = { columns: [{ name: "Owner", type: "Ref:People" }, { name: "At", type: "DateTime:UTC", optional: true }] }
+    const table = (owner, at) => `## Columns\n\n| Column | Type | Required | Use |\n| --- | --- | --- | --- |\n| Owner | ${owner} | yes | Who |\n| At | ${at} | no | When |\n`
+    expect(columnProblems(typed, table("Ref", "DateTime"))).toEqual([])
+    expect(columnProblems(typed, table("Ref:People", "DateTime:UTC"))).toEqual([])
+    expect(columnsTableProblems(table("Ref:People", "DateTime:UTC"))).toEqual([])
+    expect(columnProblems(typed, table("RefList", "DateTime"))).toEqual(["column Owner: the spec says RefList, the declaration Ref"])
+  })
+
   it("agrees on the access asked and the title", () => {
     const data = { title: "Probe", access: "read table" }
     expect(identityProblems({ options, metadata: { title: "Probe" }, data })).toEqual([])
@@ -99,6 +108,14 @@ describe("create-grist-widget spec", () => {
     const { problems, spec } = specStaticProblems(dir)
     expect(problems).toEqual([expect.stringMatching(/^AC-2: no test names it/)])
     expect(spec.data).toEqual({ title: "Probe", access: "read table" })
+  })
+
+  it("reads a spec saved on Windows: a byte order mark, CRLF line ends", () => {
+    const dir = widget({ "SPEC.md": `\uFEFF${SPEC.replace(/\n/g, "\r\n")}`, "src/app/App.test.tsx": TESTS.replace(/\n/g, "\r\n") })
+    const { problems, spec } = specStaticProblems(dir)
+    expect(problems).toEqual([expect.stringMatching(/^AC-2: no test names it/)])
+    expect(spec.data).toEqual({ title: "Probe", access: "read table" })
+    expect(columnProblems({ columns: [{ name: "Title", type: "Text" }, { name: "Values", type: "Numeric", optional: true, allowMultiple: true }] }, spec.body)).toEqual([])
   })
 
   it("says what to write when the spec, its front matter or its access is missing", () => {

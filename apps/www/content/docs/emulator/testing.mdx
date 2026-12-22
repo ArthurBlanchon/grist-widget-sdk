@@ -114,6 +114,11 @@ to render. Two options cover the cases the demo data doesn't:
 | `unique: ["Group"]` | A widget that groups rows: these columns get a distinct value on every row, its worst case. |
 | `widgetOptions: { … }` | A widget whose volume depends on a setting (a scale, a view). |
 
+It counts once the page has stopped changing for half a second, and knows
+only the SDK's waiting screens. A widget that shows a loading screen of its
+own for longer is counted on that screen: wait for its rows first, in a
+test of your own.
+
 ## Configuration
 
 ```ts

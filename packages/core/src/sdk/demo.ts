@@ -35,6 +35,12 @@ export type GristWidgetDemo = {
       choices?: Record<string, string[]>
       /** Per column, each choice's colours, as `"#RRGGBB"`: `{ Late: { fillColor: "#FDE68A" } }`. */
       choiceColors?: Record<string, Record<string, { fillColor?: string; textColor?: string }>>
+      /**
+       * Text columns Grist shows as links (their HyperLink cell format): a
+       * cell is its label, then its URL, `"Venue https://example.com/venue"`,
+       * or the URL alone.
+       */
+      hyperlinks?: string[]
     }
   >
   /** The widget's table, the document's first page: the first one when left out. */

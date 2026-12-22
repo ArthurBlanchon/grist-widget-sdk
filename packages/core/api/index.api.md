@@ -427,6 +427,7 @@ export type GristWidgetDemo = {
             fillColor?: string;
             textColor?: string;
         }>>;
+        hyperlinks?: string[];
     }>;
     table?: string;
     mapping?: Record<string, string | string[]>;

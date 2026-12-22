@@ -45,6 +45,8 @@ describe("a read-only cell", () => {
     const orders = fieldOf({ colId: "Orders", type: "RefList:Orders" })
     expect(toForm(orders, [2, 1001], decoded)).toBe("2, 1001")
     expect(toForm(orders, ["Ada", "Linus"], decoded)).toBe("Ada, Linus")
+    // Grist sends a single reference that shows a number in an object, the number as its rowId.
+    expect(toForm(lead, { tableId: "People", rowId: 1001 }, decoded)).toBe("1001")
   })
 
   it("reads what Grist tags in a stored cell: a date in an Any column, a record, a formula's error, a list's items", () => {
@@ -52,6 +54,8 @@ describe("a read-only cell", () => {
     expect(toForm(any, ["d", Date.UTC(2026, 2, 2) / 1000], shown)).toBe("Mar 2, 2026")
     expect(toForm(any, ["D", Date.UTC(2026, 2, 29, 12, 30) / 1000, "Europe/Paris"], shown)).toBe("Mar 29, 2026, 2:30 PM")
     expect(toForm(any, ["R", "People", 2], shown)).toBe("People[2]")
+    expect(toForm(any, ["r", "People", [1, 2]], shown)).toBe("People[[1, 2]]")
+    expect(toForm(any, ["C"], shown)).toBe("CENSORED")
     expect(toForm(any, ["L", "a", ["d", Date.UTC(2026, 2, 2) / 1000]], shown)).toBe("a, Mar 2, 2026")
     expect(toForm(fieldOf({ colId: "Rate", type: "Numeric", ...formula }), ["E", "ZeroDivisionError"], shown)).toBe("#DIV/0!")
     expect(toForm(fieldOf({ colId: "Rate", type: "Numeric", ...formula }), ["E", "TypeError"], shown)).toBe("#TypeError")

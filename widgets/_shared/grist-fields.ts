@@ -69,8 +69,9 @@ export type Shown = { stored?: boolean; locale?: string; label?: (rowId: number)
 /** The cell as the form shows it. */
 export function toForm(field: Field, raw: unknown, shown?: Shown): FormValue {
   if (field.kind === "readonly") return readOnlyText(field, raw, shown)
-  const check = checkGristCell(field.type, shown?.stored ? fromStored(raw) : raw, { encoded: false })
-  if (!check.ok) return display(raw)
+  const cell = shown?.stored ? fromStored(raw) : raw
+  const check = checkGristCell(field.type, cell, { encoded: false })
+  if (!check.ok) return display(cell)
   const v = check.value
   switch (field.kind) {
     case "bool":
@@ -97,7 +98,11 @@ function readOnlyText(field: Field, v: unknown, shown?: Shown): string {
     const date = v instanceof Date ? v : typeof v === "number" ? new Date(v * 1000) : null
     if (date && !Number.isNaN(date.getTime())) return dateText(date, base === "DateTime" ? field.timeZone : null, locale)
   }
-  if (!shown?.stored) return display(v)
+  if (!shown?.stored) {
+    // The section's rows give what a reference shows; a number shown comes in an object with it as `rowId`.
+    const shownNumber = base === "Ref" && v && typeof v === "object" ? (v as { rowId?: unknown }).rowId : undefined
+    return display(typeof shownNumber === "number" ? shownNumber : v)
+  }
   // Grist's empty reference is row 0.
   const label = (id: unknown) => (typeof id === "number" ? (id > 0 ? (shown.label?.(id) ?? `#${id}`) : "") : storedText(id, locale))
   if (base === "Ref" && typeof v === "number") return label(v)
@@ -120,6 +125,12 @@ function storedText(v: unknown, locale?: string): string {
       break
     case "R":
       return `${display(a)}[${display(b)}]`
+    case "r":
+      // Several records, as Grist's cell shows them.
+      return `${display(a)}[[${display(b)}]]`
+    case "C":
+      // Hidden from this person by the document's access rules.
+      return "CENSORED"
     case "E":
       // As Grist's cell shows a formula's error.
       return a === "ZeroDivisionError" ? "#DIV/0!" : `#${display(a)}`

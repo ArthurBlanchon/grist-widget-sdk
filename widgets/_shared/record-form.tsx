@@ -24,7 +24,7 @@ type FetchRows = (tableId?: string) => Promise<GristRowRecord[]>
 export const refKey = (f: Field) => `${f.refTable ?? ""}:${f.visibleCol ?? ""}`
 
 /** A field whose cells name rows of another table: a Ref to choose from, or one only shown (a formula, a list, attachments). */
-export const pointsToRows = (f: Field) => Boolean(f.refTable) && (f.kind === "ref" || f.kind === "readonly")
+const pointsToRows = (f: Field) => Boolean(f.refTable) && (f.kind === "ref" || f.kind === "readonly")
 
 /**
  * The rows each such field can point to, read per referenced table and shown
@@ -36,8 +36,11 @@ export function useRefOptions(fetchRows: FetchRows, fields: readonly Field[], ve
   const key = fields.filter(pointsToRows).map(refKey).join("|")
   useEffect(() => {
     let live = true
+    const read = new Set<string>()
     for (const f of fields) {
-      if (!pointsToRows(f) || !f.refTable) continue
+      // Two fields that show the same column of the same table share one read.
+      if (!pointsToRows(f) || !f.refTable || read.has(refKey(f))) continue
+      read.add(refKey(f))
       const visible = f.visibleCol
       fetchRows(f.refTable).then(
         (rows) =>

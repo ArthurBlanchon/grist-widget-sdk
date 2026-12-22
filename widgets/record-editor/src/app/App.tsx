@@ -8,7 +8,7 @@ import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 
 import { fieldOf, fromForm, sameValue, toForm, type Field, type FormValue } from "@shared/grist-fields"
-import { FieldRow, pointsToRows, refKey, shownFor, useRefOptions } from "@shared/record-form"
+import { FieldRow, refKey, shownFor, useRefOptions } from "@shared/record-form"
 import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/form-fields"
 import { reportUrl } from "@shared/report-url"
 import { messages } from "./messages"
@@ -70,18 +70,20 @@ export default function App() {
     return formColumns(columns, formFields).map((c) => fieldOf(c))
   }, [columns, allColumns, mappedIds, formFields])
 
-  // The rows each Ref field can point to, labelled by the column the reference shows,
-  // read again with the section's rows: a file attached since has its name.
-  const options = useRefOptions(fetchRows, fields, w.records)
+  // Grist sends a widget only the mapped columns, a reference as what its
+  // column shows (not the row id), an attachment as its id. So the table's
+  // own rows are read for every column when no field is mapped, and with a
+  // mapping for a reference to edit (its row id) and for attachments (their
+  // names). A mapped reference only shown stays the section's: its text is
+  // there, whatever the person may read of the referenced table.
+  const stored = (f: Field) => allColumns || f.kind === "ref" || f.refTable === "_grist_Attachments"
+  // The rows those fields point to, labelled by the column they show, read
+  // again with the section's rows: a file attached since has its name.
+  const options = useRefOptions(fetchRows, fields.filter(stored), w.records)
   const locale = useWidgetLanguage()
 
   const record = w.record
-  // Grist sends a reference as what its column shows, not the row id (a
-  // number shown is not a row to look up), and only the mapped columns: a
-  // field that points to rows, edited or only shown, and every column when
-  // no field is mapped, are read from the table itself, once and again
-  // when its rows change (not on each move of the cursor).
-  const stored = (f: Field) => allColumns || f.kind === "ref" || pointsToRows(f)
+  // The table's own rows, read once and again when its rows change (not on each move of the cursor).
   const fromTable = allColumns || fields.some(stored)
   const records = w.records
   const [refIds, setRefIds] = useState<{ tableId: string; rows: ReadonlyMap<number, Record<string, unknown>> } | null>(null)

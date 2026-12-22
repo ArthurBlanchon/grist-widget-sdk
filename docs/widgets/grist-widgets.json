@@ -201,7 +201,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.16.1",
+      "version": "0.16.2",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/kanban-board",
       "license": "MIT"
     }

@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.16.2 (2026-12-22)
+
+- The demo shows links with a label: its Link column has Grist's HyperLink cell format, so a cell written as a label then its address ("Venue https://example.com/venue") shows "Venue" as the link on the card. Nothing changes in the widget itself.
+
 ## 0.16.1 (2026-12-22)
 
 - A count of one reads "1 card", "1 more column" and "1 more lane", not "1 cards". In French, zero takes the singular too ("0 carte"). When every card is shown, their count is written the way your language writes numbers ("1,000 cards").

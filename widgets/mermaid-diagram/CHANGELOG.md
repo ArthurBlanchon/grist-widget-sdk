@@ -2,6 +2,12 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.4.0 (2026-12-22)
+
+- The messages around the widget (alerts, the column mapping's notices, the settings' "Back to widget") are in French too when your browser prefers French.
+- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.
+- Updated libraries, Mermaid 12.4 (which draws the diagrams) among them: no change in how it works.
+
 ## 0.3.5 (2026-12-04)
 
 - Ships DOMPurify 3.5, which mermaid uses to clean the text of a diagram. It fixes two flaws of a cleaning mode mermaid never turns on, so no diagram was exposed: a precaution.

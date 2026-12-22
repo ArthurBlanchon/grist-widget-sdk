@@ -172,6 +172,16 @@ describe("Record editor", () => {
     expect(row(emulator, 1)?.Hours).toBe("n/a")
   })
 
+  it("AC-6 keeps the form, and saves the row, when a date and time field left as it was holds text", async () => {
+    const { emulator } = setup()
+    act(() => emulator.mutate.updateRow("Interventions", 1, { Start: "soon", Due: "later" }))
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Fix the boiler"))
+    type("Title", "Fix the boiler today")
+    save()
+    await waitFor(() => expect(row(emulator, 1)?.Title).toBe("Fix the boiler today"))
+    expect(row(emulator, 1)).toMatchObject({ Start: "soon", Due: "later" })
+  })
+
   it("AC-7 keeps a row's unsaved edits when another row is selected and back", async () => {
     const { emulator } = setup()
     await screen.findByLabelText("Title")

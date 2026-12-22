@@ -48,12 +48,21 @@ export default function App() {
     }
   }, [listColumns, tableId, colId])
 
-  const field = useMemo(() => (column ? fieldOf(column) : null), [column])
+  // The column read is the mapped one: never another's field for this column's cells.
+  const field = useMemo(() => (column && column.colId === colId ? fieldOf(column) : null), [column, colId])
   const [value, setValue] = useState<FormValue | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<Done | null>(null)
+  // A value typed for one column, its confirmation and its Undo are not the next column's.
+  const [typedFor, setTypedFor] = useState(colId)
+  if (typedFor !== colId) {
+    setTypedFor(colId)
+    setValue(null)
+    setConfirming(false)
+    setDone(null)
+  }
 
   const records = w.records
   const rows = useMemo(() => (records ?? []) as Record<string, unknown>[], [records])
@@ -69,7 +78,9 @@ export default function App() {
       if (sameValue(before, current)) continue
       const back = fromForm(field, before)
       apply.push({ id: r.id as number, fields: { [colId]: parsed.value } })
-      undo.push({ id: r.id as number, fields: { [colId]: back.ok ? back.value : r[colId] } })
+      // Text held in a date column goes back as that text, never as a date read from it.
+      const text = (field.kind === "date" || field.kind === "datetime") && typeof r[colId] === "string"
+      undo.push({ id: r.id as number, fields: { [colId]: back.ok && !text ? back.value : r[colId] } })
     }
     return { apply, undo }
   }, [field, colId, parsed, rows, current])

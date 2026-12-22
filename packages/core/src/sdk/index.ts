@@ -89,6 +89,7 @@ export { useWidgetLanguage } from "./chrome-messages"
 
 // Links and sources from data: http(s) only
 export { httpUrl } from "./helpers/http-url"
+export { cellText } from "./helpers/cell-text"
 
 // Attachments
 export { extractGristAttachmentId, extractGristAttachmentIdsFromCell } from "./helpers/grist-attachment-download"

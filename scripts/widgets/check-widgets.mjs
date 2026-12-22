@@ -376,7 +376,7 @@ export function checkStatic(slug, dir = join(WIDGETS_DIR, slug)) {
     const missing = STANDARD_CRITERIA.filter((id) => !standard.includes(id))
     if (missing.length) problems.push(`SPEC.md: the Standard criteria section lacks ${missing.join(", ")}`)
     if (!namesTest(tests, "AC-volume")) problems.push('AC-volume: no test names it (it("AC-volume …"))')
-    else if (!tests.includes("expectVolume(")) problems.push("AC-volume: its test doesn't call expectVolume() (@shared/testing), which holds the budget")
+    else if (!tests.includes("expectVolume(")) problems.push("AC-volume: its test doesn't call expectVolume() (grist-widget-sdk/emulator/testing), which holds the budget")
   }
 
   // Tests aside, and the demo data, whose colours are a Grist document's choices.

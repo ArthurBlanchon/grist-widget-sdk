@@ -1,10 +1,9 @@
 import "@testing-library/jest-dom/vitest"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { act, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within } from "grist-widget-sdk/emulator/testing"
+import { act, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
 import App, { Settings, widget } from "./App"
-import { expectVolume, VOLUME_TIMEOUT_MS } from "@shared/testing"
 import { demo } from "./demo"
 
 // Radix measures with ResizeObserver, which jsdom lacks.

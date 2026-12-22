@@ -34,7 +34,7 @@ Two facts shaped how they are checked:
   writes. A widget may add to that wording what is its own (what its
   keyboard path's main action is), never remove from it.
 - **`AC-volume` has a test in the widget,** named `it("AC-volume …")`, that
-  calls `expectVolume(<App />, widget, demo)` (`widgets/_shared/testing.ts`):
+  calls `expectVolume(<App />, widget, demo)` (`grist-widget-sdk/emulator/testing`):
   the demo's document, its widget table repeated to 5,000 rows, mapped as
   the demo maps it, renders with at most `VOLUME_NODES` (3,000) DOM nodes
   once the page stops changing. The budget lives there, not in each widget.

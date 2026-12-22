@@ -3,6 +3,7 @@
     "---Use widgets---",
     "use/index",
     "use/self-hosted",
+    "use/organisations",
     "---Build widgets---",
     "index",
     "quickstart/index",

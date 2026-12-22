@@ -4,7 +4,7 @@
  * cell can never add markup; the template's own HTML is kept as written.
  */
 
-import { cellText } from "@shared/cell-text"
+import { cellText } from "grist-widget-sdk"
 
 export { cellText }
 

@@ -108,6 +108,32 @@ describe("Bulk editor", () => {
     expect(updates(emulator)).toHaveLength(2)
   })
 
+  it("AC-5 puts text held in a date column back as that text", async () => {
+    const { emulator } = setup("Due", [
+      { id: 1, Title: "Plan", Due: "2026-03" },
+      { id: 2, Title: "Build", Due: "soon" },
+    ])
+    fireEvent.change(await screen.findByLabelText("New value for Due"), { target: { value: "2026-03-09" } })
+    fireEvent.click(screen.getByRole("button", { name: "Set it on 2 rows…" }))
+    fireEvent.click(screen.getByRole("button", { name: "Yes, set it" }))
+    await screen.findByText("2 rows updated.")
+    expect(cells(emulator, "Due")).toEqual([day(3, 9), day(3, 9)])
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }))
+    await waitFor(() => expect(cells(emulator, "Due")).toEqual(["2026-03", "soon"]))
+  })
+
+  it("AC-1 offers nothing typed for one column once another is mapped", async () => {
+    const { emulator } = setup("Title")
+    fireEvent.change(await screen.findByLabelText("New value for Title"), { target: { value: "hello" } })
+    emulator.setColumnMappings({ Target: "Due" })
+    expect(await screen.findByLabelText("New value for Due")).toHaveValue("")
+    fireEvent.click(screen.getByRole("button", { name: "Set it on 2 rows…" }))
+    expect(screen.queryByText(/hello/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Yes, set it" }))
+    await screen.findByText("2 rows updated.")
+    expect(cells(emulator, "Due")).toEqual([null, null, null])
+  })
+
   it("AC-6 says when a number field holds no number, and can't apply it", async () => {
     setup("Hours")
     fireEvent.change(await screen.findByLabelText("New value for Hours"), { target: { value: "lots" } })

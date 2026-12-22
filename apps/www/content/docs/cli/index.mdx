@@ -234,9 +234,9 @@ acceptance criteria. `spec` checks that the widget still says the same:
 
 - **Every acceptance criterion has its test.** A criterion is a list item
   `- **AC-1** Given a row, its title is shown.`; its test is named for it,
-  `it("AC-1 shows the row's title", …)`, in `src/`. One test may name
-  several (`it("AC-1, AC-3 …")`); a skipped test doesn't count. A criterion
-  no test can prove says so, and where its proof is:
+  `it("AC-1 shows the row's title", …)` or `test(…)`, in `src/`. One test
+  may name several (`it("AC-1, AC-3 …")`); a skipped test doesn't count. A
+  criterion no test can prove says so, and where its proof is:
   `(no test: needs a browser; proof: the real-Grist check)`.
 - **The columns are the declaration's,** both ways: each row of the
   `## Columns` table (`| Column | Type | Required | Use |`) is a column

@@ -41,6 +41,10 @@ describe("a widget's SPEC.md against its tests", () => {
   it("wants a test named for each criterion; a skipped one doesn't count, a stated proof does", () => {
     expect(criteriaProblems(SPEC, TESTS)).toEqual([expect.stringMatching(/^AC-2: no test names it/)])
     expect(criteriaProblems(SPEC, `${TESTS}\nit("AC-2 says there is no row", () => {})`)).toEqual([])
+    // Vitest's other name for it(): test("AC-2 …"), and test.skip() counts no more than it.skip().
+    expect(criteriaProblems(SPEC, `${TESTS}\ntest("AC-2 says there is no row", () => {})`)).toEqual([])
+    expect(criteriaProblems(SPEC, `${TESTS}\ntest.skip("AC-2 says there is no row", () => {})`)).toEqual([expect.stringMatching(/^AC-2: no test names it/)])
+    expect(criteriaProblems(SPEC, `${TESTS}\ncontest("AC-2 says there is no row")`)).toEqual([expect.stringMatching(/^AC-2: no test names it/)])
     expect(criteriaProblems("# Empty", "")).toEqual(["SPEC.md: no acceptance criteria (**AC-1** …)"])
   })
 
@@ -95,6 +99,9 @@ describe("a widget's SPEC.md against its declaration", () => {
   it("agrees on the access asked and the title", () => {
     const data = { title: "Probe", access: "read table" }
     expect(identityProblems({ options, metadata: { title: "Probe" }, data })).toEqual([])
+    // A quoted title is the same title, as YAML reads it.
+    const quoted = specStaticProblems(widget({ "SPEC.md": SPEC.replace("title: Probe", 'title: "Probe"'), "src/a.test.ts": `${TESTS}\nit("AC-2 x", () => {})` }))
+    expect(quoted.spec.data).toEqual(data)
     expect(identityProblems({ options: { requiredAccess: "full" }, metadata: { title: "Other" }, data })).toEqual([
       'access: the spec says "read table", the declaration "full"',
       'title: the spec says "Probe", the declaration "Other"',

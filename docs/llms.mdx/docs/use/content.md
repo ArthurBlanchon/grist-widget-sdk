@@ -47,4 +47,6 @@ columns and options again. Each widget's page lists its changes.
 
 - [A self-hosted Grist](/docs/use/self-hosted): offer the whole catalog in
   its widget gallery.
+- [For organisations](/docs/use/organisations): host the widgets yourself,
+  what they do with data, and what keeps them available.
 - [Build your own](/docs/quickstart): a widget of yours, made the same way.

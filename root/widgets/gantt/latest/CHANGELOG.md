@@ -2,6 +2,13 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.7.1 (2026-12-22)
+
+- A click on a bar opens its task even when the pointer moved a few pixels during the press. Before, a press that moved between 5 and 10 pixels neither opened the task nor moved the bar.
+- Space on a bar opens its task, as Enter does.
+- A column added to the table in Grist shows in the task panel the next time a task is opened, without reloading the page.
+- When the open task leaves the chart, its panel closes, and it does not open again by itself when the task comes back.
+
 ## 0.7.0 (2026-12-22)
 
 - A click on a bar, or Enter on it, selects the task's row in Grist (the widgets linked to the chart follow it) and opens that row in a side panel, the same form as the Kanban board's cards: every column of the table, each edited by its type, a formula shown but not edited, a link offered to open. Save writes what you changed; Delete asks first, then removes the row. Dragging a bar still moves it, without opening the panel. On a document open read-only, the panel shows the row without letting it change.

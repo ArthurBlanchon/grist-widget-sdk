@@ -65,6 +65,28 @@ function Total({ value }: { value: unknown }) {
 }
 ```
 
+### `cellText(value, locale)` [#celltextvalue-locale]
+
+A decoded cell as text, for wherever a cell is read rather than edited: a
+card's line, a merged letter, a search. A number and a date are written as
+`locale` writes them (the date on its UTC day), a list is joined with
+commas, `true` is "✓", and an empty cell or `false` is `""`.
+
+```tsx
+import { cellText, useWidgetLanguage } from "grist-widget-sdk"
+
+function Line({ value }: { value: unknown }) {
+  const locale = useWidgetLanguage()
+  return <span>{cellText(value, locale)}</span> // 1234.5 → "1,234.5", or "1 234,5" in French
+}
+```
+
+It takes the section's decoded rows (`w.record`, `w.mappedRecords`), not the
+stored form `fetchRows(tableId)` gives: decode that first with
+`decodeGristValue(value, column)`. The column matters: without it a stored
+date is a number, and is written as one. A reference decoded this way is an
+object naming a row, not text: look that row up, and write its cell.
+
 ### `normalizeGristChoiceListEntries(widgetOptions)` [#normalizegristchoicelistentrieswidgetoptions]
 
 A Choice or ChoiceList column's `widgetOptions` as a flat list for a

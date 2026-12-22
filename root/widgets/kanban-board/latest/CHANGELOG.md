@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.16.4 (2026-12-22)
+
+- Nothing changes in how it works. The code that writes a cell as text (a number or a date as your language writes them) now comes from the SDK the widget is built with.
+
 ## 0.16.3 (2026-12-22)
 
 - While searching or filtering, "35 of 1,200 cards shown" writes its count the way your language writes numbers, as it already did with every card shown.

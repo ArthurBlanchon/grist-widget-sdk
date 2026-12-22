@@ -68,6 +68,8 @@ example.
 <File name="main.tsx" />
 </Folder>
 
+<File name="SPEC.md" />
+
 <File name="eslint.config.js" />
 
 <File name=".prettierrc" />
@@ -89,6 +91,9 @@ example.
 - `src/app/App.test.tsx` is a working test of that widget, using
   `renderWithGrist(<App />, { widget, rows })` — run it, then edit it
   alongside `App.tsx`.
+- `SPEC.md` is the widget's contract: its job, its columns, its access and
+  its acceptance criteria, each named by a test.
+  [`spec`](#spec--the-widgets-contract-checked) holds the code to it.
 - `src/app/App.smoke.test.tsx` checks that the widget renders inside an
   emulated Grist with every declared column mapped, whatever the widget does
   ([Smoke test](/docs/emulator/testing#smoke-test)).
@@ -107,9 +112,11 @@ example.
   age-check exceptions for the SDK and CLI versions it was made with, written
   by pnpm itself (see the template README).
 
-After scaffolding, the first edit is typically `src/app/App.tsx` — replace the
-placeholder with the widget you want. For a pattern close to yours (drag and
-drop, writes, attachments, a map), read a [catalog widget](/widgets/): each
+After scaffolding, the first edits are typically `SPEC.md`, what the widget
+you want does ([`spec`](#spec--the-widgets-contract-checked) holds the code
+to it), then `src/app/App.tsx`: replace the placeholder with that widget.
+For a pattern close to yours (drag and drop, writes, attachments, a map),
+read a [catalog widget](/widgets/): each
 has its spec, its code and its tests in
 [`widgets/<slug>/`](https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets).
 
@@ -156,6 +163,12 @@ Usage:
                                                  with its last release, pixel by pixel; --browser firefox
                                                  opens it in Firefox instead of Chromium. Needs
                                                  playwright and axe-core in the widget's devDependencies
+  create-grist-widget spec [<widget dir>...]     The widget's SPEC.md against its tests and its declaration:
+                                                 every acceptance criterion (**AC-1**) is named by a test
+                                                 (it("AC-1 …")) or says "(no test: <why>; proof: <where>)";
+                                                 its Columns table, title and access are the declaration's;
+                                                 AC-volume, when the spec lists it, has a test that calls
+                                                 expectVolume() (in a widget: pnpm spec)
   create-grist-widget verify-release <version url> [--channel <url>]... [--version <x.y.z>] [--wait <s>]
                                                  After a deploy: the version's folder and the files it
                                                  references answer, each channel (/latest/) serves the
@@ -294,6 +307,46 @@ To change the demo data, open `public/demo/demo.grist` in any Grist (import
 it as a document), edit it, and download it back over the file; leave the
 widget section's URL and title as they are. Attachments and imports aren't
 available in grist-static.
+
+### `spec` — the widget's contract, checked [#spec--the-widgets-contract-checked]
+
+```bash
+pnpm exec create-grist-widget spec
+```
+
+`SPEC.md`, at the widget's root, says what the widget does before its code
+does it: who it is for, the columns it maps, the access it asks for, and
+acceptance criteria. `spec` checks that the widget still says the same:
+
+- **Every acceptance criterion has its test.** A criterion is a list item
+  `- **AC-1** Given a row, its title is shown.`; its test is named for it,
+  `it("AC-1 shows the row's title", …)` or `test(…)`, in `src/`. One test
+  may name several (`it("AC-1, AC-3 …")`); a skipped test doesn't count. A
+  criterion no test can prove says so, and where its proof is:
+  `(no test: needs a browser; proof: the real-Grist check)`.
+- **The columns are the declaration's,** both ways: each row of the
+  `## Columns` table (`| Column | Type | Required | Use |`) is a column
+  `defineGristWidget()` declares, with the same types, required or not, one
+  column or `several columns`. The table a reference points to and a
+  DateTime's zone (`Ref:People`, `DateTime:UTC`) are the declaration's: the
+  spec may write them or only the type.
+- **The title and the access are the declaration's:** `title:` and
+  `access:` (`none`, `read table` or `full`) in the front matter.
+- **A standard criterion the spec lists is held.** Under
+  `## Standard criteria`, `**AC-volume**` needs a test named for it that
+  calls [`expectVolume()`](/docs/emulator/testing#volume). `AC-keyboard`,
+  `AC-narrow` and `AC-readonly` are proved in a real Grist, by
+  `check --standard`. A widget answers only for those it lists.
+
+It reads the declaration by importing `src/app/App.tsx` through the
+widget's own Vite configuration, and exits 1 with each disagreement on a
+line of its own.
+
+A scaffolded widget starts with the `SPEC.md` of its example, `pnpm spec`,
+and a step in `ci.yml` that runs it on every pull request. A widget made
+before that gets the script and the step from `upgrade`; the step does
+nothing until its `SPEC.md` names a criterion (`**AC-1**`), so a `SPEC.md`
+that only declares a [`csp:`](#the-build) is left alone.
 
 ### `manifest` — the widget's Grist manifest [#manifest--the-widgets-grist-manifest]
 

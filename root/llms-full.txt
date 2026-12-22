@@ -132,6 +132,8 @@ example.
 <File name="main.tsx" />
 </Folder>
 
+<File name="SPEC.md" />
+
 <File name="eslint.config.js" />
 
 <File name=".prettierrc" />
@@ -153,6 +155,9 @@ example.
 - `src/app/App.test.tsx` is a working test of that widget, using
   `renderWithGrist(<App />, { widget, rows })` — run it, then edit it
   alongside `App.tsx`.
+- `SPEC.md` is the widget's contract: its job, its columns, its access and
+  its acceptance criteria, each named by a test.
+  [`spec`](#spec--the-widgets-contract-checked) holds the code to it.
 - `src/app/App.smoke.test.tsx` checks that the widget renders inside an
   emulated Grist with every declared column mapped, whatever the widget does
   ([Smoke test](/docs/emulator/testing#smoke-test)).
@@ -171,9 +176,11 @@ example.
   age-check exceptions for the SDK and CLI versions it was made with, written
   by pnpm itself (see the template README).
 
-After scaffolding, the first edit is typically `src/app/App.tsx` — replace the
-placeholder with the widget you want. For a pattern close to yours (drag and
-drop, writes, attachments, a map), read a [catalog widget](/widgets/): each
+After scaffolding, the first edits are typically `SPEC.md`, what the widget
+you want does ([`spec`](#spec--the-widgets-contract-checked) holds the code
+to it), then `src/app/App.tsx`: replace the placeholder with that widget.
+For a pattern close to yours (drag and drop, writes, attachments, a map),
+read a [catalog widget](/widgets/): each
 has its spec, its code and its tests in
 [`widgets/<slug>/`](https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets).
 
@@ -220,6 +227,12 @@ Usage:
                                                  with its last release, pixel by pixel; --browser firefox
                                                  opens it in Firefox instead of Chromium. Needs
                                                  playwright and axe-core in the widget's devDependencies
+  create-grist-widget spec [<widget dir>...]     The widget's SPEC.md against its tests and its declaration:
+                                                 every acceptance criterion (**AC-1**) is named by a test
+                                                 (it("AC-1 …")) or says "(no test: <why>; proof: <where>)";
+                                                 its Columns table, title and access are the declaration's;
+                                                 AC-volume, when the spec lists it, has a test that calls
+                                                 expectVolume() (in a widget: pnpm spec)
   create-grist-widget verify-release <version url> [--channel <url>]... [--version <x.y.z>] [--wait <s>]
                                                  After a deploy: the version's folder and the files it
                                                  references answer, each channel (/latest/) serves the
@@ -358,6 +371,46 @@ To change the demo data, open `public/demo/demo.grist` in any Grist (import
 it as a document), edit it, and download it back over the file; leave the
 widget section's URL and title as they are. Attachments and imports aren't
 available in grist-static.
+
+### `spec` — the widget's contract, checked [#spec--the-widgets-contract-checked]
+
+```bash
+pnpm exec create-grist-widget spec
+```
+
+`SPEC.md`, at the widget's root, says what the widget does before its code
+does it: who it is for, the columns it maps, the access it asks for, and
+acceptance criteria. `spec` checks that the widget still says the same:
+
+- **Every acceptance criterion has its test.** A criterion is a list item
+  `- **AC-1** Given a row, its title is shown.`; its test is named for it,
+  `it("AC-1 shows the row's title", …)` or `test(…)`, in `src/`. One test
+  may name several (`it("AC-1, AC-3 …")`); a skipped test doesn't count. A
+  criterion no test can prove says so, and where its proof is:
+  `(no test: needs a browser; proof: the real-Grist check)`.
+- **The columns are the declaration's,** both ways: each row of the
+  `## Columns` table (`| Column | Type | Required | Use |`) is a column
+  `defineGristWidget()` declares, with the same types, required or not, one
+  column or `several columns`. The table a reference points to and a
+  DateTime's zone (`Ref:People`, `DateTime:UTC`) are the declaration's: the
+  spec may write them or only the type.
+- **The title and the access are the declaration's:** `title:` and
+  `access:` (`none`, `read table` or `full`) in the front matter.
+- **A standard criterion the spec lists is held.** Under
+  `## Standard criteria`, `**AC-volume**` needs a test named for it that
+  calls [`expectVolume()`](/docs/emulator/testing#volume). `AC-keyboard`,
+  `AC-narrow` and `AC-readonly` are proved in a real Grist, by
+  `check --standard`. A widget answers only for those it lists.
+
+It reads the declaration by importing `src/app/App.tsx` through the
+widget's own Vite configuration, and exits 1 with each disagreement on a
+line of its own.
+
+A scaffolded widget starts with the `SPEC.md` of its example, `pnpm spec`,
+and a step in `ci.yml` that runs it on every pull request. A widget made
+before that gets the script and the step from `upgrade`; the step does
+nothing until its `SPEC.md` names a criterion (`**AC-1**`), so a `SPEC.md`
+that only declares a [`csp:`](#the-build) is left alone.
 
 ### `manifest` — the widget's Grist manifest [#manifest--the-widgets-grist-manifest]
 
@@ -1266,6 +1319,44 @@ stand-ins for whichever is missing. For your other tests, call
 `installJsdomStubs()` at the top of the test file or in a Vitest setup file.
 A mock of your own stays in place.
 
+## Volume [#volume]
+
+`expectVolume()` renders the widget on 5,000 rows and holds it to a budget
+of 3,000 DOM nodes: a widget that draws every row fails it, a widget that
+draws a window of them, or pages, passes.
+
+```tsx no-check
+import { it } from "vitest"
+import { expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
+import App, { widget } from "./App"
+import { demo } from "./demo"
+
+it("renders 5,000 rows within the DOM budget", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)
+```
+
+The rows are the widget's own [demo data](/docs/sdk/api/types#demo-data): its table
+repeated to 5,000 rows, in a document built as the demo's is, with its
+mapping, its other tables and its references. The test waits until the
+widget has rendered and the page has stopped changing, then counts. It:
+
+- resolves to the number of DOM nodes when it is at most `VOLUME_NODES` (3,000);
+- rejects with the count when it is over;
+- rejects if the widget throws, or never renders within the timeout, and
+  names the screen the page showed instead.
+
+Give the test `VOLUME_TIMEOUT_MS` (60 s): a widget over the budget takes long
+to render. Two options cover the cases the demo data doesn't:
+
+| Option | For |
+| --- | --- |
+| `unique: ["Group"]` | A widget that groups rows: these columns get a distinct value on every row, its worst case. |
+| `widgetOptions: { … }` | A widget whose volume depends on a setting (a scale, a view). |
+
+It counts once the page has stopped changing for half a second, and knows
+only the SDK's waiting screens. A widget that shows a loading screen of its
+own for longer is counted on that screen: wait for its rows first, in a
+test of your own.
+
 ## Configuration [#configuration]
 
 ```ts
@@ -1679,7 +1770,19 @@ an alert above the widget says why.
 
 ## 4. Add a column [#4-add-a-column]
 
-Add an optional due date to the declaration, after `Done`:
+`SPEC.md` is the widget's contract: what it does, written before the code
+does it. Start there. Add the column to its `## Columns` table, and what
+it is for to its acceptance criteria:
+
+```md
+| Due | Date | no | When the task is due, shown under the title |
+```
+
+```md
+- **AC-3** Given a task with a due date, the date is shown under its title.
+```
+
+Then add the optional due date to the declaration, after `Done`:
 
 ```ts
     { name: "Due", type: "Date", optional: true },
@@ -1705,10 +1808,10 @@ column; without it, the demo page simply lacks `Due`.
 
 `src/app/App.test.tsx` runs the widget against an emulated Grist: a table
 built from the declared columns, mapped, with the rows you give. Add a
-test next to the ones already there:
+test next to the ones already there, named for the criterion it proves:
 
 ```tsx no-check
-it("shows the due date", async () => {
+it("AC-3 shows the due date", async () => {
   renderWithGrist(<App />, {
     widget,
     rows: [{ Title: "Buy milk", Done: false, Due: new Date("2026-03-16") }],
@@ -1719,7 +1822,13 @@ it("shows the due date", async () => {
 
 ```bash
 pnpm test
+pnpm spec
 ```
+
+`pnpm spec` checks that `SPEC.md`, the tests and the declaration still
+agree: every criterion has its test, and the columns are the ones declared
+([`spec`](/docs/cli#spec--the-widgets-contract-checked)). The pull request's
+checks run both.
 
 ## 6. See it in your own Grist [#6-see-it-in-your-own-grist]
 
@@ -2139,6 +2248,28 @@ function Total({ value }: { value: unknown }) {
 }
 ```
 
+### `cellText(value, locale)` [#celltextvalue-locale]
+
+A decoded cell as text, for wherever a cell is read rather than edited: a
+card's line, a merged letter, a search. A number and a date are written as
+`locale` writes them (the date on its UTC day), a list is joined with
+commas, `true` is "✓", and an empty cell or `false` is `""`.
+
+```tsx
+import { cellText, useWidgetLanguage } from "grist-widget-sdk"
+
+function Line({ value }: { value: unknown }) {
+  const locale = useWidgetLanguage()
+  return <span>{cellText(value, locale)}</span> // 1234.5 → "1,234.5", or "1 234,5" in French
+}
+```
+
+It takes the section's decoded rows (`w.record`, `w.mappedRecords`), not the
+stored form `fetchRows(tableId)` gives: decode that first with
+`decodeGristValue(value, column)`. The column matters: without it a stored
+date is a number, and is written as one. A reference decoded this way is an
+object naming a row, not text: look that row up, and write its cell.
+
 ### `normalizeGristChoiceListEntries(widgetOptions)` [#normalizegristchoicelistentrieswidgetoptions]
 
 A Choice or ChoiceList column's `widgetOptions` as a flat list for a
@@ -2334,6 +2465,7 @@ attachment [helpers](/docs/sdk/api/helpers), and the [types](/docs/sdk/api/types
 
 | Name | Kind | What it is |
 | --- | --- | --- |
+| `cellText` | function | A decoded cell as text in `locale`: numbers and dates as the language writes them, a list joined with commas, a boolean as a check mark or nothing, an empty cell as "". For a card's line, a merged letter, a search: wherever a cell is read rather than edited.<br/>`cellText(value: unknown, locale: string): string` |
 | `checkGristCell` | function | Checks one value against a Grist column type (`"Numeric"`, `"Ref:People"`, `"Text,Ref"`), as typed reads do: the value the type promises, or why it doesn't fit.<br/>`checkGristCell(type: string \| undefined, value: unknown, options?: { encoded?: boolean; }): GristCellCheck` |
 | `decodeGristValue` | function | Decodes a Grist cell value into an idiomatic JS value.<br/>`decodeGristValue(value: unknown, column?: GristReplicaColumn): GristDecodedValue` |
 | `defineGristWidget` | function | Declares a widget. The `const` type parameter keeps the column names and types literal, so the mapped record is typed with no annotation, no `as const` and no generics.<br/>`defineGristWidget<const D extends GristWidgetDefinition>(definition: D): GristWidget<D>` |
@@ -2512,6 +2644,7 @@ The [emulator](/docs/emulator/api), the engine of the testing helpers.
 | `actionsOf` | function | The user actions applied to the emulator, oldest first: the widget's, and the test's own `apply` and `mutate`. Read from the bus's history, which keeps the last 200 events and is cleared by `dispose()`.<br/>`actionsOf(emulator: GristEmulator): unknown[][]` |
 | `cleanup` | re-export | Re-exported from `@testing-library/react`, unchanged. |
 | `eventsOf` | function | The last 200 events on the emulator's bus, oldest first (cleared by `dispose()`): ready, cursor, data, options, mappings, theme and user actions.<br/>`eventsOf(emulator: GristEmulator): readonly EmulatorEvent[]` |
+| `expectVolume` | function | `ui` (the widget) on its demo data's widget table repeated to 5,000 rows renders with at most VOLUME_NODES DOM nodes, or this throws and says by how much. Resolves to the count. Give the test VOLUME_TIMEOUT_MS: `it("renders 5,000 rows", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)`.<br/>`expectVolume(ui: ReactElement, widget: GristWidget, demo: GristWidgetDemo, options?: VolumeOptions): Promise<number>` |
 | `fireEvent` | re-export | Re-exported from `@testing-library/react`, unchanged. |
 | `installJsdomStubs` | function | Browser APIs jsdom lacks but widget UI commonly uses, as inert stand-ins: `ResizeObserver` (charts, virtualized lists, popovers) and `window.matchMedia` (the theme, responsive hooks; it reports a light, wide screen). Only installs what's missing, so a test's own mock wins.<br/>`installJsdomStubs(): void` |
 | `presets` | const | Useful templates for quick demos and tests. |
@@ -2524,6 +2657,9 @@ The [emulator](/docs/emulator/api), the engine of the testing helpers.
 | `screen` | re-export | Re-exported from `@testing-library/react`, unchanged. |
 | `smokeTestWidget` | function | Mounts the widget the way `mountGristWidget()` does inside Grist, against an emulated Grist document with every column it declares mapped and the access it requests granted, and waits until it renders past `GristBoundary`. Resolves once it has, rejects with the widget's own error if it throws, or with what the page showed instead if it never gets there. Then unmounts.<br/>`smokeTestWidget(input: SmokeTestWidgetOptions \| GristWidgetEntry, extra?: Pick<SmokeTestWidgetOptions, "document" \| "timeout">): Promise<void>` |
 | `SmokeTestWidgetOptions` | type | What `smokeTestWidget()` renders, and against which document. |
+| `VOLUME_NODES` | const | The most DOM nodes a widget may make for VOLUME_ROWS rows. |
+| `VOLUME_TIMEOUT_MS` | const | A volume test's own timeout: a widget over budget takes long to render, and the count says by how much. |
+| `VolumeOptions` | type | What expectVolume() takes beside the widget and its demo data. |
 | `waitFor` | re-export | Re-exported from `@testing-library/react`, unchanged. |
 | `waitForEvent` | function | Resolves with the next event of a kind on the emulator's bus, or rejects after the timeout, naming the last events seen.<br/>`waitForEvent(emulator: GristEmulator, kind: WaitForEventKind, options?: WaitForEventOptions): Promise<EmulatorEvent>`<br/>`waitForEvent(emulator: GristEmulator, predicate: (event: EmulatorEvent) => boolean, timeoutMs?: number): Promise<EmulatorEvent>` |
 | `WaitForEventKind` | type | Bus event kinds aligned with grist host callbacks (see inline transport). |
@@ -4833,7 +4969,104 @@ columns and options again. Each widget's page lists its changes.
 
 - [A self-hosted Grist](/docs/use/self-hosted): offer the whole catalog in
   its widget gallery.
+- [For organisations](/docs/use/organisations): host the widgets yourself,
+  what they do with data, and what keeps them available.
 - [Build your own](/docs/quickstart): a widget of yours, made the same way.
+
+# For organisations (/docs/use/organisations)
+
+A catalog widget is a static web page: HTML, JavaScript, CSS and fonts,
+with no server of its own. Grist shows it in a frame, in each user's
+browser, and gives it the data of one section. This page is for whoever
+answers for a Grist in an organisation.
+
+## Where a widget is served from [#where-a-widget-is-served-from]
+
+Each user's browser loads a widget's files from `gristwidgets.com`, or
+from `arthurblanchon.github.io/grist-widget-sdk`, another host that serves
+the same files under the same `/widgets/…` paths. Your Grist's server
+contacts neither.
+
+If your network reaches neither, or your policy wants every script served
+from your own servers, host the widgets yourself.
+
+## Host the widgets yourself [#host-the-widgets-yourself]
+
+The newest release of every widget is a folder of static files that
+depends on nothing outside it: its paths are relative, and it holds its own
+copy of Grist's plugin API, its fonts and its Content Security Policy. The
+`widgets-dist` branch of the repository keeps every release, as
+`<slug>/<version>/`. Host the newest version of each widget: some early
+versions load Grist's plugin API from `docs.getgrist.com`, and the first
+ones have no Content Security Policy.
+
+1. Copy the releases (about 280 MB on disk, every version of every widget):
+   ```bash
+   git clone --depth 1 --branch widgets-dist https://github.com/ArthurBlanchon/grist-widget-sdk.git grist-widgets
+   ```
+   For one widget, keep its folder alone.
+2. Serve the folder with any static web server, over HTTPS when your Grist
+   is.
+3. A widget's URL is then `https://widgets.example.org/<slug>/<version>/`.
+   Paste it as a custom widget's URL, or put it in the list of
+   [your Grist's gallery](/docs/use/self-hosted) in place of each `url`.
+
+Your copy changes only when you change it. To take a fix, run `git pull`,
+try the new version, then point your documents to it. A folder name of
+your own, such as `gantt/current/`, holding a copy of the version you
+approved, moves every document that uses it at once: the same thing the
+catalog's `/v<major>/` URLs do.
+
+Some requests still leave your servers, each from the user's browser:
+
+| Widget | Request |
+| --- | --- |
+| Map | The map's tiles, from `basemaps.cartocdn.com` and its subdomains |
+| Document template | The images your own templates point to and, on a click, a link in a template |
+| Mail merge | On a click, the e-mail (recipients, subject, text) opens in the user's mail application, or in Gmail or Outlook on the web when they chose it |
+| Kanban board, Gantt chart | A link held in a cell opens in a new tab, when the user clicks it |
+| Every widget | "Report a problem" opens a prefilled GitHub issue in a new tab, when the user clicks it |
+
+## What a widget does with data [#what-a-widget-does-with-data]
+
+- **It runs in the browser.** A widget reads what Grist gives it for the
+  access level the user allowed (none, the section's table, or the whole
+  document), and writes only through Grist, with that user's rights. Each
+  widget's [catalog page](/widgets) says the access it asks for.
+- **No telemetry,** no analytics and no account: the project receives
+  nothing from a widget.
+- **A Content Security Policy in each current release** keeps the page to
+  its own files. Three needs go further: the map's tiles; your Grist's own
+  API for the attachment viewer, the file uploader and the signature pad;
+  the images a document template points to.
+- **Nothing is fetched from a third party to run:** fonts and Grist's
+  plugin API are in the release.
+
+## What keeps them available [#what-keeps-them-available]
+
+- **A release never changes.** `/widgets/<slug>/<version>/` is built once.
+  A fix is a new version; a breaking change is a new major version, at a
+  URL of its own ([Which URL, which version](/docs/use#which-url-which-version)).
+- **Every release is kept** in the `widgets-dist` branch. A current one
+  comes with its changelog, the commit it was built from (`release.json`)
+  and the notices of what it ships (`THIRD-PARTY-NOTICES.txt`).
+- **Two hosts** serve the catalog, Cloudflare Pages and GitHub Pages: a
+  widget installed from one works from the other, at the same path there.
+- **MIT, source included.** Every widget is MIT-licensed, and its current
+  release ships only dependencies under permissive licences (MIT, BSD,
+  Apache-2.0, ISC and the like; OFL for fonts): you may copy, host and
+  change them.
+
+The project offers no support contract and no service-level commitment.
+What protects a document is that none of the above depends on the
+project: a copy you host keeps working for as long as your Grist shows
+custom widgets.
+
+## Next [#next]
+
+- [Install a widget](/docs/use): one widget, in one document.
+- [A self-hosted Grist](/docs/use/self-hosted): the whole catalog in its
+  widget gallery.
 
 # A self-hosted Grist (/docs/use/self-hosted)
 

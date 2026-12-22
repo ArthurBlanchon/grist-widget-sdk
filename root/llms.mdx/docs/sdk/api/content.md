@@ -31,6 +31,7 @@ attachment [helpers](/docs/sdk/api/helpers), and the [types](/docs/sdk/api/types
 
 | Name | Kind | What it is |
 | --- | --- | --- |
+| `cellText` | function | A decoded cell as text in `locale`: numbers and dates as the language writes them, a list joined with commas, a boolean as a check mark or nothing, an empty cell as "". For a card's line, a merged letter, a search: wherever a cell is read rather than edited.<br/>`cellText(value: unknown, locale: string): string` |
 | `checkGristCell` | function | Checks one value against a Grist column type (`"Numeric"`, `"Ref:People"`, `"Text,Ref"`), as typed reads do: the value the type promises, or why it doesn't fit.<br/>`checkGristCell(type: string \| undefined, value: unknown, options?: { encoded?: boolean; }): GristCellCheck` |
 | `decodeGristValue` | function | Decodes a Grist cell value into an idiomatic JS value.<br/>`decodeGristValue(value: unknown, column?: GristReplicaColumn): GristDecodedValue` |
 | `defineGristWidget` | function | Declares a widget. The `const` type parameter keeps the column names and types literal, so the mapped record is typed with no annotation, no `as const` and no generics.<br/>`defineGristWidget<const D extends GristWidgetDefinition>(definition: D): GristWidget<D>` |
@@ -209,6 +210,7 @@ The [emulator](/docs/emulator/api), the engine of the testing helpers.
 | `actionsOf` | function | The user actions applied to the emulator, oldest first: the widget's, and the test's own `apply` and `mutate`. Read from the bus's history, which keeps the last 200 events and is cleared by `dispose()`.<br/>`actionsOf(emulator: GristEmulator): unknown[][]` |
 | `cleanup` | re-export | Re-exported from `@testing-library/react`, unchanged. |
 | `eventsOf` | function | The last 200 events on the emulator's bus, oldest first (cleared by `dispose()`): ready, cursor, data, options, mappings, theme and user actions.<br/>`eventsOf(emulator: GristEmulator): readonly EmulatorEvent[]` |
+| `expectVolume` | function | `ui` (the widget) on its demo data's widget table repeated to 5,000 rows renders with at most VOLUME_NODES DOM nodes, or this throws and says by how much. Resolves to the count. Give the test VOLUME_TIMEOUT_MS: `it("renders 5,000 rows", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)`.<br/>`expectVolume(ui: ReactElement, widget: GristWidget, demo: GristWidgetDemo, options?: VolumeOptions): Promise<number>` |
 | `fireEvent` | re-export | Re-exported from `@testing-library/react`, unchanged. |
 | `installJsdomStubs` | function | Browser APIs jsdom lacks but widget UI commonly uses, as inert stand-ins: `ResizeObserver` (charts, virtualized lists, popovers) and `window.matchMedia` (the theme, responsive hooks; it reports a light, wide screen). Only installs what's missing, so a test's own mock wins.<br/>`installJsdomStubs(): void` |
 | `presets` | const | Useful templates for quick demos and tests. |
@@ -221,6 +223,9 @@ The [emulator](/docs/emulator/api), the engine of the testing helpers.
 | `screen` | re-export | Re-exported from `@testing-library/react`, unchanged. |
 | `smokeTestWidget` | function | Mounts the widget the way `mountGristWidget()` does inside Grist, against an emulated Grist document with every column it declares mapped and the access it requests granted, and waits until it renders past `GristBoundary`. Resolves once it has, rejects with the widget's own error if it throws, or with what the page showed instead if it never gets there. Then unmounts.<br/>`smokeTestWidget(input: SmokeTestWidgetOptions \| GristWidgetEntry, extra?: Pick<SmokeTestWidgetOptions, "document" \| "timeout">): Promise<void>` |
 | `SmokeTestWidgetOptions` | type | What `smokeTestWidget()` renders, and against which document. |
+| `VOLUME_NODES` | const | The most DOM nodes a widget may make for VOLUME_ROWS rows. |
+| `VOLUME_TIMEOUT_MS` | const | A volume test's own timeout: a widget over budget takes long to render, and the count says by how much. |
+| `VolumeOptions` | type | What expectVolume() takes beside the widget and its demo data. |
 | `waitFor` | re-export | Re-exported from `@testing-library/react`, unchanged. |
 | `waitForEvent` | function | Resolves with the next event of a kind on the emulator's bus, or rejects after the timeout, naming the last events seen.<br/>`waitForEvent(emulator: GristEmulator, kind: WaitForEventKind, options?: WaitForEventOptions): Promise<EmulatorEvent>`<br/>`waitForEvent(emulator: GristEmulator, predicate: (event: EmulatorEvent) => boolean, timeoutMs?: number): Promise<EmulatorEvent>` |
 | `WaitForEventKind` | type | Bus event kinds aligned with grist host callbacks (see inline transport). |

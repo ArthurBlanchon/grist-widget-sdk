@@ -1,8 +1,8 @@
 {
   "slug": "document-template",
-  "version": "0.3.0",
-  "commit": "ac94d770909220bcd4084ee83b24a338cf7c57c1",
-  "released": "2026-12-22T08:08:18.603Z",
-  "changes": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works.",
+  "version": "0.3.1",
+  "commit": "f8c10d94f2ed644d72b620280f86ee7c60f73c13",
+  "released": "2026-12-22T15:20:27.037Z",
+  "changes": "- Nothing changes in how it works. The code that writes a cell as text (a number or a date as your language writes them) now comes from the SDK the widget is built with.",
   "changelog": "CHANGELOG.md"
 }

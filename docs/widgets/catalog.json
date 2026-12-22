@@ -206,13 +206,18 @@
     "columnsNote": "None to map: the template names the table's columns, `{{ColumnId}}`.\nGrist sends the widget every column of the selected row.",
     "accessNote": "`full`: the template is saved in the widget's options, which only a\nwidget with full access can write. It writes nothing to the document.",
     "network": null,
-    "version": "0.3.0",
+    "version": "0.3.1",
     "channel": "v0",
     "path": "/widgets/document-template/",
     "installUrl": "https://gristwidgets.com/widgets/document-template/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/document-template/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/document-template",
     "changes": [
+      {
+        "version": "0.3.1",
+        "date": "2026-12-22",
+        "text": "- Nothing changes in how it works. The code that writes a cell as text (a number or a date as your language writes them) now comes from the SDK the widget is built with."
+      },
       {
         "version": "0.3.0",
         "date": "2026-12-22",
@@ -232,11 +237,6 @@
         "version": "0.2.3",
         "date": "2026-11-26",
         "text": "- A list whose first choice is \"L\" (a size, say) keeps it in the document: `L, XL` was filled in as `XL`."
-      },
-      {
-        "version": "0.2.2",
-        "date": "2026-11-21",
-        "text": "- No more linking alert (\"Widget linking\") in a section that follows no other, or that no section follows: the widget works either way."
       }
     ]
   },
@@ -429,13 +429,18 @@
     "columnsNote": "A row without a start or an end date is not shown; the header says how\nmany.",
     "accessNote": "`full`: moving a bar writes the row's dates, the side panel writes and\ndeletes the task's row, and the Choice colours and the form's fields are\nread from the columns' settings, which only full access reads.",
     "network": null,
-    "version": "0.7.0",
+    "version": "0.7.1",
     "channel": "v0",
     "path": "/widgets/gantt/",
     "installUrl": "https://gristwidgets.com/widgets/gantt/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/gantt/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/gantt",
     "changes": [
+      {
+        "version": "0.7.1",
+        "date": "2026-12-22",
+        "text": "- A click on a bar opens its task even when the pointer moved a few pixels during the press. Before, a press that moved between 5 and 10 pixels neither opened the task nor moved the bar.\n- Space on a bar opens its task, as Enter does.\n- A column added to the table in Grist shows in the task panel the next time a task is opened, without reloading the page.\n- When the open task leaves the chart, its panel closes, and it does not open again by itself when the task comes back."
+      },
       {
         "version": "0.7.0",
         "date": "2026-12-22",
@@ -455,11 +460,6 @@
         "version": "0.5.3",
         "date": "2026-12-11",
         "text": "- Updated libraries (icons, styles, the build), and the bars' colours read from Grist by code the Kanban board shares: no change in how it works."
-      },
-      {
-        "version": "0.5.2",
-        "date": "2026-11-30",
-        "text": "- In Firefox, the chart is drawn down to its last row: below the height of the view, the timeline stayed grey, without its weeks, grid lines or bars, as soon as the chart was taller than the widget (more rows, or zoomed in). 0.5.1 didn't fix it in Firefox; this does, checked in Firefox and Chromium."
       }
     ]
   },
@@ -640,13 +640,18 @@
     "columnsNote": null,
     "accessNote": "`full`: moving a card writes its Status (and its Position and Lane, when mapped), and the column order is saved in\nthe widget's options. Adding a column on a Choice Status adds the choice to\nthat column. Cards are added, edited and deleted from the board, each a row\nof the table.",
     "network": null,
-    "version": "0.16.3",
+    "version": "0.16.4",
     "channel": "v0",
     "path": "/widgets/kanban-board/",
     "installUrl": "https://gristwidgets.com/widgets/kanban-board/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/kanban-board/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/kanban-board",
     "changes": [
+      {
+        "version": "0.16.4",
+        "date": "2026-12-22",
+        "text": "- Nothing changes in how it works. The code that writes a cell as text (a number or a date as your language writes them) now comes from the SDK the widget is built with."
+      },
       {
         "version": "0.16.3",
         "date": "2026-12-22",
@@ -666,11 +671,6 @@
         "version": "0.16.0",
         "date": "2026-12-16",
         "text": "- Choose the card form's fields in the widget's settings: a new \"Card form\" section hides a field or moves it up or down. The card's panel then shows its row's fields in that order, without the hidden ones. Saved for everyone.\n- Links open in a new tab. A Text column with the HyperLink cell format, or a text that is a single web address (http or https), shows as a link on the cards, and the card's panel has an \"Open the link\" button next to the field.\n- The messages around the board (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- Updated libraries (icons, styles, the virtual scrolling of long columns, the build): no change in how it works."
-      },
-      {
-        "version": "0.15.1",
-        "date": "2026-12-11",
-        "text": "- Updated libraries (icons, styles, the build): no change in how it works."
       }
     ]
   },
@@ -709,13 +709,18 @@
     "columnsNote": "The rows are the ones the section shows: its filters choose them. The\nplaceholders can name any column of the table the person can read (the\ndocument's access rules apply), hidden from the section or not: Grist sends\na mapped widget only its mapped columns, so the widget reads the others from\nthe table. A reference shows the text of its column, as in the table.",
     "accessNote": "`full`: the template is saved in the widget's options, and the Sent\ncolumn is written, which both need full access.",
     "network": null,
-    "version": "0.4.0",
+    "version": "0.4.1",
     "channel": "v0",
     "path": "/widgets/mail-merge/",
     "installUrl": "https://gristwidgets.com/widgets/mail-merge/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/mail-merge/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/mail-merge",
     "changes": [
+      {
+        "version": "0.4.1",
+        "date": "2026-12-22",
+        "text": "- Nothing changes in how it works. The code that writes a cell as text (a number or a date as your language writes them) now comes from the SDK the widget is built with."
+      },
       {
         "version": "0.4.0",
         "date": "2026-12-22",
@@ -735,11 +740,6 @@
         "version": "0.3.3",
         "date": "2026-11-26",
         "text": "- A list whose first choice is \"L\" (a size, say) keeps it in the e-mail: `L, M` was written as `M`."
-      },
-      {
-        "version": "0.3.2",
-        "date": "2026-11-21",
-        "text": "- No more linking alert (\"Widget linking\") in a section that follows no other, or that no section follows: the widget works either way."
       }
     ]
   },
@@ -948,9 +948,9 @@
         "types": [
           "Any"
         ],
-        "required": true,
+        "required": false,
         "multiple": true,
-        "use": "the columns the form shows, in this order"
+        "use": "the columns the form shows, in this order. Up to version 0.3.0, map at least one; from 0.4.0, with none mapped, the form shows every column of the table, chosen and ordered in the widget's settings"
       }
     ],
     "columnsNote": "Each field takes its type, label, choices and referenced table from its\nGrist column, read with `listColumns`.\n\n| Grist type | Field |\n| --- | --- |\n| Text, Any | a text box |\n| Numeric, Int | a number box, checked |\n| Bool | a switch |\n| Date | a date picker |\n| DateTime | a date and time picker, in the column's time zone |\n| Choice | a list of the column's choices |\n| ChoiceList | a toggle for each of the column's choices |\n| Ref | a list of the referenced table's rows, by the column they show |\n| RefList, Attachments, formula columns | shown, not editable |",

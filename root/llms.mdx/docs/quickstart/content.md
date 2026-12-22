@@ -81,7 +81,19 @@ an alert above the widget says why.
 
 ## 4. Add a column [#4-add-a-column]
 
-Add an optional due date to the declaration, after `Done`:
+`SPEC.md` is the widget's contract: what it does, written before the code
+does it. Start there. Add the column to its `## Columns` table, and what
+it is for to its acceptance criteria:
+
+```md
+| Due | Date | no | When the task is due, shown under the title |
+```
+
+```md
+- **AC-3** Given a task with a due date, the date is shown under its title.
+```
+
+Then add the optional due date to the declaration, after `Done`:
 
 ```ts
     { name: "Due", type: "Date", optional: true },
@@ -107,10 +119,10 @@ column; without it, the demo page simply lacks `Due`.
 
 `src/app/App.test.tsx` runs the widget against an emulated Grist: a table
 built from the declared columns, mapped, with the rows you give. Add a
-test next to the ones already there:
+test next to the ones already there, named for the criterion it proves:
 
 ```tsx no-check
-it("shows the due date", async () => {
+it("AC-3 shows the due date", async () => {
   renderWithGrist(<App />, {
     widget,
     rows: [{ Title: "Buy milk", Done: false, Due: new Date("2026-03-16") }],
@@ -121,7 +133,13 @@ it("shows the due date", async () => {
 
 ```bash
 pnpm test
+pnpm spec
 ```
+
+`pnpm spec` checks that `SPEC.md`, the tests and the declaration still
+agree: every criterion has its test, and the columns are the ones declared
+([`spec`](/docs/cli#spec--the-widgets-contract-checked)). The pull request's
+checks run both.
 
 ## 6. See it in your own Grist [#6-see-it-in-your-own-grist]
 

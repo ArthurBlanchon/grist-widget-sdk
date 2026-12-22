@@ -86,7 +86,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/document-template",
       "license": "MIT"
     }
@@ -155,7 +155,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/gantt",
       "license": "MIT"
     }
@@ -201,7 +201,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.16.3",
+      "version": "0.16.4",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/kanban-board",
       "license": "MIT"
     }
@@ -224,7 +224,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/mail-merge",
       "license": "MIT"
     }

@@ -4,6 +4,7 @@
 - **Use widgets**
 - [Install a widget](/docs/use): Add a catalog widget to a Grist document: its install URL, its columns, the versions it follows, and what it does with your data.
 - [A self-hosted Grist](/docs/use/self-hosted): Offer the catalog's widgets in a self-hosted Grist's custom widget gallery, next to Grist Labs' own.
+- [For organisations](/docs/use/organisations): What an organisation running Grist needs to know before offering these widgets: where they are served from, what they do with data, what keeps them available.
 
 - **Build widgets**
 - [Overview](/docs): What a Grist custom widget is, what grist-widget-sdk does for one, and when to use Grist's plugin API on its own.

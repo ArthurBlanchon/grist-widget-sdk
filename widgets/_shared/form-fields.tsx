@@ -52,20 +52,23 @@ export function useTableColumns(
   tableId: string | null | undefined,
   version: unknown = 0,
 ): ReadonlyMap<string, GristColumnInfo> {
-  const [columns, setColumns] = useState<ReadonlyMap<string, GristColumnInfo>>(new Map())
+  const [read, setRead] = useState<{ tableId: string; columns: ReadonlyMap<string, GristColumnInfo> } | null>(null)
   useEffect(() => {
     if (!tableId) return
     let live = true
     listColumns(tableId).then(
-      (cols) => live && setColumns(new Map(cols.map((c) => [c.colId, c]))),
-      () => live && setColumns(new Map()),
+      (cols) => live && setRead({ tableId, columns: new Map(cols.map((c) => [c.colId, c])) }),
+      // A read that fails keeps the columns already read: another table's never show.
+      () => undefined,
     )
     return () => {
       live = false
     }
   }, [listColumns, tableId, version])
-  return columns
+  return read && read.tableId === tableId ? read.columns : NO_COLUMNS
 }
+
+const NO_COLUMNS: ReadonlyMap<string, GristColumnInfo> = new Map()
 
 /**
  * The settings' section for the form: each of the table's columns, shown or

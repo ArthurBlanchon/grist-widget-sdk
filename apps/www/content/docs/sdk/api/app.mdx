@@ -161,7 +161,8 @@ export function Count({ rows }: { rows: unknown[] }) {
   English and French (French says `one` for 0 too), `zero`, `two`, `few`
   and `many` where a language has them. `other` is required, and is the
   fallback. Its `{n}` is written as the language writes numbers (`1,234`
-  in English, `1 234` in French); other values are written as given.
+  in English, `1 234` in French). Every other value is written as given,
+  and so is the `{n}` of a message without plural forms.
 - The language is the first of the person's browser languages that the
   declaration lists in `languages`, else the first it lists. A language
   the messages don't have falls back to one of the same base (`fr` for

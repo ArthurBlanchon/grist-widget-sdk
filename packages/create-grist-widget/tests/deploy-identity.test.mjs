@@ -14,6 +14,10 @@ describe("personalized", () => {
     expect(personalized("README.md", "# grist-widget-template-vite\n\nText.\n", identity)).toBe("# ask-genial-widget\n\nText.\n")
     expect(personalized("index.html", "<title>Grist Widget</title>", identity)).toBe("<title>Ask Genial Widget</title>")
     expect(personalized("src/app/App.tsx", '  title: "Grist Widget Template",\n', identity)).toBe('  title: "Ask Genial Widget",\n')
+    // The spec's title follows the declaration's, or `spec` fails on the copy's first pull request.
+    expect(personalized("SPEC.md", "---\ntitle: Grist Widget Template\naccess: full\n---\n\n# Grist Widget Template\n", identity)).toBe(
+      "---\ntitle: Ask Genial Widget\naccess: full\n---\n\n# Ask Genial Widget\n"
+    )
   })
 
   it("names a copy of the distribution repository too, keeping its link to the template repository", () => {

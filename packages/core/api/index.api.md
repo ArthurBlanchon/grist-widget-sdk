@@ -19,6 +19,13 @@ export function decodeGristValue(value: unknown, column?: GristReplicaColumn): G
 export function defineGristWidget<const D extends GristWidgetDefinition>(definition: D): GristWidget<D>;
 
 // @public
+export function defineMessages<L extends string, K extends string>(messages: {
+    readonly [P in L]: {
+        readonly [Q in K]: GristMessage;
+    };
+}): Readonly<Record<L, GristMessages<K>>>;
+
+// @public
 export function encodeGristCell(type: string | undefined, value: unknown): unknown;
 
 // @public
@@ -224,6 +231,12 @@ export type GristMappedRow<O extends {
 } : Record<string, unknown>;
 
 // @public
+export type GristMessage = string | GristPluralMessage;
+
+// @public
+export type GristMessages<K extends string = string> = Readonly<Record<K, GristMessage>>;
+
+// @public
 export type GristMinimalRecord = {
     id: number;
 };
@@ -235,6 +248,11 @@ export type GristNoiseColumnsOptions = {
     excludeLoggingColumns?: boolean;
     excludeManualSort?: boolean;
 };
+
+// @public
+export type GristPluralMessage = Readonly<{
+    other: string;
+} & Partial<Record<"zero" | "one" | "two" | "few" | "many", string>>>;
 
 // @public
 export type GristReadyOptions = {
@@ -362,6 +380,9 @@ export type GristTableUpsertRecord = {
 
 // @public
 export type GristTheme = "light" | "dark";
+
+// @public
+export type GristTranslate<K extends string = string> = (key: K, vars?: Readonly<Record<string, string | number>>) => string;
 
 // @public
 export type GristUserActionTuple = unknown[];
@@ -581,6 +602,12 @@ export type UseGristSchemaResult = {
     error: string | null;
     reload: () => Promise<void>;
 };
+
+// @public
+export function useMessages<K extends string>(messages: Readonly<Record<string, GristMessages<K>>>, language?: string): GristTranslate<K>;
+
+// @public
+export function useWidgetLanguage(): string;
 
 // @public @deprecated
 export function useWidgetMetadata(input?: UseWidgetMetadataInput | null): void;

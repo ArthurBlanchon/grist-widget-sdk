@@ -37,6 +37,10 @@ const ROOT = [
   "mergeGristAttachmentCellValue",
   // Links and sources from data
   "httpUrl",
+  // The widget's own words
+  "defineMessages",
+  "useMessages",
+  "useWidgetLanguage",
   // Typed reads
   "checkGristCell",
   "encodeGristCell",

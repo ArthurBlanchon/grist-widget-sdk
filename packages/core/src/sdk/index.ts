@@ -83,6 +83,10 @@ export type { MigrateWidgetOptions } from "./runtime/options-version"
 // A widget's demo data (src/app/demo.ts), for its demo page and real-Grist check
 export type { GristWidgetDemo, GristWidgetDemoColumnType } from "./demo"
 
+// The widget's own words, in the language its declaration and the browser give
+export { defineMessages, useMessages, type GristMessage, type GristMessages, type GristPluralMessage, type GristTranslate } from "./messages"
+export { useWidgetLanguage } from "./chrome-messages"
+
 // Links and sources from data: http(s) only
 export { httpUrl } from "./helpers/http-url"
 

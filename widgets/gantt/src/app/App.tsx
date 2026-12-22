@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useId, useMemo, useState } from "react"
+import { useCallback, useId, useMemo, useState } from "react"
 import { fr } from "date-fns/locale"
 import { Calendar, CalendarDays, CalendarRange, Settings as SettingsIcon } from "lucide-react"
 
-import { defineGristWidget, type GristColumnInfo, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
 import {
@@ -23,6 +23,8 @@ import {
 import { Button } from "@shared/ui/button"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { reportUrl } from "@shared/report-url"
+import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/form-fields"
+import { RecordSheet } from "@shared/record-sheet"
 
 import { choiceStyles } from "./colors"
 import { calendarDay, toGristDay } from "./dates"
@@ -78,21 +80,21 @@ export default function App() {
   }
   const [error, setError] = useState<string | null>(null)
 
-  // Choice colours, from the columns' settings in Grist.
-  const [columns, setColumns] = useState<ReadonlyMap<string, GristColumnInfo>>(new Map())
-  const { listColumns } = w
+  // The table's columns: the Choice colours, from their settings in Grist, and the task form's fields.
   const tableId = w.currentTableId
-  useEffect(() => {
-    if (!tableId) return
-    let live = true
-    listColumns(tableId).then(
-      (cols) => live && setColumns(new Map(cols.map((c) => [c.colId, c]))),
-      () => undefined,
-    )
-    return () => {
-      live = false
-    }
-  }, [listColumns, tableId])
+  const columns = useTableColumns(w.listColumns, tableId)
+  const formFields = readFormFields(w.widgetOptions)
+  // The task open in the side panel: a bar clicked, or Enter on it.
+  const [openId, setOpenId] = useState<number | null>(null)
+  const { setCursorPosition } = w
+  const openTask = useCallback(
+    (id: string) => {
+      const rowId = Number(id)
+      void setCursorPosition({ rowId })
+      setOpenId(rowId)
+    },
+    [setCursorPosition],
+  )
 
   const colOf = (name: string) => {
     const id = w.mappings[name]
@@ -227,7 +229,7 @@ export default function App() {
                   return row.kind === "group" ? (
                     <GanttFeatureListGroupHeader />
                   ) : (
-                    <GanttFeatureRow features={row.sequence.features} onMove={move} showTopDivider={!row.first} visible={view}>
+                    <GanttFeatureRow features={row.sequence.features} onMove={move} onOpen={openTask} showTopDivider={!row.first} visible={view}>
                       {(feature) => <p className="min-w-0 flex-1 truncate text-xs">{feature.name}</p>}
                     </GanttFeatureRow>
                   )
@@ -238,6 +240,23 @@ export default function App() {
           </GanttTimeline>
         </GanttProvider>
       </div>
+      {openId !== null && tasks.some((task) => task.id === openId) ? (
+        <RecordSheet
+          key={openId}
+          idPrefix="task-field"
+          title={tasks.find((task) => task.id === openId)!.title}
+          rowId={openId}
+          tableId={tableId}
+          columns={formColumns(columns, formFields)}
+          readOnly={w.readOnly}
+          fetchRows={w.fetchRows}
+          version={w.records}
+          onClose={() => setOpenId(null)}
+          onSave={(cells) => w.table.update({ id: openId, fields: cells })}
+          onDelete={() => w.table.destroy(openId)}
+          t={t}
+        />
+      ) : null}
     </main>
   )
 }
@@ -254,11 +273,14 @@ export function Settings() {
   const id = useId()
   const [error, setError] = useState<string | null>(null)
   const defaultScale = readDefaultScale(w.widgetOptions)
+  const formFields = readFormFields(w.widgetOptions)
+  const columns = useTableColumns(w.listColumns, w.currentTableId)
+  const locked = w.readOnly || w.optionsIssue !== null
 
-  async function choose(next: Scale) {
+  async function save(patch: Record<string, unknown>) {
     setError(null)
     try {
-      await w.patchWidgetOptions({ defaultScale: next })
+      await w.patchWidgetOptions(patch)
     } catch (err) {
       setError(t("saveSettingsFailed", { error: err instanceof Error ? err.message : String(err) }))
     }
@@ -273,8 +295,8 @@ export function Settings() {
         id={`${id}-scale`}
         aria-describedby={`${id}-hint`}
         value={defaultScale}
-        disabled={w.readOnly || w.optionsIssue !== null}
-        onChange={(e) => void choose(e.target.value as Scale)}
+        disabled={locked}
+        onChange={(e) => void save({ defaultScale: e.target.value as Scale })}
       >
         {SCALES.map((value) => (
           <NativeSelectOption key={value} value={value}>
@@ -285,6 +307,7 @@ export function Settings() {
       <span id={`${id}-hint`} className="text-xs text-muted-foreground">
         {t("defaultScaleHint")}
       </span>
+      <FormFieldsSettings id={id} columns={columns} fields={formFields} disabled={locked} save={(patch) => void save(patch)} t={t} />
       {error ? (
         <p role="alert" className="text-destructive">
           {error}

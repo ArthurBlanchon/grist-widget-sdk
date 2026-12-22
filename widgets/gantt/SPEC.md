@@ -4,7 +4,7 @@ title: Gantt chart
 category: planning
 status: beta
 access: full
-bundle-kb: 170
+bundle-kb: 185
 ---
 
 # Gantt chart
@@ -15,7 +15,8 @@ People who plan work in Grist (projects, interventions, a production
 schedule, room bookings) see their tasks as bars on a timeline, in
 groups, with the tasks that share a resource on one row. They move a bar
 to change its dates, or drag its ends to change its length, and Grist
-saves the new dates. The timeline shows days, weeks or months; the
+saves the new dates. A click on a bar opens its row in a side panel, the
+same form as the Kanban board's cards, to edit any of its fields. The timeline shows days, weeks or months; the
 widget's configuration sets the scale it opens on.
 
 Grist has no timeline view; its forum threads asking for one count
@@ -43,7 +44,8 @@ many.
 
 ## Access
 
-`full`: moving a bar writes the row's dates, and the Choice colours are
+`full`: moving a bar writes the row's dates, the side panel writes and
+deletes the task's row, and the Choice colours and the form's fields are
 read from the columns' settings, which only full access reads.
 
 ## Acceptance criteria
@@ -79,6 +81,16 @@ read from the columns' settings, which only full access reads.
   the view says to click it, until Grist's Revert or the view closes. "Back
   to widget" and Escape close it. The scale buttons change the view only. On a
   document open read-only, the settings icon isn't shown.
+- **AC-14** Given a bar clicked, or Enter on it, the task's row opens in a
+  side panel: the table's columns, each edited by its type, a formula shown
+  and not edited, a link offered to open. Save writes the cells changed and
+  only them; Delete asks, then removes the row; Escape and Cancel close it
+  without writing. A drag doesn't open it. On a document open read-only, the
+  panel shows the row without letting it change.
+- **AC-15** Given the form's fields set in the Settings view (each shown or
+  hidden, in an order), the panel shows them in that order, without the
+  hidden ones. They are the widget's options `formOrder` and `formHidden`,
+  as on the Kanban board.
 
 ## Standard criteria
 

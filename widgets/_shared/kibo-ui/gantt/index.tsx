@@ -1053,6 +1053,8 @@ export type GanttFeatureItemCardProps = Pick<GanttFeature, "id" | "status"> & {
   children?: ReactNode;
   /** The bar's accessible name, as a draggable control. */
   label?: string;
+  /** A click on the bar (not a drag), or Enter on it. */
+  onOpen?: (id: string) => void;
 };
 
 export const GanttFeatureItemCard: FC<GanttFeatureItemCardProps> = ({
@@ -1060,10 +1062,13 @@ export const GanttFeatureItemCard: FC<GanttFeatureItemCardProps> = ({
   status,
   children,
   label,
+  onOpen,
 }) => {
   const [, setDragging] = useGanttDragging();
   const { attributes, listeners, setNodeRef } = useDraggable({ id });
   const isPressed = Boolean(attributes["aria-pressed"]);
+  // A drag ends with a click on the bar: only a press that stayed put opens it.
+  const pressedAt = useRef<number | null>(null);
 
   useEffect(() => setDragging(isPressed), [isPressed, setDragging]);
 
@@ -1083,6 +1088,29 @@ export const GanttFeatureItemCard: FC<GanttFeatureItemCardProps> = ({
         {...attributes}
         aria-label={label}
         {...listeners}
+        onMouseDown={(event) => {
+          pressedAt.current = event.clientX;
+          listeners?.onMouseDown?.(event);
+        }}
+        onClick={
+          onOpen
+            ? (event) => {
+                const from = pressedAt.current;
+                pressedAt.current = null;
+                if (from === null || Math.abs(event.clientX - from) < 5) onOpen(id);
+              }
+            : undefined
+        }
+        onKeyDown={
+          onOpen
+            ? (event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  onOpen(id);
+                }
+              }
+            : undefined
+        }
         ref={setNodeRef}
       >
         {children}
@@ -1093,12 +1121,14 @@ export const GanttFeatureItemCard: FC<GanttFeatureItemCardProps> = ({
 
 export type GanttFeatureItemProps = GanttFeature & {
   onMove?: (id: string, startDate: Date, endDate: Date | null) => void;
+  onOpen?: (id: string) => void;
   children?: ReactNode;
   className?: string;
 };
 
 export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
   onMove,
+  onOpen,
   children,
   className,
   ...feature
@@ -1215,7 +1245,7 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
           onDragStart={handleItemDragStart}
           sensors={[mouseSensor]}
         >
-          <GanttFeatureItemCard id={feature.id} status={feature.status} label={`${(gantt.labels ?? DEFAULT_LABELS).move} ${feature.name}`}>
+          <GanttFeatureItemCard id={feature.id} status={feature.status} label={`${(gantt.labels ?? DEFAULT_LABELS).move} ${feature.name}`} onOpen={onOpen}>
             {children ?? (
               <p className="flex-1 truncate text-xs">{feature.name}</p>
             )}
@@ -1269,6 +1299,8 @@ export const GanttFeatureListGroup: FC<GanttFeatureListGroupProps> = ({
 export type GanttFeatureRowProps = {
   features: GanttFeature[];
   onMove?: (id: string, startAt: Date, endAt: Date | null) => void;
+  /** A bar clicked or Enter pressed on it. */
+  onOpen?: (id: string) => void;
   children?: (feature: GanttFeature) => ReactNode;
   /** Draw a subtle line above this sequence row. */
   showTopDivider?: boolean;
@@ -1283,6 +1315,7 @@ export type GanttFeatureRowProps = {
 export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({
   features,
   onMove,
+  onOpen,
   children,
   showTopDivider = false,
   visible,
@@ -1382,7 +1415,7 @@ export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({
               height: `${subRowHeight}px`,
             }}
           >
-            <GanttFeatureItem {...feature} onMove={onMove}>
+            <GanttFeatureItem {...feature} onMove={onMove} onOpen={onOpen}>
               {children ? (
                 children(feature)
               ) : (

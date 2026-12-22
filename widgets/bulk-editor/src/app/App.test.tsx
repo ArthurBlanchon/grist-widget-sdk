@@ -79,6 +79,12 @@ describe("Bulk editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
     expect(updates(emulator)).toHaveLength(0)
+    // One row in the section: no "1 of the 1 rows".
+    cleanup()
+    setup("Status", ROWS.slice(0, 1))
+    fireEvent.change(await screen.findByLabelText("New value for Status"), { target: { value: "Done" } })
+    fireEvent.click(screen.getByRole("button", { name: "Set it on 1 row…" }))
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Set Status to “Done” on the only row this section shows?")
   })
 
   it("AC-4 writes every row in one action, encoded for the column", async () => {

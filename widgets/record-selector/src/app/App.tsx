@@ -1,6 +1,6 @@
 import { useMemo, useState, type KeyboardEvent } from "react"
 
-import { defineGristWidget, useMessages } from "grist-widget-sdk"
+import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
 import { Input } from "@shared/ui/input"
@@ -33,6 +33,8 @@ type Result = { id: number; title: string; subtitle: string; fields: unknown[] }
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
+  const locale = useWidgetLanguage()
+  const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
   const [query, setQuery] = useState("")
   const [active, setActive] = useState(0)
 
@@ -82,7 +84,7 @@ export default function App() {
         onKeyDown={onKey}
       />
       <p className="text-xs text-muted-foreground" aria-live="polite">
-        {q ? t("matches", { n: matching.length, total: rows.length }) : t("count", { n: rows.length })}
+        {q ? t("matches", { n: number.format(matching.length), total: number.format(rows.length) }) : t("count", { n: rows.length })}
       </p>
 
       {rows.length === 0 ? (
@@ -114,7 +116,7 @@ export default function App() {
       )}
 
       {matching.length > MAX_RESULTS ? (
-        <p className="text-xs text-muted-foreground">{t("capped", { shown: MAX_RESULTS, n: matching.length })}</p>
+        <p className="text-xs text-muted-foreground">{t("capped", { shown: number.format(MAX_RESULTS), n: number.format(matching.length) })}</p>
       ) : null}
     </main>
   )

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { defineGristWidget, type GristColumnInfo, useMessages } from "grist-widget-sdk"
+import { defineGristWidget, type GristColumnInfo, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 import { gristBulkUpdateRecordAction } from "grist-widget-sdk/actions"
 
 import { fieldOf, fromForm, sameValue, toForm, type Field, type FormValue } from "@shared/grist-fields"
@@ -29,6 +29,8 @@ type Done = { count: number; undo: Change[] }
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
+  const locale = useWidgetLanguage()
+  const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
   const colId = typeof w.mappings.Target === "string" ? w.mappings.Target : null
 
   const [column, setColumn] = useState<GristColumnInfo | null>(null)
@@ -145,7 +147,7 @@ export default function App() {
       ) : confirming ? (
         <div role="alertdialog" aria-labelledby="confirm" className="flex flex-col gap-2 rounded-lg border p-3">
           <p id="confirm" className="text-sm">
-            {t("confirm", { column: label, value: shown, n: changes.apply.length, total: rows.length })}
+            {t("confirm", { column: label, value: shown, n: rows.length, count: number.format(changes.apply.length) })}
           </p>
           <div className="flex gap-2">
             <Button size="sm" disabled={busy} onClick={() => void apply()}>

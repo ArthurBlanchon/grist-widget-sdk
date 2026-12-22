@@ -82,10 +82,12 @@ export default function App() {
 
   // The table's columns: the Choice colours, from their settings in Grist, and the task form's fields.
   const tableId = w.currentTableId
-  const columns = useTableColumns(w.listColumns, tableId)
-  const formFields = readFormFields(w.widgetOptions)
-  // The task open in the side panel: a bar clicked, or Enter on it.
+  // The task open in the side panel: a bar clicked, or Enter or Space on it.
   const [openId, setOpenId] = useState<number | null>(null)
+  // Read again each time a task opens: Grist sends a widget only its mapped columns, so a
+  // column added or renamed since shows up in the next panel opened.
+  const columns = useTableColumns(w.listColumns, tableId, openId)
+  const formFields = readFormFields(w.widgetOptions)
   const { setCursorPosition } = w
   const openTask = useCallback(
     (id: string) => {
@@ -137,6 +139,9 @@ export default function App() {
     }
     return { tasks: out, skipped: missing }
   }, [w.mappedRecords, w.records, groupCol, sequenceCol, t])
+
+  // A task gone from the chart (deleted, or its dates cleared) closes its panel, which doesn't come back with it.
+  if (openId !== null && !tasks.some((task) => task.id === openId)) setOpenId(null)
 
   // Every task is on the chart; only the rows in view are drawn (GanttVirtualRows).
   const groups = useMemo(() => buildGroups(tasks, styles), [tasks, styles])
@@ -240,11 +245,11 @@ export default function App() {
           </GanttTimeline>
         </GanttProvider>
       </div>
-      {openId !== null && tasks.some((task) => task.id === openId) ? (
+      {openId !== null ? (
         <RecordSheet
           key={openId}
           idPrefix="task-field"
-          title={tasks.find((task) => task.id === openId)!.title}
+          title={tasks.find((task) => task.id === openId)?.title ?? t("untitled")}
           rowId={openId}
           tableId={tableId}
           columns={formColumns(columns, formFields)}

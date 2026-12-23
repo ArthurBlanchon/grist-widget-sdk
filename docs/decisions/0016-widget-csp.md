@@ -69,11 +69,13 @@ host, `connect-src` the hosts the spec declares".
 - A module worker (the map's) takes its policy from its response's
   headers, which the site doesn't send: the worker runs outside the page's
   policy.
-- Document template's templates load images over https, never scripts.
-  The frame a template is drawn in has a policy of its own (`page()` in
-  the widget's `template.ts`), which refuses stylesheets, fonts, iframes
-  and video from outside: the widget's `csp:` allows more than that frame
-  lets through.
+- Document template's templates load nothing from the web, so the widget
+  adds nothing to the base. A policy covers neither a `preconnect` nor a
+  link opened in a new tab: a widget that draws HTML makes such tags inert
+  (`page()` in the widget's `template.ts`). Templates that showed images
+  from the web lose them, in the same major's channel all the same
+  ([ADR 0013](./0013-widget-channels.md)): a new major would leave the
+  documents already using the widget as they were.
 - Amended on 2026-11-21: docs.getgrist.com began serving its plugin API
   as a webpack development build, which runs its modules through `eval`.
   The policy refused it, `window.grist` was never defined, and every

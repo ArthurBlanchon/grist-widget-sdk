@@ -50,10 +50,38 @@ ${lines}
 }
 
 /**
- * The page the frame shows: the document, with a policy that loads nothing
- * but images and inline styles. Scripts don't run: the frame's sandbox has
- * no allow-scripts.
+ * The page the frame shows: the document, which reaches nothing outside
+ * itself. A template is filled with cells before it loads, so an address in
+ * it could hold them.
+ *
+ * - The policy loads only the images, fonts and styles the document holds.
+ *   Scripts don't run: the frame's sandbox has no allow-scripts.
+ * - Tags that reach out in ways no policy covers do nothing: a preconnect
+ *   names a host, a frame holds a page of its own, a link opens a tab, and
+ *   any element of a formula can be a link. A link and a formula become
+ *   `g`, which keeps their text (and is a plain group in a drawing).
+ *   Done on the filled text, as a cell can complete a tag's name.
  */
 export function page(body: string): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline'; font-src data:"></head><body>${body}</body></html>`
+  const inert = body.replace(/<(?:link|meta|base|iframe|area)\b/gi, "<wbr hidden").replace(/<(\/?)(?:a|math)\b/gi, "<$1g")
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:"></head><body>${inert}</body></html>`
+}
+
+/** Whether a document points to images or fonts on the web, which its page doesn't load. */
+export const hasWebFile = (html: string) =>
+  /<(?:img|image|source|input|video|link)\b[^>]*\b(?:src|srcset|href|poster)\s*=\s*["']?\s*(?:https?:)?\/\/|url\(\s*["']?\s*(?:https?:)?\/\//i.test(html)
+
+/** The largest image file the editor adds: it is kept in the widget's options, as text. */
+export const MAX_IMAGE_KB = 100
+
+/** An image file as the tag that shows it, the file inside; null when it isn't an image, or is too large. */
+export async function imageTag(file: File): Promise<string | null> {
+  if (!file.type.startsWith("image/") || file.size > MAX_IMAGE_KB * 1024) return null
+  const data = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = () => reject(reader.error ?? new Error("The file can't be read"))
+    reader.readAsDataURL(file)
+  })
+  return `<img src="${escapeHtml(data)}" alt="${escapeHtml(file.name.replace(/\.\w+$/, ""))}">`
 }

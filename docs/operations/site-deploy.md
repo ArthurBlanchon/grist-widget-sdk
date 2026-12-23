@@ -19,8 +19,10 @@ Two independent origins serve the whole site
 
 `scripts/build-site.mjs` assembles `./site`: `apps/www`, the widgets'
 channels
-(`/widgets/<slug>/<version>/`, `/v<major>/`, `/latest/`, `/dev/`, `/demo/`;
-[ADR 0013](../decisions/0013-widget-channels.md)), the catalog's lists
+(`/widgets/<slug>/v<major>/`, `/<version>/`, `/latest/`, `/dev/`, `/demo/`;
+[ADR 0013](../decisions/0013-widget-channels.md)), each major's
+newest only ([ADR 0025](../decisions/0025-widget-hosting-growth.md)), the
+catalog's lists
 ([ADR 0014](../decisions/0014-catalog-lists.md)), the pinned grist-static
 (`scripts/site/grist-static.mjs`), `/template-preview/` and redirects.
 
@@ -81,14 +83,13 @@ agent and approved by the maintainer
   `widgets-dist`, then `site`. A site version older than `site`'s is
   refused.
 
-A version is never rebuilt or replaced. A publication refused is
+A version is never rebuilt. A publication refused is
 reverted; one that failed is re-run at the same commit. `widgets-dist`
 is recreated from its history if lost, never empty.
 
 **A bad release on `/v<major>/`** is reverted on `main` and followed at
 once by the next patch, in a public pull request (`release-widgets`): the
-channel serves the newest version. The bad one keeps its URL;
-withdrawing it is the maintainer's ([maintainer-setup.md](./maintainer-setup.md)).
+channel serves the newest version, and the bad one's address opens it.
 
 ## Another host
 

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 
-import { compareVersions, declaredVersions, latestVersion, majorChannels, releasedVersions, strayFiles, unreleased } from "./dist.mjs"
+import { compareVersions, declaredVersions, latestVersion, majorChannels, releasedVersions, strayFiles, supersededVersions, unreleased } from "./dist.mjs"
 
 test("versions compare as numbers, not text", () => {
   assert.equal(compareVersions("0.10.0", "0.9.9"), 1)
@@ -38,6 +38,8 @@ test("each major's channel is its newest version, so a new major never reaches i
   assert.deepEqual(majorChannels(["0.1.0", "0.2.1", "1.0.0", "0.10.0", "1.2.0", "2.0.0"]), { v0: "0.10.0", v1: "1.2.0", v2: "2.0.0" })
   assert.deepEqual(majorChannels(["0.1.0"]), { v0: "0.1.0" })
   assert.deepEqual(majorChannels([]), {})
+  // Every other version leads to its own major's, never to a newer major.
+  assert.deepEqual(supersededVersions(["0.1.0", "0.10.0", "0.9.0", "1.0.0", "1.2.0", "2.0.0"]), { "0.1.0": "v0", "0.9.0": "v0", "1.0.0": "v1" })
 })
 
 test("a widget's build ships its index.html and the listed types, nothing else", () => {

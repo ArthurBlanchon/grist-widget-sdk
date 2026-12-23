@@ -45,10 +45,9 @@ Remove `triage` when one of them is set. Labels come from
    duplicate.
 3. **Reproduce a bug.** A widget's: on its demo document in a real Grist,
    `pnpm e2e:grist widgets/<slug> --build --keep`, which prints the
-   document's URL; then the same in that document at the installed
-   version's URL (`https://gristwidgets.com/widgets/<slug>/<version>/`,
-   the version checked as [untrusted input](../../../docs/operations/untrusted-input.md)
-   says). The SDK's or the CLI's: in a scratch widget made with
+   document's URL; then the same in that document at the install URL
+   (`https://gristwidgets.com/widgets/<slug>/v<major>/`), which serves the
+   major's newest version; an older one is in `widgets-dist`. The SDK's or the CLI's: in a scratch widget made with
    `npm create grist-widget`, at the version the issue names. Write the
    reproduction as a test locally: `renderWithGrist(<App />, { widget,
    rows })` with the issue's column types and the smallest rows you choose

@@ -73,7 +73,7 @@ countries without a base map. The countries' shapes are Natural Earth's
   country by the sum of its rows' values, or by its number of rows without
   a Value column.
 - **AC-6** Given country codes of two or three letters, in any case, they
-  are read the same.
+  are read the same, for every country that has one.
 - **AC-7** Given the map's colours, they come from the shared theme (five
   hues for the categories, one from low to high for the countries' values),
   read again when Grist switches between light and dark.

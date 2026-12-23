@@ -40,6 +40,9 @@ const doc = (rows = MEMBERS, widgetOptions?: Record<string, unknown>): GristRepl
         Done: { type: "Bool", label: "Done", parentPos: 7 },
         Club: { type: "Ref:Clubs", label: "Club", parentPos: 8, visibleColRef: 30 },
         Sizes: { type: "ChoiceList", label: "Sizes", parentPos: 9 },
+        Visit: { type: "DateTime:America/New_York", label: "Visit", parentPos: 10 },
+        Renewed: { type: "Any", label: "Renewed", parentPos: 11, isFormula: true, formula: "$Ends" },
+        Rate: { type: "Any", label: "Rate", parentPos: 12, isFormula: true, formula: "1 / 0" },
       },
       rows,
     },
@@ -73,6 +76,14 @@ describe("Mail merge", () => {
     // Grist sends a mapped widget only Email: Name and Club come from the table.
     setup({ ...TEMPLATE, subject: "{{Name}}, {{Club}} club" })
     await waitFor(async () => expect(params((await openLink("zoe@example.org")).getAttribute("href")!).get("subject")).toBe("Zoé, Chess club"))
+  })
+
+  it("AC-1 writes a date and time on its column's clock, a formula's date as a date, and its error as Grist shows it", async () => {
+    // Still the evening of November 30 in New York; a formula's cells carry their own type, as Grist stores them.
+    const rows = [{ ...MEMBERS[0]!, Visit: Date.UTC(2026, 11, 1, 2, 30) / 1000, Renewed: ["d", day(2027, 3, 1)], Rate: ["E", "ZeroDivisionError"] }]
+    setup({ ...TEMPLATE, subject: "{{Visit}} | {{Renewed}} | {{Rate}}" }, undefined, rows)
+    const subject = async () => params((await openLink("zoe@example.org")).getAttribute("href")!).get("subject")!.replace(/\s/g, " ")
+    await waitFor(async () => expect(await subject()).toBe("11/30/2026, 9:30 PM | 3/1/2027 | #DIV/0!"))
   })
 
   it("AC-1 keeps a list's first choice \"L\", from the table as from the section (#133)", async () => {

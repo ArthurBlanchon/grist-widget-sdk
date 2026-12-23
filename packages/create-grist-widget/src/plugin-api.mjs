@@ -69,7 +69,10 @@ export async function shippedPluginApi() {
   const { minify } = await import("vite")
   if (!minify) return pinned
   const source = pinned.bytes.toString("utf8")
-  const { code, errors } = await minify(PLUGIN_API_FILE, source)
+  const { code, errors } = await minify(PLUGIN_API_FILE, source, {
+    // The SDK recognises a formula error Grist decoded by its class's name, RaisedException.
+    mangle: { keepNames: { function: false, class: true } },
+  })
   if (errors.length) throw new Error(`${PLUGIN_API_FILE} can't be minified: ${errors[0].message}`)
   return { ...pinned, bytes: Buffer.from([...copyrightNotices(source), code].join("\n")) }
 }

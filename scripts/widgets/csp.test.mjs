@@ -73,6 +73,8 @@ test("a build ships the plugin API minified, with the copyright notices its libr
   assert.equal(code.match(/copyright/gi).length, pinnedPluginApi().bytes.toString("utf8").match(/copyright/gi).length)
   // The page's scripts read the global it declares.
   assert.match(code, /^var grist;/m)
+  // The SDK recognises a formula error by its class's name (sdk/runtime/cells.ts).
+  assert.match(code, /class RaisedException\b/)
   assert.deepEqual(await checkShippedPluginApi(bytes), [])
   assert.match((await checkShippedPluginApi(pinnedPluginApi().bytes))[0], /not the pinned file, minified/)
 })

@@ -1,0 +1,8 @@
+{
+  "slug": "kanban-board",
+  "version": "0.16.6",
+  "commit": "ccbf605f179391c50361ac46c25b77494a1f765e",
+  "released": "2026-12-23T08:52:51.915Z",
+  "changes": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works.",
+  "changelog": "CHANGELOG.md"
+}

@@ -41,6 +41,15 @@ const FALLBACK: Palette = {
   other: "slategray",
 }
 
+/** The colour, black or white, with the better contrast on a fill (WCAG's relative luminance). */
+export function readableOn(hex: string): "black" | "white" {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = Number.parseInt(hex.slice(i, i + 2), 16) / 255
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! > 0.179 ? "black" : "white"
+}
+
 /** `var(--token)` as a hex colour MapLibre reads, or null. */
 function resolve(token: string, ctx: CanvasRenderingContext2D | null): string | null {
   if (!ctx || typeof document === "undefined") return null

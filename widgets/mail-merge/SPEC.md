@@ -36,8 +36,10 @@ the table. A reference shows the text of its column, as in the table.
 ## Template
 
 `{{Name}}` is the cell of column `Name`, as text: a number or a date the
-way the person's language writes it, a list as its items separated by
-commas. Everything else is sent as written, as plain text.
+way the person's language writes it (a date and time with its time, on the
+column's own time zone), a list as its items separated by commas, a
+formula's error as Grist shows it. Everything else is sent as written, as
+plain text.
 
 ## Access
 

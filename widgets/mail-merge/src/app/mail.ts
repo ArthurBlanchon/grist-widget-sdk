@@ -1,18 +1,14 @@
-import { cellText } from "grist-widget-sdk"
-
 /** Templates as text: `{{Column}}` is the row's cell, written as text. */
 
 const PLACEHOLDER = /\{\{\s*([A-Za-z_][\w]*)\s*\}\}/g
 
-export type Row = Record<string, unknown> & { id: number }
-
-/** The template with the row's cells in place; unknown names are kept as written, and listed. */
-export function fill(template: string, row: Row, columns: ReadonlySet<string>, locale: string): { text: string; unknown: string[] } {
+/** The template with the row's cells in place (`cell`: null for no such column); unknown names are kept as written, and listed. */
+export function fill(template: string, cell: (name: string) => string | null): { text: string; unknown: string[] } {
   const unknown = new Set<string>()
   const text = template.replace(PLACEHOLDER, (whole, name: string) => {
-    if (columns.has(name)) return cellText(row[name], locale)
-    unknown.add(name)
-    return whole
+    const text = cell(name)
+    if (text === null) unknown.add(name)
+    return text ?? whole
   })
   return { text, unknown: [...unknown] }
 }
@@ -23,7 +19,7 @@ export function fill(template: string, row: Row, columns: ReadonlySet<string>, l
  * that would end an address in a link (`?`, `&`, `#`, `%`, `,`, `;`).
  */
 export function recipients(value: unknown): string[] {
-  // Decoded (App.tsx decodes the table's stored rows): an "L" is a value (#133).
+  // The section's cell, decoded: an "L" is a value (#133).
   const text = Array.isArray(value) ? value.join(",") : value === null || value === undefined ? "" : String(value)
   return text
     .split(/[,;\n]/)

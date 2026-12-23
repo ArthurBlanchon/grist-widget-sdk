@@ -5,3 +5,5 @@ export declare const PLUGIN_API_FILE: string
 export declare const PLUGIN_API_DIR: string
 export declare function checkPluginApi(bytes: Uint8Array): string[]
 export declare function pinnedPluginApi(): { bytes: Buffer; name: string; version: string; license: string; notice: string }
+export declare function shippedPluginApi(): Promise<ReturnType<typeof pinnedPluginApi>>
+export declare function checkShippedPluginApi(bytes: Uint8Array): Promise<string[]>

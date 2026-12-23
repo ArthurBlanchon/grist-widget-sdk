@@ -16,7 +16,7 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 
 import { parseCspExtra, PLUGIN_API_URL, specCsp, widgetCsp } from "./csp.mjs"
-import { PLUGIN_API_FILE, pinnedPluginApi } from "./plugin-api.mjs"
+import { PLUGIN_API_FILE, shippedPluginApi } from "./plugin-api.mjs"
 
 /**
  * A package's licence, as its package.json states it (SPDX). A package that
@@ -170,18 +170,19 @@ export function cspPlugin(widgetDir) {
 
 /**
  * Grist's plugin API, shipped with the widget (plugin-api.mjs): the
- * build writes the pinned file next to the page, as PLUGIN_API_FILE, and
- * points the page's docs.getgrist.com script at it. The source page keeps
- * docs.getgrist.com's for `pnpm dev`; a build without that tag fails.
+ * build writes the pinned file, minified, next to the page, as
+ * PLUGIN_API_FILE, and points the page's docs.getgrist.com script at it.
+ * The source page keeps docs.getgrist.com's for `pnpm dev`; a build without
+ * that tag fails.
  */
 /** @param {string} widgetDir */
 export function pluginApiPlugin(widgetDir) {
-  let pinned = null
+  let shipped = null
   return {
     name: "grist-widgets:plugin-api",
     apply: "build",
-    buildStart() {
-      pinned = pinnedPluginApi()
+    async buildStart() {
+      shipped = await shippedPluginApi()
     },
     transformIndexHtml: {
       // After Vite's own pass, which leaves an outside script as it is.
@@ -193,10 +194,10 @@ export function pluginApiPlugin(widgetDir) {
       },
     },
     generateBundle() {
-      if (!pinned) throw new Error("the plugin API wasn't loaded")
-      this.emitFile({ type: "asset", fileName: PLUGIN_API_FILE, source: pinned.bytes })
+      if (!shipped) throw new Error("the plugin API wasn't loaded")
+      this.emitFile({ type: "asset", fileName: PLUGIN_API_FILE, source: shipped.bytes })
     },
-    thirdParty: () => (pinned ? [{ name: pinned.name, version: pinned.version, license: pinned.license, notice: pinned.notice }] : []),
+    thirdParty: () => (shipped ? [{ name: shipped.name, version: shipped.version, license: shipped.license, notice: shipped.notice }] : []),
   }
 }
 

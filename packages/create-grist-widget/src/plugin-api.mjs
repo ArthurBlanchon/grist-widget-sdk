@@ -5,9 +5,11 @@
 // The file, in plugin-api/, is grist-static's dist/grist-plugin-api.js, a
 // build without eval, committed byte for byte with grist-static's licence:
 // a build needs no network and no cache. It is pinned by its sha512, checked
-// at every build and on every built widget (`check-widgets --sizes`); a test
-// (scripts/widgets/csp.test.mjs) checks it against the npm tarball, itself
-// checked against its pinned integrity (scripts/site/grist-static.mjs).
+// at every build; a test (scripts/widgets/csp.test.mjs) checks it against the
+// npm tarball, itself checked against its pinned integrity
+// (scripts/site/grist-static.mjs). It is a development build, 842 KB: each
+// build ships it minified (shippedPluginApi), and `check-widgets --sizes`
+// checks every built widget's copy is that one.
 // This pin is the catalog's own: the demo pages' GRIST_STATIC_VERSION
 // (create-grist-widget) can move without it.
 //
@@ -49,4 +51,30 @@ export function pinnedPluginApi() {
     license: "Apache-2.0",
     notice: readFileSync(join(PLUGIN_API_DIR, "LICENSE.txt"), "utf8").trim(),
   }
+}
+
+/** The comments of `source` that state a copyright: block comments, and runs of line comments. */
+function copyrightNotices(source) {
+  return (source.match(/\/\*[^]*?\*\/|(?:^[ \t]*\/\/.*\n)+/gm) ?? []).filter((c) => /\bcopyright\b/i.test(c)).map((c) => c.trim())
+}
+
+/**
+ * The plugin API as a build ships it: the pinned file, minified by Vite
+ * (from Vite 8; an older one ships it as it is). Its libraries' copyright
+ * notices, which a minifier drops and their licences ask to keep, stay on top.
+ */
+export async function shippedPluginApi() {
+  const pinned = pinnedPluginApi()
+  // Loaded here, not on top: the labels workflow loads this module without installing anything.
+  const { minify } = await import("vite")
+  if (!minify) return pinned
+  const source = pinned.bytes.toString("utf8")
+  const { code, errors } = await minify(PLUGIN_API_FILE, source)
+  if (errors.length) throw new Error(`${PLUGIN_API_FILE} can't be minified: ${errors[0].message}`)
+  return { ...pinned, bytes: Buffer.from([...copyrightNotices(source), code].join("\n")) }
+}
+
+/** Problems with a built widget's plugin API against the one a build ships, or none. */
+export async function checkShippedPluginApi(bytes) {
+  return (await shippedPluginApi()).bytes.equals(bytes) ? [] : [`${PLUGIN_API_FILE} is not the pinned file, minified: build the widget again`]
 }

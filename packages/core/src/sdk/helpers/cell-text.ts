@@ -35,8 +35,8 @@ function objectText(value: object): string {
   // Grist's empty reference is row 0.
   if (__ref === true) return !rowId ? "" : typeof tableId === "string" ? `${tableId}[${String(rowId)}]` : `#${String(rowId)}`
   // The plugin API's own objects write themselves as Grist does; a formula's dict is data, whatever its keys.
-  const own = Object.getPrototypeOf(value) as object | null
-  return own === null || own === Object.prototype ? JSON.stringify(value) : String(value)
+  const writer = (Object.getPrototypeOf(value) as object | null)?.toString
+  return writer === undefined || writer === Object.prototype.toString ? JSON.stringify(value) : String(value)
 }
 
 /**

@@ -29,6 +29,8 @@ describe("cellText", () => {
     // Declared with no zone, seconds (the emulator's) keep their time: Grist's own dates carry theirs.
     const declared = checkGristCell("DateTime", at)
     expect(cellText(declared.ok && declared.value, "fr")).toBe("01/12/2026 2:30")
+    // Declared to accept a Date too, seconds don't say which they are.
+    expect(checkGristCell("DateTime,Date", at)).toEqual({ ok: true, value: expect.not.objectContaining({ timezone: expect.anything() }) })
   })
 
   it("makes one format for all the cells of a language", () => {

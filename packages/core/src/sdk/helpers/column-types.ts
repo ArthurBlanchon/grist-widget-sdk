@@ -21,8 +21,10 @@ export function basesOf(type: string | undefined): readonly string[] {
  * @internal Seconds since the epoch as a `Date`. In a DateTime column
  * (`"DateTime:Europe/Paris"`) it carries the column's `timezone`, as the
  * plugin API's own dates do: the clock it is read on, UTC when the type names none.
+ * A type that accepts others too (`"DateTime,Date"`) doesn't say which the column has: no clock.
  */
 export function dateOf(seconds: number, type: string | undefined): Date & { timezone?: string } {
   const date = new Date(seconds * 1000)
-  return type?.startsWith("DateTime") ? Object.assign(date, { timezone: type.slice("DateTime:".length) || "UTC" }) : date
+  const dateTime = /^DateTime(?::([^,]*))?$/.exec(type ?? "")
+  return dateTime ? Object.assign(date, { timezone: dateTime[1] || "UTC" }) : date
 }

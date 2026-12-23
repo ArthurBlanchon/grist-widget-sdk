@@ -1,10 +1,12 @@
 import "@testing-library/jest-dom/vitest"
+import { readFileSync } from "node:fs"
 import { act } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, renderWithGrist, screen, waitFor, within } from "grist-widget-sdk/emulator/testing"
 
 import App, { widget } from "./App"
 import { readPalette } from "./palette"
+import { countryCountEntry } from "./countries-geojson"
 import { pointsOf } from "./data"
 
 // MapLibre needs WebGL, which jsdom lacks: the map and the country layer are doubles that show what would be drawn.
@@ -95,6 +97,16 @@ describe("Map", () => {
     expect(within(countries).getByText("FR: Value: 4")).toBeInTheDocument()
     expect(within(countries).getByText("FRA: Value: 2")).toBeInTheDocument()
     expect(within(countries).queryByText(/FRANCE/)).not.toBeInTheDocument()
+  })
+
+  it("AC-6 finds France, Norway, Taiwan and Kosovo in the shipped file, by either code", () => {
+    // Natural Earth keeps their codes apart from the other countries' (countries-geojson.ts).
+    const file = JSON.parse(readFileSync("public/ne_110m_admin_0_countries.geojson", "utf8")) as GeoJSON.FeatureCollection
+    const found = (code: string) =>
+      file.features.filter((f) => countryCountEntry(f.properties, new Map([[code, 1]])).hasValue).map((f) => f.properties?.NAME as string)
+    expect(["FR", "FRA", "NO", "NOR", "TW", "TWN", "XK", "DE", "DEU"].map(found)).toEqual(
+      [["France"], ["France"], ["Norway"], ["Norway"], ["Taiwan"], ["Taiwan"], ["Kosovo"], ["Germany"], ["Germany"]],
+    )
   })
 
   it("AC-7 takes its colours from the theme, read again when the theme changes", async () => {

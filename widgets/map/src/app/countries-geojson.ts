@@ -1,5 +1,6 @@
 /**
- * Natural Earth 110m (properties: ISO_A2, ISO_A3).
+ * Natural Earth 110m. ISO_A2 and ISO_A3 hold no code for France, Norway and
+ * Kosovo (`-99`), nor for Taiwan (`CN-TW`): ISO_A2_EH and ISO_A3_EH do.
  * Vendored from natural-earth-vector — see `public/ne_110m_admin_0_countries.geojson`.
  */
 export const COUNTRIES_GEOJSON_URL = `${import.meta.env.BASE_URL}ne_110m_admin_0_countries.geojson`
@@ -30,8 +31,8 @@ export function countryCountEntry(
   counts: CountryCounts,
 ): { count: number; hasValue: boolean } {
   if (!props) return { count: 0, hasValue: false }
-  const iso2 = normalizeCountryCode(props.ISO_A2)
-  const iso3 = normalizeCountryCode(props.ISO_A3)
+  const iso2 = normalizeCountryCode(props.ISO_A2) ?? normalizeCountryCode(props.ISO_A2_EH)
+  const iso3 = normalizeCountryCode(props.ISO_A3) ?? normalizeCountryCode(props.ISO_A3_EH)
   if (iso2 && counts.has(iso2)) {
     return { count: counts.get(iso2)!, hasValue: true }
   }

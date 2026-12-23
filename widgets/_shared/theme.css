@@ -101,11 +101,20 @@
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
     --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
+    /* Charts, a map's categories, a Gantt's groups: five hues told apart two by two, with
+       a colour-vision deficiency too, each at least 3:1 on the background. */
+    --chart-1: oklch(0.44 0.18 262);
+    --chart-2: oklch(0.65 0.18 45);
+    --chart-3: oklch(0.65 0.12 177);
+    --chart-4: oklch(0.68 0.18 303);
+    --chart-5: oklch(0.44 0.18 354);
+    /* A quantity (a country's value on the map): one hue, from the page's background, low, to the
+       strongest contrast with it, high. */
+    --scale-1: oklch(0.88 0.05 255);
+    --scale-2: oklch(0.74 0.11 255);
+    --scale-3: oklch(0.6 0.16 257);
+    --scale-4: oklch(0.47 0.16 259);
+    --scale-5: oklch(0.34 0.11 260);
     --radius: 0.625rem;
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
@@ -146,11 +155,16 @@
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
+    --chart-1: oklch(0.53 0.18 260);
+    --chart-2: oklch(0.69 0.16 55);
+    --chart-3: oklch(0.67 0.12 181);
+    --chart-4: oklch(0.69 0.18 303);
+    --chart-5: oklch(0.55 0.18 358);
+    --scale-1: oklch(0.34 0.11 260);
+    --scale-2: oklch(0.47 0.16 259);
+    --scale-3: oklch(0.6 0.16 257);
+    --scale-4: oklch(0.74 0.11 255);
+    --scale-5: oklch(0.88 0.05 255);
     --sidebar: oklch(0.205 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
     --sidebar-primary: oklch(0.488 0.243 264.376);

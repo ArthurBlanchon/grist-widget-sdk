@@ -2,6 +2,13 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.5.0 (2026-12-23)
+
+- Asks only to read the table, no longer for full access to the document. Where you already gave it full access, nothing changes.
+- Without full access, a series is named after its column's ID in Grist, not its label: `Net_revenue` reads "Net revenue", and an accent or a symbol of the label is missing. To show the labels, give the widget full access in its settings in Grist.
+- The series are five distinct colours (blue, orange, teal, violet, magenta), in the light theme and in the dark one. Before, they were five greys.
+- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter.
+
 ## 0.4.0 (2026-12-22)
 
 - The messages around the widget (alerts, the column mapping's notices, the settings' "Back to widget") are in French too when your browser prefers French.

@@ -1,5 +1,9 @@
 # grist-widget-sdk
 
+## 0.13.2
+
+No changes in this release.
+
 ## 0.13.1
 
 ### Patch Changes

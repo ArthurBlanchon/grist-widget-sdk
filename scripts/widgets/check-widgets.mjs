@@ -29,7 +29,7 @@ import { fileURLToPath } from "node:url"
 
 import { jsGzipBytes } from "../ci/size-budget.mjs"
 import { parseCspExtra, PLUGIN_API_URL, specCsp } from "../../packages/create-grist-widget/src/csp.mjs"
-import { checkPluginApi, PLUGIN_API_FILE } from "../../packages/create-grist-widget/src/plugin-api.mjs"
+import { checkShippedPluginApi, PLUGIN_API_FILE } from "../../packages/create-grist-widget/src/plugin-api.mjs"
 import {
   ACCESS,
   columnProblems,
@@ -86,14 +86,14 @@ export const SECTIONS = ["Job", "Columns", "Access", "Acceptance criteria", "Out
 export const DEFAULT_BUNDLE_KB = 125
 
 /** Problems with a built widget's size against its budget. */
-export function checkSize(slug, spec, dir = join(WIDGETS_DIR, slug)) {
+export async function checkSize(slug, spec, dir = join(WIDGETS_DIR, slug)) {
   const dist = join(dir, "dist")
   if (!existsSync(dist)) return [`dist/ is missing: build the widget before --sizes`]
   const budget = Number(spec.data["bundle-kb"] ?? DEFAULT_BUNDLE_KB)
   if (!Number.isFinite(budget) || budget <= 0) return ["SPEC.md: bundle-kb must be a positive number"]
-  // Grist's plugin API, shipped with every widget, isn't the widget's weight: the pinned file, or a problem.
+  // Grist's plugin API, shipped with every widget, isn't the widget's weight: the pinned file, minified, or a problem.
   const api = join(dist, PLUGIN_API_FILE)
-  const problems = existsSync(api) ? checkPluginApi(readFileSync(api)) : [`dist/${PLUGIN_API_FILE} is missing: the page's plugin API`]
+  const problems = existsSync(api) ? await checkShippedPluginApi(readFileSync(api)) : [`dist/${PLUGIN_API_FILE} is missing: the page's plugin API`]
   const kb = jsGzipBytes(dist, [PLUGIN_API_FILE]) / 1000
   console.log(`  ${slug}: ${kb.toFixed(1)} KB of JavaScript (gzip), budget ${budget} KB`)
   return kb > budget ? [...problems, `bundle: ${kb.toFixed(1)} KB gzipped, over its ${budget} KB budget`] : problems
@@ -351,7 +351,7 @@ async function main(argv) {
   for (const slug of slugs) {
     const { problems, spec } = checkStatic(slug)
     if (spec) problems.push(...(await checkDeclaration(slug, spec)))
-    if (spec && sizes) problems.push(...checkSize(slug, spec), ...checkLicences(join(WIDGETS_DIR, slug)), ...checkDocuments(join(WIDGETS_DIR, slug)))
+    if (spec && sizes) problems.push(...(await checkSize(slug, spec)), ...checkLicences(join(WIDGETS_DIR, slug)), ...checkDocuments(join(WIDGETS_DIR, slug)))
     if (problems.length) {
       failed++
       console.error(`✗ ${slug}`)

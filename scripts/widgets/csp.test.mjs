@@ -5,7 +5,7 @@ import { BASE, parseCspExtra, specCsp, widgetCsp } from "../../packages/create-g
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { checkPluginApi, PLUGIN_API_DIR, PLUGIN_API_FILE, PLUGIN_API_GRIST_STATIC, pinnedPluginApi } from "../../packages/create-grist-widget/src/plugin-api.mjs"
+import { checkPluginApi, checkShippedPluginApi, PLUGIN_API_DIR, PLUGIN_API_FILE, PLUGIN_API_GRIST_STATIC, pinnedPluginApi, shippedPluginApi } from "../../packages/create-grist-widget/src/plugin-api.mjs"
 import { GRIST_STATIC_INTEGRITY, gristStaticPackage } from "../site/grist-static.mjs"
 import { listWidgets, parseFrontMatter, WIDGETS_DIR } from "./check-widgets.mjs"
 
@@ -62,6 +62,21 @@ test("the shipped plugin API is pinned: the committed file matches its sha512", 
   assert.equal(PLUGIN_API_FILE, `grist-plugin-api-${PLUGIN_API_GRIST_STATIC}.js`)
   assert.equal(pinnedPluginApi().license, "Apache-2.0")
   assert.match(checkPluginApi(Buffer.from("grist = {}"))[0], /not the pinned file/)
+})
+
+test("a build ships the plugin API minified, with the copyright notices its libraries' licences ask to keep", async () => {
+  const { bytes } = await shippedPluginApi()
+  assert.ok(bytes.length < pinnedPluginApi().bytes.length / 4, `${bytes.length} bytes`)
+  const code = bytes.toString("utf8")
+  const copyrights = (text) => text.match(/Copyright (?:OpenJS|Jeremy|2012|Joyent).*/g)
+  assert.deepEqual(copyrights(code), copyrights(pinnedPluginApi().bytes.toString("utf8")))
+  assert.equal(code.match(/copyright/gi).length, pinnedPluginApi().bytes.toString("utf8").match(/copyright/gi).length)
+  // The page's scripts read the global it declares.
+  assert.match(code, /^var grist;/m)
+  // The SDK recognises a formula error by its class's name (sdk/runtime/cells.ts).
+  assert.match(code, /class RaisedException\b/)
+  assert.deepEqual(await checkShippedPluginApi(bytes), [])
+  assert.match((await checkShippedPluginApi(pinnedPluginApi().bytes))[0], /not the pinned file, minified/)
 })
 
 // The committed copy and licence are grist-static's, from its npm tarball

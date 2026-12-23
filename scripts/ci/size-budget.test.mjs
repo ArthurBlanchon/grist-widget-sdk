@@ -20,7 +20,7 @@ test("counts every .js file under the directory, gzipped, and nothing else", () 
 })
 
 test("the budget is the widget's own JavaScript: the plugin API the build ships is left out", () => {
-  // The template's build ships it (842 KB): counted, `size` fails on main, where alone it runs.
+  // The template's build ships it (about 155 KB): counted, `size` fails on main, where alone it runs.
   const script = new URL("./size-budget.mjs", import.meta.url).pathname
   const big = randomBytes(200_000).toString("hex")
   const dir = mkdtempSync(join(tmpdir(), "size-"))

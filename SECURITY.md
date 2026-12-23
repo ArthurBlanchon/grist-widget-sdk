@@ -53,8 +53,8 @@ published nor shipped to a widget.
 - **The Grist plugin API** (`window.grist`):
   - A built widget, from the catalog or made from the template, ships its
     own copy, next to its page: grist-static's build of the file,
-    committed in `packages/create-grist-widget/src/plugin-api/` and pinned
-    by its sha512 (ADR 0016). Its policy runs no script from anywhere
+    committed in `packages/create-grist-widget/src/plugin-api/`, pinned
+    by its sha512 (ADR 0016) and minified by the build. Its policy runs no script from anywhere
     else, and no eval, which docs.getgrist.com's development build needs.
   - The dev server (`pnpm dev`) loads it, as Grist documents it, from
     `https://docs.getgrist.com/grist-plugin-api.js`, with no

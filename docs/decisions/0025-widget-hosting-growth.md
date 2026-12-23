@@ -18,7 +18,8 @@ Both origins serve one static tree
 
 A release repeats what the one before it shipped:
 - the five Geist font files;
-- Grist's plugin API, 842 KB, since ADR 0016's amendment;
+- Grist's plugin API, since ADR 0016's amendment: 842 KB, or 157 KB in
+  the releases made since the build minifies it (2026-12-23);
 - most of its chunks, when only a widget's own code changed.
 
 Mermaid diagram alone is 38 MB in 9 versions, the map 22 MB in 8.

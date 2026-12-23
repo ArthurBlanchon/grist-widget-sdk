@@ -4,7 +4,8 @@
 - **Date:** 2026-11-15
 - **Amended:** 2026-11-21: scripts from the widget's own files only; each
   build ships a pinned copy of the plugin API (below). 2026-12-21: a widget
-  made from the template gets the same build (last point of the decision)
+  made from the template gets the same build (last point of the decision).
+  2026-12-23: the shipped copy is minified
 
 ## Context
 
@@ -29,12 +30,14 @@ host, `connect-src` the hosts the spec declares".
   script at it (`plugin-api.mjs` and `vite.mjs` there): grist-static's
   `grist-plugin-api.js`, a build without eval, committed in
   `packages/create-grist-widget/src/plugin-api/` with grist-static's licence, so a build
-  needs no network. It is pinned by its sha512, checked at every build and
-  by `check-widgets --sizes`, which leaves it out of the widget's size
-  budget; a test checks it against grist-static's npm tarball, whose
-  integrity is pinned. The pin is the catalog's own; the demo pages'
-  grist-static version can move without it. A released version thus needs
-  nothing from anywhere else, at any path, on any host (ADR 0013). The
+  needs no network. It is pinned by its sha512, checked at every build. It
+  is a development build, so the widget ships it minified by Vite, its
+  libraries' copyright notices kept; `check-widgets --sizes` checks that
+  the shipped file is that one, and leaves it out of the widget's size
+  budget. A test checks the committed file against grist-static's npm
+  tarball, whose integrity is pinned. The pin is the catalog's own; the
+  demo pages' grist-static version can move without it. A released version
+  thus needs nothing from anywhere else, at any path, on any host (ADR 0013). The
   source `index.html` keeps `https://docs.getgrist.com/grist-plugin-api.js`
   once, for `pnpm dev`, which has no policy; `check-widgets` and the build
   fail without it.
@@ -79,10 +82,11 @@ host, `connect-src` the hosts the spec declares".
   by the site, at a path that names a grist-static version, would have
   broken every release the day the site moved to the next version: hence a
   copy in each release.
-- Each release carries the 842 KB file (165 KB gzipped), the weight
-  docs.getgrist.com's file had before. Moving to a newer copy changes the
-  pin and releases every widget; the real-Grist check runs the shipped
-  file, so it sees the change.
+- Each release carries the file, minified: 157 KB (52 KB gzipped). The
+  releases made before 2026-12-23 carry it as published, 842 KB (165 KB
+  gzipped). Moving to a newer copy changes the pin and releases every
+  widget; the real-Grist check runs the shipped file, so it sees the
+  change.
 - A released version speaks the plugin API of its copy to every later
   Grist, where docs.getgrist.com's file moved with Grist. That holds while
   Grist keeps its plugin protocol compatible, as it means to; the

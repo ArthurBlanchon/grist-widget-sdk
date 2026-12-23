@@ -108,10 +108,11 @@ break the docs deploy.
   [ADR 0008](./decisions/0008-shared-design-system.md)). The site's lists,
   `/widgets/catalog.json` and Grist's `/widgets/grist-widgets.json`, are
   generated from the specs ([ADR 0014](./decisions/0014-catalog-lists.md)).
-- **A release is built once** into the `widgets-dist` branch and served for
-  good at `/widgets/<slug>/<version>/`. A document installs the major's
-  channel, `/v<major>/`; `/dev/` serves `main`
-  ([ADR 0013](./decisions/0013-widget-channels.md)). Each release carries
+- **A release is built once** into the `widgets-dist` branch, which keeps
+  every one. A document installs the major's channel, `/v<major>/`; `/dev/`
+  serves `main` ([ADR 0013](./decisions/0013-widget-channels.md)). The site
+  serves each major's newest release, and an older one's address leads to
+  its channel ([ADR 0025](./decisions/0025-widget-hosting-growth.md)). Each release carries
   everything it runs, Grist's plugin API included
   ([ADR 0016](./decisions/0016-widget-csp.md)).
 - **The template is the only external widget the factory checks:**

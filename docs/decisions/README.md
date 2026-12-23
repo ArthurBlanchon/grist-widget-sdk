@@ -23,7 +23,7 @@ link it from where the decision is applied.
 | [0010](./0010-api-keys.md) | API keys never go in widget options |
 | [0011](./0011-reference-widgets-retired.md) | The six reference widgets are retired, not released again (amended by 0026: deletion set aside for now) (superseded by 0035) |
 | [0012](../history/decisions/0012-merge-authority.md) | Who merges what (amended by 0029: every release is the maintainer's; by #205: a go names the head and lapses on a push; by 0030: the releases and the process are theirs, the rest the agents'; by 0031: warnings, and their approval of each publication) (superseded by 0034) |
-| [0013](./0013-widget-channels.md) | A catalog widget's channels: one per major, and dev (amended by 0031: dev on its own origin) |
+| [0013](./0013-widget-channels.md) | A catalog widget's channels: one per major, and dev (amended by 0031: dev on its own origin; by 0025: older versions aren't served) |
 | [0014](./0014-catalog-lists.md) | The catalog's lists, and an id per major in Grist's |
 | [0015](./0015-widget-licences.md) | The licences a catalog widget may ship |
 | [0016](./0016-widget-csp.md) | A Content Security Policy in every catalog widget's page |
@@ -35,7 +35,7 @@ link it from where the decision is applied.
 | [0022](./0022-declared-references-read-ids.md) | A declared reference column reads as row ids |
 | [0023](./0023-template-is-the-only-start.md) | The template is the only starting point; examples/ is retired |
 | [0024](../history/decisions/0024-release-0.8-before-m5-m7.md) | 0.8.0 ships once the refactoring is done; M5 and M7 follow it (superseded by 0034) |
-| [0025](./0025-widget-hosting-growth.md) | Hosting that holds at 100 widgets (proposed) |
+| [0025](./0025-widget-hosting-growth.md) | Hosting that holds at 100 widgets: each major's newest version only |
 | [0026](../history/decisions/0026-one-maintenance-model.md) | One way to maintain a widget, in the catalog or in its own repository (amended 2026-12-12: no scheduled "Unreleased widget changes" pull request) (superseded by 0034) |
 | [0027](../history/decisions/0027-widget-release-train.md) | Catalog widgets ship by an approved train; `main` is `/dev/` (amended by 0029 and 0030; its train not built, by 0031) (superseded by 0034) |
 | [0028](../history/decisions/0028-continuous-delivery.md) | Continuous delivery: approval by design, not by go (amended by 0029, 0030 and 0031) (superseded by 0034) |

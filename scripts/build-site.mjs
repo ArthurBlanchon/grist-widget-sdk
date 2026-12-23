@@ -40,12 +40,12 @@ import { fileURLToPath } from "node:url"
 import { demoPageHtml, GRIST_STATIC_VERSION } from "../packages/create-grist-widget/src/demo-page.mjs"
 import { copyGristStatic } from "./site/grist-static.mjs"
 import { siteHeaders } from "./site/headers.mjs"
-import { redirectFiles } from "./site/redirects.mjs"
+import { redirectFiles, supersededVersionPage } from "./site/redirects.mjs"
 import { projectFunctions, routingFiles } from "./site/routing.mjs"
 import { devPointerPage, siteTarget } from "./site/targets.mjs"
 import { assess, measure } from "./site/budget.mjs"
 import { writeSiteCatalog } from "./widgets/catalog.mjs"
-import { declaredVersions, latestVersion, majorChannels, RELEASE_BRANCH, releasedVersions, unreleased } from "./widgets/dist.mjs"
+import { declaredVersions, latestVersion, majorChannels, RELEASE_BRANCH, releasedVersions, supersededVersions, unreleased } from "./widgets/dist.mjs"
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -95,11 +95,12 @@ function run(args, env) {
   })
 }
 
-// The catalog widgets (widgets/<slug>/): their released versions, from the
-// widgets-dist branch (scripts/widgets/dist.mjs), at /widgets/<slug>/<version>/;
-// the newest of each major at /widgets/<slug>/v<major>/, the install URL
-// (ADR 0013); the newest of all at /widgets/<slug>/latest/; and the source
-// being built at /widgets/<slug>/dev/: on main, what is merged and not
+// The catalog widgets (widgets/<slug>/), from the widgets-dist branch
+// (scripts/widgets/dist.mjs): the newest version of each major at
+// /widgets/<slug>/<version>/ and /widgets/<slug>/v<major>/, the install URL
+// (ADR 0013); the newest of all at /widgets/<slug>/latest/; a page leading to
+// the major's channel at each older version's address (ADR 0025); and the
+// source being built at /widgets/<slug>/dev/: on main, what is merged and not
 // released yet, to check in a real Grist before a release.
 //
 // SITE_TARGET says which: `production` (what a publication releases: only
@@ -143,8 +144,15 @@ async function buildCatalogWidgets() {
 
   const versions = {}
   for (const [slug, list] of Object.entries(releasedVersions(distDir))) {
-    for (const v of list) cpSync(join(distDir, slug, v), join(out, slug, v), { recursive: true })
-    versions[slug] = [...list]
+    // On dev, a version not released yet replaces the one it follows too.
+    const next = target.serveUnreleased ? missing.filter((m) => m.slug === slug).map((m) => m.version) : []
+    const superseded = supersededVersions([...list, ...next])
+    for (const [v, channel] of Object.entries(superseded)) {
+      mkdirSync(join(out, slug, v), { recursive: true })
+      writeFileSync(join(out, slug, v, "index.html"), supersededVersionPage(channel))
+    }
+    versions[slug] = list.filter((v) => !(v in superseded))
+    for (const v of versions[slug]) cpSync(join(distDir, slug, v), join(out, slug, v), { recursive: true })
   }
   // /dev/: every widget built from the source this build has. A version that
   // isn't released yet (a pull request's preview, a local run, dev) is that

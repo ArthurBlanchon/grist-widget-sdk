@@ -13,8 +13,8 @@ Only on the maintainer's brief (at once for a security fix). A widget's
 release is a publication: the agent merges its pull request at the commit
 its release review read and launches `publish.yml` there; the maintainer
 approves `publication`. Never approve, reject or cancel a deployment (a
-hook refuses it). A version, once released, is published for good: in
-doubt between a minor and a major, a major.
+hook refuses it). A version, once released, is never rebuilt, and every
+document on its major gets it: in doubt between a minor and a major, a major.
 
 ## Steps
 

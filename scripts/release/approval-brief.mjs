@@ -355,7 +355,7 @@ export function widgetsBrief({ sha, site, widgets, origin, devUrl }) {
     "",
     ...head,
     "",
-    `The site: ${siteFrom}**${site.to}** (previous from ${site.fromSource}). A widget version, once released, is served for good.`,
+    `The site: ${siteFrom}**${site.to}** (previous from ${site.fromSource}). A widget version is never rebuilt, and every document on its major gets it.`,
     "",
     originSection(origin),
     irreversibleSection(risks),

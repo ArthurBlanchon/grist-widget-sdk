@@ -9,12 +9,13 @@
 //                                    version, commit, released, and this
 //                                    version's changelog entry as `changes`)
 //
-// A released version is never rebuilt or replaced, so what a Grist document
-// loads never changes under it. The site build (build-site.mjs) copies the
-// branch to /widgets/<slug>/<version>/, the newest version of each major to
-// /widgets/<slug>/v<major>/ (the install URL, ADR 0013), the newest of all to
-// /widgets/<slug>/latest/, and builds /widgets/<slug>/dev/ from the source
-// being built (on main: what is merged, not released yet).
+// A released version is never rebuilt or replaced, and the branch keeps every
+// one. The site build (build-site.mjs) serves the newest version of each major,
+// at /widgets/<slug>/<version>/ and /widgets/<slug>/v<major>/ (the install URL,
+// ADR 0013), the newest of all at /widgets/<slug>/latest/, and builds
+// /widgets/<slug>/dev/ from the source being built (on main: what is merged, not
+// released yet). An older version's address leads to its major's channel
+// (supersededVersions, ADR 0025).
 
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -45,6 +46,17 @@ export const latestVersion = (versions) => [...versions].sort(compareVersions).a
 export function majorChannels(versions) {
   const out = {}
   for (const v of [...versions].sort(compareVersions)) out[`v${SEMVER.exec(v)[1]}`] = v
+  return out
+}
+
+/** `{ version: "v<major>" }`: the versions a newer one of their major replaces on the site, and the channel each leads to (ADR 0025). */
+export function supersededVersions(versions) {
+  const channels = majorChannels(versions)
+  const out = {}
+  for (const v of versions) {
+    const channel = `v${SEMVER.exec(v)[1]}`
+    if (channels[channel] !== v) out[v] = channel
+  }
   return out
 }
 

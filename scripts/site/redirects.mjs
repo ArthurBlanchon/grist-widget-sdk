@@ -5,6 +5,8 @@
 //
 // A retired or moved docs page adds its line here in the same pull request.
 
+import { createHash } from "node:crypto"
+
 const REPO = "https://github.com/ArthurBlanchon/grist-widget-sdk/blob/main"
 
 /** The example widgets the site served at /examples/<id>/ until 0.8 (ADR 0023). */
@@ -90,6 +92,30 @@ export function retiredWidgetPage(target) {
 <a href="${href}" target="_blank" rel="noopener noreferrer">${href}</a>, then change this widget's URL in the
 custom widget's settings.</p>
 </body>
+</html>
+`
+}
+
+/**
+ * The page at a superseded widget version's address (ADR 0025): it sends a
+ * Grist document's frame on to its major's channel, beside it. By script and
+ * not by a refresh: Grist writes in the address what the widget may do
+ * (`readonly`) and how to show it, and a refresh would drop it.
+ */
+export function supersededVersionPage(channel) {
+  if (!/^v\d+$/.test(channel)) throw new Error(`not a major's channel: ${channel}`)
+  const script = `location.replace("../${channel}/" + location.search + location.hash)`
+  const hash = createHash("sha256").update(script).digest("base64")
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; base-uri 'none'; form-action 'none'">
+<title>Newer version</title>
+<meta name="robots" content="noindex">
+<script>${script}</script>
+</head>
+<body><p>A newer version replaced this one: <a href="../${channel}/">open it</a>.</p></body>
 </html>
 `
 }

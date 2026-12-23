@@ -79,9 +79,9 @@ option or behaviour a minor, anything that breaks a document using it (a
 column removed, renamed or retyped, access raised) a major; in doubt, a
 major. A release adds `## x.y.z (date)` on
 top of `CHANGELOG.md` and raises the site's version
-([site-deploy.md](../docs/operations/site-deploy.md)). A version is served
-at `/widgets/<slug>/<version>/`, `/v<major>/` (the install URL) and
-`/latest/`, never rebuilt ([ADR 0013](../docs/decisions/0013-widget-channels.md)).
+([site-deploy.md](../docs/operations/site-deploy.md)). A version is never
+rebuilt; each major's newest is served, at `/widgets/<slug>/v<major>/`
+(the install URL) and `/<version>/` ([ADR 0013](../docs/decisions/0013-widget-channels.md)).
 
 Sensitive (`AGENTS.md`, "Who merges what"), among others: a change to
 `csp:` or to the build (below), a test removed or a skip added.

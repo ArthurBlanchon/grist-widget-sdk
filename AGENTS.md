@@ -87,9 +87,9 @@ the reviewed commit once `main`'s `ci` is green there, then posts the run's
 approval brief and its own plain summary in the conversation and on the
 release pull request. The maintainer approves its environment. Agents never
 approve, reject or cancel a deployment; a hook in [`.claude/settings.json`](./.claude/settings.json)
-refuses it. A widget's version, once released, is published for good: in
-doubt between a minor and a major, a major. A security fix is prepared in a
-private advisory ([`SECURITY.md`](./SECURITY.md)).
+refuses it. A widget's version is never rebuilt, and reaches every document
+on its major: in doubt between a minor and a major, a major. A security fix is
+prepared in a private advisory ([`SECURITY.md`](./SECURITY.md)).
 
 ## Three ways to hurt yourself
 

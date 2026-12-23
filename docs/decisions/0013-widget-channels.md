@@ -4,7 +4,10 @@
   amended by [ADR 0031](../history/decisions/0031-publication.md), in force since the first
   publication (#223, 2026-12-12): a catalog widget's `/dev/` channel is on
   the dev origin, `dev.gristwidgets.com`; the production origins' `/dev/`
-  is a one-line page pointing there
+  is a one-line page pointing there;
+  and by [ADR 0025](./0025-widget-hosting-growth.md): the site serves each
+  major's newest version only, and an older `/<version>/` leads to its
+  `/v<major>/`
 - **Date:** 2026-11-15
 - **Amends:** [ADR 0009](./0009-install-urls.md). The install URL shown is the
   major channel, not `/latest/`.

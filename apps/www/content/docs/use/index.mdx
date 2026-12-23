@@ -29,7 +29,7 @@ panel: the settings are saved with the section.
 | URL | What it serves |
 | --- | --- |
 | `/widgets/<slug>/v<major>/` | **The install URL.** The newest release of that major version: every fix and feature, and no breaking change unless a security fix requires one |
-| `/widgets/<slug>/<version>/` | One release, never rebuilt, and never fixed, security fixes included: only for a document that must never change |
+| `/widgets/<slug>/<version>/` | The newest release, by its number. Once a newer one of the same major is out, this address opens `/v<major>/` |
 
 A breaking change (a column removed or retyped, more access asked) comes as
 a new major version, at a URL of its own. A document keeps the major it
@@ -37,6 +37,9 @@ was set up with until you paste the new URL; Grist then asks for the
 columns and options again. Each widget's page lists its changes, and says
 so when a security fix takes something away: Document template 0.4.0 stopped
 loading images from the web.
+
+A document that must stay on one release needs a copy of it on your own
+server: [host the widgets yourself](/docs/use/organisations#host-the-widgets-yourself).
 
 ## Your data
 

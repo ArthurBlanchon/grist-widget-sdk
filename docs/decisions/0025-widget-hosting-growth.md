@@ -45,4 +45,6 @@ Not taken:
   One that must never change is served from its organisation's own copy.
 - The site went from 456 to 168 MB. It grows with the widgets and their
   majors, no longer with each release.
-- A version is served again by building the site with it kept.
+- If a newest version is bad, the site has no older one to point a document
+  at: it takes the next publication, or an organisation's own copy. A version
+  is served again by building the site with it kept.

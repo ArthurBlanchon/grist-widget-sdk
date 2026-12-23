@@ -54,7 +54,7 @@ test("a target inside the site's own routes is a real route", () => {
 
 test("an older widget version's page sends the frame to its major's channel, with what Grist wrote in the address", () => {
   const page = supersededVersionPage("v0")
-  const script = /<script>(.*)<\/script>/.exec(page)[1]
+  const script = page.split("<script>")[1].split("</script>")[0]
   let sentTo
   runInNewContext(script, { location: { search: "?access=full&readonly=true", hash: "#a", replace: (url) => (sentTo = url) } })
   assert.equal(sentTo, "../v0/?access=full&readonly=true#a")

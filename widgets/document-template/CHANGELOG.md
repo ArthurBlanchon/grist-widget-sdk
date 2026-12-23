@@ -2,6 +2,11 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.4.0 (2026-12-23)
+
+- Security: a document no longer loads anything from the web, and a link in it is text, on screen and in the PDF. A template could send the row's cells to another site through such an address. If you pinned an earlier version, move to this one or to `v0`.
+- An image from the web is no longer shown, and the widget says so. To put your logo back, edit the template, place the cursor and choose "Add an image" (100 KB at most): the image is kept in the template.
+
 ## 0.3.2 (2026-12-23)
 
 - About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works.

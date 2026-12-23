@@ -26,12 +26,17 @@ function dateText(date: Date, locale: string): string {
 
 /** A formula's error or a record, as Grist's cell shows it, whether the plugin API or `decodeGristValue` decoded it. */
 function objectText(value: object): string {
-  const { __error, type, __ref, tableId, rowId } = value as { __error?: unknown; type?: unknown; __ref?: unknown; tableId?: unknown; rowId?: unknown }
-  if (__error === true) return type === "ZeroDivisionError" ? "#DIV/0!" : `#${String(type)}`
+  const { __error, type, message, traceback, __ref, tableId, rowId } = value as Record<string, unknown>
+  if (__error === true) {
+    if (type === "ZeroDivisionError") return "#DIV/0!"
+    if (type === "InvalidTypedValue") return `#Invalid ${String(message)}: ${String(traceback)}`
+    return `#${String(type)}`
+  }
   // Grist's empty reference is row 0.
   if (__ref === true) return !rowId ? "" : typeof tableId === "string" ? `${tableId}[${String(rowId)}]` : `#${String(rowId)}`
-  // The plugin API's own objects write themselves as Grist does.
-  return value.toString === Object.prototype.toString ? JSON.stringify(value) : String(value)
+  // The plugin API's own objects write themselves as Grist does; a formula's dict is data, whatever its keys.
+  const own = Object.getPrototypeOf(value) as object | null
+  return own === null || own === Object.prototype ? JSON.stringify(value) : String(value)
 }
 
 /**

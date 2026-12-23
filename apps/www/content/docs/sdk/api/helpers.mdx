@@ -80,7 +80,9 @@ A date and time needs its column's time zone: a `Date` that carries a
 `timezone` is written with its time, on that clock
 (`11/30/2026, 9:30 PM`). `checkGristCell(type, value)` and
 `decodeGristValue(value, column)` add it from the column's type
-(`"DateTime:America/New_York"`). Without it, only the UTC day is written.
+(`"DateTime:America/New_York"`), UTC when it names none; the dates Grist sends
+for a mapped column carry their column's. A `Date` without one is written as
+its UTC day.
 
 ```tsx
 import { cellText, useWidgetLanguage } from "grist-widget-sdk"

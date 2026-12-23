@@ -26,6 +26,9 @@ describe("cellText", () => {
       expect(cellText(cell, "fr")).toBe("30/11/2026 21:30")
     }
     expect(cellText(decodeGristValue(["D", at, "Nowhere/None"]), "fr")).toBe("01/12/2026 2:30")
+    // Declared with no zone, seconds (the emulator's) keep their time: Grist's own dates carry theirs.
+    const declared = checkGristCell("DateTime", at)
+    expect(cellText(declared.ok && declared.value, "fr")).toBe("01/12/2026 2:30")
   })
 
   it("makes one format for all the cells of a language", () => {
@@ -54,7 +57,9 @@ describe("cellText", () => {
   it("writes a formula's error and a record as Grist's cell shows them, any other object as JSON", () => {
     expect(cellText(decodeGristValue(["E", "ZeroDivisionError"]), "en")).toBe("#DIV/0!")
     expect(cellText(decodeGristValue(["E", "TypeError", "no"]), "en")).toBe("#TypeError")
+    expect(cellText(decodeGristValue(["E", "InvalidTypedValue", "Numeric", "abc"]), "en")).toBe("#Invalid Numeric: abc")
     expect(cellText(decodeGristValue(["R", "People", 2]), "en")).toBe("People[2]")
+    expect(cellText(decodeGristValue(["r", "People", [1, 2]]), "en")).toBe("People[1], People[2]")
     // The plugin API's own error object.
     class RaisedException {
       toString() {
@@ -63,5 +68,6 @@ describe("cellText", () => {
     }
     expect(cellText(new RaisedException(), "en")).toBe("#DIV/0!")
     expect(cellText({ a: 1 }, "en")).toBe('{"a":1}')
+    expect(cellText({ toString: 1 }, "en")).toBe('{"toString":1}')
   })
 })

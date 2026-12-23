@@ -21,8 +21,8 @@ export type GristEncodedDateTime = ["D", number, string]
 export type GristEncodedDate = ["d", number]
 /** `["R", tableId, rowId]` — explicit reference. */
 export type GristEncodedRef = ["R", string, number]
-/** `["r", rowId]` — bare reference (when table is contextual). */
-export type GristEncodedBareRef = ["r", number]
+/** `["r", rowId]` — bare reference (when table is contextual); `["r", tableId, rowIds]` — several records. */
+export type GristEncodedBareRef = ["r", number] | ["r", string, number[]]
 /** `["P", encoded]` — pending marker. */
 export type GristEncodedPending = ["P"]
 
@@ -32,7 +32,7 @@ export type GristDecodedValue =
   | string
   | number
   | boolean
-  | Date
+  | (Date & { timezone?: string })
   | GristDecodedValue[]
   | { __error: true; type: string; message?: string; traceback?: string }
   | { __ref: true; tableId?: string; rowId: number }
@@ -121,6 +121,8 @@ export function decodeGristValue(value: unknown, column?: GristReplicaColumn): G
           rowId: typeof value[2] === "number" ? value[2] : 0,
         }
       case "r":
+        // A formula's several records: the table, then their row ids.
+        if (Array.isArray(value[2])) return value[2].map((rowId) => decodeGristValue(["R", value[1], rowId]))
         return { __ref: true, rowId: typeof value[1] === "number" ? value[1] : 0 }
       case "P":
         return null

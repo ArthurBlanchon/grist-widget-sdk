@@ -1,8 +1,8 @@
 {
   "slug": "kanban-board",
-  "version": "0.16.5",
-  "commit": "b7b2d1d546c386c1c2ff62ca88faef86b91c7fdd",
-  "released": "2026-12-22T18:13:07.084Z",
-  "changes": "- In a card's panel, a field that can't be edited (a formula, a list of references, attachments) reads as its column shows it: a date as your language writes it (a date and time on the column's clock), a reference as the row it points to, an attachment as its file's name. Before, it showed what Grist stores: a number for a date, a row number for a reference.\n- A cell left as it was never blocks Save: text in a number column (\"n/a\") no longer keeps the other fields of its row from being saved.\n- Text in a date and time column (\"soon\") no longer stops the widget when a card's panel opens on its row.\n- If Grist refuses to give the table's columns again, a card's panel keeps the fields it had.",
+  "version": "0.16.6",
+  "commit": "ccbf605f179391c50361ac46c25b77494a1f765e",
+  "released": "2026-12-23T08:52:51.915Z",
+  "changes": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works.",
   "changelog": "CHANGELOG.md"
 }

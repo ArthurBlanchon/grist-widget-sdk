@@ -1,8 +1,8 @@
 {
   "slug": "record-editor",
-  "version": "0.4.0",
-  "commit": "b7b2d1d546c386c1c2ff62ca88faef86b91c7fdd",
-  "released": "2026-12-22T18:13:08.354Z",
-  "changes": "- Fields no longer has to be mapped. With no column mapped to Fields, the form shows every column of the table, and Save writes only the cells you changed.\n- In that mode the settings (Grist's \"Open configuration\") have a \"Form\" section: hide a field or move it up or down, for everyone using the document.\n- A document that maps columns to Fields keeps its form: the mapping decides which fields show, and the settings say so.\n- A field that can't be edited reads as its column shows it: a formula of type Date or DateTime as your language writes dates (a date and time on the column's clock), attachments as their files' names. With no column mapped, a reference reads as the row it points to.\n- A cell left as it was never blocks Save: text in a number column (\"n/a\") no longer keeps the other fields of its row from being saved.\n- Text in a date and time column (\"soon\") no longer stops the widget when the form opens on its row.",
+  "version": "0.4.1",
+  "commit": "ccbf605f179391c50361ac46c25b77494a1f765e",
+  "released": "2026-12-23T08:52:55.420Z",
+  "changes": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works.",
   "changelog": "CHANGELOG.md"
 }

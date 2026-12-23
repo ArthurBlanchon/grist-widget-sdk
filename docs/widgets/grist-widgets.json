@@ -13,11 +13,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-22T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-23T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/attachment-viewer",
       "license": "MIT"
     }
@@ -36,11 +36,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-22T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-23T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/bulk-editor",
       "license": "MIT"
     }
@@ -50,7 +50,7 @@
     "url": "https://ArthurBlanchon.github.io/grist-widget-sdk/widgets/chart-builder/v0/",
     "widgetId": "@grist-widgets/chart-builder/v0",
     "published": true,
-    "accessLevel": "full",
+    "accessLevel": "read table",
     "renderAfterReady": false,
     "description": "Bar, line, area, pie, radar or combined charts of a table, grouped by a column, in the theme's colours.",
     "authors": [
@@ -59,11 +59,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-22T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-23T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/chart-builder",
       "license": "MIT"
     }
@@ -82,11 +82,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-22T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-23T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/document-template",
       "license": "MIT"
     }
@@ -105,11 +105,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-22T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-23T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/duplicate-finder",
       "license": "MIT"
     }
@@ -128,11 +128,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-22T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-23T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/file-uploader",
       "license": "MIT"
     }
@@ -151,11 +151,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-22T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-23T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.7.2",
+      "version": "0.7.3",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/gantt",
       "license": "MIT"
     }
@@ -174,11 +174,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-22T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-23T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/grouped-view",
       "license": "MIT"
     }
@@ -197,11 +197,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-22T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-23T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.16.5",
+      "version": "0.16.6",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/kanban-board",
       "license": "MIT"
     }
@@ -220,11 +220,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-22T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-23T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/mail-merge",
       "license": "MIT"
     }
@@ -243,11 +243,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-22T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-23T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/map",
       "license": "MIT"
     }
@@ -266,11 +266,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-22T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-23T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/mermaid-diagram",
       "license": "MIT"
     }
@@ -289,11 +289,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-22T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-23T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-editor",
       "license": "MIT"
     }
@@ -312,11 +312,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-22T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-23T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-selector",
       "license": "MIT"
     }
@@ -335,11 +335,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-22T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-23T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/schema-viewer",
       "license": "MIT"
     }
@@ -358,11 +358,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-22T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-23T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/signature-pad",
       "license": "MIT"
     }

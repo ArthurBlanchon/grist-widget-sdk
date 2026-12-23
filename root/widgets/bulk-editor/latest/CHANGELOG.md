@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.3.3 (2026-12-23)
+
+- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works.
+
 ## 0.3.2 (2026-12-22)
 
 - Mapping another column starts again: a value typed for the first column is no longer offered for the next one.

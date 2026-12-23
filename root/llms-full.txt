@@ -491,7 +491,7 @@ a file to copy. It sets up React, Tailwind, the `@` alias and Vitest
 - **Grist's plugin API, shipped with the widget.** `index.html` keeps the
   `docs.getgrist.com/grist-plugin-api.js` tag, which `pnpm dev` loads; the
   build replaces it with a pinned copy next to the page, checked by its
-  sha512, so a released widget runs no script but its own.
+  sha512, then minified, so a released widget runs no script but its own.
 - **The licences of what it ships**: `dist/licenses.json` (name, version,
   SPDX licence) and `dist/THIRD-PARTY-NOTICES.txt` (each package's licence
   and notice files).
@@ -3069,10 +3069,10 @@ widget says what to change in Grist.
 
 | Member | Access | Notes |
 | --- | --- | --- |
-| `widgetOptions` | `"read table"` | The options Grist stores for this widget, `null` until it sends them. With `optionsVersion`, migrated and without the version key. |
-| `optionsIssue` | `"read table"` | Why the widget may not write over its options (written by a newer version, or not migrated), or `null`. |
-| `setWidgetOptions(options)` | `"full"` | Replaces them (under `optionsVersion`, if declared); rejects while `optionsIssue` is set, except `setWidgetOptions({})`, which resets them. |
-| `patchWidgetOptions(patch)` | `"full"` | Merges `patch` into them, as the widget reads them; rejects while `optionsIssue` is set. |
+| `widgetOptions` | `"none"` | The options Grist stores for this widget, `null` until it sends them. With `optionsVersion`, migrated and without the version key. |
+| `optionsIssue` | `"none"` | Why the widget may not write over its options (written by a newer version, or not migrated), or `null`. |
+| `setWidgetOptions(options)` | `"none"` | Replaces them (under `optionsVersion`, if declared); rejects while `optionsIssue` is set, except `setWidgetOptions({})`, which resets them. |
+| `patchWidgetOptions(patch)` | `"none"` | Merges `patch` into them, as the widget reads them; rejects while `optionsIssue` is set. |
 | `configurationOpen` | `"none"` | `true` while the widget's configuration is open: Grist's "Open configuration" (with `hasCustomOptions: true`) or `openConfiguration()` opened it. With an exported `Settings`, `mountGristWidget()` draws the view ([Widget options](/docs/sdk/guide/widget-options#a-settings-view)). |
 | `optionsDraft` | `"none"` | `true` once the widget's own write to its options comes back: Grist holds it as a draft of the section until its Save. `false` again on Grist's Revert, and when the configuration opens or closes (Grist tells a widget nothing on Save). |
 | `openConfiguration()` | `"none"` | Opens it from the widget, as Grist's button does. |
@@ -4297,7 +4297,9 @@ await w.setWidgetOptions({ compact: true })   // replace it (setWidgetOptions({}
 ```
 
 `widgetOptions` follows Grist: after a write, Grist sends the options back
-and the widget re-renders, with no re-fetch. Writing needs `"full"` access.
+and the widget re-renders, with no re-fetch. Reading and writing them needs
+no access to the document: they work at every `requiredAccess`, `"none"`
+included. Don't ask for `"full"` to save a setting.
 In Grist, a widget's write is a draft of the section: its menu offers Save
 and Revert, and the options are kept once someone saves.
 
@@ -4341,7 +4343,7 @@ import { defineGristWidget } from "grist-widget-sdk"
 
 export const widget = defineGristWidget({
   title: "Board",
-  requiredAccess: "full",
+  requiredAccess: "read table",
 })
 
 export default function App() {
@@ -4431,7 +4433,7 @@ const migrate: MigrateWidgetOptions = (options, fromVersion) =>
 
 export const widget = defineGristWidget({
   title: "Board",
-  requiredAccess: "full",
+  requiredAccess: "read table",
   optionsVersion: 2,
   migrate,
 })
@@ -5000,7 +5002,7 @@ copy of Grist's plugin API, its fonts and its Content Security Policy. The
 versions load Grist's plugin API from `docs.getgrist.com`, and the first
 ones have no Content Security Policy.
 
-1. Copy the releases (about 280 MB on disk, every version of every widget):
+1. Copy the releases (about 310 MB on disk, every version of every widget):
    ```bash
    git clone --depth 1 --branch widgets-dist https://github.com/ArthurBlanchon/grist-widget-sdk.git grist-widgets
    ```

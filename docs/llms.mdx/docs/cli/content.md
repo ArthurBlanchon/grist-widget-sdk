@@ -427,7 +427,7 @@ a file to copy. It sets up React, Tailwind, the `@` alias and Vitest
 - **Grist's plugin API, shipped with the widget.** `index.html` keeps the
   `docs.getgrist.com/grist-plugin-api.js` tag, which `pnpm dev` loads; the
   build replaces it with a pinned copy next to the page, checked by its
-  sha512, so a released widget runs no script but its own.
+  sha512, then minified, so a released widget runs no script but its own.
 - **The licences of what it ships**: `dist/licenses.json` (name, version,
   SPDX licence) and `dist/THIRD-PARTY-NOTICES.txt` (each package's licence
   and notice files).

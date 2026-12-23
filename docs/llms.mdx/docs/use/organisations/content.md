@@ -25,7 +25,7 @@ copy of Grist's plugin API, its fonts and its Content Security Policy. The
 versions load Grist's plugin API from `docs.getgrist.com`, and the first
 ones have no Content Security Policy.
 
-1. Copy the releases (about 280 MB on disk, every version of every widget):
+1. Copy the releases (about 310 MB on disk, every version of every widget):
    ```bash
    git clone --depth 1 --branch widgets-dist https://github.com/ArthurBlanchon/grist-widget-sdk.git grist-widgets
    ```

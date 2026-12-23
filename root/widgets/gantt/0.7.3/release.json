@@ -1,0 +1,8 @@
+{
+  "slug": "gantt",
+  "version": "0.7.3",
+  "commit": "ccbf605f179391c50361ac46c25b77494a1f765e",
+  "released": "2026-12-23T08:52:50.389Z",
+  "changes": "- The dots that mark each group are five distinct colours (blue, orange, teal, violet, magenta), in the light theme and in the dark one. Before, they were five greys. A group from a Choice column keeps its colour in Grist.\n- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter.",
+  "changelog": "CHANGELOG.md"
+}

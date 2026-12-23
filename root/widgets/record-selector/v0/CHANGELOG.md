@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.3.2 (2026-12-23)
+
+- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works.
+
 ## 0.3.1 (2026-12-22)
 
 - While searching, "35 of 1,200 rows" and "Showing the first 200 of 1,200 matching rows" write their counts the way your language writes numbers, as they already did when nothing is searched.

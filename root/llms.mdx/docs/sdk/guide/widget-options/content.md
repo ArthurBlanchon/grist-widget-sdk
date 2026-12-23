@@ -15,7 +15,9 @@ await w.setWidgetOptions({ compact: true })   // replace it (setWidgetOptions({}
 ```
 
 `widgetOptions` follows Grist: after a write, Grist sends the options back
-and the widget re-renders, with no re-fetch. Writing needs `"full"` access.
+and the widget re-renders, with no re-fetch. Reading and writing them needs
+no access to the document: they work at every `requiredAccess`, `"none"`
+included. Don't ask for `"full"` to save a setting.
 In Grist, a widget's write is a draft of the section: its menu offers Save
 and Revert, and the options are kept once someone saves.
 
@@ -59,7 +61,7 @@ import { defineGristWidget } from "grist-widget-sdk"
 
 export const widget = defineGristWidget({
   title: "Board",
-  requiredAccess: "full",
+  requiredAccess: "read table",
 })
 
 export default function App() {
@@ -149,7 +151,7 @@ const migrate: MigrateWidgetOptions = (options, fromVersion) =>
 
 export const widget = defineGristWidget({
   title: "Board",
-  requiredAccess: "full",
+  requiredAccess: "read table",
   optionsVersion: 2,
   migrate,
 })

@@ -32,13 +32,18 @@
     "columnsNote": null,
     "accessNote": "`full`: a file's bytes are read from Grist's REST API with a short-lived\naccess token, which Grist gives only to a widget with full access. It\nalso saves the mode (viewer or gallery) in the widget's options. It\nwrites nothing to the document.",
     "network": null,
-    "version": "0.3.0",
+    "version": "0.3.1",
     "channel": "v0",
     "path": "/widgets/attachment-viewer/",
     "installUrl": "https://gristwidgets.com/widgets/attachment-viewer/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/attachment-viewer/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/attachment-viewer",
     "changes": [
+      {
+        "version": "0.3.1",
+        "date": "2026-12-23",
+        "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
+      },
       {
         "version": "0.3.0",
         "date": "2026-12-22",
@@ -58,11 +63,6 @@
         "version": "0.2.2",
         "date": "2026-11-21",
         "text": "- No more linking alert (\"Widget linking\") in a section that follows no other, or that no section follows: the widget works either way."
-      },
-      {
-        "version": "0.2.1",
-        "date": "2026-11-21",
-        "text": "- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on \"The Grist plugin did not load\". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else."
       }
     ]
   },
@@ -90,13 +90,18 @@
     "columnsNote": "The rows are the ones the section shows: its filters choose them.",
     "accessNote": "`full`: it writes the rows, and the column's type and choices are read\nfrom Grist's metadata.",
     "network": null,
-    "version": "0.3.2",
+    "version": "0.3.3",
     "channel": "v0",
     "path": "/widgets/bulk-editor/",
     "installUrl": "https://gristwidgets.com/widgets/bulk-editor/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/bulk-editor/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/bulk-editor",
     "changes": [
+      {
+        "version": "0.3.3",
+        "date": "2026-12-23",
+        "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
+      },
       {
         "version": "0.3.2",
         "date": "2026-12-22",
@@ -116,11 +121,6 @@
         "version": "0.2.5",
         "date": "2026-12-11",
         "text": "- Updated libraries (icons, styles, the build): no change in how it works."
-      },
-      {
-        "version": "0.2.4",
-        "date": "2026-11-28",
-        "text": "- Built with the latest version of grist-widget-sdk: nothing changes on screen."
       }
     ]
   },
@@ -130,7 +130,7 @@
     "category": "visualisation",
     "categoryLabel": "Visualisation",
     "status": "beta",
-    "access": "full",
+    "access": "read table",
     "description": "Bar, line, area, pie, radar or combined charts of a table, grouped by a column, in the theme's colours.",
     "license": "MIT",
     "job": "People who follow figures in Grist (sales by month, hours by project,\nbudget by category) chart them beyond Grist's own charts: stacked bars,\nbars and lines together, areas, pie, radar. They pick the kind of chart\nand how rows are totalled in the widget, and the choice is kept.",
@@ -156,15 +156,20 @@
       }
     ],
     "columnsNote": null,
-    "accessNote": "`full`: the kind of chart and the total are saved in the widget's\noptions, and the series' names are the columns' labels, which only full\naccess reads. It writes nothing to the document.",
+    "accessNote": "`read table`: it only reads the rows. The kind of chart and the total are\nsaved in the widget's options, which needs no more. A series is named\nafter its column's id (`Net_revenue` reads \"Net revenue\"): Grist gives a\ncolumn's label only to a widget with full access. Where someone gives it\nthat access, the names are the labels.",
     "network": null,
-    "version": "0.4.0",
+    "version": "0.5.0",
     "channel": "v0",
     "path": "/widgets/chart-builder/",
     "installUrl": "https://gristwidgets.com/widgets/chart-builder/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/chart-builder/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/chart-builder",
     "changes": [
+      {
+        "version": "0.5.0",
+        "date": "2026-12-23",
+        "text": "- Asks only to read the table, no longer for full access to the document. Where you already gave it full access, nothing changes.\n- Without full access, a series is named after its column's ID in Grist, not its label: `Net_revenue` reads \"Net revenue\", and an accent or a symbol of the label is missing. To show the labels, give the widget full access in its settings in Grist.\n- The series are five distinct colours (blue, orange, teal, violet, magenta), in the light theme and in the dark one. Before, they were five greys.\n- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter."
+      },
       {
         "version": "0.4.0",
         "date": "2026-12-22",
@@ -184,11 +189,6 @@
         "version": "0.3.3",
         "date": "2026-11-26",
         "text": "- A list label that holds the choice \"L\" (a size, say) keeps it: `L, M` was drawn as `M`."
-      },
-      {
-        "version": "0.3.2",
-        "date": "2026-11-21",
-        "text": "- No more linking alert (\"Widget linking\") in a section that follows no other, or that no section follows: the widget works either way."
       }
     ]
   },
@@ -204,15 +204,20 @@
     "job": "People who produce documents from their data (a quote, a certificate, a\nletter, a delivery note) write an HTML template once, with the table's\ncolumns as placeholders, and get the selected row's document, ready to\nprint or save as PDF. In list mode, a repeated section makes one document\nof all the section's rows: a report, a price list.\n\nGrist has no printing beyond its own views; its official gallery has\nfixed invoice and label widgets. This one takes any layout.",
     "columns": [],
     "columnsNote": "None to map: the template names the table's columns, `{{ColumnId}}`.\nGrist sends the widget every column of the selected row.",
-    "accessNote": "`full`: the template is saved in the widget's options, which only a\nwidget with full access can write. It writes nothing to the document.",
+    "accessNote": "`full`: the table's columns and their types, which tell a date from a\nnumber, are read from the document's metadata, which Grist gives only to a\nwidget with full access. It writes nothing to the document.",
     "network": null,
-    "version": "0.3.1",
+    "version": "0.3.2",
     "channel": "v0",
     "path": "/widgets/document-template/",
     "installUrl": "https://gristwidgets.com/widgets/document-template/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/document-template/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/document-template",
     "changes": [
+      {
+        "version": "0.3.2",
+        "date": "2026-12-23",
+        "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
+      },
       {
         "version": "0.3.1",
         "date": "2026-12-22",
@@ -232,11 +237,6 @@
         "version": "0.2.4",
         "date": "2026-11-28",
         "text": "- Built with the latest version of grist-widget-sdk: nothing changes on screen."
-      },
-      {
-        "version": "0.2.3",
-        "date": "2026-11-26",
-        "text": "- A list whose first choice is \"L\" (a size, say) keeps it in the document: `L, XL` was filled in as `XL`."
       }
     ]
   },
@@ -264,13 +264,18 @@
     "columnsNote": "The rows compared are the ones the section shows: its filters choose them.",
     "accessNote": "`full`: a merge deletes rows and writes cells in every table that refers\nto them, and the report reads the column types from Grist's metadata.",
     "network": null,
-    "version": "0.4.0",
+    "version": "0.4.1",
     "channel": "v0",
     "path": "/widgets/duplicate-finder/",
     "installUrl": "https://gristwidgets.com/widgets/duplicate-finder/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/duplicate-finder/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/duplicate-finder",
     "changes": [
+      {
+        "version": "0.4.1",
+        "date": "2026-12-23",
+        "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
+      },
       {
         "version": "0.4.0",
         "date": "2026-12-22",
@@ -290,11 +295,6 @@
         "version": "0.3.3",
         "date": "2026-11-26",
         "text": "- A list holding the choice \"L\" (a size, say) is compared, and counted as filled, with that choice: every \"L\" in it was left out, so `L, M` and `M` looked the same."
-      },
-      {
-        "version": "0.3.2",
-        "date": "2026-11-21",
-        "text": "- No more linking alert (\"Widget linking\") in a section that follows no other, or that no section follows: the widget works either way."
       }
     ]
   },
@@ -322,13 +322,18 @@
     "columnsNote": null,
     "accessNote": "`full`: it uploads files to the document, writes the row's attachments\ncell, saves its limits in the widget's options, and reads the files'\nnames from Grist's attachments table.",
     "network": null,
-    "version": "0.3.0",
+    "version": "0.3.1",
     "channel": "v0",
     "path": "/widgets/file-uploader/",
     "installUrl": "https://gristwidgets.com/widgets/file-uploader/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/file-uploader/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/file-uploader",
     "changes": [
+      {
+        "version": "0.3.1",
+        "date": "2026-12-23",
+        "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
+      },
       {
         "version": "0.3.0",
         "date": "2026-12-22",
@@ -348,11 +353,6 @@
         "version": "0.2.2",
         "date": "2026-11-21",
         "text": "- The alert shown while its section follows no other now says where to link it: SELECT BY, in the widget's panel, Data."
-      },
-      {
-        "version": "0.2.1",
-        "date": "2026-11-21",
-        "text": "- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on \"The Grist plugin did not load\". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else."
       }
     ]
   },
@@ -429,13 +429,18 @@
     "columnsNote": "A row without a start or an end date is not shown; the header says how\nmany.",
     "accessNote": "`full`: moving a bar writes the row's dates, the side panel writes and\ndeletes the task's row, and the Choice colours and the form's fields are\nread from the columns' settings, which only full access reads.",
     "network": null,
-    "version": "0.7.2",
+    "version": "0.7.3",
     "channel": "v0",
     "path": "/widgets/gantt/",
     "installUrl": "https://gristwidgets.com/widgets/gantt/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/gantt/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/gantt",
     "changes": [
+      {
+        "version": "0.7.3",
+        "date": "2026-12-23",
+        "text": "- The dots that mark each group are five distinct colours (blue, orange, teal, violet, magenta), in the light theme and in the dark one. Before, they were five greys. A group from a Choice column keeps its colour in Grist.\n- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter."
+      },
       {
         "version": "0.7.2",
         "date": "2026-12-22",
@@ -455,11 +460,6 @@
         "version": "0.6.1",
         "date": "2026-12-22",
         "text": "- Under the title, counts of one read \"1 task\", \"1 row\" and \"1 group\", and \"1 row without dates not shown\". These counts are written the way your language writes numbers (\"1,000\", \"1 000\")."
-      },
-      {
-        "version": "0.6.0",
-        "date": "2026-12-21",
-        "text": "- The messages around the chart (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- When the chart opens, today stays where it belongs, a quarter into the view: it could open a pixel or so off while the page around the widget was still settling.\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
       }
     ]
   },
@@ -513,15 +513,20 @@
       }
     ],
     "columnsNote": "Grouped by a Ref column, a group shows the referenced row's id: map a\nformula column such as `$Client.Name` instead.",
-    "accessNote": "`read table`: it only reads the rows, and filters the linked widgets.\nThe total (sum, average, minimum, maximum) is chosen in the widget, for\nthe session: saving it would need `full` access, which a read-only view\nshould not ask for.",
+    "accessNote": "`read table`: it only reads the rows, and filters the linked widgets.\nThe chosen total is saved in the widget's options, which needs no more.",
     "network": null,
-    "version": "0.4.0",
+    "version": "0.5.0",
     "channel": "v0",
     "path": "/widgets/grouped-view/",
     "installUrl": "https://gristwidgets.com/widgets/grouped-view/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/grouped-view/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/grouped-view",
     "changes": [
+      {
+        "version": "0.5.0",
+        "date": "2026-12-23",
+        "text": "- The total you choose (sum, average, minimum or maximum) can be kept: save the widget in Grist, as for its other settings, and it opens on that total. Before, it went back to the sum each time.\n- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter."
+      },
       {
         "version": "0.4.0",
         "date": "2026-12-22",
@@ -541,11 +546,6 @@
         "version": "0.3.4",
         "date": "2026-11-26",
         "text": "- A ChoiceList row whose first choice is \"L\" (a size, say) is counted under L too: it was counted only under its other choices."
-      },
-      {
-        "version": "0.3.3",
-        "date": "2026-11-21",
-        "text": "- No more linking alert (\"Widget linking\") in a section that follows no other, or that no section follows: the widget works either way."
       }
     ]
   },
@@ -640,13 +640,18 @@
     "columnsNote": null,
     "accessNote": "`full`: moving a card writes its Status (and its Position and Lane, when mapped), and the column order is saved in\nthe widget's options. Adding a column on a Choice Status adds the choice to\nthat column. Cards are added, edited and deleted from the board, each a row\nof the table.",
     "network": null,
-    "version": "0.16.5",
+    "version": "0.16.6",
     "channel": "v0",
     "path": "/widgets/kanban-board/",
     "installUrl": "https://gristwidgets.com/widgets/kanban-board/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/kanban-board/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/kanban-board",
     "changes": [
+      {
+        "version": "0.16.6",
+        "date": "2026-12-23",
+        "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
+      },
       {
         "version": "0.16.5",
         "date": "2026-12-22",
@@ -666,11 +671,6 @@
         "version": "0.16.2",
         "date": "2026-12-22",
         "text": "- The demo shows links with a label: its Link column has Grist's HyperLink cell format, so a cell written as a label then its address (\"Venue https://example.com/venue\") shows \"Venue\" as the link on the card. Nothing changes in the widget itself."
-      },
-      {
-        "version": "0.16.1",
-        "date": "2026-12-22",
-        "text": "- A count of one reads \"1 card\", \"1 more column\" and \"1 more lane\", not \"1 cards\". In French, zero takes the singular too (\"0 carte\"). When every card is shown, their count is written the way your language writes numbers (\"1,000 cards\")."
       }
     ]
   },
@@ -707,15 +707,20 @@
       }
     ],
     "columnsNote": "The rows are the ones the section shows: its filters choose them. The\nplaceholders can name any column of the table the person can read (the\ndocument's access rules apply), hidden from the section or not: Grist sends\na mapped widget only its mapped columns, so the widget reads the others from\nthe table. A reference shows the text of its column, as in the table.",
-    "accessNote": "`full`: the template is saved in the widget's options, and the Sent\ncolumn is written, which both need full access.",
+    "accessNote": "`full`: the Sent column is written, and the placeholders' columns that\naren't mapped are read from the table itself, which both need full access.",
     "network": null,
-    "version": "0.4.1",
+    "version": "0.4.2",
     "channel": "v0",
     "path": "/widgets/mail-merge/",
     "installUrl": "https://gristwidgets.com/widgets/mail-merge/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/mail-merge/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/mail-merge",
     "changes": [
+      {
+        "version": "0.4.2",
+        "date": "2026-12-23",
+        "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
+      },
       {
         "version": "0.4.1",
         "date": "2026-12-22",
@@ -735,11 +740,6 @@
         "version": "0.3.4",
         "date": "2026-11-28",
         "text": "- Built with the latest version of grist-widget-sdk: nothing changes on screen."
-      },
-      {
-        "version": "0.3.3",
-        "date": "2026-11-26",
-        "text": "- A list whose first choice is \"L\" (a size, say) keeps it in the e-mail: `L, M` was written as `M`."
       }
     ]
   },
@@ -812,14 +812,19 @@
     ],
     "columnsNote": "The mode follows the mapping: points when Latitude and Longitude are\nmapped, otherwise countries when Country is.",
     "accessNote": "`read table`: it reads the rows and moves the selection.",
-    "network": "The base map's tiles and fonts come from CARTO's basemaps\n(`basemaps.cartocdn.com`), mapcn's default: the widget's only network\ncalls. The countries' shapes are Natural Earth's (public domain), served\nwith the widget.",
-    "version": "0.4.0",
+    "network": "The base map's tiles and fonts come from CARTO's basemaps\n(`basemaps.cartocdn.com`), mapcn's default: the widget's only network\ncalls. On a network that blocks them, the widget draws its points or its\ncountries without a base map. The countries' shapes are Natural Earth's\n(public domain), served with the widget.",
+    "version": "0.5.0",
     "channel": "v0",
     "path": "/widgets/map/",
     "installUrl": "https://gristwidgets.com/widgets/map/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/map/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/map",
     "changes": [
+      {
+        "version": "0.5.0",
+        "date": "2026-12-23",
+        "text": "- When the base map can't be reached from your network (its host is blocked, or doesn't answer within ten seconds), the points or the countries are shown without it, and the widget says so. Before, the map never finished loading.\n- France, Norway, Taiwan and Kosovo are coloured like the other countries. Before, their rows were counted but the country stayed blank.\n- Categories are told apart by five distinct colours (blue, orange, teal, violet, magenta), in the light theme and in the dark one, and the countries go from a light blue to a dark one (the other way in the dark theme). Before, both were greys.\n- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter."
+      },
       {
         "version": "0.4.0",
         "date": "2026-12-22",
@@ -839,11 +844,6 @@
         "version": "0.3.3",
         "date": "2026-11-26",
         "text": "- A list label or category that holds the choice \"L\" (a size, say) keeps it: every \"L\" in it was left out."
-      },
-      {
-        "version": "0.3.2",
-        "date": "2026-11-21",
-        "text": "- No more linking alert (\"Widget linking\") in a section that follows no other, or that no section follows: the widget works either way."
       }
     ]
   },
@@ -898,13 +898,18 @@
     "columnsNote": "The mode follows the mapping: rows mode when From and To are mapped,\notherwise cell mode.",
     "accessNote": "`read table`: it only reads.",
     "network": null,
-    "version": "0.4.0",
+    "version": "0.4.1",
     "channel": "v0",
     "path": "/widgets/mermaid-diagram/",
     "installUrl": "https://gristwidgets.com/widgets/mermaid-diagram/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/mermaid-diagram/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/mermaid-diagram",
     "changes": [
+      {
+        "version": "0.4.1",
+        "date": "2026-12-23",
+        "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
+      },
       {
         "version": "0.4.0",
         "date": "2026-12-22",
@@ -924,11 +929,6 @@
         "version": "0.3.3",
         "date": "2026-11-21",
         "text": "- No more linking alert (\"Widget linking\") in a section that follows no other, or that no section follows: the widget works either way."
-      },
-      {
-        "version": "0.3.2",
-        "date": "2026-11-21",
-        "text": "- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on \"The Grist plugin did not load\". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else."
       }
     ]
   },
@@ -956,13 +956,18 @@
     "columnsNote": "Each field takes its type, label, choices and referenced table from its\nGrist column, read with `listColumns`.\n\n| Grist type | Field |\n| --- | --- |\n| Text, Any | a text box |\n| Numeric, Int | a number box, checked |\n| Bool | a switch |\n| Date | a date picker |\n| DateTime | a date and time picker, in the column's time zone |\n| Choice | a list of the column's choices |\n| ChoiceList | a toggle for each of the column's choices |\n| Ref | a list of the referenced table's rows, by the column they show |\n| RefList, Attachments, formula columns | shown, not editable |",
     "accessNote": "`full`: it writes the row, and reading the columns' types, choices and\nreferenced tables needs Grist's metadata tables, which only full access\nreads.",
     "network": null,
-    "version": "0.4.0",
+    "version": "0.4.1",
     "channel": "v0",
     "path": "/widgets/record-editor/",
     "installUrl": "https://gristwidgets.com/widgets/record-editor/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/record-editor/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-editor",
     "changes": [
+      {
+        "version": "0.4.1",
+        "date": "2026-12-23",
+        "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
+      },
       {
         "version": "0.4.0",
         "date": "2026-12-22",
@@ -982,11 +987,6 @@
         "version": "0.2.5",
         "date": "2026-12-01",
         "text": "- Nothing changes in how it works: its form is now shared with the Kanban board's side panel, so a fix to one reaches both."
-      },
-      {
-        "version": "0.2.4",
-        "date": "2026-11-28",
-        "text": "- A ChoiceList whose first choice is \"E\" (a grade, say) shows its choices: the form took the cell for a formula error and showed none selected."
       }
     ]
   },
@@ -1032,13 +1032,18 @@
     "columnsNote": null,
     "accessNote": "`read table`: it only reads the rows and moves the selection.",
     "network": null,
-    "version": "0.3.1",
+    "version": "0.3.2",
     "channel": "v0",
     "path": "/widgets/record-selector/",
     "installUrl": "https://gristwidgets.com/widgets/record-selector/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/record-selector/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-selector",
     "changes": [
+      {
+        "version": "0.3.2",
+        "date": "2026-12-23",
+        "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
+      },
       {
         "version": "0.3.1",
         "date": "2026-12-22",
@@ -1058,11 +1063,6 @@
         "version": "0.2.3",
         "date": "2026-11-28",
         "text": "- Built with the latest version of grist-widget-sdk: nothing changes on screen."
-      },
-      {
-        "version": "0.2.2",
-        "date": "2026-11-21",
-        "text": "- The alert shown while no section follows it now says how to link one: SELECT BY, in that section's panel, Data."
       }
     ]
   },
@@ -1080,13 +1080,18 @@
     "columnsNote": "None: the widget reads the whole document, whatever its section shows.",
     "accessNote": "`full`: the columns, their types and formulas are in Grist's metadata\ntables, which a widget reads with full access. It writes nothing.",
     "network": null,
-    "version": "0.3.0",
+    "version": "0.3.1",
     "channel": "v0",
     "path": "/widgets/schema-viewer/",
     "installUrl": "https://gristwidgets.com/widgets/schema-viewer/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/schema-viewer/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/schema-viewer",
     "changes": [
+      {
+        "version": "0.3.1",
+        "date": "2026-12-23",
+        "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
+      },
       {
         "version": "0.3.0",
         "date": "2026-12-22",
@@ -1106,11 +1111,6 @@
         "version": "0.2.1",
         "date": "2026-11-21",
         "text": "- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on \"The Grist plugin did not load\". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else."
-      },
-      {
-        "version": "0.2.0",
-        "date": "2026-11-16",
-        "text": "- \"Report a problem\": when a change fails to save, or if the widget ever stops working, a link opens this widget's bug form, filled in with its name and version. Nothing is sent from your document: you write what you choose.\n- If the widget stops working, it says so, with a button to reload it, instead of showing an empty panel."
       }
     ]
   },
@@ -1157,13 +1157,18 @@
     "columnsNote": null,
     "accessNote": "`full`: it uploads the image to the document and writes the row.",
     "network": null,
-    "version": "0.3.0",
+    "version": "0.3.1",
     "channel": "v0",
     "path": "/widgets/signature-pad/",
     "installUrl": "https://gristwidgets.com/widgets/signature-pad/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/signature-pad/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/signature-pad",
     "changes": [
+      {
+        "version": "0.3.1",
+        "date": "2026-12-23",
+        "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
+      },
       {
         "version": "0.3.0",
         "date": "2026-12-22",
@@ -1183,11 +1188,6 @@
         "version": "0.2.2",
         "date": "2026-11-21",
         "text": "- The alert shown while its section follows no other now says where to link it: SELECT BY, in the widget's panel, Data."
-      },
-      {
-        "version": "0.2.1",
-        "date": "2026-11-21",
-        "text": "- The widget loads again: Grist started serving its plugin script as a development build that this widget's security policy refuses, which left every copy on \"The Grist plugin did not load\". The widget now ships its own copy of Grist's plugin script, a fixed version without that problem, and runs no script from anywhere else."
       }
     ]
   }

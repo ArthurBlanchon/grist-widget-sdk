@@ -2,6 +2,11 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.5.0 (2026-12-23)
+
+- The total you choose (sum, average, minimum or maximum) can be kept: save the widget in Grist, as for its other settings, and it opens on that total. Before, it went back to the sum each time.
+- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter.
+
 ## 0.4.0 (2026-12-22)
 
 - The messages around the widget (alerts, the column mapping's notices, the settings' "Back to widget") are in French too when your browser prefers French.

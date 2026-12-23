@@ -1,0 +1,8 @@
+{
+  "slug": "chart-builder",
+  "version": "0.5.0",
+  "commit": "ccbf605f179391c50361ac46c25b77494a1f765e",
+  "released": "2026-12-23T08:52:47.368Z",
+  "changes": "- Asks only to read the table, no longer for full access to the document. Where you already gave it full access, nothing changes.\n- Without full access, a series is named after its column's ID in Grist, not its label: `Net_revenue` reads \"Net revenue\", and an accent or a symbol of the label is missing. To show the labels, give the widget full access in its settings in Grist.\n- The series are five distinct colours (blue, orange, teal, violet, magenta), in the light theme and in the dark one. Before, they were five greys.\n- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter.",
+  "changelog": "CHANGELOG.md"
+}

@@ -1,8 +1,8 @@
 {
   "slug": "bulk-editor",
-  "version": "0.3.2",
-  "commit": "b7b2d1d546c386c1c2ff62ca88faef86b91c7fdd",
-  "released": "2026-12-22T18:13:04.437Z",
-  "changes": "- Mapping another column starts again: a value typed for the first column is no longer offered for the next one.\n- A date and time column holding text (\"soon\") no longer stops the widget, and Undo puts text a date column held back as that text, never as a date read from it.",
+  "version": "0.3.3",
+  "commit": "ccbf605f179391c50361ac46c25b77494a1f765e",
+  "released": "2026-12-23T08:52:46.476Z",
+  "changes": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works.",
   "changelog": "CHANGELOG.md"
 }

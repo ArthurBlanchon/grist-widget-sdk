@@ -8,7 +8,7 @@ import { Textarea } from "@shared/ui/textarea"
 import { reportUrl } from "@shared/report-url"
 
 import { messages } from "./messages"
-import { defaultTemplate, hasSection, page, placeholders, render, type Row } from "./template"
+import { defaultTemplate, hasSection, hasWebFile, imageTag, MAX_IMAGE_KB, page, placeholders, render, type Row } from "./template"
 
 export const widget = defineGristWidget({
   title: "Document template",
@@ -29,7 +29,10 @@ export default function App() {
   const t = useMessages(messages)
   const locale = useWidgetLanguage()
   const frame = useRef<HTMLIFrameElement>(null)
+  const editor = useRef<HTMLTextAreaElement>(null)
+  const picker = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState<string | null>(null)
+  const [refused, setRefused] = useState<string | null>(null)
 
   // The table's columns and their types: a Date cell arrives as seconds, and only its type says so.
   const [types, setTypes] = useState<ReadonlyMap<string, string | undefined> | null>(null)
@@ -77,7 +80,23 @@ export default function App() {
   async function save() {
     if (draft === null) return
     await w.patchWidgetOptions({ template: draft })
+    close()
+  }
+
+  function close() {
     setDraft(null)
+    setRefused(null)
+  }
+
+  /** The image goes into the template where the cursor is: a document loads nothing from the web. */
+  async function addImage(file: File) {
+    const tag = await imageTag(file).catch(() => null)
+    setRefused(tag ? null : file.name)
+    const area = editor.current
+    if (!tag || !area) return
+    area.setRangeText(tag, area.selectionEnd, area.selectionEnd, "end")
+    // As if typed: React then sees what the person changes next.
+    area.dispatchEvent(new Event("input", { bubbles: true }))
   }
 
   const needsRow = !row && !hasSection(template)
@@ -88,7 +107,7 @@ export default function App() {
         <h1 className="flex-1 text-sm font-medium">{editing ? t("editing") : row ? t("rowTitle", { id: row.id }) : t("title")}</h1>
         {editing ? (
           <>
-            <Button size="sm" variant="outline" onClick={() => setDraft(null)}>
+            <Button size="sm" variant="outline" onClick={() => close()}>
               {t("cancel")}
             </Button>
             <Button size="sm" onClick={() => void save()} disabled={draft === saved}>
@@ -112,15 +131,43 @@ export default function App() {
           <label htmlFor="template" className="text-sm font-medium">
             {t("templateLabel")}
           </label>
-          <Textarea id="template" value={draft} onChange={(e) => setDraft(e.target.value)} className="max-h-64 font-mono text-xs" spellCheck={false} />
+          <Textarea ref={editor} id="template" value={draft} onChange={(e) => setDraft(e.target.value)} className="max-h-64 font-mono text-xs" spellCheck={false} />
           <p className="text-xs text-muted-foreground">{t("help")}</p>
           <p className="text-xs text-muted-foreground">{t("columns", { list: [...columns].join(", ") || "—" })}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => picker.current?.click()}>
+              {t("addImage")}
+            </Button>
+            <input
+              ref={picker}
+              type="file"
+              accept="image/*"
+              hidden
+              aria-label={t("addImage")}
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) void addImage(file)
+                e.target.value = ""
+              }}
+            />
+            {refused ? (
+              <p role="alert" className="text-xs text-destructive">
+                {t("imageRefused", { name: refused, max: MAX_IMAGE_KB })}
+              </p>
+            ) : null}
+          </div>
         </section>
       ) : null}
 
       {unknown.length ? (
         <p role="status" className="text-xs text-destructive">
           {t("unknown", { list: unknown.join(", ") })}
+        </p>
+      ) : null}
+
+      {!needsRow && hasWebFile(html) ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t("webFiles")}
         </p>
       ) : null}
 

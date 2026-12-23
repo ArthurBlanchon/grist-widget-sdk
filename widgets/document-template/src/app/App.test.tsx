@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, renderWithGrist, screen, waitFor, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
+import SPEC from "../../SPEC.md?raw"
 import App, { widget } from "./App"
 import { demo } from "./demo"
+import { MAX_IMAGE_KB } from "./template"
 
 afterEach(() => {
   cleanup()
@@ -134,6 +136,80 @@ describe("Document template", () => {
     const doc = screen.getByTitle("Le document")
     await waitFor(() => expect(doc.getAttribute("srcdoc")).toMatch(/<p>1\s234,5<\/p>/))
   })
+
+  it("AC-11 lets the document load images it holds itself, and nothing from the web", async () => {
+    setup('<img src="https://example.com/a.png?v={{Client}}"><p>{{Client}}</p>')
+    await shown("<p>Acme</p>")
+    const policy = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(frame().getAttribute("srcdoc")!)![1]!
+    expect(policy).toBe("default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:")
+    // The frame inherits the page's policy too: the catalog's base, with nothing added.
+    expect(SPEC).not.toMatch(/^csp:/m)
+    expect(frame().getAttribute("sandbox")).toBe("allow-same-origin allow-modals")
+  })
+
+  it.each([
+    ["a preconnect, which no policy covers", '<link rel="preconnect" href="https://{{Client}}.example.com">'],
+    ["any case, any spacing", '<LINK\nrel=preconnect href="//{{Client}}.example.com">'],
+    ["a tag whose name is a cell", '<{{Note}} rel="preconnect" href="https://{{Client}}.example.com">'],
+    ["a frame's own page", "<iframe srcdoc=\"<link rel=preconnect href='https://{{Client}}.example.com'>\"></iframe>"],
+    ["a shadow root", '<div><template shadowrootmode="open"><link rel="preconnect" href="https://{{Client}}.example.com"></template></div>'],
+    ["a link or an area", '<A href="https://example.com/?v={{Client}}">x</A><map><area href="https://example.com/?v={{Client}}"></map>'],
+    ["a link in a drawing", '<svg><a href="https://example.com/?v={{Client}}"><text>x</text></a></svg>'],
+    ["a link in a formula", '<math><mi href="https://example.com/?v={{Client}}">x</mi></math>'],
+    ["a meta or a base tag", '<meta http-equiv="x-dns-prefetch-control" content="on"><base target="_self">'],
+  ])("AC-11 makes tags that reach the web inert: %s", async (_, template) => {
+    const { emulator } = setup(`${template}<p>{{Client}}</p>`)
+    emulator.mutate.updateRow("Quotes", 1, { Note: "link" })
+    await shown("<p>Acme</p>")
+    const body = frame().getAttribute("srcdoc")!.split("<body>")[1]!
+    expect(body).not.toMatch(/<(link|meta|base|iframe|a|area|math)\b/i)
+  })
+
+  it("AC-11 keeps the text and the look of a link, and the layout of a full page pasted in", async () => {
+    setup('<meta charset="utf-8"><p><a class="site" href="https://example.com">our site</a>, {{Client}}</p>')
+    await shown(', Acme</p>')
+    const doc = new DOMParser().parseFromString(frame().getAttribute("srcdoc")!, "text/html")
+    expect(doc.querySelector("p > .site")!.textContent).toBe("our site")
+    expect(doc.querySelector("p")!.textContent).toBe("our site, Acme")
+    expect((doc.body.firstElementChild as HTMLElement).hidden).toBe(true)
+  })
+
+  it("AC-12 adds an image to the template, and refuses one that is too large", async () => {
+    setup("<p>{{Client}}</p>")
+    await shown("<p>Acme</p>")
+    fireEvent.click(screen.getByRole("button", { name: "Edit template" }))
+    // With "<p>" selected: the image goes after it, and takes nothing out.
+    ;(screen.getByLabelText("Template (HTML)") as HTMLTextAreaElement).setSelectionRange(0, 3)
+    const picker = screen.getByLabelText("Add an image", { selector: "input" })
+    fireEvent.change(picker, { target: { files: [new File([new Uint8Array(MAX_IMAGE_KB * 1024 + 1)], "big.png", { type: "image/png" })] } })
+    expect(await screen.findByText("big.png can't be added: choose an image of at most 100 KB.")).toBeInTheDocument()
+    fireEvent.change(picker, { target: { files: [new File(["logo"], "logo.png", { type: "image/png" })] } })
+    await shown('<p><img src="data:image/png;base64,bG9nbw==" alt="logo">Acme')
+    // A second one goes after the first, where the cursor is.
+    fireEvent.change(picker, { target: { files: [new File(["sign"], "sign.png", { type: "image/png" })] } })
+    await shown('alt="logo"><img src="data:image/png;base64,c2lnbg==" alt="sign">Acme')
+    // And they go as they came: taken out of the template, out of the document.
+    fireEvent.change(screen.getByLabelText("Template (HTML)"), { target: { value: "<p>{{Client}}</p>" } })
+    await waitFor(() => expect(frame().getAttribute("srcdoc")).not.toContain("<img"))
+    expect(screen.queryByText(/can't be added/)).not.toBeInTheDocument()
+  })
+
+  it("AC-13 says when the template points to images or fonts on the web", async () => {
+    setup('<img src="https://example.com/logo.png"><p>{{Client}}</p>')
+    expect(await screen.findByText(/points to images or fonts on the web/)).toBeInTheDocument()
+    cleanup()
+    setup('<link rel="stylesheet" href="https://example.com/font.css"><p>{{Client}}</p>')
+    expect(await screen.findByText(/points to images or fonts on the web/)).toBeInTheDocument()
+  })
+
+  it.each(['<a href="https://example.com">our site</a>', '<img src="data:image/png;base64,bG9nbw==">', "<p>https://example.com</p>"])(
+    "AC-13 says nothing of a template without one: %s",
+    async (template) => {
+      setup(`${template}<p>{{Client}}</p>`)
+      await shown("<p>Acme</p>")
+      expect(screen.queryByText(/points to images or fonts on the web/)).not.toBeInTheDocument()
+    },
+  )
 })
 
 it("AC-volume renders 5,000 rows within the DOM budget", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)

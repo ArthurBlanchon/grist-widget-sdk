@@ -4,7 +4,6 @@ title: Document template
 category: documents
 status: beta
 access: full
-csp: img-src https:; style-src https:; font-src https:; frame-src https:; media-src https:
 ---
 
 # Document template
@@ -32,7 +31,22 @@ Grist sends the widget every column of the selected row.
   separated by commas.
 - `{{#rows}} … {{/rows}}` repeats its content for each of the section's
   rows, in their order. Inside it, `{{Name}}` is that row's cell.
-- Anything else is HTML and CSS, kept as written. Scripts never run.
+- Anything else is HTML and CSS, kept as written, but for what reaches
+  outside the document. Scripts never run.
+
+## Nothing leaves the document
+
+An address in a template could hold the row's cells, so the document loads
+nothing from the web and opens nothing:
+
+- An image is in the template itself, where "Add an image" puts it. One
+  repeated for each row goes once in the `<style>`, as a class's
+  `content: url(…)`, not in the `{{#rows}}` section (a background isn't
+  printed).
+- A link is text, on screen and in the saved PDF, and so is a formula
+  (`<math>`), where any element can be a link.
+- What the reader asks of the browser itself stays possible: "Open image in
+  new tab" on an image that isn't shown.
 
 ## Access
 
@@ -61,6 +75,13 @@ widget with full access. It writes nothing to the document.
   section, the widget says so.
 - **AC-10** Given a browser that prefers French, the widget's text is in
   French.
+- **AC-11** Given a template that names an address on the web (an image, a
+  style, a link, a tag that prepares a connection), nothing is requested
+  from it, on its own or on a click.
+- **AC-12** Given an image file, Add an image puts it in the template, up
+  to 100 KB; a larger one, or another file, is refused, saying why.
+- **AC-13** Given a document that points to images or fonts on the web, the
+  widget says they aren't loaded, and why.
 
 ## Standard criteria
 
@@ -77,6 +98,8 @@ The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-
   column computes it.
 - Saving the PDF as an attachment: printing to PDF covers it for now.
 - DOCX templates: a later widget.
+- Images from the web, a column of addresses included: see "Nothing leaves
+  the document".
 
 ## Demo data
 

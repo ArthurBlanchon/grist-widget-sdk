@@ -12,7 +12,7 @@
  * dependency.
  */
 
-import { basesOf } from "../helpers/column-types"
+import { basesOf, dateOf } from "../helpers/column-types"
 import type { GristColumnsToMap, GristWidgetColumnMap } from "../types"
 
 /** A mapped cell that didn't match its declared type, or a rule of the widget's schema. */
@@ -71,7 +71,7 @@ function idsOf(value: unknown): number[] | undefined {
   return list?.every((v) => typeof v === "number") ? (list as number[]) : undefined
 }
 
-function checkOne(base: string, value: unknown, encoded: boolean | undefined): GristCellCheck {
+function checkOne(base: string, value: unknown, encoded: boolean | undefined, type: string | undefined): GristCellCheck {
   switch (base) {
     case "Any":
       return ok(value)
@@ -88,7 +88,7 @@ function checkOne(base: string, value: unknown, encoded: boolean | undefined): G
       if (value === null) return ok(null)
       if (value instanceof Date && !Number.isNaN(value.getTime())) return ok(value)
       // Seconds since the epoch: Grist's "normal" format, and the emulator's raw rows.
-      if (typeof value === "number" && Number.isFinite(value)) return ok(new Date(value * 1000))
+      if (typeof value === "number" && Number.isFinite(value)) return ok(dateOf(value, type))
       return bad("not a date")
     case "Choice":
       return value === null || typeof value === "string" ? ok(value) : bad("not a choice")
@@ -128,6 +128,9 @@ function checkOne(base: string, value: unknown, encoded: boolean | undefined): G
  * form, `["L", ...]`, as the REST API returns it. Omitted, a list starting
  * with `"L"` is taken as encoded, which loses a first choice `"L"` of a
  * decoded list: say which form it is.
+ *
+ * Seconds in a `"DateTime:Europe/Paris"` column give a `Date` that carries
+ * this `timezone`, which `cellText` reads it in.
  */
 export function checkGristCell(type: string | undefined, value: unknown, options?: { encoded?: boolean }): GristCellCheck {
   const error = formulaError(value, options?.encoded)
@@ -136,7 +139,7 @@ export function checkGristCell(type: string | undefined, value: unknown, options
   if (bases.length === 0 || bases.includes("Any")) return ok(value === undefined ? null : value)
   let first: GristCellCheck | null = null
   for (const base of bases) {
-    const check = checkOne(base, value, options?.encoded)
+    const check = checkOne(base, value, options?.encoded, type)
     if (check.ok) return check
     first ??= check
   }

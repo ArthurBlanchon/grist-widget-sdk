@@ -47,7 +47,6 @@ Some requests still leave your servers, each from the user's browser:
 | Widget | Request |
 | --- | --- |
 | Map | The map's tiles, from `basemaps.cartocdn.com` and its subdomains |
-| Document template | The images your own templates point to and, on a click, a link in a template |
 | Mail merge | On a click, the e-mail (recipients, subject, text) opens in the user's mail application, or in Gmail or Outlook on the web when they chose it |
 | Kanban board, Gantt chart | A link held in a cell opens in a new tab, when the user clicks it |
 | Every widget | "Report a problem" opens a prefilled GitHub issue in a new tab, when the user clicks it |
@@ -61,9 +60,8 @@ Some requests still leave your servers, each from the user's browser:
 - **No telemetry,** no analytics and no account: the project receives
   nothing from a widget.
 - **A Content Security Policy in each current release** keeps the page to
-  its own files. Three needs go further: the map's tiles; your Grist's own
-  API for the attachment viewer, the file uploader and the signature pad;
-  the images a document template points to.
+  its own files. Two needs go further: the map's tiles; your Grist's own
+  API for the attachment viewer, the file uploader and the signature pad.
 - **Nothing is fetched from a third party to run:** fonts and Grist's
   plugin API are in the release.
 

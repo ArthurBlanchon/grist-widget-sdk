@@ -86,7 +86,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.2",
+      "version": "0.4.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/document-template",
       "license": "MIT"
     }

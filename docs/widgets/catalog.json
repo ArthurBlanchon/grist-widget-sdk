@@ -206,13 +206,18 @@
     "columnsNote": "None to map: the template names the table's columns, `{{ColumnId}}`.\nGrist sends the widget every column of the selected row.",
     "accessNote": "`full`: the table's columns and their types, which tell a date from a\nnumber, are read from the document's metadata, which Grist gives only to a\nwidget with full access. It writes nothing to the document.",
     "network": null,
-    "version": "0.3.2",
+    "version": "0.4.0",
     "channel": "v0",
     "path": "/widgets/document-template/",
     "installUrl": "https://gristwidgets.com/widgets/document-template/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/document-template/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/document-template",
     "changes": [
+      {
+        "version": "0.4.0",
+        "date": "2026-12-23",
+        "text": "- Security: a document no longer loads anything from the web, and a link in it is text, on screen and in the PDF. A template could send the row's cells to another site through such an address. If you pinned an earlier version, move to this one or to `v0`.\n- A formula (`<math>`) is text too, without its layout, which changes how it reads: a fraction ½ reads 12, and 10² reads 102. Write `1/2` and `10<sup>2</sup>` instead. In a drawing, a link inside an SVG `<text>` loses its words: take the link's tags out.\n- An image from the web is no longer shown, and the widget says so. To put your logo back, edit the template, place the cursor and choose \"Add an image\" (100 KB at most): the image is kept in the template. A logo repeated on each row goes once in the `<style>`, as a class's `content: url(…)`, not in the `{{#rows}}` section, where each row would hold its own copy."
+      },
       {
         "version": "0.3.2",
         "date": "2026-12-23",
@@ -232,11 +237,6 @@
         "version": "0.2.5",
         "date": "2026-12-11",
         "text": "- Updated libraries (icons, styles, the build): no change in how it works."
-      },
-      {
-        "version": "0.2.4",
-        "date": "2026-11-28",
-        "text": "- Built with the latest version of grist-widget-sdk: nothing changes on screen."
       }
     ]
   },

@@ -37,9 +37,7 @@ formula column such as `$Client.Name` instead.
 ## Access
 
 `read table`: it only reads the rows, and filters the linked widgets.
-The total (sum, average, minimum, maximum) is chosen in the widget, for
-the session: saving it would need `full` access, which a read-only view
-should not ask for.
+The chosen total is saved in the widget's options, which needs no more.
 
 ## Acceptance criteria
 
@@ -49,7 +47,8 @@ should not ask for.
 - **AC-2** Given rows with a blank Group value, they are in a "(blank)"
   group, listed last.
 - **AC-3** Given a mapped Value, each group shows its sum; average, minimum
-  and maximum can be chosen instead.
+  and maximum can be chosen instead, and the choice is saved in the
+  widget's options.
 - **AC-4** Given a group, it collapses and expands; expanded, it lists its
   rows by their Label.
 - **AC-5** Given a row in a group, clicking it selects it in Grist.
@@ -91,7 +90,6 @@ The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-
 - Grouping by several columns at once (groups within groups), and by date
   parts (month, year): a formula column does it today.
 - Charts: the Chart builder draws them.
-- Saving the chosen total in the widget's options (it needs `full` access).
 
 ## Demo data
 

@@ -136,8 +136,8 @@ Notes for their specs:
 - **Document template:** the user's template is rendered in a sandbox
   with no scripts. Version 0.1 has its own small template language
   (`{{Column}}` and a `{{#rows}}` section) rather than Liquid, and no
-  attaching yet. It asks for `full` because the template is saved in the
-  widget's options; it writes nothing to the document.
+  attaching yet. It asks for `full` to read the columns' types; it writes
+  nothing to the document.
 
 ## Wave 2: widely asked for, low cost
 
@@ -154,9 +154,9 @@ Notes:
 - **Duplicate finder:** a merge deletes rows, so it shows a preview first
   and stays one action in Grist's undo.
 - **Mermaid:** the SVG is rendered in Mermaid's strict security mode.
-- **Mail merge:** built with `full` access, not `read table`: the template
-  is kept in the widget's options, which need it, as for the Document
-  template.
+- **Mail merge:** built with `full` access, not `read table`: it logs the
+  e-mails opened, and reads the columns its placeholders name from the
+  table.
 
 ## Wave 3: the widgets that depend on a key or an outside service
 

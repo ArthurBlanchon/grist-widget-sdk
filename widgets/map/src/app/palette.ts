@@ -7,21 +7,22 @@ import { useEffect, useState } from "react"
  * theme like every other widget.
  */
 export type Palette = {
-  /** The choropleth's scale, low to high: the theme's chart colours. */
+  /** The choropleth's scale, low to high: the theme's scale. */
   scale: [string, string, string, string, string]
   /** Countries without a value. */
   none: string
   border: string
   text: string
   halo: string
-  /** A colour per point category. */
+  /** A colour per point category: the theme's chart colours. */
   categories: string[]
   /** The points of the categories past those colours, put together: a neutral one. */
   other: string
 }
 
 const TOKENS = {
-  scale: ["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5"],
+  scale: ["--scale-1", "--scale-2", "--scale-3", "--scale-4", "--scale-5"],
+  categories: ["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5"],
   none: "--muted",
   border: "--border",
   text: "--foreground",
@@ -63,14 +64,13 @@ export function readPalette(): Palette {
     ctx = null
   }
   const get = (token: string, fallback: string) => resolve(token, ctx) ?? fallback
-  const scale = TOKENS.scale.map((t, i) => get(t, FALLBACK.scale[i]!)) as Palette["scale"]
   return {
-    scale,
+    scale: TOKENS.scale.map((t, i) => get(t, FALLBACK.scale[i]!)) as Palette["scale"],
     none: get(TOKENS.none, FALLBACK.none),
     border: get(TOKENS.border, FALLBACK.border),
     text: get(TOKENS.text, FALLBACK.text),
     halo: get(TOKENS.halo, FALLBACK.halo),
-    categories: [...scale].reverse(),
+    categories: TOKENS.categories.map((t, i) => get(t, FALLBACK.categories[i]!)),
     other: get(TOKENS.other, FALLBACK.other),
   }
 }

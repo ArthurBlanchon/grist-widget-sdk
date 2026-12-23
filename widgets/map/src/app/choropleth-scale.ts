@@ -2,7 +2,7 @@ import type { ExpressionSpecification } from "maplibre-gl"
 
 import type { Palette } from "./palette"
 
-/** A country's fill: no value, then the theme's chart colours from low to the highest value. */
+/** A country's fill: no value, then the theme's scale from low to the highest value. */
 export function fillColor(maxCount: number, p: Palette): ExpressionSpecification {
   const max = Math.max(maxCount, 1)
   const q1 = Math.max(1, max * 0.25)

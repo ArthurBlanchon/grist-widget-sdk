@@ -73,7 +73,8 @@ with the widget.
   a Value column.
 - **AC-6** Given country codes of two or three letters, in any case, they
   are read the same.
-- **AC-7** Given the map's colours, they come from the shared theme,
+- **AC-7** Given the map's colours, they come from the shared theme (five
+  hues for the categories, one from low to high for the countries' values),
   read again when Grist switches between light and dark.
 - **AC-8** Given neither coordinates nor a country mapped, the widget says
   what to map.

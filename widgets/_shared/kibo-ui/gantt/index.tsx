@@ -60,7 +60,7 @@ import {
   ContextMenuTrigger,
 } from "@shared/ui/context-menu";
 import { cn } from "@shared/lib/utils";
-import { computeSequenceSubRowCount } from "./row-layout";
+import { packSubRows } from "./row-layout";
 import { GROUP_GAP_PX, OVERSCAN_PX, type GanttVirtualRow, rowOffsets, visibleRows } from "./virtual-rows";
 
 export { type GanttVirtualRow } from "./virtual-rows";
@@ -134,44 +134,48 @@ const getTimelineStartDate = (
 /**
  * Weekly headers list one column per week-start that falls in each month, so the
  * same week can appear twice at month boundaries. Offsets must walk that same
- * column sequence — not a flat differenceInWeeks from timeline start.
+ * column sequence — not a flat differenceInWeeks from timeline start. The walk is
+ * done once per timeline (each week's first column, by its start): a chart asks
+ * for the offset of every bar.
  */
+const weeklyHeaderColumns = new WeakMap<TimelineData, Map<number, number>>();
+
+const getWeeklyHeaderColumns = (
+  timelineData: TimelineData,
+  timelineStartDate: Date
+): Map<number, number> => {
+  const known = weeklyHeaderColumns.get(timelineData);
+  if (known) return known;
+
+  const columns = new Map<number, number>();
+  let weekColumns = 0;
+  for (const yearObj of timelineData) {
+    for (let monthIndex = 0; monthIndex < 12; monthIndex++) {
+      const monthStart = startOfMonth(new Date(yearObj.year, monthIndex, 1));
+      const lastWeekStart = startOfWeek(endOfMonth(monthStart), weekStartsOn);
+      let weekStart = startOfWeek(monthStart, weekStartsOn);
+
+      for (; weekStart <= lastWeekStart; weekStart = addWeeks(weekStart, 1)) {
+        if (weekStart < timelineStartDate) continue;
+        const start = weekStart.getTime();
+        if (!columns.has(start)) columns.set(start, weekColumns);
+        weekColumns++;
+      }
+    }
+  }
+  weeklyHeaderColumns.set(timelineData, columns);
+  return columns;
+};
+
 const getWeeklyHeaderColumnOffset = (
   date: Date,
   timelineData: TimelineData,
   timelineStartDate: Date
 ): { weekColumns: number; dayInWeek: number } | null => {
-  const targetWeekStart = startOfWeek(date, weekStartsOn);
-  let weekColumns = 0;
-
-  for (const yearObj of timelineData) {
-    for (let monthIndex = 0; monthIndex < 12; monthIndex++) {
-      const monthStart = startOfMonth(new Date(yearObj.year, monthIndex, 1));
-      const monthEnd = endOfMonth(monthStart);
-      let weekStart = startOfWeek(monthStart, weekStartsOn);
-      const lastWeekStart = startOfWeek(monthEnd, weekStartsOn);
-
-      while (weekStart <= lastWeekStart) {
-        if (weekStart < timelineStartDate) {
-          weekStart = addWeeks(weekStart, 1);
-          continue;
-        }
-        if (weekStart.getTime() === targetWeekStart.getTime()) {
-          return {
-            weekColumns,
-            dayInWeek: differenceInDays(startOfDay(date), weekStart),
-          };
-        }
-        if (weekStart > targetWeekStart) {
-          return null;
-        }
-        weekColumns++;
-        weekStart = addWeeks(weekStart, 1);
-      }
-    }
-  }
-
-  return null;
+  const weekStart = startOfWeek(date, weekStartsOn);
+  const weekColumns = getWeeklyHeaderColumns(timelineData, timelineStartDate).get(weekStart.getTime());
+  if (weekColumns === undefined) return null;
+  return { weekColumns, dayInWeek: differenceInDays(startOfDay(date), weekStart) };
 };
 
 const getDateFromWeeklyHeaderColumn = (
@@ -1333,33 +1337,7 @@ export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({
 
   // The sub-row of each feature: overlapping features stack. Computed when the
   // features change only, not on every scroll frame.
-  const { placed, maxSubRows } = useMemo(() => {
-    const sortedFeatures = [...features].sort(
-      (a, b) => a.startAt.getTime() - b.startAt.getTime()
-    );
-    const featureWithPositions: (GanttFeature & { subRow: number })[] = [];
-    const subRowEndTimes: Date[] = []; // Track when each sub-row becomes free
-    for (const feature of sortedFeatures) {
-      let subRow = 0;
-      // Find the first sub-row that's free (doesn't overlap)
-      while (
-        subRow < subRowEndTimes.length &&
-        subRowEndTimes[subRow]! > feature.startAt
-      ) {
-        subRow++;
-      }
-      if (subRow === subRowEndTimes.length) {
-        subRowEndTimes.push(feature.endAt);
-      } else {
-        subRowEndTimes[subRow] = feature.endAt;
-      }
-      featureWithPositions.push({ ...feature, subRow });
-    }
-    return {
-      placed: featureWithPositions,
-      maxSubRows: computeSequenceSubRowCount(sortedFeatures),
-    };
-  }, [features]);
+  const { placed, subRows } = useMemo(() => packSubRows(features), [features]);
 
   // Each feature's left and right edges on the timeline, when the scale changes.
   const { range, zoom, columnWidth, timelineData } = gantt;
@@ -1400,7 +1378,7 @@ export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({
         className
       )}
       style={{
-        height: `${maxSubRows * subRowHeight}px`,
+        height: `${subRows * subRowHeight}px`,
         minHeight: "var(--gantt-row-height)",
       }}
     >

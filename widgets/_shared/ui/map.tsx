@@ -31,6 +31,19 @@ const defaultStyles = {
   light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
 };
 
+/** How long the base map's host may take to answer before the map is drawn without it. */
+const BASEMAP_TIMEOUT_MS = 10_000;
+
+/**
+ * No base map: only what the children draw, on the page's own background.
+ * Without a `glyphs` host, MapLibre draws texts with the browser's fonts.
+ */
+const NO_BASEMAP: MapLibreGL.StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [],
+};
+
 type Theme = "light" | "dark";
 
 // Check document class for theme (works with next-themes, etc.)
@@ -148,6 +161,11 @@ type MapProps = {
   onViewportChange?: (viewport: MapViewport) => void;
   /** Show a loading indicator on the map */
   loading?: boolean;
+  /**
+   * Called once when the base map can't be fetched (its host is blocked, or
+   * doesn't answer in time): the children are drawn without it.
+   */
+  onBasemapUnavailable?: () => void;
 } & Omit<MapLibreGL.MapOptions, "container" | "style">;
 
 function DefaultLoader() {
@@ -182,6 +200,7 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
     viewport,
     onViewportChange,
     loading = false,
+    onBasemapUnavailable,
     ...props
   },
   ref,
@@ -193,6 +212,7 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
   const currentStyleRef = useRef<MapStyleOption | null>(null);
   const styleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const internalUpdateRef = useRef(false);
+  const basemapDroppedRef = useRef(false);
   const resolvedTheme = useResolvedTheme(themeProp);
 
   const isControlled = viewport !== undefined && onViewportChange !== undefined;
@@ -201,6 +221,11 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
   useEffect(() => {
     onViewportChangeRef.current = onViewportChange;
   }, [onViewportChange]);
+
+  const onBasemapUnavailableRef = useRef(onBasemapUnavailable);
+  useEffect(() => {
+    onBasemapUnavailableRef.current = onBasemapUnavailable;
+  }, [onBasemapUnavailable]);
 
   const mapStyles = useMemo(
     () => ({
@@ -259,12 +284,31 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
       onViewportChangeRef.current?.(getViewport(map));
     };
 
+    // Until the base map's style is there, an error is its host's: nothing
+    // else is fetched yet. Afterwards (a tile), MapLibre logs its errors itself.
+    const settleBasemap = () => {
+      clearTimeout(basemapTimeout);
+      map.off("error", dropBasemap);
+      map.off("style.load", settleBasemap);
+    };
+    const dropBasemap = () => {
+      settleBasemap();
+      basemapDroppedRef.current = true;
+      map.setStyle(NO_BASEMAP, { diff: false });
+      onBasemapUnavailableRef.current?.();
+    };
+    const basemapTimeout = setTimeout(dropBasemap, BASEMAP_TIMEOUT_MS);
+    basemapDroppedRef.current = false;
+
+    map.on("error", dropBasemap);
+    map.on("style.load", settleBasemap);
     map.on("load", loadHandler);
     map.on("styledata", styleDataHandler);
     map.on("move", handleMove);
     setMapInstance(map);
 
     return () => {
+      settleBasemap();
       clearStyleTimeout();
       map.off("load", loadHandler);
       map.off("styledata", styleDataHandler);
@@ -307,7 +351,8 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
 
   // Handle style change
   useEffect(() => {
-    if (!mapInstance || !resolvedTheme) return;
+    // Without a base map, the page's background follows the theme by itself.
+    if (!mapInstance || !resolvedTheme || basemapDroppedRef.current) return;
 
     const newStyle =
       resolvedTheme === "dark" ? mapStyles.dark : mapStyles.light;

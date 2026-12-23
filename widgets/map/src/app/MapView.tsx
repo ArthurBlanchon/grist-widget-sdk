@@ -17,6 +17,7 @@ export default function MapView() {
   const palette = usePalette()
   const number = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), [locale])
   const [open, setOpen] = useState<Point | null>(null)
+  const [basemap, setBasemap] = useState(true)
 
   const mapped = (name: string) => Boolean(w.mappings[name])
   const mode = mapped("Latitude") && mapped("Longitude") ? "points" : mapped("Country") ? "countries" : null
@@ -44,6 +45,11 @@ export default function MapView() {
             {mode === "points" ? t("points", { n: points.length }) : t("countries", { n: counts.size, total: number.format(total) })}
             {mode === "points" && skipped ? ` · ${t("skipped", { n: skipped })}` : ""}
           </p>
+          {basemap ? null : (
+            <p role="status" className="text-xs text-muted-foreground">
+              {t("noBasemap")}
+            </p>
+          )}
         </div>
         {mode === "points" && groups.length > 1 ? (
           <ul aria-label={t("legend")} className="flex flex-wrap gap-3 text-xs">
@@ -65,7 +71,13 @@ export default function MapView() {
       </header>
 
       <div className="relative min-h-0 flex-1">
-        <MapCanvas className="absolute inset-0" projection={mode === "countries" ? { type: "globe" } : undefined} center={[10, 30]} zoom={mode === "countries" ? 1.4 : 1.6}>
+        <MapCanvas
+          className="absolute inset-0"
+          projection={mode === "countries" ? { type: "globe" } : undefined}
+          center={[10, 30]}
+          zoom={mode === "countries" ? 1.4 : 1.6}
+          onBasemapUnavailable={() => setBasemap(false)}
+        >
           {mode === "countries" ? <WorldCountryLayer counts={counts} palette={palette} valueLabel={valueLabel} /> : null}
           {mode === "points"
             ? groups.map(({ name, other, points: list }, i) => (

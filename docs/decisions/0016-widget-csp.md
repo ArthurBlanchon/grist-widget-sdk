@@ -82,7 +82,7 @@ host, `connect-src` the hosts the spec declares".
   by the site, at a path that names a grist-static version, would have
   broken every release the day the site moved to the next version: hence a
   copy in each release.
-- Each release carries the file, minified: 157 KB (51 KB gzipped). The
+- Each release carries the file, minified: 157 KB (52 KB gzipped). The
   releases made before 2026-12-23 carry it as published, 842 KB (165 KB
   gzipped). Moving to a newer copy changes the pin and releases every
   widget; the real-Grist check runs the shipped file, so it sees the

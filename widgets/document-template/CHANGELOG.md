@@ -2,6 +2,12 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.4.0 (2026-12-23)
+
+- Security: a document no longer loads anything from the web, and a link in it is text, on screen and in the PDF. A template could send the row's cells to another site through such an address. If you pinned an earlier version, move to this one or to `v0`.
+- A formula (`<math>`) is text too, without its layout, which changes how it reads: a fraction ½ reads 12, and 10² reads 102. Write `1/2` and `10<sup>2</sup>` instead. In a drawing, a link inside an SVG `<text>` loses its words: take the link's tags out.
+- An image from the web is no longer shown, and the widget says so. To put your logo back, edit the template, place the cursor and choose "Add an image" (100 KB at most): the image is kept in the template. A logo repeated on each row goes once in the `<style>`, as a class's `content: url(…)`, not in the `{{#rows}}` section, where each row would hold its own copy.
+
 ## 0.3.2 (2026-12-23)
 
 - About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works.

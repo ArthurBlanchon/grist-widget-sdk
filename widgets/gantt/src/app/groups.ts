@@ -1,5 +1,5 @@
 import type { GanttFeature, GanttStatus } from "@shared/kibo-ui/gantt"
-import { computeSequenceSubRowCount } from "@shared/kibo-ui/gantt/row-layout"
+import { packSubRows } from "@shared/kibo-ui/gantt/row-layout"
 
 import { barStyle, groupColor, type ChoiceStyle } from "./colors"
 
@@ -81,7 +81,7 @@ export function buildGroups(
     const sequences = [...g.sequences.entries()].map(([seqKey, s], si) => {
       const features = [...s.features].sort((a, b) => a.startAt.getTime() - b.startAt.getTime())
       const id = `group-${gi}-seq-${si}-${groupKey}-${seqKey}`
-      return { id, name: s.label, rowCount: computeSequenceSubRowCount(features), features, sidebarFeature: { id, name: s.label, ...span(features), status: groupStatus } }
+      return { id, name: s.label, rowCount: packSubRows(features).subRows, features, sidebarFeature: { id, name: s.label, ...span(features), status: groupStatus } }
     })
     return { id: `group-${gi}-${groupKey}`, name: g.label, status: groupStatus, sequences }
   })

@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
-import { cellText } from "../../src/sdk"
+import { cellText, checkGristCell, decodeGristValue } from "../../src/sdk"
 
 describe("cellText", () => {
   it("writes a number as the language writes numbers", () => {
@@ -14,6 +14,31 @@ describe("cellText", () => {
     expect(cellText(day, "en")).toBe("12/1/2026")
     expect(cellText(day, "fr")).toBe("01/12/2026")
     expect(cellText(new Date(Number.NaN), "en")).toBe("")
+  })
+
+  it("writes a DateTime with its time, on its column's clock", () => {
+    // Still the evening of November 30 in New York.
+    const at = Date.UTC(2026, 11, 1, 2, 30) / 1000
+    const type = "DateTime:America/New_York"
+    const checked = checkGristCell(type, at)
+    for (const cell of [checked.ok && checked.value, decodeGristValue(at, { id: "At", type }), decodeGristValue(["D", at, "America/New_York"])]) {
+      expect(String(cellText(cell, "en")).replace(/\s/g, " ")).toBe("11/30/2026, 9:30 PM")
+      expect(cellText(cell, "fr")).toBe("30/11/2026 21:30")
+    }
+    expect(cellText(decodeGristValue(["D", at, "Nowhere/None"]), "fr")).toBe("01/12/2026 2:30")
+    // Declared with no zone, seconds (the emulator's) keep their time: Grist's own dates carry theirs.
+    const declared = checkGristCell("DateTime", at)
+    expect(cellText(declared.ok && declared.value, "fr")).toBe("01/12/2026 2:30")
+    // Declared to accept a Date too, seconds don't say which they are.
+    expect(checkGristCell("DateTime,Date", at)).toEqual({ ok: true, value: expect.not.objectContaining({ timezone: expect.anything() }) })
+  })
+
+  it("makes one format for all the cells of a language", () => {
+    const number = vi.spyOn(Intl, "NumberFormat")
+    const date = vi.spyOn(Intl, "DateTimeFormat")
+    for (let i = 0; i < 100; i++) cellText([i, new Date(i)], "de")
+    expect([number.mock.calls.length, date.mock.calls.length]).toEqual([1, 1])
+    vi.restoreAllMocks()
   })
 
   it("joins a decoded list, its cells written the same way", () => {
@@ -31,7 +56,20 @@ describe("cellText", () => {
     expect(cellText(false, "en")).toBe("")
   })
 
-  it("writes any other object as JSON", () => {
+  it("writes a formula's error and a record as Grist's cell shows them, any other object as JSON", () => {
+    expect(cellText(decodeGristValue(["E", "ZeroDivisionError"]), "en")).toBe("#DIV/0!")
+    expect(cellText(decodeGristValue(["E", "TypeError", "no"]), "en")).toBe("#TypeError")
+    expect(cellText(decodeGristValue(["E", "InvalidTypedValue", "Numeric", "abc"]), "en")).toBe("#Invalid Numeric: abc")
+    expect(cellText(decodeGristValue(["R", "People", 2]), "en")).toBe("People[2]")
+    expect(cellText(decodeGristValue(["r", "People", [1, 2]]), "en")).toBe("People[1], People[2]")
+    // The plugin API's own error object.
+    class RaisedException {
+      toString() {
+        return "#DIV/0!"
+      }
+    }
+    expect(cellText(new RaisedException(), "en")).toBe("#DIV/0!")
     expect(cellText({ a: 1 }, "en")).toBe('{"a":1}')
+    expect(cellText({ toString: 1 }, "en")).toBe('{"toString":1}')
   })
 })

@@ -87,7 +87,7 @@ export function encodeForWire(value: unknown, type: string | undefined, keepEnco
   if (value instanceof Date) {
     const epoch = Math.floor(value.getTime() / 1000)
     if (keepEncoded && !raw) {
-      return type && type.startsWith("DateTime") ? ["D", epoch, "UTC"] : ["d", epoch]
+      return type && type.startsWith("DateTime") ? ["D", epoch, type.slice("DateTime:".length) || "UTC"] : ["d", epoch]
     }
     return epoch
   }

@@ -9,6 +9,7 @@
  */
 
 import type { GristReplicaColumn } from "../types"
+import { dateOf } from "./column-types"
 
 /** `["E", "ErrorClass", "message", traceback?]` — Grist error sentinel. */
 export type GristEncodedError = ["E", string, string?, string?]
@@ -20,8 +21,8 @@ export type GristEncodedDateTime = ["D", number, string]
 export type GristEncodedDate = ["d", number]
 /** `["R", tableId, rowId]` — explicit reference. */
 export type GristEncodedRef = ["R", string, number]
-/** `["r", rowId]` — bare reference (when table is contextual). */
-export type GristEncodedBareRef = ["r", number]
+/** `["r", rowId]` — bare reference (when table is contextual); `["r", tableId, rowIds]` — several records. */
+export type GristEncodedBareRef = ["r", number] | ["r", string, number[]]
 /** `["P", encoded]` — pending marker. */
 export type GristEncodedPending = ["P"]
 
@@ -31,7 +32,7 @@ export type GristDecodedValue =
   | string
   | number
   | boolean
-  | Date
+  | (Date & { timezone?: string })
   | GristDecodedValue[]
   | { __error: true; type: string; message?: string; traceback?: string }
   | { __ref: true; tableId?: string; rowId: number }
@@ -90,6 +91,7 @@ function looksLikeDateTimeColumn(column?: GristReplicaColumn): boolean {
  *
  * Pass the column's metadata (from `useGristSchema` or `_grist_Tables_column`)
  * for type-aware decoding (e.g. `Date` columns return `Date` even when stored as a number).
+ * A DateTime's `Date` carries its column's `timezone`.
  */
 export function decodeGristValue(value: unknown, column?: GristReplicaColumn): GristDecodedValue {
   if (value === null || value === undefined) return null
@@ -107,10 +109,10 @@ export function decodeGristValue(value: unknown, column?: GristReplicaColumn): G
       case "L":
         return value.slice(1).map((v) => decodeGristValue(v, undefined)) as GristDecodedValue[]
       case "D":
-        if (typeof value[1] === "number") return new Date(value[1] * 1000)
+        if (typeof value[1] === "number") return dateOf(value[1], `DateTime:${typeof value[2] === "string" ? value[2] : ""}`)
         return null
       case "d":
-        if (typeof value[1] === "number") return new Date(value[1] * 1000)
+        if (typeof value[1] === "number") return dateOf(value[1], "Date")
         return null
       case "R":
         return {
@@ -119,6 +121,8 @@ export function decodeGristValue(value: unknown, column?: GristReplicaColumn): G
           rowId: typeof value[2] === "number" ? value[2] : 0,
         }
       case "r":
+        // A formula's several records: the table, then their row ids.
+        if (Array.isArray(value[2])) return value[2].map((rowId) => decodeGristValue(["R", value[1], rowId]))
         return { __ref: true, rowId: typeof value[1] === "number" ? value[1] : 0 }
       case "P":
         return null
@@ -128,7 +132,7 @@ export function decodeGristValue(value: unknown, column?: GristReplicaColumn): G
   }
 
   if (looksLikeDateColumn(column) || looksLikeDateTimeColumn(column)) {
-    if (typeof value === "number" && Number.isFinite(value)) return new Date(value * 1000)
+    if (typeof value === "number" && Number.isFinite(value)) return dateOf(value, column?.type)
   }
 
   if (looksLikeRefColumn(column) && typeof value === "number") {

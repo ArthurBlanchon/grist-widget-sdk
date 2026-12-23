@@ -3,7 +3,7 @@
     {
       "name": "cellText",
       "kind": "function",
-      "summary": "A decoded cell as text in `locale`: numbers and dates as the language writes them, a list joined with commas, a boolean as a check mark or nothing, an empty cell as \"\". For a card's line, a merged letter, a search: wherever a cell is read rather than edited.",
+      "summary": "A decoded cell as text in `locale`: numbers and dates as the language writes them, a list joined with commas, a boolean as a check mark or nothing, an empty cell as \"\", a formula's error as Grist shows it. A date that carries a `timezone` (a DateTime) is written with its time, on that clock. For a card's line, a merged letter, a search: wherever a cell is read rather than edited.",
       "signatures": [
         "cellText(value: unknown, locale: string): string"
       ]

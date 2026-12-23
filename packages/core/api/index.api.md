@@ -185,7 +185,9 @@ export type GristCursorPos = {
 };
 
 // @public
-export type GristDecodedValue = null | string | number | boolean | Date | GristDecodedValue[] | {
+export type GristDecodedValue = null | string | number | boolean | (Date & {
+    timezone?: string;
+}) | GristDecodedValue[] | {
     __error: true;
     type: string;
     message?: string;

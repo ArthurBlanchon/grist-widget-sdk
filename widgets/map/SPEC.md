@@ -55,8 +55,9 @@ file of its own, loaded in its own thread, outside the budget.
 
 The base map's tiles and fonts come from CARTO's basemaps
 (`basemaps.cartocdn.com`), mapcn's default: the widget's only network
-calls. The countries' shapes are Natural Earth's (public domain), served
-with the widget.
+calls. On a network that blocks them, the widget draws its points or its
+countries without a base map. The countries' shapes are Natural Earth's
+(public domain), served with the widget.
 
 ## Acceptance criteria
 
@@ -88,6 +89,9 @@ with the widget.
   (five), those with the most points keep their own colour and the others
   are one "Others" group, in a neutral colour of its own, last in the
   legend, with its number of points.
+- **AC-12** Given a base map that can't be fetched (its host is blocked, or
+  doesn't answer within ten seconds), the points or the countries are drawn
+  without it, and the header says so.
 
 ## Standard criteria
 

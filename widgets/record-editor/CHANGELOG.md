@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.4.1 (2026-12-23)
+
+- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works.
+
 ## 0.4.0 (2026-12-22)
 
 - Fields no longer has to be mapped. With no column mapped to Fields, the form shows every column of the table, and Save writes only the cells you changed.

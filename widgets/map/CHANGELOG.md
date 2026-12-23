@@ -2,6 +2,12 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.5.0 (2026-12-23)
+
+- When the base map can't be reached from your network (its host is blocked, or doesn't answer within ten seconds), the points or the countries are shown without it, and the widget says so. Before, the map never finished loading.
+- Categories are told apart by five distinct colours (blue, orange, teal, violet, magenta), in the light theme and in the dark one, and the countries go from a light blue to a dark one (the other way in the dark theme). Before, both were greys.
+- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter.
+
 ## 0.4.0 (2026-12-22)
 
 - The messages around the widget (alerts, the column mapping's notices, the settings' "Back to widget") are in French too when your browser prefers French.

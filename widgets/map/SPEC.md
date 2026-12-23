@@ -66,7 +66,8 @@ countries without a base map. The countries' shapes are Natural Earth's
 - **AC-2** Given rows without valid coordinates, they are left out and the
   header says how many.
 - **AC-3** Given a Category column, points are coloured by category, from
-  the theme's colours, with a legend.
+  the theme's colours, with a legend. A cluster's number is black or white,
+  whichever reads better on its colour.
 - **AC-4** Given a point clicked, its row is selected in Grist and a card
   shows its label.
 - **AC-5** Given a Country column and no coordinates, the map colours each

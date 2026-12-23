@@ -1618,6 +1618,8 @@ type MapClusterLayerProps<
   clusterRadius?: number;
   /** Colors for cluster circles: [small, medium, large] based on point count (default: ["#22c55e", "#eab308", "#ef4444"]) */
   clusterColors?: [string, string, string];
+  /** Color for the number in a cluster (default: "#fff") */
+  countColor?: string;
   /** Point count thresholds for color/size steps: [medium, large] (default: [100, 750]) */
   clusterThresholds?: [number, number];
   /** Color for unclustered individual points (default: "#3b82f6") */
@@ -1642,6 +1644,7 @@ function MapClusterLayer<
   clusterMaxZoom = 14,
   clusterRadius = 50,
   clusterColors = ["#22c55e", "#eab308", "#ef4444"],
+  countColor = "#fff",
   clusterThresholds = [100, 750],
   pointColor = "#3b82f6",
   onPointClick,
@@ -1716,7 +1719,7 @@ function MapClusterLayer<
         "text-size": 12,
       },
       paint: {
-        "text-color": "#fff",
+        "text-color": countColor,
       },
     });
 
@@ -1790,6 +1793,10 @@ function MapClusterLayer<
       ]);
     }
 
+    if (map.getLayer(clusterCountLayerId)) {
+      map.setPaintProperty(clusterCountLayerId, "text-color", countColor);
+    }
+
     // Update unclustered point layer color
     if (map.getLayer(unclusteredLayerId) && prev.pointColor !== pointColor) {
       map.setPaintProperty(unclusteredLayerId, "circle-color", pointColor);
@@ -1800,8 +1807,10 @@ function MapClusterLayer<
     isLoaded,
     map,
     clusterLayerId,
+    clusterCountLayerId,
     unclusteredLayerId,
     clusterColors,
+    countColor,
     clusterThresholds,
     pointColor,
   ]);

@@ -12,6 +12,7 @@ const { maps, FakeMap } = vi.hoisted(() => {
     handlers = new Map<string, Set<(e?: unknown) => void>>()
     styles: unknown[] = []
     layers: string[] = []
+    countColor: unknown
     constructor(options: { style: unknown }) {
       this.styles.push(options.style)
       maps.push(this)
@@ -33,8 +34,9 @@ const { maps, FakeMap } = vi.hoisted(() => {
     addSource() {}
     getSource() {}
     removeSource() {}
-    addLayer({ id }: { id: string }) {
+    addLayer({ id, paint }: { id: string; paint?: Record<string, unknown> }) {
       this.layers.push(id)
+      if (id.startsWith("cluster-count-")) this.countColor = paint?.["text-color"]
     }
     getLayer() {}
     removeLayer() {}
@@ -44,29 +46,32 @@ const { maps, FakeMap } = vi.hoisted(() => {
 })
 vi.mock("maplibre-gl", () => ({ Map: FakeMap, setWorkerUrl() {} }))
 
-beforeAll(installJsdomStubs)
+beforeAll(async () => {
+  installJsdomStubs()
+  // Loaded before the first test: App loads it on demand, which takes longer than waitFor on a busy machine.
+  await import("./MapView")
+})
 
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
-  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   maps.length = 0
 })
 
+let emulator: ReturnType<typeof renderWithGrist>["emulator"]
+const MAPPING = { Latitude: "Latitude", Longitude: "Longitude", Label: "Label", Category: "Category" }
+
 async function setup() {
-  renderWithGrist(<App />, { widget, rows: [{ Latitude: 45.76, Longitude: 4.84, Label: "Lyon", Category: "Shop" }] }).emulator.setColumnMappings({
-    Latitude: "Latitude",
-    Longitude: "Longitude",
-    Label: "Label",
-    Category: "Category",
-  })
+  emulator = renderWithGrist(<App />, { widget, rows: [{ Latitude: 45.76, Longitude: 4.84, Label: "Lyon", Category: "Shop" }] }).emulator
+  emulator.setColumnMappings(MAPPING)
   await waitFor(() => expect(maps).toHaveLength(1))
   return maps[0]!
 }
 
 const notice = () => screen.queryByText(/The base map can't be reached/)
 
-describe("Map without its base map", () => {
+describe("Map on a stand-in for MapLibre", () => {
   it("AC-12 draws the points without the base map, and says so, when its host is blocked", async () => {
     const map = await setup()
     expect(map.styles).toEqual([expect.stringContaining("basemaps.cartocdn.com")])
@@ -78,6 +83,30 @@ describe("Map without its base map", () => {
       map.fire("load")
     })
     await waitFor(() => expect(map.layers.some((id) => id.startsWith("unclustered-point-"))).toBe(true))
+
+    // Mapped again later: another map, which may reach its base map.
+    act(() => emulator.setColumnMappings({}))
+    expect(await screen.findByText(/Map a Latitude/)).toBeInTheDocument()
+    act(() => emulator.setColumnMappings(MAPPING))
+    await waitFor(() => expect(maps).toHaveLength(2))
+    expect(notice()).toBeNull()
+  })
+
+  it.each([
+    ["black", "orange", [228, 98, 18, 255]],
+    ["white", "blue", [17, 72, 179, 255]],
+  ])("AC-3 writes a cluster's number in %s on %s", async (text, _, fill) => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      clearRect() {},
+      fillRect() {},
+      getImageData: () => ({ data: fill }),
+    } as unknown as CanvasRenderingContext2D)
+    const map = await setup()
+    act(() => {
+      map.fire("styledata")
+      map.fire("load")
+    })
+    await waitFor(() => expect(map.countColor).toBe(text))
   })
 
   it("AC-12 does the same when the host never answers, but not for a tile that fails later", async () => {

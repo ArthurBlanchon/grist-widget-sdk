@@ -7,7 +7,7 @@ import { widget } from "./App"
 import { legendGradient } from "./choropleth-scale"
 import { byCategory, countsOf, pointsOf, type Point } from "./data"
 import { messages } from "./messages"
-import { usePalette } from "./palette"
+import { readableOn, usePalette } from "./palette"
 import { WorldCountryLayer } from "./world-country-layer"
 
 export default function MapView() {
@@ -29,6 +29,8 @@ export default function MapView() {
   const counts = useMemo(() => countsOf(rows, hasValue), [rows, hasValue])
   const valueLabel = useCallback((v: number) => t(hasValue ? "value" : "count", { value: number.format(v) }), [t, hasValue, number])
 
+  // No map until columns are mapped again: the next one asks for its base map anew.
+  if (!mode && !basemap) setBasemap(true)
   if (!mode) {
     return <p className="m-auto flex h-svh max-w-sm items-center p-6 text-center text-sm text-muted-foreground">{t("howTo")}</p>
   }
@@ -89,6 +91,7 @@ export default function MapView() {
                   }}
                   pointColor={colour(i)}
                   clusterColors={[colour(i), colour(i), colour(i)]}
+                  countColor={readableOn(colour(i))}
                   onPointClick={(feature) => {
                     const id = Number(feature.properties?.id)
                     const point = list.find((p) => p.id === id)

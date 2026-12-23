@@ -2,6 +2,12 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.16.7 (2026-12-23)
+
+- Faster on a large table: with 5,000 cards, a change in the document held the board for 0.2 seconds; it takes under 0.1.
+- On a card, a formula's error reads as in Grist (`#DIV/0!`) instead of as code.
+- An older version's own address now opens the newest one, at `v0`: the site no longer serves the versions it replaced, nor their faults. A document set to `v0` or `latest` sees no difference. To stay on one version, host a copy: https://gristwidgets.com/docs/use/organisations/.
+
 ## 0.16.6 (2026-12-23)
 
 - About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works.

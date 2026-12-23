@@ -41,8 +41,8 @@ commas. Everything else is sent as written, as plain text.
 
 ## Access
 
-`full`: the template is saved in the widget's options, and the Sent
-column is written, which both need full access.
+`full`: the Sent column is written, and the placeholders' columns that
+aren't mapped are read from the table itself, which both need full access.
 
 ## Acceptance criteria
 

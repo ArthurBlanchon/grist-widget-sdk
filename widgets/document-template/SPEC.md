@@ -36,8 +36,9 @@ Grist sends the widget every column of the selected row.
 
 ## Access
 
-`full`: the template is saved in the widget's options, which only a
-widget with full access can write. It writes nothing to the document.
+`full`: the table's columns and their types, which tell a date from a
+number, are read from the document's metadata, which Grist gives only to a
+widget with full access. It writes nothing to the document.
 
 ## Acceptance criteria
 

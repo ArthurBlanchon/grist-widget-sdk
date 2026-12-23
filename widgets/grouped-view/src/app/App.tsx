@@ -7,7 +7,7 @@ import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
 
-import { AGGREGATES, BLANK, aggregate, groupItems, keysOf, numberOf, pivotItems, type Aggregate, type Item } from "./group"
+import { AGGREGATES, BLANK, aggregate, groupItems, keysOf, numberOf, pivotItems, readAggregate, type Item } from "./group"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -16,6 +16,8 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "read table",
+  // Options carry their version (ADR 0017).
+  optionsVersion: 1,
   allowSelectBy: true,
   columns: [
     { name: "Group", title: "Group by" },
@@ -34,7 +36,7 @@ export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const locale = useWidgetLanguage()
-  const [fn, setFn] = useState<Aggregate>("sum")
+  const fn = readAggregate(w.widgetOptions)
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   const [listed, setListed] = useState(GROUPS_SHOWN)
   const [itemsListed, setItemsListed] = useState<Readonly<Record<string, number>>>({})
@@ -86,7 +88,7 @@ export default function App() {
         {hasValue ? (
           <div role="group" aria-label={t("total")} className="flex gap-1">
             {AGGREGATES.map((a) => (
-              <Button key={a} size="sm" variant={fn === a ? "secondary" : "ghost"} aria-pressed={fn === a} onClick={() => setFn(a)}>
+              <Button key={a} size="sm" variant={fn === a ? "secondary" : "ghost"} aria-pressed={fn === a} onClick={() => void w.patchWidgetOptions({ aggregate: a })}>
                 {t(a)}
               </Button>
             ))}

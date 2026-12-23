@@ -3,7 +3,7 @@ slug: chart-builder
 title: Chart builder
 category: visualisation
 status: beta
-access: full
+access: read table
 bundle-kb: 255
 ---
 
@@ -31,9 +31,11 @@ Charts use shadcn's chart component (Recharts, MIT) in
 
 ## Access
 
-`full`: the kind of chart and the total are saved in the widget's
-options, and the series' names are the columns' labels, which only full
-access reads. It writes nothing to the document.
+`read table`: it only reads the rows. The kind of chart and the total are
+saved in the widget's options, which needs no more. A series is named
+after its column's id (`Net_revenue` reads "Net revenue"): Grist gives a
+column's label only to a widget with full access. Where someone gives it
+that access, the names are the labels.
 
 ## Size
 
@@ -48,7 +50,8 @@ a theme and a fill layer, for every chart.
 - **AC-2** Given the total buttons, a series is the sum, the average or the
   count of its numbers instead.
 - **AC-3** Given several Values columns, each is a series named after its
-  column's label in Grist, in the theme's next chart colour.
+  column (its label in Grist with full access, else its id, underscores
+  read as spaces), in the theme's next chart colour.
 - **AC-4** Given the chart buttons, the chart is drawn as bars, stacked
   bars, lines, areas, bars and lines, a pie or a radar.
 - **AC-5** Given a change of chart or of total, it is saved in the widget's

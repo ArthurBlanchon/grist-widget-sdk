@@ -34,8 +34,8 @@ const doc = (rows: GristReplicaRow[] = SALES, options: Record<string, unknown> =
   },
 })
 
-function setup({ rows, options, values = ["Revenue", "Costs"] }: { rows?: GristReplicaRow[]; options?: Record<string, unknown>; values?: string[] } = {}) {
-  const result = renderWithGrist(<App />, { widget, emulator: { document: doc(rows, options), widgetInteraction: { access_level: "full" } } })
+function setup({ rows, options, values = ["Revenue", "Costs"], access = "read table" }: { rows?: GristReplicaRow[]; options?: Record<string, unknown>; values?: string[]; access?: string } = {}) {
+  const result = renderWithGrist(<App />, { widget, emulator: { document: doc(rows, options), widgetInteraction: { access_level: access } } })
   result.emulator.setColumnMappings({ Label: "Month", Values: values })
   return result
 }
@@ -74,6 +74,24 @@ describe("Chart builder", () => {
     const style = container.querySelector("style")?.textContent ?? ""
     expect(style).toContain("--color-s0: var(--chart-1)")
     expect(style).toContain("--color-s1: var(--chart-2)")
+  })
+
+  it("AC-3 reads a series' name from its column's id, or from its label where it was given full access", async () => {
+    const rows = [{ id: 1, Month: "Jan", Net_revenue: 100 }]
+    const names = async (access: string) => {
+      const document = doc(rows)
+      document.tables.Sales!.columns = { Month: { type: "Text", label: "Month" }, Net_revenue: { type: "Numeric", label: "Net revenue (€)" } }
+      renderWithGrist(<App />, { widget, emulator: { document, widgetInteraction: { access_level: access } } }).emulator.setColumnMappings({ Label: "Month", Values: ["Net_revenue"] })
+      const t = await screen.findByRole("table", { name: "The chart's data" })
+      return () => within(t).getAllByRole("columnheader")[1]!.textContent
+    }
+    const byId = await names("read table")
+    await waitFor(() => expect(byId()).toBe("Net revenue"))
+    // The labels Grist refuses are no reason to ask the person for more access.
+    expect(screen.queryByRole("alert")).toBeNull()
+    cleanup()
+    const byLabel = await names("full")
+    await waitFor(() => expect(byLabel()).toBe("Net revenue (€)"))
   })
 
   it("AC-4 draws bars, stacked bars, lines, areas, bars and lines, a pie or a radar", async () => {

@@ -3,6 +3,9 @@
 export type Aggregate = "sum" | "average" | "min" | "max"
 export const AGGREGATES: readonly Aggregate[] = ["sum", "average", "min", "max"]
 
+/** The total chosen in the widget's options, or the sum. */
+export const readAggregate = (options: Record<string, unknown> | null): Aggregate => AGGREGATES.find((a) => a === options?.aggregate) ?? "sum"
+
 /** A row as the widget reads it: its id, the values it falls under, and its number. */
 export type Item = { id: number; groups: string[]; across: string[]; value: number | null; label: string }
 

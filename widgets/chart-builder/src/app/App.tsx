@@ -16,7 +16,9 @@ export const widget = defineGristWidget({
   description: "Bar, line, area, pie, radar or combined charts of a table, grouped by a column, in the theme's colours.",
   reportUrl: reportUrl(),
   languages: LOCALES,
-  requiredAccess: "full",
+  requiredAccess: "read table",
+  // Reading the columns' labels is refused below full access, as expected: nothing to tell the person.
+  suppressAlerts: ["access-insufficient"],
   // Options carry their version (ADR 0017): version 1, read as before.
   optionsVersion: 1,
   columns: [
@@ -33,7 +35,8 @@ export default function App() {
   const locale = useWidgetLanguage()
   const { kind, fn } = readSettings(w.widgetOptions)
 
-  // Series names: the mapped columns' labels in Grist.
+  // Series names: the mapped columns' labels in Grist where someone gave the widget
+  // full access (it used to ask for it), else their ids, which Grist makes from the labels.
   const mappedValues = w.mappings.Values
   const valueCols = Array.isArray(mappedValues) ? mappedValues : mappedValues ? [mappedValues] : []
   const seriesCount = valueCols.length
@@ -52,7 +55,7 @@ export default function App() {
     }
   }, [listColumns, tableId])
 
-  const series = valueCols.map((col, i) => ({ key: `s${i}`, name: labels.get(col) ?? col }))
+  const series = valueCols.map((col, i) => ({ key: `s${i}`, name: labels.get(col) ?? col.replaceAll("_", " ") }))
   // The React compiler memoizes this; the rows are a section's, so it stays light.
   const data = buildData((w.mappedRecords ?? []).map((r) => ({ label: r.Label, values: r.Values ?? [] })), seriesCount, fn, t("blank"), t("other"), ORDERED_KINDS.includes(kind))
   const config: ChartConfig = Object.fromEntries(series.map((s, i) => [s.key, { label: s.name, color: colour(i) }]))

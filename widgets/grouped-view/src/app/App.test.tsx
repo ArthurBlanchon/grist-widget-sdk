@@ -47,15 +47,16 @@ describe("Grouped view", () => {
     expect(within(screen.getByText("(blank)").closest("li")!).getByText("Unsorted")).toBeInTheDocument()
   })
 
-  it("AC-3 totals each group's values, with average, minimum or maximum instead", async () => {
-    grouped()
+  it("AC-3 totals each group's values, with average, minimum or maximum instead, and keeps the choice", async () => {
+    const { emulator } = grouped()
     const travel = (await screen.findByText("Travel")).closest("li")!
     expect(within(travel).getByRole("button", { name: /^Travel: 420\./ })).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Average" }))
     await waitFor(() => expect(within(travel).getByRole("button", { name: /^Travel: 210\./ })).toBeInTheDocument())
     fireEvent.click(screen.getByRole("button", { name: "Maximum" }))
-    expect(screen.getByRole("button", { name: "Maximum" })).toHaveAttribute("aria-pressed", "true")
     await waitFor(() => expect(within(travel).getByRole("button", { name: /^Travel: 300\./ })).toBeInTheDocument())
+    expect(screen.getByRole("button", { name: "Maximum" })).toHaveAttribute("aria-pressed", "true")
+    expect(emulator.state.widgetOptions).toMatchObject({ aggregate: "max" })
   })
 
   it("AC-4 collapses and expands a group, which lists its rows by label", async () => {

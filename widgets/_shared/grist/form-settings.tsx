@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react"
+import { useEffect, useId, useState } from "react"
 
 import type { GristColumnInfo } from "grist-widget-sdk"
 
+import { SettingsSection } from "@shared/grist/settings"
 import { Button } from "@shared/ui/button"
 import { Switch } from "@shared/ui/switch"
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react"
 
 /**
- * A row's form (record-sheet.tsx) as the widget's settings set it, the same
+ * A row's form (form.tsx, record-sheet.tsx) as the widget's settings set it, the same
  * in every widget that has one: the fields' order (`formOrder`) and the ones
  * hidden from it (`formHidden`), both lists of column ids in the widget's
  * options, saved for everyone.
@@ -75,15 +76,12 @@ const NO_COLUMNS: ReadonlyMap<string, GristColumnInfo> = new Map()
  * hidden, moved up or down. `save` patches the widget's options.
  */
 export function FormFieldsSettings({
-  id,
   columns,
   fields,
   disabled,
   save,
   t,
 }: {
-  /** Prefixes the hint's id. */
-  id: string
   columns: ReadonlyMap<string, GristColumnInfo>
   fields: FormFields
   disabled: boolean
@@ -91,12 +89,9 @@ export function FormFieldsSettings({
   t: (key: FormFieldsKey, vars?: Readonly<Record<string, string | number>>) => string
 }) {
   const order = formOrder([...columns.keys()], fields.order)
+  const id = useId()
   return (
-    <>
-      <h2 className="mt-2 font-medium">{t("formTitle")}</h2>
-      <p id={`${id}-form-hint`} className="text-xs text-muted-foreground">
-        {t("formHint")}
-      </p>
+    <SettingsSection title={t("formTitle")} hint={t("formHint")} hintId={`${id}-form-hint`}>
       <ul className="flex flex-col gap-1">
         {order.map((colId, index) => {
           const name = columns.get(colId)?.label?.trim() || colId
@@ -127,6 +122,6 @@ export function FormFieldsSettings({
           )
         })}
       </ul>
-    </>
+    </SettingsSection>
   )
 }

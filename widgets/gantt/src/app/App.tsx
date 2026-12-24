@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { fr } from "date-fns/locale"
 import { Calendar, CalendarDays, CalendarRange, Settings as SettingsIcon } from "lucide-react"
 
@@ -21,10 +21,10 @@ import {
   type Range,
 } from "@shared/kibo-ui/gantt"
 import { Button } from "@shared/ui/button"
-import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { reportUrl } from "@shared/report-url"
 import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/grist/form-settings"
 import { RecordSheet } from "@shared/grist/record-sheet"
+import { SettingSelect, SettingsPanel, useSettings } from "@shared/grist/settings"
 
 import { choiceStyles } from "./colors"
 import { calendarDay, toGristDay } from "./dates"
@@ -275,49 +275,20 @@ export default function App() {
 export function Settings() {
   const w = widget.useGrist()
   const t = useMessages(messages)
-  const id = useId()
-  const [error, setError] = useState<string | null>(null)
-  const defaultScale = readDefaultScale(w.widgetOptions)
-  const formFields = readFormFields(w.widgetOptions)
   const columns = useTableColumns(w.listColumns, w.currentTableId)
-  const locked = w.readOnly || w.optionsIssue !== null
-
-  async function save(patch: Record<string, unknown>) {
-    setError(null)
-    try {
-      await w.patchWidgetOptions(patch)
-    } catch (err) {
-      setError(t("saveSettingsFailed", { error: err instanceof Error ? err.message : String(err) }))
-    }
-  }
+  const { locked, error, save } = useSettings(w, (error) => t("saveSettingsFailed", { error }))
 
   return (
-    <div className="flex max-w-xs flex-col gap-1 text-sm">
-      <label htmlFor={`${id}-scale`} className="font-medium">
-        {t("defaultScale")}
-      </label>
-      <NativeSelect
-        id={`${id}-scale`}
-        aria-describedby={`${id}-hint`}
-        value={defaultScale}
+    <SettingsPanel error={error}>
+      <SettingSelect
+        label={t("defaultScale")}
+        hint={t("defaultScaleHint")}
+        value={readDefaultScale(w.widgetOptions)}
+        options={SCALES.map((value) => ({ value, label: t(value) }))}
         disabled={locked}
-        onChange={(e) => void save({ defaultScale: e.target.value as Scale })}
-      >
-        {SCALES.map((value) => (
-          <NativeSelectOption key={value} value={value}>
-            {t(value)}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-      <span id={`${id}-hint`} className="text-xs text-muted-foreground">
-        {t("defaultScaleHint")}
-      </span>
-      <FormFieldsSettings id={id} columns={columns} fields={formFields} disabled={locked} save={(patch) => void save(patch)} t={t} />
-      {error ? (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </div>
+        onChange={(defaultScale) => void save({ defaultScale })}
+      />
+      <FormFieldsSettings columns={columns} fields={readFormFields(w.widgetOptions)} disabled={locked} save={(patch) => void save(patch)} t={t} />
+    </SettingsPanel>
   )
 }

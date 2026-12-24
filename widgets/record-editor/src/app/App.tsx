@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState, type FormEvent } from "react"
 
 import { defineGristWidget, type GristColumnInfo, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
@@ -10,6 +10,7 @@ import { Button } from "@shared/ui/button"
 import { fieldOf, type Field, type FormValue } from "@shared/grist/fields"
 import { GristForm, formState, formValues, useBusyFields, useRefOptions } from "@shared/grist/form"
 import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/grist/form-settings"
+import { SettingsPanel, useSettings } from "@shared/grist/settings"
 import { reportUrl } from "@shared/report-url"
 import { messages } from "./messages"
 
@@ -252,40 +253,18 @@ export default function App() {
 export function Settings() {
   const w = widget.useGrist()
   const t = useMessages(messages)
-  const id = useId()
   const columns = useTableColumns(w.listColumns, w.currentTableId)
-  const [error, setError] = useState<string | null>(null)
+  const { locked, error, save } = useSettings(w, (error) => t("saveSettingsFailed", { error }))
   const mapped = w.mappings.Fields
   const anyMapped = Array.isArray(mapped) ? mapped.length > 0 : Boolean(mapped)
 
-  async function save(patch: Record<string, unknown>) {
-    setError(null)
-    try {
-      await w.patchWidgetOptions(patch)
-    } catch (err) {
-      setError(t("saveSettingsFailed", { error: err instanceof Error ? err.message : String(err) }))
-    }
-  }
-
   return (
-    <div className="flex max-w-xs flex-col gap-2 text-sm">
+    <SettingsPanel error={error}>
       {anyMapped ? (
         <p className="text-muted-foreground">{t("formMapped")}</p>
       ) : (
-        <FormFieldsSettings
-          id={id}
-          columns={columns}
-          fields={readFormFields(w.widgetOptions)}
-          disabled={w.readOnly || w.optionsIssue !== null}
-          save={(patch) => void save(patch)}
-          t={t}
-        />
+        <FormFieldsSettings columns={columns} fields={readFormFields(w.widgetOptions)} disabled={locked} save={(patch) => void save(patch)} t={t} />
       )}
-      {error ? (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    </SettingsPanel>
   )
 }

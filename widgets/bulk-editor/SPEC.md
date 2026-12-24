@@ -35,16 +35,19 @@ from Grist's metadata.
 ## Acceptance criteria
 
 - **AC-1** Given a mapped column, its new value is entered in a field typed
-  by the column: its choices, a switch, a date, a number. Mapping another
-  column starts again: nothing typed for the first is offered for it.
+  by the column: its choices, a switch, a date, a number, the rows a
+  reference can point to. Mapping another column starts again: nothing typed
+  for the first is offered for it.
 - **AC-2** Given a value, the widget says how many of the section's rows
   it would change; rows that already have it are left out.
 - **AC-3** Given Apply, the widget asks to confirm, naming the column, the
   value and the number of rows; Cancel changes nothing.
 - **AC-4** Given the confirmation, the rows are written in one action (one
   undo in Grist), each cell encoded for its column.
-- **AC-5** Given a change made, Undo puts every row's previous value back,
-  in one action; text a date column held comes back as that text.
+- **AC-5** Given a change made, Undo puts back what every row's cell held
+  (a reference's row, a time with its seconds, text in a date column), in
+  one action, on the column it changed: it is not offered once another
+  column is mapped.
 - **AC-6** Given a number column and something that is not a number, the
   widget says so and can't apply it.
 - **AC-7** Given a formula column, the widget says it can't be set.

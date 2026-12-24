@@ -28,14 +28,23 @@ const doc = (rows = ROWS): GristReplicaDocument => ({
   tables: {
     Table1: {
       columns: {
-        Title: { type: "Text", label: "Title" },
-        Status: { type: "Choice", label: "Status", widgetOptions: { choices: ["To do", "Doing", "Done"] } },
-        Done: { type: "Bool", label: "Done" },
-        Hours: { type: "Numeric", label: "Hours" },
-        Due: { type: "Date", label: "Due" },
-        Total: { type: "Numeric", label: "Total", isFormula: true, formula: "$Hours * 2" },
+        Title: { type: "Text", label: "Title", colRef: 1 },
+        Status: { type: "Choice", label: "Status", colRef: 2, widgetOptions: { choices: ["To do", "Doing", "Done"] } },
+        Done: { type: "Bool", label: "Done", colRef: 3 },
+        Hours: { type: "Numeric", label: "Hours", colRef: 4 },
+        Due: { type: "Date", label: "Due", colRef: 5 },
+        Total: { type: "Numeric", label: "Total", colRef: 6, isFormula: true, formula: "$Hours * 2" },
+        Owner: { type: "Ref:People", label: "Owner", colRef: 7, visibleColRef: 20 },
+        Start: { type: "DateTime:UTC", label: "Start", colRef: 8 },
       },
       rows,
+    },
+    People: {
+      columns: { Name: { type: "Text", label: "Name", colRef: 20 } },
+      rows: [
+        { id: 1, Name: "Ada" },
+        { id: 2, Name: "Linus" },
+      ],
     },
   },
 })
@@ -132,6 +141,51 @@ describe("Bulk editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Yes, set it" }))
     await screen.findByText("2 rows updated.")
     expect(cells(emulator, "Due")).toEqual([null, null, null])
+  })
+
+  it("AC-1, AC-5 sets a reference by the row it points to, and Undo puts each row's own back", async () => {
+    const { emulator } = setup("Owner", [
+      { id: 1, Title: "Plan", Owner: 1 },
+      { id: 2, Title: "Build", Owner: 2 },
+      { id: 3, Title: "Ship", Owner: 1 },
+    ])
+    const select = await screen.findByLabelText("New value for Owner")
+    // The rows it can point to are read after the form shows.
+    await waitFor(() => expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["(blank)", "Ada", "Linus"]))
+    fireEvent.change(select, { target: { value: "2" } })
+    fireEvent.click(screen.getByRole("button", { name: "Set it on 2 rows…" }))
+    expect(screen.getByText(/Set Owner to “Linus”/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Yes, set it" }))
+    await screen.findByText("2 rows updated.")
+    expect(cells(emulator, "Owner")).toEqual([2, 2, 2])
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }))
+    await waitFor(() => expect(cells(emulator, "Owner")).toEqual([1, 2, 1]))
+  })
+
+  it("AC-5 puts back what each cell held, a time with its seconds", async () => {
+    const at = Date.UTC(2026, 2, 2, 9, 30, 45) / 1000
+    const { emulator } = setup("Start", [
+      { id: 1, Title: "Plan", Start: at },
+      { id: 2, Title: "Build", Start: null },
+    ])
+    fireEvent.change(await screen.findByLabelText("New value for Start"), { target: { value: "2026-03-09T10:00" } })
+    fireEvent.click(screen.getByRole("button", { name: "Set it on 2 rows…" }))
+    fireEvent.click(screen.getByRole("button", { name: "Yes, set it" }))
+    await screen.findByText("2 rows updated.")
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }))
+    await waitFor(() => expect(cells(emulator, "Start")).toEqual([at, null]))
+  })
+
+  it("AC-5 offers no Undo for a column once another is mapped, a write still running", async () => {
+    const { emulator } = setup("Title")
+    fireEvent.change(await screen.findByLabelText("New value for Title"), { target: { value: "hello" } })
+    fireEvent.click(screen.getByRole("button", { name: "Set it on 3 rows…" }))
+    fireEvent.click(screen.getByRole("button", { name: "Yes, set it" }))
+    emulator.setColumnMappings({ Target: "Due" })
+    await screen.findByLabelText("New value for Due")
+    await waitFor(() => expect(cells(emulator, "Title")).toEqual(["hello", "hello", "hello"]))
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument()
+    expect(cells(emulator, "Due")).toEqual([day(3, 1), day(3, 9), null])
   })
 
   it("AC-6 says when a number field holds no number, and can't apply it", async () => {

@@ -80,12 +80,6 @@ export type GanttFeature = {
   lane?: string; // Optional: features with the same lane will share a row
 };
 
-export type GanttMarkerProps = {
-  id: string;
-  date: Date;
-  label: string;
-};
-
 export type Range = "daily" | "weekly" | "monthly" | "quarterly";
 
 const weekStartsOn = { weekStartsOn: 1 as const };

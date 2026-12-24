@@ -44,6 +44,8 @@ function TabsList({
     <TabsPrimitive.List
       data-slot="tabs-list"
       data-variant={variant}
+      // Not shadcn's: an arrow key shows the tab it reaches, as the catalog's tabs always did.
+      activateOnFocus
       className={cn(tabsListVariants({ variant }), className)}
       {...props}
     />

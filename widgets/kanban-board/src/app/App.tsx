@@ -4,6 +4,7 @@ import { defineGristWidget, normalizeGristChoiceListEntries, type GristColumnInf
 import { gristModifyColumnAction } from "grist-widget-sdk/actions"
 
 import { choiceStyles } from "@shared/choice-colors"
+import { asDate, cellField, cellShown, dateText, isEmpty } from "@shared/grist/cell"
 import { display } from "@shared/grist-fields"
 import { fromStored } from "@shared/stored"
 
@@ -23,7 +24,7 @@ import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusI
 import { CardList } from "./card-list"
 import { CATEGORIES, columnPaint, readColours, type ColumnColour } from "./colours"
 import { fold, NO_VIEW, useRememberedView } from "./view"
-import { asDate, cardField, CardFields, dateText, isEmpty, spoken } from "./card-fields"
+import { CardFields } from "./card-fields"
 import {
   boardColumns,
   inOrder,
@@ -156,11 +157,12 @@ export default function App() {
   // More of the row on each card (#167): the Fields columns, a due date, a colour.
   const locale = useWidgetLanguage()
   const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
+  const yesNo = useMemo(() => ({ yes: t("yes"), no: t("no") }), [t])
   const mappedFields = w.mappings.Fields
   const fieldKey = (Array.isArray(mappedFields) ? mappedFields : typeof mappedFields === "string" && mappedFields ? [mappedFields] : []).join("\n")
-  const cardFields = useMemo(() => (fieldKey ? fieldKey.split("\n").map((id) => cardField(id, tableColumns.get(id))) : []), [fieldKey, tableColumns])
+  const cardFields = useMemo(() => (fieldKey ? fieldKey.split("\n").map((id) => cellField(id, tableColumns.get(id))) : []), [fieldKey, tableColumns])
   const dueColId = typeof w.mappings.Due === "string" && w.mappings.Due ? w.mappings.Due : null
-  const dueField = dueColId ? cardField(dueColId, tableColumns.get(dueColId)) : null
+  const dueField = dueColId ? cellField(dueColId, tableColumns.get(dueColId)) : null
   const colorColId = typeof w.mappings.Color === "string" && w.mappings.Color ? w.mappings.Color : null
   const colorStyles = useMemo(() => (colorColId ? choiceStyles(tableColumns.get(colorColId)?.widgetOptions) : null), [colorColId, tableColumns])
   // Swimlanes (#169): a second grouping, in rows across the columns.
@@ -205,14 +207,14 @@ export default function App() {
     const more = cardFields
       .map((f, i) => ({ f, v: card.fields[i] }))
       .filter(({ v }) => !isEmpty(v))
-      .map(({ f, v }) => `${f.label}: ${spoken(f, v, locale, t("yes"), t("no"))}`)
+      .map(({ f, v }) => `${f.label}: ${cellShown(f, v, locale, yesNo)}`)
     if (dueField && due) more.push(`${dueField.label}: ${dateText(due, dueField.type, locale)}${overdue(card, due) ? `, ${t("overdue")}` : ""}`)
     return more.length ? `${base}; ${more.join(", ")}` : base
   }
 
   // The person's own view (#168): a search, and a filter on a Choice or Choice List field.
   const [view, setView] = useRememberedView(tableId)
-  const colorField = colorColId ? cardField(colorColId, tableColumns.get(colorColId)) : null
+  const colorField = colorColId ? cellField(colorColId, tableColumns.get(colorColId)) : null
   const filterable = [...cardFields, ...(colorField ? [colorField] : [])].filter(
     (f, i, all) => (f.type === "Choice" || f.type === "ChoiceList") && all.findIndex((g) => g.colId === f.colId) === i,
   )
@@ -241,7 +243,7 @@ export default function App() {
     const text = [
       card.title,
       card.notes ?? "",
-      ...cardFields.map((f, i) => (isEmpty(card.fields[i]) ? "" : spoken(f, card.fields[i], locale, t("yes"), t("no")))),
+      ...cardFields.map((f, i) => (isEmpty(card.fields[i]) ? "" : cellShown(f, card.fields[i], locale, yesNo))),
       dueField && due ? dateText(due, dueField.type, locale) : "",
     ]
     return fold(text.join("\n")).includes(search)
@@ -690,7 +692,7 @@ export default function App() {
                         {color ? <span aria-hidden="true" data-slot="card-colour" className="h-1.5 w-10 rounded-full" style={{ backgroundColor: color }} /> : null}
                         <span className="text-sm leading-snug font-medium">{card.title}</span>
                         {card.notes ? <span className="line-clamp-2 text-xs text-muted-foreground">{card.notes}</span> : null}
-                        <CardFields fields={cardFields} values={card.fields} locale={locale} yes={t("yes")} no={t("no")} />
+                        <CardFields fields={cardFields} values={card.fields} locale={locale} labels={yesNo} />
                         {dueField && due ? (
                           <span className="flex flex-wrap items-center gap-1.5">
                             <Badge variant="outline" className={overdue(card, due) ? "border-destructive text-destructive" : "text-muted-foreground"}>

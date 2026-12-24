@@ -18,7 +18,7 @@ import { stableJson } from "../../src/sdk/runtime/runtime"
 const COLUMN_TYPES = ["Text", "Numeric", "Int", "Bool", "Date", "DateTime:Europe/Paris", "Ref:People", "RefList:People", "ChoiceList", "Attachments", "Any"]
 const columnType = fc.option(fc.constantFrom(...COLUMN_TYPES), { nil: undefined })
 /** A Grist marshalled tuple with any payload: `["L", ...]`, `["D", ...]`, `["E", ...]`... */
-const tuple = fc.tuple(fc.constantFrom("E", "L", "D", "d", "R", "r", "P"), fc.array(fc.anything(), { maxLength: 4 })).map(([tag, rest]) => [tag, ...rest])
+const tuple = fc.tuple(fc.constantFrom("E", "L", "D", "d", "R", "r", "P", "O", "C", "U"), fc.array(fc.anything(), { maxLength: 4 })).map(([tag, rest]) => [tag, ...rest])
 const cell = fc.oneof(fc.anything(), tuple)
 /** Valid dates on whole seconds, within what Grist stores. */
 const date = fc.date({ min: new Date("1900-01-01T00:00:00Z"), max: new Date("2200-01-01T00:00:00Z"), noInvalidDate: true }).map((d) => new Date(Math.floor(d.getTime() / 1000) * 1000))

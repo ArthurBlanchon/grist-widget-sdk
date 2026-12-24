@@ -196,7 +196,9 @@ export type GristDecodedValue = null | string | number | boolean | (Date & {
     __ref: true;
     tableId?: string;
     rowId: number;
-};
+} | {
+    __censored: true;
+} | object;
 
 // @public
 export type GristDocumentMode = "schema-only" | "schema+samples" | "schema+data";

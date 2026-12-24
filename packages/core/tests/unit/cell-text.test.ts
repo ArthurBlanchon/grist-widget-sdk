@@ -72,4 +72,18 @@ describe("cellText", () => {
     expect(cellText({ a: 1 }, "en")).toBe('{"a":1}')
     expect(cellText({ toString: 1 }, "en")).toBe('{"toString":1}')
   })
+
+  it("writes a stored cell as the plugin API's decoded one: a formula's dict, a value of another kind, a cell the access rules hide", () => {
+    const stored = (cell: unknown, type = "Any") => cellText(decodeGristValue(cell, { type }), "en")
+    expect(stored(["O", { name: "Ada", n: 3, a: null }])).toBe('{"a":null,"n":3,"name":"Ada"}')
+    expect(stored(["L", ["O", { n: 1 }], ["O", { n: 2 }]])).toBe('{"n":1}, {"n":2}')
+    expect(stored(["O", { who: ["R", "People", 2], day: ["d", 0], odd: ["U", "{1}"] }])).toBe('{"day":"1970-01-01T00:00:00.000Z","odd":"{1}","who":"People[2]"}')
+    // A key is data, "__proto__" too.
+    expect(stored(["O", JSON.parse('{"__proto__":"x"}')])).toBe('{"__proto__":"x"}')
+    expect(stored(["U", "datetime.timedelta(days=1)"])).toBe("datetime.timedelta(days=1)")
+    for (const type of ["Text", "Numeric", "Date", "Ref:People", "ChoiceList"]) expect(stored(["C"], type)).toBe("CENSORED")
+    // A choice named like a tag is a choice.
+    expect(stored(["L", "C"], "ChoiceList")).toBe("C")
+    expect(cellText(decodeGristValue(["C", "O"], { type: "ChoiceList" }), "en")).toBe("C, O")
+  })
 })

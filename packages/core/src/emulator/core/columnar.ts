@@ -6,11 +6,13 @@
  *
  * When `keepEncoded` is `false` (Grist's default for the view API), values
  * are decoded as the plugin API decodes them: a list `["L", ...]` arrives as
- * its items. When `keepEncoded` is `true`, Date columns are emitted in tuple
- * form (`["d", epoch]`) and lists keep their tag. `raw` is `docApi.fetchTable`'s
- * form: what Grist stores, lists tagged and dates in seconds.
+ * its items, a date column's seconds as a `Date` (a DateTime's with its
+ * column's `timezone`). When `keepEncoded` is `true`, Date columns are
+ * emitted in tuple form (`["d", epoch]`) and lists keep their tag. `raw` is
+ * `docApi.fetchTable`'s form: what Grist stores, lists tagged and dates in seconds.
  */
 
+import { dateOf } from "../../sdk/helpers/column-types"
 import type { GristRowRecord } from "../../sdk/types"
 import type { EmulatorTable } from "./types"
 
@@ -90,6 +92,13 @@ export function encodeForWire(value: unknown, type: string | undefined, keepEnco
       return type && type.startsWith("DateTime") ? ["D", epoch, type.slice("DateTime:".length) || "UTC"] : ["d", epoch]
     }
     return epoch
+  }
+  // A date is stored in seconds. Grist sends it tagged (`reencodeAsAny`), and
+  // the plugin API decodes the tag into a Date, a DateTime's with its
+  // column's `timezone`, unless `keepEncoded`.
+  if (!raw && typeof value === "number" && type && /^Date(Time(:|$)|$)/.test(type)) {
+    if (keepEncoded) return type.startsWith("DateTime") ? ["D", value, type.slice("DateTime:".length) || "UTC"] : ["d", value]
+    return dateOf(value, type)
   }
   // Grist decodes a stored list with keepEncoded off: ["L", "a"] arrives as
   // ["a"], so a first choice "L" is a choice (#133).

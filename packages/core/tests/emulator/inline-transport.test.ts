@@ -136,6 +136,37 @@ describe("inline transport", () => {
     emu.dispose()
   })
 
+  it("sends a date as Grist does: a Date decoded, a DateTime with its column's timezone, tagged with keepEncoded, seconds from docApi", async () => {
+    const day = Date.UTC(2026, 10, 4) / 1000
+    const emu = createGristEmulator({
+      document: {
+        generatedAt: "1970-01-01T00:00:00.000Z",
+        docName: "Visits",
+        mode: "schema+data",
+        tables: {
+          Visits: {
+            columns: { On: { type: "Date" }, At: { type: "DateTime:Europe/Paris" }, Count: { type: "Int" } },
+            rows: [{ id: 1, On: day, At: day + 3600, Count: day }, { id: 2, On: null, At: null, Count: 0 }],
+          },
+        },
+      },
+    })
+    const g = emu.grist!
+    await g.ready({ requiredAccess: "full" })
+    const [row, blank] = (await g.fetchSelectedTable({ format: "rows", keepEncoded: false })) as Record<string, unknown>[]
+    expect(row.On).toEqual(new Date(day * 1000))
+    expect(row.At).toBeInstanceOf(Date)
+    expect(row.At).toMatchObject({ timezone: "Europe/Paris" })
+    expect((row.At as Date).getTime()).toBe((day + 3600) * 1000)
+    // Only a date column's number is a date, and an empty cell stays empty.
+    expect(row.Count).toBe(day)
+    expect(blank).toMatchObject({ On: null, At: null })
+    expect(await g.fetchSelectedRecord(1, { keepEncoded: false })).toMatchObject({ On: new Date(day * 1000) })
+    expect(await g.fetchSelectedRecord(1, { keepEncoded: true })).toMatchObject({ On: ["d", day], At: ["D", day + 3600, "Europe/Paris"], Count: day })
+    expect(await g.docApi.fetchTable("Visits")).toMatchObject({ On: [day, null], At: [day + 3600, null] })
+    emu.dispose()
+  })
+
   it("setCursorPos fires onRecord for the new row", async () => {
     const emu = createGristEmulator({ document: presets.todoList() })
     const g = emu.grist!

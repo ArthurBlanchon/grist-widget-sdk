@@ -1,0 +1,283 @@
+import { useCallback, useEffect, useState, type ReactNode } from "react"
+
+import { useMessages, type GristRowRecord } from "grist-widget-sdk"
+
+import { GristField, type RefOption } from "@shared/grist/field"
+import { FilesField } from "@shared/grist/files-field"
+import { display, toForm, type Field, type FormValue, type Shown } from "@shared/grist/fields"
+import type { FormState } from "@shared/grist/form-state"
+import { fromStored } from "@shared/stored"
+
+import { messages } from "./messages"
+
+/**
+ * A row edited as a form, each field by its column's type: the catalog's
+ * one form (the side panel of a card or a task, the Record editor). The
+ * widget holds the draft and decides when to write; `formState()` reads
+ * the form (form-state.ts) and `GristForm` draws it. Also here: the reads
+ * its references need.
+ */
+
+export { formState, type FormState } from "@shared/grist/form-state"
+
+export type { RefOption }
+
+type FetchRows = (tableId?: string) => Promise<GristRowRecord[]>
+
+/** Where a Ref field's options are kept: its table and shown column. */
+export const refKey = (f: Field) => `${f.refTable ?? ""}:${f.visibleCol ?? ""}`
+
+/** A field whose cells name rows of another table: a Ref to choose from, or one only shown (a formula, a list, attachments). */
+const pointsToRows = (f: Field) => Boolean(f.refTable) && (f.kind === "ref" || f.kind === "readonly")
+
+/**
+ * The rows each such field can point to, read per referenced table and shown
+ * column, and again when `version` changes (a form that stays open: a file
+ * attached or a row added since must find its name). A table that can't be
+ * read leaves its fields without rows, and `onError` hears why.
+ */
+export function useRefOptions(
+  fetchRows: FetchRows,
+  fields: readonly Field[],
+  version: unknown = 0,
+  onError?: (err: unknown) => void,
+): Record<string, RefOption[]> {
+  const [options, setOptions] = useState<Record<string, RefOption[]>>({})
+  const key = fields.filter(pointsToRows).map(refKey).join("|")
+  useEffect(() => {
+    let live = true
+    const read = new Set<string>()
+    for (const f of fields) {
+      // Two fields that show the same column of the same table share one read.
+      if (!pointsToRows(f) || !f.refTable || read.has(refKey(f))) continue
+      read.add(refKey(f))
+      const visible = f.visibleCol
+      fetchRows(f.refTable).then(
+        (rows) =>
+          live &&
+          setOptions((o) => ({
+            ...o,
+            [refKey(f)]: rows.map((r) => ({ id: r.id, label: (visible ? display(fromStored(r[visible])) : "") || `#${r.id}` })),
+          })),
+        (err: unknown) => live && onError?.(err),
+      )
+    }
+    return () => {
+      live = false
+    }
+    // key stands for the Ref fields' targets: refetch only when they or the version change.
+    // onError is the caller's message, read when a read fails.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchRows, key, version])
+  return options
+}
+
+/**
+ * What `toForm` needs for a field: whether its cell is the table's own
+ * (`stored`) or the section's, the language, and its referenced rows' labels
+ * once read.
+ */
+export function shownFor(f: Field, options: Record<string, RefOption[]>, locale: string, stored: boolean): Shown {
+  const rows = options[refKey(f)]
+  return { stored, locale, label: (id) => rows?.find((o) => o.id === id)?.label }
+}
+
+/**
+ * The row's values as the form shows them, a field at a time: `read` gives
+ * its cell and whether it is the table's own (`stored`) or the section's.
+ */
+export function formValues(
+  fields: readonly Field[],
+  read: (field: Field) => { cell: unknown; stored: boolean },
+  options: Record<string, RefOption[]>,
+  locale: string,
+): Record<string, FormValue> {
+  const out: Record<string, FormValue> = {}
+  for (const f of fields) {
+    const { cell, stored } = read(f)
+    out[f.colId] = toForm(f, cell, shownFor(f, options, locale, stored))
+  }
+  return out
+}
+
+/** A table's own rows by id, and the `version` they were read for: while it isn't the caller's, a newer read is on its way. */
+export type StoredRows = { tableId: string; rows: ReadonlyMap<number, Record<string, unknown>>; version: unknown }
+
+/**
+ * The table's own rows by id, as stored: Grist sends a reference in the
+ * section's rows as the text its column shows, not the row id. Read when
+ * `enabled`, and again when `version` (the section's rows) changes.
+ */
+export function useStoredRows(
+  fetchRows: FetchRows,
+  tableId: string | null,
+  enabled: boolean,
+  version: unknown,
+  onError: (err: unknown) => void,
+): StoredRows | null {
+  const [stored, setStored] = useState<StoredRows | null>(null)
+  useEffect(() => {
+    if (!tableId || !enabled) return
+    let live = true
+    fetchRows(tableId).then(
+      (rows) => live && setStored({ tableId, rows: new Map(rows.map((r) => [r.id, r])), version }),
+      (err: unknown) => live && onError(err),
+    )
+    return () => {
+      live = false
+    }
+    // onError is the caller's message, read when it fails.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchRows, tableId, enabled, version])
+  return stored && stored.tableId === tableId ? stored : null
+}
+
+/**
+ * The fields still working (a file on its way to the document), each by
+ * the name its form gives it: its column, with its row when the form shows
+ * one row after another. A form saved meanwhile would leave the file out,
+ * so it waits.
+ */
+export function useBusyFields(): [busy: ReadonlySet<string>, mark: (field: string, on: boolean) => void] {
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
+  const mark = useCallback((field: string, on: boolean) => {
+    setBusy((was) => {
+      if (was.has(field) === on) return was
+      const next = new Set(was)
+      if (on) next.add(field)
+      else next.delete(field)
+      return next
+    })
+  }, [])
+  return [busy, mark]
+}
+
+/** One field of the form: its label, the control its type takes (GristField, or FilesField for a row's files), and its error. */
+export function FieldRow({
+  field: f,
+  value,
+  options,
+  error,
+  onChange,
+  labels,
+  disabled = false,
+  onBusy,
+  onAddFiles,
+  arriving,
+  idPrefix = "field",
+}: {
+  field: Field
+  value: FormValue
+  options: RefOption[] | undefined
+  error: string | null
+  onChange: (v: FormValue) => void
+  /** "None" in a list, and the hint on a field that can't be edited. */
+  labels: { none: string; readOnly: string }
+  /** Shown but not edited: a document open read-only. */
+  disabled?: boolean
+  /** Told when the field has files on their way to the document: the form waits to save (useBusyFields). */
+  onBusy?: (busy: boolean) => void
+  /** A files field's `onAdd` and `arriving`, for a form that shows a row after another. */
+  onAddFiles?: (ids: string[], held: string[]) => void
+  arriving?: boolean
+  idPrefix?: string
+}) {
+  const id = `${idPrefix}-${f.colId}`
+  const errorId = `${id}-error`
+  const labelId = `${id}-label`
+  const control = { field: f, value, onChange, id, options, labels, disabled, invalid: Boolean(error), describedBy: errorId, labelledBy: labelId }
+  return (
+    <div className="flex flex-col gap-1">
+      {f.kind === "choiceList" || f.kind === "files" ? (
+        <span id={labelId} className="text-sm font-medium">
+          {f.label}
+        </span>
+      ) : (
+        <label htmlFor={id} className="text-sm font-medium">
+          {f.label}
+        </label>
+      )}
+      {f.kind === "files" ? <FilesField {...control} onBusy={onBusy} onAdd={onAddFiles} arriving={arriving} /> : <GristField {...control} />}
+      {error ? (
+        <p id={errorId} className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+/** What one field takes that the others don't: a files field's uploads, a state of its own. */
+export type FieldOwn = {
+  /** Remounts the field when it changes: a row's files are that row's. */
+  key?: string
+  disabled?: boolean
+  /** In place of "None": a list not read yet. */
+  none?: string
+  onBusy?: (busy: boolean) => void
+  onAddFiles?: (ids: string[], held: string[]) => void
+  arriving?: boolean
+}
+
+/**
+ * The form's fields, one under another: each with its label, the control
+ * its type takes and, once edited into a value that can't be written, why.
+ * The widget draws what is around them (a title, Save) and holds the draft.
+ * The form says its own words (messages.ts): a widget passes it none.
+ */
+export function GristForm({
+  state,
+  options,
+  onChange,
+  disabled = false,
+  idPrefix,
+  own,
+  after,
+}: {
+  state: FormState
+  /** The rows each reference can point to (useRefOptions). */
+  options: Record<string, RefOption[]>
+  onChange: (colId: string, value: FormValue) => void
+  /** Shown but not edited: a document open read-only. */
+  disabled?: boolean
+  idPrefix?: string
+  own?: (field: Field) => FieldOwn
+  /** Drawn under a field: a link to open. */
+  after?: (field: Field, value: FormValue) => ReactNode
+}) {
+  const t = useMessages(messages)
+  return (
+    <>
+      {state.parsed.map(({ field: f }) => {
+        const { key, none, ...mine } = own?.(f) ?? {}
+        const value = state.value(f.colId)
+        const why = state.wrong.get(f.colId)
+        const under = after?.(f, value)
+        const row = (
+          <FieldRow
+            key={key ?? f.colId}
+            idPrefix={idPrefix}
+            field={f}
+            value={value}
+            options={f.refTable ? options[refKey(f)] : undefined}
+            error={why ? t(why) : null}
+            onChange={(v) => onChange(f.colId, v)}
+            labels={{ none: none ?? t("none"), readOnly: t("readOnlyField") }}
+            disabled={mine.disabled ?? disabled}
+            onBusy={mine.onBusy}
+            onAddFiles={mine.onAddFiles}
+            arriving={mine.arriving}
+          />
+        )
+        return under ? (
+          <div key={key ?? f.colId} className="flex flex-col gap-1">
+            {row}
+            {under}
+          </div>
+        ) : (
+          row
+        )
+      })}
+    </>
+  )
+}

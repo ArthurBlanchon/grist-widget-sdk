@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react"
 
 import { useMessages, useWidgetLanguage } from "grist-widget-sdk"
 import { Map as MapCanvas, MapClusterLayer, MapControls, MapPopup } from "@shared/ui/map"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { widget } from "./App"
 import { legendGradient } from "./choropleth-scale"
@@ -32,14 +33,14 @@ export default function MapView() {
   // No map until columns are mapped again: the next one asks for its base map anew.
   if (!mode && !basemap) setBasemap(true)
   if (!mode) {
-    return <p className="m-auto flex h-svh max-w-sm items-center p-6 text-center text-sm text-muted-foreground">{t("howTo")}</p>
+    return <WidgetShell><WidgetNote>{t("howTo")}</WidgetNote></WidgetShell>
   }
 
   const total = [...counts.values()].reduce((a, b) => a + b, 0)
   const colour = (i: number) => (groups[i]?.other ? palette.other : palette.categories[i % palette.categories.length]!)
 
   return (
-    <main className="flex h-svh min-h-0 flex-col bg-background text-foreground">
+    <WidgetShell bare>
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-sm">
         <div>
           <h1 className="font-medium">{t("title")}</h1>
@@ -111,6 +112,6 @@ export default function MapView() {
           <MapControls showZoom showFullscreen position="bottom-right" />
         </MapCanvas>
       </div>
-    </main>
+    </WidgetShell>
   )
 }

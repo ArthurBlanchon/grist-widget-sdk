@@ -2,12 +2,15 @@ import { Fragment, useMemo, useState } from "react"
 
 import { defineGristWidget, useMessages, useWidgetLanguage, type GristTranslate } from "grist-widget-sdk"
 
+import { dateText, useCellLabels, valueShown } from "@shared/grist/cell"
 import { LOCALES } from "@shared/i18n"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
+import { RowButton } from "@shared/ui/row-button"
 import { reportUrl } from "@shared/report-url"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
-import { AGGREGATES, BLANK, aggregate, groupItems, keysOf, numberOf, pivotItems, readAggregate, type Item } from "./group"
+import { AGGREGATES, BLANK, aggregate, groupItems, keyOf, keysOf, numberOf, pivotItems, readAggregate, type Item } from "./group"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -44,20 +47,30 @@ export default function App() {
 
   const hasValue = Boolean(w.mappings.Value)
   const pivot = Boolean(w.mappings.Across)
-  const items = useMemo<Item[]>(
-    () =>
-      (w.mappedRecords ?? []).map((row) => ({
-        id: row.id,
-        groups: keysOf(row.Group),
-        across: keysOf(row.Across),
-        value: numberOf(row.Value),
-        label: keysOf(row.Label).join(", ") || `#${row.id}`,
-      })),
-    [w.mappedRecords],
-  )
+  const yesNo = useCellLabels()
+  // A value is grouped and ordered by its key, and named as the person reads it.
+  const [items, names] = useMemo(() => {
+    const names = new Map<string, string>()
+    const keys = (cell: unknown) => {
+      for (const value of Array.isArray(cell) ? cell : [cell]) {
+        const key = keyOf(value)
+        // A date groups by its day, so it is named by its day, a time aside.
+        if (!names.has(key)) names.set(key, (value instanceof Date ? dateText(value, "Date", locale) : valueShown(value, locale, yesNo).trim()) || key)
+      }
+      return keysOf(cell)
+    }
+    const items = (w.mappedRecords ?? []).map<Item>((row) => ({
+      id: row.id,
+      groups: keys(row.Group),
+      across: keys(row.Across),
+      value: numberOf(row.Value),
+      label: valueShown(row.Label, locale, yesNo).trim() || `#${row.id}`,
+    }))
+    return [items, names] as const
+  }, [w.mappedRecords, locale, yesNo])
 
   const number = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), [locale])
-  const name = (key: string) => (key === BLANK ? t("blank") : key)
+  const name = (key: string) => (key === BLANK ? t("blank") : (names.get(key) ?? key))
   /** What a set of rows adds up to: the chosen total of their values, or their count. */
   const total = (rows: Item[]) => {
     if (!hasValue) return number.format(rows.length)
@@ -78,11 +91,11 @@ export default function App() {
   const groups = useMemo(() => (pivot ? [] : groupItems(items)), [items, pivot])
 
   if (items.length === 0) {
-    return <p className="m-auto flex h-svh max-w-sm items-center p-6 text-center text-sm text-muted-foreground">{t("empty")}</p>
+    return <WidgetShell><WidgetNote>{t("empty")}</WidgetNote></WidgetShell>
   }
 
   return (
-    <main className="flex h-svh min-h-0 flex-col gap-3 bg-background p-3 text-foreground">
+    <WidgetShell>
       <header className="flex flex-wrap items-center gap-2">
         <p className="flex-1 text-xs text-muted-foreground">{t("count", { n: items.length })}</p>
         {hasValue ? (
@@ -139,15 +152,14 @@ export default function App() {
                   <ul className="flex flex-col border-t py-1">
                     {g.items.slice(0, shown).map((item) => (
                       <li key={item.id}>
-                        <button
-                          type="button"
+                        <RowButton
                           aria-current={w.record?.id === item.id ? "true" : undefined}
                           onClick={() => void w.setCursorPosition({ rowId: item.id })}
-                          className="flex w-full items-center gap-2 px-4 py-1 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none aria-current:font-semibold"
+                          className="items-center gap-2 px-4 py-1 text-sm aria-current:font-semibold"
                         >
                           <span className="min-w-0 flex-1 truncate">{item.label}</span>
                           {hasValue && item.value !== null ? <span className="tabular-nums">{number.format(item.value)}</span> : null}
-                        </button>
+                        </RowButton>
                       </li>
                     ))}
                     {g.items.length > shown ? (
@@ -171,7 +183,7 @@ export default function App() {
           onClick={() => setListed((n) => n + GROUPS_SHOWN)}
         />
       ) : null}
-    </main>
+    </WidgetShell>
   )
 }
 
@@ -201,15 +213,14 @@ function PivotTable({
       <td className="px-2 py-1 text-right text-muted-foreground">·</td>
     ) : (
       <td className="p-0 text-right">
-        <button
-          type="button"
+        <RowButton
           aria-pressed={filter === key}
           aria-label={label}
           onClick={() => filterTo(key, rows)}
-          className="w-full px-2 py-1 text-right tabular-nums hover:bg-accent focus-visible:bg-accent focus-visible:outline-none aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+          className="justify-end px-2 py-1 tabular-nums aria-pressed:bg-primary aria-pressed:text-primary-foreground"
         >
           {total(rows)}
-        </button>
+        </RowButton>
       </td>
     )
   return (

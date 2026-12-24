@@ -10,7 +10,10 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
 
-/* Tailwind generates the classes the shared components use, not only the widget's own. */
+/* Tailwind generates the classes the shared components use, not only the widget's own:
+   it reads a widget's folder, and here only what these lines name. */
+@source "./*.tsx";
+@source "./grist";
 @source "./ui";
 @source "./kibo-ui";
 

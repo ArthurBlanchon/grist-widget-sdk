@@ -1,21 +1,24 @@
-import { useEffect, useState } from "react"
+import { useEffect, useId, useState } from "react"
 
-import type { GristColumnInfo } from "grist-widget-sdk"
+import { useMessages, type GristColumnInfo } from "grist-widget-sdk"
 
+import { SettingsSection } from "@shared/grist/settings"
 import { Button } from "@shared/ui/button"
 import { Switch } from "@shared/ui/switch"
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react"
 
+import { messages } from "./messages"
+
 /**
- * A row's form (record-sheet.tsx) as the widget's settings set it, the same
+ * A row's form (form.tsx, record-sheet.tsx) as the widget's settings set it, the same
  * in every widget that has one: the fields' order (`formOrder`) and the ones
  * hidden from it (`formHidden`), both lists of column ids in the widget's
  * options, saved for everyone.
  */
 export type FormFields = { order: string[]; hidden: string[] }
 
-/** The words the settings' section shows: each widget writes its own. */
-export type FormFieldsKey = "formTitle" | "formHint" | "showField" | "fieldUp" | "fieldDown"
+/** The words only the widget can write, about what its form is; the section says the others itself (messages.ts). */
+export type FormFieldsKey = "formTitle" | "formHint" | "showField"
 
 const strings = (saved: unknown): string[] => (Array.isArray(saved) ? saved.filter((c): c is string => typeof c === "string") : [])
 
@@ -75,15 +78,12 @@ const NO_COLUMNS: ReadonlyMap<string, GristColumnInfo> = new Map()
  * hidden, moved up or down. `save` patches the widget's options.
  */
 export function FormFieldsSettings({
-  id,
   columns,
   fields,
   disabled,
   save,
   t,
 }: {
-  /** Prefixes the hint's id. */
-  id: string
   columns: ReadonlyMap<string, GristColumnInfo>
   fields: FormFields
   disabled: boolean
@@ -91,12 +91,10 @@ export function FormFieldsSettings({
   t: (key: FormFieldsKey, vars?: Readonly<Record<string, string | number>>) => string
 }) {
   const order = formOrder([...columns.keys()], fields.order)
+  const id = useId()
+  const g = useMessages(messages)
   return (
-    <>
-      <h2 className="mt-2 font-medium">{t("formTitle")}</h2>
-      <p id={`${id}-form-hint`} className="text-xs text-muted-foreground">
-        {t("formHint")}
-      </p>
+    <SettingsSection title={t("formTitle")} hint={t("formHint")} hintId={`${id}-form-hint`}>
       <ul className="flex flex-col gap-1">
         {order.map((colId, index) => {
           const name = columns.get(colId)?.label?.trim() || colId
@@ -111,13 +109,13 @@ export function FormFieldsSettings({
                 disabled={disabled}
                 onCheckedChange={(on) => save({ formHidden: on ? fields.hidden.filter((c) => c !== colId) : [...fields.hidden, colId] })}
               />
-              <Button size="icon-xs" variant="ghost" aria-label={t("fieldUp", { name })} disabled={disabled || index === 0} onClick={() => save({ formOrder: moveField(order, colId, -1) })}>
+              <Button size="icon-xs" variant="ghost" aria-label={g("fieldUp", { name })} disabled={disabled || index === 0} onClick={() => save({ formOrder: moveField(order, colId, -1) })}>
                 <ArrowUpIcon aria-hidden="true" />
               </Button>
               <Button
                 size="icon-xs"
                 variant="ghost"
-                aria-label={t("fieldDown", { name })}
+                aria-label={g("fieldDown", { name })}
                 disabled={disabled || index === order.length - 1}
                 onClick={() => save({ formOrder: moveField(order, colId, 1) })}
               >
@@ -127,6 +125,6 @@ export function FormFieldsSettings({
           )
         })}
       </ul>
-    </>
+    </SettingsSection>
   )
 }

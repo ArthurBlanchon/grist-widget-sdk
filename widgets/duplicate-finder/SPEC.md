@@ -78,6 +78,10 @@ to them, and the report reads the column types from Grist's metadata.
 
 The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-criteria.md)).
 
+- **AC-13** Given a group, each of its rows shows its keys as the person
+  reads them: a date in their language, a toggle as Yes or No, a number
+  with their decimal mark, a list's items with commas, and "(blank)" for
+  an empty one.
 - **AC-volume** Given 5,000 rows, the widget renders them with at most 3,000 DOM nodes.
 - **AC-keyboard** Tab reaches the widget's controls without getting stuck, and the page passes axe after it.
 - **AC-narrow** The widget fits a 320 px side panel and a 1,280 px page, without scrolling sideways.

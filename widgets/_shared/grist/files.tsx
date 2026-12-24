@@ -1,0 +1,134 @@
+/**
+ * A Grist attachment, fetched and shown: the files of a row (`useFiles`),
+ * their names (`useFileNames`), one file large (`FilePreview`: an image, a
+ * PDF, or a link to download it) and one small (`FileThumb`). The
+ * Attachment viewer is made of these, as is any widget that shows a row's files.
+ */
+import { useEffect, useRef, useState } from "react"
+
+import { useMessages, type GristRowRecord } from "grist-widget-sdk"
+
+import { buttonVariants } from "@shared/ui/button"
+import { FileTextIcon } from "lucide-react"
+
+import { messages } from "./messages"
+
+/** A file as a widget shows it: its object URL and type once fetched, or why not. */
+export type Loaded = { state: "loading" } | { state: "ready"; url: string; type: string } | { state: "error" }
+
+export type Kind = "image" | "pdf" | "other"
+
+export function kindOf(type: string): Kind {
+  if (type.startsWith("image/")) return "image"
+  if (type === "application/pdf") return "pdf"
+  return "other"
+}
+
+type Fetch = (id: string) => Promise<{ blob: Blob; contentType: string }>
+
+/**
+ * The files `ids` name, fetched once each and kept as object URLs for the
+ * widget's life; they are revoked when it unmounts.
+ */
+export function useFiles(fetchBlob: Fetch, ids: readonly number[]): ReadonlyMap<number, Loaded> {
+  const [files, setFiles] = useState<ReadonlyMap<number, Loaded>>(new Map())
+  const started = useRef(new Set<number>())
+  const urls = useRef<string[]>([])
+  const key = ids.join(",")
+
+  useEffect(() => {
+    for (const id of key ? key.split(",").map(Number) : []) {
+      if (started.current.has(id)) continue
+      started.current.add(id)
+      setFiles((m) => new Map(m).set(id, { state: "loading" }))
+      fetchBlob(String(id)).then(
+        ({ blob, contentType }) => {
+          const url = URL.createObjectURL(blob)
+          urls.current.push(url)
+          setFiles((m) => new Map(m).set(id, { state: "ready", url, type: contentType }))
+        },
+        () => setFiles((m) => new Map(m).set(id, { state: "error" })),
+      )
+    }
+  }, [fetchBlob, key])
+
+  useEffect(() => {
+    const made = urls.current
+    return () => made.forEach((u) => URL.revokeObjectURL(u))
+  }, [])
+
+  return files
+}
+
+/** Each file's name, from Grist's attachments table, read when `ids` change; `#12` until it is known. */
+export function useFileNames(fetchRows: (tableId?: string) => Promise<GristRowRecord[]>, ids: readonly number[]): (id: number) => string {
+  const [names, setNames] = useState<ReadonlyMap<number, string>>(new Map())
+  const key = ids.join(",")
+  useEffect(() => {
+    if (!key) return
+    let live = true
+    fetchRows("_grist_Attachments").then(
+      (rows) => live && setNames(new Map(rows.map((r) => [r.id, typeof r.fileName === "string" ? r.fileName : `#${r.id}`]))),
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [fetchRows, key])
+  return (id) => names.get(id) ?? `#${id}`
+}
+
+/** One file, large: an image, a PDF in the page, or a link to download what can't be shown. */
+export function FilePreview({ file, name }: { file: Loaded | undefined; name: string }) {
+  const t = useMessages(messages)
+  if (!file || file.state === "loading") return <p className="text-sm text-muted-foreground">{t("loading")}</p>
+  if (file.state === "error") return <p className="text-sm text-destructive">{t("fileFailed", { name })}</p>
+  const kind = kindOf(file.type)
+  // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment the widget fetched
+  if (kind === "image") return <img src={file.url} alt={name} className="max-h-full max-w-full object-contain" />
+  // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment the widget fetched
+  if (kind === "pdf") return <iframe src={file.url} title={name} className="size-full rounded-lg" />
+  return (
+    <div className="flex flex-col items-center gap-2 p-4 text-center">
+      <p className="text-sm">{t("fileNoPreview", { name })}</p>
+      <a
+        className={buttonVariants({ size: "sm" })}
+        // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment the widget fetched
+        href={file.url}
+        download={name}
+      >
+        {t("fileDownload", { name })}
+      </a>
+    </div>
+  )
+}
+
+/** One file, small and square: the image itself, or what it is in a word. */
+export function FileThumb({ file, name }: { file: Loaded | undefined; name: string }) {
+  const t = useMessages(messages)
+  const box = "flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-muted"
+  if (file?.state === "ready" && kindOf(file.type) === "image") {
+    return (
+      <span className={box}>
+        <img
+          // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment the widget fetched
+          src={file.url}
+          alt=""
+          className="size-full object-cover"
+        />
+      </span>
+    )
+  }
+  // What it is in a word: its state, or its extension (PDF, XLSX).
+  const ready = file?.state === "ready"
+  const extension = /\.([a-z0-9]{1,5})$/i.exec(name)?.[1]?.toUpperCase()
+  const label = !file || file.state === "loading" ? t("loading") : file.state === "error" ? t("fileFailedShort") : kindOf(file.type) === "pdf" ? "PDF" : (extension ?? t("fileShort"))
+  return (
+    <span className={`${box} flex-col gap-1 text-muted-foreground`}>
+      {ready ? <FileTextIcon className="size-5" aria-hidden /> : null}
+      <span className="max-w-full truncate px-2 text-xs" title={name}>
+        {label}
+      </span>
+    </span>
+  )
+}

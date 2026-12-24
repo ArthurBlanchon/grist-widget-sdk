@@ -42,15 +42,18 @@ The chosen total is saved in the widget's options, which needs no more.
 ## Acceptance criteria
 
 - **AC-1** Given rows, they are grouped by their Group value, one group per
-  value, in order (numbers by value, text alphabetically), each with its
-  count.
+  value, in order (numbers by value, text alphabetically, dates by day),
+  each with its count. A group is named as the person reads its value: a
+  date by its day in their language (a date and time too: it groups by its
+  day), a toggle as Yes or No, a number with their decimal mark.
 - **AC-2** Given rows with a blank Group value, they are in a "(blank)"
   group, listed last.
 - **AC-3** Given a mapped Value, each group shows its sum; average, minimum
   and maximum can be chosen instead, and the choice is saved in the
   widget's options.
 - **AC-4** Given a group, it collapses and expands; expanded, it lists its
-  rows by their Label.
+  rows by their Label, written as the person reads it (AC-1; a date and
+  time with its time).
 - **AC-5** Given a row in a group, clicking it selects it in Grist.
 - **AC-6** Given a group, clicking its total filters the linked widgets to
   its rows; clicking it again shows them all.

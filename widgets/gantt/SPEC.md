@@ -4,7 +4,8 @@ title: Gantt chart
 category: planning
 status: beta
 access: full
-bundle-kb: 185
+csp: connect-src grist; object-src blob:
+bundle-kb: 170
 ---
 
 # Gantt chart
@@ -46,7 +47,10 @@ many.
 
 `full`: moving a bar writes the row's dates, the side panel writes and
 deletes the task's row, and the Choice colours and the form's fields are
-read from the columns' settings, which only full access reads.
+read from the columns' settings, which only full access reads. A row's
+files, in the panel, are read from and added to the document's own server,
+with a short-lived access token Grist gives a widget with full access: the
+widget's only network calls.
 
 ## Acceptance criteria
 
@@ -84,7 +88,9 @@ read from the columns' settings, which only full access reads.
 - **AC-14** Given a bar clicked, or Enter or Space on it, the task's row is
   selected in Grist (linked widgets follow it) and opens in a side panel:
   the table's columns (read again each time it opens), each edited by its
-  type, a formula shown and not edited, a link offered to open. Save writes
+  type, a formula shown and not edited, a link offered to open, an
+  Attachments column as the Record editor's files field (its AC-15, proved
+  there and in the Kanban board's panel, which is this one). Save writes
   the cells changed and only them; Delete asks, then removes the row; Escape
   and Cancel close it without writing. A drag doesn't open it. A task that
   leaves the chart closes its panel. On a document open read-only, the panel

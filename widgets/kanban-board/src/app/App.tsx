@@ -4,7 +4,8 @@ import { defineGristWidget, normalizeGristChoiceListEntries, type GristColumnInf
 import { gristModifyColumnAction } from "grist-widget-sdk/actions"
 
 import { choiceStyles } from "@shared/choice-colors"
-import { display } from "@shared/grist-fields"
+import { asDate, cellField, cellShown, dateText, isEmpty } from "@shared/grist/cell"
+import { display } from "@shared/grist/fields"
 import { fromStored } from "@shared/stored"
 
 import { LOCALES } from "@shared/i18n"
@@ -16,14 +17,16 @@ import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { Switch } from "@shared/ui/switch"
 import { reportUrl } from "@shared/report-url"
-import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/form-fields"
-import { RecordSheet } from "@shared/record-sheet"
+import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/grist/form-settings"
+import { RecordSheet } from "@shared/grist/record-sheet"
+import { SettingsPanel, SettingsSection, useSettings } from "@shared/grist/settings"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, SettingsIcon, XIcon } from "lucide-react"
 
 import { CardList } from "./card-list"
 import { CATEGORIES, columnPaint, readColours, type ColumnColour } from "./colours"
 import { fold, NO_VIEW, useRememberedView } from "./view"
-import { asDate, cardField, CardFields, dateText, isEmpty, spoken } from "./card-fields"
+import { CardFields } from "./card-fields"
 import {
   boardColumns,
   inOrder,
@@ -156,11 +159,12 @@ export default function App() {
   // More of the row on each card (#167): the Fields columns, a due date, a colour.
   const locale = useWidgetLanguage()
   const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
+  const yesNo = useMemo(() => ({ yes: t("yes"), no: t("no") }), [t])
   const mappedFields = w.mappings.Fields
   const fieldKey = (Array.isArray(mappedFields) ? mappedFields : typeof mappedFields === "string" && mappedFields ? [mappedFields] : []).join("\n")
-  const cardFields = useMemo(() => (fieldKey ? fieldKey.split("\n").map((id) => cardField(id, tableColumns.get(id))) : []), [fieldKey, tableColumns])
+  const cardFields = useMemo(() => (fieldKey ? fieldKey.split("\n").map((id) => cellField(id, tableColumns.get(id))) : []), [fieldKey, tableColumns])
   const dueColId = typeof w.mappings.Due === "string" && w.mappings.Due ? w.mappings.Due : null
-  const dueField = dueColId ? cardField(dueColId, tableColumns.get(dueColId)) : null
+  const dueField = dueColId ? cellField(dueColId, tableColumns.get(dueColId)) : null
   const colorColId = typeof w.mappings.Color === "string" && w.mappings.Color ? w.mappings.Color : null
   const colorStyles = useMemo(() => (colorColId ? choiceStyles(tableColumns.get(colorColId)?.widgetOptions) : null), [colorColId, tableColumns])
   // Swimlanes (#169): a second grouping, in rows across the columns.
@@ -205,14 +209,14 @@ export default function App() {
     const more = cardFields
       .map((f, i) => ({ f, v: card.fields[i] }))
       .filter(({ v }) => !isEmpty(v))
-      .map(({ f, v }) => `${f.label}: ${spoken(f, v, locale, t("yes"), t("no"))}`)
+      .map(({ f, v }) => `${f.label}: ${cellShown(f, v, locale, yesNo)}`)
     if (dueField && due) more.push(`${dueField.label}: ${dateText(due, dueField.type, locale)}${overdue(card, due) ? `, ${t("overdue")}` : ""}`)
     return more.length ? `${base}; ${more.join(", ")}` : base
   }
 
   // The person's own view (#168): a search, and a filter on a Choice or Choice List field.
   const [view, setView] = useRememberedView(tableId)
-  const colorField = colorColId ? cardField(colorColId, tableColumns.get(colorColId)) : null
+  const colorField = colorColId ? cellField(colorColId, tableColumns.get(colorColId)) : null
   const filterable = [...cardFields, ...(colorField ? [colorField] : [])].filter(
     (f, i, all) => (f.type === "Choice" || f.type === "ChoiceList") && all.findIndex((g) => g.colId === f.colId) === i,
   )
@@ -241,7 +245,7 @@ export default function App() {
     const text = [
       card.title,
       card.notes ?? "",
-      ...cardFields.map((f, i) => (isEmpty(card.fields[i]) ? "" : spoken(f, card.fields[i], locale, t("yes"), t("no")))),
+      ...cardFields.map((f, i) => (isEmpty(card.fields[i]) ? "" : cellShown(f, card.fields[i], locale, yesNo))),
       dueField && due ? dateText(due, dueField.type, locale) : "",
     ]
     return fold(text.join("\n")).includes(search)
@@ -690,7 +694,7 @@ export default function App() {
                         {color ? <span aria-hidden="true" data-slot="card-colour" className="h-1.5 w-10 rounded-full" style={{ backgroundColor: color }} /> : null}
                         <span className="text-sm leading-snug font-medium">{card.title}</span>
                         {card.notes ? <span className="line-clamp-2 text-xs text-muted-foreground">{card.notes}</span> : null}
-                        <CardFields fields={cardFields} values={card.fields} locale={locale} yes={t("yes")} no={t("no")} />
+                        <CardFields fields={cardFields} values={card.fields} locale={locale} labels={yesNo} />
                         {dueField && due ? (
                           <span className="flex flex-wrap items-center gap-1.5">
                             <Badge variant="outline" className={overdue(card, due) ? "border-destructive text-destructive" : "text-muted-foreground"}>
@@ -786,7 +790,7 @@ export default function App() {
   }
 
   return (
-    <main className="flex h-svh min-h-0 flex-col bg-background text-foreground">
+    <WidgetShell bare>
       <header className="flex flex-wrap items-center gap-2 border-b bg-background px-4 py-2.5">
         <div className="mr-auto flex items-baseline gap-2">
           <h1 className="text-base font-medium">{t("title")}</h1>
@@ -922,9 +926,9 @@ export default function App() {
       </p>
 
       {cards.length === 0 && columns.length === 0 ? (
-        <p className="m-auto max-w-sm text-center text-sm text-muted-foreground">{t("empty")}</p>
+        <WidgetNote>{t("empty")}</WidgetNote>
       ) : shownColumns.length === 0 ? (
-        <p className="m-auto max-w-sm text-center text-sm text-muted-foreground">{t("allHidden")}</p>
+        <WidgetNote>{t("allHidden")}</WidgetNote>
       ) : hasLanes ? (
         // Swimlanes: the columns' headers once, then a row of cells per lane.
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-4">
@@ -991,7 +995,7 @@ export default function App() {
           t={t}
         />
       ) : null}
-    </main>
+    </WidgetShell>
   )
 }
 
@@ -1039,7 +1043,7 @@ export function Settings() {
   const id = useId()
   const tableColumns = useTableColumns(w.listColumns, w.currentTableId)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
-  const [error, setError] = useState<string | null>(null)
+  const { locked, error, save: saveOptions } = useSettings(w, (error) => t("saveFailed", { error }))
   const statusColId = typeof w.mappings.Status === "string" ? w.mappings.Status : null
   const statusColumn = statusColId ? tableColumns.get(statusColId) : undefined
   const refStatuses = useRefStatuses(statusColumn ?? null, [w.records])
@@ -1055,7 +1059,6 @@ export function Settings() {
   const hidden = readHidden(w.widgetOptions)
   const colours = readColours(w.widgetOptions)
   const styles = choiceStyles(statusColumn?.type === "Choice" ? statusColumn.widgetOptions : undefined)
-  const locked = w.readOnly || w.optionsIssue !== null
   const formFields = readFormFields(w.widgetOptions)
   const setColour = (status: string, colour: ColumnColour | null) => {
     const next = { ...colours }
@@ -1065,15 +1068,6 @@ export function Settings() {
   }
 
   const dotOf = (status: string) => columnPaint(status, { styles, columns, colours }).dot
-
-  async function saveOptions(patch: Record<string, unknown>) {
-    setError(null)
-    try {
-      await w.patchWidgetOptions(patch)
-    } catch (err) {
-      setError(t("saveFailed", { error: err instanceof Error ? err.message : String(err) }))
-    }
-  }
 
   async function saveLimit(status: string) {
     if (!(status in drafts)) return
@@ -1091,73 +1085,66 @@ export function Settings() {
   }
 
   return (
-    <div className="flex max-w-xs flex-col gap-2 text-sm">
-      <h2 className="font-medium">{t("columnsTitle")}</h2>
-      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-        {t("hiddenHint")} {t("limitsHint")} {t("colourHint")}
-      </p>
-      {columns.slice(0, COLUMNS_SHOWN).map((status) => {
-        const name = status || t("noStatus")
-        const shown = !hidden.includes(status)
-        return (
-          <div key={status} className="flex flex-col gap-1.5 rounded-lg border p-2">
-            <div className="flex items-center gap-2">
-              <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${dotOf(status).className ?? ""}`} style={dotOf(status).style} />
-              <span className={`${shown ? "" : "text-muted-foreground "}flex-1 truncate`}>{name}</span>
-              <Switch
-                aria-label={t("showColumn", { name })}
-                aria-describedby={`${id}-hint`}
-                checked={shown}
-                disabled={locked}
-                onCheckedChange={(on) => void saveOptions({ hidden: on ? hidden.filter((c) => c !== status) : [...hidden, status] })}
-              />
-              <Input
-                aria-label={t("limitFor", { name })}
-                aria-describedby={`${id}-hint`}
-                placeholder={t("limitPlaceholder")}
-                inputMode="numeric"
-                className="h-8 w-20"
-                disabled={locked}
-                value={drafts[status] ?? (limits[status] !== undefined ? String(limits[status]) : "")}
-                onChange={(e) => setDrafts((d) => ({ ...d, [status]: e.target.value }))}
-                onBlur={() => void saveLimit(status)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") void saveLimit(status)
-                }}
-              />
-            </div>
-            <div role="group" aria-label={t("colourOf", { name })} className="flex flex-wrap items-center gap-1">
-              <Button size="xs" variant={colours[status] ? "outline" : "secondary"} aria-pressed={!colours[status]} disabled={locked} onClick={() => setColour(status, null)}>
-                {t("colourAuto")}
-              </Button>
-              {CATEGORIES.map((c) => (
-                <Button
-                  key={c.id}
-                  size="icon-xs"
-                  variant="outline"
-                  aria-pressed={colours[status] === c.id}
-                  aria-label={t(c.name)}
-                  title={t(c.name)}
+    <SettingsPanel error={error}>
+      <SettingsSection title={t("columnsTitle")} hint={`${t("hiddenHint")} ${t("limitsHint")} ${t("colourHint")}`} hintId={`${id}-hint`}>
+        {columns.slice(0, COLUMNS_SHOWN).map((status) => {
+          const name = status || t("noStatus")
+          const shown = !hidden.includes(status)
+          return (
+            <div key={status} className="flex flex-col gap-1.5 rounded-lg border p-2">
+              <div className="flex items-center gap-2">
+                <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${dotOf(status).className ?? ""}`} style={dotOf(status).style} />
+                <span className={`${shown ? "" : "text-muted-foreground "}flex-1 truncate`}>{name}</span>
+                <Switch
+                  aria-label={t("showColumn", { name })}
+                  aria-describedby={`${id}-hint`}
+                  checked={shown}
                   disabled={locked}
-                  className="aria-pressed:ring-2 aria-pressed:ring-ring"
-                  onClick={() => setColour(status, c.id)}
-                >
-                  <span aria-hidden="true" className={`size-3 rounded-full ${c.dot}`} />
+                  onCheckedChange={(on) => void saveOptions({ hidden: on ? hidden.filter((c) => c !== status) : [...hidden, status] })}
+                />
+                <Input
+                  aria-label={t("limitFor", { name })}
+                  aria-describedby={`${id}-hint`}
+                  placeholder={t("limitPlaceholder")}
+                  inputMode="numeric"
+                  className="h-8 w-20"
+                  disabled={locked}
+                  value={drafts[status] ?? (limits[status] !== undefined ? String(limits[status]) : "")}
+                  onChange={(e) => setDrafts((d) => ({ ...d, [status]: e.target.value }))}
+                  onBlur={() => void saveLimit(status)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void saveLimit(status)
+                  }}
+                />
+              </div>
+              <div role="group" aria-label={t("colourOf", { name })} className="flex flex-wrap items-center gap-1">
+                <Button size="xs" variant={colours[status] ? "outline" : "secondary"} aria-pressed={!colours[status]} disabled={locked} onClick={() => setColour(status, null)}>
+                  {t("colourAuto")}
                 </Button>
-              ))}
-              <Button size="xs" variant={colours[status] === "none" ? "secondary" : "outline"} aria-pressed={colours[status] === "none"} disabled={locked} onClick={() => setColour(status, "none")}>
-                {t("colourNone")}
-              </Button>
+                {CATEGORIES.map((c) => (
+                  <Button
+                    key={c.id}
+                    size="icon-xs"
+                    variant="outline"
+                    aria-pressed={colours[status] === c.id}
+                    aria-label={t(c.name)}
+                    title={t(c.name)}
+                    disabled={locked}
+                    className="aria-pressed:ring-2 aria-pressed:ring-ring"
+                    onClick={() => setColour(status, c.id)}
+                  >
+                    <span aria-hidden="true" className={`size-3 rounded-full ${c.dot}`} />
+                  </Button>
+                ))}
+                <Button size="xs" variant={colours[status] === "none" ? "secondary" : "outline"} aria-pressed={colours[status] === "none"} disabled={locked} onClick={() => setColour(status, "none")}>
+                  {t("colourNone")}
+                </Button>
+              </div>
             </div>
-          </div>
-        )
-      })}
-      <FormFieldsSettings id={id} columns={tableColumns} fields={formFields} disabled={locked} save={(patch) => void saveOptions(patch)} t={t} />
-      {error ? (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </div>
+          )
+        })}
+      </SettingsSection>
+      <FormFieldsSettings columns={tableColumns} fields={formFields} disabled={locked} save={(patch) => void saveOptions(patch)} t={t} />
+    </SettingsPanel>
   )
 }

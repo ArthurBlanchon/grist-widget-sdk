@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState, type FormEvent } from "react"
 
 import { defineGristWidget, type GristColumnInfo, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
@@ -7,10 +7,12 @@ import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 
-import { fieldOf, fromForm, sameValue, toForm, type Field, type FormValue } from "@shared/grist-fields"
-import { FieldRow, refKey, shownFor, useRefOptions } from "@shared/record-form"
-import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/form-fields"
+import { fieldOf, type Field, type FormValue } from "@shared/grist/fields"
+import { GristForm, formState, formValues, useBusyFields, useRefOptions } from "@shared/grist/form"
+import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/grist/form-settings"
+import { SettingsPanel, useSettings } from "@shared/grist/settings"
 import { reportUrl } from "@shared/report-url"
+import { WidgetShell } from "@shared/grist/shell"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -105,30 +107,35 @@ export default function App() {
 
   const key = adding ? NEW : record ? String(record.id) : null
   const original = useMemo<Record<string, FormValue>>(() => {
-    const out: Record<string, FormValue> = {}
     const ids = refIds && refIds.tableId === tableId && record ? (refIds.rows.get(record.id as number) ?? null) : null
-    for (const f of fields) {
-      const cell = stored(f) ? (ids ? ids[f.colId] : null) : (record as Record<string, unknown> | null)?.[f.colId]
-      out[f.colId] = toForm(f, adding ? null : cell, shownFor(f, options, locale, stored(f)))
-    }
-    return out
+    const cell = (f: Field) => (stored(f) ? (ids ? ids[f.colId] : null) : (record as Record<string, unknown> | null)?.[f.colId])
+    return formValues(fields, (f) => ({ cell: adding ? null : cell(f), stored: stored(f) }), options, locale)
     // stored() reads allColumns only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fields, record, adding, refIds, tableId, allColumns, options, locale])
-  const draft = key ? (drafts[key] ?? {}) : {}
-  const value = (f: Field) => (f.colId in draft ? draft[f.colId]! : original[f.colId]!)
-
-  const parsed = fields.map((f) => ({ f, p: f.kind === "readonly" ? null : fromForm(f, value(f)) }))
-  const changed = parsed.filter(({ f, p }) => p && (adding ? f.colId in draft : !sameValue(value(f), original[f.colId]!)))
-  // Only an edit can be wrong: text Grist holds in a number column, left as it is, never blocks Save.
-  const wrong = new Set(changed.filter(({ p }) => p && !p.ok).map(({ f }) => f.colId))
-  const invalid = wrong.size > 0
-  const dirty = changed.length > 0
+  // The row's stored cells are read: what a files field adds to.
+  const read = adding || Boolean(refIds && refIds.tableId === tableId && record && refIds.rows.has(record.id as number))
+  // The files on their way, by row and column: an upload may end after its row was left.
+  const [busyFields, markBusy] = useBusyFields()
+  const arriving = (f: Field) => busyFields.has(`${key}:${f.colId}`)
+  const uploading = fields.some(arriving)
+  const form = formState(fields, original, key ? (drafts[key] ?? {}) : {}, adding)
+  const { invalid, dirty, cells } = form
 
   function edit(colId: string, next: FormValue) {
     if (!key) return
     setSavedKey(null)
     setDrafts((d) => ({ ...d, [key]: { ...d[key], [colId]: next } }))
+  }
+
+  /** Files that arrived join their row's list as it is then: the row may have been left, and its files changed, meanwhile. */
+  function addFiles(rowKey: string, colId: string, ids: string[], held: string[]) {
+    setSavedKey(null)
+    setDrafts((d) => {
+      const now = d[rowKey]?.[colId]
+      const list = Array.isArray(now) ? now : held
+      return { ...d, [rowKey]: { ...d[rowKey], [colId]: [...list, ...ids.filter((id) => !list.includes(id))] } }
+    })
   }
 
   function discard() {
@@ -143,9 +150,7 @@ export default function App() {
 
   async function save(e: FormEvent) {
     e.preventDefault()
-    if (!key || invalid || !dirty) return
-    const cells: Record<string, unknown> = {}
-    for (const { f, p } of changed) if (p?.ok) cells[f.colId] = p.value
+    if (!key || invalid || !dirty || uploading) return
     setSaving(true)
     setError(null)
     try {
@@ -181,52 +186,64 @@ export default function App() {
 
   if (!key) {
     return (
-      <main className="flex h-svh flex-col items-center justify-center gap-3 bg-background p-6 text-center text-foreground">
+      <WidgetShell className="items-center justify-center text-center">
         <p className="max-w-sm text-sm text-muted-foreground">{t("noRow")}</p>
         <Button onClick={startNew}>{t("new")}</Button>
-      </main>
+      </WidgetShell>
     )
   }
 
   return (
-    <form onSubmit={save} className="flex h-svh min-h-0 flex-col bg-background text-foreground" aria-busy={saving}>
-      <header className="flex items-center gap-2 border-b px-4 py-3">
-        <h1 className="flex-1 truncate text-base font-medium">{adding ? t("newTitle") : t("title", { id: record!.id })}</h1>
-        {dirty ? <Badge variant="secondary">{t("unsaved")}</Badge> : savedKey === key ? <Badge variant="outline">{t("saved")}</Badge> : null}
-        <Button type="button" size="sm" variant="ghost" onClick={startNew} disabled={adding}>
-          {t("new")}
-        </Button>
-      </header>
+    <WidgetShell bare>
+      <form onSubmit={save} className="flex min-h-0 flex-1 flex-col" aria-busy={saving}>
+        <header className="flex items-center gap-2 border-b px-4 py-3">
+          <h1 className="flex-1 truncate text-base font-medium">{adding ? t("newTitle") : t("title", { id: record!.id })}</h1>
+          {dirty ? <Badge variant="secondary">{t("unsaved")}</Badge> : savedKey === key ? <Badge variant="outline">{t("saved")}</Badge> : null}
+          <Button type="button" size="sm" variant="ghost" onClick={startNew} disabled={adding}>
+            {t("new")}
+          </Button>
+        </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-        {columns === null || (allColumns && !adding && !refIds) ? <p className="text-sm text-muted-foreground">{t("loading")}</p> : null}
-        {parsed.map(({ f, p }) => (
-          <FieldRow
-            key={f.colId}
-            field={f}
-            value={value(f)}
-            options={f.refTable ? options[refKey(f)] : undefined}
-            error={p && !p.ok && wrong.has(f.colId) ? t(p.error) : null}
-            onChange={(v) => edit(f.colId, v)}
-            labels={{ none: t("none"), readOnly: t("readOnly") }}
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+          {columns === null || (allColumns && !adding && !refIds) ? <p className="text-sm text-muted-foreground">{t("loading")}</p> : null}
+          <GristForm
+            state={form}
+            options={options}
+            onChange={edit}
+            own={(f) =>
+              f.kind === "files"
+                ? {
+                    // A row's files are its own: an upload that ends after another row is shown stays the first row's.
+                    key: `${key}:${f.colId}`,
+                    // A row not read yet doesn't say it has no file.
+                    none: read ? undefined : t("loading"),
+                    // A file added is uploaded at once and joins the row's files: not to a
+                    // document open read-only, nor before the row's files are read.
+                    disabled: w.readOnly || !read,
+                    onBusy: (on) => markBusy(`${key}:${f.colId}`, on),
+                    onAddFiles: (ids, held) => addFiles(key, f.colId, ids, held),
+                    arriving: arriving(f),
+                  }
+                : {}
+            }
           />
-        ))}
-        {error ? (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : null}
-      </div>
+          {error ? (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : null}
+        </div>
 
-      <footer className="flex items-center justify-end gap-2 border-t px-4 py-3">
-        <Button type="button" variant="outline" onClick={adding ? () => (discard(), setAdding(false)) : discard} disabled={saving || (!dirty && !adding)}>
-          {t("cancel")}
-        </Button>
-        <Button type="submit" disabled={saving || invalid || !dirty}>
-          {saving ? t("saving") : t("save")}
-        </Button>
-      </footer>
-    </form>
+        <footer className="flex items-center justify-end gap-2 border-t px-4 py-3">
+          <Button type="button" variant="outline" onClick={adding ? () => (discard(), setAdding(false)) : discard} disabled={saving || (!dirty && !adding)}>
+            {t("cancel")}
+          </Button>
+          <Button type="submit" disabled={saving || invalid || !dirty || uploading}>
+            {saving ? t("saving") : t("save")}
+          </Button>
+        </footer>
+      </form>
+    </WidgetShell>
   )
 }
 
@@ -238,40 +255,18 @@ export default function App() {
 export function Settings() {
   const w = widget.useGrist()
   const t = useMessages(messages)
-  const id = useId()
   const columns = useTableColumns(w.listColumns, w.currentTableId)
-  const [error, setError] = useState<string | null>(null)
+  const { locked, error, save } = useSettings(w)
   const mapped = w.mappings.Fields
   const anyMapped = Array.isArray(mapped) ? mapped.length > 0 : Boolean(mapped)
 
-  async function save(patch: Record<string, unknown>) {
-    setError(null)
-    try {
-      await w.patchWidgetOptions(patch)
-    } catch (err) {
-      setError(t("saveSettingsFailed", { error: err instanceof Error ? err.message : String(err) }))
-    }
-  }
-
   return (
-    <div className="flex max-w-xs flex-col gap-2 text-sm">
+    <SettingsPanel error={error}>
       {anyMapped ? (
         <p className="text-muted-foreground">{t("formMapped")}</p>
       ) : (
-        <FormFieldsSettings
-          id={id}
-          columns={columns}
-          fields={readFormFields(w.widgetOptions)}
-          disabled={w.readOnly || w.optionsIssue !== null}
-          save={(patch) => void save(patch)}
-          t={t}
-        />
+        <FormFieldsSettings columns={columns} fields={readFormFields(w.widgetOptions)} disabled={locked} save={(patch) => void save(patch)} t={t} />
       )}
-      {error ? (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    </SettingsPanel>
   )
 }

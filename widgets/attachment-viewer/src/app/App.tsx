@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react"
+import { useMemo, useState, type KeyboardEvent } from "react"
 
-import { defineGristWidget, useMessages, type GristTranslate } from "grist-widget-sdk"
+import { defineGristWidget, useMessages } from "grist-widget-sdk"
 
+import { FilePreview, FileThumb, useFileNames, useFiles } from "@shared/grist/files"
 import { LOCALES } from "@shared/i18n"
 import { Button } from "@shared/ui/button"
+import { RowButton } from "@shared/ui/row-button"
 import { reportUrl } from "@shared/report-url"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
-import { kindOf, useFiles, type Loaded } from "./files"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -26,7 +28,6 @@ export const widget = defineGristWidget({
 export const GALLERY_MAX = 60
 
 type Mode = "viewer" | "gallery"
-type T = GristTranslate<keyof (typeof messages)["en"]>
 
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v))
 
@@ -35,7 +36,6 @@ export default function App() {
   const t = useMessages(messages)
   const mode: Mode = w.widgetOptions?.mode === "gallery" ? "gallery" : "viewer"
   const [index, setIndex] = useState(0)
-  const [names, setNames] = useState<ReadonlyMap<number, string>>(new Map())
 
   const rowFiles = useMemo(() => w.mappedRecord?.Files ?? [], [w.mappedRecord])
   const gallery = useMemo(
@@ -48,19 +48,7 @@ export default function App() {
   const files = useFiles(fetchAttachmentBlob, mode === "viewer" ? rowFiles : shownGallery.map((g) => g.id))
 
   // File names, from Grist's attachments table.
-  const namesKey = [...rowFiles, ...shownGallery.map((g) => g.id)].join(",")
-  useEffect(() => {
-    if (!namesKey) return
-    let live = true
-    fetchRows("_grist_Attachments").then(
-      (rows) => live && setNames(new Map(rows.map((r) => [r.id, typeof r.fileName === "string" ? r.fileName : `#${r.id}`]))),
-      () => undefined,
-    )
-    return () => {
-      live = false
-    }
-  }, [fetchRows, namesKey])
-  const name = (id: number) => names.get(id) ?? `#${id}`
+  const name = useFileNames(fetchRows, [...rowFiles, ...shownGallery.map((g) => g.id)])
 
   // Another row: back to its first file.
   const rowId = w.record?.id
@@ -86,7 +74,7 @@ export default function App() {
 
   if (mode === "gallery") {
     return (
-      <main className="flex h-svh min-h-0 flex-col gap-3 bg-background p-3 text-foreground">
+      <WidgetShell>
         {header}
         <p className="text-xs text-muted-foreground">
           {gallery.length > GALLERY_MAX ? t("galleryCapped", { shown: GALLERY_MAX, n: gallery.length }) : t("galleryCount", { n: gallery.length })}
@@ -95,8 +83,7 @@ export default function App() {
         <ul className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 md:grid-cols-4">
           {shownGallery.map((g) => (
             <li key={`${g.rowId}:${g.id}`}>
-              <button
-                type="button"
+              <RowButton
                 aria-label={t("open", { name: name(g.id), caption: g.caption || t("row", { id: g.rowId }) })}
                 onClick={() => {
                   void w.setCursorPosition({ rowId: g.rowId })
@@ -104,24 +91,24 @@ export default function App() {
                   setIndex(Math.max(0, (w.mappedRecords?.find((r) => r.id === g.rowId)?.Files ?? []).indexOf(g.id)))
                   setMode("viewer")
                 }}
-                className="flex w-full flex-col gap-1 rounded-lg border p-1 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="flex-col gap-1 rounded-lg border p-1 focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Thumb file={files.get(g.id)} name={name(g.id)} t={t} />
+                <FileThumb file={files.get(g.id)} name={name(g.id)} />
                 <span className="truncate px-1 text-xs">{g.caption || name(g.id)}</span>
-              </button>
+              </RowButton>
             </li>
           ))}
         </ul>
-      </main>
+      </WidgetShell>
     )
   }
 
   if (!w.record) {
     return (
-      <main className="flex h-svh flex-col gap-3 bg-background p-3 text-foreground">
+      <WidgetShell>
         {header}
-        <p className="m-auto text-sm text-muted-foreground">{t("noRow")}</p>
-      </main>
+        <WidgetNote>{t("noRow")}</WidgetNote>
+      </WidgetShell>
     )
   }
 
@@ -136,10 +123,10 @@ export default function App() {
   }
 
   return (
-    <main className="flex h-svh min-h-0 flex-col gap-3 bg-background p-3 text-foreground">
+    <WidgetShell>
       {header}
       {id === undefined ? (
-        <p className="m-auto text-sm text-muted-foreground">{t("noFiles")}</p>
+        <WidgetNote>{t("noFiles")}</WidgetNote>
       ) : (
         <>
           <section
@@ -148,7 +135,7 @@ export default function App() {
             onKeyDown={onKey}
             className="flex min-h-0 flex-1 items-center justify-center rounded-lg border bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
-            <Shown file={files.get(id)} name={name(id)} t={t} />
+            <FilePreview file={files.get(id)} name={name(id)} />
           </section>
           <nav aria-label={t("files")} className="flex items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => step(-1)} disabled={current === 0}>
@@ -163,54 +150,6 @@ export default function App() {
           </nav>
         </>
       )}
-    </main>
-  )
-}
-
-function Shown({ file, name, t }: { file: Loaded | undefined; name: string; t: T }) {
-  if (!file || file.state === "loading") return <p className="text-sm text-muted-foreground">{t("loading")}</p>
-  if (file.state === "error") return <p className="text-sm text-destructive">{t("failed", { name })}</p>
-  const kind = kindOf(file.type)
-  // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment this widget fetched
-  if (kind === "image") return <img src={file.url} alt={name} className="max-h-full max-w-full object-contain" />
-  // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment this widget fetched
-  if (kind === "pdf") return <iframe src={file.url} title={name} className="size-full rounded-lg" />
-  return (
-    <div className="flex flex-col items-center gap-2 p-4 text-center">
-      <p className="text-sm">{t("noPreview", { name })}</p>
-      <Button asChild size="sm">
-        <a
-          // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment this widget fetched
-          href={file.url}
-          download={name}
-        >
-          {t("download", { name })}
-        </a>
-      </Button>
-    </div>
-  )
-}
-
-function Thumb({ file, name, t }: { file: Loaded | undefined; name: string; t: T }) {
-  const box = "flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-muted"
-  if (file?.state === "ready" && kindOf(file.type) === "image") {
-    return (
-      <span className={box}>
-        <img
-          // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment this widget fetched
-          src={file.url}
-          alt=""
-          className="size-full object-cover"
-        />
-      </span>
-    )
-  }
-  const label = !file || file.state === "loading" ? t("loading") : file.state === "error" ? t("failedShort") : kindOf(file.type) === "pdf" ? "PDF" : t("fileShort")
-  return (
-    <span className={box}>
-      <span className="truncate px-2 text-xs text-muted-foreground" title={name}>
-        {label}
-      </span>
-    </span>
+    </WidgetShell>
   )
 }

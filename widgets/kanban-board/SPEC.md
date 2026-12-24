@@ -4,7 +4,8 @@ title: Kanban board
 category: visualisation
 status: beta
 access: full
-bundle-kb: 150
+csp: connect-src grist; object-src blob:
+bundle-kb: 160
 ---
 
 # Kanban board
@@ -35,13 +36,16 @@ cards.
 `full`: moving a card writes its Status (and its Position and Lane, when mapped), and the column order is saved in
 the widget's options. Adding a column on a Choice Status adds the choice to
 that column. Cards are added, edited and deleted from the board, each a row
-of the table.
+of the table. A row's files, in the panel, are read from and added to the
+document's own server, with a short-lived access token Grist gives a widget
+with full access: the widget's only network calls.
 
 ## Size
 
-About 146 KB of JavaScript (gzip). The virtualized columns (TanStack
-Virtual, MIT) are about 11 KB of it, and the card's side panel (shadcn's
-Sheet, a Radix Dialog) about 10 KB; budget 150 KB.
+About 156 KB of JavaScript (gzip). The virtualized columns (TanStack
+Virtual, MIT) are about 11 KB of it, the card's side panel (shadcn's
+Sheet, a Base UI Dialog) about 16 KB, and the panel's files field about
+3 KB; budget 160 KB.
 
 ## Acceptance criteria
 
@@ -130,7 +134,9 @@ Sheet, a Radix Dialog) about 10 KB; budget 150 KB.
   side panel with every column of its row the settings don't hide (AC-35),
   each edited by its type, as the Record editor does; a formula column is
   shown, not edited, as its column shows it (a date as a date, a reference
-  as the row it points to). Save writes the
+  as the row it points to). An Attachments column is the Record editor's
+  files field (its AC-15): the row's files, one opened large, files added
+  or removed. Save writes the
   cells changed, and only them. Escape or Cancel closes it without writing.
 - **AC-21** Given a column, "Add a card" at its foot takes a title and adds
   a row with that title and the column's status, at the column's end when
@@ -213,7 +219,7 @@ The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-
 
 ## Out of scope
 
-- Attachments on a card. In the panel, an Attachments or a Reference List
+- Attachments on a card: they are in its panel. There, a Reference List
   column is shown, not edited: Grist's own record card does it.
 
 ## Demo data

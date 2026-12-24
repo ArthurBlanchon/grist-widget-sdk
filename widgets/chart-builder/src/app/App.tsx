@@ -7,6 +7,7 @@ import { LOCALES } from "@shared/i18n"
 import { Button } from "@shared/ui/button"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@shared/ui/chart"
 import { reportUrl } from "@shared/report-url"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { messages } from "./messages"
 import { AGGREGATES, KINDS, ORDERED_KINDS, buildData, readSettings, type ChartKind } from "./series"
@@ -64,7 +65,7 @@ export default function App() {
   const save = (patch: Record<string, unknown>) => void w.patchWidgetOptions(patch)
 
   return (
-    <main className="flex h-svh min-h-0 flex-col gap-2 bg-background p-3 text-foreground">
+    <WidgetShell>
       <header className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label={t("kind")} className="flex flex-wrap gap-1">
           {KINDS.map((k) => (
@@ -83,7 +84,7 @@ export default function App() {
       </header>
 
       {data.length === 0 || series.length === 0 ? (
-        <p className="m-auto max-w-sm text-center text-sm text-muted-foreground">{t("empty")}</p>
+        <WidgetNote>{t("empty")}</WidgetNote>
       ) : (
         <>
           <ChartContainer config={config} className="min-h-0 w-full flex-1" data-kind={kind}>
@@ -114,7 +115,7 @@ export default function App() {
           </table>
         </>
       )}
-    </main>
+    </WidgetShell>
   )
 }
 

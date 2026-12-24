@@ -5,11 +5,12 @@ import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
-import { Button } from "@shared/ui/button"
+import { Button, buttonVariants } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { Textarea } from "@shared/ui/textarea"
 import { reportUrl } from "@shared/report-url"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { DEFAULTS, fill, link, LONG_LINK, recipients, type Client } from "./mail"
 import { messages } from "./messages"
@@ -130,13 +131,13 @@ export default function App() {
     w.updateRecord(id, { Sent: value } as never).catch(failed)
   }
 
-  if (!emailCol) return <p className="m-auto flex h-svh max-w-sm items-center p-6 text-center text-sm text-muted-foreground">{t("howTo")}</p>
+  if (!emailCol) return <WidgetShell><WidgetNote>{t("howTo")}</WidgetNote></WidgetShell>
 
   const insert = (name: string) => setBody(`${b}{{${name}}}`)
   const withAddress = mails.filter((m) => m.to.length).length
 
   return (
-    <main className="flex h-svh min-h-0 flex-col gap-3 overflow-auto bg-background p-3 text-foreground">
+    <WidgetShell className="overflow-auto">
       <section aria-labelledby="template" className="flex flex-col gap-2">
         <h2 id="template" className="text-sm font-medium">
           {t("template")}
@@ -204,17 +205,16 @@ export default function App() {
             {t("rows", { n: withAddress, total: number.format(mails.length) })}
           </h2>
           {next ? (
-            <Button size="sm" asChild>
-              <a
-                // eslint-disable-next-line no-restricted-syntax -- mail.ts's link(): a mailto:, Gmail or Outlook URL, its parts encoded
-                href={compose(next).href}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => onOpen(next.id)}
-              >
-                {t("openNext", { to: next.to.join(", ") })}
-              </a>
-            </Button>
+            <a
+              className={buttonVariants({ size: "sm" })}
+              // eslint-disable-next-line no-restricted-syntax -- mail.ts's link(): a mailto:, Gmail or Outlook URL, its parts encoded
+              href={compose(next).href}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => onOpen(next.id)}
+            >
+              {t("openNext", { to: next.to.join(", ") })}
+            </a>
           ) : mails.length ? (
             <span role="status" className="text-xs text-muted-foreground">
               {t("allOpened")}
@@ -227,18 +227,17 @@ export default function App() {
               <span className="min-w-0 flex-1 truncate">{m.to.join(", ") || <span className="text-muted-foreground">{t("noAddress")}</span>}</span>
               {m.sent ? <Badge variant="secondary">{t("sent")}</Badge> : opened.has(m.id) ? <Badge variant="outline">{t("opened")}</Badge> : null}
               {m.to.length ? (
-                <Button size="xs" variant="outline" asChild>
-                  <a
-                    // eslint-disable-next-line no-restricted-syntax -- mail.ts's link(): a mailto:, Gmail or Outlook URL, its parts encoded
-                    href={compose(m).href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={t("openFor", { to: m.to.join(", ") })}
-                    onClick={() => onOpen(m.id)}
-                  >
-                    {t("open")}
-                  </a>
-                </Button>
+                <a
+                  className={buttonVariants({ size: "xs", variant: "outline" })}
+                  // eslint-disable-next-line no-restricted-syntax -- mail.ts's link(): a mailto:, Gmail or Outlook URL, its parts encoded
+                  href={compose(m).href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t("openFor", { to: m.to.join(", ") })}
+                  onClick={() => onOpen(m.id)}
+                >
+                  {t("open")}
+                </a>
               ) : null}
             </li>
           ))}
@@ -249,6 +248,6 @@ export default function App() {
           </Button>
         ) : null}
       </section>
-    </main>
+    </WidgetShell>
   )
 }

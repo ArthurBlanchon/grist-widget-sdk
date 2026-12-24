@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
 import { reportUrl } from "@shared/report-url"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { readLimits, refusal, type Limits } from "./limits"
 import { messages } from "./messages"
@@ -97,11 +98,11 @@ export default function App() {
   }
 
   if (!row) {
-    return <p className="m-auto flex h-svh max-w-sm items-center p-6 text-center text-sm text-muted-foreground">{t("noRow")}</p>
+    return <WidgetShell><WidgetNote>{t("noRow")}</WidgetNote></WidgetShell>
   }
 
   return (
-    <main className="flex h-svh min-h-0 flex-col gap-3 bg-background p-3 text-foreground">
+    <WidgetShell>
       <section
         aria-label={t("dropZone")}
         aria-busy={busy}
@@ -120,11 +121,12 @@ export default function App() {
         <Button type="button" variant="secondary" disabled={busy} onClick={() => picker.current?.click()}>
           {t("choose")}
         </Button>
-        <input
+        <Input
           ref={picker}
           type="file"
           multiple
           hidden
+          className="hidden"
           aria-label={t("choose")}
           accept={limits.accept || undefined}
           onChange={(e) => {
@@ -169,7 +171,7 @@ export default function App() {
         </Button>
         {settings ? <Settings limits={limits} save={(next) => w.patchWidgetOptions(next)} t={t} /> : null}
       </footer>
-    </main>
+    </WidgetShell>
   )
 }
 

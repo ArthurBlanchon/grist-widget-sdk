@@ -258,16 +258,35 @@ export function upgradeRefusal(cwd, { cliVersion, templateDir, force = false, si
 // ---------------------------------------------------------------------------
 
 /**
+ * What only the template's shadcn components import, by the styles that need
+ * it. components.json and src/components/ui/ are the widget's own: one made
+ * on Radix keeps them, and would carry Base UI for nothing.
+ */
+const STYLE_DEPENDENCIES = { "@base-ui/react": /^base-/ }
+
+/** The style in the widget's components.json; undefined when there is none to read. */
+function shadcnStyle(cwd) {
+  try {
+    const { style } = JSON.parse(readFileSync(path.join(cwd, "components.json"), "utf8"))
+    return typeof style === "string" ? style : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * The widget's package.json with the template's scripts and dependency
  * versions applied: each template script replaces the widget's of the same
  * name; each template dependency is added if missing and raised to the
  * template's range if the widget's allows older versions. A range that isn't
  * plain semver on either side (workspace:, file:, a tag...) and everything
- * else the widget has are kept.
+ * else the widget has are kept. A dependency of the template's shadcn
+ * components alone (STYLE_DEPENDENCIES) isn't added to a widget whose
+ * components.json names another style: `style`, when the widget has one.
  *
  * @returns {{ pkg: object, changes: string[] }}
  */
-export function mergePackageJson(widgetPkg, templatePkg, cliVersion) {
+export function mergePackageJson(widgetPkg, templatePkg, cliVersion, style) {
   const pkg = structuredClone(widgetPkg)
   const changes = []
 
@@ -285,6 +304,7 @@ export function mergePackageJson(widgetPkg, templatePkg, cliVersion) {
   for (const section of ["dependencies", "devDependencies"]) {
     for (const [name, range] of Object.entries(templatePkg[section] ?? {})) {
       const owner = ["dependencies", "devDependencies"].find((s) => pkg[s] && name in pkg[s])
+      if (!owner && style !== undefined && STYLE_DEPENDENCIES[name]?.test(style) === false) continue
       if (!owner) {
         pkg[section] ??= {}
         pkg[section][name] = range
@@ -641,7 +661,7 @@ export function runUpgrade({ cwd, templateDir, cliVersion, publishedAt, now = ne
 
   const pkgPath = path.join(cwd, "package.json")
   const templatePkg = JSON.parse(readFileSync(path.join(templateDir, "package.json"), "utf8"))
-  const { pkg, changes } = mergePackageJson(JSON.parse(readFileSync(pkgPath, "utf8")), templatePkg, cliVersion)
+  const { pkg, changes } = mergePackageJson(JSON.parse(readFileSync(pkgPath, "utf8")), templatePkg, cliVersion, shadcnStyle(cwd))
   if (changes.length) writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n")
   report.packageChanges = changes
 

@@ -4,7 +4,7 @@ title: Kanban board
 category: visualisation
 status: beta
 access: full
-bundle-kb: 150
+bundle-kb: 155
 ---
 
 # Kanban board
@@ -39,9 +39,9 @@ of the table.
 
 ## Size
 
-About 146 KB of JavaScript (gzip). The virtualized columns (TanStack
+About 153 KB of JavaScript (gzip). The virtualized columns (TanStack
 Virtual, MIT) are about 11 KB of it, and the card's side panel (shadcn's
-Sheet, a Radix Dialog) about 10 KB; budget 150 KB.
+Sheet, a Base UI Dialog) about 16 KB; budget 155 KB.
 
 ## Acceptance criteria
 

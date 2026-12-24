@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react"
 
 import { useMessages, type GristRowRecord } from "grist-widget-sdk"
 
-import { Button } from "@shared/ui/button"
+import { buttonVariants } from "@shared/ui/button"
 
 import { messages } from "./messages"
 
@@ -90,15 +90,14 @@ export function FilePreview({ file, name }: { file: Loaded | undefined; name: st
   return (
     <div className="flex flex-col items-center gap-2 p-4 text-center">
       <p className="text-sm">{t("fileNoPreview", { name })}</p>
-      <Button asChild size="sm">
-        <a
-          // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment the widget fetched
-          href={file.url}
-          download={name}
-        >
-          {t("fileDownload", { name })}
-        </a>
-      </Button>
+      <a
+        className={buttonVariants({ size: "sm" })}
+        // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment the widget fetched
+        href={file.url}
+        download={name}
+      >
+        {t("fileDownload", { name })}
+      </a>
     </div>
   )
 }

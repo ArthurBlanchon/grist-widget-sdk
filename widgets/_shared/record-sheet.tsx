@@ -127,10 +127,8 @@ export function RecordSheet({
             <SheetTitle className="truncate">{title}</SheetTitle>
             <SheetDescription>{readOnly ? t("panelReadOnly") : t("panelHint")}</SheetDescription>
           </SheetHeader>
-          <SheetClose asChild>
-            <Button type="button" size="icon-sm" variant="ghost" className="absolute top-3 right-3" aria-label={t("close")}>
-              <XIcon />
-            </Button>
+          <SheetClose render={<Button type="button" size="icon-sm" variant="ghost" className="absolute top-3 right-3" aria-label={t("close")} />}>
+            <XIcon />
           </SheetClose>
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
             {row ? null : <p className="text-sm text-muted-foreground">{t("loading")}</p>}

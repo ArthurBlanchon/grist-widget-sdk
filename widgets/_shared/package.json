@@ -10,6 +10,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@base-ui/react": "catalog:",
     "@dnd-kit/core": "catalog:",
     "@dnd-kit/modifiers": "catalog:",
     "@fontsource-variable/geist": "catalog:",
@@ -24,7 +25,6 @@
     "lodash.throttle": "catalog:",
     "lucide-react": "catalog:",
     "maplibre-gl": "catalog:",
-    "radix-ui": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "recharts": "catalog:",

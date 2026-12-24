@@ -4,7 +4,7 @@ title: Gantt chart
 category: planning
 status: beta
 access: full
-bundle-kb: 185
+bundle-kb: 170
 ---
 
 # Gantt chart

@@ -2,6 +2,11 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.7.4 (2026-12-23)
+
+- Faster on a large table: with 5,000 tasks, a change in the document held the chart for 0.7 seconds; it takes about 0.1.
+- An older version's own address now opens the newest one, at `v0`: the site no longer serves the versions it replaced, nor their faults. A document set to `v0` or `latest` sees no difference. To stay on one version, host a copy: https://gristwidgets.com/docs/use/organisations/.
+
 ## 0.7.3 (2026-12-23)
 
 - The dots that mark each group are five distinct colours (blue, orange, teal, violet, magenta), in the light theme and in the dark one. Before, they were five greys. A group from a Choice column keeps its colour in Grist.

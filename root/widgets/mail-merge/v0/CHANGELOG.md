@@ -2,6 +2,13 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.4.3 (2026-12-23)
+
+- Fast on a large table: with 5,000 rows, each key typed in the template froze the widget for half a second, and each change in the document for a second and a half. Neither is felt now.
+- A date and time reads with its time, on its column's clock: November 30 at 9:30 PM in New York was written 12/1/2026.
+- A date that a formula gives reads as a date: it was written `d, 1,796,083,200`. A formula's error reads as in Grist (`#DIV/0!`), and a record as `People[2]`.
+- An older version's own address now opens the newest one, at `v0`: the site no longer serves the versions it replaced, nor their faults. A document set to `v0` or `latest` sees no difference. To stay on one version, host a copy: https://gristwidgets.com/docs/use/organisations/.
+
 ## 0.4.2 (2026-12-23)
 
 - About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works.

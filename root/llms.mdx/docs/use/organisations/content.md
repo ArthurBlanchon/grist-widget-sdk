@@ -25,7 +25,7 @@ copy of Grist's plugin API, its fonts and its Content Security Policy. The
 versions load Grist's plugin API from `docs.getgrist.com`, and the first
 ones have no Content Security Policy.
 
-1. Copy the releases (about 310 MB on disk, every version of every widget):
+1. Copy the releases (about 330 MB on disk, every version of every widget):
    ```bash
    git clone --depth 1 --branch widgets-dist https://github.com/ArthurBlanchon/grist-widget-sdk.git grist-widgets
    ```
@@ -67,10 +67,11 @@ Some requests still leave your servers, each from the user's browser:
 
 ## What keeps them available [#what-keeps-them-available]
 
-- **A release never changes.** `/widgets/<slug>/<version>/` is built once.
-  A fix is a new version; a breaking change is a new major version, at a
+- **A release never changes.** Each one is built once. The catalog serves the
+  newest of each major version: a fix is a new version; a breaking change is a new major version, at a
   URL of its own ([Which URL, which version](/docs/use#which-url-which-version)).
-- **Every release is kept** in the `widgets-dist` branch. A current one
+- **Every release is kept** in the `widgets-dist` branch, to host yourself
+  if a document must stay on one. A current one
   comes with its changelog, the commit it was built from (`release.json`)
   and the notices of what it ships (`THIRD-PARTY-NOTICES.txt`).
 - **Two hosts** serve the catalog, Cloudflare Pages and GitHub Pages: a

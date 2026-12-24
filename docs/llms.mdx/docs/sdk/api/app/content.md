@@ -242,8 +242,8 @@ the system theme instead of throwing.
 
 A widget's deploy pipeline publishes the same build at its root and at
 `/latest/`, a preview at `/dev/`, and each release at `/v<version>/`, with a
-`versions.json` listing the releases. The widget catalog serves each release
-at `/<version>/` and the newest of each major at `/v<major>/`, its install
+`versions.json` listing the releases. The widget catalog serves the newest
+release of each major, at `/<version>/` and at `/v<major>/`, its install
 URL. These helpers serve a page shown outside Grist, such as a custom
 `ReleasePage`. The default one says, on `/dev/`, not to paste that URL into
 a document: it follows every change before its release.

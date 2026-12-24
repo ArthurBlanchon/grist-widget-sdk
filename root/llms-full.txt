@@ -2127,8 +2127,8 @@ the system theme instead of throwing.
 
 A widget's deploy pipeline publishes the same build at its root and at
 `/latest/`, a preview at `/dev/`, and each release at `/v<version>/`, with a
-`versions.json` listing the releases. The widget catalog serves each release
-at `/<version>/` and the newest of each major at `/v<major>/`, its install
+`versions.json` listing the releases. The widget catalog serves the newest
+release of each major, at `/<version>/` and at `/v<major>/`, its install
 URL. These helpers serve a page shown outside Grist, such as a custom
 `ReleasePage`. The default one says, on `/dev/`, not to paste that URL into
 a document: it follows every change before its release.
@@ -2209,14 +2209,14 @@ Decode a single cell from its wire format into a JS value.
 ```tsx
 import { decodeGristValue } from "grist-widget-sdk"
 
-decodeGristValue(1717599600, { type: "DateTime:UTC" })
-// → Date
+decodeGristValue(1717599600, { type: "DateTime:Europe/Paris" })
+// → a Date, with the column's time zone: date.timezone === "Europe/Paris"
 
 decodeGristValue(["L", 1, 2], { type: "RefList:Tasks" })
-// → marshalled list
+// → [1, 2]
 
 decodeGristValue(["E", "TypeError", "expected number"], { type: "Numeric" })
-// → { kind: "error", type: "TypeError", message: "expected number" }
+// → { __error: true, type: "TypeError", message: "expected number" }
 ```
 
 If `column` is omitted, the codec applies type-inference based on the tag.
@@ -2253,7 +2253,16 @@ function Total({ value }: { value: unknown }) {
 A decoded cell as text, for wherever a cell is read rather than edited: a
 card's line, a merged letter, a search. A number and a date are written as
 `locale` writes them (the date on its UTC day), a list is joined with
-commas, `true` is "✓", and an empty cell or `false` is `""`.
+commas, `true` is "✓", and an empty cell or `false` is `""`. A formula's
+error is written as Grist's cell shows it (`#DIV/0!`).
+
+A date and time needs its column's time zone: a `Date` that carries a
+`timezone` is written with its time, on that clock
+(`11/30/2026, 9:30 PM`). `checkGristCell(type, value)` and
+`decodeGristValue(value, column)` add it from the column's type
+(`"DateTime:America/New_York"`), UTC when it names none; the dates Grist sends
+for a mapped column carry their column's. A `Date` without one is written as
+its UTC day.
 
 ```tsx
 import { cellText, useWidgetLanguage } from "grist-widget-sdk"
@@ -2465,7 +2474,7 @@ attachment [helpers](/docs/sdk/api/helpers), and the [types](/docs/sdk/api/types
 
 | Name | Kind | What it is |
 | --- | --- | --- |
-| `cellText` | function | A decoded cell as text in `locale`: numbers and dates as the language writes them, a list joined with commas, a boolean as a check mark or nothing, an empty cell as "". For a card's line, a merged letter, a search: wherever a cell is read rather than edited.<br/>`cellText(value: unknown, locale: string): string` |
+| `cellText` | function | A decoded cell as text in `locale`: numbers and dates as the language writes them, a list joined with commas, a boolean as a check mark or nothing, an empty cell as "", a formula's error as Grist shows it. A date that carries a `timezone` (a DateTime) is written with its time, on that clock. For a card's line, a merged letter, a search: wherever a cell is read rather than edited.<br/>`cellText(value: unknown, locale: string): string` |
 | `checkGristCell` | function | Checks one value against a Grist column type (`"Numeric"`, `"Ref:People"`, `"Text,Ref"`), as typed reads do: the value the type promises, or why it doesn't fit.<br/>`checkGristCell(type: string \| undefined, value: unknown, options?: { encoded?: boolean; }): GristCellCheck` |
 | `decodeGristValue` | function | Decodes a Grist cell value into an idiomatic JS value.<br/>`decodeGristValue(value: unknown, column?: GristReplicaColumn): GristDecodedValue` |
 | `defineGristWidget` | function | Declares a widget. The `const` type parameter keeps the column names and types literal, so the mapped record is typed with no annotation, no `as const` and no generics.<br/>`defineGristWidget<const D extends GristWidgetDefinition>(definition: D): GristWidget<D>` |
@@ -4949,13 +4958,18 @@ panel: the settings are saved with the section.
 
 | URL | What it serves |
 | --- | --- |
-| `/widgets/<slug>/v<major>/` | **The install URL.** The newest release of that major version: every fix and feature, never a breaking change |
-| `/widgets/<slug>/<version>/` | One release, never rebuilt, and never fixed, security fixes included: only for a document that must never change |
+| `/widgets/<slug>/v<major>/` | **The install URL.** The newest release of that major version: every fix and feature, and no breaking change unless a security fix requires one |
+| `/widgets/<slug>/<version>/` | The newest release, by its number. Once a newer one of the same major is out, this address opens `/v<major>/` |
 
 A breaking change (a column removed or retyped, more access asked) comes as
 a new major version, at a URL of its own. A document keeps the major it
 was set up with until you paste the new URL; Grist then asks for the
-columns and options again. Each widget's page lists its changes.
+columns and options again. Each widget's page lists its changes, and says
+so when a security fix takes something away: Document template 0.4.0 stopped
+loading images from the web.
+
+A document that must stay on one release needs a copy of it on your own
+server: [host the widgets yourself](/docs/use/organisations#host-the-widgets-yourself).
 
 ## Your data [#your-data]
 
@@ -5002,7 +5016,7 @@ copy of Grist's plugin API, its fonts and its Content Security Policy. The
 versions load Grist's plugin API from `docs.getgrist.com`, and the first
 ones have no Content Security Policy.
 
-1. Copy the releases (about 310 MB on disk, every version of every widget):
+1. Copy the releases (about 330 MB on disk, every version of every widget):
    ```bash
    git clone --depth 1 --branch widgets-dist https://github.com/ArthurBlanchon/grist-widget-sdk.git grist-widgets
    ```
@@ -5044,10 +5058,11 @@ Some requests still leave your servers, each from the user's browser:
 
 ## What keeps them available [#what-keeps-them-available]
 
-- **A release never changes.** `/widgets/<slug>/<version>/` is built once.
-  A fix is a new version; a breaking change is a new major version, at a
+- **A release never changes.** Each one is built once. The catalog serves the
+  newest of each major version: a fix is a new version; a breaking change is a new major version, at a
   URL of its own ([Which URL, which version](/docs/use#which-url-which-version)).
-- **Every release is kept** in the `widgets-dist` branch. A current one
+- **Every release is kept** in the `widgets-dist` branch, to host yourself
+  if a document must stay on one. A current one
   comes with its changelog, the commit it was built from (`release.json`)
   and the notices of what it ships (`THIRD-PARTY-NOTICES.txt`).
 - **Two hosts** serve the catalog, Cloudflare Pages and GitHub Pages: a
@@ -5095,7 +5110,7 @@ next to Grist Labs' own widgets. Add it as a plugin:
 
 Each widget in the list is at its install URL,
 `/widgets/<slug>/v<major>/`: it takes that major version's fixes and
-features, never a breaking change. Your copy of the list never goes stale
+features, and no breaking change unless a security fix requires one. Your copy of the list never goes stale
 for the documents that use it; download it again to offer a widget's new
 major version, or a new widget.
 

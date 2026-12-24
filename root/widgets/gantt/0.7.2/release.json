@@ -1,8 +1,0 @@
-{
-  "slug": "gantt",
-  "version": "0.7.2",
-  "commit": "b7b2d1d546c386c1c2ff62ca88faef86b91c7fdd",
-  "released": "2026-12-22T18:13:05.789Z",
-  "changes": "- In the task panel, a field that can't be edited (a formula, a list of references, attachments) reads as its column shows it: a date as your language writes it (a date and time on the column's clock), a reference as the row it points to, an attachment as its file's name. Before, it showed what Grist stores: a number for a date, a row number for a reference.\n- If Grist refuses to give the table's columns again while a task opens, the chart keeps its colours and the panel its fields.\n- A cell left as it was never blocks Save: text in a number column (\"n/a\") no longer keeps the other fields of its row from being saved.\n- Text in a date and time column (\"soon\") no longer stops the widget when the task panel opens on its row.",
-  "changelog": "CHANGELOG.md"
-}

@@ -25,7 +25,7 @@ next to Grist Labs' own widgets. Add it as a plugin:
 
 Each widget in the list is at its install URL,
 `/widgets/<slug>/v<major>/`: it takes that major version's fixes and
-features, never a breaking change. Your copy of the list never goes stale
+features, and no breaking change unless a security fix requires one. Your copy of the list never goes stale
 for the documents that use it; download it again to offer a widget's new
 major version, or a new widget.
 

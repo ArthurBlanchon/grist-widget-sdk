@@ -2,6 +2,11 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.5.1 (2026-12-23)
+
+- Nothing changes on screen.
+- An older version's own address now opens the newest one, at `v0`: the site no longer serves the versions it replaced, nor their faults. A document set to `v0` or `latest` sees no difference. To stay on one version, host a copy: https://gristwidgets.com/docs/use/organisations/.
+
 ## 0.5.0 (2026-12-23)
 
 - Asks only to read the table, no longer for full access to the document. Where you already gave it full access, nothing changes.

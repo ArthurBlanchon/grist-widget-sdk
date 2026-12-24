@@ -2,6 +2,12 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.4.1 (2026-12-23)
+
+- A date and time reads with its time, on its column's clock. A meeting on November 30 at 9:30 PM in New York was written 12/1/2026: the wrong day, and no time. A template that wrote the time in a column of its own beside it may now show it twice.
+- A formula's error reads as in Grist (`#DIV/0!`) instead of as code, and a formula that gives a record reads `People[2]`.
+- An older version's own address now opens the newest one, at `v0`: the site no longer serves the versions it replaced, nor their faults. A document set to `v0` or `latest` sees no difference. To stay on one version, host a copy: https://gristwidgets.com/docs/use/organisations/.
+
 ## 0.4.0 (2026-12-23)
 
 - Security: a document no longer loads anything from the web, and a link in it is text, on screen and in the PDF. A template could send the row's cells to another site through such an address. If you pinned an earlier version, move to this one or to `v0`.

@@ -26,14 +26,14 @@ Decode a single cell from its wire format into a JS value.
 ```tsx
 import { decodeGristValue } from "grist-widget-sdk"
 
-decodeGristValue(1717599600, { type: "DateTime:UTC" })
-// → Date
+decodeGristValue(1717599600, { type: "DateTime:Europe/Paris" })
+// → a Date, with the column's time zone: date.timezone === "Europe/Paris"
 
 decodeGristValue(["L", 1, 2], { type: "RefList:Tasks" })
-// → marshalled list
+// → [1, 2]
 
 decodeGristValue(["E", "TypeError", "expected number"], { type: "Numeric" })
-// → { kind: "error", type: "TypeError", message: "expected number" }
+// → { __error: true, type: "TypeError", message: "expected number" }
 ```
 
 If `column` is omitted, the codec applies type-inference based on the tag.
@@ -70,7 +70,16 @@ function Total({ value }: { value: unknown }) {
 A decoded cell as text, for wherever a cell is read rather than edited: a
 card's line, a merged letter, a search. A number and a date are written as
 `locale` writes them (the date on its UTC day), a list is joined with
-commas, `true` is "✓", and an empty cell or `false` is `""`.
+commas, `true` is "✓", and an empty cell or `false` is `""`. A formula's
+error is written as Grist's cell shows it (`#DIV/0!`).
+
+A date and time needs its column's time zone: a `Date` that carries a
+`timezone` is written with its time, on that clock
+(`11/30/2026, 9:30 PM`). `checkGristCell(type, value)` and
+`decodeGristValue(value, column)` add it from the column's type
+(`"DateTime:America/New_York"`), UTC when it names none; the dates Grist sends
+for a mapped column carry their column's. A `Date` without one is written as
+its UTC day.
 
 ```tsx
 import { cellText, useWidgetLanguage } from "grist-widget-sdk"

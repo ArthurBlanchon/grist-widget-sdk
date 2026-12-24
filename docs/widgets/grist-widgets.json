@@ -17,7 +17,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/attachment-viewer",
       "license": "MIT"
     }
@@ -40,7 +40,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.3",
+      "version": "0.3.4",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/bulk-editor",
       "license": "MIT"
     }
@@ -63,7 +63,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/chart-builder",
       "license": "MIT"
     }
@@ -86,7 +86,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/document-template",
       "license": "MIT"
     }
@@ -109,7 +109,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/duplicate-finder",
       "license": "MIT"
     }
@@ -132,7 +132,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/file-uploader",
       "license": "MIT"
     }
@@ -155,7 +155,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.7.3",
+      "version": "0.7.4",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/gantt",
       "license": "MIT"
     }
@@ -178,7 +178,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/grouped-view",
       "license": "MIT"
     }
@@ -201,7 +201,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.16.6",
+      "version": "0.16.7",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/kanban-board",
       "license": "MIT"
     }
@@ -224,7 +224,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.2",
+      "version": "0.4.3",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/mail-merge",
       "license": "MIT"
     }
@@ -247,7 +247,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/map",
       "license": "MIT"
     }
@@ -270,7 +270,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/mermaid-diagram",
       "license": "MIT"
     }
@@ -293,7 +293,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-editor",
       "license": "MIT"
     }
@@ -316,7 +316,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-selector",
       "license": "MIT"
     }
@@ -339,7 +339,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/schema-viewer",
       "license": "MIT"
     }
@@ -362,7 +362,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/signature-pad",
       "license": "MIT"
     }

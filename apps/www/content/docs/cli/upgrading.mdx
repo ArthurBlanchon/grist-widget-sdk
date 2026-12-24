@@ -139,7 +139,10 @@ of that file too (`Alerts`, `LocalDevPage`, `ReleasePage`), never an edit of
 `src/app/App.smoke.test.tsx`, is yours to extend, say with a `vi.mock` for a
 browser API jsdom lacks. shadcn primitives stay in `src/components/ui/`,
 where `shadcn add` writes them, the theme in `src/index.css`, and shadcn's
-configuration in `components.json`, with any registry you add to it.
+configuration in `components.json`, with any registry you add to it. A
+widget made since the template moved to Base UI has the `base-nova` style
+there; an older one keeps Radix (`radix-nova`) until you change the style and
+run `shadcn add --overwrite` for its components.
 `tsconfig.app.json` and `tsconfig.node.json` take their compiler settings from
 `grist-widget-sdk` and keep the widget's own paths and types.
 

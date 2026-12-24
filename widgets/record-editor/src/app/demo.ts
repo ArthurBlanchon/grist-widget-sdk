@@ -8,6 +8,8 @@ const TITLES = [
 ]
 const STATUSES = ["New", "Planned", "In progress", "Done"]
 const PRIORITIES = ["Low", "Normal", "High", "Urgent"]
+// The files of src/app/demo/ on the first interventions: photos, and a report.
+const FILES: string[][] = [["boiler-room.jpg", "inspection-report.pdf"], [], ["roof.jpg"]]
 
 /** A building's interventions, each with a technician from the Technicians table. */
 export const demo: GristWidgetDemo = {
@@ -22,6 +24,7 @@ export const demo: GristWidgetDemo = {
         Hours: "Numeric",
         Notes: "Text",
         Technician: "Ref:Technicians",
+        Files: "Attachments",
       },
       choices: { Status: STATUSES, Priority: PRIORITIES },
       rows: TITLES.map((Title, i) => {
@@ -35,6 +38,7 @@ export const demo: GristWidgetDemo = {
           Hours: status === "New" ? 0 : 0.5 + ((i * 3) % 7) * 0.5,
           Notes: i % 3 === 0 ? "Tenant to be called the day before." : "",
           Technician: 1 + (i % 5),
+          Files: FILES[i] ?? [],
         }
       }),
     },

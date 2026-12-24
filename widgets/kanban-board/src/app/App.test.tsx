@@ -256,6 +256,19 @@ describe("Kanban board", () => {
     }
   })
 
+  it("AC-18 shows a date and time on its column's clock, as Grist does, not the browser's", async () => {
+    // 20:00 UTC is 05:00 the next day in Tokyo; the tests run on UTC.
+    const at = Date.UTC(2026, 11, 15, 20, 0) / 1000
+    setupFields({ Due: "Due", Fields: ["Seen"] }, false, (doc) => {
+      const t = doc.tables.Table1!
+      Object.assign(t.columns!, { Due: { type: "DateTime:Asia/Tokyo", label: "Due" }, Seen: { type: "DateTime:Asia/Tokyo", label: "Seen" } })
+      for (const r of t.rows!) Object.assign(r, { Due: at, Seen: at })
+    })
+    const room = within(await card(/Book the room/))
+    expect(room.getByTitle("Due")).toHaveTextContent("Dec 16, 2026, 5:00 AM")
+    expect(room.getByText("Dec 16, 2026, 5:00 AM", { selector: "span:not([title])" })).toBeInTheDocument()
+  })
+
   it("AC-20 opens a card's row in a side panel with Enter, every column edited by its type (#167)", async () => {
     setupFields()
     fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })

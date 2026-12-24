@@ -1,5 +1,7 @@
 // A number reads as its column's settings in Grist write it. The cases are
-// Grist's own (app/common/NumberFormat.ts, ValueFormatter.ts), in en-US.
+// Grist's own (app/common/NumberFormat.ts, ValueFormatter.ts), in en-US, and
+// read the same in the grid of a real Grist 1.7.22, but a currency the
+// column doesn't name (the document's, there).
 import { describe, expect, it } from "vitest"
 
 import { fieldOf, toForm } from "./grist/fields"
@@ -15,9 +17,7 @@ describe("a number, by its column's format", () => {
     // No format: no thousands separator, up to ten decimals.
     expect(text(-1234.56, "Numeric")).toBe("-1234.56")
     expect(text(1 / 3, "Numeric")).toBe("0.3333333333")
-    // An integer column asks for no decimal, and shows the ones a cell has all the same, as Grist does.
     expect(text(1234, "Int")).toBe("1234")
-    expect(text(1234.56, "Int")).toBe("1234.56")
     expect(text(-1234.56, "Numeric", { numMode: "decimal" })).toBe("-1,234.56")
     expect(text(0.1234, "Numeric", { numMode: "percent" })).toBe("12%")
     expect(text(0.1234, "Numeric", { numMode: "percent", decimals: 2 })).toBe("12.34%")

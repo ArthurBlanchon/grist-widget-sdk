@@ -23,8 +23,8 @@ import {
 import { Button } from "@shared/ui/button"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { reportUrl } from "@shared/report-url"
-import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/form-fields"
-import { RecordSheet } from "@shared/record-sheet"
+import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/grist/form-settings"
+import { RecordSheet } from "@shared/grist/record-sheet"
 
 import { choiceStyles } from "./colors"
 import { calendarDay, toGristDay } from "./dates"

@@ -7,9 +7,9 @@ import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 
-import { fieldOf, fromForm, sameValue, toForm, type Field, type FormValue } from "@shared/grist-fields"
-import { FieldRow, refKey, shownFor, useBusyFields, useRefOptions } from "@shared/record-form"
-import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/form-fields"
+import { fieldOf, type Field, type FormValue } from "@shared/grist/fields"
+import { GristForm, formState, formValues, useBusyFields, useRefOptions } from "@shared/grist/form"
+import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/grist/form-settings"
 import { reportUrl } from "@shared/report-url"
 import { messages } from "./messages"
 
@@ -105,13 +105,9 @@ export default function App() {
 
   const key = adding ? NEW : record ? String(record.id) : null
   const original = useMemo<Record<string, FormValue>>(() => {
-    const out: Record<string, FormValue> = {}
     const ids = refIds && refIds.tableId === tableId && record ? (refIds.rows.get(record.id as number) ?? null) : null
-    for (const f of fields) {
-      const cell = stored(f) ? (ids ? ids[f.colId] : null) : (record as Record<string, unknown> | null)?.[f.colId]
-      out[f.colId] = toForm(f, adding ? null : cell, shownFor(f, options, locale, stored(f)))
-    }
-    return out
+    const cell = (f: Field) => (stored(f) ? (ids ? ids[f.colId] : null) : (record as Record<string, unknown> | null)?.[f.colId])
+    return formValues(fields, (f) => ({ cell: adding ? null : cell(f), stored: stored(f) }), options, locale)
     // stored() reads allColumns only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fields, record, adding, refIds, tableId, allColumns, options, locale])
@@ -121,15 +117,8 @@ export default function App() {
   const [busyFields, markBusy] = useBusyFields()
   const arriving = (f: Field) => busyFields.has(`${key}:${f.colId}`)
   const uploading = fields.some(arriving)
-  const draft = key ? (drafts[key] ?? {}) : {}
-  const value = (f: Field) => (f.colId in draft ? draft[f.colId]! : original[f.colId]!)
-
-  const parsed = fields.map((f) => ({ f, p: f.kind === "readonly" ? null : fromForm(f, value(f)) }))
-  const changed = parsed.filter(({ f, p }) => p && (adding ? f.colId in draft : !sameValue(value(f), original[f.colId]!)))
-  // Only an edit can be wrong: text Grist holds in a number column, left as it is, never blocks Save.
-  const wrong = new Set(changed.filter(({ p }) => p && !p.ok).map(({ f }) => f.colId))
-  const invalid = wrong.size > 0
-  const dirty = changed.length > 0
+  const form = formState(fields, original, key ? (drafts[key] ?? {}) : {}, adding)
+  const { invalid, dirty, cells } = form
 
   function edit(colId: string, next: FormValue) {
     if (!key) return
@@ -160,8 +149,6 @@ export default function App() {
   async function save(e: FormEvent) {
     e.preventDefault()
     if (!key || invalid || !dirty || uploading) return
-    const cells: Record<string, unknown> = {}
-    for (const { f, p } of changed) if (p?.ok) cells[f.colId] = p.value
     setSaving(true)
     setError(null)
     try {
@@ -216,25 +203,28 @@ export default function App() {
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         {columns === null || (allColumns && !adding && !refIds) ? <p className="text-sm text-muted-foreground">{t("loading")}</p> : null}
-        {parsed.map(({ f, p }) => (
-          <FieldRow
-            // A row's files are its own: an upload that ends after another row is shown stays the first row's.
-            key={f.kind === "files" ? `${key}:${f.colId}` : f.colId}
-            field={f}
-            value={value(f)}
-            options={f.refTable ? options[refKey(f)] : undefined}
-            error={p && !p.ok && wrong.has(f.colId) ? t(p.error) : null}
-            onChange={(v) => edit(f.colId, v)}
-            // A row not read yet doesn't say it has no file.
-            labels={{ none: f.kind === "files" && !read ? t("loading") : t("none"), readOnly: t("readOnly") }}
-            // A file added is uploaded at once and joins the row's files: not to a
-            // document open read-only, nor before the row's files are read.
-            disabled={f.kind === "files" && (w.readOnly || !read)}
-            onBusy={(on) => markBusy(`${key}:${f.colId}`, on)}
-            onAddFiles={key ? (ids, held) => addFiles(key, f.colId, ids, held) : undefined}
-            arriving={arriving(f)}
-          />
-        ))}
+        <GristForm
+          state={form}
+          options={options}
+          onChange={edit}
+          words={{ none: t("none"), readOnly: t("readOnly"), notNumber: t("notNumber"), notInteger: t("notInteger") }}
+          own={(f) =>
+            f.kind === "files"
+              ? {
+                  // A row's files are its own: an upload that ends after another row is shown stays the first row's.
+                  key: `${key}:${f.colId}`,
+                  // A row not read yet doesn't say it has no file.
+                  none: read ? undefined : t("loading"),
+                  // A file added is uploaded at once and joins the row's files: not to a
+                  // document open read-only, nor before the row's files are read.
+                  disabled: w.readOnly || !read,
+                  onBusy: (on) => markBusy(`${key}:${f.colId}`, on),
+                  onAddFiles: (ids, held) => addFiles(key, f.colId, ids, held),
+                  arriving: arriving(f),
+                }
+              : {}
+          }
+        />
         {error ? (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>

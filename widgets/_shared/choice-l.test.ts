@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest"
 
 import { cellText } from "grist-widget-sdk"
-import { display, fieldOf, fromForm, toForm } from "./grist-fields"
+import { display, fieldOf, fromForm, toForm } from "./grist/fields"
 import { fromStored } from "./stored"
 
 const sizes = fieldOf({ colId: "Sizes", type: "ChoiceList", label: "Sizes" })

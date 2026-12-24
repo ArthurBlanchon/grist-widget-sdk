@@ -3,7 +3,7 @@
 // hold a Date and the text the reference shows.
 import { describe, expect, it } from "vitest"
 
-import { fieldOf, fromForm, toForm } from "./grist-fields"
+import { fieldOf, fromForm, toForm } from "./grist/fields"
 
 const formula = { isFormula: true, formula: "1" }
 const names = (id: number) => ({ 1: "Ada", 2: "Linus" })[id]

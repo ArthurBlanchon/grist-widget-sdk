@@ -9,7 +9,7 @@
  */
 import type { ReactNode } from "react"
 
-import type { Field, FieldKind, FormValue } from "@shared/grist-fields"
+import type { Field, FieldKind, FormValue } from "@shared/grist/fields"
 import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"

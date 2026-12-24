@@ -238,6 +238,20 @@ describe("Kanban board", () => {
     expect(values).toEqual(["Owner", "Estimate", "Tags", "Blocked", "Helper"])
   })
 
+  it("AC-17 writes a number as its column's format in Grist does: a currency, decimals, a negative in parentheses", async () => {
+    setupFields({ Fields: ["Estimate", "Margin"] }, false, (doc) => {
+      const t = doc.tables.Table1!
+      Object.assign(t.columns!, {
+        Estimate: { type: "Numeric", label: "Estimate", widgetOptions: { numMode: "currency", currency: "EUR" } },
+        Margin: { type: "Numeric", label: "Margin", widgetOptions: { numMode: "decimal", decimals: 1, numSign: "parens" } },
+      })
+      Object.assign(t.rows![0]!, { Estimate: 1234.5, Margin: -1200 })
+    })
+    const room = within(await card(/Book the room/))
+    expect(room.getByTitle("Estimate")).toHaveTextContent("€1,234.50")
+    expect(room.getByTitle("Margin")).toHaveTextContent("(1,200.0)")
+  })
+
   it("AC-18 marks a card due before today as overdue, but not in the last column (#167)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     vi.setSystemTime(new Date("2026-12-01T10:00:00Z"))

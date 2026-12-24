@@ -119,9 +119,11 @@ Sheet, a Base UI Dialog) about 16 KB, and the panel's files field about
 - **AC-17** Given columns mapped to Fields, each card shows their values
   under its notes, in the order mapped, each by its column's type: a Choice
   or a Choice List as chips in the choices' colours, a Reference by the text
-  it shows, a Toggle as a box ticked or not, a date or a number as the
-  person's language writes it. Each value is named by its column for a
-  screen reader. An empty value takes no room.
+  it shows, a Toggle as a box ticked or not, a date as the person's language
+  writes it, a number in that language as its column's format in Grist
+  gives it (separators, a percentage, a currency the column names, its
+  decimals, a negative in parentheses). Each value is named by its column
+  for a screen reader. An empty value takes no room.
 - **AC-18** Given a mapped Due, each card shows its due date; a date and
   time, there and among the card's fields, reads on its column's time zone,
   as Grist shows it. A card due

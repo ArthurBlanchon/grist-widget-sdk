@@ -19,9 +19,10 @@ import { isHyperlink, linkOf } from "@shared/links"
 import { Badge } from "@shared/ui/badge"
 
 import { messages } from "./messages"
+import { numberStyle, numberText, type NumberStyle } from "./number"
 
-/** A column as its cells are shown: its name, its type, its choices' colours, whether Grist shows it as a link, and a DateTime's time zone. */
-export type CellField = { colId: string; label: string; type: string; styles: Map<string, ChoiceStyle>; hyperlink: boolean; timeZone?: string }
+/** A column as its cells are shown: its name, its type, its choices' colours, whether Grist shows it as a link, a DateTime's time zone, and a number column's format. */
+export type CellField = { colId: string; label: string; type: string; styles: Map<string, ChoiceStyle>; hyperlink: boolean; timeZone?: string; number?: NumberStyle }
 
 export function cellField(colId: string, column: GristColumnInfo | undefined): CellField {
   const [type = "Any", ...zone] = (column?.type ?? "Any").split(":")
@@ -33,6 +34,7 @@ export function cellField(colId: string, column: GristColumnInfo | undefined): C
     styles: choiceStyles(choice ? column?.widgetOptions : undefined),
     hyperlink: isHyperlink(column),
     timeZone: type === "DateTime" && zone.length ? zone.join(":") : undefined,
+    number: numberStyle(type, column?.widgetOptions),
   }
 }
 
@@ -93,7 +95,9 @@ export function cellShown(field: CellField, value: unknown, locale: string, labe
   const link = linkOf(value, field.hyperlink)
   if (link) return link.text
   const date = asDate(value, field.type)
-  return date ? dateText(date, field.type, locale, field.timeZone) : cellText(value, locale)
+  if (date) return dateText(date, field.type, locale, field.timeZone)
+  // A number column's cell as its format in Grist writes it (number.ts).
+  return typeof value === "number" && field.number ? numberText(value, field.number, locale) : cellText(value, locale)
 }
 
 /**

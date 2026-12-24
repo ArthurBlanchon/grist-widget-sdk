@@ -23,7 +23,8 @@ export default [
   ...base,
   {
     files: ["**/src/app/**/*.tsx"],
-    ignores: ["**/*.test.tsx"],
+    // Tests and their doubles draw what they like.
+    ignores: ["**/*.test.tsx", "**/testing/**"],
     rules: {
       "no-restricted-syntax": [
         ...restricted,

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import type { GristRowRecord } from "grist-widget-sdk"
 
 import { GristField, type RefOption } from "@shared/grist/field"
+import { FilesField } from "@shared/grist/files-field"
 import { display, type Field, type FormValue, type Shown } from "@shared/grist-fields"
 import { fromStored } from "@shared/stored"
 
@@ -105,7 +106,7 @@ export function useStoredRows(
   return stored && stored.tableId === tableId ? stored : null
 }
 
-/** One field of the form: its label, the control its type takes (GristField), and its error. */
+/** One field of the form: its label, the control its type takes (GristField, or FilesField for a row's files), and its error. */
 export function FieldRow({
   field: f,
   value,
@@ -130,9 +131,10 @@ export function FieldRow({
   const id = `${idPrefix}-${f.colId}`
   const errorId = `${id}-error`
   const labelId = `${id}-label`
+  const Control = f.kind === "files" ? FilesField : GristField
   return (
     <div className="flex flex-col gap-1">
-      {f.kind === "choiceList" ? (
+      {f.kind === "choiceList" || f.kind === "files" ? (
         <span id={labelId} className="text-sm font-medium">
           {f.label}
         </span>
@@ -141,7 +143,7 @@ export function FieldRow({
           {f.label}
         </label>
       )}
-      <GristField
+      <Control
         field={f}
         value={value}
         onChange={onChange}

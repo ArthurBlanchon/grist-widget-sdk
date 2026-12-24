@@ -149,8 +149,12 @@ export function ReadOnlyField({ id, value, labels }: GristFieldProps) {
   return <Input id={id} readOnly value={text(value)} title={labels.readOnly} className="bg-muted" />
 }
 
-/** A control per kind: a kind added to `FieldKind` doesn't compile without one. */
-const CONTROLS: Record<FieldKind, (props: GristFieldProps) => ReactNode> = {
+/**
+ * A control per kind: a kind added to `FieldKind` doesn't compile without
+ * one. A row's files are a form's (`FilesField`, drawn by `FieldRow`): they
+ * bring the file viewer, which a widget that sets one value doesn't carry.
+ */
+const CONTROLS: Record<Exclude<FieldKind, "files">, (props: GristFieldProps) => ReactNode> = {
   text: TextField,
   longText: LongTextField,
   number: NumberField,
@@ -166,6 +170,7 @@ const CONTROLS: Record<FieldKind, (props: GristFieldProps) => ReactNode> = {
 
 /** The control of a field, by its column's type. */
 export function GristField(props: GristFieldProps) {
-  const Control = CONTROLS[props.field.kind]
+  const { kind } = props.field
+  const Control = CONTROLS[kind === "files" ? "readonly" : kind]
   return <Control {...props} />
 }

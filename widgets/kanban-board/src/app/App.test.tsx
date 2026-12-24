@@ -357,6 +357,29 @@ describe("Kanban board", () => {
     expect(panel.queryByRole("button", { name: "Delete" })).toBeNull()
   })
 
+  it("AC-20 shows a row's files in the panel, and writes one added with Save", async () => {
+    URL.createObjectURL = vi.fn((blob: Blob) => `blob:${blob.type}`)
+    URL.revokeObjectURL = vi.fn()
+    // Grist's attachment endpoints: a file's bytes, and an upload answered with the new id.
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+      /\/download/.test(String(input)) ? new Response("bytes", { headers: { "content-type": "image/jpeg" } }) : new Response(JSON.stringify([12])),
+    )
+    const { emulator } = setupFields({}, false, (doc) => {
+      Object.assign(doc, { accessToken: { token: "tok", baseUrl: "https://grist.example/api/docs/doc1", ttlMsecs: 60_000 } })
+      Object.assign(doc.tables.Table1!.columns!, { Files: { type: "Attachments", label: "Files" } })
+      Object.assign(doc.tables.Table1!.rows![0]!, { Files: ["L", 11] })
+      doc.tables._grist_Attachments = { columns: { fileName: { type: "Text" } }, rows: [{ id: 11, fileName: "room.jpg" }, { id: 12, fileName: "plan.png" }] }
+    })
+    fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })
+    const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
+    const files = within(await panel.findByRole("group", { name: "Files" }))
+    expect(await files.findByRole("button", { name: "Open room.jpg" })).toBeInTheDocument()
+    fireEvent.change(files.getByLabelText("Add files", { selector: "input" }), { target: { files: [new File(["x"], "plan.png", { type: "image/png" })] } })
+    expect(await files.findByRole("button", { name: "Open plan.png" })).toBeInTheDocument()
+    fireEvent.click(panel.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect((emulator.state.tables.get("Table1")!.rows.find((r) => r.id === 1) as Record<string, unknown>).Files).toEqual(["L", 11, 12]))
+  })
+
   it("AC-24 narrows the board to the cards that hold the search, whatever its case and accents (#168)", async () => {
     setupFields({ Fields: ["Owner"] })
     await card(/Book the room/)

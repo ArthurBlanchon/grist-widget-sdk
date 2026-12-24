@@ -50,7 +50,11 @@ export default function App() {
   }, [listColumns, tableId, colId])
 
   // The column read is the mapped one: never another's field for this column's cells.
-  const field = useMemo(() => (column && column.colId === colId ? fieldOf(column) : null), [column, colId])
+  // Files are a row's own: they are not set in bulk.
+  const field = useMemo(() => {
+    const f = column && column.colId === colId ? fieldOf(column) : null
+    return f?.kind === "files" ? { ...f, kind: "readonly" as const } : f
+  }, [column, colId])
   const [value, setValue] = useState<FormValue | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)

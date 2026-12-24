@@ -209,6 +209,8 @@ export default function App() {
             error={p && !p.ok && wrong.has(f.colId) ? t(p.error) : null}
             onChange={(v) => edit(f.colId, v)}
             labels={{ none: t("none"), readOnly: t("readOnly") }}
+            // A file added is uploaded at once: not to a document open read-only.
+            disabled={f.kind === "files" && w.readOnly}
           />
         ))}
         {error ? (

@@ -3,7 +3,7 @@ import { checkGristCell, encodeGristCell, type GristColumnInfo } from "grist-wid
 import { fromStored } from "./stored"
 
 /** How a column is edited in the form. */
-export type FieldKind = "text" | "longText" | "number" | "int" | "bool" | "date" | "datetime" | "choice" | "choiceList" | "ref" | "readonly"
+export type FieldKind = "text" | "longText" | "number" | "int" | "bool" | "date" | "datetime" | "choice" | "choiceList" | "ref" | "files" | "readonly"
 
 export type Field = {
   colId: string
@@ -18,7 +18,7 @@ export type Field = {
   timeZone: string
 }
 
-/** What a field holds while it is edited: text for boxes and lists, a flag, or the chosen choices. */
+/** What a field holds while it is edited: text for boxes and lists, a flag, the chosen choices, or the files' ids. */
 export type FormValue = string | boolean | string[]
 
 const EDITABLE: Record<string, FieldKind> = {
@@ -32,6 +32,7 @@ const EDITABLE: Record<string, FieldKind> = {
   Choice: "choice",
   ChoiceList: "choiceList",
   Ref: "ref",
+  Attachments: "files",
 }
 
 export function fieldOf(col: GristColumnInfo): Field {
@@ -77,6 +78,7 @@ export function toForm(field: Field, raw: unknown, shown?: Shown): FormValue {
     case "bool":
       return v === true
     case "choiceList":
+    case "files":
       return Array.isArray(v) ? v.map(String) : []
     case "date":
       return v instanceof Date ? v.toISOString().slice(0, 10) : ""
@@ -182,6 +184,10 @@ export function fromForm(field: Field, value: FormValue): Parsed {
     }
     case "choiceList":
       cell = Array.isArray(value) && value.length ? value : null
+      break
+    case "files":
+      // Grist's cell without files is empty, not an empty list.
+      cell = Array.isArray(value) && value.length ? value.map(Number) : null
       break
     case "ref":
       // Grist's empty reference is row 0.

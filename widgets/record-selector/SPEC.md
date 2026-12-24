@@ -34,9 +34,12 @@ Data): while none does, it says so.
 ## Acceptance criteria
 
 - **AC-1** Given rows, when the search is empty, every row is listed with
-  its title and subtitle.
+  its title and subtitle, each as the person reads it: a date in their
+  language, a toggle as Yes or No, a number with their decimal mark and no
+  thousands separator, a list's items with commas.
 - **AC-2** Given a search text, only the rows whose title, subtitle or a
-  search column contains it are listed, ignoring case and accents.
+  search column contains it are listed, ignoring case and accents. A value
+  is searched as it is written in AC-1.
 - **AC-3** Given a result, when it is clicked, or chosen with Enter, its
   row becomes the selected row, so linked widgets follow.
 - **AC-4** Given the selected row, its result is marked as the current one.

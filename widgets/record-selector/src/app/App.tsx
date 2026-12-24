@@ -7,7 +7,8 @@ import { Input } from "@shared/ui/input"
 import { reportUrl } from "@shared/report-url"
 
 import { messages } from "./messages"
-import { display, matches, normalize } from "./search"
+import { useCellLabels, valueShown } from "@shared/grist/cell"
+import { matches, normalize } from "./search"
 
 export const widget = defineGristWidget({
   title: "Record selector",
@@ -28,25 +29,27 @@ export const widget = defineGristWidget({
 /** The most results listed at once: a longer list is a search to narrow. */
 export const MAX_RESULTS = 200
 
-type Result = { id: number; title: string; subtitle: string; fields: unknown[] }
+type Result = { id: number; title: string; subtitle: string; fields: string[] }
 
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const locale = useWidgetLanguage()
   const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
+  const yesNo = useCellLabels()
   const [query, setQuery] = useState("")
   const [active, setActive] = useState(0)
 
   const rows = useMemo<Result[]>(
     () =>
-      (w.mappedRecords ?? []).map((row) => ({
-        id: row.id,
-        title: display(row.Title).trim() || t("untitled"),
-        subtitle: display(row.Subtitle),
-        fields: [row.Title, row.Subtitle, ...(row.Search ?? [])],
-      })),
-    [w.mappedRecords, t],
+      (w.mappedRecords ?? []).map((row) => {
+        // A cell as the person reads it (valueShown): what is listed, and what the search looks in.
+        const shown = (value: unknown) => valueShown(value, locale, yesNo)
+        const title = shown(row.Title).trim()
+        const subtitle = shown(row.Subtitle)
+        return { id: row.id, title: title || t("untitled"), subtitle, fields: [title, subtitle, ...(row.Search ?? []).map(shown)] }
+      }),
+    [w.mappedRecords, t, locale, yesNo],
   )
   const q = normalize(query.trim())
   const matching = useMemo(() => rows.filter((r) => matches(q, r.fields)), [rows, q])

@@ -188,6 +188,33 @@ describe("Duplicate finder", () => {
     expect(await screen.findByText("No duplicates among the 6 rows this section shows.")).toBeInTheDocument()
   })
 
+  it("AC-13 shows a row's keys as the person reads them: a date in their language, a toggle by its name, a list's every item, a blank one said", async () => {
+    const day = Date.UTC(2026, 10, 4)
+    const member = { Born: day / 1000, Member: true, Tags: ["L", "L", "Gold"], Email: "" }
+    const { emulator } = renderWithGrist(<App />, {
+      widget,
+      emulator: {
+        widgetInteraction: { access_level: "full" },
+        document: {
+          generatedAt: "1970-01-01T00:00:00.000Z",
+          docName: "Members",
+          mode: "schema+data",
+          tables: {
+            Members: {
+              columns: { Born: { type: "Date" }, Member: { type: "Bool" }, Tags: { type: "ChoiceList" }, Email: { type: "Text" } },
+              rows: [{ id: 1, ...member }, { id: 2, ...member }],
+            },
+          },
+        },
+      },
+    })
+    emulator.setColumnMappings({ Keys: ["Born", "Member", "Tags", "Email"] })
+    const written = new Intl.DateTimeFormat("en", { timeZone: "UTC", dateStyle: "medium" }).format(day)
+    await screen.findByText(/1 group of duplicates/)
+    // A choice named "L" is a choice here: the section's rows come decoded (#133).
+    expect(within(groupOf(1)).getAllByText(`${written} · Yes · L, Gold · (blank)`)).toHaveLength(2)
+  })
+
   it("AC-12 lists 20 groups at a time, and 10 rows in a group", async () => {
     // 25 names, each written 12 times: 25 groups of 12.
     const people = Array.from({ length: 300 }, (_, i) => ({ id: i + 1, Name: `Person ${i % 25}`, Email: "", City: "", Manager: 0, Score: 1, Initial: "P" }))

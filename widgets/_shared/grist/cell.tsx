@@ -6,16 +6,19 @@
  *
  * The value is decoded, as the section's rows give it. `cellField()` reads
  * what the column's settings add: its type, a choice's colours, a text Grist
- * shows as a link.
+ * shows as a link. A widget that can't read them (an access below `full`)
+ * reads a cell by its value alone, with `valueShown()`.
  */
-import type { ReactNode } from "react"
+import { useMemo, type ReactNode } from "react"
 
-import { cellText, httpUrl, type GristColumnInfo } from "grist-widget-sdk"
+import { cellText, httpUrl, useMessages, type GristColumnInfo } from "grist-widget-sdk"
 import { SquareCheckIcon, SquareIcon } from "lucide-react"
 
 import { choiceColors, choiceStyles, type ChoiceStyle } from "@shared/choice-colors"
 import { isHyperlink, linkOf } from "@shared/links"
 import { Badge } from "@shared/ui/badge"
+
+import { messages } from "./messages"
 
 /** A column as its cells are shown: its name, its type, its choices' colours, and whether Grist shows it as a link. */
 export type CellField = { colId: string; label: string; type: string; styles: Map<string, ChoiceStyle>; hyperlink: boolean }
@@ -38,15 +41,29 @@ export function isEmpty(value: unknown): boolean {
   return value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0)
 }
 
+// Making an Intl format costs far more than using it, and a list is thousands of cells.
+const formats = new Map<string, { format(value: number | Date): string }>()
+function kept(key: string, make: () => { format(value: number | Date): string }) {
+  let format = formats.get(key)
+  if (!format) formats.set(key, (format = make()))
+  return format
+}
+
 /** A date as the person's language writes it, its month in words: a Date's day as stored, a DateTime's in their own time. */
 export function dateText(date: Date, type: string, locale: string): string {
   return type === "DateTime"
-    ? date.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })
-    : date.toLocaleDateString(locale, { timeZone: "UTC", dateStyle: "medium" })
+    ? kept(`time ${locale}`, () => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" })).format(date)
+    : kept(`day ${locale}`, () => new Intl.DateTimeFormat(locale, { timeZone: "UTC", dateStyle: "medium" })).format(date)
 }
 
 /** What the person calls a toggle's two values. */
 export type CellLabels = { yes: string; no: string }
+
+/** A toggle's two names in the widget's language, for a widget that has no words of its own for them. */
+export function useCellLabels(): CellLabels {
+  const t = useMessages(messages)
+  return useMemo(() => ({ yes: t("yes"), no: t("no") }), [t])
+}
 
 /** The cell in one line of text: what a screen reader hears after its column's name. */
 export function cellShown(field: CellField, value: unknown, locale: string, labels: CellLabels): string {
@@ -55,6 +72,26 @@ export function cellShown(field: CellField, value: unknown, locale: string, labe
   if (link) return link.text
   const date = asDate(value, field.type)
   return date ? dateText(date, field.type, locale) : cellText(value, locale)
+}
+
+/**
+ * A cell in one line of text by its value alone, for a widget that can't
+ * read its column's settings: a date as `dateText()` writes it (with its
+ * time when it carries its column's `timezone`, as a DateTime does), a
+ * toggle by its two names, a number as Grist writes one that has no format
+ * (the language's decimal mark, no thousands), a list's items with commas.
+ */
+export function valueShown(value: unknown, locale: string, labels: CellLabels): string {
+  if (typeof value === "boolean") return value ? labels.yes : labels.no
+  if (typeof value === "number") {
+    return kept(`plain ${locale}`, () => new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 10 })).format(value)
+  }
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return ""
+    return dateText(value, typeof (value as { timezone?: unknown }).timezone === "string" ? "DateTime" : "Date", locale)
+  }
+  if (Array.isArray(value)) return value.map((v) => valueShown(v, locale, labels)).join(", ")
+  return cellText(value, locale)
 }
 
 /** A choice as a badge, in its colours from Grist when it has some. */

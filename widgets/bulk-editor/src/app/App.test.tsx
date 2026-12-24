@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { actionsOf, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
+import { act, actionsOf, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
 import App, { widget } from "./App"
@@ -186,6 +186,42 @@ describe("Bulk editor", () => {
     await waitFor(() => expect(cells(emulator, "Title")).toEqual(["hello", "hello", "hello"]))
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument()
     expect(cells(emulator, "Due")).toEqual([day(3, 1), day(3, 9), null])
+    // Nor when its column is mapped again: its rows may have changed since.
+    emulator.setColumnMappings({ Target: "Title" })
+    await screen.findByLabelText("New value for Title")
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument()
+  })
+
+  it("AC-2 applies nothing on cells read before the last change: it waits for the table's rows, and says when they can't be read", async () => {
+    const { emulator } = setup("Title")
+    fireEvent.change(await screen.findByLabelText("New value for Title"), { target: { value: "x" } })
+    // From here the table's rows are read only when the test lets them.
+    const docApi = (window as unknown as { grist: { docApi: { fetchTable: (id: string) => Promise<unknown> } } }).grist.docApi
+    const read = docApi.fetchTable.bind(docApi)
+    const waiting: Array<(how: "read" | "fail") => void> = []
+    vi.spyOn(docApi, "fetchTable").mockImplementation(async (id) => {
+      if ((await new Promise<"read" | "fail">((resolve) => waiting.push(resolve))) === "fail") throw new Error("no access")
+      return read(id)
+    })
+    const answer = (how: "read" | "fail") => waiting.splice(0).forEach((resolve) => resolve(how))
+    fireEvent.click(screen.getByRole("button", { name: "Set it on 3 rows…" }))
+    fireEvent.click(screen.getByRole("button", { name: "Yes, set it" }))
+    await screen.findByText("3 rows updated.")
+    // Every row holds "x" now, and the cells read still say Plan, Build, Ship.
+    fireEvent.change(screen.getByLabelText("New value for Title"), { target: { value: "Plan" } })
+    expect(screen.getByRole("button", { name: "Reading the column…" })).toBeDisabled()
+    await waitFor(() => {
+      answer("fail")
+      expect(screen.getByText(/The table's rows could not be read: no access/)).toBeInTheDocument()
+    })
+    expect(screen.getByRole("button", { name: "Reading the column…" })).toBeDisabled()
+    // Another change in the section reads them again.
+    act(() => emulator.mutate.updateRow("Table1", 1, { Hours: 3 }))
+    await waitFor(() => {
+      answer("read")
+      expect(screen.getByRole("button", { name: "Set it on 3 rows…" })).toBeEnabled()
+    })
+    expect(screen.queryByText(/could not be read/)).not.toBeInTheDocument()
   })
 
   it("AC-6 says when a number field holds no number, and can't apply it", async () => {

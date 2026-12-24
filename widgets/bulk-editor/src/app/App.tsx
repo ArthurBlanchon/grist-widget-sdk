@@ -56,12 +56,13 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<Done | null>(null)
-  // A value typed for one column, its confirmation and its error are not the next column's.
+  // A value typed for one column, its confirmation, its Undo and its error are not the next column's.
   const [typedFor, setTypedFor] = useState(colId)
   if (typedFor !== colId) {
     setTypedFor(colId)
     setValue(null)
     setConfirming(false)
+    setDone(null)
     setError(null)
   }
 
@@ -72,9 +73,17 @@ export default function App() {
   // rows say what each cell holds (a row id, a time with its seconds), to
   // compare with the new value and to put back as it was. Read again when
   // the section's rows change.
-  const stored = useStoredRows(fetchRows, tableId ?? null, colId !== null, records, (err) =>
-    setError(t("failed", { error: err instanceof Error ? err.message : String(err) })),
+  // They are read again when the section's rows change and after each write of this widget,
+  // which Grist may confirm before it sends the rows.
+  const [writes, setWrites] = useState(0)
+  const version = useMemo(() => ({ records, writes }), [records, writes])
+  const [unread, setUnread] = useState<{ version: unknown; error: string } | null>(null)
+  const stored = useStoredRows(fetchRows, tableId ?? null, colId !== null, version, (err) =>
+    setUnread({ version, error: err instanceof Error ? err.message : String(err) }),
   )
+  // Until the cells read are those of now, nothing is applied on what they were.
+  const fresh = stored !== null && stored.version === version
+  const readError = !fresh && unread?.version === version ? t("readFailed", { error: unread.error }) : null
   // The rows a reference can point to.
   const fields = useMemo(() => (field ? [field] : []), [field])
   const options = useRefOptions(fetchRows, fields, records)
@@ -101,6 +110,7 @@ export default function App() {
     setError(null)
     try {
       await w.applyActions([gristBulkUpdateRecordAction(tableId, list.map((c) => c.id), { [colId]: list.map((c) => c.cell) })])
+      setWrites((n) => n + 1)
       return true
     } catch (err) {
       setError(t("failed", { error: err instanceof Error ? err.message : String(err) }))
@@ -128,9 +138,9 @@ export default function App() {
   if (!field || !colId || !stored) {
     return (
       <main className="m-auto flex h-svh max-w-sm flex-col justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
-        {error ? (
+        {readError ? (
           <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>{readError}</AlertDescription>
           </Alert>
         ) : (
           <p>{t("loading")}</p>
@@ -138,6 +148,8 @@ export default function App() {
       </main>
     )
   }
+  // A reference is chosen among the rows it can point to: not before they are read.
+  const ready = fresh && (field.kind !== "ref" || options[refKey(field)] !== undefined)
 
   const label = field.label
   // A reference is named by the row it points to, as its list offers it.
@@ -178,9 +190,9 @@ export default function App() {
         </div>
       )}
 
-      {error ? (
+      {(error ?? readError) ? (
         <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{error ?? readError}</AlertDescription>
         </Alert>
       ) : null}
 
@@ -197,7 +209,7 @@ export default function App() {
             {t("confirm", { column: label, value: shown, n: ids.length, count: number.format(changes.apply.length) })}
           </p>
           <div className="flex gap-2">
-            <Button size="sm" disabled={busy} onClick={() => void apply()}>
+            <Button size="sm" disabled={busy || !ready} onClick={() => void apply()}>
               {busy ? t("applying") : t("yes")}
             </Button>
             <Button size="sm" variant="outline" disabled={busy} onClick={() => setConfirming(false)}>
@@ -206,8 +218,8 @@ export default function App() {
           </div>
         </div>
       ) : field.kind !== "readonly" ? (
-        <Button className="self-start" disabled={!parsed?.ok || changes.apply.length === 0} onClick={() => setConfirming(true)}>
-          {changes.apply.length === 0 ? t("nothing") : t("apply", { n: changes.apply.length })}
+        <Button className="self-start" disabled={!ready || !parsed?.ok || changes.apply.length === 0} onClick={() => setConfirming(true)}>
+          {!ready ? t("loading") : changes.apply.length === 0 ? t("nothing") : t("apply", { n: changes.apply.length })}
         </Button>
       ) : null}
     </main>

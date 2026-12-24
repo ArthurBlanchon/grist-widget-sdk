@@ -19,6 +19,7 @@ import { Switch } from "@shared/ui/switch"
 import { reportUrl } from "@shared/report-url"
 import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/grist/form-settings"
 import { RecordSheet } from "@shared/grist/record-sheet"
+import { SettingsPanel, SettingsSection, useSettings } from "@shared/grist/settings"
 import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, SettingsIcon, XIcon } from "lucide-react"
 
 import { CardList } from "./card-list"
@@ -1041,7 +1042,7 @@ export function Settings() {
   const id = useId()
   const tableColumns = useTableColumns(w.listColumns, w.currentTableId)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
-  const [error, setError] = useState<string | null>(null)
+  const { locked, error, save: saveOptions } = useSettings(w, (error) => t("saveFailed", { error }))
   const statusColId = typeof w.mappings.Status === "string" ? w.mappings.Status : null
   const statusColumn = statusColId ? tableColumns.get(statusColId) : undefined
   const refStatuses = useRefStatuses(statusColumn ?? null, [w.records])
@@ -1057,7 +1058,6 @@ export function Settings() {
   const hidden = readHidden(w.widgetOptions)
   const colours = readColours(w.widgetOptions)
   const styles = choiceStyles(statusColumn?.type === "Choice" ? statusColumn.widgetOptions : undefined)
-  const locked = w.readOnly || w.optionsIssue !== null
   const formFields = readFormFields(w.widgetOptions)
   const setColour = (status: string, colour: ColumnColour | null) => {
     const next = { ...colours }
@@ -1067,15 +1067,6 @@ export function Settings() {
   }
 
   const dotOf = (status: string) => columnPaint(status, { styles, columns, colours }).dot
-
-  async function saveOptions(patch: Record<string, unknown>) {
-    setError(null)
-    try {
-      await w.patchWidgetOptions(patch)
-    } catch (err) {
-      setError(t("saveFailed", { error: err instanceof Error ? err.message : String(err) }))
-    }
-  }
 
   async function saveLimit(status: string) {
     if (!(status in drafts)) return
@@ -1093,73 +1084,66 @@ export function Settings() {
   }
 
   return (
-    <div className="flex max-w-xs flex-col gap-2 text-sm">
-      <h2 className="font-medium">{t("columnsTitle")}</h2>
-      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-        {t("hiddenHint")} {t("limitsHint")} {t("colourHint")}
-      </p>
-      {columns.slice(0, COLUMNS_SHOWN).map((status) => {
-        const name = status || t("noStatus")
-        const shown = !hidden.includes(status)
-        return (
-          <div key={status} className="flex flex-col gap-1.5 rounded-lg border p-2">
-            <div className="flex items-center gap-2">
-              <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${dotOf(status).className ?? ""}`} style={dotOf(status).style} />
-              <span className={`${shown ? "" : "text-muted-foreground "}flex-1 truncate`}>{name}</span>
-              <Switch
-                aria-label={t("showColumn", { name })}
-                aria-describedby={`${id}-hint`}
-                checked={shown}
-                disabled={locked}
-                onCheckedChange={(on) => void saveOptions({ hidden: on ? hidden.filter((c) => c !== status) : [...hidden, status] })}
-              />
-              <Input
-                aria-label={t("limitFor", { name })}
-                aria-describedby={`${id}-hint`}
-                placeholder={t("limitPlaceholder")}
-                inputMode="numeric"
-                className="h-8 w-20"
-                disabled={locked}
-                value={drafts[status] ?? (limits[status] !== undefined ? String(limits[status]) : "")}
-                onChange={(e) => setDrafts((d) => ({ ...d, [status]: e.target.value }))}
-                onBlur={() => void saveLimit(status)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") void saveLimit(status)
-                }}
-              />
-            </div>
-            <div role="group" aria-label={t("colourOf", { name })} className="flex flex-wrap items-center gap-1">
-              <Button size="xs" variant={colours[status] ? "outline" : "secondary"} aria-pressed={!colours[status]} disabled={locked} onClick={() => setColour(status, null)}>
-                {t("colourAuto")}
-              </Button>
-              {CATEGORIES.map((c) => (
-                <Button
-                  key={c.id}
-                  size="icon-xs"
-                  variant="outline"
-                  aria-pressed={colours[status] === c.id}
-                  aria-label={t(c.name)}
-                  title={t(c.name)}
+    <SettingsPanel error={error}>
+      <SettingsSection title={t("columnsTitle")} hint={`${t("hiddenHint")} ${t("limitsHint")} ${t("colourHint")}`} hintId={`${id}-hint`}>
+        {columns.slice(0, COLUMNS_SHOWN).map((status) => {
+          const name = status || t("noStatus")
+          const shown = !hidden.includes(status)
+          return (
+            <div key={status} className="flex flex-col gap-1.5 rounded-lg border p-2">
+              <div className="flex items-center gap-2">
+                <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${dotOf(status).className ?? ""}`} style={dotOf(status).style} />
+                <span className={`${shown ? "" : "text-muted-foreground "}flex-1 truncate`}>{name}</span>
+                <Switch
+                  aria-label={t("showColumn", { name })}
+                  aria-describedby={`${id}-hint`}
+                  checked={shown}
                   disabled={locked}
-                  className="aria-pressed:ring-2 aria-pressed:ring-ring"
-                  onClick={() => setColour(status, c.id)}
-                >
-                  <span aria-hidden="true" className={`size-3 rounded-full ${c.dot}`} />
+                  onCheckedChange={(on) => void saveOptions({ hidden: on ? hidden.filter((c) => c !== status) : [...hidden, status] })}
+                />
+                <Input
+                  aria-label={t("limitFor", { name })}
+                  aria-describedby={`${id}-hint`}
+                  placeholder={t("limitPlaceholder")}
+                  inputMode="numeric"
+                  className="h-8 w-20"
+                  disabled={locked}
+                  value={drafts[status] ?? (limits[status] !== undefined ? String(limits[status]) : "")}
+                  onChange={(e) => setDrafts((d) => ({ ...d, [status]: e.target.value }))}
+                  onBlur={() => void saveLimit(status)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void saveLimit(status)
+                  }}
+                />
+              </div>
+              <div role="group" aria-label={t("colourOf", { name })} className="flex flex-wrap items-center gap-1">
+                <Button size="xs" variant={colours[status] ? "outline" : "secondary"} aria-pressed={!colours[status]} disabled={locked} onClick={() => setColour(status, null)}>
+                  {t("colourAuto")}
                 </Button>
-              ))}
-              <Button size="xs" variant={colours[status] === "none" ? "secondary" : "outline"} aria-pressed={colours[status] === "none"} disabled={locked} onClick={() => setColour(status, "none")}>
-                {t("colourNone")}
-              </Button>
+                {CATEGORIES.map((c) => (
+                  <Button
+                    key={c.id}
+                    size="icon-xs"
+                    variant="outline"
+                    aria-pressed={colours[status] === c.id}
+                    aria-label={t(c.name)}
+                    title={t(c.name)}
+                    disabled={locked}
+                    className="aria-pressed:ring-2 aria-pressed:ring-ring"
+                    onClick={() => setColour(status, c.id)}
+                  >
+                    <span aria-hidden="true" className={`size-3 rounded-full ${c.dot}`} />
+                  </Button>
+                ))}
+                <Button size="xs" variant={colours[status] === "none" ? "secondary" : "outline"} aria-pressed={colours[status] === "none"} disabled={locked} onClick={() => setColour(status, "none")}>
+                  {t("colourNone")}
+                </Button>
+              </div>
             </div>
-          </div>
-        )
-      })}
-      <FormFieldsSettings id={id} columns={tableColumns} fields={formFields} disabled={locked} save={(patch) => void saveOptions(patch)} t={t} />
-      {error ? (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </div>
+          )
+        })}
+      </SettingsSection>
+      <FormFieldsSettings columns={tableColumns} fields={formFields} disabled={locked} save={(patch) => void saveOptions(patch)} t={t} />
+    </SettingsPanel>
   )
 }

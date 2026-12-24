@@ -35,7 +35,16 @@ describe("a read-only cell", () => {
     const team = fieldOf({ colId: "Team", type: "RefList:People" })
     expect(toForm(team, ["L", 1, 2], shown)).toBe("Ada, Linus")
     expect(toForm(team, null, shown)).toBe("")
-    expect(toForm(fieldOf({ colId: "Files", type: "Attachments" }), ["L", 1], shown)).toBe("Ada")
+    expect(toForm(fieldOf({ colId: "Files", type: "Attachments", ...formula }), ["L", 1], shown)).toBe("Ada")
+  })
+
+  it("holds a row's files as their ids, and writes none as an empty cell", () => {
+    const files = fieldOf({ colId: "Files", type: "Attachments" })
+    expect(toForm(files, ["L", 11, 12], shown)).toEqual(["11", "12"])
+    expect(toForm(files, [11, 12], decoded)).toEqual(["11", "12"])
+    expect(toForm(files, null, shown)).toEqual([])
+    expect(fromForm(files, ["11", "12"])).toEqual({ ok: true, value: ["L", 11, 12] })
+    expect(fromForm(files, [])).toEqual({ ok: true, value: null })
   })
 
   it("never looks up what the section's rows show: a reference shown as a number is that number, not a row", () => {

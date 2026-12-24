@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react"
 import { useMessages, type GristRowRecord } from "grist-widget-sdk"
 
 import { buttonVariants } from "@shared/ui/button"
+import { FileTextIcon } from "lucide-react"
 
 import { messages } from "./messages"
 
@@ -118,10 +119,14 @@ export function FileThumb({ file, name }: { file: Loaded | undefined; name: stri
       </span>
     )
   }
-  const label = !file || file.state === "loading" ? t("loading") : file.state === "error" ? t("fileFailedShort") : kindOf(file.type) === "pdf" ? "PDF" : t("fileShort")
+  // What it is in a word: its state, or its extension (PDF, XLSX).
+  const ready = file?.state === "ready"
+  const extension = /\.([a-z0-9]{1,5})$/i.exec(name)?.[1]?.toUpperCase()
+  const label = !file || file.state === "loading" ? t("loading") : file.state === "error" ? t("fileFailedShort") : kindOf(file.type) === "pdf" ? "PDF" : (extension ?? t("fileShort"))
   return (
-    <span className={box}>
-      <span className="truncate px-2 text-xs text-muted-foreground" title={name}>
+    <span className={`${box} flex-col gap-1 text-muted-foreground`}>
+      {ready ? <FileTextIcon className="size-5" aria-hidden /> : null}
+      <span className="max-w-full truncate px-2 text-xs" title={name}>
         {label}
       </span>
     </span>

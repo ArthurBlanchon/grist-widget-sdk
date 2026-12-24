@@ -11,6 +11,7 @@ beforeAll(installJsdomStubs)
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 const FIELDS = ["Title", "Status", "Tags", "Done", "Hours", "Visits", "Due", "Start", "Tech", "Total", "Notes"]
@@ -70,6 +71,12 @@ function setup(fields: string[] = FIELDS) {
   result.emulator.selectRow(1)
   return result
 }
+
+/** The files a files field shows, by their names. */
+const fileNames = () =>
+  within(screen.getByRole("group", { name: "Files" }))
+    .queryAllByRole("button", { name: /^Open / })
+    .map((b) => b.getAttribute("aria-label")!.slice("Open ".length))
 
 const row = (emulator: ReturnType<typeof setup>["emulator"], id: number) =>
   emulator.state.tables.get("Interventions")!.rows.find((r) => r.id === id) as Record<string, unknown> | undefined
@@ -269,7 +276,7 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     return doc
   }
 
-  it("AC-3 shows a date, a reference's row and a file's name, not what Grist stores, with no field mapped", async () => {
+  it("AC-3, AC-15 shows a date, a reference's row and a file's name, not what Grist stores, with no field mapped", async () => {
     const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: computed(), widgetInteraction: { access_level: "full" } } })
     emulator.setColumnMappings({ Fields: [] })
     emulator.selectRow(1)
@@ -278,12 +285,13 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     // 12:30 UTC, read on the column's clock: 14:30 in Paris.
     expect(screen.getByLabelText("Seen")).toHaveValue("Mar 29, 2026, 2:30 PM")
     expect(screen.getByLabelText("Team")).toHaveValue("Léa, Marc")
-    await waitFor(() => expect(screen.getByLabelText("Files")).toHaveValue("quote.pdf, boiler.jpg"))
-    for (const label of ["Ends", "Seen", "Lead", "Team", "Files"]) expect(screen.getByLabelText(label)).toHaveAttribute("readonly")
-    // An empty cell stays empty: no row 0, no date of 1970.
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
+    for (const label of ["Ends", "Seen", "Lead", "Team"]) expect(screen.getByLabelText(label)).toHaveAttribute("readonly")
+    // An empty cell stays empty: no row 0, no date of 1970, no file.
     act(() => emulator.selectRow(2))
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Paint the hall"))
-    for (const label of ["Ends", "Seen", "Lead", "Team", "Files"]) expect(screen.getByLabelText(label)).toHaveValue("")
+    for (const label of ["Ends", "Seen", "Lead", "Team"]) expect(screen.getByLabelText(label)).toHaveValue("")
+    expect(fileNames()).toEqual([])
   })
 
   it("AC-3 shows the rows a mapped list of references points to, a number its rows show never taken for a row", async () => {
@@ -305,20 +313,209 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     await waitFor(() => expect(screen.getByLabelText("Lead")).toHaveValue("Marc"))
     expect(screen.getByLabelText("Team")).toHaveValue("Léa, Marc")
     expect(screen.getByLabelText("Ends")).toHaveValue("Mar 2, 2026")
-    await waitFor(() => expect(screen.getByLabelText("Files")).toHaveValue("quote.pdf, boiler.jpg"))
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
   })
 
-  it("AC-3 names a file attached while the form is open", async () => {
+  it("AC-15 names a file attached while the form is open", async () => {
     const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: computed(), widgetInteraction: { access_level: "full" } } })
     emulator.setColumnMappings({ Fields: [] })
     emulator.selectRow(1)
-    await waitFor(() => expect(screen.getByLabelText("Files")).toHaveValue("quote.pdf, boiler.jpg"))
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
     act(() => {
       // The next row of the files' table: 13.
       emulator.mutate.addRow("_grist_Attachments", { fileName: "invoice.pdf" })
       emulator.mutate.updateRow("Interventions", 1, { Files: ["L", 11, 12, 13] })
     })
-    await waitFor(() => expect(screen.getByLabelText("Files")).toHaveValue("quote.pdf, boiler.jpg, invoice.pdf"))
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg", "invoice.pdf"]))
+  })
+
+  /** Grist's attachment endpoints: a file's bytes by its id, and an upload answered with the next ids. */
+  function attachments(...uploads: (number[] | Error)[]) {
+    const types: Record<number, string> = { 11: "application/pdf", 12: "image/jpeg", 13: "image/png" }
+    URL.createObjectURL = vi.fn((blob: Blob) => `blob:${blob.type}`)
+    URL.revokeObjectURL = vi.fn()
+    return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const id = Number(/\/attachments\/(\d+)\/download/.exec(String(input))?.[1])
+      const type = types[id] ?? (id > 100 ? "image/jpeg" : undefined)
+      if (id) return type ? new Response("bytes", { headers: { "content-type": type } }) : new Response("gone", { status: 404 })
+      const next = uploads.shift() ?? []
+      return next instanceof Error ? new Response(next.message, { status: 500, statusText: "Server error" }) : new Response(JSON.stringify(next))
+    })
+  }
+  function setupFiles(readOnly = false, change: (doc: ReturnType<typeof computed>) => void = () => {}) {
+    const doc = { ...computed(), accessToken: { token: "tok", baseUrl: "https://grist.example/api/docs/doc1", ttlMsecs: 60_000 } }
+    change(doc)
+    const result = renderWithGrist(<App />, { widget, readOnly, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+    result.emulator.setColumnMappings({ Fields: [] })
+    result.emulator.selectRow(1)
+    return result
+  }
+  const picture = (name: string) => new File(["x"], name, { type: "image/png" })
+  /** Uploads answer only when the test lets them. */
+  function holdUploads(fetched: ReturnType<typeof attachments>) {
+    const answer = fetched.getMockImplementation()!
+    let release!: () => void
+    const held = new Promise<void>((resolve) => (release = resolve))
+    fetched.mockImplementation(async (...args) => {
+      if (!String(args[0]).includes("/download")) await held
+      return answer(...args)
+    })
+    return () => act(async () => (release(), await held))
+  }
+  const dropOnFiles = (name: string) =>
+    fireEvent.drop(screen.getByRole("group", { name: "Files" }), { dataTransfer: { types: ["Files"], files: [picture(name)] } })
+
+  it("AC-15 shows a row's files, opens one large, and writes one removed on Save", async () => {
+    attachments()
+    const { emulator } = setupFiles()
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
+    // An image is its own thumbnail, and opens large; the next file is a key away.
+    fireEvent.click(await screen.findByRole("button", { name: "Open boiler.jpg" }))
+    const large = within(await screen.findByRole("dialog", { name: "boiler.jpg" }))
+    expect(await large.findByRole("img", { name: "boiler.jpg" })).toHaveAttribute("src", "blob:image/jpeg")
+    expect(large.getByText("File 2 of 2")).toBeInTheDocument()
+    expect(large.getByRole("link", { name: "Download" })).toHaveAttribute("download", "boiler.jpg")
+    fireEvent.click(large.getByRole("button", { name: "Next" }))
+    expect(await screen.findByRole("dialog", { name: "quote.pdf" })).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "quote.pdf" }), { key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    // Removed from the form; the cell changes with Save, in the one action.
+    fireEvent.click(screen.getByRole("button", { name: "Remove quote.pdf" }))
+    expect(fileNames()).toEqual(["boiler.jpg"])
+    expect(row(emulator, 1)!.Files).toEqual(["L", 11, 12])
+    save()
+    await waitFor(() => expect(row(emulator, 1)!.Files).toEqual(["L", 12]))
+    expect(actionsOf(emulator).filter((a) => String(a[0]).includes("Update"))).toHaveLength(1)
+  })
+
+  it("AC-15 shows a row's first twelve files and the rest when asked; the previous of the first is the last, fetched then", async () => {
+    const fetched = attachments()
+    setupFiles(false, (doc) => {
+      // Fourteen files on the row: twelve pictures, the PDF, and a last picture.
+      doc.tables.Interventions!.rows![0]!.Files = ["L", ...Array.from({ length: 12 }, (_, i) => 101 + i), 11, 13]
+      doc.tables._grist_Attachments!.rows = [
+        ...Array.from({ length: 12 }, (_, i) => ({ id: 101 + i, fileName: `photo-${i + 1}.jpg` })),
+        { id: 11, fileName: "quote.pdf" },
+        { id: 13, fileName: "last.png" },
+      ]
+    })
+    await waitFor(() => expect(fileNames()).toHaveLength(12))
+    expect(fileNames()).not.toContain("last.png")
+    const downloads = () => fetched.mock.calls.filter(([url]) => String(url).includes("/download")).length
+    await waitFor(() => expect(downloads()).toBe(12))
+    // The file before the first is the last one, which the field hadn't shown: it is fetched to be seen.
+    fireEvent.click(screen.getByRole("button", { name: "Open photo-1.jpg" }))
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "photo-1.jpg" })).getByRole("button", { name: "Previous" }))
+    const last = within(await screen.findByRole("dialog", { name: "last.png" }))
+    expect(last.getByText("File 14 of 14")).toBeInTheDocument()
+    expect(await last.findByRole("img", { name: "last.png" })).toHaveAttribute("src", "blob:image/png")
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "last.png" }), { key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    fireEvent.click(screen.getByRole("button", { name: "Show all 14 files" }))
+    await waitFor(() => expect(fileNames()).toHaveLength(14))
+    expect(screen.queryByRole("button", { name: /Show all/ })).toBeNull()
+  })
+
+  it("AC-15 adds files chosen, dropped or pasted: uploaded at once, in the cell on Save", async () => {
+    const fetchMock = attachments([13], new Error("disk full"))
+    const { emulator } = setupFiles()
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
+    act(() => void emulator.mutate.addRow("_grist_Attachments", { fileName: "plan.png" }))
+    fireEvent.drop(screen.getByRole("group", { name: "Files" }), { dataTransfer: { types: ["Files"], files: [picture("plan.png")] } })
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg", "plan.png"]))
+    expect(fetchMock.mock.calls.some(([url]) => /\/attachments\?auth=tok/.test(String(url)))).toBe(true)
+    // Not in the document's cell before Save.
+    expect(row(emulator, 1)!.Files).toEqual(["L", 11, 12])
+    // An upload Grist refuses names its file, and adds nothing.
+    fireEvent.change(screen.getByLabelText("Add files", { selector: "input" }), { target: { files: [picture("huge.png")] } })
+    expect(await screen.findByText(/huge\.png could not be added/)).toBeInTheDocument()
+    expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg", "plan.png"])
+    // Save is there again once no file is on its way.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled())
+    save()
+    await waitFor(() => expect(row(emulator, 1)!.Files).toEqual(["L", 11, 12, 13]))
+  })
+
+  it("AC-15 keeps a row's files its own when another row is shown before its upload ends", async () => {
+    const release = holdUploads(attachments([14]))
+    const { emulator } = setupFiles(false, (doc) => {
+      doc.tables.Interventions!.rows![1]!.Files = ["L", 13]
+      doc.tables._grist_Attachments!.rows!.push({ id: 13, fileName: "site.png" }, { id: 14, fileName: "plan.png" })
+    })
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
+    dropOnFiles("plan.png")
+    act(() => emulator.selectRow(2))
+    await waitFor(() => expect(fileNames()).toEqual(["site.png"]))
+    await release()
+    // The other row got nothing, and the first has its two files and the new one.
+    expect(fileNames()).toEqual(["site.png"])
+    act(() => emulator.selectRow(1))
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg", "plan.png"]))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled())
+    save()
+    await waitFor(() => expect(row(emulator, 1)!.Files).toEqual(["L", 11, 12, 14]))
+    expect(row(emulator, 2)!.Files).toEqual(["L", 13])
+  })
+
+  it("AC-15 adds a file that arrives to its row's files as they are then: the row left, come back to, a file removed meanwhile", async () => {
+    const release = holdUploads(attachments([14]))
+    const { emulator } = setupFiles(false, (doc) => {
+      doc.tables.Interventions!.rows![1]!.Files = ["L", 13]
+      doc.tables._grist_Attachments!.rows!.push({ id: 13, fileName: "site.png" }, { id: 14, fileName: "plan.png" })
+    })
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
+    dropOnFiles("plan.png")
+    act(() => emulator.selectRow(2))
+    await waitFor(() => expect(fileNames()).toEqual(["site.png"]))
+    act(() => emulator.selectRow(1))
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
+    fireEvent.click(screen.getByRole("button", { name: "Remove quote.pdf" }))
+    // Back on the row, its file is still on its way: said, and Save waits for it.
+    expect(screen.getByRole("status")).toHaveTextContent("1 file")
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
+    await release()
+    await waitFor(() => expect(fileNames()).toEqual(["boiler.jpg", "plan.png"]))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled())
+    save()
+    await waitFor(() => expect(row(emulator, 1)!.Files).toEqual(["L", 12, 14]))
+  })
+
+  it("AC-15 saves once a file on its way has arrived, and offers none to add before the row's files are read", async () => {
+    const release = holdUploads(attachments([13]))
+    const { emulator } = setupFiles(false, (doc) => void doc.tables._grist_Attachments!.rows!.push({ id: 13, fileName: "plan.png" }))
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
+    // Another edit is ready to save: Save waits for the file, which it would leave out.
+    type("Title", "Boiler, with its plan")
+    dropOnFiles("plan.png")
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
+    await release()
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg", "plan.png"]))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled())
+    save()
+    await waitFor(() => expect(row(emulator, 1)).toMatchObject({ Title: "Boiler, with its plan", Files: ["L", 11, 12, 13] }))
+
+    // A row the table's read hasn't reached: a file added now would replace its files.
+    const docApi = (window as unknown as { grist: { docApi: { fetchTable: (id: string) => Promise<unknown> } } }).grist.docApi
+    const readTable = docApi.fetchTable.bind(docApi)
+    let let_ = () => {}
+    const reading = new Promise<void>((resolve) => (let_ = resolve))
+    vi.spyOn(docApi, "fetchTable").mockImplementation(async (id) => (await reading, readTable(id)))
+    let added = 0
+    act(() => void (added = emulator.mutate.addRow("Interventions", { Title: "New leak", Files: ["L", 11] }) as number))
+    act(() => emulator.selectRow(added))
+    await screen.findByRole("heading", { name: `Row ${added}` })
+    expect(screen.queryByRole("button", { name: "Add files" })).toBeNull()
+    await act(async () => (let_(), await reading))
+    expect(await screen.findByRole("button", { name: "Add files" })).toBeInTheDocument()
+    expect(fileNames()).toEqual(["quote.pdf"])
+  })
+
+  it("AC-15 shows the files of a document open read-only, with nothing to add or remove", async () => {
+    attachments()
+    setupFiles(true)
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
+    expect(screen.queryByRole("button", { name: "Add files" })).toBeNull()
+    expect(screen.queryByRole("button", { name: /^Remove / })).toBeNull()
   })
 })
 

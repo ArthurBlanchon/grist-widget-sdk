@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 
 import type { GristRowRecord } from "grist-widget-sdk"
 
 import { GristField, type RefOption } from "@shared/grist/field"
+import { FilesField } from "@shared/grist/files-field"
 import { display, type Field, type FormValue, type Shown } from "@shared/grist-fields"
 import { fromStored } from "@shared/stored"
 
@@ -105,7 +106,27 @@ export function useStoredRows(
   return stored && stored.tableId === tableId ? stored : null
 }
 
-/** One field of the form: its label, the control its type takes (GristField), and its error. */
+/**
+ * The fields still working (a file on its way to the document), each by
+ * the name its form gives it: its column, with its row when the form shows
+ * one row after another. A form saved meanwhile would leave the file out,
+ * so it waits.
+ */
+export function useBusyFields(): [busy: ReadonlySet<string>, mark: (field: string, on: boolean) => void] {
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
+  const mark = useCallback((field: string, on: boolean) => {
+    setBusy((was) => {
+      if (was.has(field) === on) return was
+      const next = new Set(was)
+      if (on) next.add(field)
+      else next.delete(field)
+      return next
+    })
+  }, [])
+  return [busy, mark]
+}
+
+/** One field of the form: its label, the control its type takes (GristField, or FilesField for a row's files), and its error. */
 export function FieldRow({
   field: f,
   value,
@@ -114,6 +135,9 @@ export function FieldRow({
   onChange,
   labels,
   disabled = false,
+  onBusy,
+  onAddFiles,
+  arriving,
   idPrefix = "field",
 }: {
   field: Field
@@ -125,14 +149,20 @@ export function FieldRow({
   labels: { none: string; readOnly: string }
   /** Shown but not edited: a document open read-only. */
   disabled?: boolean
+  /** Told when the field has files on their way to the document: the form waits to save (useBusyFields). */
+  onBusy?: (busy: boolean) => void
+  /** A files field's `onAdd` and `arriving`, for a form that shows a row after another. */
+  onAddFiles?: (ids: string[], held: string[]) => void
+  arriving?: boolean
   idPrefix?: string
 }) {
   const id = `${idPrefix}-${f.colId}`
   const errorId = `${id}-error`
   const labelId = `${id}-label`
+  const control = { field: f, value, onChange, id, options, labels, disabled, invalid: Boolean(error), describedBy: errorId, labelledBy: labelId }
   return (
     <div className="flex flex-col gap-1">
-      {f.kind === "choiceList" ? (
+      {f.kind === "choiceList" || f.kind === "files" ? (
         <span id={labelId} className="text-sm font-medium">
           {f.label}
         </span>
@@ -141,18 +171,7 @@ export function FieldRow({
           {f.label}
         </label>
       )}
-      <GristField
-        field={f}
-        value={value}
-        onChange={onChange}
-        id={id}
-        options={options}
-        labels={labels}
-        disabled={disabled}
-        invalid={Boolean(error)}
-        describedBy={errorId}
-        labelledBy={labelId}
-      />
+      {f.kind === "files" ? <FilesField {...control} onBusy={onBusy} onAdd={onAddFiles} arriving={arriving} /> : <GristField {...control} />}
       {error ? (
         <p id={errorId} className="text-xs text-destructive">
           {error}

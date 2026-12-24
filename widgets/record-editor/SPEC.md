@@ -4,6 +4,8 @@ title: Record editor
 category: data-entry
 status: beta
 access: full
+csp: connect-src grist; object-src blob:
+bundle-kb: 135
 ---
 
 # Record editor
@@ -48,7 +50,15 @@ Grist column, read with `listColumns`.
 
 `full`: it writes the row, and reading the columns' types, choices and
 referenced tables needs Grist's metadata tables, which only full access
-reads.
+reads. A row's files are read from, and added to, the document's own
+server, with a short-lived access token Grist gives a widget with full
+access: the widget's only network calls.
+
+## Size
+
+About 132 KB of JavaScript (gzip). The files field is about 19 KB of it:
+a file opens large in shadcn's Dialog (Base UI), which the form didn't
+carry before; budget 135 KB.
 
 ## Acceptance criteria
 
@@ -58,10 +68,10 @@ reads.
 - **AC-2** Given a Choice, ChoiceList, Bool, Date or Ref column, its field
   is a list of the column's choices, a toggle per choice, a switch, a date
   picker, or a list of the referenced rows by the column they show.
-- **AC-3** Given a formula column, or a RefList or Attachments column, its
-  value is shown and cannot be edited. It reads as the column shows it: a
-  date as the language writes it (a date and time on the column's clock), a
-  reference as the row it points to, an attachment as its file's name.
+- **AC-3** Given a formula column or a RefList column, its value is shown
+  and cannot be edited. It reads as the column shows it: a date as the
+  language writes it (a date and time on the column's clock), a reference
+  as the row it points to.
 - **AC-4** Given edited fields, Save writes only the changed ones to the
   row, each encoded for its column's type, in one action (one undo in
   Grist).
@@ -91,6 +101,19 @@ reads.
 - **AC-14** Given no column mapped to Fields, the Settings view (Grist's
   "Open configuration") shows or hides each field and moves it up or down,
   for everyone; with Fields mapped, it says the mapping decides.
+
+- **AC-15** Given an Attachments column, its field shows the row's files,
+  each with its name, an image as its thumbnail (the first twelve, the rest
+  when asked). A file opens large: an image or a PDF, each with its
+  download, or a link to download another type, with the next and the
+  previous a key away. Files are added
+  by a button, a drop or a paste, and uploaded to the document at once; a
+  file is removed by its button. The cell changes on Save, with the other
+  fields, and Save waits for a file on its way. A file added to a row stays
+  that row's when another row is shown before its upload ends, and none is
+  offered to add before the row's files are read. An upload Grist refuses
+  names its file. A document open read-only
+  shows the files, with nothing to add or remove.
 
 ## Standard criteria
 

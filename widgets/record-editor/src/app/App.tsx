@@ -8,7 +8,7 @@ import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 
 import { fieldOf, fromForm, sameValue, toForm, type Field, type FormValue } from "@shared/grist-fields"
-import { FieldRow, refKey, shownFor, useRefOptions } from "@shared/record-form"
+import { FieldRow, refKey, shownFor, useBusyFields, useRefOptions } from "@shared/record-form"
 import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/form-fields"
 import { reportUrl } from "@shared/report-url"
 import { messages } from "./messages"
@@ -115,6 +115,12 @@ export default function App() {
     // stored() reads allColumns only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fields, record, adding, refIds, tableId, allColumns, options, locale])
+  // The row's stored cells are read: what a files field adds to.
+  const read = adding || Boolean(refIds && refIds.tableId === tableId && record && refIds.rows.has(record.id as number))
+  // The files on their way, by row and column: an upload may end after its row was left.
+  const [busyFields, markBusy] = useBusyFields()
+  const arriving = (f: Field) => busyFields.has(`${key}:${f.colId}`)
+  const uploading = fields.some(arriving)
   const draft = key ? (drafts[key] ?? {}) : {}
   const value = (f: Field) => (f.colId in draft ? draft[f.colId]! : original[f.colId]!)
 
@@ -131,6 +137,16 @@ export default function App() {
     setDrafts((d) => ({ ...d, [key]: { ...d[key], [colId]: next } }))
   }
 
+  /** Files that arrived join their row's list as it is then: the row may have been left, and its files changed, meanwhile. */
+  function addFiles(rowKey: string, colId: string, ids: string[], held: string[]) {
+    setSavedKey(null)
+    setDrafts((d) => {
+      const now = d[rowKey]?.[colId]
+      const list = Array.isArray(now) ? now : held
+      return { ...d, [rowKey]: { ...d[rowKey], [colId]: [...list, ...ids.filter((id) => !list.includes(id))] } }
+    })
+  }
+
   function discard() {
     if (!key) return
     setError(null)
@@ -143,7 +159,7 @@ export default function App() {
 
   async function save(e: FormEvent) {
     e.preventDefault()
-    if (!key || invalid || !dirty) return
+    if (!key || invalid || !dirty || uploading) return
     const cells: Record<string, unknown> = {}
     for (const { f, p } of changed) if (p?.ok) cells[f.colId] = p.value
     setSaving(true)
@@ -202,13 +218,21 @@ export default function App() {
         {columns === null || (allColumns && !adding && !refIds) ? <p className="text-sm text-muted-foreground">{t("loading")}</p> : null}
         {parsed.map(({ f, p }) => (
           <FieldRow
-            key={f.colId}
+            // A row's files are its own: an upload that ends after another row is shown stays the first row's.
+            key={f.kind === "files" ? `${key}:${f.colId}` : f.colId}
             field={f}
             value={value(f)}
             options={f.refTable ? options[refKey(f)] : undefined}
             error={p && !p.ok && wrong.has(f.colId) ? t(p.error) : null}
             onChange={(v) => edit(f.colId, v)}
-            labels={{ none: t("none"), readOnly: t("readOnly") }}
+            // A row not read yet doesn't say it has no file.
+            labels={{ none: f.kind === "files" && !read ? t("loading") : t("none"), readOnly: t("readOnly") }}
+            // A file added is uploaded at once and joins the row's files: not to a
+            // document open read-only, nor before the row's files are read.
+            disabled={f.kind === "files" && (w.readOnly || !read)}
+            onBusy={(on) => markBusy(`${key}:${f.colId}`, on)}
+            onAddFiles={key ? (ids, held) => addFiles(key, f.colId, ids, held) : undefined}
+            arriving={arriving(f)}
           />
         ))}
         {error ? (
@@ -222,7 +246,7 @@ export default function App() {
         <Button type="button" variant="outline" onClick={adding ? () => (discard(), setAdding(false)) : discard} disabled={saving || (!dirty && !adding)}>
           {t("cancel")}
         </Button>
-        <Button type="submit" disabled={saving || invalid || !dirty}>
+        <Button type="submit" disabled={saving || invalid || !dirty || uploading}>
           {saving ? t("saving") : t("save")}
         </Button>
       </footer>

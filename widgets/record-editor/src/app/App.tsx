@@ -117,7 +117,10 @@ export default function App() {
   }, [fields, record, adding, refIds, tableId, allColumns, options, locale])
   // The row's stored cells are read: what a files field adds to.
   const read = adding || Boolean(refIds && refIds.tableId === tableId && record && refIds.rows.has(record.id as number))
-  const [uploading, markBusy] = useBusyFields()
+  // The files on their way, by row and column: an upload may end after its row was left.
+  const [busyFields, markBusy] = useBusyFields()
+  const arriving = (f: Field) => busyFields.has(`${key}:${f.colId}`)
+  const uploading = fields.some(arriving)
   const draft = key ? (drafts[key] ?? {}) : {}
   const value = (f: Field) => (f.colId in draft ? draft[f.colId]! : original[f.colId]!)
 
@@ -132,6 +135,16 @@ export default function App() {
     if (!key) return
     setSavedKey(null)
     setDrafts((d) => ({ ...d, [key]: { ...d[key], [colId]: next } }))
+  }
+
+  /** Files that arrived join their row's list as it is then: the row may have been left, and its files changed, meanwhile. */
+  function addFiles(rowKey: string, colId: string, ids: string[], held: string[]) {
+    setSavedKey(null)
+    setDrafts((d) => {
+      const now = d[rowKey]?.[colId]
+      const list = Array.isArray(now) ? now : held
+      return { ...d, [rowKey]: { ...d[rowKey], [colId]: [...list, ...ids.filter((id) => !list.includes(id))] } }
+    })
   }
 
   function discard() {
@@ -212,11 +225,14 @@ export default function App() {
             options={f.refTable ? options[refKey(f)] : undefined}
             error={p && !p.ok && wrong.has(f.colId) ? t(p.error) : null}
             onChange={(v) => edit(f.colId, v)}
-            labels={{ none: t("none"), readOnly: t("readOnly") }}
+            // A row not read yet doesn't say it has no file.
+            labels={{ none: f.kind === "files" && !read ? t("loading") : t("none"), readOnly: t("readOnly") }}
             // A file added is uploaded at once and joins the row's files: not to a
             // document open read-only, nor before the row's files are read.
             disabled={f.kind === "files" && (w.readOnly || !read)}
-            onBusy={(on) => markBusy(f.colId, on)}
+            onBusy={(on) => markBusy(`${key}:${f.colId}`, on)}
+            onAddFiles={key ? (ids, held) => addFiles(key, f.colId, ids, held) : undefined}
+            arriving={arriving(f)}
           />
         ))}
         {error ? (

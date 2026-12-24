@@ -2,10 +2,11 @@
  * An Attachments column in a form: the cell's files as thumbnails, one
  * opened large, files added by a button, a drop or a paste, and removed.
  * A file added is uploaded to the document at once; the cell changes when
- * the form is saved, as for any field. A form draws one per row (its key),
- * so an upload that outlives its row ends in that row's own list.
+ * the form is saved, as for any field. A form that shows a row after
+ * another draws one per row (its key) and takes the files that arrive with
+ * `onAdd`: an upload may end after its row was left, and come back to.
  */
-import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react"
+import { useCallback, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react"
 
 import { useGrist, useMessages } from "grist-widget-sdk"
 import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, Loader2Icon, PlusIcon, XIcon } from "lucide-react"
@@ -30,9 +31,19 @@ export function FilesField({
   labels,
   labelledBy,
   onBusy,
+  onAdd,
+  arriving = false,
 }: GristFieldProps & {
-  /** Told when files are on their way to the document, and when none is: the form waits to save. */
+  /** Told when files are on their way to the document, and when none is, even after the field is gone: the form waits to save. */
   onBusy?: (busy: boolean) => void
+  /**
+   * A file arrived: its ids, and the list this field held if the form holds
+   * none. The form adds them to the row's list as it is then. Without it,
+   * the field gives its own list with `onChange`.
+   */
+  onAdd?: (ids: string[], held: string[]) => void
+  /** Files are on their way that this field didn't start: sent before the row was left. */
+  arriving?: boolean
 }) {
   const t = useMessages(messages)
   const { fetchAttachmentBlob, uploadAttachment, fetchRows } = useGrist()
@@ -62,15 +73,8 @@ export function FilesField({
   const [over, setOver] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   const serial = useRef(0)
-
-  const uploading = pending.length > 0
-  const tell = useRef(onBusy)
-  tell.current = onBusy
-  useEffect(() => {
-    if (!uploading) return
-    tell.current?.(true)
-    return () => tell.current?.(false)
-  }, [uploading])
+  // The uploads running, here or after the field is gone.
+  const running = useRef(0)
 
   async function add(list: FileList | File[]) {
     const chosen = [...list]
@@ -78,20 +82,27 @@ export function FilesField({
     const queued = chosen.map((file) => ({ key: ++serial.current, name: file.name, file }))
     setPending((p) => [...p, ...queued])
     setProblems([])
+    if (running.current++ === 0) onBusy?.(true)
     for (const { key, name, file } of queued) {
       try {
         const up = await uploadAttachment(file, { fileName: name })
-        const fresh = up.ids.map(Number).filter((n) => !latest.current.includes(n))
+        const held = latest.current
+        const fresh = up.ids.map(Number).filter((n) => !held.includes(n))
         for (const n of fresh) added.current.set(n, file)
-        latest.current = [...latest.current, ...fresh]
-        onChange(latest.current.map(String))
+        latest.current = [...held, ...fresh]
+        if (onAdd) onAdd(fresh.map(String), held.map(String))
+        else onChange(latest.current.map(String))
       } catch (err) {
         setProblems((p) => [...p, t("fileNotUploaded", { name, error: err instanceof Error ? err.message : String(err) })])
       } finally {
         setPending((p) => p.filter((q) => q.key !== key))
       }
     }
+    if (--running.current === 0) onBusy?.(false)
   }
+
+  // Files sent before the row was left, still on their way.
+  const waiting = arriving && pending.length === 0
 
   const remove = (gone: number) => onChange(ids.filter((n) => n !== gone).map(String))
 
@@ -138,7 +149,7 @@ export function FilesField({
       onPaste={disabled ? undefined : paste}
       className="flex flex-col gap-2 rounded-lg outline-dashed outline-2 outline-offset-4 outline-transparent transition-colors data-over:bg-accent data-over:outline-primary"
     >
-      {ids.length + pending.length > 0 ? (
+      {ids.length + pending.length > 0 || waiting ? (
         <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6">
           {shown.map((file) => (
             <li key={file} className="relative min-w-0">
@@ -173,6 +184,13 @@ export function FilesField({
               <span className="truncate text-xs text-muted-foreground">{p.name}</span>
             </li>
           ))}
+          {waiting ? (
+            <li className="flex min-w-0 flex-col gap-1" aria-busy>
+              <span className="flex aspect-square w-full items-center justify-center rounded-md bg-muted">
+                <Loader2Icon className="size-4 animate-spin text-muted-foreground" aria-hidden />
+              </span>
+            </li>
+          ) : null}
         </ul>
       ) : disabled ? (
         <p className="text-sm text-muted-foreground">{labels.none}</p>
@@ -206,7 +224,7 @@ export function FilesField({
       )}
 
       <p role="status" className="sr-only">
-        {pending.length ? t("filesUploading", { n: pending.length }) : ""}
+        {pending.length || waiting ? t("filesUploading", { n: pending.length || 1 }) : ""}
       </p>
       {problems.map((problem) => (
         <p key={problem} role="alert" className="text-xs text-destructive">

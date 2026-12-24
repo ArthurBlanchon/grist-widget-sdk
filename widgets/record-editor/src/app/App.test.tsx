@@ -457,6 +457,29 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     expect(row(emulator, 2)!.Files).toEqual(["L", 13])
   })
 
+  it("AC-15 adds a file that arrives to its row's files as they are then: the row left, come back to, a file removed meanwhile", async () => {
+    const release = holdUploads(attachments([14]))
+    const { emulator } = setupFiles(false, (doc) => {
+      doc.tables.Interventions!.rows![1]!.Files = ["L", 13]
+      doc.tables._grist_Attachments!.rows!.push({ id: 13, fileName: "site.png" }, { id: 14, fileName: "plan.png" })
+    })
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
+    dropOnFiles("plan.png")
+    act(() => emulator.selectRow(2))
+    await waitFor(() => expect(fileNames()).toEqual(["site.png"]))
+    act(() => emulator.selectRow(1))
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
+    fireEvent.click(screen.getByRole("button", { name: "Remove quote.pdf" }))
+    // Back on the row, its file is still on its way: said, and Save waits for it.
+    expect(screen.getByRole("status")).toHaveTextContent("1 file")
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
+    await release()
+    await waitFor(() => expect(fileNames()).toEqual(["boiler.jpg", "plan.png"]))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled())
+    save()
+    await waitFor(() => expect(row(emulator, 1)!.Files).toEqual(["L", 12, 14]))
+  })
+
   it("AC-15 saves once a file on its way has arrived, and offers none to add before the row's files are read", async () => {
     const release = holdUploads(attachments([13]))
     const { emulator } = setupFiles(false, (doc) => void doc.tables._grist_Attachments!.rows!.push({ id: 13, fileName: "plan.png" }))

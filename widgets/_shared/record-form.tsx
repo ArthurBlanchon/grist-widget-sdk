@@ -107,21 +107,23 @@ export function useStoredRows(
 }
 
 /**
- * The fields still working, by column (a file on its way to the document):
- * a form saved meanwhile would leave the file out, so it waits.
+ * The fields still working (a file on its way to the document), each by
+ * the name its form gives it: its column, with its row when the form shows
+ * one row after another. A form saved meanwhile would leave the file out,
+ * so it waits.
  */
-export function useBusyFields(): [busy: boolean, mark: (colId: string, on: boolean) => void] {
+export function useBusyFields(): [busy: ReadonlySet<string>, mark: (field: string, on: boolean) => void] {
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
-  const mark = useCallback((colId: string, on: boolean) => {
+  const mark = useCallback((field: string, on: boolean) => {
     setBusy((was) => {
-      if (was.has(colId) === on) return was
+      if (was.has(field) === on) return was
       const next = new Set(was)
-      if (on) next.add(colId)
-      else next.delete(colId)
+      if (on) next.add(field)
+      else next.delete(field)
       return next
     })
   }, [])
-  return [busy.size > 0, mark]
+  return [busy, mark]
 }
 
 /** One field of the form: its label, the control its type takes (GristField, or FilesField for a row's files), and its error. */
@@ -134,6 +136,8 @@ export function FieldRow({
   labels,
   disabled = false,
   onBusy,
+  onAddFiles,
+  arriving,
   idPrefix = "field",
 }: {
   field: Field
@@ -147,6 +151,9 @@ export function FieldRow({
   disabled?: boolean
   /** Told when the field has files on their way to the document: the form waits to save (useBusyFields). */
   onBusy?: (busy: boolean) => void
+  /** A files field's `onAdd` and `arriving`, for a form that shows a row after another. */
+  onAddFiles?: (ids: string[], held: string[]) => void
+  arriving?: boolean
   idPrefix?: string
 }) {
   const id = `${idPrefix}-${f.colId}`
@@ -164,7 +171,7 @@ export function FieldRow({
           {f.label}
         </label>
       )}
-      {f.kind === "files" ? <FilesField {...control} onBusy={onBusy} /> : <GristField {...control} />}
+      {f.kind === "files" ? <FilesField {...control} onBusy={onBusy} onAdd={onAddFiles} arriving={arriving} /> : <GristField {...control} />}
       {error ? (
         <p id={errorId} className="text-xs text-destructive">
           {error}

@@ -79,7 +79,8 @@ export function RecordSheet({
   const [error, setError] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, FormValue>>({})
   const [busy, setBusy] = useState(false)
-  const [uploading, markBusy] = useBusyFields()
+  const [busyFields, markBusy] = useBusyFields()
+  const uploading = busyFields.size > 0
   const [asking, setAsking] = useState(false)
   const close = onClose
   const stored = useStoredRows(fetchRows, tableId, true, version, (err) =>

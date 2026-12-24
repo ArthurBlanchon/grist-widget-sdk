@@ -7,6 +7,7 @@ import { LOCALES } from "@shared/i18n"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { AGGREGATES, BLANK, aggregate, groupItems, keyOf, keysOf, numberOf, pivotItems, readAggregate, type Item } from "./group"
 import { messages } from "./messages"
@@ -89,11 +90,11 @@ export default function App() {
   const groups = useMemo(() => (pivot ? [] : groupItems(items)), [items, pivot])
 
   if (items.length === 0) {
-    return <p className="m-auto flex h-svh max-w-sm items-center p-6 text-center text-sm text-muted-foreground">{t("empty")}</p>
+    return <WidgetShell><WidgetNote>{t("empty")}</WidgetNote></WidgetShell>
   }
 
   return (
-    <main className="flex h-svh min-h-0 flex-col gap-3 bg-background p-3 text-foreground">
+    <WidgetShell>
       <header className="flex flex-wrap items-center gap-2">
         <p className="flex-1 text-xs text-muted-foreground">{t("count", { n: items.length })}</p>
         {hasValue ? (
@@ -182,7 +183,7 @@ export default function App() {
           onClick={() => setListed((n) => n + GROUPS_SHOWN)}
         />
       ) : null}
-    </main>
+    </WidgetShell>
   )
 }
 

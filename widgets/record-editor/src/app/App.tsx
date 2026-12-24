@@ -12,6 +12,7 @@ import { GristForm, formState, formValues, useBusyFields, useRefOptions } from "
 import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/grist/form-settings"
 import { SettingsPanel, useSettings } from "@shared/grist/settings"
 import { reportUrl } from "@shared/report-url"
+import { WidgetShell } from "@shared/grist/shell"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -185,62 +186,64 @@ export default function App() {
 
   if (!key) {
     return (
-      <main className="flex h-svh flex-col items-center justify-center gap-3 bg-background p-6 text-center text-foreground">
+      <WidgetShell className="items-center justify-center text-center">
         <p className="max-w-sm text-sm text-muted-foreground">{t("noRow")}</p>
         <Button onClick={startNew}>{t("new")}</Button>
-      </main>
+      </WidgetShell>
     )
   }
 
   return (
-    <form onSubmit={save} className="flex h-svh min-h-0 flex-col bg-background text-foreground" aria-busy={saving}>
-      <header className="flex items-center gap-2 border-b px-4 py-3">
-        <h1 className="flex-1 truncate text-base font-medium">{adding ? t("newTitle") : t("title", { id: record!.id })}</h1>
-        {dirty ? <Badge variant="secondary">{t("unsaved")}</Badge> : savedKey === key ? <Badge variant="outline">{t("saved")}</Badge> : null}
-        <Button type="button" size="sm" variant="ghost" onClick={startNew} disabled={adding}>
-          {t("new")}
-        </Button>
-      </header>
+    <WidgetShell bare>
+      <form onSubmit={save} className="flex min-h-0 flex-1 flex-col" aria-busy={saving}>
+        <header className="flex items-center gap-2 border-b px-4 py-3">
+          <h1 className="flex-1 truncate text-base font-medium">{adding ? t("newTitle") : t("title", { id: record!.id })}</h1>
+          {dirty ? <Badge variant="secondary">{t("unsaved")}</Badge> : savedKey === key ? <Badge variant="outline">{t("saved")}</Badge> : null}
+          <Button type="button" size="sm" variant="ghost" onClick={startNew} disabled={adding}>
+            {t("new")}
+          </Button>
+        </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-        {columns === null || (allColumns && !adding && !refIds) ? <p className="text-sm text-muted-foreground">{t("loading")}</p> : null}
-        <GristForm
-          state={form}
-          options={options}
-          onChange={edit}
-          own={(f) =>
-            f.kind === "files"
-              ? {
-                  // A row's files are its own: an upload that ends after another row is shown stays the first row's.
-                  key: `${key}:${f.colId}`,
-                  // A row not read yet doesn't say it has no file.
-                  none: read ? undefined : t("loading"),
-                  // A file added is uploaded at once and joins the row's files: not to a
-                  // document open read-only, nor before the row's files are read.
-                  disabled: w.readOnly || !read,
-                  onBusy: (on) => markBusy(`${key}:${f.colId}`, on),
-                  onAddFiles: (ids, held) => addFiles(key, f.colId, ids, held),
-                  arriving: arriving(f),
-                }
-              : {}
-          }
-        />
-        {error ? (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : null}
-      </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+          {columns === null || (allColumns && !adding && !refIds) ? <p className="text-sm text-muted-foreground">{t("loading")}</p> : null}
+          <GristForm
+            state={form}
+            options={options}
+            onChange={edit}
+            own={(f) =>
+              f.kind === "files"
+                ? {
+                    // A row's files are its own: an upload that ends after another row is shown stays the first row's.
+                    key: `${key}:${f.colId}`,
+                    // A row not read yet doesn't say it has no file.
+                    none: read ? undefined : t("loading"),
+                    // A file added is uploaded at once and joins the row's files: not to a
+                    // document open read-only, nor before the row's files are read.
+                    disabled: w.readOnly || !read,
+                    onBusy: (on) => markBusy(`${key}:${f.colId}`, on),
+                    onAddFiles: (ids, held) => addFiles(key, f.colId, ids, held),
+                    arriving: arriving(f),
+                  }
+                : {}
+            }
+          />
+          {error ? (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : null}
+        </div>
 
-      <footer className="flex items-center justify-end gap-2 border-t px-4 py-3">
-        <Button type="button" variant="outline" onClick={adding ? () => (discard(), setAdding(false)) : discard} disabled={saving || (!dirty && !adding)}>
-          {t("cancel")}
-        </Button>
-        <Button type="submit" disabled={saving || invalid || !dirty || uploading}>
-          {saving ? t("saving") : t("save")}
-        </Button>
-      </footer>
-    </form>
+        <footer className="flex items-center justify-end gap-2 border-t px-4 py-3">
+          <Button type="button" variant="outline" onClick={adding ? () => (discard(), setAdding(false)) : discard} disabled={saving || (!dirty && !adding)}>
+            {t("cancel")}
+          </Button>
+          <Button type="submit" disabled={saving || invalid || !dirty || uploading}>
+            {saving ? t("saving") : t("save")}
+          </Button>
+        </footer>
+      </form>
+    </WidgetShell>
   )
 }
 

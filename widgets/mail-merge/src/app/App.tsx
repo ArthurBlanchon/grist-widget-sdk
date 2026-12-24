@@ -10,6 +10,7 @@ import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { Textarea } from "@shared/ui/textarea"
 import { reportUrl } from "@shared/report-url"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { DEFAULTS, fill, link, LONG_LINK, recipients, type Client } from "./mail"
 import { messages } from "./messages"
@@ -130,13 +131,13 @@ export default function App() {
     w.updateRecord(id, { Sent: value } as never).catch(failed)
   }
 
-  if (!emailCol) return <p className="m-auto flex h-svh max-w-sm items-center p-6 text-center text-sm text-muted-foreground">{t("howTo")}</p>
+  if (!emailCol) return <WidgetShell><WidgetNote>{t("howTo")}</WidgetNote></WidgetShell>
 
   const insert = (name: string) => setBody(`${b}{{${name}}}`)
   const withAddress = mails.filter((m) => m.to.length).length
 
   return (
-    <main className="flex h-svh min-h-0 flex-col gap-3 overflow-auto bg-background p-3 text-foreground">
+    <WidgetShell className="overflow-auto">
       <section aria-labelledby="template" className="flex flex-col gap-2">
         <h2 id="template" className="text-sm font-medium">
           {t("template")}
@@ -247,6 +248,6 @@ export default function App() {
           </Button>
         ) : null}
       </section>
-    </main>
+    </WidgetShell>
   )
 }

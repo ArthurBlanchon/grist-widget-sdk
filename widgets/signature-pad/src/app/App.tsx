@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
 import { reportUrl } from "@shared/report-url"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { drawStrokes, signatureImage, type Stroke } from "./ink"
 import { messages } from "./messages"
@@ -34,12 +35,12 @@ export default function App() {
   const signed = (w.mappedRecord?.Signature ?? []).at(-1)
   const [again, setAgain] = useState<number | null>(null)
 
-  if (!row) return <p className="m-auto flex h-svh max-w-sm items-center p-6 text-center text-sm text-muted-foreground">{t("noRow")}</p>
+  if (!row) return <WidgetShell><WidgetNote>{t("noRow")}</WidgetNote></WidgetShell>
 
   const signedAt = w.mappedRecord?.SignedAt
   if (signed !== undefined && again !== row.id) {
     return (
-      <main className="flex h-svh min-h-0 flex-col gap-3 bg-background p-3 text-foreground">
+      <WidgetShell>
         <Signed id={signed} fetchBlob={w.fetchAttachmentBlob} label={t("signature")} />
         <p className="text-sm">
           {w.mappedRecord?.SignedBy ? t("signedBy", { name: w.mappedRecord.SignedBy }) : t("signed")}
@@ -48,7 +49,7 @@ export default function App() {
         <Button variant="outline" className="self-start" onClick={() => setAgain(row.id)}>
           {t("again")}
         </Button>
-      </main>
+      </WidgetShell>
     )
   }
 
@@ -106,7 +107,7 @@ function Pad({ onSaved }: { onSaved: () => void }) {
   }
 
   return (
-    <main className="flex h-svh min-h-0 flex-col gap-3 bg-background p-3 text-foreground">
+    <WidgetShell>
       <label className="flex flex-col gap-1 text-sm">
         <span className="font-medium">{t("name")}</span>
         <Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
@@ -157,7 +158,7 @@ function Pad({ onSaved }: { onSaved: () => void }) {
           {saving ? t("saving") : t("save")}
         </Button>
       </footer>
-    </main>
+    </WidgetShell>
   )
 }
 

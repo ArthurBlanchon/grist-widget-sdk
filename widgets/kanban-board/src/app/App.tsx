@@ -20,6 +20,7 @@ import { reportUrl } from "@shared/report-url"
 import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/grist/form-settings"
 import { RecordSheet } from "@shared/grist/record-sheet"
 import { SettingsPanel, SettingsSection, useSettings } from "@shared/grist/settings"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, SettingsIcon, XIcon } from "lucide-react"
 
 import { CardList } from "./card-list"
@@ -789,7 +790,7 @@ export default function App() {
   }
 
   return (
-    <main className="flex h-svh min-h-0 flex-col bg-background text-foreground">
+    <WidgetShell bare>
       <header className="flex flex-wrap items-center gap-2 border-b bg-background px-4 py-2.5">
         <div className="mr-auto flex items-baseline gap-2">
           <h1 className="text-base font-medium">{t("title")}</h1>
@@ -925,9 +926,9 @@ export default function App() {
       </p>
 
       {cards.length === 0 && columns.length === 0 ? (
-        <p className="m-auto max-w-sm text-center text-sm text-muted-foreground">{t("empty")}</p>
+        <WidgetNote>{t("empty")}</WidgetNote>
       ) : shownColumns.length === 0 ? (
-        <p className="m-auto max-w-sm text-center text-sm text-muted-foreground">{t("allHidden")}</p>
+        <WidgetNote>{t("allHidden")}</WidgetNote>
       ) : hasLanes ? (
         // Swimlanes: the columns' headers once, then a row of cells per lane.
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-4">
@@ -994,7 +995,7 @@ export default function App() {
           t={t}
         />
       ) : null}
-    </main>
+    </WidgetShell>
   )
 }
 

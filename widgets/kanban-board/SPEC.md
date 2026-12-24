@@ -122,7 +122,9 @@ Sheet, a Base UI Dialog) about 16 KB, and the panel's files field about
   it shows, a Toggle as a box ticked or not, a date or a number as the
   person's language writes it. Each value is named by its column for a
   screen reader. An empty value takes no room.
-- **AC-18** Given a mapped Due, each card shows its due date. A card due
+- **AC-18** Given a mapped Due, each card shows its due date; a date and
+  time, there and among the card's fields, reads on its column's time zone,
+  as Grist shows it. A card due
   before today is marked "Overdue", unless it is in the board's last column,
   where finished work goes.
 - **AC-19** Given a Choice Status whose choices have colours, each card has

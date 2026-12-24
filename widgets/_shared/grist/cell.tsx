@@ -20,13 +20,20 @@ import { Badge } from "@shared/ui/badge"
 
 import { messages } from "./messages"
 
-/** A column as its cells are shown: its name, its type, its choices' colours, and whether Grist shows it as a link. */
-export type CellField = { colId: string; label: string; type: string; styles: Map<string, ChoiceStyle>; hyperlink: boolean }
+/** A column as its cells are shown: its name, its type, its choices' colours, whether Grist shows it as a link, and a DateTime's time zone. */
+export type CellField = { colId: string; label: string; type: string; styles: Map<string, ChoiceStyle>; hyperlink: boolean; timeZone?: string }
 
 export function cellField(colId: string, column: GristColumnInfo | undefined): CellField {
-  const type = (column?.type ?? "Any").split(":")[0] ?? "Any"
+  const [type = "Any", ...zone] = (column?.type ?? "Any").split(":")
   const choice = type === "Choice" || type === "ChoiceList"
-  return { colId, label: column?.label?.trim() || colId, type, styles: choiceStyles(choice ? column?.widgetOptions : undefined), hyperlink: isHyperlink(column) }
+  return {
+    colId,
+    label: column?.label?.trim() || colId,
+    type,
+    styles: choiceStyles(choice ? column?.widgetOptions : undefined),
+    hyperlink: isHyperlink(column),
+    timeZone: type === "DateTime" && zone.length ? zone.join(":") : undefined,
+  }
 }
 
 /** A decoded cell as a date, when its column holds dates: Grist may send the seconds since 1970. */
@@ -49,11 +56,26 @@ function kept(key: string, make: () => { format(value: number | Date): string })
   return format
 }
 
-/** A date as the person's language writes it, its month in words: a Date's day as stored, a DateTime's in their own time. */
-export function dateText(date: Date, type: string, locale: string): string {
-  return type === "DateTime"
-    ? kept(`time ${locale}`, () => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" })).format(date)
-    : kept(`day ${locale}`, () => new Intl.DateTimeFormat(locale, { timeZone: "UTC", dateStyle: "medium" })).format(date)
+/**
+ * A date as the person's language writes it, its month in words: a Date's
+ * day as stored, a DateTime's day and time on its column's clock, as Grist
+ * shows it. That clock is the one the value carries (the plugin API's
+ * `timezone`), or `timeZone` (the column's, `cellField()`); the person's
+ * own when neither says.
+ */
+export function dateText(date: Date, type: string, locale: string, timeZone?: string): string {
+  if (type !== "DateTime") return kept(`day ${locale}`, () => new Intl.DateTimeFormat(locale, { timeZone: "UTC", dateStyle: "medium" })).format(date)
+  const { timezone } = date as { timezone?: unknown }
+  const zone = typeof timezone === "string" && timezone ? timezone : timeZone
+  return kept(`time ${zone ?? ""} ${locale}`, () => {
+    const style = { dateStyle: "medium", timeStyle: "short" } as const
+    try {
+      return new Intl.DateTimeFormat(locale, zone ? { ...style, timeZone: zone } : style)
+    } catch {
+      // A time zone this browser doesn't know: UTC's clock, as the form's field.
+      return new Intl.DateTimeFormat(locale, { ...style, timeZone: "UTC" })
+    }
+  }).format(date)
 }
 
 /** What the person calls a toggle's two values. */
@@ -71,7 +93,7 @@ export function cellShown(field: CellField, value: unknown, locale: string, labe
   const link = linkOf(value, field.hyperlink)
   if (link) return link.text
   const date = asDate(value, field.type)
-  return date ? dateText(date, field.type, locale) : cellText(value, locale)
+  return date ? dateText(date, field.type, locale, field.timeZone) : cellText(value, locale)
 }
 
 /**

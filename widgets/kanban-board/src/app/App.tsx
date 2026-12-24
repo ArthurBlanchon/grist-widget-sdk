@@ -210,7 +210,7 @@ export default function App() {
       .map((f, i) => ({ f, v: card.fields[i] }))
       .filter(({ v }) => !isEmpty(v))
       .map(({ f, v }) => `${f.label}: ${cellShown(f, v, locale, yesNo)}`)
-    if (dueField && due) more.push(`${dueField.label}: ${dateText(due, dueField.type, locale)}${overdue(card, due) ? `, ${t("overdue")}` : ""}`)
+    if (dueField && due) more.push(`${dueField.label}: ${dateText(due, dueField.type, locale, dueField.timeZone)}${overdue(card, due) ? `, ${t("overdue")}` : ""}`)
     return more.length ? `${base}; ${more.join(", ")}` : base
   }
 
@@ -246,7 +246,7 @@ export default function App() {
       card.title,
       card.notes ?? "",
       ...cardFields.map((f, i) => (isEmpty(card.fields[i]) ? "" : cellShown(f, card.fields[i], locale, yesNo))),
-      dueField && due ? dateText(due, dueField.type, locale) : "",
+      dueField && due ? dateText(due, dueField.type, locale, dueField.timeZone) : "",
     ]
     return fold(text.join("\n")).includes(search)
   }
@@ -699,7 +699,7 @@ export default function App() {
                           <span className="flex flex-wrap items-center gap-1.5">
                             <Badge variant="outline" className={overdue(card, due) ? "border-destructive text-destructive" : "text-muted-foreground"}>
                               <CalendarIcon aria-hidden="true" />
-                              <span title={dueField.label}>{dateText(due, dueField.type, locale)}</span>
+                              <span title={dueField.label}>{dateText(due, dueField.type, locale, dueField.timeZone)}</span>
                             </Badge>
                             {overdue(card, due) ? (
                               <Badge variant="outline" className="border-destructive text-destructive">

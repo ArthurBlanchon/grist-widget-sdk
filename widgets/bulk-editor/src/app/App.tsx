@@ -72,21 +72,28 @@ export default function App() {
   // The section's rows give a reference as the text it shows: the table's own
   // rows say what each cell holds (a row id, a time with its seconds), to
   // compare with the new value and to put back as it was. Read again when
-  // the section's rows change.
-  // They are read again when the section's rows change and after each write of this widget,
-  // which Grist may confirm before it sends the rows.
-  const [writes, setWrites] = useState(0)
-  const version = useMemo(() => ({ records, writes }), [records, writes])
+  // the section's rows change, after each write of this widget (Grist may
+  // confirm it before it sends the rows), and when the person asks again.
+  const [asked, setAsked] = useState(0)
+  const version = useMemo(() => ({ records, asked }), [records, asked])
   const [unread, setUnread] = useState<{ version: unknown; error: string } | null>(null)
-  const stored = useStoredRows(fetchRows, tableId ?? null, colId !== null, version, (err) =>
-    setUnread({ version, error: err instanceof Error ? err.message : String(err) }),
-  )
+  const notRead = (err: unknown) => setUnread({ version, error: err instanceof Error ? err.message : String(err) })
+  const stored = useStoredRows(fetchRows, tableId ?? null, colId !== null, version, notRead)
   // Until the cells read are those of now, nothing is applied on what they were.
   const fresh = stored !== null && stored.version === version
-  const readError = !fresh && unread?.version === version ? t("readFailed", { error: unread.error }) : null
-  // The rows a reference can point to.
+  // The rows a reference can point to: it is chosen among them, not before they are read.
   const fields = useMemo(() => (field ? [field] : []), [field])
-  const options = useRefOptions(fetchRows, fields, records)
+  const options = useRefOptions(fetchRows, fields, version, notRead)
+  const ready = fresh && (field?.kind !== "ref" || options[refKey(field)] !== undefined)
+  const readError =
+    !ready && unread?.version === version ? (
+      <Alert variant="destructive">
+        <AlertDescription>{t("readFailed", { error: unread.error })}</AlertDescription>
+        <Button size="sm" variant="outline" className="mt-2 justify-self-start" onClick={() => setAsked((n) => n + 1)}>
+          {t("retry")}
+        </Button>
+      </Alert>
+    ) : null
 
   const current = value ?? (field ? toForm(field, null) : "")
   const parsed = field && field.kind !== "readonly" ? fromForm(field, current) : null
@@ -110,7 +117,7 @@ export default function App() {
     setError(null)
     try {
       await w.applyActions([gristBulkUpdateRecordAction(tableId, list.map((c) => c.id), { [colId]: list.map((c) => c.cell) })])
-      setWrites((n) => n + 1)
+      setAsked((n) => n + 1)
       return true
     } catch (err) {
       setError(t("failed", { error: err instanceof Error ? err.message : String(err) }))
@@ -138,18 +145,10 @@ export default function App() {
   if (!field || !colId || !stored) {
     return (
       <main className="m-auto flex h-svh max-w-sm flex-col justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
-        {readError ? (
-          <Alert variant="destructive">
-            <AlertDescription>{readError}</AlertDescription>
-          </Alert>
-        ) : (
-          <p>{t("loading")}</p>
-        )}
+        {readError ?? <p>{t("loading")}</p>}
       </main>
     )
   }
-  // A reference is chosen among the rows it can point to: not before they are read.
-  const ready = fresh && (field.kind !== "ref" || options[refKey(field)] !== undefined)
 
   const label = field.label
   // A reference is named by the row it points to, as its list offers it.
@@ -190,11 +189,13 @@ export default function App() {
         </div>
       )}
 
-      {(error ?? readError) ? (
+      {error ? (
         <Alert variant="destructive">
-          <AlertDescription>{error ?? readError}</AlertDescription>
+          <AlertDescription>{error}</AlertDescription>
         </Alert>
-      ) : null}
+      ) : (
+        readError
+      )}
 
       {made ? (
         <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">

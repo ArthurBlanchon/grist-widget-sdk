@@ -215,12 +215,41 @@ describe("Bulk editor", () => {
       expect(screen.getByText(/The table's rows could not be read: no access/)).toBeInTheDocument()
     })
     expect(screen.getByRole("button", { name: "Reading the column…" })).toBeDisabled()
-    // Another change in the section reads them again.
-    act(() => emulator.mutate.updateRow("Table1", 1, { Hours: 3 }))
+    // Asked again, they are read.
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
     await waitFor(() => {
       answer("read")
       expect(screen.getByRole("button", { name: "Set it on 3 rows…" })).toBeEnabled()
     })
+    expect(screen.queryByText(/could not be read/)).not.toBeInTheDocument()
+    // A change in the section while the confirmation shows: it waits for the cells too.
+    fireEvent.click(screen.getByRole("button", { name: "Set it on 3 rows…" }))
+    act(() => emulator.mutate.updateRow("Table1", 1, { Hours: 3 }))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Yes, set it" })).toBeDisabled())
+    await waitFor(() => {
+      answer("read")
+      expect(screen.getByRole("button", { name: "Yes, set it" })).toBeEnabled()
+    })
+  })
+
+  it("AC-1 offers no reference before the rows it can point to are read, and says when they can't be", async () => {
+    const { emulator } = setup("Title", [{ id: 1, Title: "Plan", Owner: 1 }])
+    await screen.findByLabelText("New value for Title")
+    const docApi = (window as unknown as { grist: { docApi: { fetchTable: (id: string) => Promise<unknown> } } }).grist.docApi
+    const read = docApi.fetchTable.bind(docApi)
+    let refused = true
+    vi.spyOn(docApi, "fetchTable").mockImplementation(async (id) => {
+      if (id === "People" && refused) throw new Error("no access")
+      return read(id)
+    })
+    emulator.setColumnMappings({ Target: "Owner" })
+    await screen.findByLabelText("New value for Owner")
+    // Without its rows the list holds "(blank)" alone: setting it would empty the column.
+    expect(await screen.findByText(/The table's rows could not be read: no access/)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Reading the column…" })).toBeDisabled()
+    refused = false
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    expect(await screen.findByRole("option", { name: "Linus" })).toBeInTheDocument()
     expect(screen.queryByText(/could not be read/)).not.toBeInTheDocument()
   })
 

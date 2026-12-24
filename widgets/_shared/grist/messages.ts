@@ -7,6 +7,7 @@ export const messages = defineMessages({
     // The form, the side panel and the settings.
     none: "—",
     readOnlyField: "Calculated by a formula, or edited in Grist itself.",
+    hiddenField: "Hidden from you by the document's access rules.",
     notNumber: "Enter a number.",
     notInteger: "Enter a whole number.",
     save: "Save",
@@ -42,6 +43,7 @@ export const messages = defineMessages({
     loading: "Chargement…",
     none: "—",
     readOnlyField: "Calculé par une formule, ou modifié dans Grist même.",
+    hiddenField: "Masqué pour vous par les règles d'accès du document.",
     notNumber: "Saisissez un nombre.",
     notInteger: "Saisissez un nombre entier.",
     save: "Enregistrer",

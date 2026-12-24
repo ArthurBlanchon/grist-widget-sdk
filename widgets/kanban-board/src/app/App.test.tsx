@@ -287,6 +287,22 @@ describe("Kanban board", () => {
     expect(panel.getByLabelText("Ends")).toHaveValue("Nov 20, 2026")
   })
 
+  it("AC-20 shows a cell the access rules hide as Grist does, not to edit, and Save leaves it alone", async () => {
+    // ["C"] is how Grist stores a cell it hides from this person, whatever its column's type.
+    const { emulator } = setupFields({}, false, (doc) => Object.assign(doc.tables.Table1!.rows![0]!, { Owner: ["C"], Estimate: ["C"], Blocked: ["C"], Due: ["C"] }))
+    fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })
+    const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
+    for (const label of ["Owner", "Estimate", "Blocked", "Due"]) {
+      expect(panel.getByLabelText(label), label).toHaveValue("CENSORED")
+      expect(panel.getByLabelText(label), label).toHaveAttribute("readonly")
+      expect(panel.getByLabelText(label), label).toHaveAttribute("title", "Hidden from you by the document's access rules.")
+    }
+    fireEvent.change(panel.getByLabelText("Notes"), { target: { value: "Room 4" } })
+    fireEvent.click(panel.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(row(emulator, 1).Notes).toBe("Room 4"))
+    expect(row(emulator, 1)).toMatchObject({ Owner: ["C"], Estimate: ["C"], Blocked: ["C"], Due: ["C"] })
+  })
+
   it("AC-20 saves the cells changed, and only them (#167)", async () => {
     const { emulator } = setupFields()
     fireEvent.doubleClick(await card(/Book the room/))

@@ -134,7 +134,9 @@ Sheet, a Base UI Dialog) about 16 KB, and the panel's files field about
   side panel with every column of its row the settings don't hide (AC-35),
   each edited by its type, as the Record editor does; a formula column is
   shown, not edited, as its column shows it (a date as a date, a reference
-  as the row it points to). An Attachments column is the Record editor's
+  as the row it points to). A cell the document's access rules hide from
+  the person is shown as Grist shows it, `CENSORED`, not edited and never
+  written. An Attachments column is the Record editor's
   files field (its AC-15): the row's files, one opened large, files added
   or removed. Save writes the
   cells changed, and only them. Escape or Cancel closes it without writing.

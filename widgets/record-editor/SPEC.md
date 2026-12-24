@@ -114,6 +114,9 @@ carry before; budget 135 KB.
   offered to add before the row's files are read. An upload Grist refuses
   names its file. A document open read-only
   shows the files, with nothing to add or remove.
+- **AC-16** Given a cell the document's access rules hide from the person,
+  its field shows `CENSORED`, as Grist's cell does, whatever its column's
+  type; it cannot be edited and Save never writes it.
 
 ## Standard criteria
 

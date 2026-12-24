@@ -4,7 +4,7 @@ import { useMessages, type GristRowRecord } from "grist-widget-sdk"
 
 import { GristField, type RefOption } from "@shared/grist/field"
 import { FilesField } from "@shared/grist/files-field"
-import { display, toForm, type Field, type FormValue, type Shown } from "@shared/grist/fields"
+import { display, isHidden, toForm, type Field, type FormValue, type Shown } from "@shared/grist/fields"
 import type { FormState } from "@shared/grist/form-state"
 import { fromStored } from "@shared/stored"
 
@@ -96,6 +96,16 @@ export function formValues(
   for (const f of fields) {
     const { cell, stored } = read(f)
     out[f.colId] = toForm(f, cell, shownFor(f, options, locale, stored))
+  }
+  return out
+}
+
+/** The fields whose cell the document's access rules hide in this row, read as `formValues` reads: for `formState`. */
+export function hiddenFields(fields: readonly Field[], read: (field: Field) => { cell: unknown; stored: boolean }): ReadonlySet<string> {
+  const out = new Set<string>()
+  for (const f of fields) {
+    const { cell, stored } = read(f)
+    if (isHidden(cell, stored)) out.add(f.colId)
   }
   return out
 }
@@ -248,8 +258,11 @@ export function GristForm({
   const t = useMessages(messages)
   return (
     <>
-      {state.parsed.map(({ field: f }) => {
-        const { key, none, ...mine } = own?.(f) ?? {}
+      {state.parsed.map(({ field }) => {
+        // A hidden cell is read, not edited, whatever its column's type.
+        const hidden = state.hidden.has(field.colId)
+        const f: Field = hidden ? { ...field, kind: "readonly" } : field
+        const { key, none, ...mine } = own?.(field) ?? {}
         const value = state.value(f.colId)
         const why = state.wrong.get(f.colId)
         const under = after?.(f, value)
@@ -262,7 +275,7 @@ export function GristForm({
             options={f.refTable ? options[refKey(f)] : undefined}
             error={why ? t(why) : null}
             onChange={(v) => onChange(f.colId, v)}
-            labels={{ none: none ?? t("none"), readOnly: t("readOnlyField") }}
+            labels={{ none: none ?? t("none"), readOnly: t(hidden ? "hiddenField" : "readOnlyField") }}
             disabled={mine.disabled ?? disabled}
             onBusy={mine.onBusy}
             onAddFiles={mine.onAddFiles}

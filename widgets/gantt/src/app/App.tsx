@@ -25,6 +25,7 @@ import { reportUrl } from "@shared/report-url"
 import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/grist/form-settings"
 import { RecordSheet } from "@shared/grist/record-sheet"
 import { SettingSelect, SettingsPanel, useSettings } from "@shared/grist/settings"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { choiceStyles } from "./colors"
 import { calendarDay, toGristDay } from "./dates"
@@ -163,7 +164,7 @@ export default function App() {
   )
 
   if (tasks.length === 0) {
-    return <p className="m-auto flex h-svh max-w-sm items-center p-6 text-center text-sm text-muted-foreground">{t("empty")}</p>
+    return <WidgetShell><WidgetNote>{t("empty")}</WidgetNote></WidgetShell>
   }
 
   // The counts cover every task, the ones not shown included.
@@ -171,7 +172,7 @@ export default function App() {
   const groupCount = new Set(tasks.map((task) => task.group.key)).size
 
   return (
-    <main className="flex h-svh min-h-0 flex-col bg-background text-foreground">
+    <WidgetShell bare>
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-2 text-sm">
         <div>
           <h1 className="font-medium">{t("title")}</h1>
@@ -262,7 +263,7 @@ export default function App() {
           t={t}
         />
       ) : null}
-    </main>
+    </WidgetShell>
   )
 }
 

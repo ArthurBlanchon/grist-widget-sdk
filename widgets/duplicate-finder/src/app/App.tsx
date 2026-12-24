@@ -9,6 +9,7 @@ import { Button } from "@shared/ui/button"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@shared/ui/tabs"
 import { reportUrl } from "@shared/report-url"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { defaultKeep, findGroups, type Mode, type Row } from "./match"
 import { columnReport, planMerge, type ColumnReport, type Plan, type Reader } from "./merge"
@@ -118,139 +119,141 @@ export default function App() {
     }
   }
 
-  if (!keys.length) return <p className="m-auto flex h-svh max-w-sm items-center p-6 text-center text-sm text-muted-foreground">{t("howTo")}</p>
+  if (!keys.length) return <WidgetShell><WidgetNote>{t("howTo")}</WidgetNote></WidgetShell>
 
   const rowName = (id: number) => t("row", { id })
 
   return (
-    <Tabs value={tab} onValueChange={setTab} className="flex h-svh min-h-0 flex-col gap-3 bg-background p-3 text-foreground">
-      <TabsList>
-        <TabsTrigger value="duplicates">{t("duplicates")}</TabsTrigger>
-        <TabsTrigger value="report">{t("report")}</TabsTrigger>
-      </TabsList>
+    <WidgetShell>
+      <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-3">
+        <TabsList>
+          <TabsTrigger value="duplicates">{t("duplicates")}</TabsTrigger>
+          <TabsTrigger value="report">{t("report")}</TabsTrigger>
+        </TabsList>
 
-      {error ? (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
 
-      <TabsContent value="duplicates" className="flex min-h-0 flex-1 flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="mode" className="text-sm font-medium">
-            {t("match")}
-          </label>
-          <div className="w-40">
-            <NativeSelect id="mode" value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-              <NativeSelectOption value="exact">{t("exact")}</NativeSelectOption>
-              <NativeSelectOption value="close">{t("close")}</NativeSelectOption>
-            </NativeSelect>
+        <TabsContent value="duplicates" className="flex min-h-0 flex-1 flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="mode" className="text-sm font-medium">
+              {t("match")}
+            </label>
+            <div className="w-40">
+              <NativeSelect id="mode" value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
+                <NativeSelectOption value="exact">{t("exact")}</NativeSelectOption>
+                <NativeSelectOption value="close">{t("close")}</NativeSelectOption>
+              </NativeSelect>
+            </div>
+            <p className="flex-1 text-sm text-muted-foreground">{groups.length ? t("scope", { n: groups.length, rows: number.format(rows.length) }) : t("none", { n: rows.length })}</p>
           </div>
-          <p className="flex-1 text-sm text-muted-foreground">{groups.length ? t("scope", { n: groups.length, rows: number.format(rows.length) }) : t("none", { n: rows.length })}</p>
-        </div>
 
-        {done !== null ? (
-          <p role="status" className="rounded-lg border p-3 text-sm">
-            {t("done", { n: done })}
-          </p>
-        ) : null}
+          {done !== null ? (
+            <p role="status" className="rounded-lg border p-3 text-sm">
+              {t("done", { n: done })}
+            </p>
+          ) : null}
 
-        <ol className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto">
-          {groups.slice(0, listed).map((g, i) => {
-            const id = idOf(g)
-            const keep = keepOf(g)
-            const plan = pending?.group === id ? pending.plan : undefined
-            return (
-              <li key={id} className="flex flex-col gap-2 rounded-lg border p-3">
-                <fieldset className="flex flex-col gap-1">
-                  <legend className="mb-1 text-sm font-medium">{t("group", { n: i + 1 })}</legend>
-                  {g.filter((r, j) => open === id || j < ROWS_SHOWN || r.id === keep).map((r) => (
-                    <label key={r.id} className="flex items-center gap-2 text-sm">
-                      <input type="radio" name={`keep-${id}`} checked={r.id === keep} onChange={() => setChosen((c) => ({ ...c, [id]: r.id }))} aria-label={`${t("keep")} ${rowName(r.id)}`} className="accent-primary" />
-                      <span className="w-20 shrink-0 text-muted-foreground tabular-nums">{rowName(r.id)}</span>
-                      <span className="min-w-0 flex-1 truncate">{keys.map((k) => valueShown(r[k], locale, yesNo) || t("blank")).join(" · ")}</span>
-                    </label>
-                  ))}
-                  {g.length > ROWS_SHOWN ? (
-                    // One group open at a time: every row of it, to read and to choose from.
-                    <Button size="sm" variant="ghost" className="h-auto self-start whitespace-normal" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>
-                      {open === id ? t("fewerRows") : t("allRows", { n: g.length })}
-                    </Button>
-                  ) : null}
-                </fieldset>
-                {plan === undefined ? (
-                  <Button size="sm" variant="outline" className="self-start" disabled={busy || pending !== null} onClick={() => void prepare(g)}>
-                    {t("merge")}
-                  </Button>
-                ) : plan === null ? (
-                  <p className="text-sm text-muted-foreground">{t("planning")}</p>
-                ) : (
-                  <div role="alertdialog" aria-labelledby={`confirm-${id}`} className="flex flex-col gap-2 rounded-lg bg-muted p-3 text-sm">
-                    <p id={`confirm-${id}`} className="font-medium">
-                      {t("confirm", { keep: plan.keep, remove: plan.remove.join(", ") })}
-                    </p>
-                    {open !== id && g.length > ROWS_SHOWN ? (
-                      <p>{t("unseen", { n: g.filter((r, j) => j >= ROWS_SHOWN && r.id !== keep).length })}</p>
-                    ) : null}
-                    {plan.filled ? <p>{t("filled", { n: plan.filled, keep: plan.keep })}</p> : null}
-                    {plan.moved.map((m) => (
-                      <p key={m.tableId}>{t("moved", { n: m.count, table: m.tableId, keep: plan.keep })}</p>
+          <ol className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto">
+            {groups.slice(0, listed).map((g, i) => {
+              const id = idOf(g)
+              const keep = keepOf(g)
+              const plan = pending?.group === id ? pending.plan : undefined
+              return (
+                <li key={id} className="flex flex-col gap-2 rounded-lg border p-3">
+                  <fieldset className="flex flex-col gap-1">
+                    <legend className="mb-1 text-sm font-medium">{t("group", { n: i + 1 })}</legend>
+                    {g.filter((r, j) => open === id || j < ROWS_SHOWN || r.id === keep).map((r) => (
+                      <label key={r.id} className="flex items-center gap-2 text-sm">
+                        <input type="radio" name={`keep-${id}`} checked={r.id === keep} onChange={() => setChosen((c) => ({ ...c, [id]: r.id }))} aria-label={`${t("keep")} ${rowName(r.id)}`} className="accent-primary" />
+                        <span className="w-20 shrink-0 text-muted-foreground tabular-nums">{rowName(r.id)}</span>
+                        <span className="min-w-0 flex-1 truncate">{keys.map((k) => valueShown(r[k], locale, yesNo) || t("blank")).join(" · ")}</span>
+                      </label>
                     ))}
-                    {!plan.filled && !plan.moved.length ? <p>{t("nothingElse")}</p> : null}
-                    <div className="flex gap-2">
-                      <Button size="sm" disabled={busy} onClick={() => void merge(plan)}>
-                        {busy ? t("merging") : t("yes")}
+                    {g.length > ROWS_SHOWN ? (
+                      // One group open at a time: every row of it, to read and to choose from.
+                      <Button size="sm" variant="ghost" className="h-auto self-start whitespace-normal" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>
+                        {open === id ? t("fewerRows") : t("allRows", { n: g.length })}
                       </Button>
-                      <Button size="sm" variant="outline" disabled={busy} onClick={() => setPending(null)}>
-                        {t("cancel")}
-                      </Button>
+                    ) : null}
+                  </fieldset>
+                  {plan === undefined ? (
+                    <Button size="sm" variant="outline" className="self-start" disabled={busy || pending !== null} onClick={() => void prepare(g)}>
+                      {t("merge")}
+                    </Button>
+                  ) : plan === null ? (
+                    <p className="text-sm text-muted-foreground">{t("planning")}</p>
+                  ) : (
+                    <div role="alertdialog" aria-labelledby={`confirm-${id}`} className="flex flex-col gap-2 rounded-lg bg-muted p-3 text-sm">
+                      <p id={`confirm-${id}`} className="font-medium">
+                        {t("confirm", { keep: plan.keep, remove: plan.remove.join(", ") })}
+                      </p>
+                      {open !== id && g.length > ROWS_SHOWN ? (
+                        <p>{t("unseen", { n: g.filter((r, j) => j >= ROWS_SHOWN && r.id !== keep).length })}</p>
+                      ) : null}
+                      {plan.filled ? <p>{t("filled", { n: plan.filled, keep: plan.keep })}</p> : null}
+                      {plan.moved.map((m) => (
+                        <p key={m.tableId}>{t("moved", { n: m.count, table: m.tableId, keep: plan.keep })}</p>
+                      ))}
+                      {!plan.filled && !plan.moved.length ? <p>{t("nothingElse")}</p> : null}
+                      <div className="flex gap-2">
+                        <Button size="sm" disabled={busy} onClick={() => void merge(plan)}>
+                          {busy ? t("merging") : t("yes")}
+                        </Button>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => setPending(null)}>
+                          {t("cancel")}
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                )}
-              </li>
-            )
-          })}
-        </ol>
-        {groups.length > listed ? (
-          <Button size="sm" variant="outline" className="h-auto self-start whitespace-normal" onClick={() => setListed((n) => n + GROUPS_SHOWN)}>
-            {groups.length - listed === 1
-              ? t("oneMoreGroup")
-              : t("moreGroups", { n: Math.min(GROUPS_SHOWN, groups.length - listed), left: number.format(groups.length - listed) })}
-          </Button>
-        ) : null}
-      </TabsContent>
+                  )}
+                </li>
+              )
+            })}
+          </ol>
+          {groups.length > listed ? (
+            <Button size="sm" variant="outline" className="h-auto self-start whitespace-normal" onClick={() => setListed((n) => n + GROUPS_SHOWN)}>
+              {groups.length - listed === 1
+                ? t("oneMoreGroup")
+                : t("moreGroups", { n: Math.min(GROUPS_SHOWN, groups.length - listed), left: number.format(groups.length - listed) })}
+            </Button>
+          ) : null}
+        </TabsContent>
 
-      <TabsContent value="report" className="min-h-0 flex-1 overflow-auto">
-        {report ? (
-          <table className="w-full text-sm">
-            <thead className="text-left text-muted-foreground">
-              <tr>
-                <th className="py-1 pr-2 font-medium">{t("column")}</th>
-                <th className="py-1 pr-2 text-right font-medium">{t("blankCells")}</th>
-                <th className="py-1 pr-2 text-right font-medium">{t("wrongType")}</th>
-                <th className="py-1 pr-2 text-right font-medium">{t("errors")}</th>
-                <th className="py-1 text-right font-medium">{t("broken")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {report.map((c) => (
-                <tr key={c.colId} className="border-t" data-col={c.colId}>
-                  <th scope="row" className="py-1 pr-2 text-left font-normal">
-                    {c.label} <span className="text-xs text-muted-foreground">{c.type}</span>
-                  </th>
-                  <Count n={c.blank} />
-                  <Count n={c.wrongType} alert />
-                  <Count n={c.errors} alert />
-                  {c.broken === null ? <td className="py-1 text-right">—</td> : <Count n={c.broken} alert />}
+        <TabsContent value="report" className="min-h-0 flex-1 overflow-auto">
+          {report ? (
+            <table className="w-full text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  <th className="py-1 pr-2 font-medium">{t("column")}</th>
+                  <th className="py-1 pr-2 text-right font-medium">{t("blankCells")}</th>
+                  <th className="py-1 pr-2 text-right font-medium">{t("wrongType")}</th>
+                  <th className="py-1 pr-2 text-right font-medium">{t("errors")}</th>
+                  <th className="py-1 text-right font-medium">{t("broken")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p className="text-sm text-muted-foreground">{t("reading")}</p>
-        )}
-      </TabsContent>
-    </Tabs>
+              </thead>
+              <tbody>
+                {report.map((c) => (
+                  <tr key={c.colId} className="border-t" data-col={c.colId}>
+                    <th scope="row" className="py-1 pr-2 text-left font-normal">
+                      {c.label} <span className="text-xs text-muted-foreground">{c.type}</span>
+                    </th>
+                    <Count n={c.blank} />
+                    <Count n={c.wrongType} alert />
+                    <Count n={c.errors} alert />
+                    {c.broken === null ? <td className="py-1 text-right">—</td> : <Count n={c.broken} alert />}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t("reading")}</p>
+          )}
+        </TabsContent>
+      </Tabs>
+    </WidgetShell>
   )
 }
 

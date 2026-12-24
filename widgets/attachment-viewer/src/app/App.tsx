@@ -6,6 +6,7 @@ import { FilePreview, FileThumb, useFileNames, useFiles } from "@shared/grist/fi
 import { LOCALES } from "@shared/i18n"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { messages } from "./messages"
 
@@ -72,7 +73,7 @@ export default function App() {
 
   if (mode === "gallery") {
     return (
-      <main className="flex h-svh min-h-0 flex-col gap-3 bg-background p-3 text-foreground">
+      <WidgetShell>
         {header}
         <p className="text-xs text-muted-foreground">
           {gallery.length > GALLERY_MAX ? t("galleryCapped", { shown: GALLERY_MAX, n: gallery.length }) : t("galleryCount", { n: gallery.length })}
@@ -98,16 +99,16 @@ export default function App() {
             </li>
           ))}
         </ul>
-      </main>
+      </WidgetShell>
     )
   }
 
   if (!w.record) {
     return (
-      <main className="flex h-svh flex-col gap-3 bg-background p-3 text-foreground">
+      <WidgetShell>
         {header}
-        <p className="m-auto text-sm text-muted-foreground">{t("noRow")}</p>
-      </main>
+        <WidgetNote>{t("noRow")}</WidgetNote>
+      </WidgetShell>
     )
   }
 
@@ -122,10 +123,10 @@ export default function App() {
   }
 
   return (
-    <main className="flex h-svh min-h-0 flex-col gap-3 bg-background p-3 text-foreground">
+    <WidgetShell>
       {header}
       {id === undefined ? (
-        <p className="m-auto text-sm text-muted-foreground">{t("noFiles")}</p>
+        <WidgetNote>{t("noFiles")}</WidgetNote>
       ) : (
         <>
           <section
@@ -149,6 +150,6 @@ export default function App() {
           </nav>
         </>
       )}
-    </main>
+    </WidgetShell>
   )
 }

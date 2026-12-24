@@ -6,6 +6,7 @@ import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { messages } from "./messages"
 import { renderDiagram, svgNode } from "./render"
@@ -81,11 +82,11 @@ export default function App() {
 
   if (!source) {
     const empty = rowsMode ? t("noRows") : w.mappings.Diagram ? (w.record ? t("emptyCell") : t("noRow")) : t("howTo")
-    return <p className="m-auto flex h-svh max-w-sm items-center p-6 text-center text-sm text-muted-foreground">{empty}</p>
+    return <WidgetShell><WidgetNote>{empty}</WidgetNote></WidgetShell>
   }
 
   return (
-    <main className="flex h-svh min-h-0 flex-col gap-2 bg-background p-3 text-foreground">
+    <WidgetShell>
       <header className="flex items-center gap-2">
         <p className="flex-1 text-xs text-muted-foreground">{rowsMode ? t("fromRows") : t("fromCell")}</p>
         <Button size="sm" variant="outline" disabled={!svg} onClick={download}>
@@ -104,6 +105,6 @@ export default function App() {
       ) : null}
       {/* Focusable: a diagram larger than the panel scrolls, from the keyboard too. */}
       <div ref={holder} role="img" tabIndex={0} aria-label={t("diagram")} className="flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&_svg]:h-auto [&_svg]:max-w-full" />
-    </main>
+    </WidgetShell>
   )
 }

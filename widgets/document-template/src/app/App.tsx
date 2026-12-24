@@ -6,6 +6,7 @@ import { LOCALES } from "@shared/i18n"
 import { Button } from "@shared/ui/button"
 import { Textarea } from "@shared/ui/textarea"
 import { reportUrl } from "@shared/report-url"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { messages } from "./messages"
 import { defaultTemplate, hasSection, hasWebFile, imageTag, MAX_IMAGE_KB, page, placeholders, render, type Row } from "./template"
@@ -102,7 +103,7 @@ export default function App() {
   const needsRow = !row && !hasSection(template)
 
   return (
-    <main className="flex h-svh min-h-0 flex-col gap-2 bg-background p-3 text-foreground">
+    <WidgetShell>
       <header className="flex flex-wrap items-center gap-2">
         <h1 className="flex-1 text-sm font-medium">{editing ? t("editing") : row ? t("rowTitle", { id: row.id }) : t("title")}</h1>
         {editing ? (
@@ -172,7 +173,7 @@ export default function App() {
       ) : null}
 
       {needsRow ? (
-        <p className="m-auto max-w-sm text-center text-sm text-muted-foreground">{t("noRow")}</p>
+        <WidgetNote>{t("noRow")}</WidgetNote>
       ) : (
         <iframe
           ref={frame}
@@ -184,6 +185,6 @@ export default function App() {
           className="min-h-0 w-full flex-1 rounded-lg border bg-background"
         />
       )}
-    </main>
+    </WidgetShell>
   )
 }

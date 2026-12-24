@@ -8,6 +8,7 @@ import { reportUrl } from "@shared/report-url"
 
 import { messages } from "./messages"
 import { useCellLabels, valueShown } from "@shared/grist/cell"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 import { matches, normalize } from "./search"
 
 export const widget = defineGristWidget({
@@ -70,7 +71,7 @@ export default function App() {
   }
 
   return (
-    <main className="flex h-svh min-h-0 flex-col gap-2 bg-background p-3 text-foreground">
+    <WidgetShell>
       <Input
         type="search"
         role="combobox"
@@ -91,7 +92,7 @@ export default function App() {
       </p>
 
       {rows.length === 0 ? (
-        <p className="m-auto max-w-sm text-center text-sm text-muted-foreground">{t("empty")}</p>
+        <WidgetNote>{t("empty")}</WidgetNote>
       ) : shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("noMatch", { q: query.trim() })}</p>
       ) : (
@@ -121,6 +122,6 @@ export default function App() {
       {matching.length > MAX_RESULTS ? (
         <p className="text-xs text-muted-foreground">{t("capped", { shown: number.format(MAX_RESULTS), n: number.format(matching.length) })}</p>
       ) : null}
-    </main>
+    </WidgetShell>
   )
 }

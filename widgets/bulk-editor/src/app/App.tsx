@@ -10,6 +10,7 @@ import { refKey, useRefOptions, useStoredRows } from "@shared/grist/form"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
+import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { messages } from "./messages"
 
@@ -148,9 +149,9 @@ export default function App() {
 
   if (!field || !colId || !stored) {
     return (
-      <main className="m-auto flex h-svh max-w-sm flex-col justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
-        {readError ?? <p>{t("loading")}</p>}
-      </main>
+      <WidgetShell>
+        {readError ?? <WidgetNote>{t("loading")}</WidgetNote>}
+      </WidgetShell>
     )
   }
 
@@ -160,7 +161,7 @@ export default function App() {
   const shown = typeof named === "string" ? named || t("blank") : Array.isArray(named) ? named.join(", ") || t("blank") : named ? t("yes") : t("no")
 
   return (
-    <main className="flex h-svh min-h-0 flex-col gap-3 bg-background p-3 text-foreground">
+    <WidgetShell>
       <p className="text-sm text-muted-foreground">{t("scope", { n: ids.length })}</p>
 
       {field.kind === "readonly" ? (
@@ -227,6 +228,6 @@ export default function App() {
           {!ready ? t("loading") : changes.apply.length === 0 ? t("nothing") : t("apply", { n: changes.apply.length })}
         </Button>
       ) : null}
-    </main>
+    </WidgetShell>
   )
 }

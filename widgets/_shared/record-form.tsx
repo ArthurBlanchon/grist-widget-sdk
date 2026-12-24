@@ -71,19 +71,22 @@ export function shownFor(f: Field, options: Record<string, RefOption[]>, locale:
  * section's rows as the text its column shows, not the row id. Read when
  * `enabled`, and again when `version` (the section's rows) changes.
  */
+/** A table's own rows by id, and the `version` they were read for: while it isn't the caller's, a newer read is on its way. */
+export type StoredRows = { tableId: string; rows: ReadonlyMap<number, Record<string, unknown>>; version: unknown }
+
 export function useStoredRows(
   fetchRows: FetchRows,
   tableId: string | null,
   enabled: boolean,
   version: unknown,
   onError: (err: unknown) => void,
-): { tableId: string; rows: ReadonlyMap<number, Record<string, unknown>> } | null {
-  const [stored, setStored] = useState<{ tableId: string; rows: ReadonlyMap<number, Record<string, unknown>> } | null>(null)
+): StoredRows | null {
+  const [stored, setStored] = useState<StoredRows | null>(null)
   useEffect(() => {
     if (!tableId || !enabled) return
     let live = true
     fetchRows(tableId).then(
-      (rows) => live && setStored({ tableId, rows: new Map(rows.map((r) => [r.id, r])) }),
+      (rows) => live && setStored({ tableId, rows: new Map(rows.map((r) => [r.id, r])), version }),
       (err: unknown) => live && onError(err),
     )
     return () => {

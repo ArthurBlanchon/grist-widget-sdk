@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react"
 
-import { httpUrl, useWidgetLanguage, type GristColumnInfo, type GristRowRecord } from "grist-widget-sdk"
+import { httpUrl, useMessages, useWidgetLanguage, type GristColumnInfo, type GristRowRecord } from "grist-widget-sdk"
 
 import { fieldOf, type FormValue } from "@shared/grist/fields"
 import { GristForm, formState, formValues, useBusyFields, useRefOptions, useStoredRows } from "@shared/grist/form"
@@ -10,26 +10,11 @@ import { CheckIcon, ExternalLinkIcon, Trash2Icon, XIcon } from "lucide-react"
 
 import { isHyperlink, linkOf } from "@shared/links"
 
+import { messages } from "./messages"
+
 type Text = (key: RecordSheetKey, vars?: Readonly<Record<string, string | number>>) => string
-/** The words the sheet shows: each widget writes its own (a card, a task). */
-export type RecordSheetKey =
-  | "panelHint"
-  | "panelReadOnly"
-  | "save"
-  | "saving"
-  | "cancel"
-  | "delete"
-  | "deleteAsk"
-  | "deleteConfirm"
-  | "keep"
-  | "none"
-  | "readOnlyField"
-  | "notNumber"
-  | "notInteger"
-  | "readFailed"
-  | "loading"
-  | "close"
-  | "openLink"
+/** The words only the widget can write, about what its rows are (a card, a task); the sheet says the others itself (messages.ts). */
+export type RecordSheetKey = "panelHint" | "panelReadOnly" | "deleteAsk" | "deleteConfirm" | "readFailed"
 
 /**
  * A row in a side panel (the Kanban board's card, the Gantt chart's task):
@@ -76,6 +61,7 @@ export function RecordSheet({
   const hyperlinks = useMemo(() => new Set(columns.filter(isHyperlink).map((c) => c.colId)), [columns])
   const options = useRefOptions(fetchRows, fields)
   const locale = useWidgetLanguage()
+  const g = useMessages(messages)
   const [error, setError] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, FormValue>>({})
   const [busy, setBusy] = useState(false)
@@ -119,18 +105,17 @@ export function RecordSheet({
             <SheetTitle className="truncate">{title}</SheetTitle>
             <SheetDescription>{readOnly ? t("panelReadOnly") : t("panelHint")}</SheetDescription>
           </SheetHeader>
-          <SheetClose render={<Button type="button" size="icon-sm" variant="ghost" className="absolute top-3 right-3" aria-label={t("close")} />}>
+          <SheetClose render={<Button type="button" size="icon-sm" variant="ghost" className="absolute top-3 right-3" aria-label={g("close")} />}>
             <XIcon />
           </SheetClose>
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-            {row ? null : <p className="text-sm text-muted-foreground">{t("loading")}</p>}
+            {row ? null : <p className="text-sm text-muted-foreground">{g("loading")}</p>}
             {row ? (
               <GristForm
                 idPrefix={idPrefix}
                 state={form}
                 options={options}
                 onChange={(colId, v) => setDraft((d) => ({ ...d, [colId]: v }))}
-                words={{ none: t("none"), readOnly: t("readOnlyField"), notNumber: t("notNumber"), notInteger: t("notInteger") }}
                 disabled={readOnly}
                 own={(f) => ({ onBusy: (on) => markBusy(f.colId, on) })}
                 after={(f, value) => {
@@ -144,7 +129,7 @@ export function RecordSheet({
                       className="flex items-center gap-1 self-start text-xs text-primary underline underline-offset-2"
                     >
                       <ExternalLinkIcon aria-hidden="true" className="size-3.5" />
-                      {t("openLink")}
+                      {g("openLink")}
                       <span className="sr-only">: {f.label}</span>
                     </a>
                   ) : null
@@ -167,21 +152,21 @@ export function RecordSheet({
                     {t("deleteConfirm")}
                   </Button>
                   <Button type="button" variant="outline" onClick={() => setAsking(false)}>
-                    {t("keep")}
+                    {g("keep")}
                   </Button>
                 </>
               ) : (
                 <>
                   <Button type="button" variant="ghost" className="mr-auto text-destructive" onClick={() => setAsking(true)}>
                     <Trash2Icon />
-                    {t("delete")}
+                    {g("delete")}
                   </Button>
                   <Button type="button" variant="outline" onClick={close}>
-                    {t("cancel")}
+                    {g("cancel")}
                   </Button>
                   <Button type="submit" disabled={busy || invalid || !row || uploading}>
                     <CheckIcon />
-                    {busy ? t("saving") : t("save")}
+                    {busy ? g("saving") : g("save")}
                   </Button>
                 </>
               )}

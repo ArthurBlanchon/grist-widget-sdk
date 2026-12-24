@@ -1,11 +1,13 @@
 import { useEffect, useId, useState } from "react"
 
-import type { GristColumnInfo } from "grist-widget-sdk"
+import { useMessages, type GristColumnInfo } from "grist-widget-sdk"
 
 import { SettingsSection } from "@shared/grist/settings"
 import { Button } from "@shared/ui/button"
 import { Switch } from "@shared/ui/switch"
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react"
+
+import { messages } from "./messages"
 
 /**
  * A row's form (form.tsx, record-sheet.tsx) as the widget's settings set it, the same
@@ -15,8 +17,8 @@ import { ArrowDownIcon, ArrowUpIcon } from "lucide-react"
  */
 export type FormFields = { order: string[]; hidden: string[] }
 
-/** The words the settings' section shows: each widget writes its own. */
-export type FormFieldsKey = "formTitle" | "formHint" | "showField" | "fieldUp" | "fieldDown"
+/** The words only the widget can write, about what its form is; the section says the others itself (messages.ts). */
+export type FormFieldsKey = "formTitle" | "formHint" | "showField"
 
 const strings = (saved: unknown): string[] => (Array.isArray(saved) ? saved.filter((c): c is string => typeof c === "string") : [])
 
@@ -90,6 +92,7 @@ export function FormFieldsSettings({
 }) {
   const order = formOrder([...columns.keys()], fields.order)
   const id = useId()
+  const g = useMessages(messages)
   return (
     <SettingsSection title={t("formTitle")} hint={t("formHint")} hintId={`${id}-form-hint`}>
       <ul className="flex flex-col gap-1">
@@ -106,13 +109,13 @@ export function FormFieldsSettings({
                 disabled={disabled}
                 onCheckedChange={(on) => save({ formHidden: on ? fields.hidden.filter((c) => c !== colId) : [...fields.hidden, colId] })}
               />
-              <Button size="icon-xs" variant="ghost" aria-label={t("fieldUp", { name })} disabled={disabled || index === 0} onClick={() => save({ formOrder: moveField(order, colId, -1) })}>
+              <Button size="icon-xs" variant="ghost" aria-label={g("fieldUp", { name })} disabled={disabled || index === 0} onClick={() => save({ formOrder: moveField(order, colId, -1) })}>
                 <ArrowUpIcon aria-hidden="true" />
               </Button>
               <Button
                 size="icon-xs"
                 variant="ghost"
-                aria-label={t("fieldDown", { name })}
+                aria-label={g("fieldDown", { name })}
                 disabled={disabled || index === order.length - 1}
                 onClick={() => save({ formOrder: moveField(order, colId, 1) })}
               >

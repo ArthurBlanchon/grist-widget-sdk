@@ -234,7 +234,7 @@ export function FilesField({
 
       <Dialog open={at >= 0} onOpenChange={(now) => (now ? undefined : setOpen(null))}>
         <DialogContent showCloseButton={false} className="flex max-h-svh flex-col overflow-y-auto sm:max-w-2xl" onKeyDown={keys}>
-          <DialogClose render={<Button type="button" size="icon-sm" variant="ghost" className="absolute top-2 right-2" aria-label={t("fileClose")} />}>
+          <DialogClose render={<Button type="button" size="icon-sm" variant="ghost" className="absolute top-2 right-2" aria-label={t("close")} />}>
             <XIcon />
           </DialogClose>
           <DialogHeader className="pr-8">

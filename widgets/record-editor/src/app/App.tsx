@@ -208,7 +208,6 @@ export default function App() {
           state={form}
           options={options}
           onChange={edit}
-          words={{ none: t("none"), readOnly: t("readOnly"), notNumber: t("notNumber"), notInteger: t("notInteger") }}
           own={(f) =>
             f.kind === "files"
               ? {
@@ -254,7 +253,7 @@ export function Settings() {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const columns = useTableColumns(w.listColumns, w.currentTableId)
-  const { locked, error, save } = useSettings(w, (error) => t("saveSettingsFailed", { error }))
+  const { locked, error, save } = useSettings(w)
   const mapped = w.mappings.Fields
   const anyMapped = Array.isArray(mapped) ? mapped.length > 0 : Boolean(mapped)
 

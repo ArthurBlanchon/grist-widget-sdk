@@ -276,7 +276,7 @@ export function Settings() {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const columns = useTableColumns(w.listColumns, w.currentTableId)
-  const { locked, error, save } = useSettings(w, (error) => t("saveSettingsFailed", { error }))
+  const { locked, error, save } = useSettings(w)
 
   return (
     <SettingsPanel error={error}>

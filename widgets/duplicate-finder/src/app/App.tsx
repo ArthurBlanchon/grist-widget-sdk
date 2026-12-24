@@ -7,6 +7,7 @@ import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
+import { RadioGroup, RadioGroupItem } from "@shared/ui/radio-group"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@shared/ui/tabs"
 import { reportUrl } from "@shared/report-url"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
@@ -166,13 +167,15 @@ export default function App() {
                 <li key={id} className="flex flex-col gap-2 rounded-lg border p-3">
                   <fieldset className="flex flex-col gap-1">
                     <legend className="mb-1 text-sm font-medium">{t("group", { n: i + 1 })}</legend>
-                    {g.filter((r, j) => open === id || j < ROWS_SHOWN || r.id === keep).map((r) => (
-                      <label key={r.id} className="flex items-center gap-2 text-sm">
-                        <input type="radio" name={`keep-${id}`} checked={r.id === keep} onChange={() => setChosen((c) => ({ ...c, [id]: r.id }))} aria-label={`${t("keep")} ${rowName(r.id)}`} className="accent-primary" />
-                        <span className="w-20 shrink-0 text-muted-foreground tabular-nums">{rowName(r.id)}</span>
-                        <span className="min-w-0 flex-1 truncate">{keys.map((k) => valueShown(r[k], locale, yesNo) || t("blank")).join(" · ")}</span>
-                      </label>
-                    ))}
+                    <RadioGroup value={String(keep)} onValueChange={(row) => setChosen((c) => ({ ...c, [id]: Number(row) }))} className="gap-1">
+                      {g.filter((r, j) => open === id || j < ROWS_SHOWN || r.id === keep).map((r) => (
+                        <label key={r.id} className="flex items-center gap-2 text-sm">
+                          <RadioGroupItem value={String(r.id)} aria-label={`${t("keep")} ${rowName(r.id)}`} />
+                          <span className="w-20 shrink-0 text-muted-foreground tabular-nums">{rowName(r.id)}</span>
+                          <span className="min-w-0 flex-1 truncate">{keys.map((k) => valueShown(r[k], locale, yesNo) || t("blank")).join(" · ")}</span>
+                        </label>
+                      ))}
+                    </RadioGroup>
                     {g.length > ROWS_SHOWN ? (
                       // One group open at a time: every row of it, to read and to choose from.
                       <Button size="sm" variant="ghost" className="h-auto self-start whitespace-normal" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>

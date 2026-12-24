@@ -140,6 +140,8 @@ Not planned:
 
 Interventions: a table of about twenty interventions (title, a Status
 choice, a Priority choice, a date, a done switch, hours as a number, notes,
-a reference to a Technicians table), and a Technicians table of five names.
+a reference to a Technicians table, files on two of them: photos and a PDF
+report), and a Technicians table of five names.
 No column is mapped to Fields: the demo is the widget as it is first added,
-every column in the form, so the real-Grist check runs that mode.
+every column in the form, so the real-Grist check runs that mode, and reads
+the files from a real Grist under the widget's CSP.

@@ -36,12 +36,13 @@ from Grist's metadata.
 
 - **AC-1** Given a mapped column, its new value is entered in a field typed
   by the column: its choices, a switch, a date, a number, the rows a
-  reference can point to. Mapping another column starts again: nothing typed
+  reference can point to (no reference is set before they are read). Mapping another column starts again: nothing typed
   for the first is offered for it.
 - **AC-2** Given a value, the widget says how many of the section's rows
   it would change; rows that already have it are left out. It counts on
   what the table's cells hold now: after a change, nothing is applied until
-  they are read again, and the widget says when they can't be.
+  they are read again, and the widget says when they can't be, with a way
+  to try again.
 - **AC-3** Given Apply, the widget asks to confirm, naming the column, the
   value and the number of rows; Cancel changes nothing.
 - **AC-4** Given the confirmation, the rows are written in one action (one

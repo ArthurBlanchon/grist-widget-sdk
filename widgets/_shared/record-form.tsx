@@ -24,9 +24,15 @@ const pointsToRows = (f: Field) => Boolean(f.refTable) && (f.kind === "ref" || f
 /**
  * The rows each such field can point to, read per referenced table and shown
  * column, and again when `version` changes (a form that stays open: a file
- * attached or a row added since must find its name).
+ * attached or a row added since must find its name). A table that can't be
+ * read leaves its fields without rows, and `onError` hears why.
  */
-export function useRefOptions(fetchRows: FetchRows, fields: readonly Field[], version: unknown = 0): Record<string, RefOption[]> {
+export function useRefOptions(
+  fetchRows: FetchRows,
+  fields: readonly Field[],
+  version: unknown = 0,
+  onError?: (err: unknown) => void,
+): Record<string, RefOption[]> {
   const [options, setOptions] = useState<Record<string, RefOption[]>>({})
   const key = fields.filter(pointsToRows).map(refKey).join("|")
   useEffect(() => {
@@ -44,13 +50,14 @@ export function useRefOptions(fetchRows: FetchRows, fields: readonly Field[], ve
             ...o,
             [refKey(f)]: rows.map((r) => ({ id: r.id, label: (visible ? display(fromStored(r[visible])) : "") || `#${r.id}` })),
           })),
-        () => undefined,
+        (err: unknown) => live && onError?.(err),
       )
     }
     return () => {
       live = false
     }
     // key stands for the Ref fields' targets: refetch only when they or the version change.
+    // onError is the caller's message, read when a read fails.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchRows, key, version])
   return options
@@ -66,14 +73,14 @@ export function shownFor(f: Field, options: Record<string, RefOption[]>, locale:
   return { stored, locale, label: (id) => rows?.find((o) => o.id === id)?.label }
 }
 
+/** A table's own rows by id, and the `version` they were read for: while it isn't the caller's, a newer read is on its way. */
+export type StoredRows = { tableId: string; rows: ReadonlyMap<number, Record<string, unknown>>; version: unknown }
+
 /**
  * The table's own rows by id, as stored: Grist sends a reference in the
  * section's rows as the text its column shows, not the row id. Read when
  * `enabled`, and again when `version` (the section's rows) changes.
  */
-/** A table's own rows by id, and the `version` they were read for: while it isn't the caller's, a newer read is on its way. */
-export type StoredRows = { tableId: string; rows: ReadonlyMap<number, Record<string, unknown>>; version: unknown }
-
 export function useStoredRows(
   fetchRows: FetchRows,
   tableId: string | null,

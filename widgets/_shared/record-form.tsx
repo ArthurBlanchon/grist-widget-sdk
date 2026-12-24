@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 
 import type { GristRowRecord } from "grist-widget-sdk"
 
@@ -106,6 +106,24 @@ export function useStoredRows(
   return stored && stored.tableId === tableId ? stored : null
 }
 
+/**
+ * The fields still working, by column (a file on its way to the document):
+ * a form saved meanwhile would leave the file out, so it waits.
+ */
+export function useBusyFields(): [busy: boolean, mark: (colId: string, on: boolean) => void] {
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
+  const mark = useCallback((colId: string, on: boolean) => {
+    setBusy((was) => {
+      if (was.has(colId) === on) return was
+      const next = new Set(was)
+      if (on) next.add(colId)
+      else next.delete(colId)
+      return next
+    })
+  }, [])
+  return [busy.size > 0, mark]
+}
+
 /** One field of the form: its label, the control its type takes (GristField, or FilesField for a row's files), and its error. */
 export function FieldRow({
   field: f,
@@ -115,6 +133,7 @@ export function FieldRow({
   onChange,
   labels,
   disabled = false,
+  onBusy,
   idPrefix = "field",
 }: {
   field: Field
@@ -126,12 +145,14 @@ export function FieldRow({
   labels: { none: string; readOnly: string }
   /** Shown but not edited: a document open read-only. */
   disabled?: boolean
+  /** Told when the field has files on their way to the document: the form waits to save (useBusyFields). */
+  onBusy?: (busy: boolean) => void
   idPrefix?: string
 }) {
   const id = `${idPrefix}-${f.colId}`
   const errorId = `${id}-error`
   const labelId = `${id}-label`
-  const Control = f.kind === "files" ? FilesField : GristField
+  const control = { field: f, value, onChange, id, options, labels, disabled, invalid: Boolean(error), describedBy: errorId, labelledBy: labelId }
   return (
     <div className="flex flex-col gap-1">
       {f.kind === "choiceList" || f.kind === "files" ? (
@@ -143,18 +164,7 @@ export function FieldRow({
           {f.label}
         </label>
       )}
-      <Control
-        field={f}
-        value={value}
-        onChange={onChange}
-        id={id}
-        options={options}
-        labels={labels}
-        disabled={disabled}
-        invalid={Boolean(error)}
-        describedBy={errorId}
-        labelledBy={labelId}
-      />
+      {f.kind === "files" ? <FilesField {...control} onBusy={onBusy} /> : <GristField {...control} />}
       {error ? (
         <p id={errorId} className="text-xs text-destructive">
           {error}

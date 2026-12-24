@@ -351,6 +351,19 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     return result
   }
   const picture = (name: string) => new File(["x"], name, { type: "image/png" })
+  /** Uploads answer only when the test lets them. */
+  function holdUploads(fetched: ReturnType<typeof attachments>) {
+    const answer = fetched.getMockImplementation()!
+    let release!: () => void
+    const held = new Promise<void>((resolve) => (release = resolve))
+    fetched.mockImplementation(async (...args) => {
+      if (!String(args[0]).includes("/download")) await held
+      return answer(...args)
+    })
+    return () => act(async () => (release(), await held))
+  }
+  const dropOnFiles = (name: string) =>
+    fireEvent.drop(screen.getByRole("group", { name: "Files" }), { dataTransfer: { types: ["Files"], files: [picture(name)] } })
 
   it("AC-15 shows a row's files, opens one large, and writes one removed on Save", async () => {
     attachments()
@@ -417,8 +430,61 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     fireEvent.change(screen.getByLabelText("Add files", { selector: "input" }), { target: { files: [picture("huge.png")] } })
     expect(await screen.findByText(/huge\.png could not be added/)).toBeInTheDocument()
     expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg", "plan.png"])
+    // Save is there again once no file is on its way.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled())
     save()
     await waitFor(() => expect(row(emulator, 1)!.Files).toEqual(["L", 11, 12, 13]))
+  })
+
+  it("AC-15 keeps a row's files its own when another row is shown before its upload ends", async () => {
+    const release = holdUploads(attachments([14]))
+    const { emulator } = setupFiles(false, (doc) => {
+      doc.tables.Interventions!.rows![1]!.Files = ["L", 13]
+      doc.tables._grist_Attachments!.rows!.push({ id: 13, fileName: "site.png" }, { id: 14, fileName: "plan.png" })
+    })
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
+    dropOnFiles("plan.png")
+    act(() => emulator.selectRow(2))
+    await waitFor(() => expect(fileNames()).toEqual(["site.png"]))
+    await release()
+    // The other row got nothing, and the first has its two files and the new one.
+    expect(fileNames()).toEqual(["site.png"])
+    act(() => emulator.selectRow(1))
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg", "plan.png"]))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled())
+    save()
+    await waitFor(() => expect(row(emulator, 1)!.Files).toEqual(["L", 11, 12, 14]))
+    expect(row(emulator, 2)!.Files).toEqual(["L", 13])
+  })
+
+  it("AC-15 saves once a file on its way has arrived, and offers none to add before the row's files are read", async () => {
+    const release = holdUploads(attachments([13]))
+    const { emulator } = setupFiles(false, (doc) => void doc.tables._grist_Attachments!.rows!.push({ id: 13, fileName: "plan.png" }))
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
+    // Another edit is ready to save: Save waits for the file, which it would leave out.
+    type("Title", "Boiler, with its plan")
+    dropOnFiles("plan.png")
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
+    await release()
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg", "plan.png"]))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled())
+    save()
+    await waitFor(() => expect(row(emulator, 1)).toMatchObject({ Title: "Boiler, with its plan", Files: ["L", 11, 12, 13] }))
+
+    // A row the table's read hasn't reached: a file added now would replace its files.
+    const docApi = (window as unknown as { grist: { docApi: { fetchTable: (id: string) => Promise<unknown> } } }).grist.docApi
+    const readTable = docApi.fetchTable.bind(docApi)
+    let let_ = () => {}
+    const reading = new Promise<void>((resolve) => (let_ = resolve))
+    vi.spyOn(docApi, "fetchTable").mockImplementation(async (id) => (await reading, readTable(id)))
+    let added = 0
+    act(() => void (added = emulator.mutate.addRow("Interventions", { Title: "New leak", Files: ["L", 11] }) as number))
+    act(() => emulator.selectRow(added))
+    await screen.findByRole("heading", { name: `Row ${added}` })
+    expect(screen.queryByRole("button", { name: "Add files" })).toBeNull()
+    await act(async () => (let_(), await reading))
+    expect(await screen.findByRole("button", { name: "Add files" })).toBeInTheDocument()
+    expect(fileNames()).toEqual(["quote.pdf"])
   })
 
   it("AC-15 shows the files of a document open read-only, with nothing to add or remove", async () => {

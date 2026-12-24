@@ -2,15 +2,16 @@
  * An Attachments column in a form: the cell's files as thumbnails, one
  * opened large, files added by a button, a drop or a paste, and removed.
  * A file added is uploaded to the document at once; the cell changes when
- * the form is saved, as for any field.
+ * the form is saved, as for any field. A form draws one per row (its key),
+ * so an upload that outlives its row ends in that row's own list.
  */
-import { useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react"
+import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react"
 
 import { useGrist, useMessages } from "grist-widget-sdk"
 import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, Loader2Icon, PlusIcon, XIcon } from "lucide-react"
 
 import { Button, buttonVariants } from "@shared/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@shared/ui/dialog"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@shared/ui/dialog"
 
 import type { GristFieldProps } from "./field"
 import { FilePreview, FileThumb, kindOf, useFileNames, useFiles } from "./files"
@@ -21,9 +22,29 @@ const SHOWN = 12
 
 type Pending = { key: number; name: string }
 
-export function FilesField({ id, value, onChange, disabled, labels, labelledBy }: GristFieldProps) {
+export function FilesField({
+  id,
+  value,
+  onChange,
+  disabled,
+  labels,
+  labelledBy,
+  onBusy,
+}: GristFieldProps & {
+  /** Told when files are on their way to the document, and when none is: the form waits to save. */
+  onBusy?: (busy: boolean) => void
+}) {
   const t = useMessages(messages)
   const { fetchAttachmentBlob, uploadAttachment, fetchRows } = useGrist()
+  // A file added here is shown from the file itself: nothing to download back.
+  const added = useRef(new Map<number, File>())
+  const fetchBlob = useCallback(
+    async (file: string) => {
+      const own = added.current.get(Number(file))
+      return own ? { blob: own, contentType: own.type } : fetchAttachmentBlob(file)
+    },
+    [fetchAttachmentBlob],
+  )
   const ids = Array.isArray(value) ? value.map(Number).filter((n) => Number.isInteger(n) && n > 0) : []
   // The cell as the last upload left it: several files land one after the other.
   const latest = useRef(ids)
@@ -33,7 +54,7 @@ export function FilesField({ id, value, onChange, disabled, labels, labelledBy }
   const [open, setOpen] = useState<number | null>(null)
   const shown = all ? ids : ids.slice(0, SHOWN)
   // The files shown, and the one opened large: "next" reaches past the ones shown.
-  const files = useFiles(fetchAttachmentBlob, open === null || shown.includes(open) ? shown : [...shown, open])
+  const files = useFiles(fetchBlob, open === null || shown.includes(open) ? shown : [...shown, open])
   const name = useFileNames(fetchRows, ids)
 
   const [pending, setPending] = useState<Pending[]>([])
@@ -41,6 +62,15 @@ export function FilesField({ id, value, onChange, disabled, labels, labelledBy }
   const [over, setOver] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   const serial = useRef(0)
+
+  const uploading = pending.length > 0
+  const tell = useRef(onBusy)
+  tell.current = onBusy
+  useEffect(() => {
+    if (!uploading) return
+    tell.current?.(true)
+    return () => tell.current?.(false)
+  }, [uploading])
 
   async function add(list: FileList | File[]) {
     const chosen = [...list]
@@ -51,8 +81,9 @@ export function FilesField({ id, value, onChange, disabled, labels, labelledBy }
     for (const { key, name, file } of queued) {
       try {
         const up = await uploadAttachment(file, { fileName: name })
-        const added = up.ids.map(Number).filter((n) => !latest.current.includes(n))
-        latest.current = [...latest.current, ...added]
+        const fresh = up.ids.map(Number).filter((n) => !latest.current.includes(n))
+        for (const n of fresh) added.current.set(n, file)
+        latest.current = [...latest.current, ...fresh]
         onChange(latest.current.map(String))
       } catch (err) {
         setProblems((p) => [...p, t("fileNotUploaded", { name, error: err instanceof Error ? err.message : String(err) })])
@@ -184,15 +215,19 @@ export function FilesField({ id, value, onChange, disabled, labels, labelledBy }
       ))}
 
       <Dialog open={at >= 0} onOpenChange={(now) => (now ? undefined : setOpen(null))}>
-        <DialogContent className="sm:max-w-2xl" onKeyDown={keys}>
+        <DialogContent showCloseButton={false} className="flex max-h-svh flex-col overflow-y-auto sm:max-w-2xl" onKeyDown={keys}>
+          <DialogClose render={<Button type="button" size="icon-sm" variant="ghost" className="absolute top-2 right-2" aria-label={t("fileClose")} />}>
+            <XIcon />
+          </DialogClose>
           <DialogHeader className="pr-8">
             <DialogTitle className="truncate leading-normal">{open === null ? "" : name(open)}</DialogTitle>
             <DialogDescription>{t("filePosition", { i: at + 1, n: ids.length })}</DialogDescription>
           </DialogHeader>
-          <div className="flex h-96 max-h-svh min-h-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
+          {/* The preview gives way to a short widget: the title and the buttons stay in view. */}
+          <div className="flex h-96 min-h-24 items-center justify-center overflow-hidden rounded-lg bg-muted">
             {open === null ? null : <FilePreview file={files.get(open)} name={name(open)} />}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
             {ids.length > 1 ? (
               <Button type="button" size="sm" variant="outline" onClick={() => step(-1)}>
                 <ChevronLeftIcon />

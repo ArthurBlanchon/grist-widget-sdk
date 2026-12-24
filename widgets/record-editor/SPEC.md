@@ -109,7 +109,10 @@ carry before; budget 135 KB.
   previous a key away. Files are added
   by a button, a drop or a paste, and uploaded to the document at once; a
   file is removed by its button. The cell changes on Save, with the other
-  fields. An upload Grist refuses names its file. A document open read-only
+  fields, and Save waits for a file on its way. A file added to a row stays
+  that row's when another row is shown before its upload ends, and none is
+  offered to add before the row's files are read. An upload Grist refuses
+  names its file. A document open read-only
   shows the files, with nothing to add or remove.
 
 ## Standard criteria

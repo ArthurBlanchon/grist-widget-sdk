@@ -3,7 +3,7 @@ import { useMemo, useState, type FormEvent } from "react"
 import { httpUrl, useWidgetLanguage, type GristColumnInfo, type GristRowRecord } from "grist-widget-sdk"
 
 import { fieldOf, fromForm, sameValue, toForm, type FormValue } from "@shared/grist-fields"
-import { FieldRow, refKey, shownFor, useRefOptions, useStoredRows } from "@shared/record-form"
+import { FieldRow, refKey, shownFor, useBusyFields, useRefOptions, useStoredRows } from "@shared/record-form"
 import { Button } from "@shared/ui/button"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@shared/ui/sheet"
 import { CheckIcon, ExternalLinkIcon, Trash2Icon, XIcon } from "lucide-react"
@@ -79,6 +79,7 @@ export function RecordSheet({
   const [error, setError] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, FormValue>>({})
   const [busy, setBusy] = useState(false)
+  const [uploading, markBusy] = useBusyFields()
   const [asking, setAsking] = useState(false)
   const close = onClose
   const stored = useStoredRows(fetchRows, tableId, true, version, (err) =>
@@ -112,7 +113,7 @@ export function RecordSheet({
 
   function save(e: FormEvent) {
     e.preventDefault()
-    if (readOnly || invalid || !row) return
+    if (readOnly || invalid || !row || uploading) return
     if (changed.length === 0) return close()
     const cells: Record<string, unknown> = {}
     for (const { f, p } of changed) if (p?.ok) cells[f.colId] = p.value
@@ -145,6 +146,7 @@ export function RecordSheet({
                     onChange={(v) => setDraft((d) => ({ ...d, [f.colId]: v }))}
                     labels={{ none: t("none"), readOnly: t("readOnlyField") }}
                     disabled={readOnly}
+                    onBusy={(on) => markBusy(f.colId, on)}
                   />
                   {link ? (
                     <a
@@ -190,7 +192,7 @@ export function RecordSheet({
                   <Button type="button" variant="outline" onClick={close}>
                     {t("cancel")}
                   </Button>
-                  <Button type="submit" disabled={busy || invalid || !row}>
+                  <Button type="submit" disabled={busy || invalid || !row || uploading}>
                     <CheckIcon />
                     {busy ? t("saving") : t("save")}
                   </Button>

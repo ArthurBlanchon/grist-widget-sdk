@@ -2,7 +2,7 @@
 // The catalog's component library (widgets/_shared/grist/) as one shadcn
 // registry item, for a widget made from the template:
 //
-//   pnpm dlx shadcn add https://gristwidgets.com/r/grist.json
+//   pnpm exec shadcn add https://gristwidgets.com/r/grist.json
 //
 // One item, not one per component: the components share their words, their
 // field descriptions and their cell values, so a widget holds them all at

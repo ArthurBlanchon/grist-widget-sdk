@@ -139,7 +139,12 @@ and its tests, and adapt what fits into `src/app/`:
 demo: <https://gristwidgets.com/widgets/>). For example: drag and drop between columns
 (`kanban-board`), a form that writes a record (`record-editor`), many rows at once
 (`bulk-editor`), attachments (`attachment-viewer`, `file-uploader`), a map (`map`), a
-chart (`chart-builder`). Copy code, never a dependency on `widgets/_shared/`: it exists only
+chart (`chart-builder`). The catalog's Grist components (a field and a cell per column
+type, the form, the settings, the page frame) need no copying by hand:
+`pnpm exec shadcn add https://gristwidgets.com/r/grist.json` writes them into
+`src/components/grist/` (<https://gristwidgets.com/docs/cli#the-catalogs-components>, with
+what a form that shows attachments adds to `SPEC.md`). Copy the rest as code, never a
+dependency on `widgets/_shared/`: it exists only
 in that repository. `main` builds against the SDK in development: before copying a
 `grist-widget-sdk` name, check that this widget's version exports it
 (`node_modules/grist-widget-sdk/dist/`), or read the catalog at the tag

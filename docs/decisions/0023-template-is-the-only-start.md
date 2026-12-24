@@ -5,6 +5,8 @@
 - **Amends:** [ADR 0007](./0007-widget-factory.md) (`examples/` is retired,
   not merged into the catalog) and [ADR 0014](./0014-catalog-lists.md) (the
   root `widgets.json`, the examples' manifest, is removed)
+- **Amended:** 2026-12-24, the shared components are served as a shadcn
+  registry item
 
 ## Context
 
@@ -25,8 +27,17 @@ and patterns to read rather than copies to prune.
 - **The catalog is where patterns are read.** The template's `AGENTS.md`
   names catalog widgets for common patterns; an agent reads one's spec,
   code and tests and adapts it, never depending on `widgets/_shared/`.
-- **No CLI path copies a catalog widget.** It would need `widgets/_shared/`
-  embedded and rewritten, the drift `examples/` had.
+- **The catalog's Grist components are served as source.** A field and a
+  cell per column type, the form, the settings and the page frame
+  (`widgets/_shared/grist/`) are what every widget would otherwise rewrite.
+  The site serves them as one shadcn registry item, `/r/grist.json`, and
+  `shadcn add` writes them into a widget, which owns the files from then on.
+  The item is generated at each publication from what `grist/` imports
+  (`scripts/widgets/registry.mjs`): nothing is embedded in the CLI or listed
+  by hand, and the scaffold smoke installs it into a new widget and builds
+  it. That is what keeps it from the drift `examples/` had.
+- **No CLI path copies a catalog widget.** A widget's own code is read and
+  adapted: a copy couldn't be upgraded like the template.
 - **What examples proved, docs snippets prove now.** Every public runtime
   name of the SDK is used by a catalog widget or by a compiled docs snippet
   (`scripts/ci/api-coverage.mjs`, in CI).
@@ -44,3 +55,7 @@ and patterns to read rather than copies to prune.
   the widget: the examples were never listed as installable.
 - `widgets.json` (the examples' manifest) and its scripts are gone; the
   registry's own `widgets.json` (awesome-grist-widgets) is unchanged.
+- The installed components have no version: a widget's copy is the
+  catalog's of the day it ran `shadcn add`, and differs from then on. The
+  item fits the template and the SDK of the latest npm release, so a site
+  publication that changes it follows that release.

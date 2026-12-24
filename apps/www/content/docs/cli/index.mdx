@@ -386,8 +386,11 @@ components, built on shadcn's. A widget made from the template can take it,
 as source, from this site's shadcn registry:
 
 ```bash
-pnpm dlx shadcn add https://gristwidgets.com/r/grist.json
+pnpm exec shadcn add https://gristwidgets.com/r/grist.json
 ```
+
+(`shadcn` is one of the widget's own dev dependencies, at the version its
+lockfile holds.)
 
 It writes into the widget, where its `components.json` says:
 
@@ -417,14 +420,35 @@ It writes into the widget, where its `components.json` says:
 - `src/index.css`: the theme tokens the catalog adds to shadcn's (a warning
   tint, category colours, a scale) and the `bg-data` utility.
 
-It installs no package: a widget made from the template has them all. It
-needs the template's Base UI components (`"style": "base-nova"` in
-`components.json`; [an older widget](/docs/cli/upgrading) moves first).
+Before the command:
+
+- **The widget is on the template's Base UI components**: `"style":
+  "base-nova"` in `components.json`, and `@base-ui/react` in `package.json`.
+  The item installs no package, because a widget made from that template has
+  them all. A widget made from an earlier one (`radix-nova`)
+  [moves first](/docs/cli/upgrading): on it, the command stops where a
+  component differs, and what it wrote doesn't compile.
+- **`grist-widget-sdk` is up to date**
+  ([`create-grist-widget update`](/docs/cli/upgrading#sdk-updates)): the
+  components follow the catalog, which uses the current SDK.
+
+A form or a cell that shows attachments reads them from the document's Grist
+server, and adds them there. The built widget's Content Security Policy
+refuses that until its `SPEC.md` says so, as the catalog's widgets do (see
+[The build](#the-build)); the dev server sets no policy, so only the built
+widget shows it:
+
+```md title="SPEC.md"
+---
+csp: connect-src grist; object-src blob:
+---
+```
 
 The files are the widget's own from then on, linted and built with it. The
 library has no version of its own: it is what the catalog uses at the site's
 last publication. Run the command again with `--overwrite` to take the
-current files, and read the difference in `git diff`. How each component is
+current files, and read the difference in `git diff`; a theme token already
+in `src/index.css` keeps its value. How each component is
 used is in the catalog:
 [`widgets/_shared/grist/`](https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/_shared/grist)
 is its source, and the Record editor, the Kanban board and the Gantt chart

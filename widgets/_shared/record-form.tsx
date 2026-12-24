@@ -2,21 +2,16 @@ import { useEffect, useState } from "react"
 
 import type { GristRowRecord } from "grist-widget-sdk"
 
+import { GristField, type RefOption } from "@shared/grist/field"
 import { display, type Field, type FormValue, type Shown } from "@shared/grist-fields"
 import { fromStored } from "@shared/stored"
-import { Button } from "@shared/ui/button"
-import { Input } from "@shared/ui/input"
-import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
-import { Switch } from "@shared/ui/switch"
-import { Textarea } from "@shared/ui/textarea"
 
 /**
  * A row edited as a form, each field by its column's type (Record editor,
  * Kanban board's side panel): the field, and the reads its references need.
  */
 
-/** A row a reference can point to, labelled by the column it shows. */
-export type RefOption = { id: number; label: string }
+export type { RefOption }
 
 type FetchRows = (tableId?: string) => Promise<GristRowRecord[]>
 
@@ -100,7 +95,7 @@ export function useStoredRows(
   return stored && stored.tableId === tableId ? stored : null
 }
 
-/** One field of the form: its label, the control its type takes, and its error. */
+/** One field of the form: its label, the control its type takes (GristField), and its error. */
 export function FieldRow({
   field: f,
   value,
@@ -124,91 +119,11 @@ export function FieldRow({
 }) {
   const id = `${idPrefix}-${f.colId}`
   const errorId = `${id}-error`
-  const common = { id, disabled, "aria-invalid": error ? true : undefined, "aria-describedby": error ? errorId : undefined }
-  const text = typeof value === "string" ? value : ""
-
-  let control
-  switch (f.kind) {
-    case "bool":
-      control = <Switch id={id} disabled={disabled} checked={value === true} onCheckedChange={(c) => onChange(c === true)} />
-      break
-    case "longText":
-      control = <Textarea {...common} value={text} onChange={(e) => onChange(e.target.value)} />
-      break
-    case "number":
-    case "int":
-      control = <Input {...common} inputMode={f.kind === "int" ? "numeric" : "decimal"} value={text} onChange={(e) => onChange(e.target.value)} />
-      break
-    case "date":
-      control = <Input {...common} type="date" value={text} onChange={(e) => onChange(e.target.value)} />
-      break
-    case "datetime":
-      control = <Input {...common} type="datetime-local" value={text} onChange={(e) => onChange(e.target.value)} />
-      break
-    case "choice": {
-      const choices = text && !f.choices.includes(text) ? [...f.choices, text] : f.choices
-      control = (
-        <NativeSelect {...common} value={text} onChange={(e) => onChange(e.target.value)}>
-          <NativeSelectOption value="">{labels.none}</NativeSelectOption>
-          {choices.map((c) => (
-            <NativeSelectOption key={c} value={c}>
-              {c}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      )
-      break
-    }
-    case "choiceList": {
-      const chosen = Array.isArray(value) ? value : []
-      const choices = [...f.choices, ...chosen.filter((c) => !f.choices.includes(c))]
-      control = (
-        <div role="group" aria-labelledby={`${id}-label`} className="flex flex-wrap gap-1">
-          {choices.map((c) => {
-            const on = chosen.includes(c)
-            return (
-              <Button
-                key={c}
-                type="button"
-                size="sm"
-                variant={on ? "secondary" : "outline"}
-                aria-pressed={on}
-                disabled={disabled}
-                onClick={() => onChange(on ? chosen.filter((x) => x !== c) : [...chosen, c])}
-              >
-                {c}
-              </Button>
-            )
-          })}
-        </div>
-      )
-      break
-    }
-    case "ref": {
-      const list = options ?? (text ? [{ id: Number(text), label: `#${text}` }] : [])
-      control = (
-        <NativeSelect {...common} value={text} onChange={(e) => onChange(e.target.value)}>
-          <NativeSelectOption value="">{labels.none}</NativeSelectOption>
-          {list.map((o) => (
-            <NativeSelectOption key={o.id} value={String(o.id)}>
-              {o.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      )
-      break
-    }
-    case "readonly":
-      control = <Input id={id} readOnly value={text} title={labels.readOnly} className="bg-muted" />
-      break
-    default:
-      control = <Input {...common} value={text} onChange={(e) => onChange(e.target.value)} />
-  }
-
+  const labelId = `${id}-label`
   return (
     <div className="flex flex-col gap-1">
       {f.kind === "choiceList" ? (
-        <span id={`${id}-label`} className="text-sm font-medium">
+        <span id={labelId} className="text-sm font-medium">
           {f.label}
         </span>
       ) : (
@@ -216,7 +131,18 @@ export function FieldRow({
           {f.label}
         </label>
       )}
-      {control}
+      <GristField
+        field={f}
+        value={value}
+        onChange={onChange}
+        id={id}
+        options={options}
+        labels={labels}
+        disabled={disabled}
+        invalid={Boolean(error)}
+        describedBy={errorId}
+        labelledBy={labelId}
+      />
       {error ? (
         <p id={errorId} className="text-xs text-destructive">
           {error}

@@ -67,8 +67,26 @@ export function fieldOf(col: GristColumnInfo): Field {
  */
 export type Shown = { stored?: boolean; locale?: string; label?: (rowId: number) => string | undefined }
 
-/** The cell as the form shows it. */
+/** Grist's own word for a cell the document's access rules hide from this person. */
+const HIDDEN = "CENSORED"
+
+/**
+ * Whether a cell is one the document's access rules hide from this person:
+ * `["C"]` in the table's own rows (`stored`), Grist's marker in the
+ * section's. There, `["C"]` is a list of one choice named "C".
+ */
+export function isHidden(cell: unknown, stored = false): boolean {
+  if (Array.isArray(cell)) return stored && cell.length === 1 && cell[0] === "C"
+  if (typeof cell !== "object" || cell === null) return false
+  if ((cell as { __censored?: unknown }).__censored === true) return true
+  // The plugin API's own object writes itself; a formula's dict, whatever it holds, doesn't.
+  const writer = (Object.getPrototypeOf(cell) as object | null)?.toString
+  return writer !== undefined && writer !== Object.prototype.toString && String(cell) === HIDDEN
+}
+
+/** The cell as the form shows it: a hidden one as Grist's cell does, whatever its column's type (its field is not one to edit: `formState`'s `hidden`). */
 export function toForm(field: Field, raw: unknown, shown?: Shown): FormValue {
+  if (isHidden(raw, shown?.stored)) return HIDDEN
   if (field.kind === "readonly") return readOnlyText(field, raw, shown)
   const cell = shown?.stored ? fromStored(raw) : raw
   const check = checkGristCell(field.type, cell, { encoded: false })
@@ -132,7 +150,7 @@ function storedText(v: unknown, locale?: string): string {
       return `${display(a)}[[${display(b)}]]`
     case "C":
       // Hidden from this person by the document's access rules.
-      return "CENSORED"
+      return HIDDEN
     case "E":
       // As Grist's cell shows a formula's error.
       return a === "ZeroDivisionError" ? "#DIV/0!" : `#${display(a)}`

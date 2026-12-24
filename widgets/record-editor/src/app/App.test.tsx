@@ -553,6 +553,26 @@ describe("AC-13, AC-14 no field mapped: every column, set in the settings", () =
     expect(row(emulator, 1)).toMatchObject({ Title: "Fix the boiler", Tags: ["L", "urgent"], Hours: 3 })
   })
 
+  it("AC-16 shows a cell the access rules hide as Grist does, not to edit, and Save leaves it alone", async () => {
+    // ["C"] is how Grist stores a cell it hides from this person, whatever its column's type.
+    const doc = document()
+    Object.assign(doc.tables.Interventions!.rows![0]!, { Status: ["C"], Hours: ["C"], Due: ["C"], Done: ["C"] })
+    const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+    emulator.setColumnMappings({ Fields: [] })
+    emulator.selectRow(1)
+    await waitFor(() => expect(screen.getByLabelText("Status")).toHaveValue("CENSORED"))
+    for (const label of ["Status", "Hours", "Due", "Done"]) {
+      expect(screen.getByLabelText(label), label).toHaveValue("CENSORED")
+      expect(screen.getByLabelText(label), label).toHaveAttribute("readonly")
+    }
+    type("Notes", "Spare valve in the van")
+    const before = actionsOf(emulator).length
+    save()
+    await waitFor(() => expect(row(emulator, 1)?.Notes).toBe("Spare valve in the van"))
+    expect(Object.keys(actionsOf(emulator).slice(before)[0]!.at(-1) as Record<string, unknown>)).toEqual(["Notes"])
+    expect(row(emulator, 1)).toMatchObject({ Status: ["C"], Hours: ["C"], Due: ["C"], Done: ["C"] })
+  })
+
   it("AC-14 hides a field and moves another from the settings; with Fields mapped, says the mapping decides", async () => {
     const { emulator } = renderWithGrist(<Settings />, { widget, emulator: { document: document(), widgetInteraction: { access_level: "full" } } })
     emulator.setColumnMappings({ Fields: [] })

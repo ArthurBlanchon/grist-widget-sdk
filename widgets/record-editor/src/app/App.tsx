@@ -8,7 +8,7 @@ import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 
 import { fieldOf, type Field, type FormValue } from "@shared/grist/fields"
-import { GristForm, formState, formValues, useBusyFields, useRefOptions } from "@shared/grist/form"
+import { GristForm, formState, formValues, hiddenFields, useBusyFields, useRefOptions } from "@shared/grist/form"
 import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/grist/form-settings"
 import { SettingsPanel, useSettings } from "@shared/grist/settings"
 import { reportUrl } from "@shared/report-url"
@@ -106,10 +106,11 @@ export default function App() {
   const setAdding = (on: boolean) => setNewFrom(on ? (record?.id ?? null) : undefined)
 
   const key = adding ? NEW : record ? String(record.id) : null
-  const original = useMemo<Record<string, FormValue>>(() => {
+  const [original, hidden] = useMemo(() => {
     const ids = refIds && refIds.tableId === tableId && record ? (refIds.rows.get(record.id as number) ?? null) : null
     const cell = (f: Field) => (stored(f) ? (ids ? ids[f.colId] : null) : (record as Record<string, unknown> | null)?.[f.colId])
-    return formValues(fields, (f) => ({ cell: adding ? null : cell(f), stored: stored(f) }), options, locale)
+    const read = (f: Field) => ({ cell: adding ? null : cell(f), stored: stored(f) })
+    return [formValues(fields, read, options, locale), hiddenFields(fields, read)] as const
     // stored() reads allColumns only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fields, record, adding, refIds, tableId, allColumns, options, locale])
@@ -119,7 +120,7 @@ export default function App() {
   const [busyFields, markBusy] = useBusyFields()
   const arriving = (f: Field) => busyFields.has(`${key}:${f.colId}`)
   const uploading = fields.some(arriving)
-  const form = formState(fields, original, key ? (drafts[key] ?? {}) : {}, adding)
+  const form = formState(fields, original, key ? (drafts[key] ?? {}) : {}, adding, hidden)
   const { invalid, dirty, cells } = form
 
   function edit(colId: string, next: FormValue) {

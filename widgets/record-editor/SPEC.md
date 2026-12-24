@@ -70,8 +70,9 @@ carry before; budget 135 KB.
   picker, or a list of the referenced rows by the column they show.
 - **AC-3** Given a formula column or a RefList column, its value is shown
   and cannot be edited. It reads as the column shows it: a date as the
-  language writes it (a date and time on the column's clock), a reference
-  as the row it points to.
+  language writes it (a date and time on the column's clock), a number as
+  the column's format in Grist gives it, a reference as the row it points
+  to.
 - **AC-4** Given edited fields, Save writes only the changed ones to the
   row, each encoded for its column's type, in one action (one undo in
   Grist).

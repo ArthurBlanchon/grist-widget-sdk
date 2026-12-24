@@ -1,6 +1,7 @@
 import { checkGristCell, encodeGristCell, type GristColumnInfo } from "grist-widget-sdk"
 
 import { fromStored } from "../stored"
+import { numberStyle, numberText, type NumberStyle } from "./number"
 
 /** How a column is edited in the form. */
 export type FieldKind = "text" | "longText" | "number" | "int" | "bool" | "date" | "datetime" | "choice" | "choiceList" | "ref" | "files" | "readonly"
@@ -16,6 +17,8 @@ export type Field = {
   visibleCol?: string
   /** DateTime: the column's time zone. */
   timeZone: string
+  /** Numeric, Int: the column's number format, for a field that is only shown. */
+  number?: NumberStyle
 }
 
 /** What a field holds while it is edited: text for boxes and lists, a flag, the chosen choices, or the files' ids. */
@@ -53,6 +56,7 @@ export function fieldOf(col: GristColumnInfo): Field {
     refTable: base === "Ref" || base === "RefList" ? arg : base === "Attachments" ? "_grist_Attachments" : undefined,
     visibleCol: base === "Attachments" ? "fileName" : col.visibleCol,
     timeZone: base === "DateTime" && arg ? arg : "UTC",
+    number: numberStyle(type, col.widgetOptions),
   }
 }
 
@@ -118,6 +122,8 @@ function readOnlyText(field: Field, v: unknown, shown?: Shown): string {
     const date = v instanceof Date ? v : typeof v === "number" ? new Date(v * 1000) : null
     if (date && !Number.isNaN(date.getTime())) return dateText(date, base === "DateTime" ? field.timeZone : null, locale)
   }
+  // A number as its column's format writes it; text Grist holds there stays the text it is.
+  if (field.number && typeof v === "number") return numberText(v, field.number, locale)
   if (!shown?.stored) {
     // The section's rows give what a reference shows; a number shown comes in an object with it as `rowId`.
     const shownNumber = base === "Ref" && v && typeof v === "object" ? (v as { rowId?: unknown }).rowId : undefined

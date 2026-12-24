@@ -26,7 +26,7 @@ export type GristEncodedBareRef = ["r", number] | ["r", string, number[]]
 /** `["P", encoded]` — pending marker. */
 export type GristEncodedPending = ["P"]
 
-/** A cell as `decodeGristValue` returns it: plain values, `Date`s and lists, or an error or a reference marker. */
+/** A cell as `decodeGristValue` returns it: plain values, `Date`s, lists and a formula's dict, or the marker of an error, a reference or a cell the access rules hide. */
 export type GristDecodedValue =
   | null
   | string
@@ -36,16 +36,20 @@ export type GristDecodedValue =
   | GristDecodedValue[]
   | { __error: true; type: string; message?: string; traceback?: string }
   | { __ref: true; tableId?: string; rowId: number }
+  | { __censored: true }
+  // A formula's dict. With an index signature, `"__error" in value` would no longer tell an error apart.
+  | object
 
 const MARSHALLED_TAGS = new Set(["E", "L", "D", "d", "R", "r", "P"])
 
 function isMarshalledTuple(value: unknown): value is unknown[] {
-  return (
-    Array.isArray(value) &&
-    typeof value[0] === "string" &&
-    value[0].length <= 2 &&
-    MARSHALLED_TAGS.has(value[0])
-  )
+  if (!Array.isArray(value) || typeof value[0] !== "string") return false
+  const [tag, content] = value as unknown[]
+  // These three only in the exact form Grist stores: a list of choices can start with the same letter.
+  if (tag === "C") return value.length === 1
+  if (tag === "U") return value.length === 2 && typeof content === "string"
+  if (tag === "O") return value.length === 2 && typeof content === "object" && content !== null && !Array.isArray(content)
+  return MARSHALLED_TAGS.has(value[0])
 }
 
 /**
@@ -91,7 +95,8 @@ function looksLikeDateTimeColumn(column?: GristReplicaColumn): boolean {
  *
  * Pass the column's metadata (from `useGristSchema` or `_grist_Tables_column`)
  * for type-aware decoding (e.g. `Date` columns return `Date` even when stored as a number).
- * A DateTime's `Date` carries its column's `timezone`.
+ * A DateTime's `Date` carries its column's `timezone`. A cell the document's
+ * access rules hide is `{ __censored: true }`, whatever its column's type.
  */
 export function decodeGristValue(value: unknown, column?: GristReplicaColumn): GristDecodedValue {
   if (value === null || value === undefined) return null
@@ -124,6 +129,16 @@ export function decodeGristValue(value: unknown, column?: GristReplicaColumn): G
         // A formula's several records: the table, then their row ids.
         if (Array.isArray(value[2])) return value[2].map((rowId) => decodeGristValue(["R", value[1], rowId]))
         return { __ref: true, rowId: typeof value[1] === "number" ? value[1] : 0 }
+      case "C":
+        return { __censored: true }
+      case "U":
+        // A formula's value Grist has no type for (a set, a duration), as Python writes it.
+        return value[1] as string
+      case "O": {
+        // Sorted as the plugin API sorts them; `fromEntries` keeps a key named "__proto__".
+        const dict = value[1] as Record<string, unknown>
+        return Object.fromEntries(Object.keys(dict).sort().map((key) => [key, decodeGristValue(dict[key])]))
+      }
       case "P":
         return null
       default:

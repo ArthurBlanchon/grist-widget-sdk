@@ -6,6 +6,9 @@ settings:
 
 catalogs:
   default:
+    '@base-ui/react':
+      specifier: ^1.9.0
+      version: 1.9.0
     '@dagrejs/dagre':
       specifier: ^3.1.4
       version: 3.1.4
@@ -84,9 +87,6 @@ catalogs:
     mermaid:
       specifier: ^12.4.1
       version: 12.4.1
-    radix-ui:
-      specifier: ^1.8.2
-      version: 1.8.2
     recharts:
       specifier: ^3.11.3
       version: 3.11.3
@@ -455,6 +455,9 @@ importers:
 
   widgets/_shared:
     dependencies:
+      '@base-ui/react':
+        specifier: 'catalog:'
+        version: 1.9.0(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@dnd-kit/core':
         specifier: 'catalog:'
         version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -497,9 +500,6 @@ importers:
       maplibre-gl:
         specifier: 'catalog:'
         version: 6.21.0(@types/react@19.3.3)(immer@11.2.9)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      radix-ui:
-        specifier: 'catalog:'
-        version: 1.8.2(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.2.8
         version: 19.3.1

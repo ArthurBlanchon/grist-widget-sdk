@@ -347,7 +347,12 @@ describe("Kanban board", () => {
     fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })
     const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
     expect(panel.getByLabelText("Title")).toBeDisabled()
-    expect(panel.getByRole("switch", { name: "Blocked" })).toBeDisabled()
+    // The switch is not a native control: it says it is disabled, and a click leaves it as it was.
+    const blocked = panel.getByRole("switch", { name: "Blocked" })
+    expect(blocked).toHaveAttribute("aria-disabled", "true")
+    const was = blocked.getAttribute("aria-checked")
+    fireEvent.click(blocked)
+    expect(blocked).toHaveAttribute("aria-checked", was)
     expect(panel.queryByRole("button", { name: "Save" })).toBeNull()
     expect(panel.queryByRole("button", { name: "Delete" })).toBeNull()
   })

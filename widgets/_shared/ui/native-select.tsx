@@ -3,7 +3,7 @@ import { ChevronDownIcon } from "lucide-react"
 
 import { cn } from "@shared/lib/utils"
 
-// shadcn's NativeSelect (radix-nova): the browser's own <select>, styled like Input.
+// shadcn's NativeSelect: the browser's own <select>, styled like Input.
 // Accessible, searchable by typing, and fit for long lists of options.
 
 function NativeSelect({ className, ...props }: React.ComponentProps<"select">) {

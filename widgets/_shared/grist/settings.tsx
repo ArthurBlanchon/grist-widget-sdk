@@ -9,7 +9,11 @@
  */
 import { useId, useState, type ReactNode } from "react"
 
+import { useMessages } from "grist-widget-sdk"
+
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
+
+import { messages } from "./messages"
 
 /** What `useSettings()` reads of `widget.useGrist()`. */
 type Options = {
@@ -21,16 +25,19 @@ type Options = {
 /**
  * Saving the widget's options from its settings. `locked`: they can't be
  * changed (a document open read-only, or options this version can't read).
- * `save` patches them, and `error` is `failed(why)` when Grist refuses.
+ * `save` patches them, and `error` says why when Grist refuses, in the
+ * library's words or the widget's own (`failed`).
  */
-export function useSettings(w: Options, failed: (error: string) => string): { locked: boolean; error: string | null; save: (patch: Record<string, unknown>) => Promise<void> } {
+export function useSettings(w: Options, failed?: (error: string) => string): { locked: boolean; error: string | null; save: (patch: Record<string, unknown>) => Promise<void> } {
   const [error, setError] = useState<string | null>(null)
+  const t = useMessages(messages)
   async function save(patch: Record<string, unknown>) {
     setError(null)
     try {
       await w.patchWidgetOptions(patch)
     } catch (err) {
-      setError(failed(err instanceof Error ? err.message : String(err)))
+      const why = err instanceof Error ? err.message : String(err)
+      setError(failed ? failed(why) : t("settingsNotSaved", { error: why }))
     }
   }
   return { locked: w.readOnly || w.optionsIssue !== null, error, save }

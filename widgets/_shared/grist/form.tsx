@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react"
 
-import type { GristRowRecord } from "grist-widget-sdk"
+import { useMessages, type GristRowRecord } from "grist-widget-sdk"
 
 import { GristField, type RefOption } from "@shared/grist/field"
 import { FilesField } from "@shared/grist/files-field"
 import { display, toForm, type Field, type FormValue, type Shown } from "@shared/grist/fields"
 import type { FormState } from "@shared/grist/form-state"
 import { fromStored } from "@shared/stored"
+
+import { messages } from "./messages"
 
 /**
  * A row edited as a form, each field by its column's type: the catalog's
@@ -205,9 +207,6 @@ export function FieldRow({
   )
 }
 
-/** The form's own words: "None" in a list, the hint on a field that can't be edited, and why a value can't be written. */
-export type FormWords = { none: string; readOnly: string; notNumber: string; notInteger: string }
-
 /** What one field takes that the others don't: a files field's uploads, a state of its own. */
 export type FieldOwn = {
   /** Remounts the field when it changes: a row's files are that row's. */
@@ -224,12 +223,12 @@ export type FieldOwn = {
  * The form's fields, one under another: each with its label, the control
  * its type takes and, once edited into a value that can't be written, why.
  * The widget draws what is around them (a title, Save) and holds the draft.
+ * The form says its own words (messages.ts): a widget passes it none.
  */
 export function GristForm({
   state,
   options,
   onChange,
-  words,
   disabled = false,
   idPrefix,
   own,
@@ -239,7 +238,6 @@ export function GristForm({
   /** The rows each reference can point to (useRefOptions). */
   options: Record<string, RefOption[]>
   onChange: (colId: string, value: FormValue) => void
-  words: FormWords
   /** Shown but not edited: a document open read-only. */
   disabled?: boolean
   idPrefix?: string
@@ -247,6 +245,7 @@ export function GristForm({
   /** Drawn under a field: a link to open. */
   after?: (field: Field, value: FormValue) => ReactNode
 }) {
+  const t = useMessages(messages)
   return (
     <>
       {state.parsed.map(({ field: f }) => {
@@ -261,9 +260,9 @@ export function GristForm({
             field={f}
             value={value}
             options={f.refTable ? options[refKey(f)] : undefined}
-            error={why ? words[why] : null}
+            error={why ? t(why) : null}
             onChange={(v) => onChange(f.colId, v)}
-            labels={{ none: none ?? words.none, readOnly: words.readOnly }}
+            labels={{ none: none ?? t("none"), readOnly: t("readOnlyField") }}
             disabled={mine.disabled ?? disabled}
             onBusy={mine.onBusy}
             onAddFiles={mine.onAddFiles}

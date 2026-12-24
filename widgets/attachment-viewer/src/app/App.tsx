@@ -5,6 +5,7 @@ import { defineGristWidget, useMessages } from "grist-widget-sdk"
 import { FilePreview, FileThumb, useFileNames, useFiles } from "@shared/grist/files"
 import { LOCALES } from "@shared/i18n"
 import { Button } from "@shared/ui/button"
+import { RowButton } from "@shared/ui/row-button"
 import { reportUrl } from "@shared/report-url"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
@@ -82,8 +83,7 @@ export default function App() {
         <ul className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 md:grid-cols-4">
           {shownGallery.map((g) => (
             <li key={`${g.rowId}:${g.id}`}>
-              <button
-                type="button"
+              <RowButton
                 aria-label={t("open", { name: name(g.id), caption: g.caption || t("row", { id: g.rowId }) })}
                 onClick={() => {
                   void w.setCursorPosition({ rowId: g.rowId })
@@ -91,11 +91,11 @@ export default function App() {
                   setIndex(Math.max(0, (w.mappedRecords?.find((r) => r.id === g.rowId)?.Files ?? []).indexOf(g.id)))
                   setMode("viewer")
                 }}
-                className="flex w-full flex-col gap-1 rounded-lg border p-1 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="flex-col gap-1 rounded-lg border p-1 focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <FileThumb file={files.get(g.id)} name={name(g.id)} />
                 <span className="truncate px-1 text-xs">{g.caption || name(g.id)}</span>
-              </button>
+              </RowButton>
             </li>
           ))}
         </ul>

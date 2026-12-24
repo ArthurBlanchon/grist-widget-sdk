@@ -121,11 +121,12 @@ export default function App() {
         <Button type="button" variant="secondary" disabled={busy} onClick={() => picker.current?.click()}>
           {t("choose")}
         </Button>
-        <input
+        <Input
           ref={picker}
           type="file"
           multiple
           hidden
+          className="hidden"
           aria-label={t("choose")}
           accept={limits.accept || undefined}
           onChange={(e) => {

@@ -6,6 +6,7 @@ import { dateText, useCellLabels, valueShown } from "@shared/grist/cell"
 import { LOCALES } from "@shared/i18n"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
+import { RowButton } from "@shared/ui/row-button"
 import { reportUrl } from "@shared/report-url"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
@@ -151,15 +152,14 @@ export default function App() {
                   <ul className="flex flex-col border-t py-1">
                     {g.items.slice(0, shown).map((item) => (
                       <li key={item.id}>
-                        <button
-                          type="button"
+                        <RowButton
                           aria-current={w.record?.id === item.id ? "true" : undefined}
                           onClick={() => void w.setCursorPosition({ rowId: item.id })}
-                          className="flex w-full items-center gap-2 px-4 py-1 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none aria-current:font-semibold"
+                          className="items-center gap-2 px-4 py-1 text-sm aria-current:font-semibold"
                         >
                           <span className="min-w-0 flex-1 truncate">{item.label}</span>
                           {hasValue && item.value !== null ? <span className="tabular-nums">{number.format(item.value)}</span> : null}
-                        </button>
+                        </RowButton>
                       </li>
                     ))}
                     {g.items.length > shown ? (
@@ -213,15 +213,14 @@ function PivotTable({
       <td className="px-2 py-1 text-right text-muted-foreground">·</td>
     ) : (
       <td className="p-0 text-right">
-        <button
-          type="button"
+        <RowButton
           aria-pressed={filter === key}
           aria-label={label}
           onClick={() => filterTo(key, rows)}
-          className="w-full px-2 py-1 text-right tabular-nums hover:bg-accent focus-visible:bg-accent focus-visible:outline-none aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+          className="justify-end px-2 py-1 tabular-nums aria-pressed:bg-primary aria-pressed:text-primary-foreground"
         >
           {total(rows)}
-        </button>
+        </RowButton>
       </td>
     )
   return (

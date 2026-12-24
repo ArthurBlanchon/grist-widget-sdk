@@ -4,6 +4,7 @@ import { checkGristCell, defineGristWidget, useMessages, useWidgetLanguage } fro
 
 import { LOCALES } from "@shared/i18n"
 import { Button } from "@shared/ui/button"
+import { Input } from "@shared/ui/input"
 import { Textarea } from "@shared/ui/textarea"
 import { reportUrl } from "@shared/report-url"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
@@ -139,11 +140,12 @@ export default function App() {
             <Button size="sm" variant="outline" onClick={() => picker.current?.click()}>
               {t("addImage")}
             </Button>
-            <input
+            <Input
               ref={picker}
               type="file"
               accept="image/*"
               hidden
+              className="hidden"
               aria-label={t("addImage")}
               onChange={(e) => {
                 const file = e.target.files?.[0]

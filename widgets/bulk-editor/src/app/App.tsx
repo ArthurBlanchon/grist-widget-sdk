@@ -4,9 +4,9 @@ import { defineGristWidget, type GristColumnInfo, useMessages, useWidgetLanguage
 import { gristBulkUpdateRecordAction } from "grist-widget-sdk/actions"
 
 import { GristField } from "@shared/grist/field"
-import { fieldOf, fromForm, sameValue, toForm, type FormValue } from "@shared/grist-fields"
+import { fieldOf, fromForm, sameValue, toForm, type FormValue } from "@shared/grist/fields"
 import { LOCALES } from "@shared/i18n"
-import { refKey, useRefOptions, useStoredRows } from "@shared/record-form"
+import { refKey, useRefOptions, useStoredRows } from "@shared/grist/form"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"

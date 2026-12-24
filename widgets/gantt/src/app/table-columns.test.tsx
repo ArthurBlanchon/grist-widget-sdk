@@ -6,7 +6,7 @@ import { cleanup, render, screen, waitFor } from "grist-widget-sdk/emulator/test
 
 import type { GristColumnInfo } from "grist-widget-sdk"
 
-import { useTableColumns } from "@shared/form-fields"
+import { useTableColumns } from "@shared/grist/form-settings"
 
 afterEach(cleanup)
 

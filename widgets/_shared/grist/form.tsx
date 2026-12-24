@@ -1,16 +1,22 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useState, type ReactNode } from "react"
 
 import type { GristRowRecord } from "grist-widget-sdk"
 
 import { GristField, type RefOption } from "@shared/grist/field"
 import { FilesField } from "@shared/grist/files-field"
-import { display, type Field, type FormValue, type Shown } from "@shared/grist-fields"
+import { display, toForm, type Field, type FormValue, type Shown } from "@shared/grist/fields"
+import type { FormState } from "@shared/grist/form-state"
 import { fromStored } from "@shared/stored"
 
 /**
- * A row edited as a form, each field by its column's type (Record editor,
- * Kanban board's side panel): the field, and the reads its references need.
+ * A row edited as a form, each field by its column's type: the catalog's
+ * one form (the side panel of a card or a task, the Record editor). The
+ * widget holds the draft and decides when to write; `formState()` reads
+ * the form (form-state.ts) and `GristForm` draws it. Also here: the reads
+ * its references need.
  */
+
+export { formState, type FormState } from "@shared/grist/form-state"
 
 export type { RefOption }
 
@@ -72,6 +78,24 @@ export function useRefOptions(
 export function shownFor(f: Field, options: Record<string, RefOption[]>, locale: string, stored: boolean): Shown {
   const rows = options[refKey(f)]
   return { stored, locale, label: (id) => rows?.find((o) => o.id === id)?.label }
+}
+
+/**
+ * The row's values as the form shows them, a field at a time: `read` gives
+ * its cell and whether it is the table's own (`stored`) or the section's.
+ */
+export function formValues(
+  fields: readonly Field[],
+  read: (field: Field) => { cell: unknown; stored: boolean },
+  options: Record<string, RefOption[]>,
+  locale: string,
+): Record<string, FormValue> {
+  const out: Record<string, FormValue> = {}
+  for (const f of fields) {
+    const { cell, stored } = read(f)
+    out[f.colId] = toForm(f, cell, shownFor(f, options, locale, stored))
+  }
+  return out
 }
 
 /** A table's own rows by id, and the `version` they were read for: while it isn't the caller's, a newer read is on its way. */
@@ -178,5 +202,83 @@ export function FieldRow({
         </p>
       ) : null}
     </div>
+  )
+}
+
+/** The form's own words: "None" in a list, the hint on a field that can't be edited, and why a value can't be written. */
+export type FormWords = { none: string; readOnly: string; notNumber: string; notInteger: string }
+
+/** What one field takes that the others don't: a files field's uploads, a state of its own. */
+export type FieldOwn = {
+  /** Remounts the field when it changes: a row's files are that row's. */
+  key?: string
+  disabled?: boolean
+  /** In place of "None": a list not read yet. */
+  none?: string
+  onBusy?: (busy: boolean) => void
+  onAddFiles?: (ids: string[], held: string[]) => void
+  arriving?: boolean
+}
+
+/**
+ * The form's fields, one under another: each with its label, the control
+ * its type takes and, once edited into a value that can't be written, why.
+ * The widget draws what is around them (a title, Save) and holds the draft.
+ */
+export function GristForm({
+  state,
+  options,
+  onChange,
+  words,
+  disabled = false,
+  idPrefix,
+  own,
+  after,
+}: {
+  state: FormState
+  /** The rows each reference can point to (useRefOptions). */
+  options: Record<string, RefOption[]>
+  onChange: (colId: string, value: FormValue) => void
+  words: FormWords
+  /** Shown but not edited: a document open read-only. */
+  disabled?: boolean
+  idPrefix?: string
+  own?: (field: Field) => FieldOwn
+  /** Drawn under a field: a link to open. */
+  after?: (field: Field, value: FormValue) => ReactNode
+}) {
+  return (
+    <>
+      {state.parsed.map(({ field: f }) => {
+        const { key, none, ...mine } = own?.(f) ?? {}
+        const value = state.value(f.colId)
+        const why = state.wrong.get(f.colId)
+        const under = after?.(f, value)
+        const row = (
+          <FieldRow
+            key={key ?? f.colId}
+            idPrefix={idPrefix}
+            field={f}
+            value={value}
+            options={f.refTable ? options[refKey(f)] : undefined}
+            error={why ? words[why] : null}
+            onChange={(v) => onChange(f.colId, v)}
+            labels={{ none: none ?? words.none, readOnly: words.readOnly }}
+            disabled={mine.disabled ?? disabled}
+            onBusy={mine.onBusy}
+            onAddFiles={mine.onAddFiles}
+            arriving={mine.arriving}
+          />
+        )
+        return under ? (
+          <div key={key ?? f.colId} className="flex flex-col gap-1">
+            {row}
+            {under}
+          </div>
+        ) : (
+          row
+        )
+      })}
+    </>
   )
 }

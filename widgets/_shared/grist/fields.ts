@@ -1,6 +1,6 @@
 import { checkGristCell, encodeGristCell, type GristColumnInfo } from "grist-widget-sdk"
 
-import { fromStored } from "./stored"
+import { fromStored } from "../stored"
 
 /** How a column is edited in the form. */
 export type FieldKind = "text" | "longText" | "number" | "int" | "bool" | "date" | "datetime" | "choice" | "choiceList" | "ref" | "files" | "readonly"

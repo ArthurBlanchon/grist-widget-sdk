@@ -200,6 +200,22 @@ describe("mergePackageJson", () => {
     expect(pkg.devDependencies["create-grist-widget"]).toBe("workspace:^")
   })
 
+  it("adds what the template's shadcn components need only to a widget whose components are that style's", () => {
+    const onBaseUi = { ...template, dependencies: { ...template.dependencies, "@base-ui/react": "^1.9.0" } }
+    const widget = { dependencies: { "radix-ui": "^1.4.3" } }
+    // components.json is the widget's own: one still on Radix keeps its components, and has no use for Base UI.
+    const kept = mergePackageJson(widget, onBaseUi, "0.3.28", "radix-nova")
+    expect(kept.pkg.dependencies["@base-ui/react"]).toBeUndefined()
+    expect(kept.changes.join()).not.toContain("@base-ui/react")
+    expect(kept.pkg.dependencies.react).toBe("^19.3.1")
+    expect(mergePackageJson(widget, onBaseUi, "0.3.28", "base-nova").pkg.dependencies["@base-ui/react"]).toBe("^1.9.0")
+    // No components.json to read: as every other dependency of the template.
+    expect(mergePackageJson(widget, onBaseUi, "0.3.28").pkg.dependencies["@base-ui/react"]).toBe("^1.9.0")
+    // One the widget already has is raised as any other.
+    const older = { dependencies: { "@base-ui/react": "^1.2.0" } }
+    expect(mergePackageJson(older, onBaseUi, "0.3.28", "radix-nova").pkg.dependencies["@base-ui/react"]).toBe("^1.9.0")
+  })
+
   it("changes nothing on a widget already on that template", () => {
     const widget = { ...structuredClone(template), name: "w", createGristWidgetVersion: "0.3.28" }
     expect(mergePackageJson(widget, template, "0.3.28").changes).toEqual([])

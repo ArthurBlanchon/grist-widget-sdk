@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 
 import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
+import { useCellLabels, valueShown } from "@shared/grist/cell"
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
@@ -22,8 +23,6 @@ export const widget = defineGristWidget({
   columns: [{ name: "Keys", allowMultiple: true, title: "Columns that identify a row" }],
 })
 
-const show = (v: unknown, blank: string) => (v === null || v === undefined || v === "" ? blank : Array.isArray(v) ? v.filter((x) => x !== "L").join(", ") : v instanceof Date ? v.toISOString().slice(0, 10) : String(v))
-
 /** Groups listed at a time, and rows shown in a group (the others are merged with it all the same). */
 const GROUPS_SHOWN = 20
 const ROWS_SHOWN = 10
@@ -33,6 +32,7 @@ export default function App() {
   const t = useMessages(messages)
   const locale = useWidgetLanguage()
   const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
+  const yesNo = useCellLabels()
   const keys = useMemo(() => (Array.isArray(w.mappings.Keys) ? w.mappings.Keys : typeof w.mappings.Keys === "string" ? [w.mappings.Keys] : []), [w.mappings.Keys])
   const records = w.records
   const rows = useMemo(() => (records ?? []) as Row[], [records])
@@ -168,7 +168,7 @@ export default function App() {
                     <label key={r.id} className="flex items-center gap-2 text-sm">
                       <input type="radio" name={`keep-${id}`} checked={r.id === keep} onChange={() => setChosen((c) => ({ ...c, [id]: r.id }))} aria-label={`${t("keep")} ${rowName(r.id)}`} className="accent-primary" />
                       <span className="w-20 shrink-0 text-muted-foreground tabular-nums">{rowName(r.id)}</span>
-                      <span className="min-w-0 flex-1 truncate">{keys.map((k) => show(r[k], t("blank"))).join(" · ")}</span>
+                      <span className="min-w-0 flex-1 truncate">{keys.map((k) => valueShown(r[k], locale, yesNo) || t("blank")).join(" · ")}</span>
                     </label>
                   ))}
                   {g.length > ROWS_SHOWN ? (

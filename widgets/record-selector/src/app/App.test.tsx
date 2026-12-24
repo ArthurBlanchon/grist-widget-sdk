@@ -29,6 +29,46 @@ describe("Record selector", () => {
     expect(options().map((o) => o.textContent)).toEqual(["AcmeLyon", "BrindilleNantes", "Éclair StudioParis"])
   })
 
+  it("AC-1, AC-2 writes a value that isn't text as the person reads it, and searches that: a date in their language, a toggle by its name, a number without thousands", async () => {
+    const day = Date.UTC(2026, 10, 4)
+    const at = Date.UTC(2026, 10, 4, 15, 30)
+    const { emulator } = renderWithGrist(<App />, {
+      widget,
+      emulator: {
+        document: {
+          generatedAt: "1970-01-01T00:00:00.000Z",
+          docName: "Visits",
+          mode: "schema+data",
+          tables: {
+            Visits: {
+              columns: { When: { type: "Date" }, Done: { type: "Bool" }, Cost: { type: "Numeric" }, Days: { type: "ChoiceList" }, At: { type: "DateTime:UTC" } },
+              rows: [
+                { id: 1, When: day / 1000, Done: true, Cost: 12345.5, Days: ["L", "Mon", "L"], At: at / 1000 },
+                { id: 2, When: null, Done: false, Cost: 1999, Days: null, At: null },
+              ],
+            },
+          },
+        },
+      },
+    })
+    emulator.setColumnMappings({ Title: "When", Subtitle: "Done", Search: ["Cost", "Days", "At"] })
+    await screen.findByRole("listbox")
+    const written = new Intl.DateTimeFormat("en", { timeZone: "UTC", dateStyle: "medium" }).format(day)
+    expect(options().map((o) => o.textContent)).toEqual([`${written}Yes`, "UntitledNo"])
+    type("yes")
+    expect(options().map((o) => o.textContent)).toEqual([`${written}Yes`])
+    // A search column is searched as it would be written: a number without a thousands separator,
+    // a list's every item (a choice named "L" too), a date and time with its time.
+    type("12345.5")
+    expect(options()).toHaveLength(1)
+    type("mon, l")
+    expect(options()).toHaveLength(1)
+    type(new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(at))
+    expect(options()).toHaveLength(1)
+    type(written.slice(0, 3))
+    expect(options()).toHaveLength(1)
+  })
+
   it("AC-2 keeps the rows whose title, subtitle or search column contains the text, ignoring case and accents", async () => {
     renderWithGrist(<App />, { widget, rows })
     await screen.findByRole("listbox")

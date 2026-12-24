@@ -40,6 +40,43 @@ describe("Grouped view", () => {
     expect(within(travel).getByText("2 rows")).toBeInTheDocument()
   })
 
+  it("AC-1, AC-4 names a group and a row as the person reads the value, and orders dates by day: a date in their language, a toggle as Yes or No", async () => {
+    const day = (d: number) => Date.UTC(2026, 10, d) / 1000
+    const written = (d: number) => new Intl.DateTimeFormat("en", { timeZone: "UTC", dateStyle: "medium" }).format(day(d) * 1000)
+    const { emulator } = renderWithGrist(<App />, {
+      widget,
+      emulator: {
+        document: {
+          generatedAt: "1970-01-01T00:00:00.000Z",
+          docName: "Visits",
+          mode: "schema+data",
+          tables: {
+            Visits: {
+              columns: { On: { type: "Date" }, At: { type: "DateTime:UTC" }, Done: { type: "Bool" }, Cost: { type: "Numeric" } },
+              rows: [
+                { id: 1, On: day(12), At: day(12) + 3600, Done: true, Cost: 1 },
+                { id: 2, On: day(4), At: day(4) + 7200, Done: false, Cost: 2 },
+                { id: 3, On: day(12), At: day(12) + 7200, Done: true, Cost: 3 },
+              ],
+            },
+          },
+        },
+      },
+    })
+    emulator.setColumnMappings({ Group: "On", Label: "Done", Value: "Cost" })
+    await screen.findByText(written(12))
+    // 4 November before 12 November: by day, not by how the language writes them.
+    expect(groupNames()).toEqual([written(4), written(12)])
+    expect(within(screen.getByText(written(12)).closest("li")!).getAllByText("Yes")).toHaveLength(2)
+    expect(within(screen.getByText(written(4)).closest("li")!).getByText("No")).toBeInTheDocument()
+    // A time groups by its day too, and is named by it; a toggle by its two names.
+    emulator.setColumnMappings({ Group: "At", Label: "Done", Value: "Cost" })
+    await waitFor(() => expect(groupNames()).toEqual([written(4), written(12)]))
+    emulator.setColumnMappings({ Group: "Done", Label: "On", Value: "Cost" })
+    await waitFor(() => expect(groupNames()).toEqual(["No", "Yes"]))
+    expect(within(screen.getByText("No").closest("li")!).getByText(written(4))).toBeInTheDocument()
+  })
+
   it("AC-2 puts blank values in a (blank) group, last", async () => {
     grouped()
     await screen.findByText("(blank)")

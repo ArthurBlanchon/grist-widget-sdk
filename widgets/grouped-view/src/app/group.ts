@@ -22,7 +22,8 @@ export function keysOf(value: unknown): string[] {
   return [keyOf(value)]
 }
 
-function keyOf(value: unknown): string {
+/** One value as its key: what rows are grouped and ordered by, whatever the language; the widget names it (`valueShown`). */
+export function keyOf(value: unknown): string {
   if (value === null || value === undefined) return BLANK
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? BLANK : value.toISOString().slice(0, 10)
   if (typeof value === "object") return JSON.stringify(value)

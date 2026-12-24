@@ -10,6 +10,8 @@ function Tabs({
   return (
     <TabsPrimitive.Root
       data-slot="tabs"
+      // Not shadcn's: the primitive is told too, so the arrow keys follow a vertical list.
+      orientation={orientation}
       data-orientation={orientation}
       className={cn(
         "group/tabs flex gap-2 data-horizontal:flex-col",

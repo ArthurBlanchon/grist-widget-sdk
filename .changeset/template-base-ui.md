@@ -8,4 +8,5 @@ Existing widgets have nothing to do: `components.json` and `src/components/ui/` 
 
 - replace each `asChild` with `render`;
 - give `type="submit"` to each `Button` that submits a form: Base UI's is `type="button"` unless told, where the Radix one was a plain `<button>`, and nothing but the form no longer saving says so;
-- put `activateOnFocus` back on `TabsList` in `tabs.tsx` if an arrow key should still show the tab it reaches: shadcn's version leaves it out.
+- put `activateOnFocus` back on `TabsList` in `tabs.tsx` if an arrow key should still show the tab it reaches: shadcn's version leaves it out;
+- pass `orientation={orientation}` to `TabsPrimitive.Root` in `tabs.tsx` if the widget has vertical tabs: shadcn's version only writes it as a data attribute, and the arrow keys then follow the horizontal order.

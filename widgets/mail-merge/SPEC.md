@@ -41,6 +41,10 @@ or No, a list as its items separated by commas, `CENSORED` for a cell the
 access rules hide, a formula's error as Grist shows it. Everything else is
 sent as written, as plain text.
 
+So an amount brings its own currency, and `{{Fee}} EUR` says
+"€1,200.50 EUR": take "EUR" out of a template written when the widget gave
+the bare number. The preview shows it before anything is sent.
+
 ## Access
 
 `full`: the Sent column is written, and the placeholders' columns that
@@ -49,7 +53,8 @@ aren't mapped are read from the table itself, which both need full access.
 ## Acceptance criteria
 
 - **AC-1** Given a subject and a message with `{{Column}}` placeholders,
-  each row's e-mail has that row's cells in them, as the table shows them.
+  each row's e-mail has that row's cells in them, as the table shows them,
+  and the preview shows what is sent, to the character.
 - **AC-2** Given a placeholder that names no column, the widget says so,
   and it is sent as written.
 - **AC-3** Given a row, Open opens its e-mail in the chosen client: a

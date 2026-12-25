@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
+import { act, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
 import App, { widget } from "./App"
@@ -75,8 +75,12 @@ describe("Mail merge", () => {
 
   it("AC-1 fills columns that aren't mapped, a reference as the text its column shows", async () => {
     // Grist sends a mapped widget only Email: Name and Club come from the table.
-    setup({ ...TEMPLATE, subject: "{{Name}}, {{Club}} club" })
-    await waitFor(async () => expect(params((await openLink("zoe@example.org")).getAttribute("href")!).get("subject")).toBe("Zoé, Chess club"))
+    const { emulator } = setup({ ...TEMPLATE, subject: "{{Name}}, {{Club}} club" })
+    const subject = async () => params((await openLink("zoe@example.org")).getAttribute("href")!).get("subject")
+    await waitFor(async () => expect(await subject()).toBe("Zoé, Chess club"))
+    // And as they are now, though what the section sends hasn't changed.
+    act(() => emulator.mutate.updateRow("Table1", 1, { Name: "Zoé Roy" }))
+    await waitFor(async () => expect(await subject()).toBe("Zoé Roy, Chess club"))
   })
 
   it("AC-1 writes a date and time on its column's clock, a formula's date as a date, and its error as Grist shows it", async () => {
@@ -97,6 +101,15 @@ describe("Mail merge", () => {
     const rows = MEMBERS.map((r) => (r.id === 1 ? { ...r, Sizes: ["L", "E", "M"] } : r))
     setup({ ...TEMPLATE, subject: "{{Name}}: {{Sizes}}" }, undefined, rows)
     await waitFor(async () => expect(params((await openLink("zoe@example.org")).getAttribute("href")!).get("subject")).toBe("Zoé: E, M"))
+  })
+
+  it.each(["mailto", "gmail", "outlook"])("AC-1 previews the e-mail as it is sent, to the character (%s)", async (client) => {
+    const rows = [{ ...MEMBERS[0]!, Name: "Zoé & Cie\nligne 2  \"fin\"" }]
+    setup({ client, subject: "Reçu {{Fee}} & 100% + «{{Name}}» #1", body: "Bonjour {{Name}},\n\n  {{Ends}}\t? a=b&c=d 👋🏽 {{Nope}}\n" }, undefined, rows)
+    const sent = params((await openLink("zoe@example.org")).getAttribute("href")!)
+    expect(screen.getByTestId("preview-subject").textContent).toBe(sent.get("su") ?? sent.get("subject"))
+    expect(screen.getByTestId("preview-body").textContent).toBe(sent.get("body")!.replace(/\r\n/g, "\n"))
+    expect(sent.get("body")).toContain("Zoé & Cie")
   })
 
   it("AC-2 says when a placeholder names no column, and keeps it as written", async () => {

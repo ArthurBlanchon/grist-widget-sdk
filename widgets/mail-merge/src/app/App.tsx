@@ -71,7 +71,7 @@ export default function App() {
   // Grist sends a mapped widget only its mapped columns: the others, which the
   // placeholders name, come from the table itself (full access, its access
   // rules applied), again on each change.
-  const { listColumns, fetchRows, mappedRecords, currentTableId: tableId } = w
+  const { listColumns, fetchRows, records, mappedRecords, currentTableId: tableId } = w
   const [read, setRead] = useState<{ tableId: string; columns: ReadonlyMap<string, GristColumnInfo>; rows: ReadonlyMap<number, GristRow> } | null>(null)
   useEffect(() => {
     if (!tableId) return
@@ -84,7 +84,7 @@ export default function App() {
       live = false
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- failed only writes the message
-  }, [listColumns, fetchRows, tableId, mappedRecords])
+  }, [listColumns, fetchRows, tableId, records])
   const table = read?.tableId === tableId ? read : null
 
   const mails = useMemo(

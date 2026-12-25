@@ -277,6 +277,7 @@ export type GristFetchedAttachmentBlob = {
 export type GristFetchSelectedOptions = {
     keepEncoded?: boolean;
     format?: "rows" | "columns" | string;
+    includeColumns?: "shown" | "normal" | "all";
     expandRefs?: boolean;
     cellFormat?: "normal" | "typed" | string;
 };
@@ -412,6 +413,12 @@ export type GristReplicaTable = {
 export type GristRequiredAccess = "none" | "read table" | "full";
 
 // @public
+export type GristRow = {
+    id: number;
+    cells: Record<string, GristCell>;
+};
+
+// @public
 export type GristRowRecord<T = Record<string, unknown>> = T & {
     id: number;
 };
@@ -425,6 +432,12 @@ export type GristSchemaTableView = GristReplicaTable & {
 export type GristSdkAlertKind = "column-mapping" | "mapping-pending" | "section-not-linked" | "source-not-wired" | "action-error" | "access-insufficient" | "map-back-skip" | "cell-issues" | "read-only";
 
 // @public
+export type GristSeenRow = {
+    id: number;
+    cells: Readonly<Record<string, GristCell | GristCell[] | undefined>>;
+};
+
+// @public
 export type GristTableNewRecord = {
     fields: Record<string, unknown>;
 };
@@ -433,7 +446,7 @@ export type GristTableNewRecord = {
 export type GristTableOperations = {
     getTableId: () => Promise<string>;
     create: (records: GristTableNewRecord | GristTableNewRecord[], options?: GristTableOpOptions) => Promise<GristMinimalRecord | GristMinimalRecord[]>;
-    update: (records: GristTableUpdateRecord | GristTableUpdateRecord[], options?: GristTableOpOptions) => Promise<void>;
+    update: (records: GristTableUpdateRecord | GristTableUpdateRecord[], options?: GristTableOpOptions & GristUpdateOptions<GristSeenRow | readonly GristSeenRow[]>) => Promise<void>;
     upsert: (records: GristTableUpsertRecord | GristTableUpsertRecord[], options?: GristTableUpsertOptions) => Promise<void>;
     destroy: (recordIds: number | number[]) => Promise<void>;
 };
@@ -441,6 +454,7 @@ export type GristTableOperations = {
 // @public
 export type GristTableOpOptions = {
     parseStrings?: boolean;
+    alert?: boolean;
 };
 
 // @public
@@ -475,6 +489,11 @@ export type GristTheme = "light" | "dark";
 
 // @public
 export type GristTranslate<K extends string = string> = (key: K, vars?: Readonly<Record<string, string | number>>) => string;
+
+// @public
+export type GristUpdateOptions<Seen = GristSeenRow> = Pick<GristTableOpOptions, "alert"> & {
+    seen?: Seen;
+};
 
 // @public
 export type GristUserActionTuple = unknown[];
@@ -573,6 +592,25 @@ export type GristWidgetRow<W> = W extends {
 export type GristWidgetStatus = "booting" | "ready" | "unavailable" | "error";
 
 // @public
+export type GristWriteCell = {
+    rowId: number | null;
+    column: string;
+    message: string;
+    now?: GristCell;
+};
+
+// @public
+export class GristWriteError extends Error {
+    constructor(reason: "invalid" | "hidden" | "conflict" | "refused", cells: readonly GristWriteCell[], message?: string, options?: ErrorOptions);
+    // (undocumented)
+    readonly cells: readonly GristWriteCell[];
+    // (undocumented)
+    readonly name = "GristWriteError";
+    // (undocumented)
+    readonly reason: "invalid" | "hidden" | "conflict" | "refused";
+}
+
+// @public
 export function httpUrl(value: unknown): string | undefined;
 
 // @public
@@ -660,10 +698,10 @@ export type UseGristResult<TRow = Record<string, unknown>, TMapped = Record<stri
     resolveMappedColumnId: (name: string) => string;
     mapBack: (patch: Partial<TMapped>) => Record<string, unknown>;
     updateRecord: {
-        (patch: GristRecordPatch<TMapped>): Promise<void>;
-        (rowId: number, patch: GristRecordPatch<TMapped>): Promise<void>;
+        (patch: GristRecordPatch<TMapped>, options?: GristUpdateOptions): Promise<void>;
+        (rowId: number, patch: GristRecordPatch<TMapped>, options?: GristUpdateOptions): Promise<void>;
     };
-    addRecord: (patch: GristRecordPatch<TMapped>) => Promise<number>;
+    addRecord: (patch: GristRecordPatch<TMapped>, options?: Pick<GristTableOpOptions, "alert">) => Promise<number>;
     currentTableId: string | null;
     readOnly: boolean;
     actionStatus: GristWidgetActionStatus;

@@ -56,6 +56,8 @@ const hueMatch = (a: Rgb, b: Rgb) => Math.cos(hue(a) - hue(b))
  * page's `<html>`. Empty when there is nothing to read them from.
  */
 export function shadcnTheme(grist: Readonly<Record<string, string>>, read: ReadColor): Record<string, string> {
+  // An older Grist sends other names: the widget keeps its own theme, whole.
+  if (!grist["bg-default"] && !grist.primary) return {}
   /** Grist's colour, else the widget's own, on the page's background when it is see-through. */
   const color = (name: string, own: string, over: Rgb = WHITE): Rgb | null => {
     const found = (grist[name] && read(grist[name])) || read(`var(${own})`)
@@ -99,11 +101,12 @@ export function shadcnTheme(grist: Readonly<Record<string, string>>, read: ReadC
   set(readableOn(surfaces, text), ...["", "card-", "popover-", "secondary-", "accent-", "sidebar-", "sidebar-accent-"].map((of) => `${of}foreground`))
   set(readableOn(surfaces, dim), "muted-foreground")
   set(readableOn([background, raised, soft], brand), "primary", "sidebar-primary")
-  // On a destructive button, it is on its own tint.
-  set(readableOn([background, raised, soft, (c) => mix(background, c, 0.2)], error), "destructive")
+  // On a destructive button, it is on its own tint, over a panel at worst.
+  set(readableOn([background, raised, soft, (c) => mix(raised, c, 0.2)], error), "destructive")
   set(readableOn(surfaces, brand, CONTROL), "ring", "sidebar-ring")
   charts.forEach((c, i) => set(readableOn([background], c, CONTROL), `chart-${i + 1}`))
   if (grist["control-border-radius"]) theme["--radius"] = grist["control-border-radius"]
-  if (grist["font-family"]) theme["--font-sans"] = grist["font-family"]
+  // An organisation's own font isn't loaded in the widget's frame: without a fallback, the page would be in a serif one.
+  if (grist["font-family"]) theme["--font-sans"] = `${grist["font-family"]}, sans-serif`
   return theme
 }

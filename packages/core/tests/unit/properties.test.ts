@@ -159,10 +159,16 @@ describe("Grist's theme stays readable", () => {
       }
       const sent = Object.fromEntries(Object.entries({ ...GRIST[appearance], primary }).filter(([name]) => !names.includes(name)))
       const theme = shadcnTheme(sent, read)
+      // An older Grist, whose names it doesn't know: the widget's own theme, whole.
+      expect(shadcnTheme({ "page-bg": "#ffffff" }, read)).toEqual({})
       const rgb = (name: string) => theme[`--${name}`]!.match(/\d+/g)!.map(Number) as unknown as Rgb
       for (const [pairs, ratio] of [[TEXT, 4.5], [CONTROLS, 3]] as const) {
         for (const [name, surfaces] of pairs) for (const surface of surfaces) expect(contrast(rgb(name), rgb(surface)), `${name} on ${surface}`).toBeGreaterThanOrEqual(ratio)
       }
+      // The button that confirms a deletion: its text on its own tint, over a panel.
+      const [card, destructive] = [rgb("card"), rgb("destructive")]
+      const tint = card.map((v, i) => Math.round(v + (destructive[i]! - v) * 0.2)) as unknown as Rgb
+      expect(contrast(destructive, tint), "destructive on its tint over card").toBeGreaterThanOrEqual(4.5)
     }))
   })
 })

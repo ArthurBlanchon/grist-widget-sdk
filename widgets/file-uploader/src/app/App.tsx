@@ -55,7 +55,7 @@ export default function App() {
   }, [fetchRows, currentKey])
 
   // The columns bring the document's locale, which the size is typed in, to a widget saved in the document.
-  const toggleSettings = () => w.listColumns(w.currentTableId ?? "").then(() => setSettings((s) => !s))
+  const toggleSettings = () => w.listColumns(w.currentTableId ?? "").catch(() => []).then(() => setSettings((s) => !s))
 
   const files: Named[] = current.map((id) => ({ id, name: names.get(id) ?? `#${id}` }))
   const busy = uploading > 0

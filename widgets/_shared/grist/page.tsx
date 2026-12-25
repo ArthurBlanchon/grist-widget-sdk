@@ -29,26 +29,35 @@ export function GristPage({ title, aside, children }: { title?: ReactNode; aside
 /** Rows drawn at a time: a table of ten thousand opens as fast as one of ten. */
 const SHOWN = 100
 
+/** The first rows, and the button that shows more of them; null when they are all there. */
+export function useFirstRows<Row>(rows: readonly Row[]): [readonly Row[], ReactNode] {
+  const t = useMessages(kitMessages)
+  const [listed, setListed] = useState(SHOWN)
+  const left = rows.length - listed
+  const more =
+    left > 0 ? (
+      <Button size="sm" variant="outline" className="shrink-0 self-start" onClick={() => setListed(listed + SHOWN)}>
+        {t("showMore", { n: Math.min(SHOWN, left), left })}
+      </Button>
+    ) : null
+  return [rows.slice(0, listed), more]
+}
+
 /** One block per row, its content laid out in a line that wraps. */
 export function GristList<Row extends { readonly id: number }>({ rows, empty, children }: { rows: readonly Row[]; empty?: ReactNode; children: (row: Row) => ReactNode }) {
   const t = useMessages(kitMessages)
-  const [listed, setListed] = useState(SHOWN)
+  const [first, more] = useFirstRows(rows)
   if (!rows.length) return <WidgetNote>{empty ?? t("noRows")}</WidgetNote>
-  const left = rows.length - listed
   return (
     <>
-      <ul className="divide-y rounded-lg border bg-card text-card-foreground">
-        {rows.slice(0, listed).map((row) => (
+      <ul className="shrink-0 divide-y rounded-lg border bg-card text-card-foreground">
+        {first.map((row) => (
           <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2">
             {children(row)}
           </li>
         ))}
       </ul>
-      {left > 0 ? (
-        <Button size="sm" variant="outline" className="self-start" onClick={() => setListed(listed + SHOWN)}>
-          {t("showMore", { n: Math.min(SHOWN, left), left })}
-        </Button>
-      ) : null}
+      {more}
     </>
   )
 }

@@ -39,6 +39,12 @@ export function cellOf(row: GristTableRow, column: string): GristCell {
 /** A column as Grist has it: its label, its type, its settings. */
 export const columnOf = (row: GristTableRow, column: string): GristColumnInfo => row[COLUMNS].get(column) ?? { colId: column }
 
+/** What a column is called in Grist. */
+export function labelOf(row: GristTableRow, column: string): string {
+  cellOf(row, column)
+  return columnOf(row, column).label?.trim() || column
+}
+
 /** What JavaScript itself, or a library, asks of any object: never a column's name when no column has it. */
 const ASKED = new Set(["then", "toJSON", "nodeType", "tagName", "asymmetricMatch", "hasAttribute"])
 

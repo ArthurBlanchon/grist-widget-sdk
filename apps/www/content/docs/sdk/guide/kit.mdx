@@ -1,10 +1,11 @@
 ---
 title: "The kit"
-description: "grist-widget-sdk/kit, the parts a widget is made of: rows as plain values, a cell shown as Grist shows it, a button that writes, a filter."
+description: "grist-widget-sdk/kit, the parts a widget is made of: rows as plain values, a table, cards, a side panel, a chart, a button that writes, a filter."
 ---
 
 `grist-widget-sdk/kit` is what most widgets would otherwise write again: a
-page, a list, a cell in its column's format, a button that writes to a row.
+page, a table, a chart, a cell in its column's format, a button that writes
+to a row.
 They are React components on shadcn's, in the theme's colours, in English and
 French.
 
@@ -77,9 +78,27 @@ so by itself.
 | --- | --- |
 | `<GristPage title aside>` | The page. Its content scrolls. |
 | `<GristList rows empty>{(r) => …}</GristList>` | One block per row, 100 at a time. |
+| `<GristTable rows columns empty onOpen>{(r) => …}</GristTable>` | A line per row, a column per id of `columns`, 100 rows at a time. `onOpen` is called with the row a person opens; what is inside goes at the end of each line. |
+| `<GristCard row title columns onOpen>…</GristCard>` | One row as a card: the column that names it, the others beside their labels, then what is inside. Lay cards out in a grid. |
+| `<GristPanel row title columns onClose>{(r) => …}</GristPanel>` | The same in a panel at the side, closed when `row` is `null`. It follows its row when someone changes it, and gives it to what is inside. |
+| `<GristChart rows type by sum>` | A `bar`, `line`, `area`, `pie`, `stacked`, `combined` or `radar` chart: the rows grouped `by` a column, and the total of `sum` for each group, or their number without it. `by={(r) => r.Due?.slice(0, 7)}` groups by month. It says which cells have no number to add. `className` gives its height. |
 | `<GristValue row column label strong>` | A cell as Grist shows it: a choice in its colours, a toggle, a link, a hidden cell or an error. `label` alone is the column's own label. |
 | `<GristButton row set>` | Writes `set` to the row. `add("Urgent")` and `remove("Urgent")` keep a list's other items. It is off in a read-only document, never writes over what someone else changed since, and says why a write failed. Takes `Button`'s `variant` and `size`. |
 | `<GristFilter column value onChange>` | A button for each choice of a Choice or ChoiceList column. `null` when none is on. |
+
+Without `columns`, a table, a card and a panel show every column of the
+section. A table whose rows open in a panel:
+
+```tsx
+const { rows } = useTable()
+const [open, setOpen] = useState<GristTableRow | null>(null)
+return (
+  <GristPage title="Orders">
+    <GristTable rows={rows} columns={["Client", "Price"]} onOpen={setOpen} />
+    <GristPanel row={open} title="Client" onClose={() => setOpen(null)} />
+  </GristPage>
+)
+```
 
 ## In a widget made from the template
 
@@ -92,8 +111,8 @@ Tailwind has to see the kit's classes. In `src/index.css`, after
 
 **shadcn's components** keep their usual path, `@/components/ui/<name>`. The
 widget's own file is used when there is one; otherwise the build takes the
-kit's: `alert`, `badge`, `button`, `card`, `dialog`, `input`, `native-select`,
-`radio-group`, `sheet`, `switch`, `tabs` and `textarea`. For TypeScript to
+kit's: `alert`, `badge`, `button`, `card`, `chart`, `dialog`, `input`,
+`native-select`, `radio-group`, `sheet`, `switch`, `tabs` and `textarea`. For TypeScript to
 find those too, in `tsconfig.app.json`:
 
 ```json

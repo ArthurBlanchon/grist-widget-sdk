@@ -8,7 +8,7 @@ import { defineConfig } from "tsup"
 const shared = "../../widgets/_shared"
 
 /** shadcn's components that need nothing more than the kit's own parts do: `grist-widget-sdk/kit/ui/<name>`. */
-const ui = ["alert", "badge", "button", "card", "dialog", "input", "native-select", "radio-group", "sheet", "switch", "tabs", "textarea"]
+const ui = ["alert", "badge", "button", "card", "chart", "dialog", "input", "native-select", "radio-group", "sheet", "switch", "tabs", "textarea"]
 
 /** Built into the kit: the few icons the parts draw, not the 44 MB they come in (NOTICE). */
 const builtIn = ["lucide-react"]

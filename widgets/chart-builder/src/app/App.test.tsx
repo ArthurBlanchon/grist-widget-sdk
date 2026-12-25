@@ -3,8 +3,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import { readGristCell, type GristReplicaDocument, type GristReplicaRow } from "grist-widget-sdk"
 
+import { buildData, KINDS, MAX_CATEGORIES, MAX_POINTS } from "@shared/grist/series"
+
 import App, { Settings, widget } from "./App"
-import { buildData, KINDS, MAX_CATEGORIES, MAX_POINTS } from "./series"
 import { demo } from "./demo"
 
 beforeAll(installJsdomStubs)

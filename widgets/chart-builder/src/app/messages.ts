@@ -2,7 +2,6 @@ import { defineMessages } from "@shared/i18n"
 
 export const messages = defineMessages({
   en: {
-    other: "Other",
     kind: "Chart",
     bar: "Bars",
     stacked: "Stacked",
@@ -15,13 +14,9 @@ export const messages = defineMessages({
     sum: "Sum",
     average: "Average",
     count: "Count",
-    blank: "(blank)",
-    label: "Category",
-    tableCaption: "The chart's data",
     empty: "Nothing to chart yet. Map a column to group by and at least one column of numbers.",
   },
   fr: {
-    other: "Autres",
     kind: "Graphique",
     bar: "Barres",
     stacked: "Empilé",
@@ -34,9 +29,6 @@ export const messages = defineMessages({
     sum: "Somme",
     average: "Moyenne",
     count: "Nombre",
-    blank: "(vide)",
-    label: "Catégorie",
-    tableCaption: "Les données du graphique",
     empty: "Rien à représenter pour l'instant. Associez une colonne de regroupement et au moins une colonne de nombres.",
   },
 })

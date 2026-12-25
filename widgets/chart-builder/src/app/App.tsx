@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from "react"
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, ComposedChart, Line, LineChart, Pie, PieChart, PolarAngleAxis, PolarGrid, Radar, RadarChart, XAxis, YAxis, Cell } from "recharts"
 
 import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
-import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@shared/ui/chart"
 import { reportUrl } from "@shared/report-url"
+import { ChartView } from "@shared/grist/chart-view"
+import { kitMessages } from "@shared/grist/kit-messages"
 import { NotCounted } from "@shared/grist/not-counted"
+import { AGGREGATES, KINDS, ORDERED_KINDS, buildData } from "@shared/grist/series"
 import { choice, defineSettings } from "@shared/grist/settings"
 import { settingsView } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { messages } from "./messages"
-import { AGGREGATES, KINDS, ORDERED_KINDS, buildData, type ChartKind } from "./series"
 
 export const widget = defineGristWidget({
   title: "Chart builder",
@@ -38,11 +38,10 @@ export const settings = defineSettings(messages, {
 
 export const Settings = settingsView(settings)
 
-const colour = (i: number) => `var(--chart-${(i % 5) + 1})`
-
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
+  const g = useMessages(kitMessages)
   const locale = useWidgetLanguage()
   const { chart: kind, aggregate: fn } = settings.read(w.widgetOptions)
 
@@ -71,8 +70,7 @@ export default function App() {
   const series = valueCols.map((col, i) => ({ key: `s${i}`, name: (labels.get(col) ?? col.replaceAll("_", " ")) + computed }))
   // The React compiler memoizes this; the rows are a section's, so it stays light.
   const rows = (w.mappedRecords ?? []).map((r) => ({ label: r.cells.Label, values: r.cells.Values }))
-  const data = buildData(rows, seriesCount, fn, t("blank"), t("other"), ORDERED_KINDS.includes(kind))
-  const config: ChartConfig = Object.fromEntries(series.map((s, i) => [s.key, { label: s.name, color: colour(i) }]))
+  const data = buildData(rows, seriesCount, fn, g("blank"), g("other"), ORDERED_KINDS.includes(kind))
   const number = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), [locale])
 
   return (
@@ -82,124 +80,11 @@ export default function App() {
       ) : (
         <>
           <NotCounted cells={rows.flatMap((r) => r.values)} />
-          <ChartContainer config={config} className="min-h-0 w-full flex-1" data-kind={kind}>
-            {chart(kind, data, series, kind === "pie" ? data.map((_, i) => colour(i)) : [])}
-          </ChartContainer>
+          <ChartView kind={kind} data={data} series={series} text={number.format} className="min-h-0 w-full flex-1" />
           {/* A pie's legend would be its slices: nothing else names its series. */}
           {kind === "pie" && computed ? <p className="text-center text-xs">{series[0]!.name}</p> : null}
-          <table className="sr-only">
-            <caption>{t("tableCaption")}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t("label")}</th>
-                {series.map((s) => (
-                  <th key={s.key} scope="col">
-                    {s.name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {data.map((d) => (
-                <tr key={d.label}>
-                  <th scope="row">{d.label}</th>
-                  {series.map((s) => (
-                    <td key={s.key}>{d[s.key] === null ? "—" : number.format(Number(d[s.key]))}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </>
       )}
     </WidgetShell>
   )
-}
-
-type Series = { key: string; name: string }
-
-/** A series is drawn through a total it doesn't have (`connectNulls`): a number alone between two of those would not be seen. */
-function chart(kind: ChartKind, data: Record<string, unknown>[], series: Series[], sliceColours: string[]) {
-  const tooltip = <ChartTooltip content={<ChartTooltipContent />} />
-  const legend = <ChartLegend content={<ChartLegendContent />} />
-  const axes = (
-    <>
-      <CartesianGrid vertical={false} />
-      <XAxis dataKey="label" tickLine={false} axisLine={false} />
-      <YAxis tickLine={false} axisLine={false} width="auto" />
-    </>
-  )
-  const fill = (s: Series) => `var(--color-${s.key})`
-  switch (kind) {
-    case "bar":
-    case "stacked":
-      return (
-        <BarChart data={data} accessibilityLayer>
-          {axes}
-          {tooltip}
-          {legend}
-          {series.map((s) => (
-            <Bar key={s.key} dataKey={s.key} name={s.name} fill={fill(s)} radius={4} stackId={kind === "stacked" ? "all" : undefined} />
-          ))}
-        </BarChart>
-      )
-    case "line":
-      return (
-        <LineChart data={data} accessibilityLayer>
-          {axes}
-          {tooltip}
-          {legend}
-          {series.map((s) => (
-            <Line connectNulls key={s.key} dataKey={s.key} name={s.name} stroke={fill(s)} strokeWidth={2} dot={false} type="monotone" />
-          ))}
-        </LineChart>
-      )
-    case "area":
-      return (
-        <AreaChart data={data} accessibilityLayer>
-          {axes}
-          {tooltip}
-          {legend}
-          {series.map((s) => (
-            <Area connectNulls key={s.key} dataKey={s.key} name={s.name} stroke={fill(s)} fill={fill(s)} fillOpacity={0.3} type="monotone" />
-          ))}
-        </AreaChart>
-      )
-    case "combined":
-      // The first series as bars, the others as lines over them.
-      return (
-        <ComposedChart data={data} accessibilityLayer>
-          {axes}
-          {tooltip}
-          {legend}
-          {series.map((s, i) =>
-            i === 0 ? <Bar key={s.key} dataKey={s.key} name={s.name} fill={fill(s)} radius={4} /> : <Line connectNulls key={s.key} dataKey={s.key} name={s.name} stroke={fill(s)} strokeWidth={2} type="monotone" />,
-          )}
-        </ComposedChart>
-      )
-    case "pie":
-      // The first series, a slice per label.
-      return (
-        <PieChart>
-          {tooltip}
-          <Pie data={data} dataKey={series[0]!.key} nameKey="label" innerRadius="40%">
-            {data.map((d, i) => (
-              <Cell key={String(d.label)} fill={sliceColours[i]} />
-            ))}
-          </Pie>
-        </PieChart>
-      )
-    case "radar":
-      return (
-        <RadarChart data={data}>
-          {tooltip}
-          {legend}
-          <PolarGrid />
-          <PolarAngleAxis dataKey="label" />
-          {series.map((s) => (
-            <Radar connectNulls key={s.key} dataKey={s.key} name={s.name} stroke={fill(s)} fill={fill(s)} fillOpacity={0.25} />
-          ))}
-        </RadarChart>
-      )
-  }
 }

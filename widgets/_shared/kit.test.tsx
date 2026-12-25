@@ -1,12 +1,14 @@
 // The kit's parts (kit.ts) on a table as a widget meets it: a cell hidden, an
 // error, a colleague at work, a document in French that no address says.
-import { useRef, type ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
 
 import { act, cleanup, fireEvent, renderWithGrist, screen, waitFor } from "grist-widget-sdk/emulator/testing"
 import { defineGristWidget, type GristReplicaDocument } from "grist-widget-sdk"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { add, GristButton, GristFilter, GristList, GristPage, GristValue, remove, shown, useTable, type GristTableRow } from "./kit"
+// GristChart loads it on demand: read here, its first load isn't in a test's wait.
+import "./grist/chart-view"
+import { add, GristButton, GristChart, GristFilter, GristList, GristPage, GristPanel, GristTable, GristValue, remove, shown, useTable, type GristTableRow } from "./kit"
 
 afterEach(() => {
   cleanup()
@@ -32,8 +34,8 @@ const tasks = {
 
 const widget = defineGristWidget({ requiredAccess: "full", cells: true })
 
-function open(App: () => ReactNode) {
-  const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: tasks, widgetInteraction: { access_level: "full" } } })
+function open(App: () => ReactNode, document = tasks) {
+  const { emulator } = renderWithGrist(<App />, { widget, emulator: { document, widgetInteraction: { access_level: "full" } } })
   return { emulator, stored: (id: number) => emulator.state.tables.get("Tasks")!.rows.find((row) => row.id === id) }
 }
 
@@ -151,5 +153,68 @@ describe("GristButton", () => {
     // Nothing to add to, and that is what it says: not how add() is used.
     fireEvent.click(screen.getByRole("button", { name: "Name" }))
     expect(await screen.findByText(/the access rules hide it/)).toBeTruthy()
+  })
+})
+
+it("GristPanel follows the row a line opened, and a button in that line isn't a click on it", async () => {
+  const { stored } = open(() => {
+    const { rows } = useTable()
+    const [opened, setOpened] = useState<GristTableRow | null>(null)
+    const cost = (row: GristTableRow, to: number) => (
+      <GristButton row={row} set={{ Cost: to }}>
+        {`Cost ${to}`}
+      </GristButton>
+    )
+    return (
+      <>
+        <GristTable rows={rows.slice(0, 1)} columns={["Title", "Cost"]} onOpen={setOpened}>
+          {(row) => cost(row, 1)}
+        </GristTable>
+        <GristPanel row={opened} title="Title" columns={["Cost"]} onClose={() => setOpened(null)}>
+          {(row) => cost(row, Number(row.Cost) + 1)}
+        </GristPanel>
+      </>
+    )
+  })
+  fireEvent.click(await screen.findByRole("button", { name: "Cost 1" }))
+  await waitFor(() => expect(stored(1)).toMatchObject({ Cost: 1 }))
+  expect(screen.queryByRole("dialog")).toBeNull()
+
+  fireEvent.click(screen.getByRole("cell", { name: "Ship" }))
+  // Each press starts from what the one before it left: the row as it was clicked would be a conflict.
+  fireEvent.click(await screen.findByRole("button", { name: "Cost 2" }))
+  fireEvent.click(await screen.findByRole("button", { name: "Cost 3" }))
+  await waitFor(() => expect(stored(1)).toMatchObject({ Cost: 3 }))
+})
+
+describe("GristChart", () => {
+  const sales = structuredClone(tasks)
+  sales.tables.Tasks!.rows = [
+    { id: 1, Title: "B", Due: 1772668800, Cost: 1.5, Tags: null },
+    { id: 2, Title: "A", Due: 1767571200, Cost: 2, Tags: null },
+    { id: 3, Title: "B", Due: null, Cost: "to agree", Tags: null },
+    { id: 4, Title: "B", Due: 1767657600, Cost: 3, Tags: null },
+  ]
+  const lines = async () => (await screen.findAllByRole("row")).slice(1).map((row) => row.textContent)
+
+  it("puts months in order and rows without one last, and says which cells it could not add", async () => {
+    open(() => <GristChart rows={useTable().rows} by={(row) => row.Due?.slice(0, 7)} sum="Cost" />, sales)
+    expect(await lines()).toEqual(["2026-015", "2026-031,5", "(blank)—"])
+    expect(screen.getByText(/to agree/)).toBeTruthy()
+  })
+
+  it("counts the rows of each group without `sum`, and refuses to add a column of texts", async () => {
+    open(() => <GristChart rows={useTable().rows} by="Title" />, sales)
+    expect(await lines()).toEqual(["B3", "A1"])
+    cleanup()
+    open(() => {
+      const { rows } = useTable()
+      try {
+        return GristChart({ rows, by: "Title", sum: "Title" })
+      } catch (error) {
+        return <p role="alert">{String(error)}</p>
+      }
+    }, sales)
+    expect((await screen.findByRole("alert")).textContent).toContain('"Title" isn\'t a column of numbers')
   })
 })

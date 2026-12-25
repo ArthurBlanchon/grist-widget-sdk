@@ -1,23 +1,30 @@
 /** The chart's data: rows grouped by their label, each series totalled. */
 
+import { gristCellText, type GristCell } from "grist-widget-sdk"
+
 export type Aggregate = "sum" | "average" | "count"
 export const AGGREGATES: readonly Aggregate[] = ["sum", "average", "count"]
 
 export type ChartKind = "bar" | "stacked" | "line" | "area" | "combined" | "pie" | "radar"
 export const KINDS: readonly ChartKind[] = ["bar", "stacked", "line", "area", "combined", "pie", "radar"]
 
-/** One point of the chart: a label, and a number per series key (`s0`, `s1`…). */
-export type Datum = { label: string } & Record<string, number | string>
+/** One point of the chart: a label, and a number per series key (`s0`, `s1`…), null for one that can't be told. */
+export type Datum = { label: string } & Record<string, number | string | null>
 
-const keyOf = (v: unknown) => {
-  if (v === null || v === undefined || v === "") return ""
-  if (v instanceof Date) return v.toISOString().slice(0, 10)
-  // Decoded, as mapped records give it: an "L" is a value (#133).
-  if (Array.isArray(v)) return v.join(", ")
-  return String(v).trim()
+/** A cell as the category it names: a date and time is its day, on its column's clock. */
+const nameOf = (cell: GristCell) => gristCellText(cell, { widgetOptions: { timeFormat: "" } }).trim()
+
+/** Whether a label leaves categories in the order of dates or numbers: one that isn't a value (blank, hidden, an error) doesn't say. */
+const inOrder = (cell: GristCell) => !("value" in cell) || cell.kind === "date" || cell.kind === "datetime" || cell.kind === "number"
+
+/** A group's total. What isn't a number (hidden, an error, a text) isn't a zero: without a number beside it, there is no total. */
+function totalOf(cells: readonly GristCell[], fn: Aggregate): number | null {
+  const numbers = cells.flatMap((cell) => (cell.kind === "number" ? cell.value : []))
+  if (fn === "count") return numbers.length
+  if (!numbers.length && (cells.length || fn === "average")) return null
+  const sum = numbers.reduce((a, b) => a + b, 0)
+  return fn === "average" ? sum / numbers.length : sum
 }
-
-const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null)
 
 /** The categories a chart of unordered ones (customers, regions) shows at most: past it, the smallest are one "Other". */
 export const MAX_CATEGORIES = 30
@@ -41,47 +48,45 @@ export const ORDERED_KINDS: readonly ChartKind[] = ["line", "area", "combined"]
  * average stays an average of the rows.
  */
 export function buildData(
-  rows: readonly { label: unknown; values: readonly unknown[] }[],
+  rows: readonly { label: GristCell; values: readonly GristCell[] }[],
   seriesCount: number,
   fn: Aggregate,
   blank: string,
   other = "Other",
   ordered = false,
 ): Datum[] {
-  const groups = new Map<string, number[][]>()
+  const groups = new Map<string, GristCell[][]>()
   let datesOrNumbers = true
   for (const r of rows) {
-    const key = keyOf(r.label) || blank
-    if (keyOf(r.label) && !(r.label instanceof Date) && typeof r.label !== "number") datesOrNumbers = false
+    const key = nameOf(r.label) || blank
+    if (!inOrder(r.label)) datesOrNumbers = false
     let g = groups.get(key)
     if (!g) groups.set(key, (g = Array.from({ length: seriesCount }, () => [])))
     for (let i = 0; i < seriesCount; i++) {
-      const n = num(r.values[i])
-      if (n !== null) g[i]!.push(n)
+      const cell = r.values[i]
+      if (cell && cell.kind !== "empty") g[i]!.push(cell)
     }
   }
-  const value = (nums: number[]) =>
-    fn === "count" ? nums.length : fn === "average" ? (nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0) : nums.reduce((a, b) => a + b, 0)
-  const merged = (list: (readonly [string, number[][]])[]) => Array.from({ length: seriesCount }, (_, i) => list.flatMap(([, g]) => g[i]!))
-  let entries: (readonly [string, number[][]])[] = [...groups.entries()]
+  const merged = (list: (readonly [string, GristCell[][]])[]) => Array.from({ length: seriesCount }, (_, i) => list.flatMap(([, g]) => g[i]!))
+  let entries: (readonly [string, GristCell[][]])[] = [...groups.entries()]
 
   if ((ordered || datesOrNumbers) && entries.length > MAX_POINTS) {
     const size = Math.ceil(entries.length / MAX_POINTS)
-    const buckets: (readonly [string, number[][]])[] = []
+    const buckets: (readonly [string, GristCell[][]])[] = []
     for (let i = 0; i < entries.length; i += size) {
       const run = entries.slice(i, i + size)
       buckets.push([run.length > 1 ? `${run[0]![0]} – ${run.at(-1)![0]}` : run[0]![0], merged(run)])
     }
     entries = buckets
   } else if (!(ordered || datesOrNumbers) && entries.length > MAX_CATEGORIES) {
-    const ranked = entries.filter(([label]) => label !== other).sort(([, a], [, b]) => Math.abs(value(b[0] ?? [])) - Math.abs(value(a[0] ?? [])))
+    const ranked = entries.filter(([label]) => label !== other).sort(([, a], [, b]) => Math.abs(totalOf(b[0] ?? [], fn) ?? 0) - Math.abs(totalOf(a[0] ?? [], fn) ?? 0))
     const kept = new Set(ranked.slice(0, MAX_CATEGORIES - 1).map(([label]) => label))
     entries = [...entries.filter(([label]) => kept.has(label)), [other, merged(entries.filter(([label]) => !kept.has(label)))]]
   }
   return entries.map(([label, g]) => {
     const d: Datum = { label }
-    g.forEach((nums, i) => {
-      d[`s${i}`] = value(nums)
+    g.forEach((cells, i) => {
+      d[`s${i}`] = totalOf(cells, fn)
     })
     return d
   })

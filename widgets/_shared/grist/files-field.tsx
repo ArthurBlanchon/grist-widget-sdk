@@ -30,6 +30,8 @@ export function FilesField({
   disabled,
   labels,
   labelledBy,
+  invalid,
+  describedBy,
   onBusy,
   onAdd,
   arriving = false,
@@ -140,6 +142,7 @@ export function FilesField({
       id={disabled ? id : undefined}
       role="group"
       aria-labelledby={labelledBy}
+      aria-describedby={invalid ? describedBy : undefined}
       data-over={over ? "" : undefined}
       onDragOver={(e) => {
         if (disabled || !hasFiles(e)) return

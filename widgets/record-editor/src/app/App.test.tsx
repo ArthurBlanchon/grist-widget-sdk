@@ -144,6 +144,21 @@ describe("Record editor", () => {
     expect(row(emulator, 1)).toMatchObject({ Due: day(2026, 4, 1), Tags: ["L", "urgent", "client"], Done: true, Tech: 1, Status: "Open" })
   })
 
+  it("AC-4 keeps a text's line breaks when it is edited, in a column that doesn't wrap", async () => {
+    const { emulator } = setup()
+    act(() => emulator.mutate.updateRow("Interventions", 1, { Title: "12 rue X\n75001 Paris" }))
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("12 rue X\n75001 Paris"))
+    type("Title", `${(screen.getByLabelText("Title") as HTMLTextAreaElement).value}!`)
+    // Someone else makes it one line meanwhile: the person's own lines stay.
+    act(() => emulator.mutate.updateRow("Interventions", 1, { Title: "Paris", Notes: "Moved" }))
+    await waitFor(() => expect(screen.getByLabelText("Notes")).toHaveValue("Moved"))
+    type("Title", `${(screen.getByLabelText("Title") as HTMLTextAreaElement).value}!`)
+    save()
+    fireEvent.click(await screen.findByRole("button", { name: "Keep mine" }))
+    save()
+    await waitFor(() => expect(row(emulator, 1)).toMatchObject({ Title: "12 rue X\n75001 Paris!!" }))
+  })
+
   it("AC-5 puts the row's values back on Cancel", async () => {
     setup()
     await screen.findByLabelText("Title")
@@ -165,6 +180,35 @@ describe("Record editor", () => {
     expect(screen.queryByText("Enter a number.")).not.toBeInTheDocument()
     expect(screen.getByText("Enter a whole number.")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
+  })
+
+  it("AC-6 never takes a date half typed, or a day that doesn't exist, for an emptied field: it says so and writes nothing", async () => {
+    // A browser's date box then gives the page an empty text, as an empty one does, and says so only here.
+    const holds = (label: string, badInput: boolean) => Object.defineProperty(screen.getByLabelText(label), "validity", { configurable: true, value: { badInput } })
+    const { emulator } = setup()
+    await screen.findByLabelText("Due")
+    const before = actionsOf(emulator).length
+    holds("Due", true)
+    type("Due", "")
+    expect(screen.getByLabelText("Due")).toHaveAccessibleDescription("This date is incomplete, or doesn't exist.")
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
+    // Erased to the end, it is empty: no event says so but the key's.
+    holds("Due", false)
+    fireEvent.keyUp(screen.getByLabelText("Due"), { key: "Backspace" })
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled()
+
+    // An empty box half filled tells the page nothing, and Enter saves without leaving it.
+    act(() => emulator.selectRow(2))
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Paint the hall"))
+    type("Title", "Paint it")
+    holds("Start", true)
+    fireEvent.keyDown(screen.getByLabelText("Start"), { key: "Enter" })
+    expect(screen.getByLabelText("Start")).toHaveAccessibleDescription("This date is incomplete, or doesn't exist.")
+    save()
+    expect(actionsOf(emulator)).toHaveLength(before)
+    // What is half typed is the row's: Cancel, or another row, starts with another box.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    expect((screen.getByLabelText("Start") as HTMLInputElement).validity.badInput).toBe(false)
   })
 
   it("AC-6 reads a number in the document's locale, which Grist writes in the widget's address", async () => {
@@ -228,9 +272,7 @@ describe("Record editor", () => {
     await waitFor(() => expect(emulator.state.selection.rowId).toBe(added.id))
   })
 
-  it("AC-9 shows Grist's error and keeps the edits when a save fails", async () => {
-    // The mapped column is removed by someone else, and the save goes out before Grist says so:
-    // Grist, and the emulator, refuse the write ("Invalid column").
+  it("AC-9 says why a save fails, once: under the field at fault, or by Save when Grist refuses the row; the edits stay", async () => {
     const withGhost = document()
     const table = withGhost.tables.Interventions!
     table.columns = { ...table.columns, Ghost: { type: "Text", label: "Ghost" } }
@@ -238,12 +280,54 @@ describe("Record editor", () => {
     emulator.setColumnMappings({ Fields: ["Title", "Ghost"] })
     emulator.selectRow(1)
     await screen.findByLabelText("Ghost")
+    // Someone else removes the column, and the save goes out before Grist says so.
     type("Ghost", "boo")
+    const { Ghost } = emulator.state.tables.get("Interventions")!.columns
     delete emulator.state.tables.get("Interventions")!.columns.Ghost
     save()
-    expect(await screen.findByText(/Grist did not save the row/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText("Ghost")).toHaveAccessibleDescription(expect.stringContaining("Grist did not save it: no such column")))
+    expect(screen.getAllByText(/did not save/)).toHaveLength(1)
+    expect(screen.getByLabelText("Ghost")).toHaveFocus()
+    // A document's rule refuses the whole row, and names no cell.
+    emulator.state.tables.get("Interventions")!.columns.Ghost = Ghost!
+    const refuses = { ...emulator.grist!.selectedTable, update: () => Promise.reject(new Error("Blocked by row update access rules")) }
+    vi.spyOn(emulator.grist!, "selectedTable", "get").mockReturnValue(refuses)
+    save()
+    expect(await screen.findByText("Grist did not save it: Blocked by row update access rules")).toBeInTheDocument()
+    expect(screen.getAllByText(/Blocked by/)).toHaveLength(1)
     expect(screen.getByLabelText("Ghost")).toHaveValue("boo")
+    expect(screen.getByLabelText("Ghost")).not.toHaveAttribute("aria-invalid")
     expect(screen.getByText("Not saved")).toBeInTheDocument()
+  })
+
+  it("AC-19 says what a cell holds that its column doesn't take, and leaves it so until its field is changed", async () => {
+    const { emulator } = setup()
+    act(() => emulator.mutate.updateRow("Interventions", 1, { Due: "soon", Done: "maybe", Tech: "Bob" }))
+    const said = (held: string) => `The cell holds “${held}”, which its column doesn't take.`
+    await waitFor(() => expect(screen.getByLabelText("Due")).toHaveAccessibleDescription(said("soon")))
+    expect(screen.getByRole("switch", { name: "Done" })).toHaveAccessibleDescription(said("maybe"))
+    expect(screen.getByLabelText("Technician")).toHaveAccessibleDescription(said("Bob"))
+    type("Title", "Boiler, again")
+    save()
+    await waitFor(() => expect(row(emulator, 1)).toMatchObject({ Title: "Boiler, again", Due: "soon", Done: "maybe", Tech: "Bob" }))
+    type("Due", "2026-03-09")
+    expect(screen.queryByText(said("soon"))).toBeNull()
+    save()
+    await waitFor(() => expect(row(emulator, 1)).toMatchObject({ Due: day(2026, 3, 9) }))
+  })
+
+  it("AC-19 empties a switch, a reference or a list that holds what its column doesn't take", async () => {
+    const { emulator } = setup()
+    act(() => emulator.mutate.updateRow("Interventions", 1, { Done: "maybe", Tech: "Bob", Tags: "loose" }))
+    expect(await screen.findByText("The cell holds “maybe”, which its column doesn't take.")).toBeInTheDocument()
+    await waitFor(() => expect(within(screen.getByLabelText("Technician")).getAllByRole("option")).toHaveLength(3))
+    for (let i = 0; i < 2; i++) {
+      fireEvent.click(screen.getByRole("switch", { name: "Done" }))
+      fireEvent.click(screen.getByRole("button", { name: "client" }))
+      type("Technician", i ? "" : "1")
+    }
+    save()
+    await waitFor(() => expect(row(emulator, 1)).toMatchObject({ Done: false, Tech: 0, Tags: null }))
   })
 
   it("AC-11 shows and writes a DateTime in the column's time zone", async () => {
@@ -270,14 +354,17 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     const doc = document()
     const table = doc.tables.Interventions!
     Object.assign(table.columns!, {
-      Ends: { type: "Date", label: "Ends", colRef: 12, isFormula: true, formula: "$Due" },
+      Ends: { type: "Date", label: "Ends", colRef: 12, isFormula: true, formula: "$Due", widgetOptions: { dateFormat: "DD/MM/YYYY" } },
       Seen: { type: "DateTime:Europe/Paris", label: "Seen", colRef: 13, isFormula: true, formula: "$Start" },
-      Lead: { type: "Ref:Technicians", label: "Lead", colRef: 14, visibleColRef: 20, isFormula: true, formula: "$Tech" },
-      Team: { type: "RefList:Technicians", label: "Team", colRef: 15, visibleColRef: 20 },
+      Lead: { type: "Ref:Technicians", label: "Lead", colRef: 14, visibleColRef: 20, displayColRef: 18, isFormula: true, formula: "$Tech" },
+      Team: { type: "RefList:Technicians", label: "Team", colRef: 15, visibleColRef: 20, displayColRef: 19 },
       Files: { type: "Attachments", label: "Files", colRef: 16 },
+      // Where Grist keeps what a reference shows.
+      gristHelper_Display: { type: "Any", colRef: 18, isFormula: true, formula: "$Lead.Name" },
+      gristHelper_Display2: { type: "Any", colRef: 19, isFormula: true, formula: "$Team.Name" },
     })
-    Object.assign(table.rows![0]!, { Ends: day(2026, 3, 2), Seen: Date.UTC(2026, 2, 29, 12, 30) / 1000, Lead: 2, Team: ["L", 1, 2], Files: ["L", 11, 12] })
-    Object.assign(table.rows![1]!, { Ends: null, Seen: null, Lead: 0, Team: null, Files: null })
+    Object.assign(table.rows![0]!, { Ends: day(2026, 3, 2), Seen: Date.UTC(2026, 2, 29, 12, 30) / 1000, Lead: 2, Team: ["L", 1, 2], Files: ["L", 11, 12], gristHelper_Display: "Marc", gristHelper_Display2: ["L", "Léa", "Marc"] })
+    Object.assign(table.rows![1]!, { Ends: null, Seen: null, Lead: 0, Team: null, Files: null, gristHelper_Display: "", gristHelper_Display2: null })
     doc.tables._grist_Attachments = {
       columns: { fileName: { type: "Text" } },
       rows: [
@@ -293,9 +380,9 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     emulator.setColumnMappings({ Fields: [] })
     emulator.selectRow(1)
     await waitFor(() => expect(screen.getByLabelText("Lead")).toHaveValue("Marc"))
-    expect(screen.getByLabelText("Ends")).toHaveValue("Mar 2, 2026")
+    expect(screen.getByLabelText("Ends")).toHaveValue("02/03/2026")
     // 12:30 UTC, read on the column's clock: 14:30 in Paris.
-    expect(screen.getByLabelText("Seen")).toHaveValue("Mar 29, 2026, 2:30 PM")
+    expect(screen.getByLabelText("Seen")).toHaveValue("2026-03-29 2:30pm")
     expect(screen.getByLabelText("Team")).toHaveValue("Léa, Marc")
     await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
     for (const label of ["Ends", "Seen", "Lead", "Team"]) expect(screen.getByLabelText(label)).toHaveAttribute("readonly")
@@ -309,8 +396,11 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
   it("AC-3 shows the rows a mapped list of references points to, a number its rows show never taken for a row", async () => {
     const doc = computed()
     // Orders shows each job's number: job 1 is No 2, and job 2 exists.
-    Object.assign(doc.tables.Interventions!.columns!, { Orders: { type: "RefList:Jobs", label: "Orders", colRef: 17, visibleColRef: 30 } })
-    Object.assign(doc.tables.Interventions!.rows![0]!, { Orders: ["L", 1, 2] })
+    Object.assign(doc.tables.Interventions!.columns!, {
+      Orders: { type: "RefList:Jobs", label: "Orders", colRef: 17, visibleColRef: 30, displayColRef: 31 },
+      gristHelper_Display3: { type: "Any", isFormula: true, formula: "$Orders.No", colRef: 31 },
+    })
+    Object.assign(doc.tables.Interventions!.rows![0]!, { Orders: ["L", 1, 2], gristHelper_Display3: ["L", 2, 1001] })
     doc.tables.Jobs = {
       columns: { No: { type: "Int", label: "No", colRef: 30 } },
       rows: [
@@ -324,7 +414,7 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     await waitFor(() => expect(screen.getByLabelText("Orders")).toHaveValue("2, 1001"))
     await waitFor(() => expect(screen.getByLabelText("Lead")).toHaveValue("Marc"))
     expect(screen.getByLabelText("Team")).toHaveValue("Léa, Marc")
-    expect(screen.getByLabelText("Ends")).toHaveValue("Mar 2, 2026")
+    expect(screen.getByLabelText("Ends")).toHaveValue("02/03/2026")
     await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
   })
 
@@ -585,17 +675,17 @@ describe("AC-13, AC-14 no field mapped: every column, set in the settings", () =
     expect(row(emulator, 1)).toMatchObject({ Title: "Fix the boiler", Tags: ["L", "urgent"], Hours: 3 })
   })
 
-  it("AC-16 shows a cell the access rules hide as Grist does, not to edit, and Save leaves it alone", async () => {
+  it("AC-16 says that the access rules hide a cell, with nothing to edit, and Save leaves it alone", async () => {
     // ["C"] is how Grist stores a cell it hides from this person, whatever its column's type.
     const doc = document()
     Object.assign(doc.tables.Interventions!.rows![0]!, { Status: ["C"], Hours: ["C"], Due: ["C"], Done: ["C"] })
     const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
     emulator.setColumnMappings({ Fields: [] })
     emulator.selectRow(1)
-    await waitFor(() => expect(screen.getByLabelText("Status")).toHaveValue("CENSORED"))
+    await waitFor(() => expect(screen.getAllByText("Hidden from you by the document's access rules.")).toHaveLength(4))
     for (const label of ["Status", "Hours", "Due", "Done"]) {
-      expect(screen.getByLabelText(label), label).toHaveValue("CENSORED")
-      expect(screen.getByLabelText(label), label).toHaveAttribute("readonly")
+      expect(screen.getByText(label), label).toBeInTheDocument()
+      expect(screen.queryByLabelText(label), label).toBeNull()
     }
     type("Notes", "Spare valve in the van")
     const before = actionsOf(emulator).length
@@ -603,6 +693,60 @@ describe("AC-13, AC-14 no field mapped: every column, set in the settings", () =
     await waitFor(() => expect(row(emulator, 1)?.Notes).toBe("Spare valve in the van"))
     expect(Object.keys(actionsOf(emulator).slice(before)[0]!.at(-1) as Record<string, unknown>)).toEqual(["Notes"])
     expect(row(emulator, 1)).toMatchObject({ Status: ["C"], Hours: ["C"], Due: ["C"], Done: ["C"] })
+  })
+
+  it("AC-17 asks for a field set as required before it saves, and never edits one set as read-only", async () => {
+    // Hours is both: read-only wins. Notes is hidden, which wins over required.
+    const { emulator } = setupAll({ formRequired: ["Title", "Status", "Hours", "Notes", "Gone"], formReadOnly: ["Hours", "Tech"], formHidden: ["Notes"] })
+    const title = await screen.findByLabelText("Title (required)")
+    expect(screen.getByLabelText("Hours")).toHaveAttribute("readonly")
+    await waitFor(() => expect(screen.getByLabelText("Technician")).toHaveAttribute("readonly"))
+    // Emptied, it says so at once; a save writes nothing, and goes to it.
+    fireEvent.change(title, { target: { value: "  " } })
+    expect(title).toHaveAccessibleDescription("Fill in this field.")
+    const before = actionsOf(emulator).length
+    save()
+    expect(title).toHaveFocus()
+    // A new row: only what was asked for and is still empty holds it back.
+    fireEvent.click(screen.getByRole("button", { name: "New" }))
+    expect(screen.queryByText("Fill in this field.")).toBeNull()
+    type("Title (required)", "Check the roof")
+    save()
+    expect(screen.getByLabelText("Status (required)")).toHaveAccessibleDescription("Fill in this field.")
+    expect(actionsOf(emulator)).toHaveLength(before)
+    type("Status (required)", "Open")
+    save()
+    await waitFor(() => expect(emulator.state.tables.get("Interventions")!.rows.at(-1)).toMatchObject({ Title: "Check the roof", Status: "Open" }))
+  })
+
+  it("AC-18 never writes over a change someone else made meanwhile: both values, and the person's choice", async () => {
+    const { emulator } = setupAll()
+    await waitFor(() => expect(within(screen.getByLabelText("Technician")).getAllByRole("option")).toHaveLength(3))
+    type("Title", "Mine")
+    type("Technician", "1")
+    type("Visits", "7")
+    act(() => emulator.mutate.updateRow("Interventions", 1, { Title: "Theirs", Tech: 0, Notes: "New notes" }))
+    // A field nobody touched follows the row.
+    await waitFor(() => expect(screen.getByLabelText("Notes")).toHaveValue("New notes"))
+    expect(screen.getByLabelText("Title")).toHaveValue("Mine")
+    const before = actionsOf(emulator).length
+    save()
+    await screen.findByText("Yours: Mine")
+    const [title, tech] = ["Yours: Mine", "Yours: Léa"].map((mine) => within(screen.getByText(mine).closest<HTMLElement>("[role=alert]")!))
+    expect(title!.getByText("Their value: Theirs")).toBeInTheDocument()
+    expect(tech!.getByText("Their value: —")).toBeInTheDocument()
+    expect(actionsOf(emulator)).toHaveLength(before)
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
+    // They change it again before the person chooses.
+    act(() => emulator.mutate.updateRow("Interventions", 1, { Title: "Theirs again" }))
+    expect(await title!.findByText("Their value: Theirs again")).toBeInTheDocument()
+    fireEvent.click(title!.getByRole("button", { name: "Take theirs" }))
+    expect(screen.getByLabelText("Title")).toHaveValue("Theirs again")
+    fireEvent.click(tech!.getByRole("button", { name: "Keep mine" }))
+    expect(screen.queryByRole("alert")).toBeNull()
+    save()
+    await waitFor(() => expect(row(emulator, 1)).toMatchObject({ Title: "Theirs again", Tech: 1, Visits: 7, Notes: "New notes" }))
+    expect(Object.keys(actionsOf(emulator).at(-1)!.at(-1) as Record<string, unknown>).sort()).toEqual(["Tech", "Visits"])
   })
 
   it("AC-14 hides a field and moves another from the settings; with Fields mapped, says the mapping decides", async () => {

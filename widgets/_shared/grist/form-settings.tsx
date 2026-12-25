@@ -5,15 +5,17 @@ import type { GristColumnInfo } from "grist-widget-sdk"
 /**
  * A row's form (form.tsx, record-sheet.tsx) as the widget's settings set it
  * (`formFields`, settings.ts), the same in every widget that has one: the
- * fields' order (`formOrder`) and the ones hidden from it (`formHidden`),
- * both lists of column ids in the widget's options, saved for everyone.
+ * fields' order (`formOrder`), and the ones hidden from it (`formHidden`), to
+ * fill in (`formRequired`) or only shown (`formReadOnly`), each a list of
+ * column ids in the widget's options, saved for everyone. Hidden wins over the
+ * others, and read-only over required.
  */
-export type FormFields = { order: string[]; hidden: string[] }
+export type FormFields = { order: string[]; hidden: string[]; required: string[]; readOnly: string[] }
 
 const strings = (saved: unknown): string[] => (Array.isArray(saved) ? saved.filter((c): c is string => typeof c === "string") : [])
 
 export function readFormFields(options: Record<string, unknown> | null): FormFields {
-  return { order: strings(options?.formOrder), hidden: strings(options?.formHidden) }
+  return { order: strings(options?.formOrder), hidden: strings(options?.formHidden), required: strings(options?.formRequired), readOnly: strings(options?.formReadOnly) }
 }
 
 /** The table's columns as the form lists them: the saved order first, then the others in the table's order. */

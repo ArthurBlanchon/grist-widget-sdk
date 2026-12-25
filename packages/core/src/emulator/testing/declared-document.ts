@@ -6,6 +6,7 @@
  * `smokeTestWidget` and `renderWithGrist({ widget })`.
  */
 
+import { storeGristValue } from "../../sdk/helpers/grist-cell"
 import { encodeGristCell } from "../../sdk/runtime/cells"
 import type { GristColumnToMap, GristReplicaDocument, GristWidgetColumnMap, UseGristOptions } from "../../sdk"
 
@@ -44,11 +45,17 @@ export function declaredDocument(columns: Column[], rows?: ReadonlyArray<Record<
         columns: Object.fromEntries(columns.map((c) => [c.name, { type: c.type }])),
         rows: given.map((row, i) => ({
           id: typeof row.id === "number" ? row.id : i + 1,
-          ...Object.fromEntries(columns.map((c) => [c.name, encodeGristCell(c.declared, row[c.name] ?? null)])),
+          ...Object.fromEntries(columns.map((c) => [c.name, storedCell(c, row[c.name] ?? null)])),
         })),
       },
     },
   }
+}
+
+/** A value as a typed read gives it, as Grist stores it: a Date column's may be its day, `"2026-01-05"`. */
+function storedCell({ type, declared }: Column, value: unknown): unknown {
+  const day = type === "Date" && typeof value === "string" ? storeGristValue(value, type) : null
+  return day?.ok ? day.stored : encodeGristCell(declared, value)
 }
 
 function sampleValue(type: string): unknown {

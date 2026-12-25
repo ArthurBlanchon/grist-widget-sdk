@@ -23,8 +23,6 @@ export const messages = defineMessages({
     failed: "Grist did not apply the change: {error}",
     readFailed: "The table's rows could not be read: {error}",
     retry: "Try again",
-    notNumber: "Enter a number.",
-    notInteger: "Enter a whole number.",
   },
   fr: {
     loading: "Lecture de la colonne…",
@@ -48,7 +46,5 @@ export const messages = defineMessages({
     failed: "Grist n'a pas appliqué la modification : {error}",
     readFailed: "Les lignes de la table n'ont pas pu être lues : {error}",
     retry: "Réessayer",
-    notNumber: "Saisissez un nombre.",
-    notInteger: "Saisissez un nombre entier.",
   },
 })

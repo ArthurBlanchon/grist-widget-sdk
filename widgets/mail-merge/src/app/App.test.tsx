@@ -171,8 +171,12 @@ describe("Mail merge", () => {
   })
 
   it("AC-8 opens the next row not yet opened or sent", async () => {
-    setup(TEMPLATE, "Done", [{ ...MEMBERS[0]!, Done: true }, ...MEMBERS.slice(1)])
-    fireEvent.click(await screen.findByRole("link", { name: "Open the next one (ana@example.org, bo@example.org)" }))
+    setup(TEMPLATE, "Done", [{ ...MEMBERS[0]!, Done: true }, ...MEMBERS.slice(1), { ...MEMBERS[0]!, id: 4 }])
+    const next = await screen.findByRole("link", { name: "Open the next one (ana@example.org, bo@example.org)" })
+    fireEvent.click(next)
+    // The browser follows the link once its click is heard: it must still be Ana's.
+    expect(next.getAttribute("href")).toMatch(/^mailto:ana@example\.org,/)
+    fireEvent.click(await screen.findByRole("link", { name: "Open the next one (zoe@example.org)" }))
     expect(await screen.findByRole("status")).toHaveTextContent("Every e-mail with an address is opened or sent.")
   })
 

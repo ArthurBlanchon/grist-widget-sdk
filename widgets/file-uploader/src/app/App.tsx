@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react"
 
-import { defineGristWidget, useMessages, type GristTranslate } from "grist-widget-sdk"
+import { defineGristWidget, gristInputText, parseGristInput, useMessages, type GristTranslate } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
@@ -53,6 +53,9 @@ export default function App() {
       live = false
     }
   }, [fetchRows, currentKey])
+
+  // The columns bring the document's locale, which the size is typed in, to a widget saved in the document.
+  const toggleSettings = () => w.listColumns(w.currentTableId ?? "").catch(() => []).then(() => setSettings((s) => !s))
 
   const files: Named[] = current.map((id) => ({ id, name: names.get(id) ?? `#${id}` }))
   const busy = uploading > 0
@@ -166,7 +169,7 @@ export default function App() {
       </section>
 
       <footer className="flex flex-col gap-2 border-t pt-2">
-        <Button type="button" size="sm" variant="ghost" className="self-start" aria-expanded={settings} onClick={() => setSettings((s) => !s)}>
+        <Button type="button" size="sm" variant="ghost" className="self-start" aria-expanded={settings} onClick={() => void toggleSettings()}>
           {t("settings")}
         </Button>
         {settings ? <Settings limits={limits} save={(next) => w.patchWidgetOptions(next)} t={t} /> : null}
@@ -175,11 +178,15 @@ export default function App() {
   )
 }
 
+/** The size is typed as a number is in a cell of the document. */
+const SIZE = { type: "Numeric" }
+
 function Settings({ limits, save, t }: { limits: Limits; save: (next: Limits) => Promise<unknown>; t: GristTranslate<keyof (typeof messages)["en"]> }) {
   const [accept, setAccept] = useState(limits.accept)
-  const [max, setMax] = useState(String(limits.maxSizeMB))
-  const n = Number(max.replace(",", "."))
-  const valid = Number.isFinite(n) && n > 0
+  const [max, setMax] = useState(gristInputText(SIZE, limits.maxSizeMB))
+  const read = parseGristInput(SIZE, max)
+  const n = read.ok ? Number(read.value) : 0
+  const valid = n > 0
 
   function submit(e: FormEvent) {
     e.preventDefault()

@@ -5,7 +5,7 @@ category: planning
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
-bundle-kb: 170
+bundle-kb: 172
 ---
 
 # Gantt chart

@@ -79,7 +79,7 @@ widget says what to change in Grist.
 | `fetchRows(tableId, options?)` | `"full"` | Any table's rows, in Grist's order (`order: "id"` or `"none"` to change it; `columns` to decode with the [replica's column metadata](/docs/sdk/design/replica-document)). |
 | `fetchRows(…, { columnar: true })` | as above | Grist's column-oriented payload (`{ id: [...], Name: [...] }`) instead. |
 | `listTables(options?)` | `"full"` | Table ids; Grist's own tables only with `{ includeSystem: true }`. |
-| `listColumns(tableId, options?)` | `"full"` | Column ids, types, labels, formulas; each column's settings (`widgetOptions`, such as a Choice column's `choices`), and for a Ref or RefList column the referenced table's column it shows (`visibleCol`). |
+| `listColumns(tableId, options?)` | `"full"` | Column ids, types, labels, formulas; each column's settings (`widgetOptions`, such as a Choice column's `choices`), and for a Ref or RefList column the referenced table's column it shows (`visibleCol`), with that column's type and settings (`shows`). |
 
 ### Writes (`"full"`)
 
@@ -88,7 +88,7 @@ widget says what to change in Grist.
 | `table` | `create`, `update`, `upsert`, `destroy` on the section's table (single or bulk). |
 | `getTable(tableId)` | The same, on any table. |
 | `applyActions(actions, options?)` | User actions applied together, e.g. schema changes with the [user action builders](/docs/sdk/api/helpers#user-actions). |
-| `readOnly` | `true` when Grist opened the document read-only (a viewer, view mode, a snapshot): every write above is refused without reaching Grist ("No write access"), and the `read-only` alert says so. Disable what would write. Widget options still save. It tells the interface what to offer; Grist itself enforces who may write. |
+| `readOnly` | `true` when Grist opened the document read-only (a viewer, view mode, a snapshot): every write above is refused without reaching Grist ("No write access"), and the `read-only` alert says so. A widget [saved in the document](/docs/sdk/guide/saved-in-the-document) learns it from the first write or upload Grist refuses. Disable what would write. Widget options still save. It tells the interface what to offer; Grist itself enforces who may write. |
 | `actionStatus` | `"idle" \| "running" \| "error"`: the last write. |
 | `actionError` | The last failed write's message, else `null`. |
 

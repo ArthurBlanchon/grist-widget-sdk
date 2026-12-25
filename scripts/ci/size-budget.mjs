@@ -16,9 +16,11 @@ import { gzipSync } from "node:zlib"
  * Measured at 93.7 KB after SDK 0.4.0 (no zod), with a 100 KB budget. The
  * chrome's languages (ADR 0021) and the SDK since brought it to 100.0 KB,
  * and tailwind-merge 3.7.1 (a patch, 2026-11-29) to 100.4 KB: raised to
- * 105 KB, about 5 % of headroom again.
+ * 105 KB, about 5 % of headroom again. 110 KB while the SDK reads a cell in
+ * two ways (ADR 0036: 103.2 KB before, 107.7 KB with both): back to 105 KB in
+ * the pull request that removes the old one.
  */
-export const SIZE_BUDGET_GZIP_BYTES = 105_000
+export const SIZE_BUDGET_GZIP_BYTES = 110_000
 
 /** Grist's plugin API as a build ships it, at the root of dist/ (create-grist-widget's src/plugin-api.mjs). */
 const PLUGIN_API = /^grist-plugin-api-.*\.js$/

@@ -77,6 +77,12 @@ describe("Bulk editor", () => {
     fireEvent.change(await screen.findByLabelText("New value for Status"), { target: { value: "Done" } })
     expect(screen.getByRole("button", { name: "Set it on 2 rows…" })).toBeEnabled()
     expect(screen.getByText(/3 rows this section shows/)).toBeInTheDocument()
+    cleanup()
+    // A number is compared, and named in the confirmation, as it is read, not as it is typed.
+    setup("Hours")
+    fireEvent.change(await screen.findByLabelText("New value for Hours"), { target: { value: "2.0" } })
+    fireEvent.click(screen.getByRole("button", { name: "Set it on 2 rows…" }))
+    expect(screen.getByText("Set Hours to “2” on 2 of the 3 rows?")).toBeInTheDocument()
   })
 
   it("AC-3 asks to confirm, naming the column, the value and the count; Cancel changes nothing", async () => {
@@ -134,7 +140,7 @@ describe("Bulk editor", () => {
 
   it("AC-5 puts text held in a date column back as that text", async () => {
     const { emulator } = setup("Due", [
-      { id: 1, Title: "Plan", Due: "2026-03" },
+      { id: 1, Title: "Plan", Due: "March 2026" },
       { id: 2, Title: "Build", Due: "soon" },
     ])
     fireEvent.change(await screen.findByLabelText("New value for Due"), { target: { value: "2026-03-09" } })
@@ -143,7 +149,7 @@ describe("Bulk editor", () => {
     await screen.findByText("2 rows updated.")
     expect(cells(emulator, "Due")).toEqual([day(3, 9), day(3, 9)])
     fireEvent.click(screen.getByRole("button", { name: "Undo" }))
-    await waitFor(() => expect(cells(emulator, "Due")).toEqual(["2026-03", "soon"]))
+    await waitFor(() => expect(cells(emulator, "Due")).toEqual(["March 2026", "soon"]))
   })
 
   it("AC-1 offers nothing typed for one column once another is mapped", async () => {

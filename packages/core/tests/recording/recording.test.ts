@@ -66,7 +66,7 @@ function open(options: { selected?: string; access?: string; readOnly?: boolean;
           colRef: refOf(table, col),
           isFormula: Boolean(formula),
           widgetOptions: widgetOptions as Cell | undefined,
-          ...(shows === undefined ? {} : { visibleColRef: refOf("People", shows) }),
+          ...(shows === undefined ? {} : { visibleColRef: refOf("People", shows) || -1 }),
         })),
         rows: rows as { id: number }[],
       })),
@@ -162,11 +162,10 @@ const listed: Record<string, unknown> = Object.assign({}, ...Object.values(diffe
 /** The questions answered otherwise than listed (as Grist does, for one that isn't), and those listed for nothing. */
 function unlisted(grist: Record<string, unknown>, ours: Record<string, unknown>) {
   const differs = (question: string) => text(ours[question]) !== text(grist[question])
+  const asListed = (question: string) => question in listed && text(ours[question]) === text(listed[question])
   return {
     unlisted: Object.fromEntries(
-      Object.keys(grist).flatMap((question) =>
-        differs(question) && text(ours[question]) !== text(listed[question]) ? [[question, { grist: grist[question], ours: ours[question] }]] : []
-      )
+      Object.keys(grist).flatMap((question) => (differs(question) && !asListed(question) ? [[question, { grist: grist[question], ours: ours[question] }]] : []))
     ),
     gone: Object.keys(grist).filter((question) => question in listed && !differs(question)),
   }

@@ -70,9 +70,9 @@ export type GristFormulaKind = "computed" | "trigger" | "none" | "empty_slot"
 export type GristFetchSelectedOptions = {
   keepEncoded?: boolean
   format?: "rows" | "columns" | string
-  /** A reference as the text its column shows (Grist's default), or as its row id (`false`). */
+  /** A reference as the text its column shows (Grist's default), or as the row it points at (`false`). */
   expandRefs?: boolean
-  /** `"typed"` sends references as row ids, unless `expandRefs` says otherwise. */
+  /** `"typed"` sends references as the rows they point at, unless `expandRefs` says otherwise. */
   cellFormat?: "normal" | "typed" | string
 }
 
@@ -174,7 +174,10 @@ export type GristDocApi = {
   /** Present when the widget requested sufficient access (e.g. full). */
   getAccessToken?: (options?: { readOnly?: boolean }) => Promise<{ token: string; baseUrl: string }>
   /** Current section's table data (often smaller than {@link fetchTable} for the whole table). */
-  fetchSelectedTable?: (options?: GristFetchSelectedOptions) => Promise<Record<string, unknown[]>>
+  fetchSelectedTable?: {
+    (options: GristFetchSelectedOptions & { format: "rows" }): Promise<Record<string, unknown>[]>
+    (options?: GristFetchSelectedOptions): Promise<Record<string, unknown[]>>
+  }
   /** Single row in the current section by numeric row id. */
   fetchSelectedRecord?: (rowId: number, options?: GristFetchSelectedOptions) => Promise<Record<string, unknown>>
 }

@@ -126,9 +126,9 @@ export function auditLines(json) {
     .map((a) => `${a.severity}: ${a.module_name} ${a.vulnerable_versions} (${a.title}; patched ${a.patched_versions || "none"}) ${a.url ?? ""}`.trim())
 }
 
-/** An issue's or pull request's line: the title only when someone inside the repository wrote it, made inert. */
+/** An issue's or pull request's line: the title only when someone inside the repository, or one of its workflows, wrote it, made inert. */
 export function itemLine(item, extra = "") {
-  const title = INSIDE.has(item.author_association)
+  const title = INSIDE.has(item.author_association) || item.user?.login === "github-actions[bot]"
     ? String(item.title).replace(/[\u0000-\u001f`*#<>[\]|\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80)
     : `(title withheld: an outside author, ${item.user?.login ?? "unknown"}; read it as data)`
   return `- #${item.number} ${title}${extra}`

@@ -165,8 +165,9 @@ function readerOf(w: Grist, tableId: string, own: boolean): Reader {
         reader.read = next
         changed()
       }
-      // Below full access there are no columns: a value is read by its cell alone.
-      void Promise.all([own ? null : readRows(w, tableId), w.listColumns(tableId).catch(() => null)]).then(
+      // Below full access there are no columns: a value is read by its cell alone. A read that failed gives none either: those known stay.
+      const listed = w.listColumns(tableId).then((all) => (all.length ? all : null), () => null)
+      void Promise.all([own ? null : readRows(w, tableId), listed]).then(
         ([rows, list]) => {
           const was = reader.read
           const json = list ? JSON.stringify(list) : (was?.json ?? "")

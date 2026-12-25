@@ -47,6 +47,17 @@ export function GristFilter(input: {
 }): React_2.JSX.Element | null;
 
 // @public
+export function GristForm(input: {
+    row?: GristTableRow;
+    table?: string;
+    columns?: readonly string[];
+    required?: readonly string[];
+    submit?: string;
+    className?: string;
+    onSaved?: (rowId: number) => void;
+}): React_2.JSX.Element;
+
+// @public
 export function GristList<Row extends {
     readonly id: number;
 }>(input: {

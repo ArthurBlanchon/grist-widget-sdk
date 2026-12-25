@@ -23,7 +23,7 @@ changed="$(git diff --name-only "origin/${BASE_REF}...HEAD" | grep -v '/CHANGELO
 echo "Changed files (vs origin/${BASE_REF}):"
 echo "$changed"
 
-if ! echo "$changed" | grep -qE '^(packages/core/src/|packages/core/kit\.css$|widgets/_shared/(kit(-settings)?\.ts$|(links|choice-colors|i18n|lib/utils)\.ts$|ui/|grist/(chart-view|form-settings|kit-messages|messages|not-counted|page|row-[a-z]+|series|settings|settings-view|shell|table|value)\.)|packages/create-grist-widget/(src|bin|scripts)/|templates/grist-widget-template-vite/)'; then
+if ! echo "$changed" | grep -qE '^(packages/core/src/|packages/core/kit\.css$|widgets/_shared/(kit(-settings)?\.ts$|(links|choice-colors|i18n|lib/utils)\.ts$|ui/|grist/(chart-view|fields?|files[a-z-]*|form-settings|grist-field|use-grist-form|kit-messages|messages|not-counted|page|row-[a-z]+|series|settings|settings-view|shell|table|value)\.)|packages/create-grist-widget/(src|bin|scripts)/|templates/grist-widget-template-vite/)'; then
   echo "No published-package source changed -- no changeset required."
   exit 0
 fi

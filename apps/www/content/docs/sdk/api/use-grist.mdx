@@ -58,7 +58,7 @@ widget says what to change in Grist.
 | Member | Type | Notes |
 | --- | --- | --- |
 | `record` | `GristRowRecord<TRow> \| null` | The selected row, raw column ids. |
-| `records` | `GristRowRecord<TRow>[] \| null` | The section's rows (what its filters show). |
+| `records` | `GristRowRecord<TRow>[] \| null` | The section's rows (what its filters show). A new array each time Grist sends them again, even for a column that isn't mapped: an effect on it can read the table again. |
 | `mode` | `"empty" \| "row" \| "new-row"` | No row, a row, or the add-row placeholder. |
 | `currentTableId` | `string \| null` | The section's table. |
 | `mappings` | `GristWidgetColumnMap` | Declared name → the Grist column id(s) mapped to it. |
@@ -79,7 +79,7 @@ widget says what to change in Grist.
 | `fetchRows(tableId, options?)` | `"full"` | Any table's rows, in Grist's order (`order: "id"` or `"none"` to change it; `columns` to decode with the [replica's column metadata](/docs/sdk/design/replica-document)). |
 | `fetchRows(…, { columnar: true })` | as above | Grist's column-oriented payload (`{ id: [...], Name: [...] }`) instead. |
 | `listTables(options?)` | `"full"` | Table ids; Grist's own tables only with `{ includeSystem: true }`. |
-| `listColumns(tableId, options?)` | `"full"` | Column ids, types, labels, formulas; each column's settings (`widgetOptions`, such as a Choice column's `choices`), and for a Ref or RefList column the referenced table's column it shows (`visibleCol`). |
+| `listColumns(tableId, options?)` | `"full"` | Column ids, types, labels, formulas; each column's settings (`widgetOptions`, such as a Choice column's `choices`), and for a Ref or RefList column the referenced table's column it shows (`visibleCol`), with that column's type and settings (`shows`). |
 
 ### Writes (`"full"`)
 

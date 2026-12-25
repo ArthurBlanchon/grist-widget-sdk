@@ -102,19 +102,31 @@ describe("Gantt chart", () => {
     expect(rows.length).toBeGreaterThan(0)
   })
 
-  it("AC-5 writes the days a moved or resized bar covers to the row's Start and End", async () => {
-    let update: ReturnType<typeof widget.useGrist>["updateRecord"] | null = null
-    function Probe() {
-      update = widget.useGrist().updateRecord
-      return <App />
+  it("AC-5 writes the days a moved or resized bar covers to the row's Start and End, and the bar follows its row", async () => {
+    const { emulator } = setup()
+    const handle = await screen.findByRole("button", { name: "Move Survey" })
+    const row = () => emulator.state.tables.get("Table1")!.rows.find((r) => r.id === 1)!
+    const left = () => parseInt(handle.closest<HTMLElement>("[style*=left]")!.style.left)
+    const drag = (name: string, from: number, to: number) => {
+      const move = (clientX: number) => fireEvent.mouseMove(document, { clientX, clientY: 10 })
+      move(from)
+      fireEvent.mouseDown(screen.getByRole("button", { name }), { button: 0, clientX: from, clientY: 10 })
+      move(from + Math.sign(to - from) * 11)
+      move(to)
+      move(to)
+      fireEvent.mouseUp(document, { clientX: to, clientY: 10 })
     }
-    const { emulator } = renderWithGrist(<Probe />, { widget, emulator: { document: doc(), widgetInteraction: { access_level: "full" } } })
-    emulator.setColumnMappings(ALL)
-    await screen.findByText("Survey")
-    // The timeline hands over local days; Grist keeps each as UTC midnight.
-    await writeDates(update!, 1, new Date(2026, 2, 9), new Date(2026, 2, 13))
-    const row = emulator.state.tables.get("Table1")!.rows.find((r) => r.id === 1)!
-    expect(row).toMatchObject({ Start: day(3, 9), End: day(3, 13) })
+    const before = left()
+    // Moved a week's width to the right, on the Weeks scale.
+    drag("Move Survey", 450, 550)
+    await waitFor(() => expect(row()).toMatchObject({ Start: day(3, 9), End: day(3, 13) }))
+    expect(left() - before).toBe(100)
+    // An end dragged past the other stops there.
+    drag("End of Survey", 0, -1e6)
+    await waitFor(() => expect(row()).toMatchObject({ Start: day(3, 9), End: day(3, 9) }))
+    // Changed elsewhere: the bar goes there.
+    act(() => void emulator.mutate.updateRow("Table1", 1, { Start: day(3, 2), End: day(3, 6) }))
+    await waitFor(() => expect(left()).toBe(before))
   })
 
   it("AC-6 leaves out rows without dates, and says how many", async () => {

@@ -285,7 +285,7 @@
     {
       "name": "GristRecordPatch",
       "kind": "type",
-      "summary": "A write under declared names: any of the mapped record's fields but its `id`."
+      "summary": "A write under declared names: any of the mapped record's fields, but not the row's own `id`, nor its `cells` when the widget reads them."
     },
     {
       "name": "GristReplicaColumn",

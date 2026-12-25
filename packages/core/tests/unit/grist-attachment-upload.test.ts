@@ -79,7 +79,7 @@ describe("uploadGristAttachment", () => {
         token: "upload-token",
         baseUrl: "https://grist.example/o/docs/api/docs/doc1",
       }),
-    } satisfies Pick<GristDocApi, "getAccessToken"> as GristDocApi
+    } satisfies Pick<GristDocApi, "getAccessToken"> as unknown as GristDocApi
 
     const file = new File(["data"], "doc.pdf", { type: "application/pdf" })
     const result = await uploadGristAttachment(docApi, file)

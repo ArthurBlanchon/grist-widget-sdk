@@ -21,7 +21,7 @@ describe("cellText", () => {
     const at = Date.UTC(2026, 11, 1, 2, 30) / 1000
     const type = "DateTime:America/New_York"
     const checked = checkGristCell(type, at)
-    for (const cell of [checked.ok && checked.value, decodeGristValue(at, { id: "At", type }), decodeGristValue(["D", at, "America/New_York"])]) {
+    for (const cell of [checked.ok && checked.value, decodeGristValue(at, { type }), decodeGristValue(["D", at, "America/New_York"])]) {
       expect(String(cellText(cell, "en")).replace(/\s/g, " ")).toBe("11/30/2026, 9:30 PM")
       expect(cellText(cell, "fr")).toBe("30/11/2026 21:30")
     }

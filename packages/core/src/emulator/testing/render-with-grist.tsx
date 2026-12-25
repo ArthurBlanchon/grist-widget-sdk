@@ -23,7 +23,8 @@ import type { CreateGristEmulatorOptions, GristEmulator } from "../create-grist-
 import { presets } from "../templates"
 
 export type RenderWithGristOptions = RenderOptions & {
-  emulator?: CreateGristEmulatorOptions
+  /** The emulator's options. Without a `document`: a table made for `widget`, or else a blank one. */
+  emulator?: Partial<CreateGristEmulatorOptions>
   /** Skip mounting the emulator; you bring your own. Useful for shared fixtures. */
   existing?: GristEmulator
   /**
@@ -86,7 +87,7 @@ export function renderWithGrist(
           document: declaredDocument(columns, options.rows),
           widgetInteraction: options.emulator?.widgetInteraction ?? { access_level: widgetOptions.requiredAccess ?? "read table" },
         }
-      : (options.emulator ?? { document: presets.blank() })
+      : { ...options.emulator, document: options.emulator?.document ?? presets.blank() }
   // A copy: the caller's options object stays as it was.
   const emulatorOptions: CreateGristEmulatorOptions = options.readOnly ? { ...base, readOnly: true } : base
   const emulator = options.existing ?? createGristEmulator(emulatorOptions)

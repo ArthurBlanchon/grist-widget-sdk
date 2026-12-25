@@ -2,7 +2,7 @@ name: Real Grist
 
 # Everything only a real Grist (Docker) shows, in one run, on demand (no
 # cron, ADR 0034): in a batch that changes the SDK, the CLI or the catalog,
-# before an npm release or a publication, and with `grist: latest` before
+# before an npm release or a publication, and with `grist: stable` before
 # the pin (GRIST_IMAGE in create-grist-widget's grist-local.mjs) moves.
 # docs/operations/testing.md (Real Grist) says when to launch it. Its job,
 # `catalog`: every catalog widget, with axe, both themes and no console
@@ -20,19 +20,19 @@ on:
       grist:
         description: Which Grist image
         type: choice
-        options: [pinned, latest]
+        options: [pinned, stable]
         default: pinned
 
 permissions: {}
 
 concurrency:
-  # A pinned and a latest run on one ref don't cancel each other.
+  # A pinned and a stable run on one ref don't cancel each other.
   group: real-grist-${{ github.ref }}-${{ inputs.grist }}
   cancel-in-progress: true
 
 env:
-  # Empty: the pinned image.
-  GRIST_IMAGE: ${{ inputs.grist == 'latest' && 'gristlabs/grist:latest' || '' }}
+  # Empty: the pinned image. `stable` is Grist's last release, `latest` a build no release carries.
+  GRIST_IMAGE: ${{ inputs.grist == 'stable' && 'gristlabs/grist:stable' || '' }}
 
 jobs:
   catalog:

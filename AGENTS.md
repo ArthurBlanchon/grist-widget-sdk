@@ -23,13 +23,13 @@ Where another file contradicts this one, this one wins.
 
 ## The contract
 
-1. **Work starts from the maintainer's brief,** in the conversation.
-   Nothing starts on a schedule. The work left is GitHub issues; a pull
-   request that finishes one says `Closes #n`, and a merged pull request
-   is the record.
-2. **Nothing waits on the maintainer unless they asked for it:** no
-   scheduled run, no bot pull request; only a release they asked for
-   waits on their approval.
+1. **Work starts from the maintainer's brief,** in the conversation. The
+   work left is GitHub issues; a pull request that finishes one says
+   `Closes #n`.
+2. **Nothing waits on the maintainer unless they asked for it:** no bot
+   pull request; one scheduled run, `grist-nightly.yml`, opens an issue
+   when Grist's latest release answers otherwise than recorded; only a
+   release they asked for waits on their approval.
 3. **Public exports only:** `grist-widget-sdk` entry points, never
    `grist-widget-sdk/src/…`. **Widgets use the SDK:** no `window.grist.*`
    in widget code.

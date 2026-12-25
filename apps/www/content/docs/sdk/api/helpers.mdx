@@ -21,7 +21,7 @@ apart by its `kind`:
 | `date` | `value`: the day, `"2026-01-05"` |
 | `datetime` | `value`: a `Date`; `timezone`: its column's |
 | `list`, `dict` | `value`: an array, or an object, of cells |
-| `ref`, `refs` | `value`: the row's id, or an array of them; `table`; `shown`: what the column shows for them, when it was read |
+| `ref`, `refs` | `value`: the row's id, or an array of them; `table`; `shown`: what the column shows for them, when it was read (for `refs` an array, of one item when the whole list is an error or hidden) |
 | `empty` | nothing: an empty text or list, no row |
 | `hidden` | nothing: the access rules hide the cell |
 | `misfit` | `text`: what the column doesn't take, `"soon"` in a Date column |

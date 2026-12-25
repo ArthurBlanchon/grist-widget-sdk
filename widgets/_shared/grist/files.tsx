@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from "react"
 
-import { useMessages, type GristRowRecord } from "grist-widget-sdk"
+import { useMessages, type GristColumnarTable } from "grist-widget-sdk"
 
 import { buttonVariants } from "@shared/ui/button"
 import { FileTextIcon } from "lucide-react"
@@ -61,14 +61,15 @@ export function useFiles(fetchBlob: Fetch, ids: readonly number[]): ReadonlyMap<
 }
 
 /** Each file's name, from Grist's attachments table, read when `ids` change; `#12` until it is known. */
-export function useFileNames(fetchRows: (tableId?: string) => Promise<GristRowRecord[]>, ids: readonly number[]): (id: number) => string {
+export function useFileNames(fetchRows: (tableId: string, options: { columnar: true }) => Promise<GristColumnarTable>, ids: readonly number[]): (id: number) => string {
   const [names, setNames] = useState<ReadonlyMap<number, string>>(new Map())
   const key = ids.join(",")
   useEffect(() => {
     if (!key) return
     let live = true
-    fetchRows("_grist_Attachments").then(
-      (rows) => live && setNames(new Map(rows.map((r) => [r.id, typeof r.fileName === "string" ? r.fileName : `#${r.id}`]))),
+    // By column: the same for a widget that reads cells and for one that doesn't.
+    fetchRows("_grist_Attachments", { columnar: true }).then(
+      ({ id, fileName = [] }) => live && setNames(new Map((id as number[]).map((n, i) => [n, typeof fileName[i] === "string" ? fileName[i] : `#${n}`]))),
       () => undefined,
     )
     return () => {

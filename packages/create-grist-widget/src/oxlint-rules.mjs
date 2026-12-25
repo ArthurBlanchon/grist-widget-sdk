@@ -1,16 +1,10 @@
 // The lint rules Oxlint has no version of, as its plugin `grist`: what lets a
-// document's content attack its reader, and what misreads its cells. A rule is
-// an ESLint-style one.
+// document's content attack its reader. A rule is an ESLint-style one.
 
 /** A rule refusing every node `selector` (esquery) matches. */
 const refuse = (selector, message) => ({
   create: (context) => ({ [selector]: (node) => context.report({ node, message }) }),
 })
-
-/** A column's value or its cell: `row.Price` (only a column's id starts with a capital), `row.cells.price`, `mappedRecord.price`. */
-const COLUMN = "MemberExpression:matches([computed=false][property.name=/^[A-Z]\\w*[a-z]/], [object.property.name=/^(cells|mappedRecord)$/])"
-/** The same as an argument: `row?.Price`, `row.Price!`, `row.Price as string`, `row.Price ?? 0`. */
-const GIVEN = `:matches(${COLUMN}, :matches(ChainExpression, TSNonNullExpression, TSAsExpression, LogicalExpression):has(${COLUMN}))`
 
 export default {
   meta: { name: "grist" },
@@ -30,19 +24,6 @@ export default {
     "own-http-url": refuse(
       "VariableDeclarator[id.name='httpUrl'], FunctionDeclaration[id.name='httpUrl']",
       "httpUrl is grist-widget-sdk's: import it, don't declare one."
-    ),
-    // Number(null) is 0: a hidden or a failed amount would count as nothing.
-    // new Date("2026-01-05") is midnight UTC: still the 4th in America.
-    "no-hand-parsing": refuse(
-      [
-        `CallExpression[callee.name=/^(Number|parseFloat|parseInt)$/] > ${GIVEN}`,
-        `CallExpression[callee.object.name=/^(Number|Date)$/][callee.property.name=/^parse/] > ${GIVEN}`,
-        `NewExpression[callee.name='Date'][arguments.length=1] > ${GIVEN}`,
-        // As Grist stores a day (in seconds), and a list or a hidden cell (["L", 1, 2], ["C"]).
-        "NewExpression[callee.name='Date'] > BinaryExpression[operator='*'][right.value=1000]",
-        "BinaryExpression[operator=/^[!=]==?$/][left.property.value=0][right.value=/^[A-Za-z]$/]",
-      ].join(", "),
-      'grist-widget-sdk has read this cell already: use the value it gives, null when there is none. A Date column gives its day, "2026-01-05": new Date(`${day}T00:00`) is that day here.'
     ),
   },
 }

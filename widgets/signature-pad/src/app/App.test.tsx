@@ -124,7 +124,7 @@ describe("Signature pad", () => {
     const before = Date.now() / 1000
     fireEvent.click(screen.getByRole("button", { name: "Save signature" }))
     await waitFor(() => expect(row(emulator).SignedBy).toBe("Marc Petit"))
-    expect(row(emulator).SignedAt as number).toBeGreaterThanOrEqual(Math.floor(before))
+    expect(Number(row(emulator).SignedAt)).toBeGreaterThanOrEqual(Math.floor(before))
   })
 
   it("AC-3 writes the signer's own day in a Date column", async () => {

@@ -199,6 +199,7 @@ export default function App() {
   const outsideChoices = (status: string) => isChoice && status !== "" && !choices.includes(status)
   const collisions = mappingCollisions(w.mappings)
   // Past its due date, unless in the last column, where finished work goes. A Date is a day: due today isn't late.
+  // oxlint-disable-next-line react/purity -- read at each render: a card becomes late as time passes
   const now = new Date()
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
   const overdue = (card: Card, due: Date | null) =>
@@ -422,7 +423,7 @@ export default function App() {
     focusCard(moved.id)
     focusAfterMove.current = null
     // When the cards change: focusCard reads them, and a move is done once they say so.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [cards])
 
   /** One step of a card from the keyboard: up or down its column (with Position), left or right a column. */
@@ -1027,7 +1028,7 @@ function useRefStatuses(
       live = false
     }
     // version stands for what may have changed the table's rows.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchRows, refTable, visibleCol, ...version])
   return refTable && read?.tableId === refTable ? { tableId: refTable, visibleCol, rows: read.rows } : null
 }

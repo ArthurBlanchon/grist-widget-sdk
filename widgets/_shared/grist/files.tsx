@@ -84,16 +84,16 @@ export function FilePreview({ file, name }: { file: Loaded | undefined; name: st
   if (!file || file.state === "loading") return <p className="text-sm text-muted-foreground">{t("loading")}</p>
   if (file.state === "error") return <p className="text-sm text-destructive">{t("fileFailed", { name })}</p>
   const kind = kindOf(file.type)
-  // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment the widget fetched
+  // oxlint-disable-next-line grist/http-url -- a blob: URL of the attachment the widget fetched
   if (kind === "image") return <img src={file.url} alt={name} className="max-h-full max-w-full object-contain" />
-  // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment the widget fetched
+  // oxlint-disable-next-line grist/http-url -- a blob: URL of the attachment the widget fetched
   if (kind === "pdf") return <iframe src={file.url} title={name} className="size-full rounded-lg" />
   return (
     <div className="flex flex-col items-center gap-2 p-4 text-center">
       <p className="text-sm">{t("fileNoPreview", { name })}</p>
       <a
         className={buttonVariants({ size: "sm" })}
-        // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment the widget fetched
+        // oxlint-disable-next-line grist/http-url -- a blob: URL of the attachment the widget fetched
         href={file.url}
         download={name}
       >
@@ -111,7 +111,7 @@ export function FileThumb({ file, name }: { file: Loaded | undefined; name: stri
     return (
       <span className={box}>
         <img
-          // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment the widget fetched
+          // oxlint-disable-next-line grist/http-url -- a blob: URL of the attachment the widget fetched
           src={file.url}
           alt=""
           className="size-full object-cover"

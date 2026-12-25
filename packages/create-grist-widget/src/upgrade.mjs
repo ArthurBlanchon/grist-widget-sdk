@@ -48,7 +48,7 @@ export const TEMPLATE_FILES = [
   ".prettierrc",
   "AGENTS.md",
   "CLAUDE.md",
-  "eslint.config.js",
+  "oxlint.config.ts",
   "src/components/theme-provider.tsx",
   "src/lib/utils.ts",
   "src/main.tsx",
@@ -63,6 +63,7 @@ export const TEMPLATE_FILES = [
  * to it (then it says which, and leaves both alone).
  */
 export const RETIRED_FILES = [
+  "eslint.config.js",
   "public/vite.svg",
   "scripts/deploy.mjs",
   "src/assets/react.svg",
@@ -123,7 +124,10 @@ export function mainFingerprint(text) {
  * refuses to write over it. Every TEMPLATE_FILES entry has one
  * (tests/upgrade.test.mjs).
  */
-export const TEMPLATE_FILE_SINCE = Object.fromEntries(TEMPLATE_FILES.map((file) => [file, "0.0.0"]))
+export const TEMPLATE_FILE_SINCE = {
+  ...Object.fromEntries(TEMPLATE_FILES.map((file) => [file, "0.0.0"])),
+  "oxlint.config.ts": "0.14.0",
+}
 
 // ---------------------------------------------------------------------------
 // Versions

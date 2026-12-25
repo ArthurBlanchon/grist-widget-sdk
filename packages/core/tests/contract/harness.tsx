@@ -12,6 +12,7 @@ import { presets, renderWithGrist, type RenderWithGristOptions } from "../../src
 export type Latest = { current: UseGristResult | null }
 
 function Probe({ latest }: { latest: Latest }) {
+  // oxlint-disable-next-line react/immutability -- how a test reads the last result
   latest.current = useGrist()
   return <span data-testid="probe">{latest.current.status}</span>
 }

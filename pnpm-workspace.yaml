@@ -38,20 +38,16 @@ catalog:
   '@dagrejs/dagre': ^3.1.4
   # The Kanban board's virtualized columns (MIT).
   '@tanstack/react-virtual': ^3.14.32
-  '@eslint/js': ^10.0.1
   '@testing-library/jest-dom': ^8.0.0
   '@testing-library/react': ^16.3.3
   '@types/node': ^26.6.11
   '@types/react': ^19.3.3
   '@types/react-dom': ^19.3.0
   '@vitejs/plugin-react': ^6.3.1
-  'eslint': ^10.13.0
-  'eslint-plugin-react-hooks': ^7.0.1
-  'globals': ^17.15.0
   'jsdom': ^31.0.1
+  'oxlint': ~1.98.0
   'shadcn': ^4.24.1
   'typescript': ~7.1.2
-  'typescript-eslint': ^8.74.0
   'vite': ^8.4.1
   'vitest': ^5.1.2
 
@@ -93,20 +89,19 @@ overrides:
   # (sanitizeDirective drops dompurifyConfig): defence in depth. Drop it once mermaid
   # requires ^3.5.0 itself (`pnpm why dompurify`).
   "dompurify@<3.5.0": ^3.5.0
-  # Security fixes for development-only dependencies (eslint, eslint-config-next,
-  # serve, api-extractor, across the workspace): each selector targets only the vulnerable
+  # Security fixes for development-only dependencies (serve, shadcn,
+  # api-extractor, across the workspace): each selector targets only the vulnerable
   # range, so nothing else in the graph moves. None of these is published
   # or shipped to a widget. Drop an entry once its parent requires the fixed
   # version itself (`pnpm why <name>`). deepmerge (via shadcn) has no fixed
   # release yet: its advisory is dismissed as a development-only tool.
   "fast-uri@<3.1.9": ^3.1.9
   "brace-expansion@<1.1.21": ^1.1.21
-  "js-yaml@>=4.0.0 <4.3.2": ^4.3.2
   "compression@<1.8.2": ^1.8.2
   # 7.1.2 fixes GHSA-ghv9-86vm-4v8m (critical: argument injection through batch files on
   # Windows), GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f (high), and 7.1.1's `%~dp0`
-  # regression for batch files. Reached through shadcn's CLI and eslint, whose ranges already
-  # allow it: a floor, dropped once `pnpm why cross-spawn` resolves 7.1.2+ without it.
+  # regression for batch files. Reached through shadcn's CLI, whose range already
+  # allows it: a floor, dropped once `pnpm why cross-spawn` resolves 7.1.2+ without it.
   "cross-spawn@>=7.0.0 <7.1.2": ^7.1.2
   # GHSA-rfgr-cjwv-66j6 (moderate: denial of service through a crafted range), reached through
   # api-extractor, whose @rushstack/node-core-library asks for an older minor.
@@ -114,8 +109,8 @@ overrides:
   "@babel/core@<7.29.1": ^7.29.13
   # 11.0.8 fixes GHSA-cf2h-pxjq-68xw (quadratic compile time), GHSA-c859-jr93-m5j4 (escape())
   # and GHSA-hqmv-qgp3-jx75 (pattern cache memory); 11.0.10 fixes GHSA-3924-r96c-gp9w. Several
-  # still ask for older ones: eslint (^10.2.5), @eslint/config-array (^10.2.4),
-  # @microsoft/api-extractor (10.2.3), @ts-morph/common (^10.0.1). Drop it only when
+  # still ask for older ones: @microsoft/api-extractor (10.2.3), @ts-morph/common
+  # (^10.0.1). Drop it only when
   # `pnpm why minimatch` shows no request below 11.0.10.
   "minimatch@>=7.0.0 <11.0.10": ^11.0.10
   # jsdom 31 parses with parse5 8.1 (its tokenizer gained flushCharacters);
@@ -131,6 +126,3 @@ allowBuilds:
   # since apps/www uses `output: "export"` (images.unoptimized), but its
   # postinstall still needs to run for `next build` to proceed.
   sharp: true
-  # unrs-resolver: native TS resolver helper pulled in by
-  # eslint-import-resolver-typescript (via eslint-config-next in apps/www).
-  unrs-resolver: true

@@ -24,7 +24,7 @@ import { extractDocSnippets, generatedDir } from "../../../../scripts/extract-do
 const execFileAsync = promisify(execFile)
 const testsDocsDir = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(testsDocsDir, "../../../..")
-const tscBin = join(repoRoot, "packages/core/node_modules/.bin/tsc")
+const tscBin = join(repoRoot, "node_modules/.bin/tsc")
 
 describe("documented code samples", () => {
   it("extracts at least one snippet per known-nonempty doc page", () => {

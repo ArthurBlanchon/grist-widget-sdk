@@ -20,6 +20,7 @@
     "version-packages": "changeset version",
     "release": "changeset publish",
     "e2e:grist": "node scripts/real-grist/e2e-grist.mjs",
+    "typecheck:widgets": "tsc -b widgets/*/tsconfig.json",
     "check:widgets": "node scripts/widgets/check-widgets.mjs",
     "new-widget": "node scripts/widgets/new-widget.mjs",
     "status": "node scripts/ci/status.mjs",
@@ -33,6 +34,7 @@
     "@changesets/cli": "^3.1.0",
     "axe-core": "4.14.1",
     "playwright": "1.65.2",
-    "turbo": "^2.11.13"
+    "turbo": "^2.11.13",
+    "typescript": "catalog:"
   }
 }

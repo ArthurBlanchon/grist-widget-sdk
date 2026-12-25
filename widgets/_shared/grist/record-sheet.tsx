@@ -127,7 +127,7 @@ export function RecordSheet({
                       target="_blank"
                       rel="noopener noreferrer"
                       title={link.url}
-                      className="flex items-center gap-1 self-start text-xs text-primary underline underline-offset-2"
+                      className="flex min-h-[24px] items-center gap-1 self-start text-xs text-primary underline underline-offset-2"
                     >
                       <ExternalLinkIcon aria-hidden="true" className="size-3.5" />
                       {g("openLink")}

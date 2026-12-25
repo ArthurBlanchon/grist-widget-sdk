@@ -2,8 +2,8 @@ import { useMemo, useState, type FormEvent } from "react"
 
 import { httpUrl, useMessages, useWidgetLanguage, type GristColumnInfo, type GristRowRecord } from "grist-widget-sdk"
 
-import { fieldOf, type Field, type FormValue } from "@shared/grist/fields"
-import { GristForm, formState, formValues, hiddenFields, useBusyFields, useRefOptions, useStoredRows } from "@shared/grist/form"
+import { fieldOf, type Field } from "@shared/grist/fields"
+import { GristForm, formState, formValues, hiddenFields, useFormDraft, useRefOptions, useStoredRows } from "@shared/grist/form"
 import { Button } from "@shared/ui/button"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@shared/ui/sheet"
 import { CheckIcon, ExternalLinkIcon, Trash2Icon, XIcon } from "lucide-react"
@@ -63,10 +63,8 @@ export function RecordSheet({
   const locale = useWidgetLanguage()
   const g = useMessages(messages)
   const [error, setError] = useState<string | null>(null)
-  const [draft, setDraft] = useState<Record<string, FormValue>>({})
+  const draft = useFormDraft(String(rowId))
   const [busy, setBusy] = useState(false)
-  const [busyFields, markBusy] = useBusyFields()
-  const uploading = busyFields.size > 0
   const [asking, setAsking] = useState(false)
   const close = onClose
   const stored = useStoredRows(fetchRows, tableId, true, version, (err) =>
@@ -78,7 +76,7 @@ export function RecordSheet({
     const read = (f: Field) => ({ cell: row ? row[f.colId] : null, stored: true })
     return [formValues(fields, read, options, locale), hiddenFields(fields, read)] as const
   }, [fields, row, options, locale])
-  const form = formState(fields, original, draft, false, hidden)
+  const form = formState(fields, original, draft.values, false, hidden)
   const { invalid } = form
 
   async function act(write: () => Promise<void>) {
@@ -95,7 +93,7 @@ export function RecordSheet({
 
   function save(e: FormEvent) {
     e.preventDefault()
-    if (readOnly || invalid || !row || uploading) return
+    if (readOnly || invalid || !row || draft.uploading) return
     if (!form.dirty) return close()
     void act(() => onSave(form.cells))
   }
@@ -118,9 +116,9 @@ export function RecordSheet({
                 idPrefix={idPrefix}
                 state={form}
                 options={options}
-                onChange={(colId, v) => setDraft((d) => ({ ...d, [colId]: v }))}
+                onChange={draft.edit}
                 disabled={readOnly}
-                own={(f) => ({ onBusy: (on) => markBusy(f.colId, on) })}
+                own={(f) => (f.kind === "files" ? draft.files(f.colId) : {})}
                 after={(f, value) => {
                   const link = f.kind === "text" || f.kind === "longText" || f.kind === "readonly" ? linkOf(value, hyperlinks.has(f.colId)) : null
                   return link ? (
@@ -167,7 +165,7 @@ export function RecordSheet({
                   <Button type="button" variant="outline" onClick={close}>
                     {g("cancel")}
                   </Button>
-                  <Button type="submit" disabled={busy || invalid || !row || uploading}>
+                  <Button type="submit" disabled={busy || invalid || !row || draft.uploading}>
                     <CheckIcon />
                     {busy ? g("saving") : g("save")}
                   </Button>

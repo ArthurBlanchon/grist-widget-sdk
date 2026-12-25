@@ -221,8 +221,11 @@ export function kitComponentsPlugin(widgetDir) {
     enforce: "pre",
     async resolveId(id, importer) {
       // "@" is the widget's src/ by now: Vite's aliases come first.
-      const name = id.startsWith(own) ? id.slice(own.length) : ""
-      if (!/^[\w-]+$/.test(name) || existsSync(`${own}${name}.tsx`)) return null
+      const file = id.replace(/\\/g, "/")
+      const name = file.startsWith(own) ? file.slice(own.length) : ""
+      if (!/^[\w-]+$/.test(name)) return null
+      const mine = await this.resolve(id, importer, { skipSelf: true })
+      if (mine) return mine
       const kit = await this.resolve(`grist-widget-sdk/kit/ui/${name}`, importer).catch(() => null)
       if (!kit) throw new Error(`@/components/ui/${name} is neither in src/components/ui/ nor in grist-widget-sdk/kit: add it with \`pnpm exec shadcn add ${name}\`.`)
       return kit

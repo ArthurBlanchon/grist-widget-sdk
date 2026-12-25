@@ -8,6 +8,7 @@
  * the reading kept, and what Grist would store wrong is refused.
  */
 
+import type { GristDocApi } from "../types"
 import { gristUrlParam } from "./url-param"
 
 /** How the document writes numbers: its locale (`"fr-FR"`), and its currency when it names one. */
@@ -22,13 +23,32 @@ export type GristInputIssue = "notNumber" | "notInteger" | "integerOutOfRange" |
 /** What `parseGristInput` returns: the value (a Date column's is its day, `"2026-03-16"`; a DateTime's a `Date`), or why there is none. */
 export type GristInputResult = { ok: true; value: string | number | boolean | Date | null } | { ok: false; issue: GristInputIssue }
 
-/** @internal The settings Grist writes in the widget's address, whatever its access; null outside Grist. */
+let fromDocument: GristDocumentSettings | null = null
+
+/**
+ * @internal The settings Grist writes in the widget's address, whatever its
+ * access; for a widget saved in the document, which has no address, those read
+ * from it. Null before that, and outside Grist.
+ */
 export function documentSettings(): GristDocumentSettings | null {
   const locale = gristUrlParam("culture")
-  if (!locale) return null
+  if (!locale) return fromDocument
   const currency = gristUrlParam("currency")
   // Grist writes USD for a document that names no currency too: its locale's then, as in its cells.
   return currency && currency !== "USD" ? { locale, currency } : { locale }
+}
+
+/** @internal Reads the document's settings, once, where no address gives them. They stay unknown if Grist refuses. */
+export async function readDocumentSettings(docApi: GristDocApi): Promise<void> {
+  if (documentSettings()) return
+  try {
+    const { documentSettings: cell } = await docApi.fetchTable("_grist_DocInfo")
+    // As Grist reads them: a document that names no locale is in American English.
+    const { locale = "en-US", currency } = JSON.parse((cell as string[])[0] || "{}") as Partial<GristDocumentSettings>
+    fromDocument = currency ? { locale, currency } : { locale }
+  } catch {
+    // Text that depends on the locale is then refused, never guessed.
+  }
 }
 
 // Numbers

@@ -92,10 +92,11 @@ gh api -X POST repos/ArthurBlanchon/grist-widget-sdk/actions/workflows/real-gris
 ```
 
 Whoever launched it reads it. The gallery step fails until a new widget or
-major is published. A failure on the pinned image is a regression. On `latest`: read the run's summary and
-screenshots, reproduce with `GRIST_IMAGE=gristlabs/grist:latest pnpm e2e:grist widgets/<slug>`,
-and fix before the pin (`packages/create-grist-widget/src/grist-local.mjs`)
-moves.
+major is published. A failure on the pinned image is a regression. On
+`latest`: read the run's summary and screenshots, reproduce with
+`pnpm e2e:grist widgets/<slug>` and `node scripts/real-grist/record.mjs
+--check` under `GRIST_IMAGE=gristlabs/grist:latest`, and fix before the pin
+(`packages/create-grist-widget/src/grist-local.mjs`) moves.
 
 By hand, `pnpm e2e:grist widgets/<slug> --build` (`--keep` leaves Grist
 running, with the document's URL) makes a document from the widget's

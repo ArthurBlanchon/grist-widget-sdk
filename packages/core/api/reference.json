@@ -285,7 +285,7 @@
     {
       "name": "GristRecordPatch",
       "kind": "type",
-      "summary": "A write under declared names: any of the mapped record's fields but its `id`."
+      "summary": "A write under declared names: any of the mapped record's fields, but not the row's own `id`, nor its `cells` when the widget reads them."
     },
     {
       "name": "GristReplicaColumn",
@@ -864,7 +864,7 @@
     {
       "name": "EmulatorActionError",
       "kind": "class",
-      "summary": "A user action the emulator could not apply (a missing row, an action it does not support): the action, and why."
+      "summary": "A user action the emulator refused: as Grist does, in its words, or because it doesn't model it."
     },
     {
       "name": "EmulatorApiBundle",

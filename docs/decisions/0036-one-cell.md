@@ -49,4 +49,5 @@ each form can be judged.
 - `checkGristCell`, `encodeGristCell`, `decodeGristValue`, `encodeGristValue`,
   `isGristCellError` and `cellText` go once the catalog's widgets read cells.
 - What a reference shows can't be asked with its row's id: it is a second read
-  of the section, from the browser's memory.
+  of the section, from the browser's memory. A change between the two gives a
+  row the name of the one before or after it, until the next read corrects it.

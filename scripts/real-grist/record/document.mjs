@@ -209,6 +209,8 @@ export const VALUES = [
   NOBODY,
   1e21,
   day,
+  // Milliseconds, as Date.now() gives: past 32 bits, Grist takes a whole number for a decimal one.
+  day * 1000,
   { $number: "NaN" },
   { $number: "Infinity" },
   true,
@@ -235,6 +237,12 @@ export const VALUES = [
   ["r", "People", [ADA, LINUS]],
   { a: 1 },
   ["O", { a: 1 }],
+  // Lists, dates and dicts as a widget reads them in an Any column.
+  { $Date: "2026-11-13T01:30:00.000Z", timezone: "Europe/Paris" },
+  [1, "a"],
+  ["E", "a"],
+  [{ $Date: "2026-11-12T00:00:00.000Z" }, { $Date: "2026-11-13T01:30:00.000Z", timezone: "Europe/Paris" }],
+  { a: { $Date: "2026-11-12T00:00:00.000Z" }, b: 1 },
   // What a widget reads and shouldn't write back.
   { $CensoredValue: {} },
   ["C"],

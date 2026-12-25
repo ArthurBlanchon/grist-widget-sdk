@@ -85,6 +85,15 @@ export const SECTIONS = ["Job", "Columns", "Access", "Acceptance criteria", "Out
 /** A widget's JavaScript budget, gzipped, unless its spec sets `bundle-kb`: the Kanban board is 98.5 KB. */
 export const DEFAULT_BUNDLE_KB = 125
 
+/**
+ * The bridge's weight, added to every widget's budget while the SDK reads a
+ * cell in two ways (ADR 0036): 4.5 KB that no widget chose. It goes, like the
+ * template's (size-budget.mjs), in the pull request that removes the old
+ * reading, where every widget fits its own spec's budget again. Nothing is
+ * released to npm or the site before that.
+ */
+const BRIDGE_KB = 5
+
 /** Problems with a built widget's size against its budget. */
 export async function checkSize(slug, spec, dir = join(WIDGETS_DIR, slug)) {
   const dist = join(dir, "dist")
@@ -96,7 +105,7 @@ export async function checkSize(slug, spec, dir = join(WIDGETS_DIR, slug)) {
   const problems = existsSync(api) ? await checkShippedPluginApi(readFileSync(api)) : [`dist/${PLUGIN_API_FILE} is missing: the page's plugin API`]
   const kb = jsGzipBytes(dist, [PLUGIN_API_FILE]) / 1000
   console.log(`  ${slug}: ${kb.toFixed(1)} KB of JavaScript (gzip), budget ${budget} KB`)
-  return kb > budget ? [...problems, `bundle: ${kb.toFixed(1)} KB gzipped, over its ${budget} KB budget`] : problems
+  return kb > budget + BRIDGE_KB ? [...problems, `bundle: ${kb.toFixed(1)} KB gzipped, over its ${budget} KB budget plus the bridge's ${BRIDGE_KB} KB`] : problems
 }
 
 /**

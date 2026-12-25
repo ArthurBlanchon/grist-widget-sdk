@@ -63,8 +63,8 @@ aren't mapped are read from the table itself, which both need full access.
   widget's options and used from then on.
 - **AC-7** Given a mapped Sent column, opening a row's e-mail sets it:
   the time for a DateTime, the day for a Date, true for a Bool.
-- **AC-8** Given Open the next one, the next row with an address and not
-  yet opened or sent is opened.
+- **AC-8** Given Open the next one, the e-mail of the person it names is
+  opened: the next row with an address and not yet opened or sent.
 - **AC-9** Given an e-mail whose link is longer than some mail apps take,
   the widget warns.
 - **AC-10** Given a browser that prefers French, the widget's text is in

@@ -49,9 +49,9 @@ coverage/
 .cache/
 *.tsbuildinfo
 
-# Generated at pack/publish time from /LICENSE (see packages/core/package.json:prepack).
+# Generated at pack/publish time from /LICENSE (see packages/create-grist-widget/package.json:prepack).
+# packages/core/LICENSE is committed: a catalog widget's build reads the SDK's notices from there.
 # packages/core/CHANGELOG.md is real and git-tracked — Changesets owns it (see .changeset/config.json).
-packages/core/LICENSE
 packages/create-grist-widget/LICENSE
 e2e-grist-output/
 # The examples' manifest a build before 0.8 generated (ADR 0023).

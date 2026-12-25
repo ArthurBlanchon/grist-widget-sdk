@@ -1009,8 +1009,9 @@ export const GanttFeatureDragHelper: FC<GanttFeatureDragHelperProps> = ({
   return (
     <div
       className={cn(
-        "group -translate-y-1/2 !cursor-col-resize absolute top-1/2 z-[3] h-full w-6 rounded-md outline-none",
-        direction === "left" ? "-left-2.5" : "-right-2.5"
+        // Inside the bar, a third of it at most: the bar next to it keeps its own end, and a short one its middle.
+        "group -translate-y-1/2 !cursor-col-resize absolute top-1/2 z-[3] h-full w-3.5 max-w-1/3 rounded-md outline-none",
+        direction === "left" ? "left-0" : "right-0"
       )}
       ref={setNodeRef}
       {...attributes}
@@ -1020,9 +1021,7 @@ export const GanttFeatureDragHelper: FC<GanttFeatureDragHelperProps> = ({
       <div
         className={cn(
           "-translate-y-1/2 absolute top-1/2 h-[80%] w-1 rounded-sm bg-muted-foreground opacity-0 transition-all",
-          direction === "left" ? "left-2.5" : "right-2.5",
-          direction === "left" ? "group-hover:left-0" : "group-hover:right-0",
-          isPressed && (direction === "left" ? "left-0" : "right-0"),
+          direction === "left" ? "-left-1" : "-right-1",
           "group-hover:opacity-100",
           isPressed && "opacity-100"
         )}
@@ -1139,6 +1138,14 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
   );
   const [startAt, setStartAt] = useState<Date>(feature.startAt);
   const [endAt, setEndAt] = useState<Date | null>(feature.endAt);
+  // The bar's own dates are a drag's: when the row's change, it takes them.
+  const dates = `${feature.startAt.getTime()} ${feature.endAt?.getTime()}`;
+  const [taken, setTaken] = useState(dates);
+  if (taken !== dates) {
+    setTaken(dates);
+    setStartAt(feature.startAt);
+    setEndAt(feature.endAt);
+  }
 
   // Memoize expensive calculations
   const width = useMemo(
@@ -1181,7 +1188,7 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
 
     setStartAt(newStartDate);
     setEndAt(newEndDate);
-  }, [gantt, mousePosition.x, previousMouseX, previousStartAt, previousEndAt]);
+  }, [gantt, mousePosition.x, previousMouseX, previousStartAt, previousEndAt, setStartAt, setEndAt]);
 
   const onDragEnd = useCallback(
     () => onMove?.(feature.id, startAt, endAt),
@@ -1195,7 +1202,7 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
     const newStartAt = getDateByMousePosition(gantt, x);
 
     setStartAt(newStartAt);
-  }, [gantt, mousePosition.x, scrollX]);
+  }, [gantt, mousePosition.x, scrollX, setStartAt]);
 
   const handleRightDragMove = useCallback(() => {
     const ganttRect = gantt.ref?.current?.getBoundingClientRect();
@@ -1204,7 +1211,7 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
     const newEndAt = getDateByMousePosition(gantt, x);
 
     setEndAt(newEndAt);
-  }, [gantt, mousePosition.x, scrollX]);
+  }, [gantt, mousePosition.x, scrollX, setEndAt]);
 
   return (
     <div
@@ -1380,7 +1387,7 @@ export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({
         if (!inViewVertically || !inViewHorizontally) return null;
         return (
           <div
-            className="absolute w-full"
+            className="pointer-events-none absolute w-full"
             key={feature.id}
             style={{
               top: `${feature.subRow * subRowHeight}px`,

@@ -20,7 +20,8 @@ import {
   type GristWidgetStatus,
 } from "./runtime/derive"
 import { mapAndCheck, type GristCellIssue } from "./runtime/cells"
-import { ALL_STREAMS, resetReferenceIds } from "./runtime/host"
+import { ALL_STREAMS, setSectionRead } from "./runtime/host"
+import type { GristCell } from "./helpers/grist-cell"
 import { resetGristReady } from "./runtime/ready"
 import {
   createGristRuntime,
@@ -39,8 +40,8 @@ export type { FetchRows, FetchRowsOptions, GristColumnInfo, ListColumnsOptions, 
 /** What the widget asks Grist for: access, columns to map, and the alerts it doesn't want. */
 export type UseGristOptions = GristRuntimeOptions
 
-/** A write under declared names: any of the mapped record's fields but its `id`. */
-export type GristRecordPatch<TMapped> = Partial<Omit<TMapped, "id">>
+/** A write under declared names: any of the mapped record's fields, but not the row's own `id`, nor its `cells` when the widget reads them. */
+export type GristRecordPatch<TMapped> = Partial<Omit<TMapped, "id" | (TMapped extends { cells: Record<string, GristCell | GristCell[] | undefined> } ? "cells" : never)>>
 
 /** Derived from the selection: no row, a row, or the add-row placeholder. */
 export type GristWidgetMode = "empty" | "row" | "new-row"
@@ -100,7 +101,8 @@ export type UseGristResult<TRow = Record<string, unknown>, TMapped = Record<stri
 
   /**
    * The document is open read-only (a viewer, a snapshot, view mode): writes
-   * are refused, and the SDK's alerts say so. Disable what would write.
+   * are refused, and the SDK's alerts say so. Disable what would write. A
+   * widget saved in the document learns it from the first write Grist refuses.
    */
   readOnly: boolean
 
@@ -151,7 +153,7 @@ function newConnection(options: UseGristOptions | undefined): GristContextValue 
 export function resetGristForTests(): void {
   resetGristReady()
   for (const s of ALL_STREAMS) s.reset()
-  resetReferenceIds()
+  setSectionRead()
 }
 
 export const GristContextProvider = GristContext.Provider
@@ -166,15 +168,24 @@ export function useGristState(connection: GristContextValue): GristRuntimeState 
   return useSyncExternalStore(runtime.subscribe, runtime.getState, serverState)
 }
 
-type Mapped<TMapped> = { record: TMapped | null; records: TMapped[] | null; issues: readonly GristCellIssue[] }
+type Mapped<TMapped> = {
+  record: GristRowRecord | null
+  records: GristRowRecord[] | null
+  mappedRecord: TMapped | null
+  mappedRecords: TMapped[] | null
+  issues: readonly GristCellIssue[]
+}
 
 const NO_ISSUES: readonly GristCellIssue[] = Object.freeze([])
 
-/** The mapped, checked record and records; recomputed only when they, the mappings or the options change. */
-function useMapped<TMapped>(state: GristRuntimeState, options: GristRuntimeOptions): Mapped<TMapped> {
+/** The record and records, as sent and mapped; recomputed only when they, the mappings or the options change. */
+function useRows<TMapped>(state: GristRuntimeState, runtime: GristRuntime): Mapped<TMapped> {
   const { record, records, mappings } = state
-  const { columns, schema } = options
-  return useMemo(() => {
+  const { columns, schema } = runtime.options
+  // Cells are read once for every component.
+  const cells = runtime.rows?.(state)
+  const decoded = useMemo(() => {
+    if (cells) return null
     const issues: GristCellIssue[] = []
     const rows =
       records && (columns?.length ? mappings !== null : true)
@@ -187,8 +198,9 @@ function useMapped<TMapped>(state: GristRuntimeState, options: GristRuntimeOptio
     const selected = mapAndCheck<TMapped>(record, columns, mappings, schema)
     if (record && !records?.some((r) => r.id === record.id)) issues.push(...selected.issues)
     const mappedRecords = rows && rows.every((r) => r !== null) ? (rows as TMapped[]) : null
-    return { record: selected.value, records: mappedRecords, issues: issues.length ? issues : NO_ISSUES }
-  }, [record, records, mappings, columns, schema])
+    return { record, records, mappedRecord: selected.value, mappedRecords, issues: issues.length ? issues : NO_ISSUES }
+  }, [cells, record, records, mappings, columns, schema])
+  return decoded ?? (cells as Mapped<TMapped>)
 }
 
 type RecordWrites = Pick<UseGristResult, "updateRecord" | "addRecord">
@@ -198,7 +210,7 @@ function recordWrites(connection: GristContextValue): RecordWrites {
   const { runtime, api } = connection
   const fieldsOf = (patch: Record<string, unknown>) => {
     const { id: _id, ...rest } = patch
-    return mapBackPatch(rest, runtime.getState().mappings ?? EMPTY_MAPPINGS, runtime.options.columns).fields
+    return mapBackPatch(rest, runtime.getState().mappings ?? EMPTY_MAPPINGS, runtime.options).fields
   }
   const updateRecord = ((a: number | Record<string, unknown>, b?: Record<string, unknown>) => {
     const rowId = typeof a === "number" ? a : runtime.getState().record?.id
@@ -206,7 +218,11 @@ function recordWrites(connection: GristContextValue): RecordWrites {
     if (typeof rowId !== "number") {
       return Promise.reject(new Error("updateRecord(): no row is selected. Pass the row id: updateRecord(rowId, patch)."))
     }
-    return api.table.update({ id: rowId, fields: fieldsOf(patch) })
+    try {
+      return api.table.update({ id: rowId, fields: fieldsOf(patch) })
+    } catch (err) {
+      return Promise.reject(err)
+    }
   }) as RecordWrites["updateRecord"]
   const addRecord = async (patch: Record<string, unknown>) => {
     const created = await api.table.create({ fields: fieldsOf(patch) })
@@ -231,10 +247,10 @@ function buildResult<TRow, TMapped>(
     status,
     error: deriveError(state),
     theme: state.theme,
-    record: state.record as GristRowRecord<TRow> | null,
-    records: state.records as GristRowRecord<TRow>[] | null,
-    mappedRecord: mapped.record,
-    mappedRecords: mapped.records,
+    record: mapped.record as GristRowRecord<TRow> | null,
+    records: mapped.records as GristRowRecord<TRow>[] | null,
+    mappedRecord: mapped.mappedRecord,
+    mappedRecords: mapped.mappedRecords,
     cellIssues: mapped.issues,
     mappings: state.mappings ?? EMPTY_MAPPINGS,
     columnMappingStatus: deriveColumnMappingStatus(columns, state.mappings),
@@ -272,14 +288,14 @@ function useGristResult<TRow, TMapped>(connection: GristContextValue): UseGristR
   )
   const mapBack = useCallback(
     (patch: Partial<TMapped>) => {
-      const { fields, skipped } = mapBackPatch(patch as Record<string, unknown>, mappings, runtime.options.columns)
+      const { fields, skipped } = mapBackPatch(patch as Record<string, unknown>, mappings, runtime.options)
       const previous = runtime.getState().mapBackSkipped
       if (previous.join("\0") !== skipped.join("\0")) runtime.update({ mapBackSkipped: skipped })
       return fields
     },
     [mappings, runtime]
   )
-  const mapped = useMapped<TMapped>(state, runtime.options)
+  const mapped = useRows<TMapped>(state, runtime)
   const writes = useMemo(() => recordWrites(connection), [connection])
   return useMemo(
     () => buildResult<TRow, TMapped>(state, mapped, connection, mapBack, resolveMappedColumnId, writes),
@@ -337,6 +353,6 @@ export function useNearestGristState(): {
 } {
   const connection = useContext(GristContext)
   const state = useGristState(connection ?? DETACHED)
-  const { issues } = useMapped(state, (connection ?? DETACHED).runtime.options)
+  const { issues } = useRows(state, (connection ?? DETACHED).runtime)
   return { connection, state, cellIssues: issues }
 }

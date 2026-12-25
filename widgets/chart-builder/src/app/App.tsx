@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ComposedChart, Line, LineChart, Pie, PieChart, PolarAngleAxis, PolarGrid, Radar, RadarChart, XAxis, YAxis, Cell } from "recharts"
 
-import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
 import { Button } from "@shared/ui/button"
@@ -18,6 +18,7 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "read table",
+  cells: true,
   // Reading the columns' labels is refused below full access, as expected: nothing to tell the person.
   suppressAlerts: ["access-insufficient"],
   // Options carry their version (ADR 0017): version 1, read as before.
@@ -27,6 +28,9 @@ export const widget = defineGristWidget({
     { name: "Values", type: "Numeric,Int", allowMultiple: true, title: "Numbers to chart (a series each)" },
   ],
 })
+
+/** The cells without a number that the widget names at most. */
+const LEFT_SHOWN = 3
 
 const colour = (i: number) => `var(--chart-${(i % 5) + 1})`
 
@@ -58,7 +62,10 @@ export default function App() {
 
   const series = valueCols.map((col, i) => ({ key: `s${i}`, name: labels.get(col) ?? col.replaceAll("_", " ") }))
   // The React compiler memoizes this; the rows are a section's, so it stays light.
-  const data = buildData((w.mappedRecords ?? []).map((r) => ({ label: r.Label, values: r.Values ?? [] })), seriesCount, fn, t("blank"), t("other"), ORDERED_KINDS.includes(kind))
+  const rows = (w.mappedRecords ?? []).map((r) => ({ label: r.cells.Label, values: r.cells.Values }))
+  const data = buildData(rows, seriesCount, fn, t("blank"), t("other"), ORDERED_KINDS.includes(kind))
+  const left = rows.flatMap((r) => r.values).filter((cell) => cell.kind !== "number" && cell.kind !== "empty")
+  const leftTexts = [...new Set(left.map((cell) => gristCellText(cell)))]
   const config: ChartConfig = Object.fromEntries(series.map((s, i) => [s.key, { label: s.name, color: colour(i) }]))
   const number = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), [locale])
 
@@ -87,6 +94,11 @@ export default function App() {
         <WidgetNote>{t("empty")}</WidgetNote>
       ) : (
         <>
+          {left.length ? (
+            <p role="status" className="text-xs text-muted-foreground">
+              {t("left", { n: left.length, cells: leftTexts.slice(0, LEFT_SHOWN).join(", ") + (leftTexts.length > LEFT_SHOWN ? "…" : "") })}
+            </p>
+          ) : null}
           <ChartContainer config={config} className="min-h-0 w-full flex-1" data-kind={kind}>
             {chart(kind, data, series, kind === "pie" ? data.map((_, i) => colour(i)) : [])}
           </ChartContainer>
@@ -107,7 +119,7 @@ export default function App() {
                 <tr key={d.label}>
                   <th scope="row">{d.label}</th>
                   {series.map((s) => (
-                    <td key={s.key}>{number.format(Number(d[s.key]))}</td>
+                    <td key={s.key}>{d[s.key] === null ? "—" : number.format(Number(d[s.key]))}</td>
                   ))}
                 </tr>
               ))}
@@ -121,6 +133,7 @@ export default function App() {
 
 type Series = { key: string; name: string }
 
+/** A series is drawn through a total it doesn't have (`connectNulls`): a number alone between two of those would not be seen. */
 function chart(kind: ChartKind, data: Record<string, unknown>[], series: Series[], sliceColours: string[]) {
   const tooltip = <ChartTooltip content={<ChartTooltipContent />} />
   const legend = <ChartLegend content={<ChartLegendContent />} />
@@ -152,7 +165,7 @@ function chart(kind: ChartKind, data: Record<string, unknown>[], series: Series[
           {tooltip}
           {legend}
           {series.map((s) => (
-            <Line key={s.key} dataKey={s.key} name={s.name} stroke={fill(s)} strokeWidth={2} dot={false} type="monotone" />
+            <Line connectNulls key={s.key} dataKey={s.key} name={s.name} stroke={fill(s)} strokeWidth={2} dot={false} type="monotone" />
           ))}
         </LineChart>
       )
@@ -163,7 +176,7 @@ function chart(kind: ChartKind, data: Record<string, unknown>[], series: Series[
           {tooltip}
           {legend}
           {series.map((s) => (
-            <Area key={s.key} dataKey={s.key} name={s.name} stroke={fill(s)} fill={fill(s)} fillOpacity={0.3} type="monotone" />
+            <Area connectNulls key={s.key} dataKey={s.key} name={s.name} stroke={fill(s)} fill={fill(s)} fillOpacity={0.3} type="monotone" />
           ))}
         </AreaChart>
       )
@@ -175,7 +188,7 @@ function chart(kind: ChartKind, data: Record<string, unknown>[], series: Series[
           {tooltip}
           {legend}
           {series.map((s, i) =>
-            i === 0 ? <Bar key={s.key} dataKey={s.key} name={s.name} fill={fill(s)} radius={4} /> : <Line key={s.key} dataKey={s.key} name={s.name} stroke={fill(s)} strokeWidth={2} type="monotone" />,
+            i === 0 ? <Bar key={s.key} dataKey={s.key} name={s.name} fill={fill(s)} radius={4} /> : <Line connectNulls key={s.key} dataKey={s.key} name={s.name} stroke={fill(s)} strokeWidth={2} type="monotone" />,
           )}
         </ComposedChart>
       )
@@ -199,7 +212,7 @@ function chart(kind: ChartKind, data: Record<string, unknown>[], series: Series[
           <PolarGrid />
           <PolarAngleAxis dataKey="label" />
           {series.map((s) => (
-            <Radar key={s.key} dataKey={s.key} name={s.name} stroke={fill(s)} fill={fill(s)} fillOpacity={0.25} />
+            <Radar connectNulls key={s.key} dataKey={s.key} name={s.name} stroke={fill(s)} fill={fill(s)} fillOpacity={0.25} />
           ))}
         </RadarChart>
       )

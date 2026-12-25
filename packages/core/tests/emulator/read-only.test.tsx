@@ -15,7 +15,7 @@ afterEach(() => {
 
 describe("a document open read-only, in the emulator", () => {
   it("refuses every table write as Grist does, selectedTable and getTable included", async () => {
-    const emu = createGristEmulator({ document: presets.todoList(), readOnly: true })
+    const emu = createGristEmulator({ document: presets.todoList(), readOnly: true, widgetInteraction: { access_level: "full" } })
     const g = emu.grist!
     await expect(g.selectedTable.update({ id: 1, fields: { title: "x" } })).rejects.toThrow("No write access")
     await expect(g.getTable("Tasks").create({ fields: { title: "x" } })).rejects.toThrow("No write access")

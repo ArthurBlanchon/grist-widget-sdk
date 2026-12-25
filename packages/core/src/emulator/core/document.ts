@@ -1,8 +1,8 @@
-import { inferDisplayHelpersByRef } from "./display-helpers"
 import { normalizeReplicaDocumentInput } from "../../sdk/helpers/replica-normalize"
-import { coerceGristDocApiRefRowId } from "../../sdk/helpers/grist-value-codec"
 import type { GristReplicaDocument, GristReplicaTable } from "../../sdk/replica-document"
 import type { GristRowRecord } from "../../sdk/types"
+import { givenCell } from "./cells"
+import { followReference } from "./columnar"
 import type { EmulatorColumn, EmulatorDocumentState, EmulatorTable } from "./types"
 
 const SYSTEM_COLUMN = "id"
@@ -96,7 +96,8 @@ function buildTable(tableId: string, input: CreateDocumentTableInput): EmulatorT
     tableId,
     label: input.label,
     columns,
-    rows: rows.map((row) => ({ ...row })),
+    // A row has a cell in every column, as in Grist.
+    rows: rows.map((row) => ({ id: row.id, ...Object.fromEntries(Object.entries(columns).map(([col, { type }]) => [col, givenCell(row[col], type)])) })),
   }
 }
 
@@ -144,7 +145,7 @@ export function createDocument(input: CreateDocumentInput): EmulatorDocumentStat
 
 export function getTable(state: EmulatorDocumentState, tableId: string): EmulatorTable {
   const table = state.tables.get(tableId)
-  if (!table) throw new Error(`Unknown table: ${tableId}`)
+  if (!table) throw new Error(`[Sandbox] KeyError '${tableId}'`)
   return table
 }
 
@@ -169,131 +170,26 @@ export function findRowIndex(table: EmulatorTable, rowId: number): number {
 }
 
 /**
- * Re-evaluate every formula column for a given row in-place. Called by the
- * action engine after Add/Update operations.
+ * Re-evaluate every formula column of the given rows in-place: `formulaFn`,
+ * and the helper columns Grist makes for what a reference shows
+ * (`gristHelper_Display`, `$Owner.Name`). Called by the action engine after
+ * Add/Update operations.
  */
-export function evaluateRowFormulas(
-  state: EmulatorDocumentState,
-  table: EmulatorTable,
-  row: GristRowRecord
-): void {
+export function evaluateFormulas(state: EmulatorDocumentState, table: EmulatorTable, rows: readonly GristRowRecord[]): void {
   for (const [colId, col] of Object.entries(table.columns)) {
     if (col.formulaFn) {
-      try {
-        row[colId] = col.formulaFn(row, { table, document: state })
-      } catch (err) {
-        row[colId] = formulaError(err)
+      for (const row of rows) {
+        try {
+          row[colId] = givenCell(col.formulaFn(row, { table, document: state }), col.type)
+        } catch (err) {
+          row[colId] = formulaError(err)
+        }
       }
+    } else if (colId.startsWith("gristHelper_")) {
+      const [, ref, shown] = /^\$(\w+)\.(\w+)$/.exec(col.formula ?? "") ?? []
+      const cell = ref && shown && table.columns[ref] && followReference(state, table, ref, shown)
+      if (cell) for (const row of rows) row[colId] = cell(row)
     }
-  }
-}
-
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-}
-
-/** Pull stored row ids from a `RefList` cell (`["L", ...]` or legacy shapes). */
-function extractRefListIdsFromWire(raw: unknown): number[] {
-  if (raw == null) return []
-  if (!Array.isArray(raw)) return []
-  const items = raw[0] === "L" ? raw.slice(1) : raw
-  const out: number[] = []
-  for (const item of items) {
-    if (typeof item === "number" && Number.isFinite(item) && item > 0) {
-      out.push(Math.trunc(item))
-      continue
-    }
-    if (item && typeof item === "object" && "rowId" in item) {
-      const r = (item as { rowId: unknown }).rowId
-      if (typeof r === "number" && Number.isFinite(r) && r > 0) {
-        out.push(Math.trunc(r))
-        continue
-      }
-    }
-    const t = coerceGristDocApiRefRowId(item)
-    if (t !== undefined && t > 0) out.push(Math.trunc(t))
-  }
-  return Array.from(new Set(out))
-}
-
-function fieldFromRefListHelperFormula(formula: string | undefined, refColId: string): string | null {
-  if (!formula) return null
-  const re = new RegExp(`\\$${escapeRegExp(refColId)}\\.([A-Za-z_]\\w*)`)
-  const m = formula.match(re)
-  return m?.[1] ?? null
-}
-
-function firstTextLikeColumnId(columns: Record<string, EmulatorColumn>): string | null {
-  let best: { id: string; pos: number } | null = null
-  for (const [colId, col] of Object.entries(columns)) {
-    if (colId === "id" || colId.startsWith("gristHelper_")) continue
-    const t = col.type
-    if (t !== "Text" && t !== "Choice") continue
-    const pos = col.parentPos ?? 99999
-    if (!best || pos < best.pos) best = { id: colId, pos }
-  }
-  return best?.id ?? null
-}
-
-function formatLabelFromCell(value: unknown): string {
-  if (value == null) return ""
-  if (typeof value === "string") return value.trim()
-  if (typeof value === "number" || typeof value === "boolean") return String(value)
-  if (value instanceof Date) return value.toISOString()
-  if (Array.isArray(value) && value[0] === "E") return ""
-  if (typeof value === "object" && value && "__ref" in value) {
-    const r = (value as { rowId?: unknown }).rowId
-    return typeof r === "number" && Number.isFinite(r) ? String(r) : ""
-  }
-  return ""
-}
-
-/**
- * Keep `gristHelper_*` display columns aligned with `RefList:*` ids after writes.
- *
- * Real Grist evaluates helper formulas (`$multiref.Nom`); replica JSON only
- * carries the formula string (no `formulaFn`), so helpers would stay stale and
- * a widget reading them would see empty labels.
- *
- * Skips helpers that define `formulaFn` so custom JS formulas keep ownership.
- */
-export function syncRefListDisplayHelpers(
-  state: EmulatorDocumentState,
-  table: EmulatorTable,
-  row: GristRowRecord
-): void {
-  const displayHelpersByRef = inferDisplayHelpersByRef(table.columns)
-  for (const [colId, col] of Object.entries(table.columns)) {
-    const type = col.type
-    if (typeof type !== "string" || !type.startsWith("RefList:")) continue
-    const helperColId = displayHelpersByRef[colId]
-    if (!helperColId) continue
-    const helperMeta = table.columns[helperColId]
-    if (!helperMeta || helperMeta.formulaFn) continue
-
-    const targetTableId = type.slice("RefList:".length)
-    const targetTable = state.tables.get(targetTableId)
-    if (!targetTable) continue
-
-    const ids = extractRefListIdsFromWire(row[colId])
-    if (ids.length === 0) {
-      row[helperColId] = ["L"]
-      continue
-    }
-
-    const fieldId =
-      fieldFromRefListHelperFormula(helperMeta.formula, colId) ??
-      firstTextLikeColumnId(targetTable.columns)
-
-    const labels = ids.map((rid) => {
-      if (!fieldId) return String(rid)
-      const trow = findRow(targetTable, rid)
-      if (!trow) return String(rid)
-      const lbl = formatLabelFromCell(trow[fieldId])
-      return lbl !== "" ? lbl : String(rid)
-    })
-    // A list, stored as Grist stores one: a first label "E" (a name) is a label.
-    row[helperColId] = ["L", ...labels]
   }
 }
 

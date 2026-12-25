@@ -8,7 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { lazy, useEffect, useState } from "react"
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 
 import { GristWidgetApp, mountGristWidget, useTheme, type DeployChannel } from "../../src/app"
 import { WidgetAlerts } from "../../src/app/chrome/widget-alerts"
@@ -174,7 +174,7 @@ describe("the Settings view", () => {
     )
   }
   const renderApp = (widgetOptions: Record<string, unknown> = {}, readOnly = false) =>
-    renderWithGrist(<GristWidgetApp App={Counter} options={{ requiredAccess: "full" }} Settings={Settings} />, {
+    renderWithGrist(<GristWidgetApp App={Counter} options={{ requiredAccess: "full" }} metadata={{ reportUrl: "https://example.com/report" }} Settings={Settings} />, {
       readOnly,
       emulator: { document: presets.blank(), widgetOptions },
     })
@@ -197,6 +197,8 @@ describe("the Settings view", () => {
     expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument()
     // The first field has the focus.
     expect(screen.getByLabelText("Compact")).toHaveFocus()
+    // The SDK's own part, under the widget's settings.
+    expect(within(screen.getByRole("region", { name: "About this widget" })).getByRole("link", { name: "Report a problem" })).toHaveAttribute("href", "https://example.com/report")
     fireEvent.click(screen.getByRole("button", { name: /Back to widget/ }))
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     expect(screen.getByTestId("widget")).toHaveTextContent("count 1")
@@ -215,6 +217,7 @@ describe("the Settings view", () => {
     await screen.findByTestId("widget")
     fireEvent.click(screen.getByRole("button", { name: "open settings" }))
     expect(screen.queryByText(/click Save at the top of this section/)).not.toBeInTheDocument()
+    expect(screen.getByText(/For everyone who uses this section/)).toBeInTheDocument()
     fireEvent.click(await screen.findByLabelText("Compact"))
     expect(await screen.findByText(/click Save at the top of this section/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: /Back to widget/ }))

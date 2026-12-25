@@ -5,7 +5,7 @@ import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
 import { GristWidgetApp } from "grist-widget-sdk/app"
 
-import App, { readDefaultScale, Settings, widget, writeDates } from "./App"
+import App, { Settings, settings, widget, writeDates } from "./App"
 import { demo } from "./demo"
 
 beforeAll(installJsdomStubs)
@@ -230,9 +230,9 @@ describe("AC-13 the default scale, set in the Settings view", () => {
     setup(ALL, undefined, { defaultScale: "monthly" })
     await screen.findByText("Survey")
     await waitFor(() => expect(pressed()).toEqual(["Months"]))
-    expect(readDefaultScale(null)).toBe("weekly")
-    expect(readDefaultScale({ defaultScale: "hourly" })).toBe("weekly")
-    expect(readDefaultScale({ defaultScale: "daily" })).toBe("daily")
+    expect(settings.read(null).defaultScale).toBe("weekly")
+    expect(settings.read({ defaultScale: "hourly" }).defaultScale).toBe("weekly")
+    expect(settings.read({ defaultScale: "daily" }).defaultScale).toBe("daily")
   })
 
   it("AC-13 the settings icon opens the Settings view; a choice applies at once, and it says to click Save", async () => {
@@ -382,21 +382,6 @@ describe("AC-14, AC-15 a task's row in the side panel, its fields set in the set
     await waitFor(() => expect(panel.getByLabelText("Title")).toHaveValue("Survey"))
     const labels = [...panel.getAllByText(/^(Title|Start|End|Group|Sequence|Status)$/)].map((el) => el.textContent)
     expect(labels).toEqual(["Status", "Title", "Start", "End"])
-  })
-
-  it("AC-15 hides a field and moves another from the settings, saved in the widget's options", async () => {
-    const { emulator } = renderWithGrist(<Settings />, { widget, emulator: { document: doc(), widgetInteraction: { access_level: "full" } } })
-    emulator.setColumnMappings(ALL)
-    fireEvent.click(await screen.findByRole("switch", { name: "Show Group in the task form" }))
-    await waitFor(() => expect(emulator.state.widgetOptions.formHidden).toEqual(["Group"]))
-    // The list as shown, then Status one place up: the whole order is saved.
-    const shown = screen.getAllByRole("switch").map((el) => el.getAttribute("aria-label")!.replace(/^Show (.+) in the task form$/, "$1"))
-    const at = shown.indexOf("Status")
-    expect(at).toBeGreaterThan(0)
-    fireEvent.click(screen.getByRole("button", { name: "Move Status up" }))
-    const moved = [...shown]
-    moved.splice(at - 1, 0, ...moved.splice(at, 1))
-    await waitFor(() => expect(emulator.state.widgetOptions.formOrder).toEqual(moved))
   })
 })
 

@@ -22,9 +22,10 @@ import {
 } from "@shared/kibo-ui/gantt"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
-import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/grist/form-settings"
+import { formColumns, readFormFields, useTableColumns } from "@shared/grist/form-settings"
 import { RecordSheet } from "@shared/grist/record-sheet"
-import { SettingSelect, SettingsPanel, useSettings } from "@shared/grist/settings"
+import { choice, defineSettings, formFields } from "@shared/grist/settings"
+import { settingsView } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { choiceStyles } from "./colors"
@@ -51,14 +52,9 @@ export const widget = defineGristWidget({
   ],
 })
 
-type Scale = Extract<Range, "daily" | "weekly" | "monthly">
-const SCALES: readonly Scale[] = ["daily", "weekly", "monthly"]
+const SCALES = ["daily", "weekly", "monthly"] as const satisfies readonly Range[]
+type Scale = (typeof SCALES)[number]
 
-/** The scale the chart opens on: the widget options' `defaultScale`, weeks when unset or unknown. */
-export function readDefaultScale(options: Record<string, unknown> | null | undefined): Scale {
-  const value = options?.defaultScale
-  return SCALES.includes(value as Scale) ? (value as Scale) : "weekly"
-}
 type UpdateRecord = ReturnType<typeof widget.useGrist>["updateRecord"]
 
 /** What moving or resizing a bar writes: the row's Start and End, as the days the bar now covers. */
@@ -71,7 +67,7 @@ export default function App() {
   const t = useMessages(messages)
   const locale = useWidgetLanguage()
   // The buttons change the view for now; the configuration sets the scale it opens on.
-  const defaultScale = readDefaultScale(w.widgetOptions)
+  const defaultScale = settings.read(w.widgetOptions).defaultScale
   const [scale, setScale] = useState<Scale>(defaultScale)
   // A new default (the options arrive, or the configuration saves one) moves the view to it.
   const [shownDefault, setShownDefault] = useState<Scale>(defaultScale)
@@ -267,29 +263,9 @@ export default function App() {
   )
 }
 
-/**
- * The Gantt's settings, drawn in the SDK's Settings view (mountGristWidget):
- * Grist's "Open configuration" and the chart's settings icon open it, and
- * it says to click Grist's Save while the new options are a draft. A choice
- * applies at once.
- */
-export function Settings() {
-  const w = widget.useGrist()
-  const t = useMessages(messages)
-  const columns = useTableColumns(w.listColumns, w.currentTableId)
-  const { locked, error, save } = useSettings(w)
+export const settings = defineSettings(messages, {
+  defaultScale: choice({ label: "defaultScale", hint: "defaultScaleHint", of: SCALES, default: "weekly" }),
+  form: formFields({ label: "formTitle", hint: "formHint" }),
+})
 
-  return (
-    <SettingsPanel error={error}>
-      <SettingSelect
-        label={t("defaultScale")}
-        hint={t("defaultScaleHint")}
-        value={readDefaultScale(w.widgetOptions)}
-        options={SCALES.map((value) => ({ value, label: t(value) }))}
-        disabled={locked}
-        onChange={(defaultScale) => void save({ defaultScale })}
-      />
-      <FormFieldsSettings columns={columns} fields={readFormFields(w.widgetOptions)} disabled={locked} save={(patch) => void save(patch)} t={t} />
-    </SettingsPanel>
-  )
-}
+export const Settings = settingsView(settings)

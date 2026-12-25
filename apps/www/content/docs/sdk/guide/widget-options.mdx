@@ -100,8 +100,11 @@ export function Settings() {
   the widget's own button calls `w.openConfiguration()`. Both set
   `w.configurationOpen`.
 - **The view fills the widget's panel,** which is often small: a
-  header with "Back to widget" on the left and "Settings" in the middle, then the fields,
-  scrolling. Escape goes back, the first field takes the focus, and the
+  header with "Back to widget" on the left, "Settings" in the middle and a line
+  that says they are for everyone who uses the section, then the fields,
+  scrolling, and last "About this widget", which links "Report a problem"
+  when the declaration has a
+  [`reportUrl`](/docs/sdk/api/app#when-something-goes-wrong). Escape goes back, the first field takes the focus, and the
   widget stays mounted under the view, so it keeps its state.
 - **Grist's Save.** Grist keeps what a widget writes to its options as a
   draft of the section, as it does for sort and filters: only its Save, at

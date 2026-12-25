@@ -52,6 +52,11 @@ files, in the panel, are read from and added to the document's own server,
 with a short-lived access token Grist gives a widget with full access: the
 widget's only network calls.
 
+## Size
+
+About 172.6 KB of JavaScript (gzip), of which Grist's theme, set by the SDK,
+is about 1 KB; budget 174 KB.
+
 ## Acceptance criteria
 
 - **AC-1** Given rows with dates, each is a bar with its title, in the

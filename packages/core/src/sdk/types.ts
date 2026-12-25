@@ -1,3 +1,5 @@
+import type { GristCell } from "./helpers/grist-cell"
+
 /** Access level passed to `grist.ready({ requiredAccess })`. */
 export type GristRequiredAccess = "none" | "read table" | "full"
 
@@ -70,6 +72,8 @@ export type GristFormulaKind = "computed" | "trigger" | "none" | "empty_slot"
 export type GristFetchSelectedOptions = {
   keepEncoded?: boolean
   format?: "rows" | "columns" | string
+  /** The columns the section shows (Grist's default) or, with full access, all but Grist's own helpers (`"normal"`). */
+  includeColumns?: "shown" | "normal" | "all"
   /** A reference as the text its column shows (Grist's default), or as the row it points at (`false`). */
   expandRefs?: boolean
   /** `"typed"` sends references as the rows they point at, unless `expandRefs` says otherwise. */
@@ -130,7 +134,26 @@ export type GristTableUpsertRecord = {
 
 /** Options accepted by `TableOperations.create / update`. */
 export type GristTableOpOptions = {
+  /** Grist reads a text by its column's type. Of no use where rows are read as cells: a text a column doesn't take is refused before. */
   parseStrings?: boolean
+  /**
+   * False when the caller shows a failure itself: the SDK then shows no alert,
+   * and `actionStatus` goes back to `"idle"`. The promise rejects all the same.
+   */
+  alert?: boolean
+}
+
+/** A row as a widget read it: `w.record`, `w.mappedRecord`, one of `w.records`, `w.mappedRecords` or `fetchRows()`. */
+export type GristSeenRow = { id: number; cells: Readonly<Record<string, GristCell | GristCell[] | undefined>> }
+
+/** What the person had on screen when they made the change, for `table.update` and `updateRecord`. */
+export type GristUpdateOptions<Seen = GristSeenRow> = Pick<GristTableOpOptions, "alert"> & {
+  /**
+   * The row as it was read. The write is refused, with a `GristWriteError`
+   * whose `reason` is `"conflict"`, when a cell it writes has changed since.
+   * Without it, nothing is compared: the last to write wins.
+   */
+  seen?: Seen
 }
 
 /** Options accepted by `TableOperations.upsert`. */
@@ -153,7 +176,7 @@ export type GristTableOperations = {
   ) => Promise<GristMinimalRecord | GristMinimalRecord[]>
   update: (
     records: GristTableUpdateRecord | GristTableUpdateRecord[],
-    options?: GristTableOpOptions
+    options?: GristTableOpOptions & GristUpdateOptions<GristSeenRow | readonly GristSeenRow[]>
   ) => Promise<void>
   upsert: (
     records: GristTableUpsertRecord | GristTableUpsertRecord[],

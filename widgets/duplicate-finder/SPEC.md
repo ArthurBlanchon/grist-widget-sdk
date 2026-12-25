@@ -49,6 +49,11 @@ such a column, row or table (Grist refuses the merge when the rules also
 forbid changing these). In a document with such rules, let someone who sees
 everything merge.
 
+## Size
+
+About 125 KB of JavaScript (gzip), of which Grist's theme, set by the SDK,
+is about 1 KB; budget 127 KB.
+
 ## Acceptance criteria
 
 - **AC-1** Given rows equal on the keys once case, accents, spaces and

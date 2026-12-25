@@ -87,12 +87,13 @@ export const DEFAULT_BUNDLE_KB = 125
 
 /**
  * The bridge's weight, added to every widget's budget while the SDK reads a
- * cell in two ways (ADR 0036): 4.5 KB that no widget chose. It goes, like the
- * template's (size-budget.mjs), in the pull request that removes the old
- * reading, where every widget fits its own spec's budget again. Nothing is
- * released to npm or the site before that.
+ * cell in two ways (ADR 0036), 4.5 KB, and its write door serves only one
+ * (ADR 0037), 1.1 KB: no widget chose them. It goes, like the template's
+ * (size-budget.mjs), in the pull request that removes the old reading, where
+ * every widget fits its own spec's budget again. Nothing is released to npm
+ * or the site before that.
  */
-const BRIDGE_KB = 5
+const BRIDGE_KB = 6
 
 /** Problems with a built widget's size against its budget. */
 export async function checkSize(slug, spec, dir = join(WIDGETS_DIR, slug)) {

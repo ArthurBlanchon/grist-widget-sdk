@@ -36,7 +36,8 @@ Grist document
   - **Inside Grist,** it renders `GristWidgetProvider`, which holds the
     connection from the widget's declaration, and `GristBoundary`, which
     shows the connecting, access and column-mapping screens. Around them
-    come the SDK's alerts and Grist's light and dark theme.
+    come the SDK's alerts and Grist's theme, as shadcn's variables
+    ([ADR 0008](./decisions/0008-shared-design-system.md)).
   - **Outside Grist,** it shows the local-dev page or the release page.
 - **`defineGristWidget({ requiredAccess, columns, … })`** is the widget's
   one declaration. `widget.useGrist()` is `useGrist()` typed from it.
@@ -57,7 +58,10 @@ Grist document
   - `w.applyActions([...])`, with builders from `grist-widget-sdk/actions`.
 
   `mapBack` encodes each value for its declared type before it reaches
-  Grist.
+  Grist. For a widget that reads cells it only renames: the table operations
+  go through one door, `write-door.ts`, which encodes and compares
+  ([ADR 0037](./decisions/0037-one-write-door.md)); `applyActions` is the
+  way around it.
 - **The emulator** (`grist-widget-sdk/emulator`, and `/emulator/testing`
   for tests) implements the same `grist` global in memory.
   `renderWithGrist(<App />, { widget, rows })` renders a widget against its
@@ -195,10 +199,10 @@ record.
 ### What the SDK does not do
 
 - It does not guess column types: the user maps logical names to columns.
-- It does not style a widget's own content. It styles only the chrome
-  around it (`GristBoundary`'s screens, the alerts, the outside-Grist
-  pages), which reads shadcn's CSS variables, so it follows the widget's
-  theme.
+- It does not style a widget's own content. It sets Grist's theme as
+  shadcn's CSS variables, and styles only the chrome around the widget
+  (`GristBoundary`'s screens, the alerts, the outside-Grist pages), which
+  reads the same variables.
 - It does not support frameworks other than React. Use
   `grist-plugin-api.js` directly.
 - It does not work around missing Grist features. A missing method throws,

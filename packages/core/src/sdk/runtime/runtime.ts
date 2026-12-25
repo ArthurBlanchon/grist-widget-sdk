@@ -12,7 +12,7 @@
  */
 
 import { gristUrlParam } from "../helpers/url-param"
-import { parseGristThemePayload } from "../helpers/grist-theme-payload"
+import { parseGristThemeColors, parseGristThemePayload } from "../helpers/grist-theme-payload"
 import type { GristSdkAlertKind } from "../helpers/grist-sdk-alerts"
 import type { StandardSchema } from "./cells"
 import type {
@@ -31,6 +31,7 @@ import {
   optionsStream,
   recordsStream,
   recordStream,
+  sectionView,
   setSectionRead,
   type RecordPayload,
   type RecordsPayload,
@@ -65,6 +66,8 @@ export type GristRuntimeState = {
   interaction: GristWidgetInteraction | null
   currentTableId: string | null
   theme: GristTheme | null
+  /** Grist's colours, font and radius by name, with its theme (app/grist-theme.ts). */
+  themeColors: Record<string, string>
   actionStatus: GristWidgetActionStatus
   actionError: string | null
   /** The last read that Grist refused for lack of access, for the alerts. */
@@ -151,6 +154,7 @@ export function initialRuntimeState(options: GristReadyOptions = {}): GristRunti
     interaction: null,
     currentTableId: null,
     theme: null,
+    themeColors: {},
     actionStatus: "idle",
     actionError: null,
     readError: null,
@@ -257,7 +261,6 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
    * a component has looked at a reference's `shown`.
    */
   let showing = false
-  const view = () => (grist.docApi?.fetchSelectedTable ? grist.docApi : grist) as Required<Pick<typeof grist, "fetchSelectedTable" | "fetchSelectedRecord">>
   /** The turn of the last rows sent, and of the last given: a second read may end after a newer one, which wins. */
   const reads = { record: 0, records: 0 }
   const given = { record: 0, records: 0 }
@@ -285,7 +288,7 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
     receive(
       "record",
       oneRow(record),
-      async () => oneRow({ ...(await view().fetchSelectedRecord(id, SHOWN)), id }),
+      async () => oneRow({ ...(await sectionView().fetchSelectedRecord(id, SHOWN)), id }),
       (sentRecord) => update({ record: { id }, sentRecord, ...patch, ...mapped })
     )
   }
@@ -295,7 +298,7 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
     receive(
       "records",
       records,
-      () => view().fetchSelectedTable(SHOWN),
+      () => sectionView().fetchSelectedTable(SHOWN),
       (sentRecords) => update({ sentRecords, ...mapped })
     )
   }
@@ -339,7 +342,7 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
       }),
       messageStream.subscribe((msg) => {
         const theme = parseGristThemePayload(msg)
-        if (theme) update({ theme })
+        if (theme) update({ theme, themeColors: parseGristThemeColors(msg) })
       }),
     ]
     return () => offs.forEach((off) => off())

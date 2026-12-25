@@ -116,8 +116,12 @@ export {
 } from "./runtime/cells"
 export type { GristApi } from "./runtime/api"
 
+// A write that didn't happen, and why
+export { GristWriteError, type GristWriteCell } from "./runtime/write-door"
+
 // A cell: what it holds, and its text as Grist writes it
 export { readGristCell, type GristCell } from "./helpers/grist-cell"
+export type { GristRow } from "./runtime/rows"
 export { gristCellText, type GristTextColumn } from "./helpers/grist-cell-text"
 
 // What a person types for a cell, read as Grist reads it
@@ -148,12 +152,14 @@ export type {
   GristReplicaTable,
   GristRequiredAccess,
   GristRowRecord,
+  GristSeenRow,
   GristTableNewRecord,
   GristTableOperations,
   GristTableOpOptions,
   GristTableUpdateRecord,
   GristTableUpsertOptions,
   GristTableUpsertRecord,
+  GristUpdateOptions,
   GristWidgetColumnMap,
   GristWidgetConfiguration,
   GristWidgetInteraction,

@@ -47,6 +47,7 @@ link it from where the decision is applied.
 | [0034](./0034-the-solo-factory.md) | The solo factory: control at the release, speed everywhere else (supersedes the process records 0004, 0012, 0020, 0024, 0026 to 0031, 0033) (amended 2026-12-13: fast checks on pull requests, everything on `main`; the work left is issues) |
 | [0035](./0035-template-only-external-widget.md) | The template is the only external widget the factory checks (supersedes 0011) |
 | [0036](./0036-one-cell.md) | One closed type for a cell |
+| [0037](./0037-one-write-door.md) | One door for every write of a record |
 
 ## The rules in force
 

@@ -318,6 +318,11 @@
       "summary": "Access level passed to `grist.ready({ requiredAccess })`."
     },
     {
+      "name": "GristRow",
+      "kind": "type",
+      "summary": "A row: its id, and its cells under their real column ids."
+    },
+    {
       "name": "GristRowRecord",
       "kind": "type",
       "summary": "A row from `grist.onRecord` or `fetchTable`. Always carries a numeric `id`."
@@ -331,6 +336,11 @@
       "name": "GristSdkAlertKind",
       "kind": "type",
       "summary": "The alerts `mountGristWidget()` shows above a running widget: what needs the user's attention in Grist (column mapping, access, a failed write, an unlinked section). The blocking states (not connected, access refused, required columns unmapped) are `<GristBoundary>`'s, not alerts."
+    },
+    {
+      "name": "GristSeenRow",
+      "kind": "type",
+      "summary": "A row as a widget read it: `w.record`, `w.mappedRecord`, one of `w.records`, `w.mappedRecords` or `fetchRows()`."
     },
     {
       "name": "GristTableNewRecord",
@@ -376,6 +386,11 @@
       "name": "GristTranslate",
       "kind": "type",
       "summary": "`t(key, vars?)`: the message in the person's language, `{name}` replaced by `vars.name`."
+    },
+    {
+      "name": "GristUpdateOptions",
+      "kind": "type",
+      "summary": "What the person had on screen when they made the change, for `table.update` and `updateRecord`."
     },
     {
       "name": "GristUserActionTuple",
@@ -459,6 +474,16 @@
       "name": "GristWidgetStatus",
       "kind": "type",
       "summary": "The widget's connection to Grist, as `useGrist().status` reports it."
+    },
+    {
+      "name": "GristWriteCell",
+      "kind": "type",
+      "summary": "A cell that a write was refused for."
+    },
+    {
+      "name": "GristWriteError",
+      "kind": "class",
+      "summary": "A write that didn't happen: nothing was written, not even the part that could be. `reason` says why:"
     },
     {
       "name": "httpUrl",

@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
-import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
+import { readGristCell, type GristReplicaDocument, type GristReplicaRow } from "grist-widget-sdk"
 
 import App, { widget } from "./App"
 import { buildData, MAX_CATEGORIES, MAX_POINTS } from "./series"
@@ -39,6 +39,9 @@ function setup({ rows, options, values = ["Revenue", "Costs"], access = "read ta
   result.emulator.setColumnMappings({ Label: "Month", Values: values })
   return result
 }
+
+/** A row as Grist sends it: a label, in a column of this type, and numbers. */
+const row = (label: unknown, values: unknown[], type?: string) => ({ label: readGristCell(label, type), values: values.map((value) => readGristCell(value)) })
 
 /** The chart's data, as the screen-reader table gives it: label → cells. */
 async function table() {
@@ -127,6 +130,18 @@ describe("Chart builder", () => {
     expect((await table())["(blank)"]).toEqual(["5", "1"])
   })
 
+  it("AC-12 shows a hidden cell, an error or a text as what it is, never as a zero or a blank", async () => {
+    setup({
+      rows: [
+        { id: 1, Month: "Jan", Revenue: 100, Costs: ["C"] },
+        { id: 2, Month: "Jan", Revenue: "soon", Costs: ["C"] },
+        { id: 3, Month: ["E", "ZeroDivisionError"], Revenue: 5, Costs: 1 },
+      ] as unknown as GristReplicaRow[],
+    })
+    expect(await table()).toEqual({ Jan: ["100", "—"], "#DIV/0!": ["5", "1"] })
+    expect(screen.getByText("Not counted, 3 cells without a number: CENSORED, soon")).toBeInTheDocument()
+  })
+
   it("AC-8 says what to map when there is nothing to chart", async () => {
     setup({ rows: [] })
     expect(await screen.findByText(/Nothing to chart yet/)).toBeInTheDocument()
@@ -139,9 +154,15 @@ describe("Chart builder", () => {
   })
 })
 
+it("AC-1 groups a date and time by its day on its column's clock", () => {
+  // 11:30 pm on January 5 in New York, the 6th in UTC.
+  const late = row(Date.UTC(2026, 0, 6, 4, 30) / 1000, [1], "DateTime:America/New_York")
+  expect(buildData([late], 1, "sum", "(blank)")).toEqual([{ label: "2026-01-05", s0: 1 }])
+})
+
 it("AC-11 shows the largest 29 categories and the others as one Other", () => {
   // 40 customers, customer i with i + 1 rows of 10.
-  const rows = Array.from({ length: 40 }, (_, i) => Array.from({ length: i + 1 }, () => ({ label: `C${i}`, values: [10] }))).flat()
+  const rows = Array.from({ length: 40 }, (_, i) => Array.from({ length: i + 1 }, () => row(`C${i}`, [10]))).flat()
   const sum = buildData(rows, 1, "sum", "(blank)", "Other")
   expect(sum).toHaveLength(MAX_CATEGORIES)
   expect(sum.at(-1)).toEqual({ label: "Other", s0: [...Array(11).keys()].reduce((a, i) => a + (i + 1) * 10, 0) })
@@ -154,9 +175,9 @@ it("AC-11 shows the largest 29 categories and the others as one Other", () => {
 it("AC-11 ranks by value sign aside, and puts a category named Other in the Other", () => {
   // A large loss stays; a category already named "Other" joins the bucket, one label.
   const rows = [
-    { label: "Loss", values: [-1000] },
-    { label: "Other", values: [500] },
-    ...Array.from({ length: 40 }, (_, i) => ({ label: `C${i}`, values: [i + 1] })),
+    row("Loss", [-1000]),
+    row("Other", [500]),
+    ...Array.from({ length: 40 }, (_, i) => row(`C${i}`, [i + 1])),
   ]
   const data = buildData(rows, 1, "sum", "(blank)", "Other")
   expect(data.map((d) => d.label)).toContain("Loss")
@@ -166,14 +187,14 @@ it("AC-11 ranks by value sign aside, and puts a category named Other in the Othe
 })
 
 it("AC-11 puts ordered categories together with their neighbours, in order, every row counted", () => {
-  const days = Array.from({ length: 365 }, (_, i) => ({ label: `Day ${String(i + 1).padStart(3, "0")}`, values: [1] }))
+  const days = Array.from({ length: 365 }, (_, i) => row(`Day ${String(i + 1).padStart(3, "0")}`, [1]))
   const line = buildData(days, 1, "sum", "(blank)", "Other", true)
   expect(line.length).toBeLessThanOrEqual(MAX_POINTS)
   expect(line[0]!.label).toBe("Day 001 – Day 004")
   expect(line.reduce((a, d) => a + Number(d.s0), 0)).toBe(365)
-  // Dates as labels are ordered whatever the chart.
-  const dates = days.map((d, i) => ({ label: new Date(Date.UTC(2026, 0, 1 + i)), values: d.values }))
-  const bar = buildData(dates, 1, "sum", "(blank)", "Other")
+  // Dates as labels are ordered whatever the chart, a hidden one among them.
+  const dates = days.map((_, i) => row(Date.UTC(2026, 0, 1 + i) / 1000, [1], "Date"))
+  const bar = buildData([...dates, row(["C"], [1])], 1, "sum", "(blank)", "Other")
   expect(bar[0]!.label).toBe("2026-01-01 – 2026-01-04")
   expect(bar.map((d) => d.label)).not.toContain("Other")
   // Under the limit, nothing changes.
@@ -192,8 +213,7 @@ it("AC-volume holds with a distinct category for every row, in a combined chart"
 
 describe('a choice "L" (#133)', () => {
   it("AC-1 groups by a list label with its first \"L\"", () => {
-    // Mapped records come decoded: ["L", "M"] is the choices L and M.
-    const data = buildData([{ label: ["L", "M"], values: [1] }], 1, "sum", "(blank)")
+    const data = buildData([row(["L", "L", "M"], [1], "ChoiceList")], 1, "sum", "(blank)")
     expect(data.map((d) => d.label)).toEqual(["L, M"])
   })
 })

@@ -57,9 +57,10 @@ access: the widget's only network calls.
 
 ## Size
 
-About 138.2 KB of JavaScript (gzip); budget 139 KB. The files field is about
+About 139.6 KB of JavaScript (gzip); budget 141 KB. The files field is about
 19 KB of it: a file opens large in shadcn's Dialog (Base UI), which the form
-didn't carry before. Reading what is typed as Grist does is about 3 KB.
+didn't carry before. Reading what is typed as Grist does is about 3 KB,
+and Grist's theme, set by the SDK, about 1 KB.
 
 ## Acceptance criteria
 

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react"
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ComposedChart, Line, LineChart, Pie, PieChart, PolarAngleAxis, PolarGrid, Radar, RadarChart, XAxis, YAxis, Cell } from "recharts"
 
-import { defineGristWidget, gristCellText, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
 import { Button } from "@shared/ui/button"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@shared/ui/chart"
 import { reportUrl } from "@shared/report-url"
+import { NotCounted } from "@shared/grist/not-counted"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { messages } from "./messages"
@@ -28,9 +29,6 @@ export const widget = defineGristWidget({
     { name: "Values", type: "Numeric,Int", allowMultiple: true, title: "Numbers to chart (a series each)" },
   ],
 })
-
-/** The cells without a number that the widget names at most. */
-const LEFT_SHOWN = 3
 
 const colour = (i: number) => `var(--chart-${(i % 5) + 1})`
 
@@ -64,8 +62,6 @@ export default function App() {
   // The React compiler memoizes this; the rows are a section's, so it stays light.
   const rows = (w.mappedRecords ?? []).map((r) => ({ label: r.cells.Label, values: r.cells.Values }))
   const data = buildData(rows, seriesCount, fn, t("blank"), t("other"), ORDERED_KINDS.includes(kind))
-  const left = rows.flatMap((r) => r.values).filter((cell) => cell.kind !== "number" && cell.kind !== "empty")
-  const leftTexts = [...new Set(left.map((cell) => gristCellText(cell)))]
   const config: ChartConfig = Object.fromEntries(series.map((s, i) => [s.key, { label: s.name, color: colour(i) }]))
   const number = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), [locale])
 
@@ -94,11 +90,7 @@ export default function App() {
         <WidgetNote>{t("empty")}</WidgetNote>
       ) : (
         <>
-          {left.length ? (
-            <p role="status" className="text-xs text-muted-foreground">
-              {t("left", { n: left.length, cells: leftTexts.slice(0, LEFT_SHOWN).join(", ") + (leftTexts.length > LEFT_SHOWN ? "…" : "") })}
-            </p>
-          ) : null}
+          <NotCounted cells={rows.flatMap((r) => r.values)} />
           <ChartContainer config={config} className="min-h-0 w-full flex-1" data-kind={kind}>
             {chart(kind, data, series, kind === "pie" ? data.map((_, i) => colour(i)) : [])}
           </ChartContainer>

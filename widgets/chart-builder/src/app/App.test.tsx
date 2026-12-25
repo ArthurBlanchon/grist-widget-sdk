@@ -139,7 +139,7 @@ describe("Chart builder", () => {
       ] as unknown as GristReplicaRow[],
     })
     expect(await table()).toEqual({ Jan: ["100", "—"], "#DIV/0!": ["5", "1"] })
-    expect(screen.getByText("Not in the totals, 3 cells that aren't numbers: CENSORED, soon")).toBeInTheDocument()
+    expect(screen.getByText("Not counted, 3 cells without a number: CENSORED, soon")).toBeInTheDocument()
   })
 
   it("AC-8 says what to map when there is nothing to chart", async () => {

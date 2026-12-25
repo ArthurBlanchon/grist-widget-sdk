@@ -17,7 +17,7 @@ for (const version of (process.env.VERSIONS ?? "1.7.22,1.7.23").split(",")) {
   await g.startGrist({ container: CONTAINER, port: PORT, image: `${process.env.REGISTRY ?? ""}gristlabs/grist:${version}` })
   try {
     const api = g.gristApi(GRIST, await g.apiKey(GRIST)), ws = await g.firstWorkspace(api), act = (d, ...a) => api("POST", `/api/docs/${d}/apply`, a)
-    for (const build of builds) {
+    for (const build of builds) try {
       const [label, dir] = build.split("="), ex = await g.readWidgetExports(`${R}/widgets/record-editor`, { demo: true })
       const d = await g.createDocument(api, ws, `links ${label}`, ex.options, "http://localhost:1/", ex.demo)
       const [s] = (await api("GET", `/api/docs/${d.docId}/sql?q=${encodeURIComponent("select id, options from _grist_Views_section where options like '%customView%'")}`)).records.map((r) => r.fields)
@@ -59,10 +59,12 @@ for (const version of (process.env.VERSIONS ?? "1.7.22,1.7.23").split(",")) {
       await f.locator("#blank").click(); await p.waitForTimeout(500); await f.evaluate(() => void (document.body.style.pointerEvents = "none"))
       const at = await notice.boundingBox({ timeout: 1000 }).catch(() => null); if (at) await p.mouse.click(at.x + at.width - 30, at.y + at.height / 2); await p.waitForTimeout(400); console.log("PROBE   clicked over a dialog, the notice is", at && (await notice.count()) ? "still there" : "GONE"); await f.evaluate(() => { document.body.style.pointerEvents = ""; document.getElementById("probe").remove() })
       // The SDK's own link, in the alert of a refused write.
+      // Grist's own panel over a saved widget that threw, which covers it.
+      const errors = await p.evaluate(() => { const all = document.querySelectorAll(".test-widget-creator-error"); all.forEach((e) => e.remove()); return all.length }); if (errors) console.log("PROBE   Grist shows its error panel over the widget")
       await act(d.docId, ["ModifyColumn", "Interventions", "Title", { isFormula: true, formula: "'x'" }]); await f.locator("form input:not([type=file])").first().fill("Refused"); await f.getByRole("button", { name: "Save" }).click(); await p.waitForTimeout(1500)
       await click("report", f.getByRole("link", { name: "Report a problem" }).first()).catch((e) => console.log("PROBE   report      ", e.message.split("\n")[0]))
       await p.screenshot({ path: `${process.env.SHOTS ?? "."}/probe-${name}-${version}-${label}.png` }); await c.close()
-    }
+    } catch (e) { console.log("PROBE   STOPPED:", e.message.slice(0, 300)) }
   } finally { g.stopGrist(CONTAINER) }
 }
 await browser.close(); process.exit(0)

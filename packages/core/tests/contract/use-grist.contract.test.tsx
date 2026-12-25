@@ -797,7 +797,7 @@ describe("uploadAttachment", () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("[12]"))
     try {
       const got = await w().uploadAttachment(new Blob(["x"]), { fileName: "a.txt" })
-      expect(got.ids).toEqual(["12"])
+      expect(got.ids).toEqual([12])
       expect(String(fetchMock.mock.calls[0]![0])).toMatch(/\/attachments\?auth=/)
     } finally {
       fetchMock.mockRestore()
@@ -829,7 +829,7 @@ describe("uploadAttachment", () => {
       return refusal()
     })
     try {
-      await settle(async () => expect((await w().uploadAttachment(new Blob(["x"]))).ids).toEqual(["12"]))
+      await settle(async () => expect((await w().uploadAttachment(new Blob(["x"]))).ids).toEqual([12]))
       expect([w().readOnly, w().actionStatus, fetchMock.mock.calls.length]).toEqual([false, "idle", 2])
     } finally {
       fetchMock.mockRestore()

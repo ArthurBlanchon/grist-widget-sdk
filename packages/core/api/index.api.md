@@ -35,12 +35,6 @@ export function encodeGristCell(type: string | undefined, value: unknown): unkno
 export function encodeGristValue(value: unknown, column?: GristReplicaColumn): unknown;
 
 // @public
-export function extractGristAttachmentId(value: unknown): string | undefined;
-
-// @public
-export function extractGristAttachmentIdsFromCell(value: unknown): string[];
-
-// @public
 export type FetchRows = {
     <T extends Record<string, unknown> = Record<string, unknown>>(tableId?: string | null, options?: FetchRowsOptions & {
         columnar?: false;
@@ -76,10 +70,10 @@ export type GristApi = {
     closeConfiguration: () => void;
     setCursorPosition: (pos: GristCursorPos) => Promise<void>;
     setLinkedRowSelection: (rowIds: number[] | null) => Promise<void>;
-    getAttachmentUrl: (attachmentId: string, options?: {
+    getAttachmentUrl: (attachmentId: number | string, options?: {
         readOnly?: boolean;
     }) => Promise<string>;
-    fetchAttachmentBlob: (attachmentId: string, options?: {
+    fetchAttachmentBlob: (attachmentId: number | string, options?: {
         readOnly?: boolean;
     }) => Promise<GristFetchedAttachmentBlob>;
     uploadAttachment: (file: Blob | File, options?: {
@@ -96,15 +90,9 @@ export type GristApplyUserActionsOptions = {
 };
 
 // @public
-export function gristAttachmentCellValue(attachmentId: string | number): GristEncodedAttachmentList;
-
-// @public
-export function gristAttachmentCellValues(attachmentIds: (string | number)[]): GristEncodedAttachmentList;
-
-// @public
 export type GristAttachmentUploadResult = {
-    ids: string[];
-    firstId: string;
+    ids: number[];
+    firstId: number;
 };
 
 // @public
@@ -263,9 +251,6 @@ export type GristDocumentSettings = {
     locale: string;
     currency?: string;
 };
-
-// @public
-export type GristEncodedAttachmentList = ["L", ...(number | string)[]];
 
 // @public
 export type GristEncodedError = ["E", string, string?, string?];
@@ -630,9 +615,6 @@ export type ListColumnsOptions = GristNoiseColumnsOptions & {
 export type ListTablesOptions = {
     includeSystem?: boolean;
 };
-
-// @public
-export function mergeGristAttachmentCellValue(existingCell: unknown, newIds: (string | number)[]): GristEncodedAttachmentList;
 
 // @public
 export type MigrateWidgetOptions = (options: Record<string, unknown>, fromVersion: number) => Record<string, unknown>;

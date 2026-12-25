@@ -120,7 +120,7 @@ Each one that fails rejects with a [`GristWriteError`](/docs/sdk/guide/error-han
 | --- | --- |
 | `getAttachmentUrl(id, options?)` | A download URL carrying an access token. |
 | `fetchAttachmentBlob(id, options?)` | `{ blob, contentType, address }`: the address is the file's own, without a token. |
-| `uploadAttachment(file, options?)` | `{ ids, firstId }`: put them in an Attachments cell with `gristAttachmentCellValue()`. |
+| `uploadAttachment(file, options?)` | `{ ids, firstId }`: the new files' ids, which an Attachments cell holds as a list ([example](/docs/sdk/guide/attachments-and-rest#upload)). |
 | `fetchWithAuth(path, init?)` | `fetch()` against the document's REST API (`/records`, `/sql`, …) with an access token. Only the document's own Grist instance gets the token: another origin throws. |
 
 `options.readOnly` asks for a read-only token on the download and REST

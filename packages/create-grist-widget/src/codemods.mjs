@@ -27,6 +27,10 @@ export const MOVED_ACTIONS = [
   "gristUpdateRecordAction",
 ]
 
+const FILES =
+  "removed: a column declared Attachments is the list of its files' ids in w.mappedRecord, and w.updateRecord() and w.addRecord() take one, [...Photos, firstId]. " +
+  'Anywhere else, read it with checkGristCell("Attachments", value) and write encodeGristCell("Attachments", ids): a bare list would be stored as an error'
+
 /** What to do by hand, for a use the codemods leave in place. */
 const MANUAL_HINTS = {
   isAvailable: 'read status instead: "unavailable" outside Grist, "booting" while connecting',
@@ -36,6 +40,12 @@ const MANUAL_HINTS = {
   fetchTableRows: "use fetchRows(tableId, options)",
   useGristContext: "use widget.useGrist() or useGrist()",
   useWidgetMetadata: "remove it: mountGristWidget() sets the page's title and meta tags from the declaration's title and description",
+  extractGristAttachmentId: FILES,
+  extractGristAttachmentIdsFromCell: FILES,
+  gristAttachmentCellValue: FILES,
+  gristAttachmentCellValues: FILES,
+  mergeGristAttachmentCellValue: FILES,
+  GristEncodedAttachmentList: FILES,
 }
 
 /**

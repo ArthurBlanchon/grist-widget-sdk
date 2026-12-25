@@ -99,7 +99,10 @@ export default function App() {
     setDone(null)
     try {
       const plan = await planMerge(reader, tableId, keep, g.map((r) => r.id).filter((id) => id !== keep))
-      setPending({ group: idOf(g), plan })
+      if ("hidden" in plan) {
+        setPending(null)
+        setError(t("hidden", { columns: plan.hidden.join(", ") }))
+      } else setPending({ group: idOf(g), plan })
     } catch (err) {
       setPending(null)
       setError(t("failed", { error: err instanceof Error ? err.message : String(err) }))

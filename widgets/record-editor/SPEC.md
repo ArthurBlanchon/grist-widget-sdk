@@ -57,7 +57,7 @@ access: the widget's only network calls.
 
 ## Size
 
-About 132 KB of JavaScript (gzip). The files field is about 19 KB of it:
+About 134.6 KB of JavaScript (gzip). The files field is about 19 KB of it:
 a file opens large in shadcn's Dialog (Base UI), which the form didn't
 carry before; budget 135 KB.
 

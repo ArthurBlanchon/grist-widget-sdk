@@ -40,6 +40,14 @@ The rows compared are the ones the section shows: its filters choose them.
 `full`: a merge deletes rows and writes cells in every table that refers
 to them, and the report reads the column types from Grist's metadata.
 
+A merge that could lose what a cell hidden by the document's access rules
+holds is refused. But a column, a row or a table the rules hide whole never
+reaches the widget, which can't know it is there: a merge deletes what the
+deleted rows hold in such a column, and empties the references to them in
+such a column, row or table (Grist refuses the merge when the rules also
+forbid changing these). In a document with such rules, let someone who sees
+everything merge.
+
 ## Acceptance criteria
 
 - **AC-1** Given rows equal on the keys once case, accents, spaces and
@@ -73,6 +81,13 @@ to them, and the report reads the column types from Grist's metadata.
   button that shows the next ones, and 10 rows in a group (the kept one
   always among them), with a button that shows all of one group's rows; a
   merge that deletes rows not shown says how many.
+- **AC-14** Given a cell the document's access rules hide from the person,
+  the widget refuses a merge that could lose what it holds, before anything
+  is written, and says which columns are hidden and who can merge: a row to
+  delete holds a hidden cell, whatever its column, a key or not; the kept
+  row's cell is hidden, so maybe blank, and a row to delete has a value for
+  it; or a reference to this table, in any table, is hidden, so maybe to a
+  row to delete.
 
 ## Standard criteria
 

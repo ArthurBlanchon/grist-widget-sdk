@@ -4,7 +4,7 @@ title: Chart builder
 category: visualisation
 status: beta
 access: read table
-bundle-kb: 255
+bundle-kb: 265
 ---
 
 # Chart builder
@@ -14,7 +14,8 @@ bundle-kb: 255
 People who follow figures in Grist (sales by month, hours by project,
 budget by category) chart them beyond Grist's own charts: stacked bars,
 bars and lines together, areas, pie, radar. They pick the kind of chart
-and how rows are totalled in the widget, and the choice is kept.
+and how rows are totalled in the widget's settings, and the chart has the
+whole panel.
 
 ## Implementation
 
@@ -39,9 +40,11 @@ that access, the names are the labels.
 
 ## Size
 
-About 244 KB of JavaScript (gzip), budget 255 KB: Recharts is half of it.
+About 264 KB of JavaScript (gzip), budget 265 KB: Recharts is half of it.
 3.11 added 16 KB: its store now always loads the zoom reducers, and it adds
-a theme and a fill layer, for every chart.
+a theme and a fill layer, for every chart. The settings' view, the same in
+every widget, is about 10 KB: it draws and checks any kind of setting, and
+reads a number typed as Grist does.
 
 ## Acceptance criteria
 
@@ -49,15 +52,16 @@ a theme and a fill layer, for every chart.
   appearance, and each series is the sum of its numbers in the group. A
   label is its cell as Grist writes it, a reference by what its column
   shows, a date and time by its day on its column's clock.
-- **AC-2** Given the total buttons, a series is the sum, the average or the
-  count of its numbers instead.
+- **AC-2** Given a total chosen in the settings, a series is the average or
+  the count of its numbers instead of their sum.
 - **AC-3** Given several Values columns, each is a series named after its
   column (its label in Grist with full access, else its id, underscores
   read as spaces), in the theme's next chart colour.
-- **AC-4** Given the chart buttons, the chart is drawn as bars, stacked
+- **AC-4** Given a chart chosen in the settings, it is drawn as bars, stacked
   bars, lines, areas, bars and lines, a pie or a radar.
-- **AC-5** Given a change of chart or of total, it is saved in the widget's
-  options.
+- **AC-5** Given a change of chart or of total in the settings, which Grist's
+  "Open configuration" opens, it shows at once and is saved in the widget's
+  options, the same for everyone.
 - **AC-6** Given a chart, its data is also a table that screen readers
   read.
 - **AC-7** Given a blank label, its rows are in a "(blank)" point.
@@ -85,6 +89,9 @@ a theme and a fill layer, for every chart.
   totals and what they show; a group with no number beside them has no
   total, rather than a zero, and a line joins the totals it has. A label that isn't a value is a category
   named as Grist shows it (`CENSORED`, `#DIV/0!`).
+- **AC-13** Given an average or a count, each series says so after its name
+  ("Revenue, average"), in the legend, the tooltip and the table for screen
+  readers, and under a pie, which has no legend. A sum says nothing.
 
 ## Standard criteria
 

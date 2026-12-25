@@ -29,7 +29,7 @@ selects its row.
 
 `full`: a file's bytes are read from Grist's REST API with a short-lived
 access token, which Grist gives only to a widget with full access. It
-also saves the mode (viewer or gallery) in the widget's options. It
+also saves the mode it opens on in the widget's options. It
 writes nothing to the document.
 
 ## Acceptance criteria
@@ -47,7 +47,10 @@ writes nothing to the document.
   first 60, and the widget says how many there are in all.
 - **AC-6** Given a file in the gallery, clicking it selects its row and
   shows that file in viewer mode.
-- **AC-7** Given a change of mode, it is saved in the widget's options.
+- **AC-7** Given the mode set in the widget's settings, the widget opens on
+  it (the viewer when none is set). Its Viewer and Gallery buttons, and a
+  file opened from the gallery, change the view for now, for that person
+  only.
 - **AC-8** Given a file that cannot be fetched, the widget says so in its
   place; the other files are still shown.
 - **AC-9** Given a row without files, or no selected row, the widget says

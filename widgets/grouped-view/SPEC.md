@@ -49,9 +49,9 @@ The chosen total is saved in the widget's options, which needs no more.
   or No.
 - **AC-2** Given rows with a blank Group value, they are in a "(blank)"
   group, listed last.
-- **AC-3** Given a mapped Value, each group shows its sum; average, minimum
-  and maximum can be chosen instead, and the choice is saved in the
-  widget's options.
+- **AC-3** Given a mapped Value, each group shows its sum; the widget's
+  settings give the average, the minimum or the maximum instead, for
+  everyone, saved in its options.
 - **AC-4** Given a group, it collapses and expands; expanded, it lists its
   rows by their Label, written the same way (a date and time with its
   time), each with its Value as Grist shows it.
@@ -83,6 +83,8 @@ The chosen total is saved in the widget's options, which needs no more.
   error, a text in the Value column), it is shown as Grist shows it
   (`CENSORED`, `#DIV/0!`), as a group's name, a row's label or its value,
   and the widget says how many Value cells its totals leave out.
+- **AC-15** Given an average, a minimum or a maximum, the widget says which,
+  next to the count of rows ("40 rows · Average"). A sum says nothing.
 
 ## Standard criteria
 

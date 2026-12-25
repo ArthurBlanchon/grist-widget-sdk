@@ -1,6 +1,6 @@
 # 0022. A declared reference column reads as row ids
 
-- **Status:** proposed
+- **Status:** superseded by [0036](./0036-one-cell.md); holds for a widget until it reads cells
 - **Date:** 2026-11-17
 
 ## Context

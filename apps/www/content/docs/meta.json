@@ -10,6 +10,7 @@
     "---Build: guides---",
     "sdk/index",
     "sdk/guide/kit",
+    "sdk/guide/kit-parts",
     "sdk/guide/column-mapping",
     "sdk/guide/typing",
     "sdk/guide/reading-data",

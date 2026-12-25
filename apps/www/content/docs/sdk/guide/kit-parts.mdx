@@ -1,0 +1,134 @@
+---
+title: "The kit's parts"
+description: "Each part of grist-widget-sdk/kit: a table, cards, a side panel, a chart, a form, a button that writes, a filter, another table's rows, the settings."
+---
+
+What `grist-widget-sdk/kit` has to show rows and change them. [The kit](/docs/sdk/guide/kit)
+says what a row holds.
+
+| | |
+| --- | --- |
+| `<GristPage title aside>` | The page. Its content scrolls. |
+| `<GristList rows empty>{(r) => …}</GristList>` | One block per row, 100 at a time. |
+| `<GristTable rows columns empty onOpen>{(r) => …}</GristTable>` | A line per row, a column per id of `columns`, 100 rows at a time. `onOpen` is called with the row a person opens; what is inside goes at the end of each line. |
+| `<GristCard row title columns onOpen>…</GristCard>` | One row as a card: the column that names it, the others beside their labels, then what is inside. Lay cards out in a grid. |
+| `<GristPanel row title columns onClose>{(r) => …}</GristPanel>` | The same in a panel at the side, closed when `row` is `null`. It follows its row when someone changes it, and gives it to what is inside. |
+| `<GristChart rows type by sum>` | A `bar`, `line`, `area`, `pie`, `stacked`, `combined` or `radar` chart: the rows grouped `by` a column, and the total of `sum` for each group, or their number without it. `by={(r) => r.Due?.slice(0, 7)}` groups by month. It says which cells have no number to add. `className` gives its height. |
+| `<GristValue row column label strong>` | A cell as Grist shows it: a choice in its colours, a toggle, a link, a hidden cell or an error. `label` alone is the column's own label. |
+| `<GristButton row set>` | Writes `set` to the row. `add("Urgent")` and `remove("Urgent")` keep a list's other items. It is off in a read-only document, never writes over what someone else changed since, and says why a write failed. Takes `Button`'s `variant` and `size`. |
+| `<GristForm row table columns required submit onSaved>` | A field per id of `columns`, each what its column takes, and a button that saves. Without `row` it adds one, to the widget's table or to `table`. A field says what is wrong with it, and shows both values when someone else changed the cell meanwhile. A formula and a list of references are shown, not edited. Inside a `GristPanel`, give it the panel's row: `{(r) => <GristForm row={r} />}`. |
+| `<GristFilter column table value onChange>` | A button for each choice of a Choice or ChoiceList column. `null` when none is on. |
+
+Without `columns`, a table, a card and a panel show every column of the
+section. Sales by month, over a table whose rows open in a panel:
+
+```tsx
+import { useState } from "react"
+import { GristChart, GristForm, GristPage, GristPanel, GristTable, useTable, type GristTableRow } from "grist-widget-sdk/kit"
+
+export default function App() {
+  const { rows } = useTable()
+  const [open, setOpen] = useState<GristTableRow | null>(null)
+  return (
+    <GristPage title="Orders">
+      <GristChart rows={rows} by={(r) => r.Due?.slice(0, 7)} sum="Price" className="h-48" />
+      <GristTable rows={rows} columns={["Client", "Price"]} onOpen={setOpen} />
+      <GristPanel row={open} title="Client" columns={["Price"]} onClose={() => setOpen(null)}>
+        {(r) => <GristForm row={r} columns={["Status", "Due"]} onSaved={() => setOpen(null)} />}
+      </GristPanel>
+    </GristPage>
+  )
+}
+```
+
+## Another table of the document
+
+`useTable("Clients")` gives all the rows of the table `Clients`, each like one
+of the widget's own. It takes the table's id, and `requiredAccess: "full"`; an
+id no table has throws, and the message lists those that are there. The parts
+take its rows as they take the widget's own, and a `GristButton` or a
+`GristForm` writes to the table its row is from. To add a row or to filter,
+name the table: `table="Clients"`.
+
+**Grist tells a widget of the changes in its own table only.** The other one is
+read again when the widget's own rows change, when the pointer comes back to
+the widget, and once a part of the kit has written to it: no timer is needed.
+After a write of your own, call the `reload()` that `useTable("Clients")` gives
+with the rows.
+
+## Settings
+
+List the settings, export the view made from the list, and open it with a
+button in the widget. Grist has one too, "Open configuration" in the creator
+panel, but it does nothing in a widget
+[saved in the document](/docs/sdk/guide/saved-in-the-document). A change shows
+at once, and [Grist's Save](/docs/sdk/guide/widget-options#a-settings-view)
+keeps it for everyone.
+
+```tsx
+import { useGrist } from "grist-widget-sdk"
+import { GristPage, GristTable, today, useTable } from "grist-widget-sdk/kit"
+import { choice, defineSettings, number, onOff, settingsView, text } from "grist-widget-sdk/kit/settings"
+import { Button } from "@/components/ui/button"
+
+const settings = defineSettings({
+  title: text({ label: "Title", default: "Orders" }),
+  show: choice({ label: "Show", of: ["Late", "All"], default: "All" }),
+  from: number({ label: "Lowest price", min: 0, default: 0 }),
+  notes: onOff({ label: "With the notes", default: false }),
+})
+export const Settings = settingsView(settings)
+
+export default function App() {
+  const w = useGrist()
+  const { title, show, from, notes } = settings.read(w.widgetOptions)
+  const { rows } = useTable()
+  const listed = rows.filter((r) => (show === "All" || (r.Due && r.Due < today())) && (r.Price ?? 0) >= from)
+  return (
+    <GristPage title={title} aside={w.readOnly ? null : <Button size="sm" variant="outline" onClick={w.openConfiguration}>Settings</Button>}>
+      <GristTable rows={listed} columns={notes ? ["Client", "Price", "Notes"] : ["Client", "Price"]} />
+    </GristPage>
+  )
+}
+```
+
+`read()` always gives a value the setting takes. Each key, `show`, is the
+option's name in people's documents: keep it once the widget is out. In a
+widget in [several languages](/docs/cli#a-widgets-settings), the words are keys
+of its messages, given first: `defineSettings(messages, { … })`.
+
+## What the kit has no part for
+
+[`useGrist()`](/docs/sdk/api/use-grist) from `grist-widget-sdk` is there in the
+same widget, for everything else: add or delete a row, move Grist's cursor,
+read the widget's options, look something up in a third table. Its writes are
+checked the same way, and `seen: row` keeps one from writing over what someone
+changed since the row was shown. Each client with its orders, and a button that
+adds one:
+
+```tsx
+import { useGrist } from "grist-widget-sdk"
+import { GristCard, GristPage, GristValue, today, useTable } from "grist-widget-sdk/kit"
+import { Button } from "@/components/ui/button"
+
+export default function App() {
+  const w = useGrist()
+  const { rows: clients } = useTable()
+  const { rows: orders, reload } = useTable("Orders")
+
+  async function addOrder(client: number) {
+    await w.getTable("Orders").create({ fields: { Client: client, Due: today() } })
+    reload()
+  }
+  return (
+    <GristPage title="Clients">
+      {clients.map((client) => (
+        <GristCard key={client.id} row={client} title="Name" columns={["City"]}>
+          {orders.filter((order) => order.Client === client.id).map((order) => <GristValue key={order.id} row={order} column="Due" />)}
+          <Button size="sm" onClick={() => void addOrder(client.id)}>New order</Button>
+        </GristCard>
+      ))}
+    </GristPage>
+  )
+}
+```

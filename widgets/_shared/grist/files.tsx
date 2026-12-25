@@ -14,7 +14,7 @@ import { FileTextIcon } from "lucide-react"
 import { messages } from "./messages"
 
 /** A file as a widget shows it: its object URL and type once fetched, or why not. */
-export type Loaded = { state: "loading" } | { state: "ready"; url: string; type: string; address: string } | { state: "error" }
+export type Loaded = { state: "loading" } | { state: "ready"; url: string; type: string; address?: string } | { state: "error" }
 
 export type Kind = "image" | "pdf" | "other"
 
@@ -25,7 +25,7 @@ export function kindOf(type: string): Kind {
   return "other"
 }
 
-type Fetch = (id: string) => Promise<{ blob: Blob; contentType: string; address: string }>
+type Fetch = (id: string) => Promise<{ blob: Blob; contentType: string; address?: string }>
 
 /**
  * The files `ids` name, fetched once each and kept as object URLs for the

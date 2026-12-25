@@ -60,6 +60,8 @@ export function BlockedFrame() {
         boxShadow: "0 4px 12px rgb(0 0 0 / 0.15)",
         fontSize: "0.875rem",
         overflowWrap: "anywhere",
+        // Over a dialog that stops the clicks on the rest of the page.
+        pointerEvents: "auto",
       }}
     >
       {t[notice.said]} {notice.said === "linkAddress" ? <span style={{ userSelect: "all" }}>{notice.address}</span> : null}
@@ -71,8 +73,7 @@ export function BlockedFrame() {
 /** Hears the links and `window.open()` of a frame that may open no tab, and tells what it can do instead. */
 function catchBlockedLinks(downloadsBlocked: boolean, tell: (notice: Notice) => void): () => void {
   const copy = (link: string) => {
-    // getAttachmentUrl()'s token is a secret, and the person's own browser is signed in.
-    const address = link.replace(/(\/attachments\/\d+\/download)\?auth=.*$/, "$1")
+    const address = addressOf(link)
     // A `blob:` address is the frame's own: it opens nowhere else.
     if (!/^(https?|mailto|tel):/i.test(address)) return tell({ said: "linkBlocked" })
     // No clipboard on a Grist served over plain http.
@@ -88,32 +89,65 @@ function catchBlockedLinks(downloadsBlocked: boolean, tell: (notice: Notice) => 
     if (/^_(self|parent|top)$/i.test(target ?? "")) return native.call(window, url, target, features)
     // Asked to keep the new tab apart, the browser returns null whether it opened one or not: done here instead.
     const apart = /noopener|noreferrer/i.test(features ?? "")
-    const tab = native.call(window, url, target, apart ? undefined : features)
-    if (!tab) copy(String(url ?? ""))
+    let tab: Window | null = null
+    try {
+      tab = native.call(window, url, target, apart ? undefined : features)
+    } catch {
+      // Firefox throws where Chromium returns null.
+    }
+    if (!tab) copy(String(url || "about:blank"))
     else if (apart) tab.opener = null
     return apart ? null : tab
   }
 
   const onClick = (event: MouseEvent) => {
-    const link = event.composedPath().find((node) => node instanceof HTMLAnchorElement && node.href !== "") as HTMLAnchorElement | undefined
+    // By its attributes: a link in an SVG is one too.
+    const link = event.composedPath().find((node): node is Element => node instanceof Element && node.localName === "a" && hrefOf(node) !== null)
     if (!link) return
-    if (link.hasAttribute("download")) {
-      if (downloadsBlocked) afterListeners(event, () => copy(link.dataset.address ?? link.href))
-    } else if ((link.target && link.target !== "_self") || /^(mailto|tel):/i.test(link.href)) {
-      afterListeners(event, () => window.open(link.href, "_blank", "noopener"))
+    const href = hrefOf(link)!
+    const target = link.getAttribute("target")
+    const download = link.hasAttribute("download")
+    // A frame of the page's own opens it as before.
+    const opensTab = target && target !== "_self" && ![...document.querySelectorAll("iframe")].some((frame) => frame.name === target)
+    // The browser saves what the page made. It follows any other link to its target, `download` or not: none is of the frame's origin.
+    const saved = download && /^(blob|data):/i.test(href)
+    if (download && downloadsBlocked) {
+      afterListeners(event, () => copy(link.getAttribute("data-address") ?? href))
+    } else if (!saved && (opensTab || /^(mailto|tel):/i.test(href))) {
+      afterListeners(event, () => window.open(href, "_blank", "noopener"))
     }
   }
   window.addEventListener("click", onClick, true)
   // A link made by code and never put in the page: only the link itself hears its click.
-  const click = HTMLElement.prototype.click
+  const hear = (link: HTMLAnchorElement) => {
+    if (!link.isConnected) link.addEventListener("click", onClick, { once: true })
+  }
+  const { click, dispatchEvent } = HTMLAnchorElement.prototype
   HTMLAnchorElement.prototype.click = function () {
-    if (!this.isConnected) this.addEventListener("click", onClick, { once: true })
+    hear(this)
     click.call(this)
+  }
+  HTMLAnchorElement.prototype.dispatchEvent = function (event) {
+    if (event.type === "click") hear(this)
+    return dispatchEvent.call(this, event)
   }
 
   return () => {
     window.removeEventListener("click", onClick, true)
-    HTMLAnchorElement.prototype.click = click
+    Object.assign(HTMLAnchorElement.prototype, { click, dispatchEvent })
     window.open = native
+  }
+}
+
+const hrefOf = (link: Element) => (link.getAttribute("href") ?? link.getAttribute("xlink:href"))?.trim() ?? null
+
+/** The whole address, without the token of the document's API: a secret, and the person's own browser is signed in. */
+function addressOf(link: string): string {
+  try {
+    const url = new URL(link, document.baseURI)
+    if (url.pathname.includes("/api/docs/")) url.searchParams.delete("auth")
+    return url.href
+  } catch {
+    return ""
   }
 }

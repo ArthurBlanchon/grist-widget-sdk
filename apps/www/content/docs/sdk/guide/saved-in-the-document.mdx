@@ -12,7 +12,7 @@ line in the console only.
 | In that frame | |
 | --- | --- |
 | A form | Works: `mountGristWidget()` submits it as the browser would. Only the CSS `:user-invalid` ignores a refused submit. |
-| A link to a new tab, `window.open()` | Nothing opens. `mountGristWidget()` copies the address, and says to paste it in a new tab. |
+| A link to a new tab, `window.open()` | Nothing opens. `mountGristWidget()` copies the address, and says to paste it in a new tab. In Firefox, and on a Grist served over plain `http`, it shows the address, to copy. |
 | A download | Nothing is saved: the link's address is copied, without its token. A `blob:` link has none that works elsewhere: give the link the file's, in `data-address`. Without one, the widget says it can't. |
 | A PDF in a frame | Not shown. Offer it as a download. |
 | `alert()`, `confirm()`, `prompt()`, `print()` | Nothing shows, and `confirm()` returns `false`. Draw the dialog in the widget. |

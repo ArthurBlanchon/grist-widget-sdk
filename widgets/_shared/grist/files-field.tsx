@@ -53,8 +53,11 @@ export function FilesField({
     async (file: string) => {
       const own = added.current.get(Number(file))
       if (!own) return fetchAttachmentBlob(file)
-      const url = await getAttachmentUrl(file)
-      return { blob: own, contentType: own.type, address: url.split("?")[0]! }
+      const address = await getAttachmentUrl(file).then(
+        (url) => url.split("?")[0],
+        () => undefined,
+      )
+      return { blob: own, contentType: own.type, address }
     },
     [fetchAttachmentBlob, getAttachmentUrl],
   )

@@ -90,8 +90,10 @@ export function encodeForWire(value: unknown, type: string | undefined, keepEnco
   // seconds is, below: the widget reads a Date of its own, never the row's.
   if (value instanceof Date) {
     const epoch = Math.floor(value.getTime() / 1000)
-    if (raw) return epoch
-    if (keepEncoded) {
+    // The document stores seconds in a Date or DateTime column only: in any
+    // other (an Any, a formula's) it keeps the tag, which `docApi` returns.
+    if (raw && type && /^Date(Time(:|$)|$)/.test(type)) return epoch
+    if (raw || keepEncoded) {
       return type && type.startsWith("DateTime") ? ["D", epoch, type.slice("DateTime:".length) || "UTC"] : ["d", epoch]
     }
     return dateOf(epoch, type)

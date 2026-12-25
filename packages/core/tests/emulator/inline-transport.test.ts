@@ -167,7 +167,7 @@ describe("inline transport", () => {
     emu.dispose()
   })
 
-  it("sends a Date a row holds as it sends one stored in seconds: a Date decoded, tagged with keepEncoded, seconds from docApi", async () => {
+  it("sends a Date a row holds as it sends one stored in seconds: a Date decoded, tagged with keepEncoded, from docApi seconds in a date column and the tag in another", async () => {
     const day = Date.UTC(2026, 10, 4) / 1000
     const emu = createGristEmulator({
       document: {
@@ -194,7 +194,7 @@ describe("inline transport", () => {
     expect(row.Seen).toEqual(new Date(day * 1000))
     expect(await g.fetchSelectedRecord(1, { keepEncoded: false })).toMatchObject({ On: new Date(day * 1000) })
     expect(await g.fetchSelectedRecord(1, { keepEncoded: true })).toMatchObject({ On: ["d", day], At: ["D", day + 3600, "Europe/Paris"], Seen: ["d", day] })
-    expect(await g.docApi.fetchTable("Visits")).toMatchObject({ On: [day], At: [day + 3600], Seen: [day] })
+    expect(await g.docApi.fetchTable("Visits")).toMatchObject({ On: [day], At: [day + 3600], Seen: [["d", day]] })
     // The row's own Date is not the one sent: a widget that changes what it reads changes no stored cell.
     ;(row.On as Date).setTime(0)
     expect(await g.fetchSelectedRecord(1, { keepEncoded: false })).toMatchObject({ On: new Date(day * 1000) })

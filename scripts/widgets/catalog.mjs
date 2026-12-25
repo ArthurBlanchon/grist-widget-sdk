@@ -123,6 +123,10 @@ export function readCatalog(widgetsDir = WIDGETS_DIR) {
 /** The id of a widget's major channel in Grist's widget list (ADR 0014). */
 export const gristWidgetId = (slug, channel) => `@grist-widgets/${slug}/${channel}`
 
+/** A spec's columns in the form `grist.ready()` takes, which Grist's list takes too (ICustomWidget). */
+const gristColumns = (columns) =>
+  columns.map((c) => ({ name: c.name, type: c.types.join(","), optional: !c.required, allowMultiple: c.multiple, description: c.use }))
+
 /**
  * The list Grist's widget gallery reads, at the install URLs of `origin`: the
  * origin serving the list, so each copy works if the other is down.
@@ -162,6 +166,9 @@ export function gristWidgetList(widgets, origin, channels = {}) {
         widgetId: gristWidgetId(w.slug, channel),
         published,
         accessLevel: w.access,
+        // What Grist's AI tools map, before the widget runs. The spec is the
+        // newest major's: an older one lists none, as its own may differ.
+        ...(published && w.columns.length ? { columns: gristColumns(w.columns) } : {}),
         // The SDK shows its own connecting screen until Grist is ready
         // (create-grist-widget's manifest says the same).
         renderAfterReady: false,

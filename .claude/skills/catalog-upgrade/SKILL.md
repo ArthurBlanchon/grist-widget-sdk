@@ -30,9 +30,11 @@ in a real Grist judge the update.
 - **Patch and minor versions together; each major in its own pull
   request,** with its changelog read for breaking changes. A 0.x minor is
   a major.
-- **Held by hand** (upkeep.md): eslint and `@eslint/js` majors leave
-  `apps/www` on eslint 9 (run `pnpm --filter www lint` after any eslint
-  move); TypeScript stays on 6 where its JavaScript API is used.
+- **Held by hand** (upkeep.md): TypeScript stays on 6 where its
+  JavaScript API is used.
+- **Oxlint is held to its patch versions (`~`)**: a minor can add rules. It
+  moves everywhere at once: the catalog, the SDK, the CLI, the site and
+  the template.
 - **fumadocs moves as one,** in a pull request of its own:
   `fumadocs-core`, `fumadocs-mdx` and `fumadocs-typescript` with the
   `fumadocs-ui` alias (`npm:@fumadocs/base-ui@<version>` in

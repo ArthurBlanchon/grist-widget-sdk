@@ -692,7 +692,8 @@ export const GanttSidebarItem: FC<GanttSidebarItemProps> = ({
       : feature.endAt;
   const duration = tempEndAt
     ? formatDistance(feature.startAt, tempEndAt, { locale: gantt.locale })
-    : formatDistance(feature.startAt, new Date(), { locale: gantt.locale });
+    : // oxlint-disable-next-line react/purity -- a task without an end runs until now
+      formatDistance(feature.startAt, new Date(), { locale: gantt.locale });
 
   const handleClick: MouseEventHandler<HTMLDivElement> = (event) => {
     if (event.target === event.currentTarget) {
@@ -1335,7 +1336,7 @@ export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({
       const left = getOffset(feature.startAt, timelineStartDate, context);
       return { left, right: left + getWidth(feature.startAt, feature.endAt, context) };
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the scale's fields matter
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only the scale's fields matter
   }, [placed, range, zoom, columnWidth, timelineData]);
 
   // The part of the timeline in view, and a margin on each side; frozen while a
@@ -1518,6 +1519,7 @@ export const GanttProvider: FC<GanttProviderProps> = ({
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [timelineData, setTimelineData] = useState<TimelineData>(
+    // oxlint-disable-next-line react/purity -- the timeline opens on the day the widget does
     createInitialTimelineData(new Date())
   );
   const [, setScrollX] = useGanttScrollX();
@@ -1592,7 +1594,7 @@ export const GanttProvider: FC<GanttProviderProps> = ({
     return () => observer?.disconnect();
     // On mount, and again once the sidebar is measured (an effect below, right
     // after mount); a later zoom or a scroll by the person keeps their place.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [setScrollX, sidebarWidth]);
 
   // Update sidebar width when DOM is ready
@@ -1807,6 +1809,7 @@ export type GanttTodayProps = {
 
 export const GanttToday: FC<GanttTodayProps> = ({ className }) => {
   const label = "Today";
+  // oxlint-disable-next-line react/purity -- the marker is drawn on the day the widget opens
   const date = useMemo(() => new Date(), []);
   const gantt = useContext(GanttContext);
   const timelineStartDate = useMemo(

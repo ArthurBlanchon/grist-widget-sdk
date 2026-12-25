@@ -21,6 +21,7 @@
     "release": "changeset publish",
     "e2e:grist": "node scripts/real-grist/e2e-grist.mjs",
     "typecheck:widgets": "tsc -b widgets/*/tsconfig.json",
+    "lint": "oxlint",
     "check:widgets": "node scripts/widgets/check-widgets.mjs",
     "new-widget": "node scripts/widgets/new-widget.mjs",
     "status": "node scripts/ci/status.mjs",
@@ -33,6 +34,7 @@
   "devDependencies": {
     "@changesets/cli": "^3.1.0",
     "axe-core": "4.14.1",
+    "oxlint": "catalog:",
     "playwright": "1.65.2",
     "turbo": "^2.11.13",
     "typescript": "catalog:"

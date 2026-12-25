@@ -47,7 +47,6 @@ coverage/
 
 # Caches
 .cache/
-.eslintcache
 *.tsbuildinfo
 
 # Generated at pack/publish time from /LICENSE (see packages/core/package.json:prepack).

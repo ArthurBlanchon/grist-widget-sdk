@@ -63,8 +63,6 @@
 // can be forced with CHROMIUM_PATH, the Grist image with GRIST_IMAGE;
 // CHECK_HEADED=1 opens Firefox headed (under xvfb-run: WebGL2 for a map).
 
-/* global document, location, window, Image -- the functions passed to page.evaluate() run in the widget's page */
-
 import { execFileSync } from "node:child_process"
 import { createRequire } from "node:module"
 import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"

@@ -22,6 +22,8 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const LOCKFILE = "pnpm-lock.yaml"
+// The catalog's, the SDK's and the CLI's lint rules; the template re-exports the CLI's.
+const LINT_RULES = ["oxlint.config.mts", "packages/create-grist-widget/src/oxlint.mjs", "packages/create-grist-widget/src/oxlint-rules.mjs"]
 export const BATCH_SIZE = 8
 const WIDGETS_DIR = fileURLToPath(new URL("../../widgets/", import.meta.url))
 
@@ -29,8 +31,8 @@ const WIDGETS_DIR = fileURLToPath(new URL("../../widgets/", import.meta.url))
 export const RULES = {
   // The docs' tsx snippets are compiled by the SDK's tests, and the API
   // coverage check counts them: a docs-only change must compile them too.
-  core: ["packages/core/", "apps/www/content/docs/", "scripts/extract-doc-snippets.mjs", LOCKFILE],
-  cli: ["packages/create-grist-widget/", LOCKFILE],
+  core: ["packages/core/", "apps/www/content/docs/", "scripts/extract-doc-snippets.mjs", ...LINT_RULES, LOCKFILE],
+  cli: ["packages/create-grist-widget/", ...LINT_RULES, LOCKFILE],
   // The site also reads the SDK's source (its type tables), its reference,
   // the CLI's help and the catalog (each widget's SPEC.md, package.json and
   // CHANGELOG.md, through catalog.mjs and the parsers it imports). A test
@@ -42,8 +44,7 @@ export const RULES = {
     "scripts/widgets/check-widgets.mjs",
     /^widgets\/[^/]+\/(SPEC\.md|package\.json|CHANGELOG\.md)$/,
     "templates/grist-widget-template-vite/",
-    // The template's lint rules.
-    "packages/create-grist-widget/src/eslint.mjs",
+    ...LINT_RULES,
     "packages/core/api/reference.json",
     "packages/create-grist-widget/src/help.mjs",
     LOCKFILE,
@@ -63,8 +64,7 @@ export const RULES = {
     // The widgets' build: its configuration, their CSP, the plugin API it ships.
     "packages/create-grist-widget/src/vite.mjs",
     "packages/create-grist-widget/src/vite.d.mts",
-    // Their lint rules.
-    "packages/create-grist-widget/src/eslint.mjs",
+    ...LINT_RULES,
     "packages/create-grist-widget/src/csp.mjs",
     "packages/create-grist-widget/src/csp.d.mts",
     "packages/create-grist-widget/src/plugin-api.mjs",

@@ -45,15 +45,18 @@ from Grist's metadata.
   to try again. A row whose cell the document's access rules hide from the
   person is never written, and the widget says how many are left out.
 - **AC-3** Given Apply, the widget asks to confirm, naming the column, the
-  value and the number of rows; Cancel changes nothing.
+  value as the cells will hold it and the number of rows; Cancel changes
+  nothing.
 - **AC-4** Given the confirmation, the rows are written in one action (one
   undo in Grist), each cell encoded for its column.
 - **AC-5** Given a change made, Undo puts back what every row's cell held
   (a reference's row, a time with its seconds, text in a date column), in
   one action, on the column it changed: it is not offered once another
   column is mapped.
-- **AC-6** Given a number column and something that is not a number, the
-  widget says so and can't apply it.
+- **AC-6** Given a number column and something that Grist's own cell would
+  not read as a number, in the document's locale ("1,234" is 1234 in an
+  English document, 1.234 in a French one), or a date outside the years 1 to
+  9999, the widget says so and can't apply it.
 - **AC-7** Given a formula column, the widget says it can't be set.
 - **AC-8** Given a write that Grist refuses, the widget shows the error.
 - **AC-9** Given a browser that prefers French, the widget's text is in

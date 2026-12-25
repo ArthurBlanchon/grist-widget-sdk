@@ -76,12 +76,12 @@ describe("a declared reference column", () => {
   it("fetchRows() gives the same references as w.records", async () => {
     const widget = defineGristWidget({ requiredAccess: "read table", columns: [{ name: "Owner", type: "Ref:People" }] })
     function App() {
-      const w = widget.useGrist()
+      const { fetchRows, records } = widget.useGrist()
       const [rows, setRows] = useState<string>("…")
       useEffect(() => {
-        void w.fetchRows().then((r) => setRows(r.map((row) => String(row.Owner)).join(",")))
-      }, [w.fetchRows])
-      return <p>{`rows ${rows} records ${w.records?.map((r) => String(r.Owner)).join(",")}`}</p>
+        void fetchRows().then((r) => setRows(r.map((row) => String(row.Owner)).join(",")))
+      }, [fetchRows])
+      return <p>{`rows ${rows} records ${records?.map((r) => String(r.Owner)).join(",")}`}</p>
     }
     renderWithGrist(<App />, { widget, emulator: { document } })
     expect(await screen.findByText("rows People[2] records People[2]")).toBeTruthy()

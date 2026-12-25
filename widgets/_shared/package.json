@@ -3,11 +3,11 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "What every catalog widget shares: the shadcn components (ui/), the theme (theme.css), the translation helper (i18n.ts), and the Vite and ESLint configurations. Widgets reach the source through the @shared/* alias; this package holds its dependencies.",
+  "description": "What every catalog widget shares: the shadcn components (ui/), the theme (theme.css), the translation helper (i18n.ts), and the Vite configuration. Widgets reach the source through the @shared/* alias; this package holds its dependencies.",
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -b",
-    "lint": "eslint ."
+    "lint": "oxlint"
   },
   "dependencies": {
     "@base-ui/react": "catalog:",
@@ -34,16 +34,13 @@
     "tw-animate-css": "catalog:"
   },
   "devDependencies": {
-    "@eslint/js": "catalog:",
     "@types/geojson": "catalog:",
     "@types/lodash.throttle": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "eslint": "catalog:",
-    "eslint-plugin-react-hooks": "catalog:",
-    "globals": "catalog:",
     "jsdom": "catalog:",
+    "oxlint": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

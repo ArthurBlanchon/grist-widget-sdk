@@ -102,7 +102,7 @@ describe("Gantt chart", () => {
     expect(rows.length).toBeGreaterThan(0)
   })
 
-  it("AC-5 writes the days a moved or resized bar covers to the row's Start and End", async () => {
+  it("AC-5 writes the days a moved or resized bar covers to the row's Start and End, and the bar follows its row", async () => {
     let update: ReturnType<typeof widget.useGrist>["updateRecord"] | null = null
     function Probe() {
       update = widget.useGrist().updateRecord
@@ -111,10 +111,14 @@ describe("Gantt chart", () => {
     const { emulator } = renderWithGrist(<Probe />, { widget, emulator: { document: doc(), widgetInteraction: { access_level: "full" } } })
     emulator.setColumnMappings(ALL)
     await screen.findByText("Survey")
+    const left = () => parseInt(screen.getByRole("button", { name: "Move Survey" }).closest<HTMLElement>("[style*=left]")!.style.left)
+    const before = left()
     // The timeline hands over local days; Grist keeps each as UTC midnight.
     await writeDates(update!, 1, new Date(2026, 2, 9), new Date(2026, 2, 13))
     const row = emulator.state.tables.get("Table1")!.rows.find((r) => r.id === 1)!
     expect(row).toMatchObject({ Start: day(3, 9), End: day(3, 13) })
+    // The bar follows its row, whoever changed it: a week of the Weeks scale to the right.
+    await waitFor(() => expect(left() - before).toBe(100))
   })
 
   it("AC-6 leaves out rows without dates, and says how many", async () => {

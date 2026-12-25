@@ -1139,6 +1139,14 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
   );
   const [startAt, setStartAt] = useState<Date>(feature.startAt);
   const [endAt, setEndAt] = useState<Date | null>(feature.endAt);
+  // The bar's own dates are a drag's: when the row's change, it takes them.
+  const dates = `${feature.startAt.getTime()} ${feature.endAt?.getTime()}`;
+  const [taken, setTaken] = useState(dates);
+  if (taken !== dates) {
+    setTaken(dates);
+    setStartAt(feature.startAt);
+    setEndAt(feature.endAt);
+  }
 
   // Memoize expensive calculations
   const width = useMemo(

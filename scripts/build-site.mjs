@@ -205,7 +205,15 @@ async function buildCatalogWidgets() {
   // Each widget's major channels and the version each serves: Grist's widget
   // list keeps an id for each (scripts/widgets/catalog.mjs, ADR 0014).
   const channels = Object.fromEntries(Object.entries(versions).map(([slug, list]) => [slug, majorChannels(list)]))
-  return { out, channels }
+  // The columns its newest release recorded, for the same list; none for a
+  // version released before release.json had them, or built here from source.
+  const columns = Object.fromEntries(
+    Object.keys(versions).map((slug) => {
+      const meta = join(out, slug, "latest", "release.json")
+      return [slug, existsSync(meta) ? JSON.parse(readFileSync(meta, "utf8")).columns : undefined]
+    }),
+  )
+  return { out, channels, columns }
 }
 
 /**
@@ -286,7 +294,7 @@ run(["--filter", "www", "build"], {
 })
 
 console.log("\nCatalog widgets")
-const { out: catalogOut, channels: catalogChannels } = await buildCatalogWidgets()
+const { out: catalogOut, channels: catalogChannels, columns: catalogColumns } = await buildCatalogWidgets()
 
 console.log("\nBuilding template preview")
 const templatePreviewOut = buildTemplatePreview()
@@ -336,7 +344,7 @@ for (const file of ["catalog.json", "grist-widgets.json"]) {
     process.exit(1)
   }
 }
-writeSiteCatalog(join(outDir, "widgets"), siteUrl, { channels: catalogChannels })
+writeSiteCatalog(join(outDir, "widgets"), siteUrl, { channels: catalogChannels, columns: catalogColumns })
 
 // The catalog's component library as a shadcn registry item, from
 // widgets/_shared/ at this commit (scripts/widgets/registry.mjs):

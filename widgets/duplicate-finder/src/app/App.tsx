@@ -13,7 +13,7 @@ import { reportUrl } from "@shared/report-url"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { defaultKeep, findGroups, type Mode, type Row } from "./match"
-import { columnReport, planMerge, type ColumnReport, type Plan, type Reader } from "./merge"
+import { columnReport, planMerge, type ColumnReport, type Plan, type Reader, type Refusal } from "./merge"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -71,24 +71,30 @@ export default function App() {
 
   // Grist sends the section only its mapped columns (the keys): the other
   // cells, which decide the row to keep, come from the table, again on each change.
-  const [full, setFull] = useState<{ tableId: string; rows: ReadonlyMap<number, Row> } | null>(null)
+  const [full, setFull] = useState<{ tableId: string; rows: ReadonlyMap<number, Row>; types: ReadonlyMap<string, string | undefined> } | null>(null)
   useEffect(() => {
     if (!tableId) return
     let live = true
-    fetchRows(tableId).then(
-      (all) => live && setFull({ tableId, rows: new Map(all.map((r) => [r.id, r as Row])) }),
+    Promise.all([fetchRows(tableId), listColumns(tableId)]).then(
+      ([all, columns]) => live && setFull({ tableId, rows: new Map(all.map((r) => [r.id, r as Row])), types: new Map(columns.map((c) => [c.colId, c.type])) }),
       (err: unknown) => live && setError(String(err instanceof Error ? err.message : err)),
     )
     return () => {
       live = false
     }
-  }, [fetchRows, tableId, records])
-  const cells = full && full.tableId === tableId ? full.rows : null
+  }, [fetchRows, listColumns, tableId, records])
+  const table = full && full.tableId === tableId ? full : null
 
   const idOf = (g: Row[]) => g.map((r) => r.id).join(",")
   const keepOf = (g: Row[]) => {
     const c = chosen[idOf(g)]
-    return c !== undefined && g.some((r) => r.id === c) ? c : defaultKeep(g.map((r) => cells?.get(r.id) ?? r))
+    return c !== undefined && g.some((r) => r.id === c) ? c : defaultKeep(g.map((r) => table?.rows.get(r.id) ?? r), table?.types ?? new Map())
+  }
+
+  function refuse({ refused, where }: Refusal) {
+    const list = where.join(", ")
+    setPending(null)
+    setError(refused === "gone" ? t("gone", { rows: list }) : t(refused, { columns: list }))
   }
 
   async function prepare(g: Row[]) {
@@ -99,19 +105,26 @@ export default function App() {
     setDone(null)
     try {
       const plan = await planMerge(reader, tableId, keep, g.map((r) => r.id).filter((id) => id !== keep))
-      if ("hidden" in plan) {
-        setPending(null)
-        setError(t("hidden", { columns: plan.hidden.join(", ") }))
-      } else setPending({ group: idOf(g), plan })
+      if ("refused" in plan) refuse(plan)
+      else setPending({ group: idOf(g), plan })
     } catch (err) {
       setPending(null)
       setError(t("failed", { error: err instanceof Error ? err.message : String(err) }))
     }
   }
 
-  async function merge(plan: Plan) {
+  async function merge(group: string, plan: Plan) {
+    if (!tableId) return
     setBusy(true)
+    setError(null)
     try {
+      // The plan again, from what the document holds now: a value or a reference added since would be lost.
+      const now = await planMerge(reader, tableId, plan.keep, plan.remove)
+      if ("refused" in now) return refuse(now)
+      if (now.from !== plan.from) {
+        setPending({ group, plan: now })
+        return setError(t("changed"))
+      }
       // One applyActions call: one action in Grist, so one undo there.
       await w.applyActions(plan.actions)
       setDone(plan.remove.length)
@@ -125,6 +138,9 @@ export default function App() {
 
   if (!keys.length) return <WidgetShell><WidgetNote>{t("howTo")}</WidgetNote></WidgetShell>
 
+  const shown = groups.slice(0, listed)
+  // A group that changed under its confirmation takes it away: the others can be merged.
+  const asking = shown.some((g) => idOf(g) === pending?.group)
   const rowName = (id: number) => t("row", { id })
 
   return (
@@ -162,7 +178,7 @@ export default function App() {
           ) : null}
 
           <ol className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto">
-            {groups.slice(0, listed).map((g, i) => {
+            {shown.map((g, i) => {
               const id = idOf(g)
               const keep = keepOf(g)
               const plan = pending?.group === id ? pending.plan : undefined
@@ -187,7 +203,7 @@ export default function App() {
                     ) : null}
                   </fieldset>
                   {plan === undefined ? (
-                    <Button size="sm" variant="outline" className="self-start" disabled={busy || pending !== null} onClick={() => void prepare(g)}>
+                    <Button size="sm" variant="outline" className="self-start" disabled={busy || asking} onClick={() => void prepare(g)}>
                       {t("merge")}
                     </Button>
                   ) : plan === null ? (
@@ -206,7 +222,7 @@ export default function App() {
                       ))}
                       {!plan.filled && !plan.moved.length ? <p>{t("nothingElse")}</p> : null}
                       <div className="flex gap-2">
-                        <Button size="sm" disabled={busy} onClick={() => void merge(plan)}>
+                        <Button size="sm" disabled={busy} onClick={() => void merge(id, plan)}>
                           {busy ? t("merging") : t("yes")}
                         </Button>
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => setPending(null)}>

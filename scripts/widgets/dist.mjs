@@ -6,8 +6,9 @@
 //
 //   widgets-dist/<slug>/<version>/   the build (relative URLs), the widget's
 //                                    CHANGELOG.md, and release.json (slug,
-//                                    version, commit, released, and this
-//                                    version's changelog entry as `changes`)
+//                                    version, commit, released, this
+//                                    version's changelog entry as `changes`,
+//                                    and the `columns` it maps)
 //
 // A released version is never rebuilt or replaced, and the branch keeps every
 // one. The site build (build-site.mjs) serves the newest version of each major,

@@ -8,6 +8,73 @@ Pure functions, exported from `grist-widget-sdk` (the user actions from
 
 ## Cells
 
+### `readGristCell(raw, type?)`
+
+What a cell holds, whichever way Grist sent it: as it is stored (the REST API,
+`fetchRows(tableId)`), or encoded with its kind (`cellFormat: "typed"`). `type`
+is its column's, as `listColumns()` gives it. It returns a `GristCell`, told
+apart by its `kind`:
+
+| `kind` | What it has |
+| --- | --- |
+| `text`, `number`, `bool` | `value` |
+| `date` | `value`: the day, `"2026-01-05"` |
+| `datetime` | `value`: a `Date`; `timezone`: its column's |
+| `list`, `dict` | `value`: an array, or an object, of cells |
+| `ref`, `refs` | `value`: the row's id, or an array of them; `table`; `shown`: what the column shows for them, when it was read |
+| `empty` | nothing: an empty text or list, no row |
+| `hidden` | nothing: the access rules hide the cell |
+| `misfit` | `text`: what the column doesn't take, `"soon"` in a Date column |
+| `error` | `name` and `message`: its formula failed |
+| `pending` | nothing: Grist hasn't computed it yet |
+
+Only a value has a `value`, so a hidden cell or an error is never taken for
+data:
+
+```tsx
+import { readGristCell } from "grist-widget-sdk"
+
+const due = readGristCell(1767571200, "Date") // { kind: "date", value: "2026-01-05" }
+const late = due.kind === "date" && due.value < "2026-02-01" // true
+
+readGristCell("soon", "Date")                 // { kind: "misfit", text: "soon" }
+readGristCell(["L", "Red"], "ChoiceList")     // { kind: "list", value: [{ kind: "text", value: "Red" }] }
+readGristCell(["C"], "ChoiceList")            // { kind: "hidden" }
+console.log(late)
+```
+
+Give it what Grist sends, not `w.records`' values, which the plugin API has
+already decoded: there `["C"]` is a list of one choice, C. A cell as it is
+stored needs its column's own type, from `listColumns()`: a type as a widget
+declares it, `"Date,DateTime"` or `"DateTime"`, doesn't say whether
+`1767571200` is a day or an instant, nor in which time zone.
+
+### `gristCellText(cell, column?, settings?)`
+
+A cell as Grist's own grid writes it, for a card's line, a list, a search, a
+letter. `column` says how its column writes numbers and dates, as
+`listColumns()` gives it: `{ type, widgetOptions }`, and in `shows` the same of
+the column a reference shows. Without it, a number is `1234.5` (`1234,5` in a
+French document), a date `2026-01-05`, a date and time `2026-01-05 2:30pm` on
+its column's clock. A hidden cell is `CENSORED`, an error `#ValueError`, an
+empty cell `""`.
+
+```tsx
+import { gristCellText, readGristCell } from "grist-widget-sdk"
+
+const column = { type: "Date", widgetOptions: { dateFormat: "DD/MM/YYYY" } }
+gristCellText(readGristCell(1767571200, column.type), column) // "05/01/2026"
+```
+
+The document's locale and currency come from Grist; `settings` replaces them.
+
+A custom date format is written as Grist writes it, but for these tokens,
+which are left as they are typed: a locale's formats and weeks (`L`, `LT`,
+`w`, `gg`; the ISO weeks `W` and `GG` are written), ordinals other than `Do`,
+fractions of a second other than `SSS`, `k`, `X`, `x`, `zz`, eras (`N`, `y`),
+`YYYYY`, and a `\` escape. Some time zones have another short name than in
+Grist: `GMT+9` for `JST`.
+
 ### `tableDataToRows(columnar)`
 
 Turns a column-oriented payload (`fetchRows({ columnar: true })`:

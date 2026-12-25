@@ -4,9 +4,8 @@ import {
   applyUserActions,
   createDocument,
   createEventBus,
-  evaluateRowFormulas,
+  evaluateFormulas,
   getTable,
-  rowsToColumnar,
 } from "../../src/emulator/core"
 
 function makeFixture() {
@@ -49,7 +48,7 @@ describe("action engine", () => {
       ["BulkUpdateRecord", "Tasks", [1], { ghost: ["boo"] }],
       ["BulkAddRecord", "Tasks", [null], { ghost: ["boo"] }],
     ]) {
-      expect(() => applyUserActions(state, bus, [action])).toThrow('Invalid column "ghost" in table Tasks')
+      expect(() => applyUserActions(state, bus, [action])).toThrow("[Sandbox] KeyError 'ghost'")
     }
     const tasks = state.tables.get("Tasks")!
     expect(tasks.columns.ghost).toBeUndefined()
@@ -125,8 +124,21 @@ describe("action engine", () => {
   it("rejects unknown actions clearly", () => {
     const { bus, state } = makeFixture()
     expect(() => applyUserActions(state, bus, [["UnknownAction"] as unknown[]])).toThrow(
-      /Unsupported user action/
+      "Not modelled by the emulator (try it in a real Grist): the user action UnknownAction"
     )
+    // Grist converts every cell of the column.
+    expect(() => applyUserActions(state, bus, [["ModifyColumn", "Tasks", "title", { type: "Int" }]])).toThrow("a change of a column's type")
+  })
+
+  it("adds a table's first columns with an upsert, and nothing of one that is refused", () => {
+    const bus = createEventBus()
+    const state = createDocument({ generatedAt: "", tables: { People: { rows: [] } } })
+    const upsert = (...rows: [email: string, name: unknown][]) => () =>
+      applyUserActions(state, bus, [["BulkAddOrUpdateRecord", "People", { Email: rows.map(([email]) => email) }, { Name: rows.map(([, name]) => name) }, {}]])
+    expect(upsert(["a", "Ada"], ["b", ["l", "Ada"]])).toThrow("Not modelled by the emulator")
+    expect(state.tables.get("People")).toEqual({ tableId: "People", rows: [], columns: {} })
+    upsert(["a", "Ada"])()
+    expect(state.tables.get("People")!.rows).toEqual([{ id: 1, Email: "a", Name: "Ada" }])
   })
 
   it("evaluates formula columns on insert and update", () => {
@@ -183,7 +195,7 @@ describe("action engine", () => {
     expect(y.formula).toBeUndefined()
     expect(y.inferredFormula).toBe("(emulator JavaScript formula)")
     const table = getTable(state, "T")
-    evaluateRowFormulas(state, table, table.rows[0])
+    evaluateFormulas(state, table, table.rows)
     expect(table.rows[0].y).toBe(8)
   })
 
@@ -250,8 +262,7 @@ describe("action engine", () => {
     applyUserActions(state, bus, [["UpdateRecord", "People", 10, { tags: ["L", 1, 2] }]])
     const row = getTable(state, "People").rows[0]
     expect(row.tags).toEqual(["L", 1, 2])
-    // Stored as Grist stores a list (#135); section reads give the labels.
+    // Stored as Grist stores a list (#135).
     expect(row.gristHelper_tags).toEqual(["L", "Alpha", "Beta"])
-    expect(rowsToColumnar(getTable(state, "People"), getTable(state, "People").rows).gristHelper_tags).toEqual([["Alpha", "Beta"]])
   })
 })

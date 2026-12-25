@@ -52,6 +52,8 @@ export const WAYS = {
   stored: { same: null },
   /** The section's rows, with these options: `fetchSelectedTable`, `fetchSelectedRecord`, `onRecords` and `onRecord`. */
   encoded: { same: "stored", options: { keepEncoded: true } },
+  /** With no tag from the column's type: a date is its seconds. */
+  normal: { same: "encoded", options: { keepEncoded: true, cellFormat: "normal" } },
   encodedIds: { same: "encoded", options: { keepEncoded: true, expandRefs: false } },
   typed: { same: "encodedIds", options: { keepEncoded: true, cellFormat: "typed" } },
   decoded: { same: "encoded", options: { keepEncoded: false } },

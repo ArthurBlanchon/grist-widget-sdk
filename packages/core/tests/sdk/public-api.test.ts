@@ -43,6 +43,9 @@ const ROOT = [
   "defineMessages",
   "useMessages",
   "useWidgetLanguage",
+  // A cell, and its text
+  "gristCellText",
+  "readGristCell",
   // Typed reads
   "checkGristCell",
   "encodeGristCell",

@@ -18,7 +18,7 @@ export function createGristDocApiImpl(state: EmulatorDocumentState, bus: EventBu
   // Grist answers every docApi call but getDocName only with full access, whatever the table.
   const requireFull = () => {
     const granted = state.widgetInteraction?.access_level ?? state.configuration?.requiredAccess ?? "read table"
-    if (granted !== "full") throw new Error("Access not granted")
+    if (granted !== "full") throw new Error(`Access not granted. Current access level ${granted}`)
   }
   return {
     async getDocName() {
@@ -39,8 +39,7 @@ export function createGristDocApiImpl(state: EmulatorDocumentState, bus: EventBu
         return synthesizeTablesColumnMeta(state)
       }
       const table = getTable(state, tableId)
-      // docApi.fetchTable isn't decoded by the plugin API: Grist's stored form.
-      return rowsToColumnar(table, table.rows, { raw: true })
+      return rowsToColumnar(table, table.rows)
     },
 
     async applyUserActions(actions) {

@@ -9,7 +9,7 @@ import { validateColumnMappings, type ValidateColumnMappingsResult } from "../he
 import type { GristCell } from "../helpers/grist-cell"
 import type { GristColumnsToMap, GristRequiredAccess, GristWidgetColumnMap } from "../types"
 import { encodeGristCell, nameOf, typeOf } from "./cells"
-import { plain, same } from "./rows"
+import { gristCellValue, same } from "./rows"
 import type { GristRuntimeState } from "./runtime"
 
 /** The widget's connection to Grist, as `useGrist().status` reports it. */
@@ -106,7 +106,7 @@ export function mapBackPatch(
     for (const [i, id] of [real].flat().entries()) {
       const given = (values as unknown[])[i]
       const was = [read?.[name] ?? []].flat()[i]
-      const left = was && same(given, plain(was, type))
+      const left = was && same(given, gristCellValue(was, type))
       // The column may be under a second name, which was changed.
       if (left && Object.keys(fields).includes(id)) continue
       fields[id] = left ? was : declared && !cells ? encodeGristCell(type, given) : given

@@ -31,7 +31,8 @@ const WIDGETS_DIR = fileURLToPath(new URL("../../widgets/", import.meta.url))
 export const RULES = {
   // The docs' tsx snippets are compiled by the SDK's tests, and the API
   // coverage check counts them: a docs-only change must compile them too.
-  core: ["packages/core/", "apps/www/content/docs/", "scripts/extract-doc-snippets.mjs", ...LINT_RULES, LOCKFILE],
+  // The SDK's kit is built from the catalog's shared components.
+  core: ["packages/core/", "widgets/_shared/", "apps/www/content/docs/", "scripts/extract-doc-snippets.mjs", ...LINT_RULES, LOCKFILE],
   cli: ["packages/create-grist-widget/", ...LINT_RULES, LOCKFILE],
   // The site also reads the SDK's source (its type tables), its reference,
   // the CLI's help and the catalog (each widget's SPEC.md, package.json and

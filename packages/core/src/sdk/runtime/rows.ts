@@ -169,13 +169,19 @@ export function checkColumnNames({ columns, cells }: { columns?: GristColumnsToM
   if (name) throw new Error(`grist-widget-sdk: a column can't be declared as "${name}", which mappedRecord keeps for the row's own. Give it another name; its title is what Grist shows.`)
 }
 
-/** @internal The value a declared column gives a widget: what the cell holds, or its type's empty value; null for what isn't a value. */
-export function plain(cell: GristCell, type?: string): unknown {
+/**
+ * A cell's plain value, as `mappedRecord` gives it: a text, a number, a day
+ * (`"2026-01-05"`), a `Date`, a list, a reference's row id. An empty cell is
+ * its column's empty value (`""`, `false`, `[]`), or null. So is a cell that
+ * holds no value: hidden, in error, or not of its column's type. The cell
+ * itself says which.
+ */
+export function gristCellValue(cell: GristCell, type?: string): unknown {
   switch (cell.kind) {
     case "list":
-      return cell.value.map((item) => plain(item))
+      return cell.value.map((item) => gristCellValue(item))
     case "dict":
-      return mapKeys(cell.value, (item) => plain(item))
+      return mapKeys(cell.value, (item) => gristCellValue(item))
     case "empty":
       return type === "Text" ? "" : type === "Bool" ? false : type && /^(ChoiceList|RefList|Attachments)/.test(type) ? [] : null
   }
@@ -291,7 +297,7 @@ export function createRowReader(declared: GristColumnsToMap = [], schema: Standa
         const cell = type === types.get(id) ? from.peek(id) : cellUnder(name, id)
         const message = issueOf(cell, type)
         if (message) issues.push({ rowId: from.id, column: name, message, value: cellUnder(name, id) })
-        return plain(cell, type)
+        return gristCellValue(cell, type)
       }
       const real = mapped[name]!
       values[name] = typeof real === "string" ? take(real) : real.map(take)

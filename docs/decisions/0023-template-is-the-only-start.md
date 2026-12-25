@@ -7,6 +7,8 @@
   root `widgets.json`, the examples' manifest, is removed)
 - **Amended:** 2026-12-24, the shared components are served as a shadcn
   registry item
+- **Amended:** 2026-12-25, the parts a widget is made of are also imported,
+  from `grist-widget-sdk/kit`
 
 ## Context
 
@@ -39,6 +41,11 @@ and patterns to read rather than copies to prune.
   guide makes them the rule for a widget's interface, and has an agent
   report a missing component in an issue, which is how the library learns
   what outside widgets need.
+- **A part is imported first, copied to be changed.** `grist-widget-sdk/kit`
+  exports the parts most widgets need (`widgets/_shared/kit.ts`), built from
+  the files the registry serves. An imported part gets its fixes with the
+  package; a copied one is the widget's own. The package depends on what
+  these parts import and on nothing else: its build refuses the rest.
 - **No CLI path copies a catalog widget.** A widget's own code is read and
   adapted: a copy couldn't be upgraded like the template.
 - **What examples proved, docs snippets prove now.** Every public runtime

@@ -47,6 +47,7 @@ const ROOT = [
   "useWidgetLanguage",
   // A cell, and its text
   "gristCellText",
+  "gristCellValue",
   "readGristCell",
   // Typed reads
   "checkGristCell",

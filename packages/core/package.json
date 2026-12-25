@@ -81,11 +81,21 @@
         "default": "./dist/emulator/testing.cjs"
       }
     },
+    "./kit": {
+      "types": "./dist/kit.d.ts",
+      "default": "./dist/kit.js"
+    },
+    "./kit/ui/*": {
+      "types": "./dist/kit/ui/*.d.ts",
+      "default": "./dist/kit/ui/*.js"
+    },
+    "./kit.css": "./kit.css",
     "./tsconfig/app.json": "./tsconfig/app.json",
     "./tsconfig/node.json": "./tsconfig/node.json"
   },
   "files": [
     "dist",
+    "kit.css",
     "tsconfig",
     "CHANGELOG.md",
     "LICENSE",
@@ -93,7 +103,7 @@
   ],
   "scripts": {
     "prepublishOnly": "pnpm run build",
-    "build": "tsup",
+    "build": "tsup && tsup --config tsup.kit.config.ts",
     "dev": "tsup --watch",
     "test": "vitest --run --project unit --project emulator --project docs",
     "test:unit": "vitest --run --project unit",
@@ -128,6 +138,7 @@
     "fast-check": "^4.11.0",
     "grist-plugin-api": "^0.0.1",
     "jsdom": "^31.0.1",
+    "lucide-react": "^1.88.0",
     "oxlint": "~1.98.0",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
@@ -135,6 +146,10 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"
   }
 }

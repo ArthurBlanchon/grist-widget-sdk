@@ -20,7 +20,6 @@ trap cleanup EXIT
 
 echo "== 1/4 build + pack the SDK"
 pnpm --filter grist-widget-sdk run build >/dev/null
-# `pnpm pack` runs prepack (copies CHANGELOG + LICENSE into the package).
 TARBALL="$(cd "$REPO_ROOT/packages/core" && pnpm pack --pack-destination "$WORK" | tail -1)"
 # pnpm prints the path; normalize to an absolute path inside $WORK.
 TARBALL="$WORK/$(basename "$TARBALL")"

@@ -83,6 +83,7 @@ describe("Duplicate finder", () => {
     expect(same(["L", "L", "M"], ["L", "M"], "ChoiceList")).toBe(false)
     expect(same("n/a", "N/A", "Numeric")).toBe(true)
     expect(same(50, -50, "Numeric")).toBe(false)
+    expect(same(1770000000.1, 1770000000.2, "DateTime:UTC")).toBe(false)
     expect(same(["C"], ["C"], "Text")).toBe(false)
     expect(same(["E", "KeyError"], ["E", "KeyError"], "Any")).toBe(false)
     // Two rows of People, before Grist says what their column shows.
@@ -100,6 +101,16 @@ describe("Duplicate finder", () => {
     const rows = ["Kristina Olsen", "Cristina Olsen", "Someone Else"].map((name, i) => ({ id: i + 1, cells: { Name: readGristCell(name) } }))
     expect(findGroups(rows, ["Name"], "close").map((g) => g.map((r) => r.id))).toEqual([[1, 2]])
     expect(findGroups(rows, ["Name"], "exact")).toEqual([])
+  })
+
+  it.each([
+    ["an invoice and its credit note", "Numeric", 1000, -1000],
+    ["two days", "Date", 1770076800, 1770163200],
+    ["two people whose names aren't read", "Ref:People", 4, 5],
+  ])("AC-2 allows typos in words only, not in %s", (_, type, a, b) => {
+    const row = (id: number, name: string, value: number) => ({ id, cells: { Client: readGristCell(name), Other: readGristCell(value, type) } })
+    const rows = [row(1, "Acme Industries", a), row(2, "ACME Industrie", b), row(3, "Acme Industry", a)]
+    expect(findGroups(rows, ["Client", "Other"], "close").map((g) => g.map((r) => r.id))).toEqual([[1, 3]])
   })
 
   it("AC-3 keeps the row with the most filled cells, and another can be chosen", async () => {

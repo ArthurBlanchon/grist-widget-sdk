@@ -15,11 +15,13 @@ const normalize = (text: string): string =>
 
 /**
  * What a cell is compared by: its words loosely, any other value exactly
- * (-50 isn't 50), and a reference by what it shows. Null for one that says
- * nothing, hidden or an error: it is the same as no other.
+ * (-50 isn't 50), which `exact` is given too, and a reference by what it
+ * shows. Null for one that says nothing, hidden or an error: it is the same
+ * as no other.
  */
-function keyOf(cell: GristCell | undefined): string | null {
+function keyOf(cell: GristCell | undefined, exact: string[]): string | null {
   if (!cell) return null
+  const exactly = (text: string) => (exact.push(text), text)
   switch (cell.kind) {
     case "empty":
       return ""
@@ -28,19 +30,21 @@ function keyOf(cell: GristCell | undefined): string | null {
     case "misfit":
       return normalize(cell.text)
     case "list": {
-      const items = cell.value.map(keyOf)
+      const items = cell.value.map((item) => keyOf(item, exact))
       return items.includes(null) ? null : items.join(" ")
     }
     case "ref":
-      return keyOf(cell.shown) || `#${cell.value}`
+      return keyOf(cell.shown, exact) || exactly(`#${cell.value}`)
     case "refs":
-      return cell.value.map((id, i) => keyOf(cell.shown?.[i]) || `#${id}`).join(" ")
+      return cell.value.map((id, i) => keyOf(cell.shown?.[i], exact) || exactly(`#${id}`)).join(" ")
+    case "datetime":
+      return exactly(cell.value.toISOString())
     case "hidden":
     case "error":
     case "pending":
       return null
   }
-  return gristCellText(cell, { type: "Any" })
+  return exactly(gristCellText(cell, { type: "Any" }))
 }
 
 /** Jaro-Winkler similarity, 0 (nothing alike) to 1 (the same). */
@@ -82,13 +86,15 @@ const WINDOW = 8
 /**
  * The groups of two or more rows that are the same on `keys`, each in the
  * rows' order. Exact mode groups equal normalised keys; approximate mode
- * also joins keys alike enough, comparing each with its neighbours in
- * sorted order, and in the order of the reversed key (a typo at the start).
+ * also joins keys whose words are alike enough, comparing each with its
+ * neighbours in sorted order, and in the order of the reversed key (a typo at
+ * the start).
  */
 export function findGroups(rows: readonly GristRow[], keys: readonly string[], mode: Mode): GristRow[][] {
   const keyed = rows.flatMap((row) => {
-    const parts = keys.map((k) => keyOf(row.cells[k]))
-    return parts.includes(null) || !parts.some(Boolean) ? [] : [{ row, key: parts.join(" | ") }]
+    const exact = keys.map((): string[] => [])
+    const parts = keys.map((k, i) => keyOf(row.cells[k], exact[i]!))
+    return parts.includes(null) || !parts.some(Boolean) ? [] : [{ row, key: parts.join(" | "), exact: exact.join(" | ") }]
   })
   const parent = keyed.map((_, i) => i)
   const root = (i: number): number => (parent[i] === i ? i : (parent[i] = root(parent[i]!)))
@@ -111,7 +117,8 @@ export function findGroups(rows: readonly GristRow[], keys: readonly string[], m
       const sorted = distinct.map(([key, i]) => ({ sort: order(key), key, i })).sort((a, b) => (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0))
       for (let i = 0; i < sorted.length; i++) {
         for (let j = i + 1; j < Math.min(sorted.length, i + 1 + WINDOW); j++) {
-          if (similarity(sorted[i]!.key, sorted[j]!.key) >= CLOSE) join(sorted[i]!.i, sorted[j]!.i)
+          const [a, b] = [sorted[i]!, sorted[j]!]
+          if (keyed[a.i]!.exact === keyed[b.i]!.exact && similarity(a.key, b.key) >= CLOSE) join(a.i, b.i)
         }
       }
     }

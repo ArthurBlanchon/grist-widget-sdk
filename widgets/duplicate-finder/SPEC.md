@@ -61,7 +61,8 @@ is about 1 KB; budget 127 KB.
   keys are all blank never are, nor a row with a key that is hidden from the
   person or an error, which is the same as no other.
 - **AC-2** Given approximate matching, rows whose keys differ by a typo or
-  two are grouped too.
+  two in their words are grouped too; a number, a date or a toggle is still
+  compared exactly.
 - **AC-3** Given a group, the row kept is the one with the most filled
   cells, and another can be chosen.
 - **AC-4** Given Merge, the widget first says which rows it keeps and

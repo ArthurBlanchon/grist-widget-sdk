@@ -1,15 +1,18 @@
 # Agent guide: `grist-widget-sdk` (`packages/core`)
 
 The SDK, the app chrome (`grist-widget-sdk/app`), the user-action builders
-(`/actions`) and the emulator (`/emulator`, `/emulator/testing`). Read
+(`/actions`), the kit (`/kit`, from `widgets/_shared/`) and the emulator
+(`/emulator`, `/emulator/testing`). Read
 [`docs/architecture.md`](../../docs/architecture.md) first: its design
 rules decide whether a change to the public surface is accepted.
 
 ## Rules
 
 - **The public surface is the entry points.** They are `src/sdk/index.ts`,
-  `src/app/index.ts`, `src/actions/index.ts`, `src/emulator/index.ts` and
-  `src/emulator/testing/index.ts`; nothing else is public. A change to a
+  `src/app/index.ts`, `src/actions/index.ts`, `src/emulator/index.ts`,
+  `src/emulator/testing/index.ts` and, for the kit,
+  `widgets/_shared/kit.ts` and the `widgets/_shared/ui/` files that
+  `tsup.kit.config.ts` lists; nothing else is public. A change to a
   public name or type is reviewed through the API report.
 - **A change to the public API comes with:**
   - the API report regenerated: `build`, then `api:report`, and the

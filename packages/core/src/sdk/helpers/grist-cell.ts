@@ -208,16 +208,17 @@ function selfDescribed(raw: unknown): GristCell {
  */
 export function readGristCell(raw: unknown, type?: string): GristCell {
   const { holds, table, timezone } = columnType(type)
+  const items = isCell(raw) ? raw.kind === "list" && raw.value.map((item) => "value" in item && item.value) : Array.isArray(raw) && raw[0] === "L" && raw.slice(1)
   let value = raw
   if (holds && typeof raw === "number" && !holds.has("number")) {
     if (holds.has("date")) value = ["d", raw]
     else if (holds.has("datetime")) value = ["D", raw, timezone]
     else if (holds.has("ref")) value = ["R", table, raw]
     else if (holds.has("bool") && (raw === 0 || raw === 1)) value = raw === 1
-  } else if (holds?.has("refs") && Array.isArray(raw) && raw[0] === "L" && isIds(raw.slice(1))) {
-    value = ["r", table, raw.slice(1)]
+  } else if (holds?.has("refs") && items && isIds(items)) {
+    value = ["r", table, items]
   }
-  const cell = isCell(raw) ? raw : selfDescribed(value)
+  const cell = isCell(value) ? value : selfDescribed(value)
   if (cell.kind === "ref" && cell.value <= 0) return EMPTY
   if ((cell.kind === "text" || cell.kind === "list" || cell.kind === "refs") && cell.value.length === 0) return EMPTY
   return holds && "value" in cell && !holds.has(cell.kind) ? misfit(plainText(cell)) : cell

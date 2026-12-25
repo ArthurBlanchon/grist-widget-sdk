@@ -21,14 +21,18 @@ fixed invoice and label widgets. This one takes any layout.
 
 ## Columns
 
-None to map: the template names the table's columns, `{{ColumnId}}`.
-Grist sends the widget every column of the selected row.
+None to map: the template names the table's columns, `{{ColumnId}}`, those
+the section doesn't show included.
 
 ## Template
 
-- `{{Name}}` is the cell of column `Name`, written as text: a number or a
-  date the way the person's language writes it, a list as its items
-  separated by commas.
+- `{{Name}}` is the cell of column `Name`, as the table shows it: a number
+  or a date in its column's format (€1,234.50, 02/03/2026); a toggle as Yes
+  or No; a list as its items separated by commas; `CENSORED` for a cell the
+  access rules hide.
+  An amount brings its own currency, and `{{Amount}} EUR` says
+  "€1,234.50 EUR": take "EUR" out of a template written when the widget gave
+  the bare number.
 - `{{#rows}} … {{/rows}}` repeats its content for each of the section's
   rows, in their order. Inside it, `{{Name}}` is that row's cell.
 - Anything else is HTML and CSS, kept as written, but for what reaches
@@ -50,14 +54,14 @@ nothing from the web and opens nothing:
 
 ## Access
 
-`full`: the table's columns and their types, which tell a date from a
-number, are read from the document's metadata, which Grist gives only to a
-widget with full access. It writes nothing to the document.
+`full`: the table's rows, columns and formats are read from the document
+itself, which Grist gives only to a widget with full access. It writes nothing to the document.
 
 ## Acceptance criteria
 
 - **AC-1** Given a template and a selected row, each `{{Column}}` shows
-  that row's cell, numbers, dates and lists written as text.
+  that row's cell, as the table shows it, a column that the section doesn't
+  show included.
 - **AC-2** Given a cell holding HTML, the document shows it as text.
 - **AC-3** Given a template with a script, the document is shown where
   scripts don't run.
@@ -82,6 +86,8 @@ widget with full access. It writes nothing to the document.
   to 100 KB; a larger one, or another file, is refused, saying why.
 - **AC-13** Given a document that points to images or fonts on the web, the
   widget says they aren't loaded, and why.
+- **AC-14** Given a table that can't be read, the widget says so, and keeps
+  the last document it read.
 
 ## Standard criteria
 

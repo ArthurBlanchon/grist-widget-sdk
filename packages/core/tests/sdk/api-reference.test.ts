@@ -68,6 +68,7 @@ describe("api/reference.json", () => {
       "grist-widget-sdk",
       "grist-widget-sdk/app",
       "grist-widget-sdk/actions",
+      "grist-widget-sdk/kit",
       "grist-widget-sdk/emulator",
       "grist-widget-sdk/emulator/testing",
     ])

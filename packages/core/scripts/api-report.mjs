@@ -11,7 +11,7 @@
 // names with their kind and TSDoc summary (api-reference.mjs).
 
 import { Extractor, ExtractorConfig } from "@microsoft/api-extractor"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -25,6 +25,7 @@ export const ENTRIES = [
   { entry: ".", dts: "dist/index.d.ts", report: "index" },
   { entry: "./app", dts: "dist/app.d.ts", report: "app" },
   { entry: "./actions", dts: "dist/actions.d.ts", report: "actions" },
+  { entry: "./kit", dts: "dist/kit.d.ts", report: "kit" },
   { entry: "./emulator", dts: "dist/emulator.d.ts", report: "emulator" },
   { entry: "./emulator/testing", dts: "dist/emulator/testing.d.ts", report: "emulator-testing" },
 ]
@@ -34,8 +35,22 @@ const tempFolder = path.join(root, "node_modules", ".api-report")
 mkdirSync(reportFolder, { recursive: true })
 mkdirSync(tempFolder, { recursive: true })
 
+/**
+ * shadcn's components, one entry each (tsup.kit.config.ts lists them): one
+ * report for all, and shadcn's own docs for reference. Read from a copy whose
+ * unions are sorted: TypeScript orders those it infers by what else it compiled.
+ */
+const uiFolder = path.join(reportFolder, "kit-ui")
+mkdirSync(uiFolder, { recursive: true })
+const ui = readdirSync(path.join(root, "dist/kit/ui")).filter((name) => name.endsWith(".d.ts"))
+for (const name of ui) {
+  const types = readFileSync(path.join(root, "dist/kit/ui", name), "utf8")
+  writeFileSync(path.join(uiFolder, name), types.replace(/"[^"\n]*"(?: \| "[^"\n]*")+/g, (union) => union.split(" | ").sort().join(" | ")))
+}
+writeFileSync(path.join(uiFolder, "index.d.ts"), ui.map((name) => `export * from "./${name.slice(0, -5)}"\n`).join(""))
+
 let failed = false
-for (const { entry, dts, report } of ENTRIES) {
+for (const { entry, dts, report } of [...ENTRIES, { entry: "./kit/ui/*", dts: "api/kit-ui/index.d.ts", report: "kit-ui" }]) {
   const mainEntryPointFilePath = path.join(root, dts)
   if (!existsSync(mainEntryPointFilePath)) {
     console.error(`${dts} is missing: run \`pnpm build\` first.`)
@@ -96,6 +111,7 @@ for (const { entry, dts, report } of ENTRIES) {
     console.log(`api/${report}.api.md ${result.apiReportChanged ? "updated" : "unchanged"}`)
   }
 }
+rmSync(uiFolder, { recursive: true })
 // The docs' reference, from the doc models just written (and the reports,
 // for re-exports). Not after a failed entry: its doc model may be stale.
 if (failed) process.exit(1)

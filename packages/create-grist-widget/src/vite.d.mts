@@ -12,4 +12,5 @@ export type WidgetViteConfig = Omit<UserConfig, "resolve"> & {
 export declare function licencesPlugin(added?: () => ThirdParty[]): Plugin
 export declare function cspPlugin(widgetDir: string): Plugin
 export declare function pluginApiPlugin(widgetDir: string): Plugin & { thirdParty: () => ThirdParty[] }
+export declare function kitComponentsPlugin(widgetDir: string): Plugin
 export declare function widgetViteConfig(widgetDir: string): WidgetViteConfig

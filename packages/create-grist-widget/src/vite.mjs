@@ -207,6 +207,32 @@ export function pluginApiPlugin(widgetDir) {
   }
 }
 
+/**
+ * shadcn's components, `@/components/ui/<name>`: the widget's own file, or
+ * the kit's (grist-widget-sdk/kit/ui/<name>) for one it hasn't added. So a
+ * page written on the kit builds here unchanged, and `shadcn add` is only for
+ * a component to change, or one the kit doesn't have.
+ */
+/** @param {string} widgetDir */
+export function kitComponentsPlugin(widgetDir) {
+  const own = `${path.join(widgetDir, "src/components/ui").replace(/\\/g, "/")}/`
+  return {
+    name: "grist-widgets:kit-components",
+    enforce: "pre",
+    async resolveId(id, importer) {
+      // "@" is the widget's src/ by now: Vite's aliases come first.
+      const file = id.replace(/\\/g, "/")
+      const name = file.startsWith(own) ? file.slice(own.length) : ""
+      if (!/^[\w-]+$/.test(name)) return null
+      const mine = await this.resolve(id, importer, { skipSelf: true })
+      if (mine) return mine
+      const kit = await this.resolve(`grist-widget-sdk/kit/ui/${name}`, importer).catch(() => null)
+      if (!kit) throw new Error(`@/components/ui/${name} is neither in src/components/ui/ nor in grist-widget-sdk/kit: add it with \`pnpm exec shadcn add ${name}\`.`)
+      return kit
+    },
+  }
+}
+
 /** @param {string} widgetDir */
 export function widgetViteConfig(widgetDir) {
   const pluginApi = pluginApiPlugin(widgetDir)
@@ -214,7 +240,7 @@ export function widgetViteConfig(widgetDir) {
   return {
     // Relative URLs: a released version works at any path, on both origins.
     base: "./",
-    plugins: [react(), tailwindcss(), pluginApi, licencesPlugin(pluginApi.thirdParty), cspPlugin(widgetDir)],
+    plugins: [kitComponentsPlugin(widgetDir), react(), tailwindcss(), pluginApi, licencesPlugin(pluginApi.thirdParty), cspPlugin(widgetDir)],
     // The widget's folder name and version, for a "Report a problem" link.
     define: {
       __WIDGET_SLUG__: JSON.stringify(path.basename(widgetDir)),

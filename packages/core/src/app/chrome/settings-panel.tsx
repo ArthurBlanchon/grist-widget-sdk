@@ -120,7 +120,7 @@ const HEADER: CSSProperties = {
  * the theme's accent. Class names are the SDK's own (gws-).
  */
 const HEADER_CSS = `
-.gws-settings-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.5rem; }
+.gws-settings-bar { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.5rem; }
 .gws-settings-back {
   justify-self: start; white-space: nowrap; padding: 0.375rem 0.75rem;
   border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: ${tokens.radius};

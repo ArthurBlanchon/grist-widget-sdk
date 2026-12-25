@@ -56,7 +56,7 @@ export function AboutWidget() {
       <h2 id={titleId} style={ABOUT_TITLE}>
         {t.aboutWidget}
       </h2>
-      <ReportProblemLink />
+      <ReportProblemLink style={{ display: "inline-block", lineHeight: "24px" }} />
     </section>
   )
 }

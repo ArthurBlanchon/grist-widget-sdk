@@ -18,10 +18,12 @@ import { gzipSync } from "node:zlib"
  * and tailwind-merge 3.7.1 (a patch, 2026-11-29) to 100.4 KB: raised to
  * 105 KB, about 5 % of headroom again. 112 KB while the SDK reads a cell in
  * two ways (ADR 0036: 103.2 KB before, 107.7 KB with both; 110.8 KB with
- * Grist's colours, 1.3 KB, and the write door of ADR 0037, 1.5 KB): lowered
- * again in the pull request that removes the old one.
+ * Grist's colours, 1.3 KB, and the write door of ADR 0037, 1.5 KB), then
+ * 114 KB: links from a widget saved in the document, columns read again when
+ * the pointer comes back and lists of references before Grist 1.7.12 brought
+ * it to 112.0 KB. Lowered again in the pull request that removes the old one.
  */
-export const SIZE_BUDGET_GZIP_BYTES = 112_000
+export const SIZE_BUDGET_GZIP_BYTES = 114_000
 
 /** Grist's plugin API as a build ships it, at the root of dist/ (create-grist-widget's src/plugin-api.mjs). */
 const PLUGIN_API = /^grist-plugin-api-.*\.js$/

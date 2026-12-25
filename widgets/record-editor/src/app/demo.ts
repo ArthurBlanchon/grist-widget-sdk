@@ -8,7 +8,7 @@ const TITLES = [
 ]
 const STATUSES = ["New", "Planned", "In progress", "Done"]
 const PRIORITIES = ["Low", "Normal", "High", "Urgent"]
-// The files of src/app/demo/ on the first interventions: photos, and a report.
+// The files of src/app/demo/ on the first interventions: drawings, and a report.
 const FILES: string[][] = [["boiler-room.jpg", "inspection-report.pdf"], [], ["roof.jpg"]]
 
 /** A building's interventions, each with a technician from the Technicians table. */

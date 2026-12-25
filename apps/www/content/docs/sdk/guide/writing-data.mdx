@@ -76,10 +76,33 @@ encodeGristCell("Date", new Date("2026-03-16")) // 1773619200
 The emulator stores a bare list the way Grist does, so `pnpm test` shows
 the mistake: an error cell, listed in `w.cellIssues`.
 
+## Without writing over someone else's change
+
+By default, the last to write wins. Pass the row as the person had it on
+screen, and a cell that changed since is not written over:
+
+```ts no-check
+try {
+  await w.updateRecord(row.id, { Title: title }, { seen: row, alert: false })
+} catch (err) {
+  if (!(err instanceof GristWriteError) || err.reason !== "conflict") throw err
+  setTheirs(err.cells[0].now) // what the cell holds now, to show beside the person's own
+}
+```
+
+- `row` is the mapped record, kept from when the person began to edit. Only
+  the columns written are compared. `w.table.update` and
+  `w.getTable(id).update` take `seen` too: a row, or a list matched by id.
+- **Take theirs:** write nothing. **Keep mine:** the same call, with what the
+  person has now seen: `seen: { id: row.id, cells: { ...row.cells, Title: now } }`.
+- The SDK compares just before it writes; Grist doesn't. A change that lands
+  in between, about a tenth of a second, is still written over.
+
 ## The schema, and several actions as one
 
 `w.applyActions(actions, { desc })` applies Grist user actions as one step
-of the document's undo. The builders in `grist-widget-sdk/actions` write
+of the document's undo. They go to Grist as they are: no value is checked
+and nothing is compared, so write records with the methods above. The builders in `grist-widget-sdk/actions` write
 them for you:
 
 ```ts no-check
@@ -114,7 +137,7 @@ in `w.actionError`:
 A failed write also shows as an alert above the widget, with Grist's
 message, or as an access alert when the widget wasn't granted full access
 ([Errors and alerts](/docs/sdk/guide/error-handling)). A write's promise
-rejects for whoever awaits it; one nobody awaits (`onClick={() =>
+rejects with a `GristWriteError` for whoever awaits it; one nobody awaits (`onClick={() =>
 w.updateRecord(…)}`) logs nothing more: the alert is enough.
 
 On a document open read-only, `w.readOnly` is `true` and writes fail: a

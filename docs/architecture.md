@@ -57,7 +57,10 @@ Grist document
   - `w.applyActions([...])`, with builders from `grist-widget-sdk/actions`.
 
   `mapBack` encodes each value for its declared type before it reaches
-  Grist.
+  Grist. For a widget that reads cells, the table operations go through one
+  door, `write-door.ts`, which checks the values and compares the cells
+  ([ADR 0037](./decisions/0037-one-write-door.md)); `applyActions` is the
+  way around it.
 - **The emulator** (`grist-widget-sdk/emulator`, and `/emulator/testing`
   for tests) implements the same `grist` global in memory.
   `renderWithGrist(<App />, { widget, rows })` renders a widget against its

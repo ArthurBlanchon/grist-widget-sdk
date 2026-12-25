@@ -23,6 +23,7 @@ import { mapAndCheck, type GristCellIssue } from "./runtime/cells"
 import { ALL_STREAMS, setSectionRead } from "./runtime/host"
 import type { GristCell } from "./helpers/grist-cell"
 import { resetGristReady } from "./runtime/ready"
+import { GristWriteError } from "./runtime/write-door"
 import {
   createGristRuntime,
   initialRuntimeState,
@@ -32,7 +33,7 @@ import {
   type GristTheme,
   type GristWidgetActionStatus,
 } from "./runtime/runtime"
-import type { GristRowRecord, GristWidgetColumnMap } from "./types"
+import type { GristRowRecord, GristSeenRow, GristTableOpOptions, GristUpdateOptions, GristWidgetColumnMap } from "./types"
 
 export type { GristTheme, GristWidgetActionStatus, GristWidgetStatus }
 export type { FetchRows, FetchRowsOptions, GristColumnInfo, ListColumnsOptions, ListTablesOptions } from "./runtime/api"
@@ -88,14 +89,15 @@ export type UseGristResult<TRow = Record<string, unknown>, TMapped = Record<stri
   /**
    * Writes a patch under declared names to the selected row (or to `rowId`),
    * encoded for each declared type: `mapBack` + `table.update` in one call.
-   * Rejects when no row is selected.
+   * Rejects when no row is selected. With `{ seen: row }`, the mapped record
+   * the person had on screen, it doesn't write over what someone changed since.
    */
   updateRecord: {
-    (patch: GristRecordPatch<TMapped>): Promise<void>
-    (rowId: number, patch: GristRecordPatch<TMapped>): Promise<void>
+    (patch: GristRecordPatch<TMapped>, options?: GristUpdateOptions): Promise<void>
+    (rowId: number, patch: GristRecordPatch<TMapped>, options?: GristUpdateOptions): Promise<void>
   }
   /** Adds a row to the section's table from a patch under declared names; resolves to its row id. */
-  addRecord: (patch: GristRecordPatch<TMapped>) => Promise<number>
+  addRecord: (patch: GristRecordPatch<TMapped>, options?: Pick<GristTableOpOptions, "alert">) => Promise<number>
   /** The section's table id. */
   currentTableId: string | null
 
@@ -212,22 +214,31 @@ function recordWrites(connection: GristContextValue): RecordWrites {
     const { id: _id, ...rest } = patch
     return mapBackPatch(rest, runtime.getState().mappings ?? EMPTY_MAPPINGS, runtime.options).fields
   }
-  const updateRecord = ((a: number | Record<string, unknown>, b?: Record<string, unknown>) => {
-    const rowId = typeof a === "number" ? a : runtime.getState().record?.id
-    const patch = typeof a === "number" ? (b ?? {}) : a
-    if (typeof rowId !== "number") {
-      return Promise.reject(new Error("updateRecord(): no row is selected. Pass the row id: updateRecord(rowId, patch)."))
-    }
-    try {
-      return api.table.update({ id: rowId, fields: fieldsOf(patch) })
-    } catch (err) {
-      return Promise.reject(err)
-    }
-  }) as RecordWrites["updateRecord"]
-  const addRecord = async (patch: Record<string, unknown>) => {
-    const created = await api.table.create({ fields: fieldsOf(patch) })
-    return (Array.isArray(created) ? created[0]! : created).id
+  /** A write that names its columns as the widget declares them, in its error too. Handled: the alerts show it. */
+  const named = <T>(writing: Promise<T>): Promise<T> => {
+    const names = new Map(Object.entries(runtime.getState().mappings ?? {}).map(([name, real]) => [real, name]))
+    const done = writing.catch((err: unknown) => {
+      if (!(err instanceof GristWriteError) || !err.cells.length) throw err
+      throw new GristWriteError(err.reason, err.cells.map((cell) => ({ ...cell, column: names.get(cell.column) ?? cell.column })))
+    })
+    done.catch(() => {})
+    return done
   }
+  /** The row it was, under its real column ids. */
+  const seenIn = ({ id, cells }: GristSeenRow): GristSeenRow => {
+    const real = (name: string) => runtime.getState().mappings?.[name]
+    return { id, cells: Object.fromEntries(Object.entries(cells).map(([name, cell]) => [typeof real(name) === "string" ? (real(name) as string) : name, cell])) }
+  }
+  const updateRecord = ((a: number | Record<string, unknown>, b?: Record<string, unknown>, c?: GristUpdateOptions) => {
+    const rowId = typeof a === "number" ? a : runtime.getState().record?.id
+    const [patch, { seen, alert } = {}] = typeof a === "number" ? [b ?? {}, c] : [a, b as GristUpdateOptions | undefined]
+    if (typeof rowId !== "number") {
+      return Promise.reject(new GristWriteError("invalid", [], "updateRecord(): no row is selected. Pass the row id: updateRecord(rowId, patch)."))
+    }
+    return named(api.table.update({ id: rowId, fields: fieldsOf(patch) }, { alert, ...(seen && { seen: seenIn(seen) }) }))
+  }) as RecordWrites["updateRecord"]
+  const addRecord = (patch: Record<string, unknown>, options?: Pick<GristTableOpOptions, "alert">) =>
+    named(api.table.create({ fields: fieldsOf(patch) }, options).then((created) => (Array.isArray(created) ? created[0]! : created).id))
   return { updateRecord, addRecord }
 }
 

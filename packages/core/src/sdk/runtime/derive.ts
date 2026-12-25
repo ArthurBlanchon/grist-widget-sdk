@@ -6,9 +6,10 @@
 
 import { chromeAccessLabel } from "../chrome-messages"
 import { validateColumnMappings, type ValidateColumnMappingsResult } from "../helpers/grist-mappings"
-import { storeGristValue } from "../helpers/grist-cell"
+import type { GristCell } from "../helpers/grist-cell"
 import type { GristColumnsToMap, GristRequiredAccess, GristWidgetColumnMap } from "../types"
 import { encodeGristCell, nameOf, typeOf } from "./cells"
+import { plain, same } from "./rows"
 import type { GristRuntimeState } from "./runtime"
 
 /** The widget's connection to Grist, as `useGrist().status` reports it. */
@@ -72,6 +73,10 @@ export function deriveColumnMappingStatus(
  * what `mappedRecord` gave can be written back as is. A column mapped to
  * several Grist columns (`allowMultiple`) can't be written back and is
  * reported in `skipped`; a name with no mapping passes through unchanged.
+ *
+ * With `cells`, the write door encodes (write-door.ts). A record written back
+ * brings its `cells`: only what isn't as they say is written, so a hidden
+ * cell or an error, null in the record, stays as it is.
  */
 export function mapBackPatch(
   patch: Record<string, unknown>,
@@ -80,22 +85,18 @@ export function mapBackPatch(
 ): { fields: Record<string, unknown>; skipped: string[] } {
   const fields: Record<string, unknown> = {}
   const skipped: string[] = []
+  const read = cells ? (patch.cells as Record<string, GristCell | GristCell[]> | undefined) : undefined
   for (const [name, value] of Object.entries(patch)) {
-    // `mappedRecord.cells` goes along when a widget writes its record back.
     if (value === undefined || (cells && name === "cells")) continue
     const real = mappings[name]
+    const declared = columns?.find((c) => nameOf(c) === name)
+    const [type, was] = [declared && typeOf(declared), read?.[name]]
+    if (was && same(value, Array.isArray(was) ? was.map((cell) => plain(cell, type)) : plain(was, type))) continue
     if (Array.isArray(real)) {
       skipped.push(name)
       continue
     }
-    const declared = columns?.find((c) => nameOf(c) === name)
-    const encode = (type: string | undefined) => {
-      if (!cells) return encodeGristCell(type, value)
-      const store = storeGristValue(value, type)
-      if (!store.ok) throw new Error(`${name}: ${store.message}`)
-      return store.stored
-    }
-    fields[typeof real === "string" && real ? real : name] = declared ? encode(typeOf(declared)) : value
+    fields[typeof real === "string" && real ? real : name] = declared && !cells ? encodeGristCell(type, value) : value
   }
   return { fields, skipped }
 }

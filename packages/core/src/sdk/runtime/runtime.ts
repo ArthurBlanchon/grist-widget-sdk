@@ -31,6 +31,7 @@ import {
   optionsStream,
   recordsStream,
   recordStream,
+  sectionView,
   setSectionRead,
   type RecordPayload,
   type RecordsPayload,
@@ -257,7 +258,6 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
    * a component has looked at a reference's `shown`.
    */
   let showing = false
-  const view = () => (grist.docApi?.fetchSelectedTable ? grist.docApi : grist) as Required<Pick<typeof grist, "fetchSelectedTable" | "fetchSelectedRecord">>
   /** The turn of the last rows sent, and of the last given: a second read may end after a newer one, which wins. */
   const reads = { record: 0, records: 0 }
   const given = { record: 0, records: 0 }
@@ -285,7 +285,7 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
     receive(
       "record",
       oneRow(record),
-      async () => oneRow({ ...(await view().fetchSelectedRecord(id, SHOWN)), id }),
+      async () => oneRow({ ...(await sectionView().fetchSelectedRecord(id, SHOWN)), id }),
       (sentRecord) => update({ record: { id }, sentRecord, ...patch, ...mapped })
     )
   }
@@ -295,7 +295,7 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
     receive(
       "records",
       records,
-      () => view().fetchSelectedTable(SHOWN),
+      () => sectionView().fetchSelectedTable(SHOWN),
       (sentRecords) => update({ sentRecords, ...mapped })
     )
   }

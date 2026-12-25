@@ -4,7 +4,7 @@
  * called (the emulator installs and removes it in tests).
  */
 
-import { sectionReadOptions } from "./host"
+import { sectionReadOptions, sectionView } from "./host"
 import { loadColumnMetadataByTable, type ReplicaTableColumnMetaLite } from "../helpers/build-replica-document"
 import { isGristNoiseColumn, type GristNoiseColumnsOptions } from "../helpers/grist-columns-filters"
 import { fetchAttachmentBlob, getAttachmentDownloadUrl, type GristFetchedAttachmentBlob } from "../helpers/grist-attachment-download"
@@ -23,11 +23,16 @@ import type {
   GristDocApi,
   GristFetchSelectedOptions,
   GristRowRecord,
+  GristSeenRow,
+  GristTableNewRecord,
   GristTableOperations,
+  GristTableUpdateRecord,
+  GristUpdateOptions,
 } from "../types"
 import { readWidgetOptions, writeWidgetOptions } from "./options-version"
-import { inOrder, sectionRows, SHOWN, tableRows, type GristRow } from "./rows"
+import { CELLS, inOrder, oneRow, sectionRows, SHOWN, tableRows, type GristRow } from "./rows"
 import { stableJson, type GristRuntime } from "./runtime"
+import { checkRecords, GristWriteError, storeRecords } from "./write-door"
 
 export type ListTablesOptions = {
   /** Include Grist's own tables (`_grist_*`, `GristHidden_*`). */
@@ -139,19 +144,20 @@ export function createGristApi(runtime: GristRuntime): GristApi {
    * A write: tracked in `actionStatus` / `actionError`. Overlapping writes
    * count as one run: `actionStatus` stays `"running"` until the last one
    * ends, then is `"error"` if any of them failed. A failure is shown in the
-   * alerts and rejects the returned promise, which the SDK already handles:
-   * a write nobody awaits (`onClick={() => w.table.update(...)}`) doesn't log
-   * an unhandled rejection.
+   * alerts and rejects the returned promise, always with a `GristWriteError`,
+   * which the SDK already handles: a write nobody awaits (`onClick={() =>
+   * w.table.update(...)}`) doesn't log an unhandled rejection. Without
+   * `alert`, the caller shows the failure.
    */
   let running = 0
   let failure: string | null = null
   let patching: Promise<unknown> = Promise.resolve()
-  const write = <T>(fn: () => Promise<T>): Promise<T> => {
+  const write = <T>(fn: () => Promise<T>, alert = true): Promise<T> => {
     // A read-only document: refused here, as Grist would ("No write access"),
     // without a round trip; the alerts say why, so actionError stays as it is.
     if (runtime.getState().readOnly) {
       if (!runtime.getState().readOnlyRefused) runtime.update({ readOnlyRefused: true })
-      const refused = Promise.reject(new Error(READ_ONLY_ERROR))
+      const refused = Promise.reject(new GristWriteError("refused", [], READ_ONLY_ERROR))
       refused.catch(() => {})
       return refused
     }
@@ -161,10 +167,11 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       try {
         return await fn()
       } catch (err) {
+        const said = message(err)
         // A widget saved in the document has no address to say it is read-only: Grist's refusal does.
-        if (message(err).startsWith("No write access")) runtime.update({ readOnly: true, readOnlyRefused: true })
-        else failure = message(err)
-        throw err
+        if (said.startsWith("No write access")) runtime.update({ readOnly: true, readOnlyRefused: true })
+        else if (alert) failure = said
+        throw err instanceof GristWriteError ? err : new GristWriteError("refused", [], said, { cause: err })
       } finally {
         if (--running === 0) runtime.update(failure ? { actionStatus: "error", actionError: failure } : { actionStatus: "idle" })
       }
@@ -173,13 +180,68 @@ export function createGristApi(runtime: GristRuntime): GristApi {
     return done
   }
 
-  const tableOps = (resolve: () => GristTableOperations): GristTableOperations => ({
-    getTableId: () => resolve().getTableId(),
-    create: ((records: never, opts?: never) => write(() => resolve().create(records, opts))) as GristTableOperations["create"],
-    update: (records, opts) => write(() => resolve().update(records, opts)),
-    upsert: (records, opts) => write(() => resolve().upsert(records, opts)),
-    destroy: (ids) => write(() => resolve().destroy(ids)),
-  })
+  /** The table's columns, asked at each write: one whose type has just changed would store something else. */
+  const columnsOf = async (tableId: string) => {
+    const columns = (await allColumns()).get(tableId)
+    if (!columns) throw new Error(`Grist gave no column for the table ${tableId}.`)
+    return columns
+  }
+
+  /**
+   * The rows as they are, just before they are written. The section's come
+   * from the browser's memory, which Grist keeps current; another table is
+   * asked of the server, whole, and only for a write that compares.
+   */
+  const rowsNow = async (ops: GristTableOperations, tableId: string, records: GristTableUpdateRecord[], compared: boolean) => {
+    const found = new Map<number, Record<string, unknown>>()
+    const take = (table: GristColumnarTable) => {
+      const at = new Map(table.id!.map((id, i) => [id, i]))
+      const names = Object.keys(table)
+      for (const { id } of records) if (at.has(id)) found.set(id, Object.fromEntries(names.map((name) => [name, table[name]![at.get(id)!]])))
+    }
+    if (ops === grist.selectedTable || tableId === runtime.getState().currentTableId) {
+      const options = { ...CELLS, includeColumns: "normal" as const }
+      const only = records.length === 1 && records[0]!.id
+      take(only ? oneRow({ ...(await sectionView().fetchSelectedRecord(only, options)), id: only }) : await selectedColumns(options))
+    }
+    // The section may leave a row out: it is filtered, or shows another table.
+    if (compared && !records.every(({ id, fields }) => Object.keys(fields).every((column) => found.get(id)?.[column] !== undefined))) take(await tableColumns(tableId))
+    return found
+  }
+
+  const tableOps = (resolve: () => GristTableOperations): GristTableOperations => {
+    /** Through the door, for a widget that reads cells; the others still encode their values. `to` gets the options that are Grist's. */
+    const send = <T extends object, O extends object, R>(
+      records: T | T[],
+      { seen, alert, ...options }: O & GristUpdateOptions<GristSeenRow | readonly GristSeenRow[]>,
+      to: (ops: GristTableOperations, records: T | T[], options: object) => Promise<R>,
+      exist = false
+    ) =>
+      write(() => {
+        const ops = resolve()
+        if (!runtime.options.cells) {
+          if (seen) throw new GristWriteError("invalid", [], "`seen` compares cells, and this widget doesn't read its rows as cells.")
+          return to(ops, records, options)
+        }
+        return (async () => {
+          const tableId = await ops.getTableId()
+          const columns = await columnsOf(tableId)
+          const stored = storeRecords([records].flat() as T[], columns)
+          if (exist && stored.length) {
+            const rows = stored as unknown as GristTableUpdateRecord[]
+            checkRecords(rows, columns, await rowsNow(ops, tableId, rows, Boolean(seen)), seen && [seen].flat())
+          }
+          return to(ops, Array.isArray(records) ? stored : stored[0]!, options)
+        })()
+      }, alert)
+    return {
+      getTableId: () => resolve().getTableId(),
+      create: ((records: GristTableNewRecord | GristTableNewRecord[], opts = {}) => send(records, opts, (ops, stored, options) => ops.create(stored as GristTableNewRecord, options))) as GristTableOperations["create"],
+      update: (records, opts = {}) => send(records, opts, (ops, stored, options) => ops.update(stored, options), true),
+      upsert: (records, opts = {}) => send(records, opts, (ops, stored, options) => ops.upsert(stored, options)),
+      destroy: (ids) => write(() => resolve().destroy(ids)),
+    }
+  }
   const tables = new Map<string, GristTableOperations>()
 
   const selectedColumns = (options?: GristFetchSelectedOptions): Promise<GristColumnarTable> =>
@@ -195,7 +257,7 @@ export function createGristApi(runtime: GristRuntime): GristApi {
   /** Every column's type and settings, asked once for the reads made together: a type can change between two others. */
   let asked: ReturnType<typeof loadColumnMetadataByTable> | null = null
   const allColumns = () =>
-    (asked ??= loadColumnMetadataByTable(docApi()).finally(() => {
+    (asked ??= loadColumnMetadataByTable(docApi(), true).finally(() => {
       asked = null
     }))
 
@@ -238,7 +300,7 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       }),
     listColumns: (tableId, options) =>
       read(async () => {
-        const all = await allColumns()
+        const all: Awaited<ReturnType<typeof allColumns>> = await allColumns().catch(() => new Map())
         const meta = all.get(tableId)
         if (!meta) return []
         // A Ref's visible column is a column of the referenced table: colRefs are document-wide.

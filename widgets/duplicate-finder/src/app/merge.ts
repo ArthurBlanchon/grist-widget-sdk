@@ -1,6 +1,8 @@
 import type { GristColumnInfo, GristUserActionTuple } from "grist-widget-sdk"
 import { gristBulkRemoveRecordAction, gristBulkUpdateRecordAction } from "grist-widget-sdk/actions"
 
+import { isHidden } from "@shared/grist/fields"
+
 import { isBlank } from "./match"
 
 /** What a merge and the report read from Grist. */
@@ -20,6 +22,9 @@ export type Plan = {
   actions: GristUserActionTuple[]
 }
 
+/** A merge refused: the columns where the access rules hide a cell it could lose. */
+export type Refusal = { hidden: string[] }
+
 const ids = (v: unknown): number[] => (Array.isArray(v) ? v.filter((x): x is number => typeof x === "number") : [])
 /** A cell Grist couldn't compute: `["E", ...]`. */
 export const isError = (v: unknown) => Array.isArray(v) && v[0] === "E"
@@ -29,9 +34,16 @@ export const isError = (v: unknown) => Array.isArray(v) && v[0] === "E"
  * Grist): the kept row's blank data cells filled from the others in
  * order, every Ref and RefList to a deleted row pointed at the kept one,
  * in every table, then the deleted rows removed.
+ *
+ * Refused when it could lose what a cell the access rules hide holds, which
+ * Grist sends as a marker, never a value, and lets the person delete: any
+ * cell of a deleted row; the kept row's, when a deleted row has a value for
+ * it (it may be blank); a reference to this table (it may be to a deleted
+ * row, and Grist empties those).
  */
-export async function planMerge(api: Reader, tableId: string, keep: number, remove: number[]): Promise<Plan> {
+export async function planMerge(api: Reader, tableId: string, keep: number, remove: number[]): Promise<Plan | Refusal> {
   const gone = new Set(remove)
+  const hidden = new Set<string>()
   const actions: GristUserActionTuple[] = []
   const tables = await api.listTables()
   const cache = new Map<string, Record<string, unknown>[]>()
@@ -42,10 +54,20 @@ export async function planMerge(api: Reader, tableId: string, keep: number, remo
   const byId = new Map(own.map((r) => [r.id as number, r]))
   const kept = byId.get(keep)
   const fill: Record<string, unknown> = {}
-  for (const col of await api.listColumns(tableId)) {
-    if (col.isFormula || !kept || !isBlank(kept[col.colId])) continue
+  const columns = await api.listColumns(tableId)
+  const label = (colId: string) => columns.find((c) => c.colId === colId)?.label || colId
+  // Every column Grist sent, those listColumns() leaves out (a "created by") too; a helper column is hidden with the one it serves.
+  for (const id of remove) {
+    for (const [colId, v] of Object.entries(byId.get(id) ?? {})) if (isHidden(v, true) && !colId.startsWith("gristHelper_")) hidden.add(label(colId))
+  }
+  for (const col of columns) {
+    if (col.isFormula || !kept) continue
+    const unknown = isHidden(kept[col.colId], true)
+    if (!unknown && !isBlank(kept[col.colId])) continue
     const from = remove.map((id) => byId.get(id)?.[col.colId]).find((v) => !isBlank(v) && !isError(v))
-    if (from !== undefined) fill[col.colId] = from
+    if (from === undefined) continue
+    if (unknown) hidden.add(label(col.colId))
+    else fill[col.colId] = from
   }
   if (kept && Object.keys(fill).length) {
     Object.assign(kept, fill)
@@ -65,7 +87,8 @@ export async function planMerge(api: Reader, tableId: string, keep: number, remo
       for (const row of await rowsOf(t)) {
         if (t === tableId && gone.has(row.id as number)) continue
         const v = row[col.colId]
-        if (list) {
+        if (isHidden(v, true)) hidden.add(t === tableId ? label(col.colId) : `${col.label || col.colId} (${t})`)
+        else if (list) {
           const before = ids(v)
           if (!before.some((id) => gone.has(id))) continue
           const after = [...new Set(before.map((id) => (gone.has(id) ? keep : id)))]
@@ -83,6 +106,7 @@ export async function planMerge(api: Reader, tableId: string, keep: number, remo
     if (count) moved.push({ tableId: t, count })
   }
 
+  if (hidden.size) return { hidden: [...hidden] }
   actions.push(gristBulkRemoveRecordAction(tableId, remove))
   return { keep, remove, filled: Object.keys(fill).length, moved, actions }
 }

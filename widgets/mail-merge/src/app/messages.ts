@@ -8,6 +8,7 @@ export const messages = defineMessages({
     body: "Message",
     insert: "Insert a column:",
     unknown: "Not a column of this table: {names}. It is sent as written.",
+    unread: "In the e-mail to {to}, no value to read in: {names}. CENSORED, or the error, is sent instead.",
     openIn: "Open in",
     mailto: "My mail app",
     gmail: "Gmail",
@@ -26,6 +27,8 @@ export const messages = defineMessages({
     openFor: "Open the e-mail to {to}",
     opened: "opened",
     sent: "sent",
+    sentHidden: "you can't see if it was sent",
+    openedMeanwhile: "Someone else opened the e-mail to {to} meanwhile. Check with them before you send it.",
   },
   fr: {
     howTo: "Associez la colonne qui contient l'adresse e-mail de chaque ligne.",
@@ -34,6 +37,7 @@ export const messages = defineMessages({
     body: "Message",
     insert: "Insérer une colonne :",
     unknown: "Pas une colonne de cette table : {names}. Envoyé tel quel.",
+    unread: "Dans l'e-mail à {to}, aucune valeur à lire dans : {names}. CENSORED, ou l'erreur, est envoyé à la place.",
     openIn: "Ouvrir dans",
     mailto: "Mon application de messagerie",
     gmail: "Gmail",
@@ -52,5 +56,7 @@ export const messages = defineMessages({
     openFor: "Ouvrir l'e-mail à {to}",
     opened: "ouvert",
     sent: "envoyé",
+    sentHidden: "vous ne pouvez pas voir s'il est envoyé",
+    openedMeanwhile: "Quelqu'un d'autre a ouvert l'e-mail à {to} entre-temps. Vérifiez avec cette personne avant de l'envoyer.",
   },
 })

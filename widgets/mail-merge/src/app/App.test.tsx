@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
+import { act, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
 import App, { widget } from "./App"
@@ -18,9 +18,9 @@ afterEach(() => {
 const day = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d) / 1000
 const MEMBERS: GristReplicaRow[] = [
   // Sizes L and M, as Grist stores them: the tag, then the choices.
-  { id: 1, Name: "Zoé", Email: "zoe@example.org", Ends: day(2027, 3, 1), Fee: 1200.5, SentAt: null, SentDay: null, Done: false, Club: 2, Sizes: ["L", "L", "M"] },
-  { id: 2, Name: "Ana", Email: "ana@example.org; bo@example.org", Ends: day(2027, 6, 9), Fee: 40, SentAt: null, SentDay: null, Done: false, Club: 1 },
-  { id: 3, Name: "Nobody", Email: "not an address", Ends: null, Fee: 0, SentAt: null, SentDay: null, Done: false, Club: 0 },
+  { id: 1, Name: "Zoé", Email: "zoe@example.org", Ends: day(2027, 3, 1), Fee: 1200.5, SentAt: null, SentDay: null, Done: false, Club: 2, gristHelper_Display: "Chess", Sizes: ["L", "L", "M"] },
+  { id: 2, Name: "Ana", Email: "ana@example.org; bo@example.org", Ends: day(2027, 6, 9), Fee: 40, SentAt: null, SentDay: null, Done: false, Club: 1, gristHelper_Display: "Rowing" },
+  { id: 3, Name: "Nobody", Email: "not an address", Ends: null, Fee: 0, SentAt: null, SentDay: null, Done: false, Club: 0, gristHelper_Display: "" },
 ]
 
 const doc = (rows = MEMBERS, widgetOptions?: Record<string, unknown>): GristReplicaDocument => ({
@@ -33,15 +33,16 @@ const doc = (rows = MEMBERS, widgetOptions?: Record<string, unknown>): GristRepl
       columns: {
         Name: { type: "Text", label: "Name", parentPos: 1 },
         Email: { type: "Text", label: "Email", parentPos: 2 },
-        Ends: { type: "Date", label: "Ends", parentPos: 3 },
-        Fee: { type: "Numeric", label: "Fee", parentPos: 4 },
+        Ends: { type: "Date", label: "Ends", parentPos: 3, widgetOptions: { dateFormat: "DD/MM/YYYY" } },
+        Fee: { type: "Numeric", label: "Fee", parentPos: 4, widgetOptions: { numMode: "currency", currency: "EUR" } },
         SentAt: { type: "DateTime:UTC", label: "SentAt", parentPos: 5 },
         SentDay: { type: "Date", label: "SentDay", parentPos: 6 },
         Done: { type: "Bool", label: "Done", parentPos: 7 },
-        Club: { type: "Ref:Clubs", label: "Club", parentPos: 8, visibleColRef: 30 },
+        Club: { type: "Ref:Clubs", label: "Club", parentPos: 8, visibleColRef: 30, displayColRef: 31 },
         Sizes: { type: "ChoiceList", label: "Sizes", parentPos: 9 },
         Visit: { type: "DateTime:America/New_York", label: "Visit", parentPos: 10 },
         Renewed: { type: "Any", label: "Renewed", parentPos: 11, isFormula: true, formula: "$Ends" },
+        gristHelper_Display: { type: "Any", colRef: 31, isFormula: true, formula: "$Club.Name" },
         Rate: { type: "Any", label: "Rate", parentPos: 12, isFormula: true, formula: "1 / 0" },
       },
       rows,
@@ -68,14 +69,18 @@ describe("Mail merge", () => {
     setup()
     const href = (await openLink("zoe@example.org")).getAttribute("href")!
     expect(params(href).get("subject")).toBe("Renewal for Zoé")
-    expect(params(href).get("body")).toBe("Dear Zoé,\r\nyour membership ends on 3/1/2027; the fee is 1,200.5.")
+    expect(params(href).get("body")).toBe("Dear Zoé,\r\nyour membership ends on 01/03/2027; the fee is €1,200.50.")
     expect(screen.getByTestId("preview-subject")).toHaveTextContent("Renewal for Zoé")
   })
 
   it("AC-1 fills columns that aren't mapped, a reference as the text its column shows", async () => {
     // Grist sends a mapped widget only Email: Name and Club come from the table.
-    setup({ ...TEMPLATE, subject: "{{Name}}, {{Club}} club" })
-    await waitFor(async () => expect(params((await openLink("zoe@example.org")).getAttribute("href")!).get("subject")).toBe("Zoé, Chess club"))
+    const { emulator } = setup({ ...TEMPLATE, subject: "{{Name}}, {{Club}} club" })
+    const subject = async () => params((await openLink("zoe@example.org")).getAttribute("href")!).get("subject")
+    await waitFor(async () => expect(await subject()).toBe("Zoé, Chess club"))
+    // And as they are now, though what the section sends hasn't changed.
+    act(() => emulator.mutate.updateRow("Table1", 1, { Name: "Zoé Roy" }))
+    await waitFor(async () => expect(await subject()).toBe("Zoé Roy, Chess club"))
   })
 
   it("AC-1 writes a date and time on its column's clock, a formula's date as a date, and its error as Grist shows it", async () => {
@@ -83,7 +88,7 @@ describe("Mail merge", () => {
     const rows = [{ ...MEMBERS[0]!, Visit: Date.UTC(2026, 11, 1, 2, 30) / 1000, Renewed: ["d", day(2027, 3, 1)], Rate: ["E", "ZeroDivisionError"] }]
     setup({ ...TEMPLATE, subject: "{{Visit}} | {{Renewed}} | {{Rate}}" }, undefined, rows)
     const subject = async () => params((await openLink("zoe@example.org")).getAttribute("href")!).get("subject")!.replace(/\s/g, " ")
-    await waitFor(async () => expect(await subject()).toBe("11/30/2026, 9:30 PM | 3/1/2027 | #DIV/0!"))
+    await waitFor(async () => expect(await subject()).toBe("2026-11-30 9:30pm | 2027-03-01 | #DIV/0!"))
   })
 
   it("AC-1 keeps a list's first choice \"L\", from the table as from the section (#133)", async () => {
@@ -98,10 +103,25 @@ describe("Mail merge", () => {
     await waitFor(async () => expect(params((await openLink("zoe@example.org")).getAttribute("href")!).get("subject")).toBe("Zoé: E, M"))
   })
 
+  it.each(["mailto", "gmail", "outlook"])("AC-1 previews the e-mail as it is sent, to the character (%s)", async (client) => {
+    const rows = [{ ...MEMBERS[0]!, Name: "Zoé & Cie\nligne 2  \"fin\"" }]
+    setup({ client, subject: "Reçu {{Fee}} & 100% + «{{Name}}» #1", body: "Bonjour {{Name}},\n\n  {{Ends}}\t? a=b&c=d 👋🏽 {{Nope}}\n" }, undefined, rows)
+    const sent = params((await openLink("zoe@example.org")).getAttribute("href")!)
+    expect(screen.getByTestId("preview-subject").textContent).toBe(sent.get("su") ?? sent.get("subject"))
+    expect(screen.getByTestId("preview-body").textContent).toBe(sent.get("body")!.replace(/\r\n/g, "\n"))
+    expect(sent.get("body")).toContain("Zoé & Cie")
+  })
+
   it("AC-2 says when a placeholder names no column, and keeps it as written", async () => {
     setup({ ...TEMPLATE, subject: "Hi {{Nickname}}" })
     expect(await screen.findByText("Not a column of this table: Nickname. It is sent as written.")).toBeInTheDocument()
     expect(params((await openLink("zoe@example.org")).getAttribute("href")!).get("subject")).toBe("Hi {{Nickname}}")
+  })
+
+  it("AC-2 names a hidden cell or an error before its e-mail is opened, for the row previewed and the next one", async () => {
+    setup({ ...TEMPLATE, subject: "{{Name}} {{Rate}}" }, "Done", [{ ...MEMBERS[0]!, Done: true, Rate: ["E", "ZeroDivisionError"] }, { ...MEMBERS[1]!, Name: ["C"] }, MEMBERS[2]!])
+    expect(await screen.findByText(/^In the e-mail to zoe@example.org, no value to read in: Rate\./)).toBeInTheDocument()
+    expect(screen.getByText(/^In the e-mail to ana@example.org, bo@example.org, no value to read in: Name\./)).toBeInTheDocument()
   })
 
   it("AC-3 opens the e-mail in the chosen client", async () => {
@@ -170,6 +190,39 @@ describe("Mail merge", () => {
     }
   })
 
+  it("AC-7 logs the person's own day in a Date column", async () => {
+    // Half past midnight on the 15th where the person is; still the 14th in UTC.
+    vi.stubEnv("TZ", "Asia/Tokyo")
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 10, 14, 15, 30) })
+    try {
+      const { emulator } = setup(TEMPLATE, "SentDay")
+      fireEvent.click(await openLink("zoe@example.org"))
+      await waitFor(() => expect(cell(emulator, 1, "SentDay")).toBe(Date.UTC(2026, 10, 15) / 1000))
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it("AC-7 logs an e-mail opened again when Grist refused the first time, once", async () => {
+    const { emulator } = setup(TEMPLATE, "SentAt")
+    const link = await openLink("zoe@example.org")
+    vi.spyOn(emulator.grist!, "selectedTable", "get").mockImplementationOnce(() => {
+      throw new Error("Connection lost")
+    })
+    fireEvent.click(link)
+    expect(await screen.findByText(/Connection lost/)).toBeInTheDocument()
+    expect(cell(emulator, 1, "SentAt")).toBeNull()
+    // It was opened: the next one is someone else.
+    expect(screen.getByRole("link", { name: /^Open the next one/ })).toHaveTextContent("ana@example.org")
+    fireEvent.click(link)
+    await waitFor(() => expect(cell(emulator, 1, "SentAt")).toBeGreaterThan(0))
+    const logged = cell(emulator, 1, "SentAt")
+    fireEvent.click(link)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(cell(emulator, 1, "SentAt")).toBe(logged)
+  })
+
   it("AC-8 opens the next row not yet opened or sent", async () => {
     setup(TEMPLATE, "Done", [{ ...MEMBERS[0]!, Done: true }, ...MEMBERS.slice(1), { ...MEMBERS[0]!, id: 4 }])
     const next = await screen.findByRole("link", { name: "Open the next one (ana@example.org, bo@example.org)" })
@@ -197,6 +250,28 @@ describe("Mail merge", () => {
     expect(screen.queryByRole("button", { name: /^Show \d+ more/ })).not.toBeInTheDocument()
   })
 
+  it("AC-12 says when a hidden cell keeps an address or the log from the person, and never opens it as the next one", async () => {
+    setup(TEMPLATE, "SentAt", [{ ...MEMBERS[0]!, SentAt: ["C"] }, { ...MEMBERS[1]!, Email: ["C"] }])
+    await openLink("zoe@example.org")
+    const [zoe, ana] = [1, 2].map((id) => document.querySelector(`[data-row="${id}"]`) as HTMLElement)
+    expect(zoe).toHaveTextContent("you can't see if it was sent")
+    expect(ana).toHaveTextContent("Hidden from you by the document's access rules.")
+    expect(screen.queryByRole("link", { name: /^Open the next one/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("status")).not.toBeInTheDocument()
+    fireEvent.click(await openLink("zoe@example.org"))
+    await waitFor(() => expect(zoe).toHaveTextContent("opened"))
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  it("AC-13 keeps the log of someone who opened the e-mail meanwhile, and says so", async () => {
+    const { emulator } = setup(TEMPLATE, "SentAt")
+    const link = await openLink("zoe@example.org")
+    // Theirs is written before the section hears of it.
+    emulator.mutate.updateRow("Table1", 1, { SentAt: 1770000000 })
+    fireEvent.click(link)
+    expect(await screen.findByText(/Someone else opened the e-mail to zoe@example.org meanwhile/)).toBeInTheDocument()
+    expect(cell(emulator, 1, "SentAt")).toBe(1770000000)
+  })
 })
 
 it("AC-volume renders 5,000 rows within the DOM budget", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)

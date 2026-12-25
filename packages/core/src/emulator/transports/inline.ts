@@ -246,10 +246,11 @@ export function createInlineTransport(
         pushOptions()
         break
       case "ready":
-        pushOptions()
+        // The theme first, as Grist does.
         if (options.initialTheme) {
           notify("message", buildGristThemeHostMessage(options.initialTheme, { fromReady: true }))
         }
+        pushOptions()
         await pushRecords()
         await pushRecord(state.selection.rowId)
         break

@@ -66,42 +66,88 @@ Both methods throw if the Grist version doesn't expose them. Guard accordingly w
 
 ## Theme
 
-`useGrist()` exposes `w.theme` which reflects the host theme:
+Inside Grist, a widget mounted with
+[`mountGristWidget()`](/docs/sdk/api/app) takes Grist's look, with nothing
+to set up: light or dark, its colours, font and corner radius, and the
+colours of an organisation that styles its Grist with a `custom.css`.
+Outside Grist, the widget keeps the theme of its own `src/index.css`.
 
-```ts
-type GristTheme = "light" | "dark"
-w.theme  // GristTheme | null   (null until the host emits the first event)
-```
-
-Use this to set up a class on your root element:
-
-```tsx
-<div className={w.theme === "dark" ? "dark" : ""}>
-  <YourWidget />
-</div>
-```
-
-### How it works
-
-The SDK listens on `grist.on("message")` for host theme updates (`msg.theme`, with
-`appearance: "light" | "dark"` in production Grist). The latest parsed value is
-stored and surfaced. If the host never sends a theme message, `w.theme` stays
-`null` — fall back to `prefers-color-scheme` or a stored option.
-
-## Combined example
+Style with shadcn's variables, or the Tailwind classes that read them, and
+the widget follows:
 
 ```tsx
-function App() {
-  const w = useGrist()
-
-  if (w.mode === "empty") return <p>Select a row.</p>
-
+export function Total({ label, value }: { label: string; value: string }) {
   return (
-    <div data-theme={w.theme ?? "light"}>
-      <button onClick={() => w.setCursorPosition({ rowId: w.record!.id })}>
-        Re-center cursor
-      </button>
+    <div className="rounded-lg border bg-card p-4 text-card-foreground">
+      <p className="text-muted-foreground">{label}</p>
+      <p className="font-semibold text-primary">{value}</p>
     </div>
   )
 }
 ```
+
+A colour written in the code (`#fff`, `bg-white`) stays the same in every
+Grist, dark ones included.
+
+### What Grist's theme sets
+
+| Variables | From Grist |
+| --- | --- |
+| `--background`, `--foreground`, `--muted-foreground` | the page, its text, its secondary text |
+| `--card`, `--popover` | the page, slightly raised in the dark |
+| `--muted`, `--secondary`, `--sidebar` | the side panels |
+| `--primary`, `--ring`, `--accent` | the main colour: buttons and links, the focus ring, a selection's tint |
+| `--border`, `--input` | the lines; a control's edge |
+| `--destructive` | the error colour |
+| `--chart-1` to `--chart-5` | the main colour, then the widget's own chart colours without the one closest to it |
+| `--radius`, `--font-sans` | the controls' corners; the font |
+
+Grist's colours aren't copied as they are: white on Grist's green is only
+2.7:1. Each one is moved, no further than needed, until text reaches 4.5:1
+and controls 3:1 (WCAG AA), whatever colour an organisation picks. A value
+a Grist doesn't send leaves the widget's own.
+
+The variables are set on `<html>` while the page is open, over the
+stylesheet. To keep a colour of your own inside Grist, say so in
+`src/index.css`:
+
+```css
+:root {
+  --primary: oklch(0.55 0.2 290) !important;
+  --primary-foreground: white !important;
+}
+```
+
+A choice's colours come from the document, not from the theme: read them
+with the column's options.
+
+### Until Grist has sent it
+
+Grist sends its theme as soon as the widget is ready. Until then the widget
+draws nothing, and Grist's page shows through, so no other colour flashes
+first. A host that sends no theme gets the widget's own, in the OS setting.
+
+An organisation's colours need a Grist that passes them to widgets: Grist
+1.7.22 does, with `APP_STATIC_INCLUDE_CUSTOM_CSS=true` and a `custom.css`
+that sets Grist's `--grist-theme-*` variables. Grist 1.7.10 styles its own
+page and sends widgets plain Grist's colours.
+
+### In JavaScript
+
+A canvas, a map or a chart library that wants colours as values reads them
+from the page, and reads them again when they change:
+
+```ts
+function onThemeChange(draw: () => void) {
+  draw()
+  const observer = new MutationObserver(draw)
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style"] })
+  return () => observer.disconnect()
+}
+
+const primary = () => getComputedStyle(document.documentElement).getPropertyValue("--primary")
+```
+
+[`useTheme()`](/docs/sdk/api/app) says whether the page is light or dark,
+and `useGrist().theme` what Grist sent: `"light"`, `"dark"`, or `null`
+until then.

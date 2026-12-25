@@ -69,7 +69,7 @@ declared type. `mountGristWidget()` reads `App.tsx`'s exports: the widget,
 its declaration (for the access, the columns and the page title), and any
 page it replaces. Inside Grist it renders the widget in `GristWidgetProvider`
 and `GristBoundary` (the connecting, access and column-mapping screens), with
-the SDK's alerts, in Grist's light or dark theme.
+the SDK's alerts, in Grist's theme.
 
 ## Entry points
 

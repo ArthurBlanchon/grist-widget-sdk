@@ -15,3 +15,13 @@ export function parseGristThemePayload(payload: unknown): GristThemeName | null 
   }
   return null
 }
+
+/**
+ * The theme's CSS values by name (`primary`, `bg-default`…), as the host sends
+ * them: `{}` when it sends none.
+ */
+export function parseGristThemeColors(payload: unknown): Record<string, string> {
+  const colors = (payload as { theme?: { colors?: unknown } } | null)?.theme?.colors
+  if (!colors || typeof colors !== "object") return {}
+  return Object.fromEntries(Object.entries(colors).filter((entry): entry is [string, string] => typeof entry[1] === "string"))
+}

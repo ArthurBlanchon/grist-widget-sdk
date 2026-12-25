@@ -12,7 +12,7 @@
  */
 
 import { gristUrlParam } from "../helpers/url-param"
-import { parseGristThemePayload } from "../helpers/grist-theme-payload"
+import { parseGristThemeColors, parseGristThemePayload } from "../helpers/grist-theme-payload"
 import type { GristSdkAlertKind } from "../helpers/grist-sdk-alerts"
 import type { StandardSchema } from "./cells"
 import type {
@@ -59,6 +59,8 @@ export type GristRuntimeState = {
   interaction: GristWidgetInteraction | null
   currentTableId: string | null
   theme: GristTheme | null
+  /** Grist's colours, font and radius by name, with its theme (app/grist-theme.ts). */
+  themeColors: Record<string, string>
   actionStatus: GristWidgetActionStatus
   actionError: string | null
   /** The last read that Grist refused for lack of access, for the alerts. */
@@ -135,6 +137,7 @@ export function initialRuntimeState(options: GristReadyOptions = {}): GristRunti
     interaction: null,
     currentTableId: null,
     theme: null,
+    themeColors: {},
     actionStatus: "idle",
     actionError: null,
     readError: null,
@@ -268,7 +271,7 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
       newRecordStream.subscribe(({ mappings }) => update({ isNewRecord: true, ...(mappings ? { mappings } : {}) })),
       messageStream.subscribe((msg) => {
         const theme = parseGristThemePayload(msg)
-        if (theme) update({ theme })
+        if (theme) update({ theme, themeColors: parseGristThemeColors(msg) })
       }),
     ]
     return () => offs.forEach((off) => off())

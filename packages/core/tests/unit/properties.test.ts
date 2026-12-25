@@ -9,6 +9,7 @@
 import fc from "fast-check"
 import { describe, expect, it } from "vitest"
 
+import { contrast, shadcnTheme, type ReadColor, type Rgb } from "../../src/app/grist-theme"
 import { coerceGristDocApiRefRowId, decodeGristValue, encodeGristValue } from "../../src/sdk/helpers/grist-value-codec"
 import { gristInputText, parseGristInput } from "../../src/sdk/helpers/grist-input"
 import { parseGristWidgetOptionsCell } from "../../src/sdk/helpers/grist-widget-options"
@@ -111,6 +112,49 @@ describe("stableJson", () => {
       ) as unknown
       expect(stableJson(shuffled)).toBe(stableJson(value))
       expect(JSON.parse(stableJson(value))).toEqual(JSON.parse(JSON.stringify(value)))
+    }))
+  })
+})
+
+describe("Grist's theme stays readable", () => {
+  // What Grist 1.7.22 sends, and the catalog's own colours for the names it wouldn't.
+  const GRIST = {
+    light: { "bg-default": "#ffffff", body: "#262633", secondary: "#929299", "bg-secondary": "#f7f7f7", decoration: "#d9d9d9", "decoration-secondary": "#e8e8e8", error: "#d0021b", "error-light": "#ff6666" },
+    dark: { "bg-default": "#32323f", body: "#efefef", secondary: "#a4a4b1", "bg-secondary": "#262633", decoration: "#70707d", "decoration-secondary": "#60606d", error: "#d0021b", "error-light": "#ff6666" },
+  }
+  const OWN: Record<string, Record<string, string>> = {
+    light: { background: "#ffffff", foreground: "#0a0a0a", muted: "#f5f5f5", "muted-foreground": "#737373", primary: "#171717", border: "#e5e5e5", input: "#e5e5e5", destructive: "#e7000b" },
+    dark: { background: "#0a0a0a", foreground: "#fafafa", muted: "#262626", "muted-foreground": "#a1a1a1", primary: "#e5e5e5", border: "#282828", input: "#2f2f2f", destructive: "#ff6467" },
+  }
+  const CHARTS = ["#1148b3", "#e46212", "#04a68e", "#af78f2", "#950259"]
+  const hex = (css: string): Rgb => [1, 3, 5].map((i) => parseInt(css.slice(i, i + 2), 16)) as unknown as Rgb
+  const TEXT = [
+    ["foreground", ["background", "card", "popover", "muted", "accent"]],
+    ["muted-foreground", ["background", "card", "popover", "muted", "accent"]],
+    ["primary", ["background", "card", "muted"]],
+    ["destructive", ["background", "card", "muted"]],
+    ["primary-foreground", ["primary"]],
+  ] as const
+  const CONTROLS = [
+    ["input", ["background", "card"]],
+    ["ring", ["background", "card"]],
+    ...[1, 2, 3, 4, 5].map((n) => [`chart-${n}`, ["background"]] as const),
+  ] as const
+
+  it("text reaches 4.5:1 and controls 3:1, whatever main colour an organisation picks and whatever name Grist drops", () => {
+    const color = fc.tuple(fc.nat(255), fc.nat(255), fc.nat(255)).map((c) => `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`)
+    const dropped = fc.subarray(Object.keys(GRIST.light))
+    fc.assert(fc.property(fc.constantFrom("light" as const, "dark" as const), color, dropped, (appearance, primary, names) => {
+      const read: ReadColor = (css) => {
+        const own = /^var\(--(chart-(\d)|.+)\)$/.exec(css)
+        return { rgb: hex(own ? (own[2] ? CHARTS[Number(own[2]) - 1]! : OWN[appearance]![own[1]!]!) : css), alpha: 1 }
+      }
+      const sent = Object.fromEntries(Object.entries({ ...GRIST[appearance], primary }).filter(([name]) => !names.includes(name)))
+      const theme = shadcnTheme(sent, read)
+      const rgb = (name: string) => theme[`--${name}`]!.match(/\d+/g)!.map(Number) as unknown as Rgb
+      for (const [pairs, ratio] of [[TEXT, 4.5], [CONTROLS, 3]] as const) {
+        for (const [name, surfaces] of pairs) for (const surface of surfaces) expect(contrast(rgb(name), rgb(surface)), `${name} on ${surface}`).toBeGreaterThanOrEqual(ratio)
+      }
     }))
   })
 })

@@ -40,12 +40,13 @@ The rows compared are the ones the section shows: its filters choose them.
 `full`: a merge deletes rows and writes cells in every table that refers
 to them, and the report reads the column types from Grist's metadata.
 
-A cell the document's access rules hide from the person is never merged
-away (AC-14). But a column, a row or a table they hide whole never reaches
-the widget, which can't know it is there: a merge deletes what the deleted
-rows hold in such a column, and Grist empties the references to them in
-such a column, row or table. In a document with such rules, let someone who
-sees everything merge.
+A merge that could lose what a cell hidden by the document's access rules
+holds is refused. But a column, a row or a table the rules hide whole never
+reaches the widget, which can't know it is there: a merge deletes what the
+deleted rows hold in such a column, and empties the references to them in
+such a column, row or table (Grist refuses the merge when the rules also
+forbid changing these). In a document with such rules, let someone who sees
+everything merge.
 
 ## Acceptance criteria
 

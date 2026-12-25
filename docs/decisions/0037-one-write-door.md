@@ -45,8 +45,8 @@ each guarded against some of this, in their own way, and lost the rest.
   the write, 100 ms with a round trip of 50 ms, 120 ms with one of 100 ms.
   The docs say "about a tenth of a second", never "atomic".
 - A write costs one more round trip, for the columns' types. The section's
-  rows are compared from the browser's memory. Another table is read whole,
-  and only when `seen` is given: so without it, a hidden cell outside the
-  section isn't noticed, nor is one in a row that `upsert` finds.
+  mapped columns are compared from the browser's memory. Any other column or
+  table is read whole, and only when `seen` is given: without it, a hidden
+  cell there isn't noticed, nor is one in a row that `upsert` finds.
 - A widget that doesn't read cells yet gets the one way to fail, and no
   check. It is refused `seen`, rather than have it ignored.

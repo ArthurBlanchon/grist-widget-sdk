@@ -1,12 +1,13 @@
 import "@testing-library/jest-dom/vitest"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { actionsOf, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
+import { act, actionsOf, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
 import App, { widget } from "./App"
 import { findGroups } from "./match"
 import { demo } from "./demo"
 import { isBlank, normalize } from "./match"
+import { planMerge } from "./merge"
 
 beforeAll(installJsdomStubs)
 
@@ -100,10 +101,10 @@ describe("Duplicate finder", () => {
     expect(within(groupOf(2)).getByRole("radio", { name: "Keep Row 6" })).toBeChecked()
     cleanup()
 
-    // The cells that count are the whole row's, not only the keys Grist sends a mapped widget.
+    // The cells that count are the whole row's, not only the keys Grist sends a mapped widget; a reference to no row is blank.
     setup(["Name"], [
-      { id: 1, Name: "Ana", Email: "", City: "", Manager: 0, Score: null, Initial: "A" },
-      { id: 2, Name: "Ana", Email: "ana@example.org", City: "Lyon", Manager: 0, Score: 2, Initial: "A" },
+      { id: 1, Name: "Ana", Email: "", City: "", Manager: 0, Score: 2, Initial: "A" },
+      { id: 2, Name: "Ana", Email: "", City: "", Manager: 3, Score: 2, Initial: "A" },
     ])
     await screen.findByText(/1 group of duplicates/)
     await waitFor(() => expect(within(groupOf(1)).getByRole("radio", { name: "Keep Row 2" })).toBeChecked())
@@ -125,20 +126,22 @@ describe("Duplicate finder", () => {
     expect(table(emulator, "People")).toHaveLength(6)
   })
 
-  it("AC-5 deletes the others and fills the kept row's blank cells, formulas aside, in one action", async () => {
-    const { emulator } = setup()
+  it("AC-5 deletes the others and fills the kept row's blank cells, a reference to no row included, formulas aside, in one action", async () => {
+    // A formula's error is computed again: it stops nothing.
+    const { emulator } = setup(["Name"], PEOPLE.map((r) => (r.id === 2 ? { ...r, Manager: 3, Initial: ["E", "IndexError"] } : r)))
     await screen.findByText(/1 group of duplicates/)
+    fireEvent.click(within(groupOf(1)).getByRole("radio", { name: "Keep Row 1" }))
     fireEvent.click(within(groupOf(1)).getByRole("button", { name: "Merge…" }))
     const before = actionsOf(emulator).length
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Yes, merge" }))
     expect(await screen.findByText("Merged: 1 row deleted. Grist's Undo puts it back.")).toBeInTheDocument()
     const people = table(emulator, "People")
     expect(people.map((r) => r.id)).toEqual([1, 3, 4, 5, 6])
-    expect(people[0]).toMatchObject({ Name: "Zoé Martin", Email: "zoe@example.org", City: "Lyon", Initial: "Z" })
+    expect(people[0]).toMatchObject({ Name: "Zoé Martin", Email: "zoe@example.org", City: "Lyon", Manager: 3, Initial: "Z" })
     // One applyActions call: the fill, the moved references and the removal together.
     const sent = actionsOf(emulator).slice(before)
     expect(sent.map((a) => a[0])).toEqual(["BulkUpdateRecord", "BulkUpdateRecord", "BulkUpdateRecord", "BulkUpdateRecord", "BulkRemoveRecord"])
-    expect(sent[0]).toEqual(["BulkUpdateRecord", "People", [1], { City: ["Lyon"] }])
+    expect(sent[0]).toEqual(["BulkUpdateRecord", "People", [1], { City: ["Lyon"], Manager: [3] }])
   })
 
   it("AC-6 points references to a deleted row, Ref and RefList, in any table, at the kept row", async () => {
@@ -154,28 +157,54 @@ describe("Duplicate finder", () => {
     expect(orders.map((r) => team(r.Team))).toEqual([[1], [1, 3], null])
   })
 
-  it("AC-14 refuses a merge that could lose what a hidden cell holds, before anything is written, and says where it is", async () => {
+  it("AC-14, AC-15 refuses a merge that could lose what a hidden cell or an error holds, before anything is written, and says where it is", async () => {
     const hide = (rows: GristReplicaRow[], cells: Record<number, object>) => rows.map((r) => ({ ...r, ...cells[r.id] }))
     const orders = doc().tables.Orders!.rows as GristReplicaRow[]
-    const cases: [columns: string, people: GristReplicaRow[], orders?: GristReplicaRow[]][] = [
+    const cases: [said: string, people: GristReplicaRow[], orders?: GristReplicaRow[]][] = [
       // A row it deletes, in a column that isn't a key.
-      ["Email", hide(PEOPLE, { 2: { Email: ["C"] } })],
+      ["hide cells from you in Email: the merge could lose what they hold.", hide(PEOPLE, { 2: { Email: ["C"] } })],
       // The kept row, whose cell may be blank, where a row it deletes has a value.
-      ["City", hide(PEOPLE, { 1: { City: ["C"] } })],
+      ["hide cells from you in City:", hide(PEOPLE, { 1: { City: ["C"] } })],
       // References that may be to a row it deletes.
-      ["Buyer (Orders), Team (Orders)", PEOPLE, hide(orders, { 2: { Buyer: ["C"] }, 3: { Team: ["C"] } })],
+      ["hide cells from you in Buyer (Orders), Team (Orders):", PEOPLE, hide(orders, { 2: { Buyer: ["C"] }, 3: { Team: ["C"] } })],
+      // An error a trigger formula left in a row it deletes, with the value it replaced.
+      ["an error in Email", hide(PEOPLE, { 2: { Email: ["E", "ZeroDivisionError", "division by zero", null, { u: "zoe@example.org" }] } })],
     ]
-    for (const [columns, people, others] of cases) {
+    for (const [said, people, others] of cases) {
       const { emulator } = setup(["Name"], people, others)
       await screen.findByText(/1 group of duplicates/)
       const before = actionsOf(emulator).length
       fireEvent.click(within(groupOf(1)).getByRole("radio", { name: "Keep Row 1" }))
       fireEvent.click(within(groupOf(1)).getByRole("button", { name: "Merge…" }))
-      expect(await screen.findByRole("alert")).toHaveTextContent(`hide cells from you in ${columns}: the merge could lose what they hold.`)
+      expect(await screen.findByRole("alert")).toHaveTextContent(said)
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
       expect(actionsOf(emulator).length).toBe(before)
       cleanup()
     }
+  })
+
+  it("AC-16 writes nothing when a row or a reference changed since the confirmation opened, and shows the merge as it is now", async () => {
+    const { emulator } = setup()
+    await screen.findByText(/1 group of duplicates/)
+    fireEvent.click(within(groupOf(1)).getByRole("button", { name: "Merge…" }))
+    const dialog = await screen.findByRole("alertdialog")
+    const yes = () => fireEvent.click(within(dialog).getByRole("button", { name: "Yes, merge" }))
+    // A value the merge would write as it was, then a reference it would leave behind.
+    act(() => emulator.mutate.updateRow("People", 2, { City: "Nice" }))
+    act(() => emulator.mutate.updateRow("Orders", 3, { Team: ["L", 2] }))
+    const before = actionsOf(emulator).length
+    yes()
+    expect(await screen.findByText(/changed since/)).toBeInTheDocument()
+    expect(dialog).toHaveTextContent("4 references in Orders move to row 1.")
+    expect(actionsOf(emulator).length).toBe(before)
+    yes()
+    expect(await screen.findByText(/Merged: 1 row deleted/)).toBeInTheDocument()
+    expect(table(emulator, "People")[0]).toMatchObject({ id: 1, City: "Nice" })
+  })
+
+  it("AC-16 refuses a merge whose row to keep is gone, rather than delete the others", async () => {
+    const reader = { listTables: async () => ["People"], listColumns: async () => [{ colId: "Name", type: "Text" }], fetchRows: async () => PEOPLE.filter((r) => r.id !== 1) }
+    expect(await planMerge(reader, "People", 1, [2])).toEqual({ refused: "gone", where: ["1"] })
   })
 
   it("AC-7 reports each column's blank cells, wrong-typed cells and formula errors", async () => {

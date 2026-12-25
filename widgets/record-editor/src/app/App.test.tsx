@@ -480,6 +480,26 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     await waitFor(() => expect(row(emulator, 1)!.Files).toEqual(["L", 12, 14]))
   })
 
+  it("AC-15 Cancel drops the files on their way with the rest: they join neither the row nor the next new one", async () => {
+    const release = holdUploads(attachments([14], [15]))
+    setupFiles()
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
+    dropOnFiles("plan.png")
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Changed" } })
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    fireEvent.click(screen.getByRole("button", { name: "New" }))
+    dropOnFiles("plan.png")
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    await release()
+    await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
+    expect(screen.queryByText("Not saved")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "New" }))
+    expect(fileNames()).toEqual([])
+    // A cancelled file holds back nothing: the new row saves.
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Added" } })
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled()
+  })
+
   it("AC-15 saves once a file on its way has arrived, and offers none to add before the row's files are read", async () => {
     const release = holdUploads(attachments([13]))
     const { emulator } = setupFiles(false, (doc) => void doc.tables._grist_Attachments!.rows!.push({ id: 13, fileName: "plan.png" }))

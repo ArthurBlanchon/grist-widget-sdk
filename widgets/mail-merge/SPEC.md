@@ -53,8 +53,8 @@ aren't mapped are read from the table itself, which both need full access.
 ## Acceptance criteria
 
 - **AC-1** Given a subject and a message with `{{Column}}` placeholders,
-  each row's e-mail has that row's cells in them, as the table shows them,
-  and the preview shows what is sent, to the character.
+  each row's e-mail has that row's cells in them, as the table shows them
+  (a link with its address), and the preview shows what is sent, to the character.
 - **AC-2** Given a placeholder that names no column, the widget says so,
   and it is sent as written. Given one whose cell is hidden or an error, in
   the row previewed or the next one, the widget names it before the e-mail

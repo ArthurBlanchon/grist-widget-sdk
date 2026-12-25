@@ -18,7 +18,7 @@ afterEach(() => {
 const day = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d) / 1000
 const MEMBERS: GristReplicaRow[] = [
   // Sizes L and M, as Grist stores them: the tag, then the choices.
-  { id: 1, Name: "Zoé", Email: "zoe@example.org", Ends: day(2027, 3, 1), Fee: 1200.5, SentAt: null, SentDay: null, Done: false, Club: 2, gristHelper_Display: "Chess", Sizes: ["L", "L", "M"] },
+  { id: 1, Name: "Zoé", Email: "zoe@example.org", Ends: day(2027, 3, 1), Fee: 1200.5, SentAt: null, SentDay: null, Done: false, Club: 2, gristHelper_Display: "Chess", Sizes: ["L", "L", "M"], Form: "Booking form https://example.org/book" },
   { id: 2, Name: "Ana", Email: "ana@example.org; bo@example.org", Ends: day(2027, 6, 9), Fee: 40, SentAt: null, SentDay: null, Done: false, Club: 1, gristHelper_Display: "Rowing" },
   { id: 3, Name: "Nobody", Email: "not an address", Ends: null, Fee: 0, SentAt: null, SentDay: null, Done: false, Club: 0, gristHelper_Display: "" },
 ]
@@ -44,6 +44,7 @@ const doc = (rows = MEMBERS, widgetOptions?: Record<string, unknown>): GristRepl
         Renewed: { type: "Any", label: "Renewed", parentPos: 11, isFormula: true, formula: "$Ends" },
         gristHelper_Display: { type: "Any", colRef: 31, isFormula: true, formula: "$Club.Name" },
         Rate: { type: "Any", label: "Rate", parentPos: 12, isFormula: true, formula: "1 / 0" },
+        Form: { type: "Text", label: "Form", parentPos: 13, widgetOptions: { widget: "HyperLink" } },
       },
       rows,
     },
@@ -73,14 +74,14 @@ describe("Mail merge", () => {
     expect(screen.getByTestId("preview-subject")).toHaveTextContent("Renewal for Zoé")
   })
 
-  it("AC-1 fills columns that aren't mapped, a reference as the text its column shows", async () => {
+  it("AC-1 fills columns that aren't mapped, a reference as the text its column shows, a link with its address", async () => {
     // Grist sends a mapped widget only Email: Name and Club come from the table.
-    const { emulator } = setup({ ...TEMPLATE, subject: "{{Name}}, {{Club}} club" })
+    const { emulator } = setup({ ...TEMPLATE, subject: "{{Name}}, {{Club}} club: {{Form}}" })
     const subject = async () => params((await openLink("zoe@example.org")).getAttribute("href")!).get("subject")
-    await waitFor(async () => expect(await subject()).toBe("Zoé, Chess club"))
+    await waitFor(async () => expect(await subject()).toBe("Zoé, Chess club: Booking form https://example.org/book"))
     // And as they are now, though what the section sends hasn't changed.
     act(() => emulator.mutate.updateRow("Table1", 1, { Name: "Zoé Roy" }))
-    await waitFor(async () => expect(await subject()).toBe("Zoé Roy, Chess club"))
+    await waitFor(async () => expect(await subject()).toBe("Zoé Roy, Chess club: Booking form https://example.org/book"))
   })
 
   it("AC-1 writes a date and time on its column's clock, a formula's date as a date, and its error as Grist shows it", async () => {

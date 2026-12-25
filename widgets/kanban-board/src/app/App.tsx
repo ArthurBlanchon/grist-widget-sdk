@@ -7,6 +7,7 @@ import { choiceStyles } from "@shared/choice-colors"
 import { cellLine, isBlank, useCellLabels } from "@shared/grist/cell"
 
 import { LOCALES } from "@shared/i18n"
+import { isHyperlink, linkOf } from "@shared/links"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
@@ -74,10 +75,12 @@ type Card = {
 /** Where a dragged card would land: its column, and the card it goes before (null: the end). */
 type DropAt = { status: string; lane: string | null; beforeId: number | null }
 const textOf = (cell: GristCell | undefined): string => (cell ? gristCellText(cell).trim() : "")
-/** A row's status or lane as text: a Reference as the text it shows, or its row's number; none as "". */
-const groupText = (cell: GristCell | undefined): string => (cell?.kind === "ref" ? textOf(cell.shown) || `#${cell.value}` : textOf(cell))
-/** A status or a lane this person can't read: a hidden cell, an error. */
+/** A cell this person can't read: hidden, or an error. */
 const isUnreadable = (cell: GristCell | undefined) => cell?.kind === "hidden" || cell?.kind === "error" || cell?.kind === "pending"
+/** A referenced row's name, as the reference shows it; without one to read, the row's number. */
+const refName = (id: number, shown: GristCell | undefined): string => (!isUnreadable(shown) && textOf(shown)) || `#${id}`
+/** A row's status or lane as text, none as ""; a choice to the letter, since a move writes it. */
+const groupText = (cell: GristCell | undefined): string => (cell?.kind === "ref" ? refName(cell.value, cell.shown) : cell ? gristCellText(cell) : "")
 /** A column of the board, in one lane (null: the board has no lanes). */
 const cellKey = (status: string, lane: string | null) => (lane === null ? status : `${lane}\u0000${status}`)
 
@@ -124,16 +127,17 @@ export default function App() {
     [w.mappedRecords],
   )
   // A move shows at once, before Grist confirms it; a refused one goes back where it was. A move
-  // holds only over the rows it was made on: once Grist sends the rows again, they say where the card is.
-  type Moving = { status: string; position: number | null; lane: string; rows: Card[] }
+  // holds only over the rows it was made on: once Grist sends the rows again, they say where the card is
+  // (`w.records`, new each time: `mappedRecords` stays the same when a formula put the status back).
+  type Moving = { status: string; position: number | null; lane: string; rows: typeof w.records }
   const [moving, setMoving] = useState<ReadonlyMap<number, Moving>>(new Map())
   const cards = useMemo(
     () =>
       fromRows.map((c) => {
         const to = moving.get(c.id)
-        return to && to.rows === fromRows ? { ...c, status: to.status, position: to.position, lane: to.lane } : c
+        return to && to.rows === w.records ? { ...c, status: to.status, position: to.position, lane: to.lane } : c
       }),
-    [fromRows, moving],
+    [fromRows, moving, w.records],
   )
   const hasPosition = typeof w.mappings.Position === "string" && w.mappings.Position !== ""
   const [dropAt, setDropAt] = useState<DropAt | null>(null)
@@ -159,9 +163,9 @@ export default function App() {
     if (unreadable.has(name)) throw new Error(t("notAValue", { name }))
     return name
   }
-  /** What a status is written as: its text, or on a Reference Status, its row (0 for none). */
-  const statusValue = (status: string): string | number =>
-    refStatuses ? (status === "" ? 0 : (refStatuses.rows.find((r) => r.label === written(status))?.id ?? status)) : written(status)
+  /** What a status is written as: its text, or on a Reference Status, its row; null for none. */
+  const statusValue = (status: string): string | number | null =>
+    refStatuses ? (status === "" ? null : (refStatuses.rows.find((r) => r.label === written(status))?.id ?? status)) : written(status)
   const styles = useMemo(() => choiceStyles(isChoice ? statusColumn?.widgetOptions : undefined), [isChoice, statusColumn])
 
   // More of the row on each card (#167): the Fields columns, a due date, a colour.
@@ -207,10 +211,15 @@ export default function App() {
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
   const overdue = ({ due, status }: Card) =>
     status !== columns[columns.length - 1] && (due?.kind === "datetime" ? due.value < now : due?.kind === "date" && Date.parse(due.value) < today)
+  /** A cell in one line, a link by its label: its address is for the panel. */
+  const lineOf = (cell: GristCell, column: GristColumnInfo | undefined) => {
+    const text = cellLine(cell, column, yesNo)
+    return linkOf(text, isHyperlink(column))?.text ?? text
+  }
   /** The card's fields that hold something, then its due date, each as text with its column's name. */
   const fieldTexts = (card: Card) =>
     [...cardFields.map((field, i) => ({ field, cell: card.fields[i] })), ...(dueField ? [{ field: dueField, cell: card.due }] : [])].flatMap(({ field, cell }) =>
-      isBlank(cell) ? [] : [{ label: field.label, text: cellLine(cell, field.column, yesNo) }],
+      isBlank(cell) ? [] : [{ label: field.label, text: lineOf(cell, field.column) }],
     )
   /** A card's name for a screen reader: its title, notes and column, then its fields and due date. */
   const cardName = (card: Card, label: string) => {
@@ -289,15 +298,15 @@ export default function App() {
     await place(card, status, position, lane)
   }
 
-  /** Writes the card's Status (and Position and Lane), showing it there at once and back again if Grist refuses. */
+  /** Writes the card's Status, Position and Lane, those that change, showing it there at once and back again if Grist refuses. */
   async function place(card: Card, status: string, position: number | null, lane: string | null = laneOf(card)) {
     const toLane = lane ?? card.lane
     setMoving((m) =>
-      new Map([...m].filter(([, to]) => to.rows === fromRows)).set(card.id, { status, position: hasPosition ? position : card.position, lane: toLane, rows: fromRows }),
+      new Map([...m].filter(([, to]) => to.rows === w.records)).set(card.id, { status, position: hasPosition ? position : card.position, lane: toLane, rows: w.records }),
     )
     const done = await save(async () => {
       await w.updateRecord(card.id, {
-        Status: statusValue(status),
+        ...(status !== card.status ? { Status: statusValue(status) } : {}),
         ...(hasPosition ? { Position: position } : {}),
         ...(hasLanes && toLane !== card.lane ? { Lane: written(toLane) } : {}),
       }, { alert: false })
@@ -991,14 +1000,14 @@ export default function App() {
 
 /**
  * A Reference Status's table (#184): its rows in its order, each named by the
- * column the reference shows (its row id without one), read again when
+ * column the reference shows (its row id without one to read), read again when
  * `version` changes. Null for any other Status.
  */
 function useRefStatuses(
   statusColumn: GristColumnInfo | null,
   version: readonly unknown[],
 ): { tableId: string; visibleCol: string | null; rows: { id: number; label: string }[] } | null {
-  const { fetchRows } = widget.useGrist()
+  const { fetchRows, mappedRecords } = widget.useGrist()
   const type = statusColumn?.type ?? ""
   const refTable = type.startsWith("Ref:") ? type.slice(4) : null
   const visibleCol = statusColumn?.visibleCol ?? null
@@ -1009,7 +1018,7 @@ function useRefStatuses(
     fetchRows(refTable).then(
       (rows) =>
         live &&
-        setRead({ tableId: refTable, rows: rows.map((r) => ({ id: r.id, label: (visibleCol && textOf(r.cells[visibleCol])) || `#${r.id}` })) }),
+        setRead({ tableId: refTable, rows: rows.map((r) => ({ id: r.id, label: refName(r.id, visibleCol ? r.cells[visibleCol] : undefined) })) }),
       () => live && setRead(null),
     )
     return () => {
@@ -1018,7 +1027,12 @@ function useRefStatuses(
     // version stands for what may have changed the table's rows.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchRows, refTable, visibleCol, ...version])
-  return refTable && read?.tableId === refTable ? { tableId: refTable, visibleCol, rows: read.rows } : null
+  return useMemo(() => {
+    if (!refTable || read?.tableId !== refTable) return null
+    // As the cards name them first: a name hidden in its own table still shows in the rows that refer to it.
+    const named = new Map((mappedRecords ?? []).flatMap(({ cells: { Status } }) => (Status?.kind === "ref" ? [[Status.value, groupText(Status)] as const] : [])))
+    return { tableId: refTable, visibleCol, rows: read.rows.map((r) => ({ id: r.id, label: named.get(r.id) ?? r.label })) }
+  }, [refTable, visibleCol, read, mappedRecords])
 }
 
 /**

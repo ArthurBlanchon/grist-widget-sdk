@@ -42,7 +42,7 @@ with full access: the widget's only network calls.
 
 ## Size
 
-About 169.3 KB of JavaScript (gzip). The virtualized columns (TanStack
+About 169.4 KB of JavaScript (gzip). The virtualized columns (TanStack
 Virtual, MIT) are about 11 KB of it, the card's side panel (shadcn's
 Sheet, a Base UI Dialog) about 16 KB, the panel's files field about 3 KB,
 reading what is typed in the panel as Grist does about 3 KB, the settings'
@@ -57,6 +57,7 @@ SDK, about 1 KB; budget 171 KB.
   "No status" (when a row has none), then its choices in their order, a
   choice no row uses included, then any status that is not a choice, marked
   "Not a choice"; a saved name that is neither a choice nor used is left out.
+  A status is read and written to the letter, a space at its end included.
 - **AC-2** Given a card, when it is moved to the next column (Alt with the
   right arrow key, Space then the right arrow key, or drag and drop), its
   row's Status becomes that column's. A drag
@@ -107,7 +108,8 @@ SDK, about 1 KB; budget 171 KB.
   order, cards without one last. A card dropped on the upper half of
   another goes just before it, on the lower half just after it, and on a
   column's empty space at its end. It gets a Position between its
-  neighbours', so no other row is rewritten.
+  neighbours', so no other row is rewritten, and its status is written only
+  when it changes.
 - **AC-14** Given a mapped Position and a focused card, Alt with the up or
   down arrow key moves it one place in its column. The keyboard stays on it,
   and a screen reader is told.
@@ -117,7 +119,8 @@ SDK, about 1 KB; budget 171 KB.
   Firefox on Android included. A read-only document has no such menu.
 - **AC-16** Given a move, the card shows in its new place at once. If Grist
   refuses the change, the card goes back where it was and the widget says
-  the change could not be saved.
+  the change could not be saved. If a formula of the document puts the status
+  back, the card goes back too.
 - **AC-17** Given columns mapped to Fields, each card shows their values
   under its notes, in the order mapped, each as Grist's grid shows it: a
   Choice or a Choice List as chips in the choices' colours, a Reference by
@@ -196,9 +199,10 @@ SDK, about 1 KB; budget 171 KB.
   its limit, its colour, a switch and its place in the order; all are saved in
   the widget's options, the same for everyone.
 - **AC-34** Given a Reference Status, the columns are the referenced
-  table's rows, in its order, each named by the text the reference shows,
-  "No status" first when a card has none. A move writes the row's
-  reference, and adding a column adds a row to the referenced table. The
+  table's rows, in its order, each named by the text the reference shows, or
+  by its row's number when that is empty or hidden, "No status" first when a
+  card has none. A move writes the row's reference, or none in "No status",
+  and adding a column adds a row to the referenced table. The
   columns take the theme's colours in turn, as a table has no colours.
 - **AC-35** Given the card form's fields in the widget's settings, each with
   a switch and arrows to move it up or down, the panel shows the fields

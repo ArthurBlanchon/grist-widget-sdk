@@ -3,13 +3,10 @@
  * isn't edited (a card's line, a list's row). `CellView` draws it, and
  * `cellLine()` says it in one line of text: a screen reader's label, a
  * search, a title.
- *
- * `dateText()` and `valueShown()` read a decoded value, for the widgets that
- * don't read cells yet.
  */
 import { useMemo, type ReactNode } from "react"
 
-import { cellText, gristCellText, httpUrl, useMessages, type GristCell as Cell, type GristColumnInfo, type GristTextColumn } from "grist-widget-sdk"
+import { gristCellText, httpUrl, useMessages, type GristCell as Cell, type GristColumnInfo, type GristTextColumn } from "grist-widget-sdk"
 import { SquareCheckIcon, SquareIcon } from "lucide-react"
 
 import { choiceColors, choiceStyles, type ChoiceStyle } from "@shared/choice-colors"
@@ -17,36 +14,6 @@ import { isHyperlink, linkOf } from "@shared/links"
 import { Badge } from "@shared/ui/badge"
 
 import { messages } from "./messages"
-
-// Making an Intl format costs far more than using it, and a list is thousands of cells.
-const formats = new Map<string, { format(value: number | Date): string }>()
-function kept(key: string, make: () => { format(value: number | Date): string }) {
-  let format = formats.get(key)
-  if (!format) formats.set(key, (format = make()))
-  return format
-}
-
-/**
- * A date as the person's language writes it, its month in words: a Date's
- * day as stored, a DateTime's day and time on its column's clock, as Grist
- * shows it. That clock is the one the value carries (the plugin API's
- * `timezone`), or `timeZone` (the column's); the person's
- * own when neither says.
- */
-export function dateText(date: Date, type: string, locale: string, timeZone?: string): string {
-  if (type !== "DateTime") return kept(`day ${locale}`, () => new Intl.DateTimeFormat(locale, { timeZone: "UTC", dateStyle: "medium" })).format(date)
-  const { timezone } = date as { timezone?: unknown }
-  const zone = typeof timezone === "string" && timezone ? timezone : timeZone
-  return kept(`time ${zone ?? ""} ${locale}`, () => {
-    const style = { dateStyle: "medium", timeStyle: "short" } as const
-    try {
-      return new Intl.DateTimeFormat(locale, zone ? { ...style, timeZone: zone } : style)
-    } catch {
-      // A time zone this browser doesn't know: UTC's clock, as the form's field.
-      return new Intl.DateTimeFormat(locale, { ...style, timeZone: "UTC" })
-    }
-  }).format(date)
-}
 
 /** What the person calls a toggle's two values. */
 export type CellLabels = { yes: string; no: string }
@@ -57,34 +24,12 @@ export function useCellLabels(): CellLabels {
   return useMemo(() => ({ yes: t("yes"), no: t("no") }), [t])
 }
 
-/**
- * A cell in one line of text by its value alone, for a widget that can't
- * read its column's settings: a date as `dateText()` writes it (with its
- * time when it carries its column's `timezone`, as a DateTime does), a
- * toggle by its two names, a number as Grist writes one that has no format
- * (the language's decimal mark, no thousands), a list's items with commas.
- */
-export function valueShown(value: unknown, locale: string, labels: CellLabels): string {
-  if (typeof value === "boolean") return value ? labels.yes : labels.no
-  if (typeof value === "number") {
-    return kept(`plain ${locale}`, () => new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 10 })).format(value)
-  }
-  if (value instanceof Date) {
-    if (Number.isNaN(value.getTime())) return ""
-    return dateText(value, typeof (value as { timezone?: unknown }).timezone === "string" ? "DateTime" : "Date", locale)
-  }
-  if (Array.isArray(value)) return value.map((v) => valueShown(v, locale, labels)).join(", ")
-  return cellText(value, locale)
-}
-
 /** Nothing to show: a toggle that is off, or a hidden cell, is something. */
 export const isBlank = (cell: Cell | undefined): cell is undefined | { kind: "empty" } => !cell || cell.kind === "empty"
 
-/** A cell in one line of text, as Grist shows it: a toggle by its two names, a link by its text. */
+/** A cell in one line, as Grist's grid writes it; a toggle by its two names, where the grid draws a box. */
 export function cellLine(cell: Cell, column: GristTextColumn | undefined, labels: CellLabels): string {
-  if (cell.kind === "bool") return cell.value ? labels.yes : labels.no
-  const text = gristCellText(cell, column)
-  return linkOf(text, isHyperlink(column))?.text ?? text
+  return cell.kind === "bool" ? (cell.value ? labels.yes : labels.no) : gristCellText(cell, column)
 }
 
 // Read once per column: a board draws the same choices on every card.

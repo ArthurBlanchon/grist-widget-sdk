@@ -5,7 +5,7 @@ import { GristWriteError, normalizeGristChoiceListEntries, useGrist, useMessages
 
 import { Button } from "@shared/ui/button"
 
-import { messages } from "./messages"
+import { kitMessages } from "./kit-messages"
 import { cellOf, useTable, type GristTableRow } from "./table"
 
 /**
@@ -16,7 +16,7 @@ import { cellOf, useTable, type GristTableRow } from "./table"
  */
 export function GristButton({ row, set, disabled, children, ...props }: { row: GristTableRow; set: Readonly<Record<string, unknown>> } & Omit<ComponentProps<typeof Button>, "onClick">) {
   const w = useGrist()
-  const t = useMessages(messages)
+  const t = useMessages(kitMessages)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   // A column that isn't there is the widget's mistake: it is said at once, not at the first click.

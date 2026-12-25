@@ -32,7 +32,7 @@ export function Badge(input: useRender.ComponentProps<"span"> & VariantProps<typ
 
 // @public (undocumented)
 export const badgeVariants: (props?: ({
-    variant?: "default" | "destructive" | "secondary" | "outline" | "ghost" | "link" | null | undefined;
+    variant?: "default" | "destructive" | "ghost" | "link" | "outline" | "secondary" | null | undefined;
 } & class_variance_authority_types.ClassProp) | undefined) => string;
 
 // @public (undocumented)
@@ -40,8 +40,8 @@ export function Button(input: Button_2.Props & VariantProps<typeof buttonVariant
 
 // @public (undocumented)
 export const buttonVariants: (props?: ({
-    variant?: "default" | "destructive" | "secondary" | "outline" | "ghost" | "link" | null | undefined;
-    size?: "default" | "xs" | "sm" | "lg" | "icon" | "icon-xs" | "icon-sm" | "icon-lg" | null | undefined;
+    variant?: "default" | "destructive" | "ghost" | "link" | "outline" | "secondary" | null | undefined;
+    size?: "default" | "icon" | "icon-lg" | "icon-sm" | "icon-xs" | "lg" | "sm" | "xs" | null | undefined;
 } & class_variance_authority_types.ClassProp) | undefined) => string;
 
 // @public (undocumented)
@@ -124,7 +124,7 @@ export function SheetClose(input: Dialog_2.Close.Props): React_2.JSX.Element;
 
 // @public (undocumented)
 export function SheetContent(input: Dialog_2.Popup.Props & {
-    side?: "top" | "right" | "bottom" | "left";
+    side?: "bottom" | "left" | "right" | "top";
     showCloseButton?: boolean;
 }): React_2.JSX.Element;
 
@@ -145,7 +145,7 @@ export function SheetTrigger(input: Dialog_2.Trigger.Props): React_2.JSX.Element
 
 // @public (undocumented)
 export function Switch(input: Switch_2.Root.Props & {
-    size?: "sm" | "default";
+    size?: "default" | "sm";
 }): React_2.JSX.Element;
 
 // @public (undocumented)

@@ -14,7 +14,7 @@ import { cn } from "@shared/lib/utils"
 import { isHyperlink, linkOf } from "@shared/links"
 import { Badge } from "@shared/ui/badge"
 
-import { messages } from "./messages"
+import { kitMessages } from "./kit-messages"
 import { cellOf, columnOf, type GristTableRow } from "./table"
 
 /**
@@ -35,7 +35,7 @@ export function GristValue({ row, column, label, strong = false }: { row: GristT
 }
 
 function Value({ cell, column }: { cell: GristCell; column: GristColumnInfo }): ReactNode {
-  const t = useMessages(messages)
+  const t = useMessages(kitMessages)
   switch (cell.kind) {
     case "empty":
       return <Quiet>{t("none")}</Quiet>

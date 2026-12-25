@@ -66,7 +66,8 @@ const column = { type: "Date", widgetOptions: { dateFormat: "DD/MM/YYYY" } }
 gristCellText(readGristCell(1767571200, column.type), column) // "05/01/2026"
 ```
 
-The document's locale and currency come from Grist; `settings` replaces them.
+The document's locale and currency come from Grist, as for
+[typed text](#text-typed-for-a-cell); `settings` replaces them.
 
 A custom date format is written as Grist writes it, but for these tokens,
 which are left as they are typed: a locale's formats and weeks (`L`, `LT`,
@@ -345,7 +346,9 @@ says that Grist would store the value but not as one its formulas can use:
 `integerOutOfRange` past 32 bits, `dateOutOfRange` before the year 1 or after 9999.
 
 Grist writes the document's locale and currency in the widget's address, so
-they are known at once, at any access level. Give `settings`
+they are known at once, at any access level. A widget [saved in the
+document](/docs/sdk/guide/saved-in-the-document) has no address:
+`listColumns()` reads them there, with the columns. Give `settings`
 (`{ locale: "fr-FR", currency: "EUR" }`) to read text for another document.
 Where they aren't known (outside Grist, or `settings` is `null`), only a
 number as code writes it is read, `1234.5`: a separator is refused, never

@@ -48,9 +48,8 @@ export function readableOn(surfaces: readonly (Rgb | ((color: Rgb) => Rgb))[], c
 }
 
 const hue = ([r, g, b]: Rgb) => Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b)
-const hueGap = (a: Rgb, b: Rgb) => Math.abs(Math.atan2(Math.sin(hue(a) - hue(b)), Math.cos(hue(a) - hue(b))))
-
-const css = (rgb: Rgb) => `rgb(${rgb.join(" ")})`
+/** 1 for the same hue, -1 for the opposite one. */
+const hueMatch = (a: Rgb, b: Rgb) => Math.cos(hue(a) - hue(b))
 
 /**
  * shadcn's variables from the values Grist sent (`theme.colors`), for the
@@ -82,46 +81,28 @@ export function shadcnTheme(grist: Readonly<Record<string, string>>, read: ReadC
   // Where shadcn puts text: a field's fill in the dark is the input's colour at 30%.
   const surfaces = [background, raised, soft, accent, ...(dark ? [mix(raised, input, 0.3)] : [])]
 
-  const foreground = readableOn(surfaces, text)
-  const primary = readableOn([background, raised, soft], brand)
-
   // The widget's own chart colours, whose order keeps neighbours apart: read
   // backwards from the one closest to the main colour, which takes its place.
   const own = [1, 2, 3, 4, 5].map((n) => read(`var(--chart-${n})`)?.rgb).filter((c) => c !== undefined)
-  const first = own.reduce((best, c, i) => (hueGap(c, brand) < hueGap(own[best]!, brand) ? i : best), 0)
-  const charts = [brand, ...own.slice(0, first).reverse(), ...own.slice(first + 1).reverse()].map((c) => readableOn([background], c, CONTROL))
+  const first = own.reduce((best, c, i) => (hueMatch(c, brand) > hueMatch(own[best]!, brand) ? i : best), 0)
+  const charts = [brand, ...own.slice(0, first).reverse(), ...own.slice(first + 1).reverse()]
 
-  const theme: Record<string, string> = {
-    "--background": css(background),
-    "--foreground": css(foreground),
-    "--card": css(raised),
-    "--card-foreground": css(foreground),
-    "--popover": css(raised),
-    "--popover-foreground": css(foreground),
-    "--primary": css(primary),
-    // The page's background reads on the main colour as well as the main colour reads on it.
-    "--primary-foreground": css(background),
-    "--secondary": css(soft),
-    "--secondary-foreground": css(foreground),
-    "--muted": css(soft),
-    "--muted-foreground": css(readableOn(surfaces, dim)),
-    "--accent": css(accent),
-    "--accent-foreground": css(foreground),
-    // On a destructive button, it is on its own tint.
-    "--destructive": css(readableOn([background, raised, soft, (c) => mix(background, c, 0.2)], error)),
-    "--border": css(line),
-    "--input": css(input),
-    "--ring": css(readableOn(surfaces, brand, CONTROL)),
-    "--sidebar": css(soft),
-    "--sidebar-foreground": css(foreground),
-    "--sidebar-primary": css(primary),
-    "--sidebar-primary-foreground": css(background),
-    "--sidebar-accent": css(accent),
-    "--sidebar-accent-foreground": css(foreground),
-    "--sidebar-border": css(line),
-    "--sidebar-ring": css(readableOn(surfaces, brand, CONTROL)),
-  }
-  charts.forEach((c, i) => (theme[`--chart-${i + 1}`] = css(c)))
+  const theme: Record<string, string> = {}
+  const set = (rgb: Rgb, ...names: string[]) => names.forEach((name) => (theme[`--${name}`] = `rgb(${rgb.join(" ")})`))
+  // The page's background reads on the main colour as well as the main colour reads on it.
+  set(background, "background", "primary-foreground", "sidebar-primary-foreground")
+  set(raised, "card", "popover")
+  set(soft, "muted", "secondary", "sidebar")
+  set(accent, "accent", "sidebar-accent")
+  set(line, "border", "sidebar-border")
+  set(input, "input")
+  set(readableOn(surfaces, text), ...["", "card-", "popover-", "secondary-", "accent-", "sidebar-", "sidebar-accent-"].map((of) => `${of}foreground`))
+  set(readableOn(surfaces, dim), "muted-foreground")
+  set(readableOn([background, raised, soft], brand), "primary", "sidebar-primary")
+  // On a destructive button, it is on its own tint.
+  set(readableOn([background, raised, soft, (c) => mix(background, c, 0.2)], error), "destructive")
+  set(readableOn(surfaces, brand, CONTROL), "ring", "sidebar-ring")
+  charts.forEach((c, i) => set(readableOn([background], c, CONTROL), `chart-${i + 1}`))
   if (grist["control-border-radius"]) theme["--radius"] = grist["control-border-radius"]
   if (grist["font-family"]) theme["--font-sans"] = grist["font-family"]
   return theme

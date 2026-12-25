@@ -54,28 +54,24 @@ const THEME_TIMEOUT_MS = 1000
 export function EmbeddedThemeProvider({ children }: { children: ReactNode }) {
   const { state } = useNearestGristState()
   const system = useSystemTheme(state.theme === null)
-  const [late, setLate] = useState(false)
-  useEffect(() => {
-    const timer = setTimeout(() => setLate(true), THEME_TIMEOUT_MS)
-    return () => clearTimeout(timer)
-  }, [])
-
-  const answering = state.connection === "connecting" || state.connection === "ready"
-  const waiting = state.theme === null && state.interaction === null && answering && !late
   const resolvedTheme = state.theme ?? system
-  useApplyTheme(waiting ? null : resolvedTheme, state.themeColors)
+  const waiting = state.theme === null && state.interaction === null && (state.connection === "connecting" || state.connection === "ready")
+  const [drawn, setDrawn] = useState(false)
+  useApplyTheme(waiting && !drawn ? null : resolvedTheme, state.themeColors)
 
   // The widget renders once the theme is on the page: what it reads from there is right the first time.
-  const [applied, setApplied] = useState(false)
   useLayoutEffect(() => {
-    if (!waiting) setApplied(true)
+    // oxlint-disable-next-line react/set-state-in-effect -- the theme is on the page once this effect runs, not before
+    if (!waiting) return setDrawn(true)
+    const timer = setTimeout(() => setDrawn(true), THEME_TIMEOUT_MS)
+    return () => clearTimeout(timer)
   }, [waiting])
 
   const value = useMemo<UseThemeResult>(
     () => ({ theme: state.theme ?? "system", resolvedTheme, setTheme: noop }),
     [state.theme, resolvedTheme]
   )
-  return <ThemeContext.Provider value={value}>{applied ? children : null}</ThemeContext.Provider>
+  return <ThemeContext.Provider value={value}>{drawn ? children : null}</ThemeContext.Provider>
 }
 
 /**
@@ -170,24 +166,19 @@ const NONE: Record<string, string> = {}
 
 /** Any CSS colour, `var()` and `color-mix()` included, as the browser computes it. */
 function withColorReader<T>(body: (read: ReadColor) => T): T {
-  const parent = document.createElement("span")
-  // What the probe inherits when its own colour is none: read as no colour.
-  parent.style.color = "transparent"
-  const probe = parent.appendChild(document.createElement("span"))
-  document.body.appendChild(parent)
+  const probe = document.body.appendChild(document.createElement("span"))
   try {
     return body((css) => {
-      probe.style.color = ""
-      // A mix is always computed as "color(srgb r g b / a)", whatever the colour is written in.
-      probe.style.color = `color-mix(in srgb, ${css}, ${css})`
-      const computed = getComputedStyle(probe).color
-      if (!computed.startsWith("color(srgb ")) return null
-      const [r, g, b, alpha = 1] = (computed.match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number)
-      const channel = (v = 0) => Math.round(Math.min(1, Math.max(0, v)) * 255)
-      return alpha === 0 ? null : { rgb: [channel(r), channel(g), channel(b)], alpha }
+      probe.style.backgroundColor = ""
+      // A mix is computed as "color(srgb r g b / a)" whatever the colour is written in; what is none, as "rgba(…)".
+      probe.style.backgroundColor = `color-mix(in srgb, ${css}, ${css})`
+      const [space, ...parts] = getComputedStyle(probe).backgroundColor.split(/[ /)]+/)
+      const [r = 0, g = 0, b = 0, alpha = 1] = parts.filter(Boolean).map(Number)
+      const channel = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255)
+      return space === "color(srgb" && alpha ? { rgb: [channel(r), channel(g), channel(b)], alpha } : null
     })
   } finally {
-    parent.remove()
+    probe.remove()
   }
 }
 

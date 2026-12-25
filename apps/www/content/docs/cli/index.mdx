@@ -401,10 +401,9 @@ lockfile holds.)
 It writes into the widget, where its `components.json` says:
 
 - `src/components/grist/`: the components.
-  - `field.tsx`, `fields.ts`: `GristField`, an input for each Grist column
-    type (text, number, toggle, date, choice, choice list, reference), and
-    what turns a column into a field and a cell into the form's value and
-    back.
+  - `field.tsx`, `fields.ts`: `FieldControl`, the input each Grist column
+    type takes (text, number, toggle, date, choice, choice list, reference),
+    for a value that isn't a record's: one to set on many rows, a filter.
   - `cell.tsx`: `CellView`, a cell drawn as Grist's grid shows it, and
     `cellLine()`, the same as text.
   - `table.ts`, `value.tsx`, `page.tsx`, `row-*.tsx`, `chart-view.tsx`,

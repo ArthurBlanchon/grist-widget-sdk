@@ -10,7 +10,7 @@ import { LockIcon } from "lucide-react"
 
 import { Button } from "@shared/ui/button"
 
-import { GristField as Control, ReadOnlyField } from "./field"
+import { FieldControl, ReadOnlyField } from "./field"
 import { useFileNames } from "./files"
 import { FilesField } from "./files-field"
 import { messages } from "./messages"
@@ -69,7 +69,7 @@ export function GristField({ form, column }: { form: GristForm; column: GristCol
         <ReadOnlyField {...control} value={state.text} />
       ) : (
         // What a date box holds half typed is known to the browser only: another row, and Cancel, start with another box.
-        <Control key={field.kind === "date" || field.kind === "datetime" ? files.key : undefined} {...control} />
+        <FieldControl key={field.kind === "date" || field.kind === "datetime" ? files.key : undefined} {...control} />
       )}
       {issue ? (
         <p id={noteId} className="text-xs text-destructive">

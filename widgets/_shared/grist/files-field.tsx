@@ -14,7 +14,7 @@ import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, Loader2Icon, PlusIcon,
 import { Button, buttonVariants } from "@shared/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@shared/ui/dialog"
 
-import type { GristFieldProps } from "./field"
+import type { FieldControlProps } from "./field"
 import { FilePreview, FileThumb, kindOf, useFileNames, useFiles } from "./files"
 import { messages } from "./messages"
 
@@ -35,7 +35,7 @@ export function FilesField({
   onBusy,
   onAdd,
   arriving = false,
-}: GristFieldProps & {
+}: FieldControlProps & {
   /** Told when files are on their way to the document, and when none is, even after the field is gone: the form waits to save. */
   onBusy?: (busy: boolean) => void
   /**

@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 
-import { defineGristWidget, type GristColumnInfo, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, GristWriteError, readGristCell, useMessages, useWidgetLanguage, type GristCell } from "grist-widget-sdk"
 import { gristBulkUpdateRecordAction } from "grist-widget-sdk/actions"
 
-import { GristField } from "@shared/grist/field"
-import { fieldOf, fromForm, isHidden, sameValue, toForm, type FormValue } from "@shared/grist/fields"
+import { cellLine, useCellLabels } from "@shared/grist/cell"
+import { FieldControl } from "@shared/grist/field"
+import { fieldOf, sameValue, type Field, type FormValue } from "@shared/grist/fields"
+import { useTableColumns } from "@shared/grist/form-settings"
 import { LOCALES } from "@shared/i18n"
-import { refKey, useRefOptions, useStoredRows } from "@shared/grist/form"
+import { asColumn, EMPTY, refKey, toCell, toValue, useRefOptions } from "@shared/grist/use-grist-form"
 import { messages as formMessages } from "@shared/grist/messages"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
@@ -21,43 +23,33 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "full",
+  cells: true,
   columns: [{ name: "Target", title: "Column to set" }],
 })
 
-/** A row's cell: what to write, or what it held. */
-type Change = { id: number; cell: unknown }
-/** A change made: where, on how many rows, and what each held. */
-type Done = { tableId: string; colId: string; count: number; undo: Change[] }
+/** A change made: where, what was set, and what each row's cell held before, as Grist stores it. Once undone, how many cells were left. */
+type Done = { tableId: string; colId: string; set: GristCell; was: { id: number; held: unknown }[]; left?: number }
+
+/** The cell already has the value to set. As the form reads it: "1,234" typed is a cell's 1234. */
+const has = (field: Field, cell: GristCell, set: GristCell) => (cell.kind === "empty" || "value" in cell) && sameValue(toValue(field, cell), toValue(field, set))
 
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const tForm = useMessages(formMessages)
+  const labels = useCellLabels()
   const locale = useWidgetLanguage()
   const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
   const colId = typeof w.mappings.Target === "string" ? w.mappings.Target : null
-
-  const [column, setColumn] = useState<GristColumnInfo | null>(null)
-  const { listColumns } = w
   const tableId = w.currentTableId
-  useEffect(() => {
-    if (!tableId || !colId) return
-    let live = true
-    listColumns(tableId).then(
-      (cols) => live && setColumn(cols.find((c) => c.colId === colId) ?? { colId }),
-      () => undefined,
-    )
-    return () => {
-      live = false
-    }
-  }, [listColumns, tableId, colId])
 
   // The column read is the mapped one: never another's field for this column's cells.
-  // Files are a row's own: they are not set in bulk.
+  const column = useTableColumns(w.listColumns, tableId, colId).get(colId ?? "")
   const field = useMemo(() => {
-    const f = column && column.colId === colId ? fieldOf(column) : null
+    const f = column && { ...fieldOf(column), shows: column.shows }
+    // Files are a row's own: they are not set in bulk.
     return f?.kind === "files" ? { ...f, kind: "readonly" as const } : f
-  }, [column, colId])
+  }, [column])
   const [value, setValue] = useState<FormValue | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -73,105 +65,85 @@ export default function App() {
     setError(null)
   }
 
-  const { fetchRows } = w
-  const records = w.records
-  const ids = useMemo(() => (records ?? []).map((r) => r.id), [records])
-  // The section's rows give a reference as the text it shows: the table's own
-  // rows say what each cell holds (a row id, a time with its seconds), to
-  // compare with the new value and to put back as it was. Read again when
-  // the section's rows change, after each write of this widget (Grist may
-  // confirm it before it sends the rows), and when the person asks again.
-  const [asked, setAsked] = useState(0)
-  const version = useMemo(() => ({ records, asked }), [records, asked])
-  const [unread, setUnread] = useState<{ version: unknown; error: string } | null>(null)
-  const notRead = (err: unknown) => setUnread({ version, error: err instanceof Error ? err.message : String(err) })
-  const stored = useStoredRows(fetchRows, tableId ?? null, colId !== null, version, notRead)
-  // Until the cells read are those of now, nothing is applied on what they were.
-  const fresh = stored !== null && stored.version === version
   // The rows a reference can point to: it is chosen among them, not before they are read.
-  const fields = useMemo(() => (field ? [field] : []), [field])
-  const options = useRefOptions(fetchRows, fields, version, notRead)
-  const ready = fresh && (field?.kind !== "ref" || options[refKey(field)] !== undefined)
-  const readError =
-    !ready && unread?.version === version ? (
-      <Alert variant="destructive">
-        <AlertDescription>{t("readFailed", { error: unread.error })}</AlertDescription>
-        <Button size="sm" variant="outline" className="mt-2 justify-self-start" onClick={() => setAsked((n) => n + 1)}>
-          {t("retry")}
-        </Button>
-      </Alert>
-    ) : null
+  const [asked, setAsked] = useState(0)
+  const [unread, setUnread] = useState<string | null>(null)
+  const fields = useMemo(() => new Map(column && field ? [[column.colId, { column, field }]] : []), [column, field])
+  const options = useRefOptions(fields, asked, setUnread)
+  const ready = field?.kind !== "ref" || options[refKey(field)] !== undefined
 
-  const current = value ?? (field ? toForm(field, null) : "")
-  const parsed = field && field.kind !== "readonly" ? fromForm(field, current) : null
-  // What the cells will hold, as the form shows it: "1,234" typed is their 1234, and what the confirmation names.
-  const set = field && parsed?.ok ? toForm(field, parsed.value, { stored: true }) : current
-  /** The rows whose cell would change, with what to write and what each holds, and how many are left out for a hidden cell. */
-  const changes = useMemo(() => {
-    const apply: Change[] = []
-    const undo: Change[] = []
-    let hidden = 0
-    if (!field || !colId || !stored) return { apply, undo, hidden }
-    for (const id of ids) {
-      const row = stored.rows.get(id)
-      if (!row) continue
-      // A cell the access rules hide is never written: what it holds can't be read, so Undo couldn't put it back.
-      if (isHidden(row[colId], true)) hidden += 1
-      else if (parsed?.ok && !sameValue(toForm(field, row[colId], { stored: true }), set)) {
-        apply.push({ id, cell: parsed.value })
-        undo.push({ id, cell: row[colId] })
-      }
-    }
-    return { apply, undo, hidden }
-  }, [field, colId, parsed, stored, ids, set])
+  /** The value to set, as its control holds it and as a cell, or why it can't be one; the rows it would change, and how many are left out for a hidden cell. */
+  const { current, next, change, hidden, total } = useMemo(() => {
+    const rows = (w.mappedRecords ?? []).map(({ id, cells }) => ({ id, cell: field && cells.Target ? asColumn(field, cells.Target) : EMPTY }))
+    const current = value ?? (field ? toValue(field, EMPTY) : "")
+    const next = field && field.kind !== "readonly" ? toCell(field, current) : EMPTY
+    const hidden = rows.filter(({ cell }) => cell.kind === "hidden").length
+    if (!field || typeof next === "string") return { current, next, change: [], hidden, total: rows.length }
+    const change = rows.filter(({ cell }) => cell.kind !== "hidden" && !has(field, cell, next))
+    return { current, next, change, hidden, total: rows.length }
+  }, [w.mappedRecords, field, value])
 
-  /** One BulkUpdateRecord: one action in Grist, so one undo there too. */
-  async function write(tableId: string, colId: string, list: Change[]) {
+  async function run(write: () => Promise<unknown>) {
     setBusy(true)
     setError(null)
     try {
-      await w.applyActions([gristBulkUpdateRecordAction(tableId, list.map((c) => c.id), { [colId]: list.map((c) => c.cell) })])
-      setAsked((n) => n + 1)
-      return true
+      await write()
     } catch (err) {
-      setError(t("failed", { error: err instanceof Error ? err.message : String(err) }))
-      return false
+      const conflict = err instanceof GristWriteError && err.reason === "conflict"
+      setError(conflict ? t("changed") : t("failed", { error: err instanceof Error ? err.message : String(err) }))
     } finally {
       setBusy(false)
+      setConfirming(false)
     }
   }
 
-  async function apply() {
-    const { apply, undo } = changes
-    if (!tableId || !colId) return
-    // The change is its table's and column's, whatever is mapped once it is written.
-    if (await write(tableId, colId, apply)) setDone({ tableId, colId, count: apply.length, undo })
-    setConfirming(false)
+  /** What each row's cell holds, as Grist stores it: a text kept in a date column is a value that `update()` wouldn't take. */
+  async function stored(tableId: string, colId: string) {
+    const table = await w.fetchRows(tableId, { columnar: true })
+    return new Map(table.id?.map((id, i) => [id as number, table[colId]?.[i]]))
   }
 
-  async function undo(made: Done) {
-    if (await write(made.tableId, made.colId, made.undo)) setDone(null)
-  }
+  const apply = () =>
+    run(async () => {
+      if (!tableId || !colId || typeof next === "string") return
+      const held = await stored(tableId, colId)
+      // One action in Grist, so one undo there too. A cell that isn't what the count was made on refuses it all.
+      const seen = change.map(({ id, cell }) => ({ id, cells: { [colId]: cell } }))
+      await w.getTable(tableId).update(change.map(({ id }) => ({ id, fields: { [colId]: next } })), { seen, alert: false })
+      setDone({ tableId, colId, set: next, was: change.map(({ id }) => ({ id, held: held.get(id) })) })
+    })
+
+  /** Puts back the cells that still hold what was set: a change made since is someone's. */
+  const undo = (change: Done) =>
+    run(async () => {
+      const { tableId, colId, set, was } = change
+      const now = await stored(tableId, colId)
+      const there = was.filter(({ id }) => now.has(id))
+      const back = there.filter(({ id }) => field && has(field, readGristCell(now.get(id), field.type), set))
+      if (back.length) await w.applyActions([gristBulkUpdateRecordAction(tableId, back.map(({ id }) => id), { [colId]: back.map(({ held }) => held) })], { alert: false })
+      setDone({ ...change, left: there.length - back.length })
+    })
 
   // An Undo is offered for the column it would change only.
   const made = done && done.tableId === tableId && done.colId === colId ? done : null
 
-  if (!field || !colId || !stored) {
+  if (!field || !w.mappedRecords) {
     return (
       <WidgetShell>
-        {readError ?? <WidgetNote>{t("loading")}</WidgetNote>}
+        <WidgetNote>{t("loading")}</WidgetNote>
       </WidgetShell>
     )
   }
 
   const label = field.label
+  const wrong = typeof next === "string" ? next : null
   // A reference is named by the row it points to, as its list offers it.
-  const named = field.kind === "ref" && typeof set === "string" && set ? (options[refKey(field)]?.find((o) => String(o.id) === set)?.label ?? `#${set}`) : set
-  const shown = typeof named === "string" ? named || t("blank") : Array.isArray(named) ? named.join(", ") || t("blank") : named ? t("yes") : t("no")
+  const row = typeof next !== "string" && next.kind === "ref" ? options[refKey(field)]?.find((o) => o.id === next.value) : undefined
+  const named = typeof next === "string" || next.kind === "empty" ? t("blank") : (row?.label ?? cellLine(next, column, labels))
 
   return (
     <WidgetShell>
-      <p className="text-sm text-muted-foreground">{t("scope", { n: ids.length })}</p>
+      <p className="text-sm text-muted-foreground">{t("scope", { n: total })}</p>
 
       {field.kind === "readonly" ? (
         <p className="text-sm">{t("readOnly", { column: label })}</p>
@@ -180,13 +152,15 @@ export default function App() {
           <label id="value-label" htmlFor="value" className="text-sm font-medium">
             {t("newValue", { column: label })}
           </label>
-          <GristField
+          <FieldControl
+            // A date half typed is known to its box only: another column has its own.
+            key={colId}
             field={field}
             value={current}
             id="value"
             options={options[refKey(field)]}
             labels={{ none: t("blank"), readOnly: "" }}
-            invalid={parsed !== null && !parsed.ok}
+            invalid={wrong !== null}
             describedBy="value-error"
             labelledBy="value-label"
             onChange={(v) => {
@@ -195,9 +169,9 @@ export default function App() {
               setDone(null)
             }}
           />
-          {parsed && !parsed.ok ? (
+          {wrong ? (
             <p id="value-error" className="text-xs text-destructive">
-              {tForm(parsed.error)}
+              {tForm(wrong)}
             </p>
           ) : null}
         </div>
@@ -207,14 +181,24 @@ export default function App() {
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
-      ) : (
-        readError
-      )}
+      ) : !ready && unread ? (
+        <Alert variant="destructive">
+          <AlertDescription>{t("readFailed", { error: unread })}</AlertDescription>
+          <Button size="sm" variant="outline" className="mt-2 justify-self-start" onClick={() => setAsked((n) => n + 1)}>
+            {t("retry")}
+          </Button>
+        </Alert>
+      ) : null}
 
-      {changes.hidden > 0 && field.kind !== "readonly" ? <p className="text-sm text-muted-foreground">{t("hidden", { n: changes.hidden })}</p> : null}
-      {made ? (
+      {made?.left ? (
+        <p role="status" className="text-sm">
+          {t("left", { n: made.left })}
+        </p>
+      ) : null}
+      {hidden > 0 && field.kind !== "readonly" ? <p className="text-sm text-muted-foreground">{t("hidden", { n: hidden })}</p> : null}
+      {made && made.left === undefined ? (
         <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
-          <span className="flex-1">{t("done", { n: made.count })}</span>
+          <span className="flex-1">{t("done", { n: made.was.length })}</span>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => void undo(made)}>
             {t("undo")}
           </Button>
@@ -222,10 +206,10 @@ export default function App() {
       ) : confirming ? (
         <div role="alertdialog" aria-labelledby="confirm" className="flex flex-col gap-2 rounded-lg border p-3">
           <p id="confirm" className="text-sm">
-            {t("confirm", { column: label, value: shown, n: ids.length, count: number.format(changes.apply.length) })}
+            {t("confirm", { column: label, value: named, n: total, count: number.format(change.length) })}
           </p>
           <div className="flex gap-2">
-            <Button size="sm" disabled={busy || !ready} onClick={() => void apply()}>
+            <Button size="sm" disabled={busy || !ready || change.length === 0} onClick={() => void apply()}>
               {busy ? t("applying") : t("yes")}
             </Button>
             <Button size="sm" variant="outline" disabled={busy} onClick={() => setConfirming(false)}>
@@ -234,8 +218,8 @@ export default function App() {
           </div>
         </div>
       ) : field.kind !== "readonly" ? (
-        <Button className="self-start" disabled={!ready || !parsed?.ok || changes.apply.length === 0} onClick={() => setConfirming(true)}>
-          {!ready ? t("loading") : changes.apply.length === 0 ? t("nothing") : t("apply", { n: changes.apply.length })}
+        <Button className="self-start" disabled={!ready || wrong !== null || change.length === 0} onClick={() => setConfirming(true)}>
+          {!ready ? t("loading") : change.length === 0 ? t("nothing") : t("apply", { n: change.length })}
         </Button>
       ) : null}
     </WidgetShell>

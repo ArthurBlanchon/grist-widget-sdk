@@ -93,6 +93,12 @@ describe("Bulk editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
     expect(updates(emulator)).toHaveLength(0)
+    // A toggle's value is named as its two states are.
+    cleanup()
+    setup("Done")
+    fireEvent.click(await screen.findByRole("switch"))
+    fireEvent.click(screen.getByRole("button", { name: "Set it on 2 rows…" }))
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Set Done to “Yes” on 2 of the 3 rows?")
     // One row in the section: no "1 of the 1 rows".
     cleanup()
     setup("Status", ROWS.slice(0, 1))
@@ -109,6 +115,19 @@ describe("Bulk editor", () => {
     expect(await screen.findByText("3 rows updated.")).toBeInTheDocument()
     expect(cells(emulator, "Due")).toEqual([day(4, 1), day(4, 1), day(4, 1)])
     expect(updates(emulator)).toHaveLength(1)
+  })
+
+  it("AC-2 sets a cell that holds what its column doesn't take: a text in a toggle isn't No", async () => {
+    const { emulator } = setup("Done", [
+      { id: 1, Title: "Plan", Done: "maybe" },
+      { id: 2, Title: "Build", Done: false },
+    ])
+    fireEvent.click(await screen.findByRole("button", { name: "Set it on 1 row…" }))
+    fireEvent.click(screen.getByRole("button", { name: "Yes, set it" }))
+    await screen.findByText("1 row updated.")
+    expect(emulator.state.tables.get("Table1")!.rows[0]).toMatchObject({ Done: false })
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }))
+    await waitFor(() => expect(emulator.state.tables.get("Table1")!.rows[0]).toMatchObject({ Done: "maybe" }))
   })
 
   it("AC-2 never writes a cell the access rules hide, and says how many rows are left out", async () => {
@@ -136,6 +155,20 @@ describe("Bulk editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }))
     await waitFor(() => expect(cells(emulator, "Status")).toEqual(["To do", "Doing", "Done"]))
     expect(updates(emulator)).toHaveLength(2)
+  })
+
+  it("AC-5 leaves with Undo a cell changed since, says how many, and puts the others back though a row is gone", async () => {
+    const { emulator } = setup("Status")
+    fireEvent.click(await screen.findByRole("button", { name: "Set it on 3 rows…" }))
+    fireEvent.click(screen.getByRole("button", { name: "Yes, set it" }))
+    await screen.findByText("3 rows updated.")
+    act(() => {
+      emulator.mutate.updateRow("Table1", 2, { Status: "Blocked" })
+      emulator.mutate.removeRow("Table1", 3)
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }))
+    expect(await screen.findByText("1 row was left as it is: its cell changed since.")).toBeInTheDocument()
+    expect(cells(emulator, "Status")).toEqual(["To do", "Blocked"])
   })
 
   it("AC-5 puts text held in a date column back as that text", async () => {
@@ -176,6 +209,9 @@ describe("Bulk editor", () => {
     fireEvent.change(select, { target: { value: "2" } })
     fireEvent.click(screen.getByRole("button", { name: "Set it on 2 rows…" }))
     expect(screen.getByText(/Set Owner to “Linus”/)).toBeInTheDocument()
+    // Its row deleted meanwhile, it is named by its number: never as a blank.
+    act(() => emulator.mutate.removeRow("People", 2))
+    expect(await screen.findByText(/Set Owner to “People\[2\]”/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Yes, set it" }))
     await screen.findByText("2 rows updated.")
     expect(cells(emulator, "Owner")).toEqual([2, 2, 2])
@@ -213,44 +249,17 @@ describe("Bulk editor", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument()
   })
 
-  it("AC-2 applies nothing on cells read before the last change: it waits for the table's rows, and says when they can't be read", async () => {
-    const { emulator } = setup("Title")
-    fireEvent.change(await screen.findByLabelText("New value for Title"), { target: { value: "x" } })
-    // From here the table's rows are read only when the test lets them.
-    const docApi = (window as unknown as { grist: { docApi: { fetchTable: (id: string) => Promise<unknown> } } }).grist.docApi
-    const read = docApi.fetchTable.bind(docApi)
-    const waiting: Array<(how: "read" | "fail") => void> = []
-    vi.spyOn(docApi, "fetchTable").mockImplementation(async (id) => {
-      if ((await new Promise<"read" | "fail">((resolve) => waiting.push(resolve))) === "fail") throw new Error("no access")
-      return read(id)
-    })
-    const answer = (how: "read" | "fail") => waiting.splice(0).forEach((resolve) => resolve(how))
-    fireEvent.click(screen.getByRole("button", { name: "Set it on 3 rows…" }))
+  it("AC-2 counts again when a row changes, and writes nothing over a change it hasn't heard of", async () => {
+    const { emulator } = setup("Status")
+    fireEvent.change(await screen.findByLabelText("New value for Status"), { target: { value: "Done" } })
+    act(() => emulator.mutate.updateRow("Table1", 1, { Status: "Done" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Set it on 1 row…" }))
+    // Someone sets the cell, and Grist hasn't sent the row yet.
+    emulator.state.tables.get("Table1")!.rows[1]!.Status = "To do"
     fireEvent.click(screen.getByRole("button", { name: "Yes, set it" }))
-    await screen.findByText("3 rows updated.")
-    // Every row holds "x" now, and the cells read still say Plan, Build, Ship.
-    fireEvent.change(screen.getByLabelText("New value for Title"), { target: { value: "Plan" } })
-    expect(screen.getByRole("button", { name: "Reading the column…" })).toBeDisabled()
-    await waitFor(() => {
-      answer("fail")
-      expect(screen.getByText(/The table's rows could not be read: no access/)).toBeInTheDocument()
-    })
-    expect(screen.getByRole("button", { name: "Reading the column…" })).toBeDisabled()
-    // Asked again, they are read.
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
-    await waitFor(() => {
-      answer("read")
-      expect(screen.getByRole("button", { name: "Set it on 3 rows…" })).toBeEnabled()
-    })
-    expect(screen.queryByText(/could not be read/)).not.toBeInTheDocument()
-    // A change in the section while the confirmation shows: it waits for the cells too.
-    fireEvent.click(screen.getByRole("button", { name: "Set it on 3 rows…" }))
-    act(() => emulator.mutate.updateRow("Table1", 1, { Hours: 3 }))
-    await waitFor(() => expect(screen.getByRole("button", { name: "Yes, set it" })).toBeDisabled())
-    await waitFor(() => {
-      answer("read")
-      expect(screen.getByRole("button", { name: "Yes, set it" })).toBeEnabled()
-    })
+    expect(await screen.findByText(/A row changed at that moment: nothing was written/)).toBeInTheDocument()
+    expect(cells(emulator, "Status")).toEqual(["Done", "To do", "Done"])
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument()
   })
 
   it("AC-1 offers no reference before the rows it can point to are read, and says when they can't be", async () => {

@@ -29,21 +29,25 @@ The rows are the ones the section shows: its filters choose them.
 
 ## Access
 
-`full`: it writes the rows, and the column's type and choices are read
-from Grist's metadata.
+`full`: it writes the rows, the column's type and choices are read from
+Grist's metadata, and the table is read before a change, for its Undo.
 
 ## Acceptance criteria
 
 - **AC-1** Given a mapped column, its new value is entered in a field typed
   by the column: its choices, a switch, a date, a number, the rows a
-  reference can point to (no reference is set before they are read). Mapping another column starts again: nothing typed
-  for the first is offered for it.
+  reference can point to. No reference is set before they are read; when
+  they can't be, the widget says so, with a way to try again. Mapping
+  another column starts again: nothing typed for the first is offered for
+  it.
 - **AC-2** Given a value, the widget says how many of the section's rows
-  it would change; rows that already have it are left out. It counts on
-  what the table's cells hold now: after a change, nothing is applied until
-  they are read again, and the widget says when they can't be, with a way
-  to try again. A row whose cell the document's access rules hide from the
-  person is never written, and the widget says how many are left out.
+  it would change; rows that already have it are left out, and a text in a
+  toggle or a date column is no value it has. It counts on what the
+  section's cells hold, and again when one changes. When a cell
+  isn't what the count was made on (someone changed it at that moment),
+  nothing is written and the widget says so. A row whose cell the document's
+  access rules hide from the person is never written, and the widget says
+  how many are left out.
 - **AC-3** Given Apply, the widget asks to confirm, naming the column, the
   value as the cells will hold it and the number of rows; Cancel changes
   nothing.
@@ -52,7 +56,8 @@ from Grist's metadata.
 - **AC-5** Given a change made, Undo puts back what every row's cell held
   (a reference's row, a time with its seconds, text in a date column), in
   one action, on the column it changed: it is not offered once another
-  column is mapped.
+  column is mapped. A cell that no longer holds the value set was changed
+  since: it is left as it is, and the widget says how many are.
 - **AC-6** Given a number column and something that Grist's own cell would
   not read as a number, in the document's locale ("1,234" is 1234 in an
   English document, 1.234 in a French one), or a date outside the years 1 to

@@ -3,7 +3,8 @@
 import { act, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
-import { defineGristWidget, gristCellText, type GristWidget } from "../../src/sdk"
+import { defineGristWidget, gristCellText, type GristRow, type GristWidget } from "../../src/sdk"
+import { storeGristValue } from "../../src/sdk/helpers/grist-cell"
 import { createRowReader, sectionRows, tableRows } from "../../src/sdk/runtime/rows"
 import { renderWithGrist } from "../../src/emulator/testing"
 import { Names, tasks, widget, type Task } from "./cells-widget"
@@ -115,6 +116,23 @@ describe("a widget that reads cells", () => {
       return gristCellText(tableRows({ id: [1], Team: [["L", 1, 2]], gristHelper_Display: [of] }, columns as never)[0]!.cells.Team!)
     }
     expect([["L", "Léa", "Marc"], ["E", "ZeroDivisionError"], ["C"], null].map(shown)).toEqual(["Léa, Marc", "#DIV/0!", "CENSORED", ""])
+  })
+
+  it("reads a list of references that Grist doesn't name as one, before 1.7.12, by what it shows", () => {
+    const ask = vi.fn()
+    const read = createRowReader(["Team"], undefined, ask)
+    const cell = (sent: { cells: Record<string, unknown[]>; shown?: Record<string, unknown[]> }) => read({ record: null, records: sent, mappings: { Team: "Team" } }).mappedRecords![0]!
+    const cells = { id: [1], Team: [["L", 1, 2]] }
+    expect(gristCellText((cell({ cells }).cells as GristRow["cells"]).Team!)).toBe("1, 2")
+    expect(ask).toHaveBeenCalled()
+    const row = cell({ cells, shown: { id: [1], Team: [["L", "Léa", "Marc"]] } })
+    const team = (row.cells as GristRow["cells"]).Team!
+    expect(row.Team).toEqual([1, 2])
+    expect(gristCellText(team)).toBe("Léa, Marc")
+    // Written back, or compared with what the table holds, it is the same list of rows.
+    for (const type of ["RefList:People", undefined]) expect(storeGristValue(team, type)).toEqual({ ok: true, stored: ["L", 1, 2] })
+    // A formula's list of numbers shows itself.
+    expect((cell({ cells, shown: cells }).cells as GristRow["cells"]).Team).toMatchObject({ kind: "list" })
   })
 
   it("reads one column under two names as each declares it", () => {

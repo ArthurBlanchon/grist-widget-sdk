@@ -20,6 +20,7 @@ import { isGristDate, isGristInt, offsetAt } from "./grist-input"
  * - `ref`, a row's id, and `refs`, several (an Attachments column's files
  *   too). `shown` is what their column shows for them, when it was read: for a
  *   list, an item each, or one alone when the whole list is an error or hidden.
+ *   `table` is `""` where Grist doesn't say it (`refs`, before 1.7.12).
  *
  * What isn't a value:
  *
@@ -256,7 +257,7 @@ function selfDescribing(value: unknown): unknown {
     case "ref":
       return ["R", cell.table, held]
     case "refs":
-      return ["r", cell.table, held]
+      return cell.table ? ["r", cell.table, held] : ["L", ...cell.value]
     case "empty":
       return null
     case "hidden":
@@ -293,7 +294,7 @@ export function storeGristValue(value: unknown, type?: string): GristStored {
   let given = value
   if (isCell(value)) {
     if (!("value" in value) && value.kind !== "empty") return refused(`not a value: ${plainText(value)}`)
-    if ("table" in value && table && value.table !== table) return refused(`a row of ${value.table}, not of ${table}`)
+    if ("table" in value && value.table && table && value.table !== table) return refused(`a row of ${value.table}, not of ${table}`)
     given = value.kind === "list" ? value.value.map((item) => ("value" in item ? item.value : null)) : "value" in value ? value.value : null
   }
   if (given === null || given === undefined) return stored(holds.has("text") ? "" : holds.has("bool") ? false : holds.has("ref") ? 0 : null)

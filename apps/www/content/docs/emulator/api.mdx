@@ -128,7 +128,8 @@ type RenderWithGristOptions = RenderOptions & {
   rows?: ReadonlyArray<Record<string, unknown>>
   /** The document open read-only, as for a viewer: writes fail as in Grist. */
   readOnly?: boolean
-  emulator?: CreateGristEmulatorOptions
+  /** The emulator's options. Without a `document`: a table made for `widget`, or else a blank one. */
+  emulator?: Partial<CreateGristEmulatorOptions>
   existing?: GristEmulator
 }
 ```

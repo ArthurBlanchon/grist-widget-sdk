@@ -54,7 +54,7 @@ widget's only network calls.
 
 ## Size
 
-About 177.9 KB of JavaScript (gzip), of which the settings' view, the
+About 178.0 KB of JavaScript (gzip), of which the settings' view, the
 same in every widget, is about 3 KB, and Grist's theme, set by the SDK,
 about 1 KB; budget 179 KB.
 

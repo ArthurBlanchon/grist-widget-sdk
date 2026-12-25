@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
-import App, { Settings, widget } from "./App"
+import App, { widget } from "./App"
 import { demo } from "./demo"
 
 // Radix measures with ResizeObserver, which jsdom lacks.
@@ -657,24 +657,6 @@ describe("Kanban board", () => {
     const labels = [...panel.getAllByText(/^(Owner|Title|Status|Notes|Tags|Estimate)$/)].map((el) => el.textContent)
     // The saved order first, then the others; Notes and Tags hidden.
     expect(labels).toEqual(["Owner", "Title", "Estimate", "Status"])
-  })
-
-  it("AC-35 hides a field and moves another from the settings, saved in the widget's options", async () => {
-    const doc = choiceDoc([{ id: 1, Title: "Book the room", Status: "To do", Notes: null }])
-    const { emulator } = renderWithGrist(<Settings />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
-    emulator.setColumnMappings({ Title: "Title", Status: "Status" })
-    fireEvent.click(await screen.findByRole("switch", { name: "Show Notes in the card form" }))
-    await waitFor(() => expect(emulator.state.widgetOptions.formHidden).toEqual(["Notes"]))
-    // Up until it is first: the whole order is saved.
-    const up = () => screen.getByRole("button", { name: "Move Status up" })
-    while (!up().hasAttribute("disabled")) {
-      const before = JSON.stringify(emulator.state.widgetOptions.formOrder ?? null)
-      fireEvent.click(up())
-      await waitFor(() => expect(JSON.stringify(emulator.state.widgetOptions.formOrder)).not.toBe(before))
-    }
-    const order = emulator.state.widgetOptions.formOrder as string[]
-    expect(order[0]).toBe("Status")
-    expect([...order].sort()).toEqual(["Notes", "Status", "Title"])
   })
 
   it("AC-36 shows a link field as a link that opens in a new tab, never a link that isn't http(s)", async () => {

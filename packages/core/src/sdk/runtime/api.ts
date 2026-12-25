@@ -27,6 +27,7 @@ import type {
   GristSeenRow,
   GristTableNewRecord,
   GristTableOperations,
+  GristTableOpOptions,
   GristTableUpdateRecord,
   GristUpdateOptions,
 } from "../types"
@@ -96,7 +97,7 @@ export type GristApi = {
   listColumns: (tableId: string, options?: ListColumnsOptions) => Promise<GristColumnInfo[]>
   table: GristTableOperations
   getTable: (tableId: string) => GristTableOperations
-  applyActions: (actions: GristUserActionTuple[], options?: GristApplyUserActionsOptions) => Promise<unknown>
+  applyActions: (actions: GristUserActionTuple[], options?: GristApplyUserActionsOptions & Pick<GristTableOpOptions, "alert">) => Promise<unknown>
   setWidgetOptions: (options: Record<string, unknown>) => Promise<void>
   patchWidgetOptions: (patch: Record<string, unknown>) => Promise<void>
   /** Opens the widget's configuration view (`configurationOpen`), as Grist's "Open configuration" does. */
@@ -107,7 +108,7 @@ export type GristApi = {
   setLinkedRowSelection: (rowIds: number[] | null) => Promise<void>
   getAttachmentUrl: (attachmentId: string, options?: { readOnly?: boolean }) => Promise<string>
   fetchAttachmentBlob: (attachmentId: string, options?: { readOnly?: boolean }) => Promise<GristFetchedAttachmentBlob>
-  uploadAttachment: (file: Blob | File, options?: { fileName?: string }) => Promise<GristAttachmentUploadResult>
+  uploadAttachment: (file: Blob | File, options?: { fileName?: string } & Pick<GristTableOpOptions, "alert">) => Promise<GristAttachmentUploadResult>
   fetchWithAuth: (path: string, init?: RequestInit & { readOnly?: boolean }) => Promise<Response>
 }
 
@@ -352,7 +353,7 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       }
       return ops
     },
-    applyActions: (actions, options) => write(() => docApi().applyUserActions(actions, options)),
+    applyActions: (actions, { alert, ...options } = {}) => write(() => docApi().applyUserActions(actions, options), alert),
 
     // On the same queue as patches: a set between a patch's read and its
     // write would be lost.
@@ -385,6 +386,8 @@ export function createGristApi(runtime: GristRuntime): GristApi {
           runtime.update({ optionsWritten: null })
           throw err
         })
+        // Grist sends them back a moment later: until then, the widget would still read the old ones.
+        runtime.update({ widgetOptions: readWidgetOptions(next, runtime.options).options })
       })
       patching = run.catch(() => undefined)
       return run
@@ -405,7 +408,7 @@ export function createGristApi(runtime: GristRuntime): GristApi {
 
     getAttachmentUrl: (id, options) => read(() => getAttachmentDownloadUrl(docApi(), id, options)),
     fetchAttachmentBlob: (id, options) => read(() => fetchAttachmentBlob(docApi(), id, options)),
-    uploadAttachment: (file, options) =>
+    uploadAttachment: (file, { alert, ...options } = {}) =>
       write(async () => {
         const upload = () => uploadGristAttachment(docApi(), file, options)
         try {
@@ -418,7 +421,7 @@ export function createGristApi(runtime: GristRuntime): GristApi {
           clearGristAccessTokenCache()
           return upload()
         }
-      }),
+      }, alert),
     fetchWithAuth: (path, init) => read(() => fetchWithGristAuth(docApi(), path, init)),
   }
 }

@@ -629,6 +629,17 @@ describe("patchWidgetOptions", () => {
     await settle(() => Promise.all([w().patchWidgetOptions({ b: 2 }), w().patchWidgetOptions({ c: 3 })]))
     expect(emulator.state.widgetOptions).toEqual({ a: 1, b: 2, c: 3 })
   })
+
+  it("is read by the widget once it is written, before Grist sends the options back", async () => {
+    const { w, emulator } = renderProbe({ requiredAccess: "full", optionsVersion: 2, migrate: (o) => o }, {
+      emulator: { document: presets.todoList(), widgetOptions: { a: 1, __version: 2 } },
+    })
+    await untilReady(w)
+    await waitFor(() => expect(w().widgetOptions).toEqual({ a: 1 }))
+    vi.spyOn(emulator.grist!, "setOptions").mockResolvedValue(undefined)
+    await settle(() => w().patchWidgetOptions({ b: 2 }))
+    expect(w().widgetOptions).toEqual({ a: 1, b: 2 })
+  })
 })
 
 describe("configurationOpen", () => {

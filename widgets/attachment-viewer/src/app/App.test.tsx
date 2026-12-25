@@ -145,6 +145,16 @@ describe("Attachment viewer", () => {
     expect(await screen.findByText(/No row is selected/)).toBeInTheDocument()
   })
 
+  it("AC-9 says when a row's files are hidden, in the gallery too", async () => {
+    const hidden = { id: 1, Files: ["C"], Caption: "Lyon" } as unknown as GristReplicaRow
+    setup([hidden])
+    expect(await screen.findByText("The files of 1 row can't be read: CENSORED")).toBeInTheDocument()
+    cleanup()
+    setup([hidden], { mode: "gallery" })
+    expect(await screen.findByText("The files of 1 row can't be read: CENSORED")).toBeInTheDocument()
+    expect(screen.queryByText("No row has files yet.")).not.toBeInTheDocument()
+  })
+
   it("AC-11 shows HTML file names and captions as text", async () => {
     setup(ROWS, { mode: "gallery" })
     expect(await screen.findByText("<i>Nantes</i>")).toBeInTheDocument()

@@ -20,8 +20,9 @@ telemetry. Three facts shaped it:
 
 - **The SDK links, the widget says where.** `defineGristWidget({ reportUrl })`
   is an http or https URL (checked with `httpUrl()`); `mountGristWidget()`
-  shows "Report a problem" to it under a failed write's alert, and on "The
-  widget stopped working", the screen that replaces a widget that throws.
+  shows "Report a problem" to it under a failed write's alert, on "The
+  widget stopped working", the screen that replaces a widget that throws,
+  and in "About this widget", under the widget's settings.
   It opens in a new tab with `noopener noreferrer`.
 - **Nothing is sent.** No error, no cell, no document id goes into the URL or
   anywhere else: the person writes what they choose.

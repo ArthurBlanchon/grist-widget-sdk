@@ -418,10 +418,11 @@ It writes into the widget, where its `components.json` says:
     widget reads cells (`cells: true` in its declaration).
   - `form.tsx`, `form-state.ts`, `record-sheet.tsx`, `form-settings.tsx`:
     `GristForm`, a record's fields with their validation; `RecordSheet`, the
-    side panel that edits one record; `FormFieldsSettings`, where a person
-    chooses the fields and their order.
-  - `settings.tsx`: `useSettings()`, `SettingsPanel`, `SettingsSection` and
-    `SettingSelect`, for the widget's own settings.
+    side panel that edits one record; `readFormFields()`, the fields a person
+    chose and their order.
+  - `settings.ts`, `settings-view.tsx`: `defineSettings()`, the widget's
+    settings, and `settingsView()`, which draws and saves them
+    ([below](#a-widgets-settings)).
   - `shell.tsx`: `WidgetShell`, the widget's page, and `WidgetNote`, its few
     words when there is nothing to show.
   - `messages.ts`: the components' words, in English and French.
@@ -461,7 +462,9 @@ The files are the widget's own from then on, linted and built with it. The
 library has no version of its own: it is what the catalog uses at the site's
 last publication. Run the command again with `--overwrite` to take the
 current files, and read the difference in `git diff`; a theme token already
-in `src/index.css` keeps its value. How each component is
+in `src/index.css` keeps its value. A widget that has
+`src/components/grist/settings.tsx`, from before `defineSettings()`, deletes
+that file and [declares its settings](#a-widgets-settings) instead. How each component is
 used is in the catalog:
 [`widgets/_shared/grist/`](https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/_shared/grist)
 is its source, and the Record editor, the Kanban board and the Gantt chart
@@ -472,6 +475,37 @@ in `src/app/` on the same components and
 [open an issue](https://github.com/ArthurBlanchon/grist-widget-sdk/issues/new?template=improvement.yml)
 titled `Component: <what it is>`, saying what was missing and what you built:
 that is how it joins the library. Report a fault in a component the same way.
+
+### A widget's settings
+
+A widget lists its settings, and exports the view made from the list. The
+view draws them, saves them, refuses what a setting doesn't take beside it,
+locks them in a document open read-only, and puts each back to its default:
+
+```ts title="src/app/App.tsx"
+import { choice, defineSettings, formFields, number } from "@/components/grist/settings"
+import { settingsView } from "@/components/grist/settings-view"
+
+export const settings = defineSettings(messages, {
+  defaultScale: choice({ label: "defaultScale", of: ["daily", "weekly", "monthly"], default: "weekly" }),
+  limit: number({ label: "limit", hint: "limitHint", whole: true, min: 1 }),
+  form: formFields({ label: "formTitle" }),
+})
+export const Settings = settingsView(settings)
+
+// In the App:
+const { defaultScale, limit } = settings.read(w.widgetOptions)
+```
+
+- **Each key is the option's name** in people's documents: keep it once the
+  widget is out. `read()` always gives a value the setting takes, its default
+  when the document holds none, or one this version doesn't know, which stays
+  there.
+- **Every word is a key of the widget's messages**, a choice's values too: a
+  missing one fails the typecheck.
+- The settings are `choice`, `onOff`, `number`, `text`, `colour`, `list`
+  (items to put in order and to show or hide, each with a number or a colour)
+  and `formFields` (a form's fields).
 
 ## The bundled deploy pipeline
 

@@ -72,7 +72,7 @@ A write nobody awaits, as here, logs nothing more: the alert already says
 it failed. Await it (and catch) when the widget does something next.
 
 A write fails in one way: its promise rejects with a `GristWriteError`, and
-nothing was written.
+nothing was written, but for an [`upsert` in Grist 1.7.10](/docs/sdk/guide/writing-data#any-table-under-its-own-column-ids).
 
 ```tsx
 import { GristWriteError } from "grist-widget-sdk"
@@ -99,8 +99,8 @@ what it holds, for a conflict or a hidden cell. It is empty for `"refused"`.
 
 A form that words the failure beside its own button passes `alert: false`,
 as in `w.updateRecord(patch, { alert: false })`: no alert shows, and
-`w.actionStatus` goes back to `"idle"`. Then nothing but your code tells the
-person.
+`w.actionStatus` goes back to `"idle"`. `applyActions` and
+`uploadAttachment` take it too. Then nothing but your code tells the person.
 
 ## A cell that doesn't fit
 

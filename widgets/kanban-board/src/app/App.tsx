@@ -1,6 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react"
 
-import { defineGristWidget, normalizeGristChoiceListEntries, parseGristInput, type GristColumnInfo, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, normalizeGristChoiceListEntries, type GristColumnInfo, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 import { gristModifyColumnAction } from "grist-widget-sdk/actions"
 
 import { choiceStyles } from "@shared/choice-colors"
@@ -15,16 +15,16 @@ import { Button } from "@shared/ui/button"
 import { Card, CardContent } from "@shared/ui/card"
 import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
-import { Switch } from "@shared/ui/switch"
 import { reportUrl } from "@shared/report-url"
-import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/grist/form-settings"
+import { formColumns, readFormFields, useTableColumns } from "@shared/grist/form-settings"
 import { RecordSheet } from "@shared/grist/record-sheet"
-import { SettingsPanel, SettingsSection, useSettings } from "@shared/grist/settings"
+import { colour, defineSettings, formFields, list, number, type ListItem } from "@shared/grist/settings"
+import { settingsView } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, SettingsIcon, XIcon } from "lucide-react"
 
 import { CardList } from "./card-list"
-import { CATEGORIES, columnPaint, readColours, type ColumnColour } from "./colours"
+import { columnPaint } from "./colours"
 import { fold, NO_VIEW, useRememberedView } from "./view"
 import { CardFields } from "./card-fields"
 import {
@@ -35,9 +35,6 @@ import {
   neighbour,
   positionAt,
   readCollapsed,
-  readHidden,
-  readLimits,
-  readOrder,
 } from "./board"
 import { messages } from "./messages"
 
@@ -183,18 +180,14 @@ export default function App() {
   /** The card's stripe: its Color choice's fill when Color is mapped, its status's otherwise. */
   const stripe = (card: Card) => (colorStyles ? (card.color ? colorStyles.get(card.color)?.fillColor : undefined) : styles.get(card.status)?.fillColor)
 
-  const order = readOrder(w.widgetOptions)
-  const statuses = cards.map((c) => c.status)
-  // On a Choice column, a saved name that is no longer a choice, and that no row uses, has nothing to show.
-  const kept = isChoice || refStatuses ? order.filter((name) => choices.includes(name) || statuses.includes(name)) : order
-  const columns = boardColumns(kept, [...(statuses.includes("") ? [""] : []), ...choices, ...statuses])
-  // Columns hidden in the widget's settings (#179): not shown, nor their cards, nor offered as a move.
-  const hidden = readHidden(w.widgetOptions)
+  // The columns as the settings set them: their order, those hidden (#179), their limits and their colours.
+  const { order, hidden, limits, colours } = settings.read(w.widgetOptions).board
+  const columns = columnsOf(order, isChoice || refStatuses ? choices : null, cards.map((c) => c.status))
   // The card panel's fields, hidden and ordered in the widget's settings.
   const formFields = readFormFields(w.widgetOptions)
+  // A hidden column isn't shown, nor its cards, nor offered as a move.
   const shownColumns = columns.filter((status) => !hidden.includes(status))
   // Each column's colour: Auto (Grist's choice colours, else the theme's categories), or set in the settings.
-  const colours = readColours(w.widgetOptions)
   const columnColour = (status: string) => columnPaint(status, { styles, columns, colours })
   const outsideChoices = (status: string) => isChoice && status !== "" && !choices.includes(status)
   const collisions = mappingCollisions(w.mappings)
@@ -396,7 +389,6 @@ export default function App() {
   // The card last focused: its column's Tab stop (#169).
   const [focusedId, setFocusedId] = useState<number | null>(null)
   const collapsed = readCollapsed(w.widgetOptions)
-  const limits = readLimits(w.widgetOptions)
   const visibleColumns = shownColumns.slice(0, COLUMNS_SHOWN)
   /** The cards a column (in a lane) lists: those the person's view lets through; none in a collapsed column. */
   const listedCards = (status: string, lane: string | null = null) => (collapsed.includes(status) ? [] : shownCards(status, lane))
@@ -1034,118 +1026,42 @@ function useRefStatuses(
 }
 
 /**
- * The widget's settings, in Grist's "Open configuration" (#169): each
- * column shown or hidden, its limit of cards (work in progress; a column past
- * it is flagged, a move never blocked) and its colour; then the card form's
- * fields, each shown or hidden, in their order.
+ * The board's columns: the saved order, then the Status column's choices (null
+ * when it has none to give), then the values only rows hold. With choices, a
+ * saved name that is no longer one, and that no row uses, has nothing to show.
  */
-export function Settings() {
+function columnsOf(order: readonly string[], choices: readonly string[] | null, statuses: readonly string[]): string[] {
+  const kept = choices ? order.filter((name) => choices.includes(name) || statuses.includes(name)) : order
+  return boardColumns(kept, [...(statuses.includes("") ? [""] : []), ...(choices ?? []), ...statuses])
+}
+
+/** The board's columns, as its settings list them. */
+function useBoardColumns(): ListItem[] {
   const w = widget.useGrist()
   const t = useMessages(messages)
-  const id = useId()
   const tableColumns = useTableColumns(w.listColumns, w.currentTableId)
-  const [drafts, setDrafts] = useState<Record<string, string>>({})
-  const { locked, error, save: saveOptions } = useSettings(w, (error) => t("saveFailed", { error }))
-  const statusColId = typeof w.mappings.Status === "string" ? w.mappings.Status : null
-  const statusColumn = statusColId ? tableColumns.get(statusColId) : undefined
+  const statusColumn = typeof w.mappings.Status === "string" ? tableColumns.get(w.mappings.Status) : undefined
   const refStatuses = useRefStatuses(statusColumn ?? null, [w.records])
-  const choices =
-    statusColumn?.type === "Choice"
-      ? normalizeGristChoiceListEntries(statusColumn.widgetOptions).map((c) => c.value)
-      : refStatuses
-        ? refStatuses.rows.map((r) => r.label)
-        : []
-  const statuses = (w.mappedRecords ?? []).map((row) => statusText(row.Status))
-  const columns = boardColumns(readOrder(w.widgetOptions), [...(statuses.includes("") ? [""] : []), ...choices, ...statuses])
-  const limits = readLimits(w.widgetOptions)
-  const hidden = readHidden(w.widgetOptions)
-  const colours = readColours(w.widgetOptions)
-  const styles = choiceStyles(statusColumn?.type === "Choice" ? statusColumn.widgetOptions : undefined)
-  const formFields = readFormFields(w.widgetOptions)
-  const setColour = (status: string, colour: ColumnColour | null) => {
-    const next = { ...colours }
-    if (colour) next[status] = colour
-    else delete next[status]
-    void saveOptions({ colours: next })
-  }
-
-  const dotOf = (status: string) => columnPaint(status, { styles, columns, colours }).dot
-
-  async function saveLimit(status: string) {
-    if (!(status in drafts)) return
-    const read = parseGristInput({ type: "Int" }, drafts[status]!)
-    const next = { ...limits }
-    if (read.ok && typeof read.value === "number" && read.value > 0) next[status] = read.value
-    else delete next[status]
-    setDrafts((d) => {
-      const rest = { ...d }
-      delete rest[status]
-      return rest
-    })
-    await saveOptions({ limits: next })
-  }
-
-  return (
-    <SettingsPanel error={error}>
-      <SettingsSection title={t("columnsTitle")} hint={`${t("hiddenHint")} ${t("limitsHint")} ${t("colourHint")}`} hintId={`${id}-hint`}>
-        {columns.slice(0, COLUMNS_SHOWN).map((status) => {
-          const name = status || t("noStatus")
-          const shown = !hidden.includes(status)
-          return (
-            <div key={status} className="flex flex-col gap-1.5 rounded-lg border p-2">
-              <div className="flex items-center gap-2">
-                <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${dotOf(status).className ?? ""}`} style={dotOf(status).style} />
-                <span className={`${shown ? "" : "text-muted-foreground "}flex-1 truncate`}>{name}</span>
-                <Switch
-                  aria-label={t("showColumn", { name })}
-                  aria-describedby={`${id}-hint`}
-                  checked={shown}
-                  disabled={locked}
-                  onCheckedChange={(on) => void saveOptions({ hidden: on ? hidden.filter((c) => c !== status) : [...hidden, status] })}
-                />
-                <Input
-                  aria-label={t("limitFor", { name })}
-                  aria-describedby={`${id}-hint`}
-                  placeholder={t("limitPlaceholder")}
-                  inputMode="numeric"
-                  className="h-8 w-20"
-                  disabled={locked}
-                  value={drafts[status] ?? (limits[status] !== undefined ? String(limits[status]) : "")}
-                  onChange={(e) => setDrafts((d) => ({ ...d, [status]: e.target.value }))}
-                  onBlur={() => void saveLimit(status)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") void saveLimit(status)
-                  }}
-                />
-              </div>
-              <div role="group" aria-label={t("colourOf", { name })} className="flex flex-wrap items-center gap-1">
-                <Button size="xs" variant={colours[status] ? "outline" : "secondary"} aria-pressed={!colours[status]} disabled={locked} onClick={() => setColour(status, null)}>
-                  {t("colourAuto")}
-                </Button>
-                {CATEGORIES.map((c) => (
-                  <Button
-                    key={c.id}
-                    size="icon-xs"
-                    variant="outline"
-                    aria-pressed={colours[status] === c.id}
-                    aria-label={t(c.name)}
-                    title={t(c.name)}
-                    disabled={locked}
-                    className="aria-pressed:ring-2 aria-pressed:ring-ring"
-                    onClick={() => setColour(status, c.id)}
-                  >
-                    <span aria-hidden="true" className={`size-3 rounded-full ${c.dot}`} />
-                  </Button>
-                ))}
-                <Button size="xs" variant={colours[status] === "none" ? "secondary" : "outline"} aria-pressed={colours[status] === "none"} disabled={locked} onClick={() => setColour(status, "none")}>
-                  {t("colourNone")}
-                </Button>
-              </div>
-            </div>
-          )
-        })}
-      </SettingsSection>
-      <FormFieldsSettings columns={tableColumns} fields={formFields} disabled={locked} save={(patch) => void saveOptions(patch)} t={t} />
-    </SettingsPanel>
-  )
+  const options = statusColumn?.type === "Choice" ? statusColumn.widgetOptions : undefined
+  const choices = refStatuses ? refStatuses.rows.map((r) => r.label) : statusColumn?.type === "Choice" ? normalizeGristChoiceListEntries(options).map((c) => c.value) : null
+  const { order, colours } = settings.read(w.widgetOptions).board
+  // Until the table's columns are read, and a Reference's rows, their order isn't known.
+  if (tableColumns.size === 0 || (statusColumn?.type?.startsWith("Ref:") && !refStatuses)) return []
+  const columns = columnsOf(order, choices, (w.mappedRecords ?? []).map((row) => statusText(row.Status)))
+  const styles = choiceStyles(options)
+  return columns.map((id) => ({ id, name: id || t("noStatus"), dot: columnPaint(id, { styles, columns, colours }).dot }))
 }
+
+export const settings = defineSettings(messages, {
+  board: list({
+    label: "columnsTitle",
+    hint: "columnsHint",
+    items: useBoardColumns,
+    order: "columns",
+    hidden: "hidden",
+    each: { limits: number({ label: "limit", whole: true, min: 1 }), colours: colour({ label: "colour" }) },
+  }),
+  form: formFields({ label: "formTitle", hint: "formHint" }),
+})
+
+export const Settings = settingsView(settings)

@@ -1,12 +1,11 @@
 import "@testing-library/jest-dom/vitest"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { act, actionsOf, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
-import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
+import { readGristCell, type GristReplicaDocument, type GristReplicaRow } from "grist-widget-sdk"
 
 import App, { widget } from "./App"
 import { findGroups } from "./match"
 import { demo } from "./demo"
-import { isBlank, normalize } from "./match"
 import { planMerge } from "./merge"
 
 beforeAll(installJsdomStubs)
@@ -57,8 +56,11 @@ const doc = (people = PEOPLE, orders?: GristReplicaRow[]): GristReplicaDocument 
   },
 })
 
+/** The alert the SDK shows above the widget. */
+const Alert = () => <p>{widget.useGrist().actionError}</p>
+
 function setup(keys: string[] = ["Name"], people?: GristReplicaRow[], orders?: GristReplicaRow[]) {
-  const result = renderWithGrist(<App />, { widget, emulator: { document: doc(people, orders), widgetInteraction: { access_level: "full" } } })
+  const result = renderWithGrist(<><Alert /><App /></>, { widget, emulator: { document: doc(people, orders), widgetInteraction: { access_level: "full" } } })
   result.emulator.setColumnMappings({ Keys: keys })
   return result
 }
@@ -74,6 +76,21 @@ describe("Duplicate finder", () => {
     expect(rows.map((r) => r.getAttribute("aria-label"))).toEqual(["Keep Row 1", "Keep Row 2"])
   })
 
+  it("AC-1 takes two cells for the same by what they say: a hidden one, or an error, is the same as no other", () => {
+    const same = (a: unknown, b: unknown, type: string) =>
+      findGroups([a, b].map((raw, i) => ({ id: i + 1, cells: { Key: readGristCell(raw, type) } })), ["Key"], "exact").length === 1
+    expect(same(["L", "L", "M"], ["L", "L", "m."], "ChoiceList")).toBe(true)
+    expect(same(["L", "L", "M"], ["L", "M"], "ChoiceList")).toBe(false)
+    expect(same("n/a", "N/A", "Numeric")).toBe(true)
+    expect(same(50, -50, "Numeric")).toBe(false)
+    expect(same(1770000000.1, 1770000000.2, "DateTime:UTC")).toBe(false)
+    expect(same(["C"], ["C"], "Text")).toBe(false)
+    expect(same(["E", "KeyError"], ["E", "KeyError"], "Any")).toBe(false)
+    // Two rows of People, before Grist says what their column shows.
+    const reads = [3, 4].map((value, i) => ({ id: i + 1, cells: { Key: { kind: "ref", value, table: "People", shown: { kind: "pending" } } as const } }))
+    expect(findGroups(reads, ["Key"], "exact")).toEqual([])
+  })
+
   it("AC-2 groups keys that differ by a typo in approximate mode", async () => {
     setup()
     await screen.findByText(/1 group of duplicates/)
@@ -81,13 +98,19 @@ describe("Duplicate finder", () => {
     expect(await screen.findByText(/2 groups/)).toBeInTheDocument()
     expect(within(groupOf(2)).getAllByRole("radio").map((r) => r.getAttribute("aria-label"))).toEqual(["Keep Row 3", "Keep Row 6"])
     // A typo at the start is found too, through the reversed key.
-    const rows = [
-      { id: 1, Name: "Kristina Olsen" },
-      { id: 2, Name: "Cristina Olsen" },
-      { id: 3, Name: "Someone Else" },
-    ]
+    const rows = ["Kristina Olsen", "Cristina Olsen", "Someone Else"].map((name, i) => ({ id: i + 1, cells: { Name: readGristCell(name) } }))
     expect(findGroups(rows, ["Name"], "close").map((g) => g.map((r) => r.id))).toEqual([[1, 2]])
     expect(findGroups(rows, ["Name"], "exact")).toEqual([])
+  })
+
+  it.each([
+    ["an invoice and its credit note", "Numeric", 1000, -1000],
+    ["two days", "Date", 1770076800, 1770163200],
+    ["two people whose names aren't read", "Ref:People", 4, 5],
+  ])("AC-2 allows typos in words only, not in %s", (_, type, a, b) => {
+    const row = (id: number, name: string, value: number) => ({ id, cells: { Client: readGristCell(name), Other: readGristCell(value, type) } })
+    const rows = [row(1, "Acme Industries", a), row(2, "ACME Industrie", b), row(3, "Acme Industry", a)]
+    expect(findGroups(rows, ["Client", "Other"], "close").map((g) => g.map((r) => r.id))).toEqual([[1, 3]])
   })
 
   it("AC-3 keeps the row with the most filled cells, and another can be chosen", async () => {
@@ -203,12 +226,12 @@ describe("Duplicate finder", () => {
   })
 
   it("AC-16 refuses a merge whose row to keep is gone, rather than delete the others", async () => {
-    const reader = { listTables: async () => ["People"], listColumns: async () => [{ colId: "Name", type: "Text" }], fetchRows: async () => PEOPLE.filter((r) => r.id !== 1) }
+    const reader = { listTables: async () => ["People"], listColumns: async () => [{ colId: "Name", type: "Text" }], fetchTable: async () => ({ id: [2, 3], Name: ["Zoé", "Ana"] }) }
     expect(await planMerge(reader, "People", 1, [2])).toEqual({ refused: "gone", where: ["1"] })
   })
 
-  it("AC-7 reports each column's blank cells, wrong-typed cells and formula errors", async () => {
-    const people = PEOPLE.map((r) => (r.id === 4 ? { ...r, Score: "n/a" } : r.id === 5 ? { ...r, Initial: ["E", "IndexError"] } : r))
+  it("AC-7 reports each column's blank cells, wrong-typed cells and formula errors, a hidden cell as none of them", async () => {
+    const people = PEOPLE.map((r) => (r.id === 4 ? { ...r, Score: "n/a" } : r.id === 5 ? { ...r, Initial: ["E", "IndexError"], Score: ["C"] } : r))
     setup(["Name"], people)
     fireEvent.mouseDown(await screen.findByRole("tab", { name: "Column report" }))
     fireEvent.click(screen.getByRole("tab", { name: "Column report" }))
@@ -226,13 +249,14 @@ describe("Duplicate finder", () => {
     await waitFor(() => expect(within(table.querySelector('[data-col="Manager"]') as HTMLElement).getAllByRole("cell").map((c) => c.textContent)).toEqual(["4", "0", "0", "1"]))
   })
 
-  it("AC-9 shows the error when Grist refuses the merge", async () => {
+  it("AC-9 shows the error, once, when Grist refuses the merge", async () => {
     const { emulator } = setup()
     await screen.findByText(/1 group of duplicates/)
     vi.spyOn(emulator.grist!.docApi, "applyUserActions").mockRejectedValue(new Error("Access denied"))
     fireEvent.click(within(groupOf(1)).getByRole("button", { name: "Merge…" }))
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Yes, merge" }))
     expect(await screen.findByText("Grist did not apply the merge: Access denied")).toBeInTheDocument()
+    expect(screen.getAllByText(/Access denied/)).toHaveLength(1)
     expect(table(emulator, "People")).toHaveLength(6)
   })
 
@@ -241,9 +265,8 @@ describe("Duplicate finder", () => {
     expect(await screen.findByText("No duplicates among the 6 rows this section shows.")).toBeInTheDocument()
   })
 
-  it("AC-13 shows a row's keys as the person reads them: a date in their language, a toggle by its name, a list's every item, a blank one said", async () => {
-    const day = Date.UTC(2026, 10, 4)
-    const member = { Born: day / 1000, Member: true, Tags: ["L", "L", "Gold"], Email: "" }
+  it("AC-13 shows a row's keys as the table does: a date in its column's format, a toggle by its name, a list's every item, a blank one said", async () => {
+    const member = { Born: Date.UTC(2026, 10, 4) / 1000, Member: true, Tags: ["L", "L", "Gold"], Email: "" }
     const { emulator } = renderWithGrist(<App />, {
       widget,
       emulator: {
@@ -254,7 +277,7 @@ describe("Duplicate finder", () => {
           mode: "schema+data",
           tables: {
             Members: {
-              columns: { Born: { type: "Date" }, Member: { type: "Bool" }, Tags: { type: "ChoiceList" }, Email: { type: "Text" } },
+              columns: { Born: { type: "Date", widgetOptions: { dateFormat: "D MMM YYYY" } }, Member: { type: "Bool" }, Tags: { type: "ChoiceList" }, Email: { type: "Text" } },
               rows: [{ id: 1, ...member }, { id: 2, ...member }],
             },
           },
@@ -262,10 +285,9 @@ describe("Duplicate finder", () => {
       },
     })
     emulator.setColumnMappings({ Keys: ["Born", "Member", "Tags", "Email"] })
-    const written = new Intl.DateTimeFormat("en", { timeZone: "UTC", dateStyle: "medium" }).format(day)
     await screen.findByText(/1 group of duplicates/)
     // A choice named "L" is a choice here: the section's rows come decoded (#133).
-    expect(within(groupOf(1)).getAllByText(`${written} · Yes · L, Gold · (blank)`)).toHaveLength(2)
+    await waitFor(() => expect(within(groupOf(1)).getAllByText("4 Nov 2026 · Yes · L, Gold · (blank)")).toHaveLength(2))
   })
 
   it("AC-12 lists 20 groups at a time, and 10 rows in a group", async () => {
@@ -289,16 +311,3 @@ describe("Duplicate finder", () => {
 })
 
 it("AC-volume renders 5,000 rows within the DOM budget", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)
-
-describe('a choice "L" (#133)', () => {
-  it("AC-1 compares a stored list on its choices, a first \"L\" included", () => {
-    // fetchRows(tableId) gives the stored form: the tag, then the choices.
-    expect(normalize(["L", "L", "M"])).toBe(normalize(["L", "M"].join(" ")))
-    expect(normalize(["L", "L", "M"])).not.toBe(normalize(["L", "M", "M"]))
-  })
-
-  it("AC-7 counts a stored list holding only the choice \"L\" as filled", () => {
-    expect(isBlank(["L", "L"])).toBe(false)
-    expect(isBlank(["L"])).toBe(true)
-  })
-})

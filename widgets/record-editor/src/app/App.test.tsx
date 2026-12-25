@@ -691,19 +691,17 @@ describe("AC-13, AC-14 no field mapped: every column, set in the settings", () =
   it("AC-14 hides a field and moves another from the settings; with Fields mapped, says the mapping decides", async () => {
     const { emulator } = renderWithGrist(<Settings />, { widget, emulator: { document: document(), widgetInteraction: { access_level: "full" } } })
     emulator.setColumnMappings({ Fields: [] })
-    fireEvent.click(await screen.findByRole("switch", { name: "Show Notes in the form" }))
+    fireEvent.click(await screen.findByRole("switch", { name: "Notes: Shown" }))
     await waitFor(() => expect(emulator.state.widgetOptions.formHidden).toEqual(["Notes"]))
-    const shown = screen.getAllByRole("switch").map((el) => el.getAttribute("aria-label")!.replace(/^Show (.+) in the form$/, "$1"))
-    const at = shown.indexOf("Title")
-    const name = at > 0 ? "Title" : shown[1]!
-    const from = shown.indexOf(name)
-    fireEvent.click(screen.getByRole("button", { name: `Move ${name} up` }))
-    const moved = [...shown]
-    moved.splice(from - 1, 0, ...moved.splice(from, 1))
+    const shown = () => screen.getAllByRole("button", { name: /^Move .+ up$/ }).map((el) => el.getAttribute("aria-label")!.slice("Move ".length, -" up".length))
+    const moved = shown()
+    moved.splice(0, 2, moved[1]!, moved[0]!)
+    fireEvent.click(screen.getByRole("button", { name: `Move ${moved[0]!} up` }))
     await waitFor(() => expect(emulator.state.widgetOptions.formOrder).toEqual(moved.map((label) => labelToId[label] ?? label)))
+    expect(shown()).toEqual(moved)
     act(() => emulator.setColumnMappings({ Fields: ["Title"] }))
     expect(await screen.findByText(/The form shows the columns mapped to Fields/)).toBeInTheDocument()
-    expect(screen.queryByRole("switch")).toBeNull()
+    expect(screen.queryByRole("switch", { name: /: Shown$/ })).toBeNull()
   })
 })
 

@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
+import { act, cleanup, fireEvent, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument } from "grist-widget-sdk"
 
 import App, { widget } from "./App"
@@ -24,6 +24,8 @@ const doc = (options: Record<string, unknown> = {}): GristReplicaDocument => ({
       rows: [
         { id: 1, Name: "Léa", Files: ["L", 11] },
         { id: 2, Name: "Marc", Files: null },
+        { id: 3, Name: "Zoé", Files: ["C"] },
+        { id: 4, Name: "Ana", Files: "see the share" },
       ],
     },
     // A French document, which no address says: the widget as saved in it.
@@ -126,12 +128,13 @@ describe("File uploader", () => {
     await waitFor(() => expect(cell(emulator)).toBeNull())
   })
 
-  it("AC-7 shows the error and leaves the cell as it was when an upload fails", async () => {
+  it("AC-7 shows the error, once, and leaves the cell as it was when an upload fails", async () => {
     const { emulator } = setup()
     await screen.findByText("cv-lea.pdf")
     uploads(new Error("disk full"))
     dropOn([file("photo.png", "image/png")])
     expect(await screen.findByText(/Grist did not take the files/)).toBeInTheDocument()
+    expect(screen.getAllByRole("alert")).toHaveLength(1)
     expect(cell(emulator)).toEqual(["L", 11])
   })
 
@@ -165,6 +168,37 @@ describe("File uploader", () => {
     expect(screen.getByRole("region", { name: "Drop files here" })).toHaveAttribute("aria-busy", "true")
     release()
     await waitFor(() => expect(screen.getByRole("button", { name: "Choose files" })).toBeEnabled())
+  })
+
+  it("AC-12 keeps a file that someone else adds during an upload, and each of two changes made at once", async () => {
+    const { emulator } = setup()
+    await screen.findByText("cv-lea.pdf")
+    let release!: () => void
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      () => new Promise<Response>((resolve) => (release = () => resolve(new Response("[12]")))),
+    )
+    dropOn([file("photo.png", "image/png")])
+    await screen.findByText("Uploading 1 file…")
+    await waitFor(() => expect(release).toBeDefined())
+    act(() => emulator.mutate.updateRow("Table1", 1, { Files: ["L", 11, 13] }))
+    await screen.findByText("letter.pdf")
+    release()
+    await waitFor(() => expect(cell(emulator)).toEqual(["L", 11, 13, 12]))
+    await screen.findByText("photo.png")
+    fireEvent.click(screen.getByRole("button", { name: "Remove cv-lea.pdf from this row" }))
+    fireEvent.click(screen.getByRole("button", { name: "Remove letter.pdf from this row" }))
+    await waitFor(() => expect(cell(emulator)).toEqual(["L", 12]))
+  })
+
+  it("AC-13 takes no files for a cell that is hidden or holds something else, and says so", async () => {
+    const { emulator } = setup()
+    await screen.findByText("cv-lea.pdf")
+    emulator.selectRow(3)
+    expect(await screen.findByText("Hidden from you by the document's access rules.")).toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Drop files here" })).not.toBeInTheDocument()
+    emulator.selectRow(4)
+    expect(await screen.findByText("This row's cell holds “see the share”, not files.")).toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Drop files here" })).not.toBeInTheDocument()
   })
 })
 

@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, renderWithGrist, screen, waitFor, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
+import { act, cleanup, fireEvent, renderWithGrist, screen, waitFor, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
 import App, { widget } from "./App"
@@ -38,6 +38,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -45,23 +47,25 @@ afterEach(() => {
 const ROWS: GristReplicaRow[] = [
   { id: 1, Customer: "Acme", Signature: null, SignedBy: "", SignedAt: null },
   { id: 2, Customer: "Brindille", Signature: ["L", 7], SignedBy: "Léa", SignedAt: Date.UTC(2026, 10, 14, 9, 30) / 1000 },
+  { id: 3, Customer: "Cassis", Signature: ["C"], SignedBy: "", SignedAt: null },
+  { id: 4, Customer: "Dune", Signature: "on paper", SignedBy: "", SignedAt: null },
 ]
 
-const doc = (rows = ROWS): GristReplicaDocument => ({
+const doc = (rows = ROWS, signedAt = "DateTime:UTC"): GristReplicaDocument => ({
   generatedAt: "1970-01-01T00:00:00.000Z",
   docName: "Deliveries",
   mode: "schema+data",
   accessToken: { token: "tok", baseUrl: "https://grist.example/api/docs/doc1", ttlMsecs: 60_000 },
   tables: {
     Table1: {
-      columns: { Customer: { type: "Text" }, Signature: { type: "Attachments" }, SignedBy: { type: "Text" }, SignedAt: { type: "DateTime:UTC" } },
+      columns: { Customer: { type: "Text" }, Signature: { type: "Attachments" }, SignedBy: { type: "Text" }, SignedAt: { type: signedAt, widgetOptions: { dateFormat: "DD/MM/YYYY", timeFormat: "HH:mm" } } },
       rows,
     },
   },
 })
 
-function setup({ mappings = { Signature: "Signature", SignedBy: "SignedBy", SignedAt: "SignedAt" }, select = 1, rows }: { mappings?: Record<string, string>; select?: number | null; rows?: GristReplicaRow[] } = {}) {
-  const result = renderWithGrist(<App />, { widget, emulator: { document: doc(rows), widgetInteraction: { access_level: "full" } } })
+function setup({ mappings = { Signature: "Signature", SignedBy: "SignedBy", SignedAt: "SignedAt" }, select = 1, rows, signedAt }: { mappings?: Record<string, string>; select?: number | null; rows?: GristReplicaRow[]; signedAt?: string } = {}) {
+  const result = renderWithGrist(<App />, { widget, emulator: { document: doc(rows, signedAt), widgetInteraction: { access_level: "full" } } })
   result.emulator.setColumnMappings(mappings)
   result.emulator.selectRow(select)
   return result
@@ -123,6 +127,18 @@ describe("Signature pad", () => {
     expect(Number(row(emulator).SignedAt)).toBeGreaterThanOrEqual(Math.floor(before))
   })
 
+  it("AC-3 writes the signer's own day in a Date column", async () => {
+    // Half past midnight on the 15th where the signer is; still the 14th in UTC.
+    vi.stubEnv("TZ", "Asia/Tokyo")
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 10, 14, 15, 30) })
+    const { emulator } = setup({ signedAt: "Date" })
+    await screen.findByRole("img", { name: /Signature pad/ })
+    grist([21])
+    draw()
+    fireEvent.click(screen.getByRole("button", { name: "Save signature" }))
+    await waitFor(() => expect(row(emulator).SignedAt).toBe(Date.UTC(2026, 10, 15) / 1000))
+  })
+
   it("AC-4 empties the pad with Clear", async () => {
     setup()
     await screen.findByRole("img", { name: /Signature pad/ })
@@ -149,7 +165,7 @@ describe("Signature pad", () => {
     setup({ select: 2 })
     expect(await screen.findByRole("img", { name: "Signature" })).toHaveAttribute("src", "blob:signature")
     expect(screen.getByText(/Signed by Léa/)).toBeInTheDocument()
-    expect(screen.getByText(/2026/)).toBeInTheDocument()
+    expect(await screen.findByText("Signed by Léa · 14/11/2026 09:30")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Sign again" }))
     expect(screen.getByRole("img", { name: /Signature pad/ })).toBeInTheDocument()
   })
@@ -161,6 +177,7 @@ describe("Signature pad", () => {
     draw()
     fireEvent.click(screen.getByRole("button", { name: "Save signature" }))
     expect(await screen.findByText(/Grist did not save the signature/)).toBeInTheDocument()
+    expect(screen.getAllByText(/disk full/)).toHaveLength(1)
     expect(row(emulator).Signature).toBeNull()
   })
 
@@ -174,6 +191,29 @@ describe("Signature pad", () => {
     setup({ select: 2, rows: [ROWS[0]!, { ...ROWS[1]!, SignedBy: "<img src=x onerror=alert(1)>" }] })
     expect(await screen.findByText(/Signed by <img src=x onerror=alert\(1\)>/)).toBeInTheDocument()
     expect(document.querySelectorAll("img[src=x]")).toHaveLength(0)
+  })
+
+  it("AC-11 replaces a signature someone else gave meanwhile only once the signer is told", async () => {
+    const { emulator } = setup()
+    await screen.findByRole("img", { name: /Signature pad/ })
+    grist([21])
+    draw()
+    act(() => emulator.mutate.updateRow("Table1", 1, { Signature: ["L", 7], SignedBy: "Léa" }))
+    await waitFor(() => expect(row(emulator).SignedBy).toBe("Léa"))
+    fireEvent.click(screen.getByRole("button", { name: "Save signature" }))
+    expect(await screen.findByText(/Someone signed or changed this row meanwhile/)).toBeInTheDocument()
+    expect(row(emulator)).toMatchObject({ Signature: ["L", 7], SignedBy: "Léa" })
+    fireEvent.click(screen.getByRole("button", { name: "Save signature" }))
+    await waitFor(() => expect(row(emulator).Signature).toEqual(["L", 21]))
+  })
+
+  it("AC-12 takes no signature for a cell that is hidden or holds something else, and says so", async () => {
+    const { emulator } = setup({ select: 3 })
+    expect(await screen.findByText("Hidden from you by the document's access rules.")).toBeInTheDocument()
+    expect(screen.queryByRole("img", { name: /Signature pad/ })).not.toBeInTheDocument()
+    emulator.selectRow(4)
+    expect(await screen.findByText("This row's cell holds “on paper”, not a signature.")).toBeInTheDocument()
+    expect(screen.queryByRole("img", { name: /Signature pad/ })).not.toBeInTheDocument()
   })
 })
 

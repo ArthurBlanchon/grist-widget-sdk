@@ -843,11 +843,27 @@
       ]
     },
     {
+      "name": "GristCard",
+      "kind": "function",
+      "summary": "A row as a card: the column that names it, then the others, each beside its label (all the widget's columns when there are no `columns`), then `children`, as a `GristButton`. `onOpen` puts a button in its corner.",
+      "signatures": [
+        "GristCard(input: { row: GristTableRow; title: string; columns?: readonly string[]; onOpen?: (row: GristTableRow) => void; children?: ReactNode; }): React.JSX.Element"
+      ]
+    },
+    {
+      "name": "GristChart",
+      "kind": "function",
+      "summary": "The rows grouped `by` a column, or by what a function gives for each (`(r) => r.Due?.slice(0, 7)`, the month), and for each group the `sum` of a column of numbers, of several, or its number of rows. Days, numbers and what a function gives are put in order; the others come as the rows do.",
+      "signatures": [
+        "GristChart(input: { rows: readonly GristTableRow[]; type?: ChartKind; by: string | ((row: GristTableRow) => string | number | null | undefined); sum?: string | readonly string[]; className?: string; }): React.JSX.Element"
+      ]
+    },
+    {
       "name": "GristFilter",
       "kind": "function",
-      "summary": "A button per choice of a Choice or ChoiceList column: the one pressed is `value`, null when none is.",
+      "summary": "A button per choice of a Choice or ChoiceList column, of the widget's table or of `table`: the one pressed is `value`, null when none is.",
       "signatures": [
-        "GristFilter(input: { column: string; value: string | null; onChange: (value: string | null) => void; }): React.JSX.Element | null"
+        "GristFilter(input: { column: string; table?: string; value: string | null; onChange: (value: string | null) => void; }): React.JSX.Element | null"
       ]
     },
     {
@@ -864,6 +880,22 @@
       "summary": "The page: its title, what goes beside it, and its content, which scrolls. It says so while the table is read.",
       "signatures": [
         "GristPage(input: { title?: ReactNode; aside?: ReactNode; children?: ReactNode; }): React.JSX.Element"
+      ]
+    },
+    {
+      "name": "GristPanel",
+      "kind": "function",
+      "summary": "The row to look at, over the widget; closed when `row` is null. It follows its row: `row` may be the one a person clicked a while ago, and `children` is given it as it is now.",
+      "signatures": [
+        "GristPanel(input: { row: GristTableRow | null; title: string; columns?: readonly string[]; onClose: () => void; children?: (row: GristTableRow) => ReactNode; }): React.JSX.Element | null"
+      ]
+    },
+    {
+      "name": "GristTable",
+      "kind": "function",
+      "summary": "A line per row, a column per id of `columns`, under its label in Grist; all the widget's columns when there are none. `onOpen` puts a button at the end of each line, and a click elsewhere in it does the same. `children` draws what else goes there, as a `GristButton`.",
+      "signatures": [
+        "GristTable(input: { rows: readonly GristTableRow[]; columns?: readonly string[]; empty?: ReactNode; onOpen?: (row: GristTableRow) => void; children?: (row: GristTableRow) => ReactNode; }): React.JSX.Element"
       ]
     },
     {
@@ -906,9 +938,9 @@
     {
       "name": "useTable",
       "kind": "function",
-      "summary": "The rows the widget's section shows in Grist, in its order and with its filters, and the table's columns. No row is given before the columns are read: `loading` until then.",
+      "summary": "The rows the widget's section shows in Grist, in its order and with its filters; or, with a table's id, all the rows of that one, in its own order. And the table's columns. No row is given before they are read: `loading` until then.",
       "signatures": [
-        "useTable(): { rows: readonly GristTableRow[]; columns: Columns; loading: boolean; }"
+        "useTable(table?: string): { rows: readonly GristTableRow[]; columns: Columns; loading: boolean; reload: () => void; }"
       ]
     }
   ],

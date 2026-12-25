@@ -27,6 +27,13 @@ const tasks = {
         { id: 2, Title: ["C"], Due: "soon", Cost: ["E", "ZeroDivisionError"], Tags: null },
       ],
     },
+    Shown: {
+      columns: { Column: { type: "Text" }, On: { type: "Bool" } },
+      rows: [
+        { id: 1, Column: "Cost", On: true },
+        { id: 2, Column: "Title", On: false },
+      ],
+    },
     _grist_DocInfo: { columns: { documentSettings: { type: "Text" } }, rows: [{ id: 1, documentSettings: '{"locale":"fr-FR"}' }] },
   },
   selection: { tableId: "Tasks", rowId: 1 },
@@ -105,6 +112,48 @@ describe("a row of useTable()", () => {
     columns.Tags = { ...columns.Tags!, widgetOptions: { choices: ["Blocked"] } }
     fireEvent(document.documentElement, new Event("pointerenter"))
     expect(await screen.findByRole("button", { name: "Blocked" })).toBeTruthy()
+  })
+})
+
+describe("useTable() of another table", () => {
+  const said = (table: unknown) => {
+    open(() => {
+      try {
+        return <p>{useTable(table as string).rows.length}</p>
+      } catch (error) {
+        return <p role="alert">{String(error)}</p>
+      }
+    })
+    return screen.findByRole("alert").then((alert) => alert.textContent)
+  }
+
+  it("gives its rows, and a button on one writes to that table, which is read again", async () => {
+    const { emulator } = open(() => {
+      const { rows } = useTable()
+      const { rows: columns, columns: types } = useTable("Shown")
+      return (
+        <>
+          <i>{types.get("On")?.type}</i>
+          <p>{columns.filter((c) => c.On).map((c) => rows[0]?.[c.Column]).join()}</p>
+          {columns.map((c) => (
+            <GristButton key={c.id} row={c} set={{ On: true }}>
+              {c.Column}
+            </GristButton>
+          ))}
+        </>
+      )
+    })
+    await screen.findByText("12.5")
+    expect(screen.getByText("Bool")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Title" }))
+    expect(await screen.findByText("12.5,Ship")).toBeTruthy()
+    expect(emulator.state.tables.get("Shown")!.rows[1]).toMatchObject({ On: true })
+  })
+
+  it("names the tables there are, and takes nothing but an id", async () => {
+    expect(await said("Nope")).toContain('There is no table "Nope" in this document. It has: Tasks, Shown.')
+    cleanup()
+    expect(await said({ table: "Shown" })).toContain('useTable("Orders")')
   })
 })
 

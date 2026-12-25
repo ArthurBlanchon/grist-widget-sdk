@@ -9,7 +9,7 @@ import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@share
 
 import { kitMessages } from "./kit-messages"
 import { othersThan, RowValues } from "./row-card"
-import { useTable, type GristTableRow } from "./table"
+import { TABLE, useTable, type GristTableRow } from "./table"
 import { GristValue } from "./value"
 
 /**
@@ -19,7 +19,7 @@ import { GristValue } from "./value"
  */
 export function GristPanel({ row: opened, title, columns, onClose, children }: { row: GristTableRow | null; title: string; columns?: readonly string[]; onClose: () => void; children?: (row: GristTableRow) => ReactNode }) {
   const t = useMessages(kitMessages)
-  const { rows } = useTable()
+  const { rows } = useTable(opened?.[TABLE])
   if (!opened) return null
   // One that a filter of Grist leaves out since stays as it was.
   const row = rows.find(({ id }) => id === opened.id) ?? opened

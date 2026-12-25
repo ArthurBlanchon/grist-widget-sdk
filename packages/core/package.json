@@ -92,7 +92,6 @@
     "NOTICE"
   ],
   "scripts": {
-    "prepack": "cp -f ../../LICENSE ./LICENSE",
     "prepublishOnly": "pnpm run build",
     "build": "tsup",
     "dev": "tsup --watch",

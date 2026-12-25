@@ -96,13 +96,14 @@ describe("a widget that reads cells", () => {
       return rows
     })
     const seen = new Set<unknown>()
-    await act(async () => {
-      for (let cost = 100; cost < 110; cost++) {
+    for (let cost = 100; cost < 110; cost++) {
+      // One act each: React 18 renders at an act's end only.
+      await act(async () => {
         await grist.getTable!("Tasks").update({ id: 1, fields: { Cost: cost } })
         await new Promise((done) => setTimeout(done, 30))
-        seen.add(w().mappedRecords![0]!.Cost)
-      }
-    })
+      })
+      seen.add(w().mappedRecords![0]!.Cost)
+    }
     expect(seen.size).toBeGreaterThan(3)
     await waitFor(() => expect(w().mappedRecords![0]!.Cost).toBe(109))
     slow.mockRestore()
@@ -142,6 +143,13 @@ describe("a widget that reads cells", () => {
     act(() => emulator.selectRow(2))
     await waitFor(() => expect(w().record?.id).toBe(2))
     expect(w().records).toBe(records)
+    expect(w().mappedRecords).toBe(mappedRecords)
+    // A column that isn't mapped: Grist sends the same rows again, and the new array is what tells.
+    await act(async () => {
+      await grist.getTable!("Tasks").update({ id: 1, fields: { constructor: "z" } })
+    })
+    await waitFor(() => expect(w().records).not.toBe(records))
+    expect(w().records![0]).toBe(records![0])
     expect(w().mappedRecords).toBe(mappedRecords)
   })
 

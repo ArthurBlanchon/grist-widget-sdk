@@ -1,6 +1,6 @@
 # Upkeep
 
-> Read this when the maintainer asks for upkeep. Nothing runs on a
+> Read this when the maintainer asks for upkeep. Nothing here runs on a
 > schedule ([ADR 0034](../decisions/0034-the-solo-factory.md)): each run
 > is a skill, on the maintainer's brief, and reads
 > [untrusted input](./untrusted-input.md) first. Its pull request or its

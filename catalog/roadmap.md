@@ -46,9 +46,10 @@ counts.
     `widgets/_shared/ui/`. That folder holds the factory's only
     `components.json`, and the only copy of each component.
   - Colours, radius, spacing and fonts are the tokens of one theme,
-    `widgets/_shared/theme.css`, mapped to Grist's light and dark themes.
-    Changing that file, or the shadcn style it is built from, restyles
-    every widget in the next release.
+    `widgets/_shared/theme.css`. Inside Grist, the SDK sets Grist's own
+    colours, radius and font over them (ADR 0008). Changing that file, or
+    the shadcn style it is built from, restyles every widget in the next
+    release.
   - A widget never hard-codes a colour or a size in pixels, and lint
     enforces it.
   - Third-party views (the Gantt's timeline, the map, the board's drag and

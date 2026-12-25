@@ -93,12 +93,9 @@ You call `useGristSchema()` and `result.replicaDocument` stays `null`.
 configured to receive them. Pre-Grist-1.6 widgets never see a theme
 update.
 
-**Fix.** Treat `null` as "use system theme" rather than an error
-state. The pattern is:
-
-```tsx
-<div data-theme={w.theme ?? "light"} />
-```
+**Fix.** None needed in a widget mounted with `mountGristWidget()`: it
+shows in its own colours, in the OS setting. [`useTheme()`](/docs/sdk/api/app)
+gives the theme applied.
 
 ## Attachment upload: `Failed to fetch` / CORS
 

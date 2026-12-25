@@ -5,7 +5,7 @@ category: planning
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
-bundle-kb: 172
+bundle-kb: 174
 ---
 
 # Gantt chart
@@ -52,6 +52,11 @@ files, in the panel, are read from and added to the document's own server,
 with a short-lived access token Grist gives a widget with full access: the
 widget's only network calls.
 
+## Size
+
+About 172.6 KB of JavaScript (gzip), of which Grist's theme, set by the SDK,
+is about 1 KB; budget 174 KB.
+
 ## Acceptance criteria
 
 - **AC-1** Given rows with dates, each is a bar with its title, in the
@@ -65,7 +70,8 @@ widget's only network calls.
   (no test: colours; proof: the real-Grist check's screenshots, on the
   demo's coloured statuses, and its axe contrast check)
 - **AC-5** Given a bar moved or resized, its row's Start and End are written
-  as the days it now covers. Given the row's dates changed elsewhere (in the
+  as the days it now covers, its last one included on every scale; an end
+  dragged past the other stops there. Given the row's dates changed elsewhere (in the
   table, in the side panel, by an undo), the bar follows.
 - **AC-6** Given rows without a start or an end date, they are left out and
   the header says how many.

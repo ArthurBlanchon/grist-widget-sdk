@@ -533,6 +533,7 @@ export default function App() {
         <Button
           size="icon-xs"
           variant="ghost"
+          className="aria-expanded:bg-transparent"
           aria-label={t(isCollapsed ? "expand" : "collapse", { name: label })}
           aria-expanded={!isCollapsed}
           onClick={() => toggleCollapsed(status)}

@@ -29,7 +29,7 @@ body:
     attributes:
       label: Grist version
       description: 'In Grist, "Help" then "About" where it has one, or the admin panel on a self-hosted Grist. "Don''t know" is fine.'
-      placeholder: 1.7.22
+      placeholder: 1.7.23
     validations:
       required: true
   - type: dropdown

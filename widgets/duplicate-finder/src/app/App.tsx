@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, useMessages, useWidgetLanguage, type GristCell, type GristColumnInfo, type GristRow } from "grist-widget-sdk"
 
-import { useCellLabels, valueShown } from "@shared/grist/cell"
+import { messages as shared } from "@shared/grist/messages"
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@shared/ui/tabs"
 import { reportUrl } from "@shared/report-url"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
-import { defaultKeep, findGroups, type Mode, type Row } from "./match"
+import { defaultKeep, findGroups, type Mode } from "./match"
 import { columnReport, planMerge, type ColumnReport, type Plan, type Reader, type Refusal } from "./merge"
 import { messages } from "./messages"
 
@@ -22,6 +22,7 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "full",
+  cells: true,
   columns: [{ name: "Keys", allowMultiple: true, title: "Columns that identify a row" }],
 })
 
@@ -34,10 +35,10 @@ export default function App() {
   const t = useMessages(messages)
   const locale = useWidgetLanguage()
   const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
-  const yesNo = useCellLabels()
+  const s = useMessages(shared)
   const keys = useMemo(() => (Array.isArray(w.mappings.Keys) ? w.mappings.Keys : typeof w.mappings.Keys === "string" ? [w.mappings.Keys] : []), [w.mappings.Keys])
   const records = w.records
-  const rows = useMemo(() => (records ?? []) as Row[], [records])
+  const rows = useMemo(() => records ?? [], [records])
   const [mode, setMode] = useState<Mode>("exact")
   const groups = useMemo(() => (keys.length ? findGroups(rows, keys, mode) : []), [rows, keys, mode])
   const [chosen, setChosen] = useState<Record<string, number>>({})
@@ -53,7 +54,7 @@ export default function App() {
   const tableId = w.currentTableId
   const { listTables, listColumns, fetchRows } = w
   const reader = useMemo<Reader>(
-    () => ({ listTables: () => listTables(), listColumns: (id) => listColumns(id), fetchRows: (id) => fetchRows(id) as Promise<Record<string, unknown>[]> }),
+    () => ({ listTables: () => listTables(), listColumns: (id) => listColumns(id), fetchTable: (id) => fetchRows(id, { columnar: true }) }),
     [listTables, listColumns, fetchRows],
   )
 
@@ -71,12 +72,12 @@ export default function App() {
 
   // Grist sends the section only its mapped columns (the keys): the other
   // cells, which decide the row to keep, come from the table, again on each change.
-  const [full, setFull] = useState<{ tableId: string; rows: ReadonlyMap<number, Row>; types: ReadonlyMap<string, string | undefined> } | null>(null)
+  const [full, setFull] = useState<{ tableId: string; rows: ReadonlyMap<number, GristRow>; columns: ReadonlyMap<string, GristColumnInfo> } | null>(null)
   useEffect(() => {
     if (!tableId) return
     let live = true
     Promise.all([fetchRows(tableId), listColumns(tableId)]).then(
-      ([all, columns]) => live && setFull({ tableId, rows: new Map(all.map((r) => [r.id, r as Row])), types: new Map(columns.map((c) => [c.colId, c.type])) }),
+      ([all, columns]) => live && setFull({ tableId, rows: new Map(all.map((r) => [r.id, r])), columns: new Map(columns.map((c) => [c.colId, c])) }),
       (err: unknown) => live && setError(String(err instanceof Error ? err.message : err)),
     )
     return () => {
@@ -85,10 +86,14 @@ export default function App() {
   }, [fetchRows, listColumns, tableId, records])
   const table = full && full.tableId === tableId ? full : null
 
-  const idOf = (g: Row[]) => g.map((r) => r.id).join(",")
-  const keepOf = (g: Row[]) => {
+  /** A key as the table shows it. */
+  const said = (cell: GristCell | undefined, colId: string) =>
+    (cell?.kind === "bool" ? s(cell.value ? "yes" : "no") : cell && gristCellText(cell, table?.columns.get(colId))) || t("blank")
+
+  const idOf = (g: GristRow[]) => g.map((r) => r.id).join(",")
+  const keepOf = (g: GristRow[]) => {
     const c = chosen[idOf(g)]
-    return c !== undefined && g.some((r) => r.id === c) ? c : defaultKeep(g.map((r) => table?.rows.get(r.id) ?? r), table?.types ?? new Map())
+    return c !== undefined && g.some((r) => r.id === c) ? c : defaultKeep(g.map((r) => table?.rows.get(r.id) ?? r))
   }
 
   function refuse({ refused, where }: Refusal) {
@@ -97,7 +102,7 @@ export default function App() {
     setError(refused === "gone" ? t("gone", { rows: list }) : t(refused, { columns: list }))
   }
 
-  async function prepare(g: Row[]) {
+  async function prepare(g: GristRow[]) {
     if (!tableId) return
     const keep = keepOf(g)
     setPending({ group: idOf(g), plan: null })
@@ -126,7 +131,7 @@ export default function App() {
         return setError(t("changed"))
       }
       // One applyActions call: one action in Grist, so one undo there.
-      await w.applyActions(plan.actions)
+      await w.applyActions(plan.actions, { alert: false })
       setDone(plan.remove.length)
       setPending(null)
     } catch (err) {
@@ -191,7 +196,7 @@ export default function App() {
                         <label key={r.id} className="flex items-center gap-2 text-sm">
                           <RadioGroupItem value={String(r.id)} aria-label={`${t("keep")} ${rowName(r.id)}`} />
                           <span className="w-20 shrink-0 text-muted-foreground tabular-nums">{rowName(r.id)}</span>
-                          <span className="min-w-0 flex-1 truncate">{keys.map((k) => valueShown(r[k], locale, yesNo) || t("blank")).join(" · ")}</span>
+                          <span className="min-w-0 flex-1 truncate">{keys.map((k) => said(r.cells[k], k)).join(" · ")}</span>
                         </label>
                       ))}
                     </RadioGroup>

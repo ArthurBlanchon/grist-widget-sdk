@@ -1,70 +1,36 @@
 /** Grouping and pivoting rows: pure functions, tested through the widget. */
 
+import type { GristCell } from "grist-widget-sdk"
+
 export type Aggregate = "sum" | "average" | "min" | "max"
 export const AGGREGATES: readonly Aggregate[] = ["sum", "average", "min", "max"]
 
 /** The total chosen in the widget's options, or the sum. */
 export const readAggregate = (options: Record<string, unknown> | null): Aggregate => AGGREGATES.find((a) => a === options?.aggregate) ?? "sum"
 
-/** A row as the widget reads it: its id, the values it falls under, and its number. */
-export type Item = { id: number; groups: string[]; across: string[]; value: number | null; label: string }
+/** A row as the widget reads it: its id, the values it falls under, the cell to total, and its label. */
+export type Item = { id: number; groups: string[]; across: string[]; value: GristCell | undefined; label: string }
 
 /** The key of a blank cell: its group is listed last. */
 export const BLANK = ""
 
-/** A cell as the keys it is grouped under: a list cell counts under each of its values. */
-export function keysOf(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    // Decoded, as mapped records give it: a first "L" is a value (#133).
-    const keys = [...new Set(value.map(keyOf).filter((k) => k !== BLANK))]
-    return keys.length ? keys : [BLANK]
-  }
-  return [keyOf(value)]
-}
+/** The cells a cell is grouped under: a list's items, else itself. */
+export const itemsOf = (cell: GristCell | undefined): GristCell[] => (cell?.kind === "list" ? cell.value : cell?.kind === "refs" ? (cell.shown ?? [cell]) : cell ? [cell] : [])
 
-/** One value as its key: what rows are grouped and ordered by, whatever the language; the widget names it (`valueShown`). */
-export function keyOf(value: unknown): string {
-  if (value === null || value === undefined) return BLANK
-  if (value instanceof Date) return Number.isNaN(value.getTime()) ? BLANK : dayOf(value)
-  if (typeof value === "object") return JSON.stringify(value)
-  return String(value).trim()
-}
-
-const days = new Map<string, Intl.DateTimeFormat | null>()
-
-/** A date's day, `2026-11-04`: a date and time's on its column's time zone, where its label reads it. */
-function dayOf(date: Date & { timezone?: string }): string {
-  const zone = date.timezone
-  if (zone) {
-    if (!days.has(zone)) {
-      try {
-        days.set(zone, new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }))
-      } catch {
-        days.set(zone, null) // A zone the browser doesn't know: UTC, as the label falls back to.
-      }
-    }
-    const parts = days.get(zone)?.formatToParts(date)
-    const part = (type: string) => parts?.find((p) => p.type === type)?.value
-    if (parts) return `${part("year")}-${part("month")}-${part("day")}`
-  }
-  return date.toISOString().slice(0, 10)
-}
-
-/** A number from a cell, or null when it holds none. */
-export function numberOf(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null
-}
+/** The number each key is, for the keys that are one. */
+export type Numbers = ReadonlyMap<string, number>
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" })
 
-/** Keys in order: numbers by value, text alphabetically, the blank one last. */
-export function sortKeys(keys: Iterable<string>): string[] {
-  return [...new Set(keys)].sort((a, b) => (a === BLANK ? 1 : b === BLANK ? -1 : collator.compare(a, b)))
+/** Keys in order: numbers by value, then text alphabetically, the blank one last. */
+export function sortKeys(keys: Iterable<string>, numbers: Numbers): string[] {
+  const rank = (key: string) => (key === BLANK ? 2 : numbers.has(key) ? 0 : 1)
+  return [...new Set(keys)].sort((a, b) => rank(a) - rank(b) || (numbers.has(a) ? numbers.get(a)! - numbers.get(b)! : collator.compare(a, b)))
 }
 
 /** The aggregate of the numbers, or null when there are none. */
-export function aggregate(values: readonly (number | null)[], fn: Aggregate): number | null {
-  const nums = values.filter((v): v is number => v !== null)
+export function aggregate(cells: readonly (GristCell | undefined)[], fn: Aggregate): number | null {
+  const nums = cells.flatMap((cell) => (cell?.kind === "number" ? cell.value : []))
   if (nums.length === 0) return null
   switch (fn) {
     case "sum":
@@ -80,10 +46,10 @@ export function aggregate(values: readonly (number | null)[], fn: Aggregate): nu
 
 export type Group = { key: string; items: Item[] }
 
-export function groupItems(items: readonly Item[]): Group[] {
+export function groupItems(items: readonly Item[], numbers: Numbers): Group[] {
   const byKey = new Map<string, Item[]>()
   for (const item of items) for (const key of item.groups) byKey.set(key, [...(byKey.get(key) ?? []), item])
-  return sortKeys(byKey.keys()).map((key) => ({ key, items: byKey.get(key)! }))
+  return sortKeys(byKey.keys(), numbers).map((key) => ({ key, items: byKey.get(key)! }))
 }
 
 export type Pivot = {
@@ -96,7 +62,7 @@ export type Pivot = {
   all: Item[]
 }
 
-export function pivotItems(items: readonly Item[]): Pivot {
+export function pivotItems(items: readonly Item[], numbers: Numbers): Pivot {
   const cells = new Map<string, Item[]>()
   const rows = new Map<string, Set<Item>>()
   const columns = new Map<string, Set<Item>>()
@@ -112,8 +78,8 @@ export function pivotItems(items: readonly Item[]): Pivot {
     }
   }
   return {
-    rows: sortKeys(rows.keys()),
-    columns: sortKeys(columns.keys()),
+    rows: sortKeys(rows.keys(), numbers),
+    columns: sortKeys(columns.keys(), numbers),
     cell: (r, c) => cells.get(`${r}\u0000${c}`) ?? [],
     rowItems: (r) => [...(rows.get(r) ?? [])],
     columnItems: (c) => [...(columns.get(c) ?? [])],

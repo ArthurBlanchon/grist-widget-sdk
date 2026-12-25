@@ -27,7 +27,7 @@ afterEach(() => {
 
 const lastSource = () => mermaid.render.mock.calls.at(-1)?.[1] as string
 
-function cell(diagram: string | null, select = true) {
+function cell(diagram: unknown, select = true) {
   const r = renderWithGrist(<App />, { widget, rows: [{ Diagram: diagram, From: null, To: null, Label: null }] })
   r.emulator.setColumnMappings({ Diagram: "Diagram" })
   if (!select) r.emulator.selectRow(null)
@@ -47,6 +47,23 @@ describe("Mermaid diagram", () => {
     expect(await screen.findByText("drawn")).toBeInTheDocument()
   })
 
+  it("AC-1 draws and downloads a diagram with a link or a line break, which Mermaid writes as HTML", async () => {
+    let file: Blob | undefined
+    URL.createObjectURL = vi.fn((blob: Blob) => ((file = blob), "blob:svg"))
+    URL.revokeObjectURL = vi.fn()
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined)
+    mermaid.render.mockResolvedValueOnce({
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"><a xlink:href="https://example.com/plan"><foreignObject><p>one<br>two&nbsp;three</p></foreignObject></a></svg>',
+    })
+    cell('flowchart TD\n  A[one<br/>two]\n  click A href "https://example.com/plan"')
+    // In a new tab: Mermaid drops the target, and the link would replace the widget.
+    expect((await screen.findByText(/one/)).closest("a")).toHaveAttribute("target", "_blank")
+    fireEvent.click(screen.getByRole("button", { name: "Download SVG" }))
+    const saved = new DOMParser().parseFromString(await file!.text(), "image/svg+xml")
+    expect(saved.documentElement.nodeName).toBe("svg")
+    expect(saved.querySelector("p")?.textContent).toBe("onetwo\u00a0three")
+  })
+
   it("AC-2 draws a flowchart of the rows, a node per value and a labelled arrow per row", async () => {
     rows([
       { From: "Order", To: "Pay", Label: "checkout" },
@@ -64,6 +81,11 @@ describe("Mermaid diagram", () => {
     expect(src.split("\n").filter((l) => l.includes("-->")).length).toBeLessThanOrEqual(500)
     expect(src.length).toBeLessThanOrEqual(50_000)
     expect(screen.getByText(/The first 500 of 501 rows are drawn/)).toBeInTheDocument()
+  })
+
+  it("AC-2 draws an error or a hidden value as what it is", async () => {
+    rows([{ From: ["C"], To: ["E", "ZeroDivisionError"], Label: "to" }])
+    await waitFor(() => expect(lastSource()?.split("\n")).toEqual(["flowchart LR", '  n0["CENSORED"]', '  n1["#DIV/0!"]', '  n0 -->|"to"| n1']))
   })
 
   it("AC-3 draws a value with Mermaid syntax in it as text", async () => {
@@ -122,6 +144,9 @@ describe("Mermaid diagram", () => {
     cleanup()
     cell("")
     expect(await screen.findByText(/This row's cell is empty/)).toBeInTheDocument()
+    cleanup()
+    cell(["C"])
+    expect(await screen.findByText("This row's cell holds no diagram: CENSORED")).toBeInTheDocument()
     cleanup()
     cell("flowchart TD", false)
     expect(await screen.findByText(/No row is selected/)).toBeInTheDocument()

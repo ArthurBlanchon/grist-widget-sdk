@@ -51,7 +51,8 @@ writes nothing to the document.
 - **AC-8** Given a file that cannot be fetched, the widget says so in its
   place; the other files are still shown.
 - **AC-9** Given a row without files, or no selected row, the widget says
-  so.
+  so; given files hidden by the access rules or a formula's error, it says
+  that instead, in the gallery too.
 - **AC-10** Given a browser that prefers French, the widget's text is in
   French.
   (no test: copy, and the language is picked once for every widget, a

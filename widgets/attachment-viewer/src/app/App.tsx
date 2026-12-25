@@ -1,8 +1,9 @@
 import { useMemo, useState, type KeyboardEvent } from "react"
 
-import { defineGristWidget, useMessages } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, useGrist, useMessages, type GristCell } from "grist-widget-sdk"
 
 import { FilePreview, FileThumb, useFileNames, useFiles } from "@shared/grist/files"
+import { textsOf } from "@shared/grist/not-counted"
 import { LOCALES } from "@shared/i18n"
 import { Button } from "@shared/ui/button"
 import { RowButton } from "@shared/ui/row-button"
@@ -17,6 +18,7 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "full",
+  cells: true,
   allowSelectBy: true,
   columns: [
     { name: "Files", type: "Attachments", title: "Attachments column" },
@@ -29,7 +31,8 @@ export const GALLERY_MAX = 60
 
 type Mode = "viewer" | "gallery"
 
-const text = (v: unknown) => (v === null || v === undefined ? "" : String(v))
+/** A files' cell that holds neither files nor nothing: hidden, or in error. */
+const unread = (cell: GristCell | undefined) => cell !== undefined && cell.kind !== "refs" && cell.kind !== "empty"
 
 export default function App() {
   const w = widget.useGrist()
@@ -39,12 +42,15 @@ export default function App() {
 
   const rowFiles = useMemo(() => w.mappedRecord?.Files ?? [], [w.mappedRecord])
   const gallery = useMemo(
-    () => (w.mappedRecords ?? []).flatMap((r) => (r.Files ?? []).map((id) => ({ rowId: r.id, id, caption: text(r.Caption) }))),
+    () => (w.mappedRecords ?? []).flatMap((r) => (r.Files ?? []).map((id) => ({ rowId: r.id, id, caption: r.cells.Caption ? gristCellText(r.cells.Caption) : "" }))),
     [w.mappedRecords],
   )
+  const notRead = (mode === "viewer" ? [w.mappedRecord?.cells.Files] : (w.mappedRecords ?? []).map((r) => r.cells.Files)).filter(unread) as GristCell[]
+  const notReadText = t("unread", { n: notRead.length, cells: textsOf(notRead) })
   const shownGallery = gallery.slice(0, GALLERY_MAX)
 
-  const { fetchRows, fetchAttachmentBlob } = w
+  const { fetchRows } = useGrist()
+  const { fetchAttachmentBlob } = w
   const files = useFiles(fetchAttachmentBlob, mode === "viewer" ? rowFiles : shownGallery.map((g) => g.id))
 
   // File names, from Grist's attachments table.
@@ -79,7 +85,8 @@ export default function App() {
         <p className="text-xs text-muted-foreground">
           {gallery.length > GALLERY_MAX ? t("galleryCapped", { shown: GALLERY_MAX, n: gallery.length }) : t("galleryCount", { n: gallery.length })}
         </p>
-        {gallery.length === 0 ? <p className="text-sm text-muted-foreground">{t("noFilesAtAll")}</p> : null}
+        {notRead.length ? <p className="text-xs text-muted-foreground">{notReadText}</p> : null}
+        {gallery.length === 0 && !notRead.length ? <p className="text-sm text-muted-foreground">{t("noFilesAtAll")}</p> : null}
         <ul className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 md:grid-cols-4">
           {shownGallery.map((g) => (
             <li key={`${g.rowId}:${g.id}`}>
@@ -126,7 +133,7 @@ export default function App() {
     <WidgetShell>
       {header}
       {id === undefined ? (
-        <WidgetNote>{t("noFiles")}</WidgetNote>
+        <WidgetNote>{notRead.length ? notReadText : t("noFiles")}</WidgetNote>
       ) : (
         <>
           <section

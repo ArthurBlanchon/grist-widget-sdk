@@ -247,7 +247,7 @@ export type GristInputIssue = "notNumber" | "notInteger" | "integerOutOfRange" |
 // @public
 export type GristInputResult = {
     ok: true;
-    value: string | number | boolean | null;
+    value: string | number | boolean | Date | null;
 } | {
     ok: false;
     issue: GristInputIssue;

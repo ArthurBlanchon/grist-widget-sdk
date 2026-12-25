@@ -65,7 +65,7 @@ describe("encoding is the inverse of decoding", () => {
     }))
     fc.assert(fc.property(date, fc.constantFrom("UTC", "Asia/Kolkata", "Asia/Tokyo", "America/Bogota"), (d, zone) => {
       const column = { type: `DateTime:${zone}` }
-      expect(parseGristInput(column, gristInputText(column, d))).toEqual({ ok: true, value: d.getTime() / 1000 })
+      expect(parseGristInput(column, gristInputText(column, d))).toEqual({ ok: true, value: d })
     }))
   })
 

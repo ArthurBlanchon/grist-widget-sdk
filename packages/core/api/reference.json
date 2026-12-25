@@ -224,12 +224,12 @@
     {
       "name": "GristInputResult",
       "kind": "type",
-      "summary": "What `parseGristInput` returns: the value, as Grist stores it (a date is its seconds), or why there is none."
+      "summary": "What `parseGristInput` returns: the value (a Date column's is its day, `\"2026-03-16\"`; a DateTime's a `Date`), or why there is none."
     },
     {
       "name": "gristInputText",
       "kind": "function",
-      "summary": "A cell's value as the text to put in a box, which `parseGristInput` reads back as the same value: a number in the document's locale, without thousands separators, a percentage or a currency, as Grist's own cell opens it; a date as the browser's date boxes take it (`2026-03-16`, `2026-03-16T14:30` on the column's clock). `value` is a cell as `useGrist()` or `fetchRows()` gives it; text held in a number or date column stays that text.",
+      "summary": "A cell's value as the text to put in a box, which `parseGristInput` reads back as the same value: a number in the document's locale, without thousands separators, a percentage or a currency, as Grist's own cell opens it; a date as the browser's date boxes take it (`2026-03-16`, `2026-03-16T14:30` on the column's clock). `value` is a cell as `useGrist()` or `fetchRows()` gives it, or a value `parseGristInput` read; text held in a number or date column stays that text.",
       "signatures": [
         "gristInputText(column: GristInputColumn, value: unknown, settings?: GristDocumentSettings | null): string"
       ]
@@ -492,7 +492,7 @@
     {
       "name": "parseGristInput",
       "kind": "function",
-      "summary": "Text a person typed for a column, read as Grist's own cell would read it: the value to write, or why it isn't one. In an English document `\"1,234\"` is 1234, in a French one 1.234; `\"$1,234\"`, `\"26%\"` and `\"(12)\"` are numbers; a date is read in the column's format, a date and time on its time zone's clock.",
+      "summary": "Text a person typed for a column, read as Grist's own cell would read it: the value to write, or why it isn't one. In an English document `\"1,234\"` is 1234, in a French one 1.234; `\"$1,234\"`, `\"26%\"` and `\"(12)\"` are numbers; a date is read in the column's format and is its day (`\"2026-03-16\"`), a date and time on its time zone's clock and is a `Date`.",
       "signatures": [
         "parseGristInput(column: GristInputColumn, text: string, settings?: GristDocumentSettings | null): GristInputResult"
       ]

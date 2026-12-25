@@ -6,7 +6,7 @@ import { gristInputText, parseGristInput, type GristDocumentSettings } from "../
 
 const EN = { locale: "en-US" }
 const FR = { locale: "fr-FR" }
-const seconds = (iso: string) => Date.parse(iso) / 1000
+const at = (iso: string) => new Date(iso)
 /** The value read, or the reason there is none. */
 const typed = (type: string, text: string, settings: GristDocumentSettings | null = EN, widgetOptions?: Record<string, unknown>) => {
   const read = parseGristInput({ type, widgetOptions }, text, settings)
@@ -57,37 +57,37 @@ describe("a number typed", () => {
 
 describe("a date typed", () => {
   it("is read in the column's format, then where the day and the month can't be mistaken", () => {
-    expect(typed("Date", "3/4/2026", EN, { dateFormat: "DD/MM/YYYY" })).toBe(seconds("2026-04-03"))
-    expect(typed("Date", "3/4/26", EN, { dateFormat: "MM/DD/YYYY" })).toBe(seconds("2026-03-04"))
+    expect(typed("Date", "3/4/2026", EN, { dateFormat: "DD/MM/YYYY" })).toBe("2026-04-03")
+    expect(typed("Date", "3/4/26", EN, { dateFormat: "MM/DD/YYYY" })).toBe("2026-03-04")
     expect(typed("Date", "3/4/2026")).toBe("notDate")
-    expect(typed("Date", "March 4th, 2026")).toBe(seconds("2026-03-04"))
+    expect(typed("Date", "March 4th, 2026")).toBe("2026-03-04")
     // What the browser's date box gives, whatever the format.
-    expect(typed("Date", "2026-03-04", EN, { dateFormat: "DD/MM/YYYY" })).toBe(seconds("2026-03-04"))
+    expect(typed("Date", "2026-03-04", EN, { dateFormat: "DD/MM/YYYY" })).toBe("2026-03-04")
     expect([typed("Date", "2026-02-30"), typed("Date", "soon"), typed("Date", "")]).toEqual(["notDate", "notDate", null])
   })
 
   it("is refused where Grist stores it and every formula on the cell fails", () => {
     expect(typed("Date", "202600-03-02")).toBe("dateOutOfRange")
-    expect(["0000-12-31", "0001-01-01", "9999-12-31", "10000-01-01"].map((d) => typeof typed("Date", d))).toEqual(["string", "number", "number", "string"])
+    expect(["0000-12-31", "0001-01-01", "9999-12-31", "10000-01-01"].map((d) => typed("Date", d))).toEqual(["dateOutOfRange", "0001-01-01", "9999-12-31", "dateOutOfRange"])
     // The clock and UTC both have to be in the year 9999.
-    expect(typed("DateTime:America/New_York", "9999-12-31T18:59")).toBe(seconds("9999-12-31T23:59Z"))
+    expect(typed("DateTime:America/New_York", "9999-12-31T18:59")).toEqual(at("9999-12-31T23:59Z"))
     expect(typed("DateTime:America/New_York", "9999-12-31T19:00")).toBe("dateOutOfRange")
   })
 
   it("is read with its time on the column's clock, as Grist does where the clock changes", () => {
     const paris = (text: string) => typed("DateTime:Europe/Paris", text)
-    expect(paris("2026-03-29T14:30")).toBe(seconds("2026-03-29T12:30Z"))
-    expect(paris("2026-03-29 2:30 pm")).toBe(seconds("2026-03-29T12:30Z"))
-    expect(paris("2026-03-29T14:30Z")).toBe(seconds("2026-03-29T14:30Z"))
-    expect(paris("2026-03-29")).toBe(seconds("2026-03-28T23:00Z"))
+    expect(paris("2026-03-29T14:30")).toEqual(at("2026-03-29T12:30Z"))
+    expect(paris("2026-03-29 2:30 pm")).toEqual(at("2026-03-29T12:30Z"))
+    expect(paris("2026-03-29T14:30Z")).toEqual(at("2026-03-29T14:30Z"))
+    expect(paris("2026-03-29")).toEqual(at("2026-03-28T23:00Z"))
     // An hour that comes twice is the first; an hour skipped is the next one, east and west of UTC.
-    expect(paris("2026-10-25T02:30")).toBe(seconds("2026-10-25T00:30Z"))
-    expect(paris("2026-03-29T02:30")).toBe(seconds("2026-03-29T01:30Z"))
-    expect(typed("DateTime:America/New_York", "2026-03-08T02:30")).toBe(seconds("2026-03-08T07:30Z"))
+    expect(paris("2026-10-25T02:30")).toEqual(at("2026-10-25T00:30Z"))
+    expect(paris("2026-03-29T02:30")).toEqual(at("2026-03-29T01:30Z"))
+    expect(typed("DateTime:America/New_York", "2026-03-08T02:30")).toEqual(at("2026-03-08T07:30Z"))
     // Grist's clocks have no summer time after 2037.
-    expect(paris("2053-06-02T19:06")).toBe(seconds("2053-06-02T18:06Z"))
+    expect(paris("2053-06-02T19:06")).toEqual(at("2053-06-02T18:06Z"))
     expect(paris("2026-03-29T25:00")).toBe("notDate")
-    expect(typed("DateTime:Mars/Olympus", "2026-03-29T14:30")).toBe(seconds("2026-03-29T14:30Z"))
+    expect(typed("DateTime:Mars/Olympus", "2026-03-29T14:30")).toEqual(at("2026-03-29T14:30Z"))
   })
 })
 
@@ -115,8 +115,8 @@ describe("a box's text", () => {
   it("is what the browser's date boxes take, and the text a cell holds when it isn't of its column's type", () => {
     expect(gristInputText({ type: "Date" }, new Date("2026-03-02T00:00Z"))).toBe("2026-03-02")
     expect(gristInputText({ type: "Date" }, Date.UTC(12026, 0, 1) / 1000)).toBe("12026-01-01")
-    const at = seconds("2026-03-29T12:30Z")
-    expect([at, at + 45, at + 45.5].map((s) => gristInputText({ type: "DateTime:Europe/Paris" }, s))).toEqual(["2026-03-29T14:30", "2026-03-29T14:30:45", "2026-03-29T14:30:45.500"])
+    const t = Date.parse("2026-03-29T12:30Z") / 1000
+    expect([t, t + 45, t + 45.5].map((s) => gristInputText({ type: "DateTime:Europe/Paris" }, s))).toEqual(["2026-03-29T14:30", "2026-03-29T14:30:45", "2026-03-29T14:30:45.500"])
     expect(gristInputText({ type: "Date" }, "soon")).toBe("soon")
     expect(gristInputText({ type: "Numeric" }, null)).toBe("")
   })

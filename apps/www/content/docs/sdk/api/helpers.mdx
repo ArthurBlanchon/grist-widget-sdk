@@ -254,15 +254,17 @@ const amount = { type: "Numeric" }
 parseGristInput(amount, "1,234") // { ok: true, value: 1234 } in an English document, 1.234 in a French one
 parseGristInput(amount, "26%") // { ok: true, value: 0.26 }
 parseGristInput({ type: "Int" }, "1.5") // { ok: false, issue: "notInteger" }
-parseGristInput({ type: "DateTime:Europe/Paris" }, "2026-03-16 14:30") // seconds since 1970, on Paris's clock
+parseGristInput({ type: "Date" }, "March 16, 2026") // { ok: true, value: "2026-03-16" }
+parseGristInput({ type: "DateTime:Europe/Paris" }, "2026-03-16 14:30") // a Date, 13:30 UTC
 ```
 
 - **A number** has the document's separators, digits, percent sign and
   parentheses, and the currency of the column or the document.
 - **A date** is read as the browser's date box gives it (`2026-03-16`), then in
   the column's format, then with its month in English words. `3/4/2026` in a
-  column with no format of its own isn't guessed: `notDate`. A date and time is
-  read on its column's time zone's clock (UTC when it names none).
+  column with no format of its own isn't guessed: `notDate`. Its value is the
+  day, `"2026-03-16"`. A date and time is read on its column's time zone's clock
+  (UTC when it names none), and is a `Date`.
 - **Nothing typed** is `null`, an empty cell (`false` in a Bool column). A
   Text, Choice or Any column takes the text as it is. A reference, a list or
   an attachment isn't typed: `unsupported`.

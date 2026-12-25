@@ -19,8 +19,8 @@ export type GristInputColumn = { type?: string; widgetOptions?: { currency?: unk
 /** Why typed text isn't a value of its column. `unsupported`: a reference or a list, which isn't typed. */
 export type GristInputIssue = "notNumber" | "notInteger" | "integerOutOfRange" | "notDate" | "dateOutOfRange" | "notBool" | "unsupported"
 
-/** What `parseGristInput` returns: the value, as Grist stores it (a date is its seconds), or why there is none. */
-export type GristInputResult = { ok: true; value: string | number | boolean | null } | { ok: false; issue: GristInputIssue }
+/** What `parseGristInput` returns: the value (a Date column's is its day, `"2026-03-16"`; a DateTime's a `Date`), or why there is none. */
+export type GristInputResult = { ok: true; value: string | number | boolean | Date | null } | { ok: false; issue: GristInputIssue }
 
 /** The settings Grist writes in the widget's address, whatever its access; null outside Grist. */
 function documentSettings(): GristDocumentSettings | null {
@@ -220,8 +220,11 @@ function readTime(text: string, dateFormat: string, timeZone: string): number | 
   return shift ? wall - (shift[1] === "-" ? -1 : 1) * (+shift[2]! * 60 + +(shift[3] ?? 0)) * 60_000 : fromClock(wall, timeZone)
 }
 
-// Grist stores any number of seconds, but Python has no date before the year 1 or after 9999: every formula on the cell fails.
-const inRange = (t: number) => t >= -62135596800000 && t < 253402300800000
+/** @internal Whether Grist's formulas can read a date, in milliseconds: Python has none before the year 1 or after 9999, but Grist stores it. */
+export const isGristDate = (t: number): boolean => t >= -62135596800000 && t < 253402300800000
+
+/** @internal Whether an Int column holds a number as a number: past 32 bits Grist stores it as text. */
+export const isGristInt = (n: number): boolean => n === (n | 0)
 
 /** A column's type and time zone (`"DateTime:Europe/Paris"`). */
 function typeOf(column: GristInputColumn): [base: string, timeZone: string] {
@@ -229,15 +232,15 @@ function typeOf(column: GristInputColumn): [base: string, timeZone: string] {
   return [base!, timeZone || "UTC"]
 }
 
-const read = (value: string | number | boolean | null): GristInputResult => ({ ok: true, value })
+const read = (value: string | number | boolean | Date | null): GristInputResult => ({ ok: true, value })
 const refused = (issue: GristInputIssue): GristInputResult => ({ ok: false, issue })
 
 /**
  * Text a person typed for a column, read as Grist's own cell would read it:
  * the value to write, or why it isn't one. In an English document `"1,234"`
  * is 1234, in a French one 1.234; `"$1,234"`, `"26%"` and `"(12)"` are
- * numbers; a date is read in the column's format, a date and time on its
- * time zone's clock.
+ * numbers; a date is read in the column's format and is its day
+ * (`"2026-03-16"`), a date and time on its time zone's clock and is a `Date`.
  *
  * Refused, where Grist stores a cell that is wrong or that its formulas
  * can't read: a decimal in an Int column, an integer past 32 bits, a date
@@ -266,7 +269,7 @@ export function parseGristInput(column: GristInputColumn, text: string, settings
       if (n === null) return refused("notNumber")
       if (base === "Numeric") return read(n)
       if (!Number.isInteger(n)) return refused("notInteger")
-      return n === (n | 0) ? read(n) : refused("integerOutOfRange")
+      return isGristInt(n) ? read(n) : refused("integerOutOfRange")
     }
     case "Date":
     case "DateTime": {
@@ -277,7 +280,8 @@ export function parseGristInput(column: GristInputColumn, text: string, settings
       // Nine or ten digits are a time in seconds.
       const t = /^[1-9]\d{8,9}$/.test(typed) ? +typed * 1000 : day ? readDay(typed, format) : readTime(typed, format, timeZone)
       if (t === null) return refused("notDate")
-      return inRange(t) && (day || inRange(t + offsetAt(t, timeZone))) ? read(t / 1000) : refused("dateOutOfRange")
+      if (!isGristDate(t) || (!day && !isGristDate(t + offsetAt(t, timeZone)))) return refused("dateOutOfRange")
+      return read(day ? new Date(t).toISOString().slice(0, 10) : new Date(t))
     }
     default:
       return refused("unsupported")
@@ -290,8 +294,8 @@ export function parseGristInput(column: GristInputColumn, text: string, settings
  * thousands separators, a percentage or a currency, as Grist's own cell
  * opens it; a date as the browser's date boxes take it (`2026-03-16`,
  * `2026-03-16T14:30` on the column's clock). `value` is a cell as
- * `useGrist()` or `fetchRows()` gives it; text held in a number or date
- * column stays that text.
+ * `useGrist()` or `fetchRows()` gives it, or a value `parseGristInput` read;
+ * text held in a number or date column stays that text.
  */
 export function gristInputText(column: GristInputColumn, value: unknown, settings: GristDocumentSettings | null = documentSettings()): string {
   if (value === null || value === undefined) return ""

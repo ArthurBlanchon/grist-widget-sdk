@@ -1,6 +1,6 @@
 # Agent guide: the catalog widgets (`widgets/`)
 
-Each `widgets/<slug>/` is one widget, a private workspace package;
+Each `widgets/<slug>/` is one widget, a workspace package;
 `widgets/_shared/` is what they share
 ([ADR 0007](../docs/decisions/0007-widget-factory.md)).
 
@@ -18,7 +18,7 @@ Each `widgets/<slug>/` is one widget, a private workspace package;
   `demo.ts` (demo data, files in `demo/`), and the tests.
 - **`package.json`**: `@grist-widgets/<slug>`, private, MIT.
 
-Start with `pnpm new-widget <slug>`, and write `SPEC.md` before code.
+Start with `pnpm new-widget <slug>`; write `SPEC.md` before code.
 
 ## The spec and its proof
 
@@ -65,15 +65,16 @@ Start with `pnpm new-widget <slug>`, and write `SPEC.md` before code.
 
 ## Checking
 
-`pnpm check:widgets` (`--sizes` after a build), `pnpm typecheck:widgets` and `pnpm lint` enforce most.
+`pnpm check:widgets` (`--sizes` after a build), `pnpm typecheck:widgets`,
+`pnpm lint` and `pnpm test:widgets` (one run) enforce most.
 In a real Grist: `pnpm e2e:grist widgets/<slug> --build --axe --themes --standard`.
 On `main`, CI compares each widget with its last release: when pixels
-changed, open `<slug>-diff.png`; fix it before a release unless intended.
-UI previews: `pnpm preview <slug> [--target local|static|claude-artifact]`, `pnpm preview:shots` (`scripts/preview/README.md`).
+changed, open `<slug>-diff.png`; fix it before release unless intended.
+Previews: `pnpm preview <slug> [--target local|static|claude-artifact]`, `pnpm preview:shots` (`scripts/preview/README.md`).
 
 ## Versions
 
-A merge raises no version (a new widget's first, `0.1.0`, aside):
+A merge raises no version (a new widget starts at `0.1.0`):
 `release-widgets` prepares a release on the maintainer's brief. Semver from the person's side: a fix is a patch, a new
 option or behaviour a minor, anything that breaks a document using it (a
 column removed, renamed or retyped, access raised) a major; in doubt, a

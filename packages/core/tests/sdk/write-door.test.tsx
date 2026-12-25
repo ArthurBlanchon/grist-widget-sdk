@@ -22,7 +22,13 @@ async function open() {
   const stored = (id: number, tableId = "Tasks") => emulator.state.tables.get(tableId)!.rows.find((row) => row.id === id)
   /** What someone else writes meanwhile. */
   const colleague = (fields: Record<string, unknown>) => grist.docApi.applyUserActions([["UpdateRecord", "Tasks", 1, fields]])
-  return { w: () => last!, stored, colleague }
+  /** The columns the person maps, and the row they then have. */
+  const map = async (mappings: Record<string, string | string[]>) => {
+    act(() => emulator.setColumnMappings({ Title: "Title", Due: "Due", Cost: "Cost", Owner: "Owner", ...mappings }))
+    await waitFor(() => expect(last?.mappings).toMatchObject(mappings))
+    await waitFor(() => expect(last?.mappedRecord?.Title).toBeTruthy())
+  }
+  return { w: () => last!, stored, colleague, map }
 }
 
 async function refused(write: () => Promise<unknown>): Promise<GristWriteError> {
@@ -49,7 +55,7 @@ describe("a value its column doesn't take", () => {
     expect(said(await refused(() => w().getTable("People").upsert({ require: { Name: 3 } })))).toEqual(["invalid", "Name: not text"])
     expect(said(await refused(() => w().table.update({ id: 1, fields: { gristHelper_Display: "x", Nowhere: 1 } })))).toEqual([
       "invalid",
-      "gristHelper_Display: a formula computes it; Nowhere: no such column",
+      "gristHelper_Display: a formula computes it; Nowhere: no such column, or the access rules hide it: applyActions() writes there, unchecked",
     ])
     expect(stored(1)).toEqual(before)
     expect(w().actionStatus).toBe("error")
@@ -64,6 +70,34 @@ describe("a value its column doesn't take", () => {
     })
     expect(stored(2)).toMatchObject({ Due: 1767571200, Team: ["L", 2, 1], Owner: 0, Cost: ["E", "ZeroDivisionError"] })
     expect(stored(3)).toMatchObject({ Title: "New", Due: 1773619200, Team: ["L", 1] })
+  })
+})
+
+describe("a table the access rules hide", () => {
+  it("takes a new row, as a form's, and an update of it says why it can't be made", async () => {
+    const { w, stored } = await open()
+    const { fetchTable } = grist.docApi
+    // What Grist answers someone who can add to Tasks, and not read it.
+    grist.docApi.fetchTable = async (id) => {
+      const table = await fetchTable(id)
+      return id === "_grist_Tables" ? { ...table, tableId: table.tableId!.map((name) => (name === "Tasks" ? "" : name)) } : table
+    }
+    try {
+      await act(() => w().table.create({ fields: { Title: "2026-03-16", Due: "2026-03-16", Owner: 1, Team: [2] } }))
+      expect(stored(3)).toMatchObject({ Title: "2026-03-16", Due: 1773619200, Owner: 1, Team: ["L", 2] })
+      expect((await refused(() => w().updateRecord(3, { Title: "x" }))).message).toBe("No table Tasks, or the access rules hide it: applyActions() writes there, unchecked.")
+    } finally {
+      grist.docApi.fetchTable = fetchTable
+    }
+  })
+})
+
+describe("a row looked for", () => {
+  it("is not another one, when a value it is looked for by is undefined", async () => {
+    const { w, stored } = await open()
+    await act(() => w().table.upsert({ require: { Owner: 2, Title: undefined }, fields: { Cost: 99 } }))
+    expect(stored(1)).toMatchObject({ Owner: 2, Title: "Ship", Cost: 12.5 })
+    expect(stored(3)).toMatchObject({ Owner: 2, Title: "", Cost: 99 })
   })
 })
 
@@ -103,6 +137,25 @@ describe("a cell that isn't the one the person saw", () => {
   })
 })
 
+describe("a column under another name", () => {
+  it("is compared whichever name `seen` has for it", async () => {
+    const { w, stored, map } = await open()
+    await map({ Title: "constructor" })
+    const row = w().mappedRecord!
+    await act(() => w().table.update({ id: 1, fields: w().mapBack({ ...row, Title: "b" }) }, { seen: row }))
+    expect((await refused(() => w().table.update({ id: 1, fields: { constructor: "c" } }, { seen: row }))).reason).toBe("conflict")
+    await act(() => w().updateRecord({ Title: "c" }, { seen: w().record! }))
+    expect(stored(1)).toMatchObject({ constructor: "c", Title: "Ship" })
+  })
+
+  it("keeps the change made under one of its two names, and a name for several columns gives them all back", async () => {
+    const { w, stored, map } = await open()
+    await map({ Extra: ["Title", "constructor"] })
+    await act(() => w().addRecord({ ...w().mappedRecord!, Title: "Copy" }))
+    expect(stored(3)).toMatchObject({ Title: "Copy", constructor: "a", Cost: 12.5 })
+  })
+})
+
 describe("a cell the access rules hide", () => {
   it("is not updated, `seen` or not", async () => {
     const { w, stored } = await open()
@@ -120,6 +173,31 @@ describe("a record written back", () => {
     // Title is hidden there, Due says "soon" and Cost is an error: null in the record, all three.
     await act(() => w().updateRecord(2, { ...second!, Owner: 1 }))
     expect(stored(2)).toMatchObject({ Title: before!.Title, Due: before!.Due, Cost: before!.Cost, Owner: 1 })
+  })
+
+  it("is written whole in a new row, in another, and over what has changed since", async () => {
+    const { w, stored } = await open()
+    const [first, second] = w().mappedRecords!
+    const values = { Due: 1767571200, Cost: 12.5, Owner: 2, Team: ["L", 1, 2] }
+    await act(() => w().addRecord({ ...first!, Title: "Copy" }))
+    expect(stored(3)).toMatchObject({ ...values, Title: "Copy" })
+    await act(() => w().updateRecord(3, { Title: "Edited", Due: null, Team: null }))
+    await act(() => w().updateRecord(3, { ...first! }))
+    expect(stored(3)).toMatchObject({ ...values, Title: "Ship" })
+    // An undo: the row as it was before.
+    await act(() => w().updateRecord(1, { Title: "Edited", Cost: 0 }))
+    await act(() => w().updateRecord(1, first!))
+    expect(stored(1)).toMatchObject({ ...values, Title: "Ship" })
+    // What can't be read can't be copied, and says so.
+    expect(said(await refused(() => w().addRecord({ ...second! })))).toEqual(["invalid", "Title: not a value: CENSORED; Due: not a value: soon; Cost: not a value: #DIV/0!"])
+  })
+
+  it("leaves a colleague's change where the person changed nothing, with `seen`", async () => {
+    const { w, stored, colleague } = await open()
+    const row = w().mappedRecord!
+    await act(() => colleague({ Due: 86400 }))
+    await act(() => w().updateRecord({ ...row, Title: "Mine" }, { seen: row }))
+    expect(stored(1)).toMatchObject({ Title: "Mine", Due: 86400 })
   })
 })
 
@@ -160,5 +238,7 @@ describe("one way to fail", () => {
     renderWithGrist(<Probe />, { widget: plain as unknown as GristWidget, emulator: { document: tasks, widgetInteraction: { access_level: "full" } } })
     await waitFor(() => expect(last?.status).toBe("ready"))
     expect((await refused(() => last!.table.update({ id: 1, fields: { Cost: 1 } }, { seen: { id: 1, cells: {} } }))).reason).toBe("invalid")
+    // A row without cells, as such a widget has.
+    expect((await refused(() => last!.updateRecord({ Cost: 1 }, { seen: { id: 1 } as never }))).reason).toBe("invalid")
   })
 })

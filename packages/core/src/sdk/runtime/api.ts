@@ -7,6 +7,7 @@
 import { sectionReadOptions, sectionView } from "./host"
 import { loadColumnMetadataByTable, type ReplicaTableColumnMetaLite } from "../helpers/build-replica-document"
 import { isGristNoiseColumn, type GristNoiseColumnsOptions } from "../helpers/grist-columns-filters"
+import { isCell } from "../helpers/grist-cell"
 import { fetchAttachmentBlob, getAttachmentDownloadUrl, type GristFetchedAttachmentBlob } from "../helpers/grist-attachment-download"
 import { uploadGristAttachment, type GristAttachmentUploadResult } from "../helpers/grist-attachment-upload"
 import { clearGristAccessTokenCache, fetchWithGristAuth } from "../helpers/grist-fetch-with-auth"
@@ -29,10 +30,11 @@ import type {
   GristTableUpdateRecord,
   GristUpdateOptions,
 } from "../types"
+import { byRealId } from "./derive"
 import { readWidgetOptions, writeWidgetOptions } from "./options-version"
 import { CELLS, inOrder, oneRow, sectionRows, SHOWN, tableRows, type GristRow } from "./rows"
 import { stableJson, type GristRuntime } from "./runtime"
-import { checkRecords, GristWriteError, storeRecords } from "./write-door"
+import { AROUND, changedRecords, checkRecords, GristWriteError, storeRecords } from "./write-door"
 
 export type ListTablesOptions = {
   /** Include Grist's own tables (`_grist_*`, `GristHidden_*`). */
@@ -181,10 +183,10 @@ export function createGristApi(runtime: GristRuntime): GristApi {
   }
 
   /** The table's columns, asked at each write: one whose type has just changed would store something else. */
-  const columnsOf = async (tableId: string) => {
+  const columnsOf = async (tableId: string, adds: boolean) => {
     const columns = (await allColumns()).get(tableId)
-    if (!columns) throw new Error(`Grist gave no column for the table ${tableId}.`)
-    return columns
+    if (!columns && !adds) throw new GristWriteError("invalid", [], `No table ${tableId}, or the access rules hide it: ${AROUND}.`)
+    return columns ?? new Map<string, ReplicaTableColumnMetaLite>()
   }
 
   /**
@@ -215,30 +217,38 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       records: T | T[],
       { seen, alert, ...options }: O & GristUpdateOptions<GristSeenRow | readonly GristSeenRow[]>,
       to: (ops: GristTableOperations, records: T | T[], options: object) => Promise<R>,
-      exist = false
+      does: "add" | "update" | "upsert"
     ) =>
       write(() => {
         const ops = resolve()
+        const oneOrAll = (list: T[]) => (Array.isArray(records) ? list : list[0]!)
         if (!runtime.options.cells) {
           if (seen) throw new GristWriteError("invalid", [], "`seen` compares cells, and this widget doesn't read its rows as cells.")
           return to(ops, records, options)
         }
         return (async () => {
           const tableId = await ops.getTableId()
-          const columns = await columnsOf(tableId)
-          const stored = storeRecords([records].flat() as T[], columns)
-          if (exist && stored.length) {
-            const rows = stored as unknown as GristTableUpdateRecord[]
-            checkRecords(rows, columns, await rowsNow(ops, tableId, rows, Boolean(seen)), seen && [seen].flat())
-          }
-          return to(ops, Array.isArray(records) ? stored : stored[0]!, options)
+          const columns = await columnsOf(tableId, does === "add")
+          const given = [records].flat() as T[]
+          if (does !== "update") return to(ops, oneOrAll(storeRecords(given, columns, does === "add")), options)
+
+          const rows = given as unknown as GristTableUpdateRecord[]
+          const now = await rowsNow(ops, tableId, rows, Boolean(seen) || rows.some(({ fields }) => Object.values(fields).some(isCell)))
+          const { currentTableId, mappings } = runtime.getState()
+          // A mapped record too says what the section's cells were, under the widget's own names.
+          const were = seen && [seen].flat().map(({ id, cells }) => ({ id, cells: tableId === currentTableId ? { ...byRealId(cells, mappings), ...cells } : cells }))
+          const stored = storeRecords(changedRecords(rows, columns, now, were), columns)
+          checkRecords(stored, columns, now, were)
+          // Nothing changed: Grist has nothing to do.
+          if (!stored.some(({ fields }) => Object.keys(fields).length)) return undefined as R
+          return to(ops, oneOrAll(stored as unknown as T[]), options)
         })()
       }, alert)
     return {
       getTableId: () => resolve().getTableId(),
-      create: ((records: GristTableNewRecord | GristTableNewRecord[], opts = {}) => send(records, opts, (ops, stored, options) => ops.create(stored as GristTableNewRecord, options))) as GristTableOperations["create"],
-      update: (records, opts = {}) => send(records, opts, (ops, stored, options) => ops.update(stored, options), true),
-      upsert: (records, opts = {}) => send(records, opts, (ops, stored, options) => ops.upsert(stored, options)),
+      create: ((records: GristTableNewRecord | GristTableNewRecord[], opts = {}) => send(records, opts, (ops, stored, options) => ops.create(stored as GristTableNewRecord, options), "add")) as GristTableOperations["create"],
+      update: (records, opts = {}) => send(records, opts, (ops, stored, options) => ops.update(stored, options), "update"),
+      upsert: (records, opts = {}) => send(records, opts, (ops, stored, options) => ops.upsert(stored, options), "upsert"),
       destroy: (ids) => write(() => resolve().destroy(ids)),
     }
   }

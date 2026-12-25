@@ -22,6 +22,11 @@ each guarded against some of this, in their own way, and lost the rest.
   So is one for a column a formula computes, or that doesn't exist.
 - **An update doesn't write over a hidden cell.** Nobody can want to replace
   what they can't see.
+- **A record can be written back whole,** and loses nothing. A value left as
+  it was stands for its cell: over that same cell nothing is written, and
+  anywhere else, a new row, another one, the same one since changed, it is
+  written as any value. A hidden cell or an error, `null` in the record, so
+  stays as it is there, and is refused elsewhere, where it would be lost.
 - **`seen` is optional.** With it, a cell that changed since is a conflict,
   and the error gives its value now, enough to offer "keep mine" or "take
   theirs". Keeping mine is the same call with `seen` brought up to date, never
@@ -48,5 +53,10 @@ each guarded against some of this, in their own way, and lost the rest.
   mapped columns are compared from the browser's memory. Any other column or
   table is read whole, and only when `seen` is given: without it, a hidden
   cell there isn't noticed, nor is one in a row that `upsert` finds.
+- **A table or a column hidden whole** isn't in what Grist says of the
+  document. A new row goes through, for a form that people fill without seeing
+  the answers: each value is sent as it says it is, and Grist, which knows the
+  column, reads it right or refuses a name that doesn't exist. An update is
+  refused, since nothing can be compared; `applyActions` makes it.
 - A widget that doesn't read cells yet gets the one way to fail, and no
   check. It is refused `seen`, rather than have it ignored.

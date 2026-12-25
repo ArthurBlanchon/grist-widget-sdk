@@ -340,7 +340,7 @@
     {
       "name": "GristSeenRow",
       "kind": "type",
-      "summary": "A row as a widget read it: `w.record`, `w.mappedRecord`, one of `w.records` or of `fetchRows()`."
+      "summary": "A row as a widget read it: `w.record`, `w.mappedRecord`, one of `w.records`, `w.mappedRecords` or `fetchRows()`."
     },
     {
       "name": "GristTableNewRecord",

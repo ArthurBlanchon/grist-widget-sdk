@@ -67,7 +67,7 @@ widget says what to change in Grist.
 | `mappedRecords` | `TMapped[] \| null` | Every row of the section, like `mappedRecord`. |
 | `cellIssues` | `readonly GristCellIssue[]` | The mapped cells that don't match their declared type (or `schema`): `{ rowId, column, message, value }`. Such a cell is `null` in the mapped records. |
 | `resolveMappedColumnId(name)` | `(name: string) => string` | The Grist column id mapped to `name`, or `name`. |
-| `mapBack(patch)` | `(patch: Partial<TMapped>) => Record<string, unknown>` | A patch under declared names as real column ids, each value encoded for its declared type (a list to `["L", ...]`, a `Date` to seconds); `allowMultiple` columns can't be written back and are skipped (an alert names them). |
+| `mapBack(patch)` | `(patch: Partial<TMapped>) => Record<string, unknown>` | A patch under declared names as real column ids, each value encoded for its declared type (a list to `["L", ...]`, a `Date` to seconds); `allowMultiple` columns can't be written back and are skipped (an alert names them). In a widget that reads cells it only renames: pass its result to `w.table`, which encodes, not to `applyActions`. |
 | `updateRecord(patch)`, `updateRecord(rowId, patch)` | `Promise<void>` | Writes a patch under declared names to the selected row (or to `rowId`): `mapBack` and `table.update` in one call. Rejects when no row is selected and none is given. A last argument, `{ seen: row }`, [refuses to write over a change](/docs/sdk/guide/writing-data#without-writing-over-someone-elses-change). |
 | `addRecord(patch)` | `Promise<number>` | Adds a row to the section's table from a patch under declared names; resolves to its row id. |
 

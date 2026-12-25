@@ -16,6 +16,7 @@ import {
   deriveColumnMappingStatus,
   deriveError,
   deriveStatus,
+  byRealId,
   mapBackPatch,
   type GristWidgetStatus,
 } from "./runtime/derive"
@@ -83,14 +84,16 @@ export type UseGristResult<TRow = Record<string, unknown>, TMapped = Record<stri
   resolveMappedColumnId: (name: string) => string
   /**
    * A patch under declared names, as real column ids for a write, each value
-   * encoded for its declared type (multi-column mappings are skipped).
+   * encoded for its declared type (multi-column mappings are skipped). In a
+   * widget that reads cells it only renames, for `table.update`, which
+   * encodes: `applyActions` would store its lists and dates as errors.
    */
   mapBack: (patch: Partial<TMapped>) => Record<string, unknown>
   /**
    * Writes a patch under declared names to the selected row (or to `rowId`),
    * encoded for each declared type: `mapBack` + `table.update` in one call.
-   * Rejects when no row is selected. With `{ seen: row }`, the mapped record
-   * the person had on screen, it doesn't write over what someone changed since.
+   * Rejects when no row is selected. With `{ seen: row }`, the record the
+   * person had on screen, it doesn't write over what someone changed since.
    */
   updateRecord: {
     (patch: GristRecordPatch<TMapped>, options?: GristUpdateOptions): Promise<void>
@@ -205,6 +208,14 @@ function useRows<TMapped>(state: GristRuntimeState, runtime: GristRuntime): Mapp
   return decoded ?? (cells as Mapped<TMapped>)
 }
 
+/** A patch by real column ids. The alerts name what is left out. */
+function mapBackOn(runtime: GristRuntime, patch: Record<string, unknown>): Record<string, unknown> {
+  const { mappings, mapBackSkipped } = runtime.getState()
+  const { fields, skipped } = mapBackPatch(patch, mappings ?? EMPTY_MAPPINGS, runtime.options)
+  if (mapBackSkipped.join("\0") !== skipped.join("\0")) runtime.update({ mapBackSkipped: skipped })
+  return fields
+}
+
 type RecordWrites = Pick<UseGristResult, "updateRecord" | "addRecord">
 
 /** `updateRecord` / `addRecord`: stable, reading the mappings and the selection when called. */
@@ -212,11 +223,11 @@ function recordWrites(connection: GristContextValue): RecordWrites {
   const { runtime, api } = connection
   const fieldsOf = (patch: Record<string, unknown>) => {
     const { id: _id, ...rest } = patch
-    return mapBackPatch(rest, runtime.getState().mappings ?? EMPTY_MAPPINGS, runtime.options).fields
+    return mapBackOn(runtime, rest)
   }
   /** A write that names its columns as the widget declares them, in its error too. Handled: the alerts show it. */
   const named = <T>(writing: Promise<T>): Promise<T> => {
-    const names = new Map(Object.entries(runtime.getState().mappings ?? {}).map(([name, real]) => [real, name]))
+    const names = new Map(Object.entries(runtime.getState().mappings ?? {}).flatMap(([name, real]) => [real].flat().map((id) => [id, name])))
     const done = writing.catch((err: unknown) => {
       if (!(err instanceof GristWriteError) || !err.cells.length) throw err
       throw new GristWriteError(err.reason, err.cells.map((cell) => ({ ...cell, column: names.get(cell.column) ?? cell.column })))
@@ -225,10 +236,7 @@ function recordWrites(connection: GristContextValue): RecordWrites {
     return done
   }
   /** The row it was, under its real column ids. */
-  const seenIn = ({ id, cells }: GristSeenRow): GristSeenRow => {
-    const real = (name: string) => runtime.getState().mappings?.[name]
-    return { id, cells: Object.fromEntries(Object.entries(cells).map(([name, cell]) => [typeof real(name) === "string" ? (real(name) as string) : name, cell])) }
-  }
+  const seenIn = ({ id, cells }: GristSeenRow): GristSeenRow => ({ id, cells: byRealId(cells, runtime.getState().mappings) })
   const updateRecord = ((a: number | Record<string, unknown>, b?: Record<string, unknown>, c?: GristUpdateOptions) => {
     const rowId = typeof a === "number" ? a : runtime.getState().record?.id
     const [patch, { seen, alert } = {}] = typeof a === "number" ? [b ?? {}, c] : [a, b as GristUpdateOptions | undefined]
@@ -297,15 +305,7 @@ function useGristResult<TRow, TMapped>(connection: GristContextValue): UseGristR
     },
     [mappings]
   )
-  const mapBack = useCallback(
-    (patch: Partial<TMapped>) => {
-      const { fields, skipped } = mapBackPatch(patch as Record<string, unknown>, mappings, runtime.options)
-      const previous = runtime.getState().mapBackSkipped
-      if (previous.join("\0") !== skipped.join("\0")) runtime.update({ mapBackSkipped: skipped })
-      return fields
-    },
-    [mappings, runtime]
-  )
+  const mapBack = useCallback((patch: Partial<TMapped>) => mapBackOn(runtime, patch as Record<string, unknown>), [runtime])
   const mapped = useRows<TMapped>(state, runtime)
   const writes = useMemo(() => recordWrites(connection), [connection])
   return useMemo(

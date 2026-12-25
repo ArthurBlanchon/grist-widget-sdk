@@ -7,7 +7,7 @@
  */
 
 import type { ReplicaTableColumnMetaLite } from "../helpers/build-replica-document"
-import { readGristCell, storeGristValue, type GristCell, type GristStored } from "../helpers/grist-cell"
+import { isCell, mapKeys, readGristCell, storeGristValue, type GristCell, type GristStored } from "../helpers/grist-cell"
 import { plainText } from "../helpers/grist-cell-text"
 import type { GristSeenRow, GristTableUpdateRecord } from "../types"
 import { same } from "./rows"
@@ -49,11 +49,19 @@ export class GristWriteError extends Error {
   }
 }
 
+/** @internal What an update that the door can't check is told. */
+export const AROUND = "applyActions() writes there, unchecked"
+
 type Columns = ReadonlyMap<string, ReplicaTableColumnMetaLite>
 type Fields = Record<string, unknown>
 
-/** The records with their values as Grist stores them. Undefined leaves a cell as it is. */
-export function storeRecords<T extends { id?: number; fields?: Fields; require?: Fields }>(records: T[], columns: Columns): T[] {
+/**
+ * The records with their values as Grist stores them. Undefined leaves a cell
+ * as it is. `adds`: they are new rows, which can fill a column that the
+ * access rules hide. Nothing says its type here, or that it exists: Grist
+ * knows both, and is sent the value as it says it is.
+ */
+export function storeRecords<T extends { id?: number; fields?: Fields; require?: Fields }>(records: T[], columns: Columns, adds = false): T[] {
   const cells: GristWriteCell[] = []
   const store = (rowId: number | null, fields: Fields, check: (column: ReplicaTableColumnMetaLite | undefined) => string | false | undefined) => {
     const out: Fields = {}
@@ -67,12 +75,14 @@ export function storeRecords<T extends { id?: number; fields?: Fields; require?:
     }
     return out
   }
-  const writable = (column: ReplicaTableColumnMetaLite | undefined) => (column ? column.isFormula && column.formula && "a formula computes it" : "no such column")
+  const writable = (column: ReplicaTableColumnMetaLite | undefined) =>
+    column ? column.isFormula && column.formula && "a formula computes it" : !adds && `no such column, or the access rules hide it: ${AROUND}`
   const stored = records.map((record) => ({
     ...record,
     ...(record.fields && { fields: store(record.id ?? null, record.fields, writable) }),
     // What an upsert looks for may be a row's id, or what a formula gives.
-    ...(record.require && { require: store(null, record.require, () => undefined) }),
+    // One left undefined is looked for empty: without it, other rows would match.
+    ...(record.require && { require: store(null, mapKeys(record.require, (value) => value ?? null), () => undefined) }),
   }))
   if (cells.length) throw new GristWriteError("invalid", cells)
   return stored
@@ -82,6 +92,24 @@ export function storeRecords<T extends { id?: number; fields?: Fields; require?:
 function sameCell(a: GristCell, b: GristCell, type: string | undefined): boolean {
   const [x, y] = [storeGristValue(a, type), storeGristValue(b, type)]
   return x.ok && y.ok ? same(x.stored, y.stored) : a.kind === b.kind && plainText(a) === plainText(b)
+}
+
+/**
+ * The records without the cells they give back as they were `seen`, or as they
+ * are `now`: in a record that was read and is written whole, what the person
+ * left alone. A column goes from every row or from none, since Grist takes a
+ * list only when its records have the same fields.
+ */
+export function changedRecords(records: GristTableUpdateRecord[], columns: Columns, now: ReadonlyMap<number, Fields>, seen?: readonly GristSeenRow[]): GristTableUpdateRecord[] {
+  const read = new Map(seen?.map((row) => [row.id, row.cells]))
+  const left = (column: string) =>
+    records.every(({ id, fields }) => {
+      const [given, raw, type] = [fields[column], now.get(id)?.[column], columns.get(column)?.type]
+      const was = read.get(id)?.[column] ?? (raw === undefined ? null : readGristCell(raw, type))
+      return isCell(given) && isCell(was) && sameCell(given, was, type)
+    })
+  const leave = new Set(records.flatMap(({ fields }) => Object.keys(fields)).filter(left))
+  return leave.size ? records.map(({ id, fields }) => ({ id, fields: Object.fromEntries(Object.entries(fields).filter(([column]) => !leave.has(column))) })) : records
 }
 
 /**

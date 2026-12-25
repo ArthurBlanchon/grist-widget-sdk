@@ -134,6 +134,7 @@ export type GristTableUpsertRecord = {
 
 /** Options accepted by `TableOperations.create / update`. */
 export type GristTableOpOptions = {
+  /** Grist reads a text by its column's type. Of no use where rows are read as cells: a text a column doesn't take is refused before. */
   parseStrings?: boolean
   /**
    * False when the caller shows a failure itself: the SDK then shows no alert,
@@ -142,7 +143,7 @@ export type GristTableOpOptions = {
   alert?: boolean
 }
 
-/** A row as a widget read it: `w.record`, `w.mappedRecord`, one of `w.records` or of `fetchRows()`. */
+/** A row as a widget read it: `w.record`, `w.mappedRecord`, one of `w.records`, `w.mappedRecords` or `fetchRows()`. */
 export type GristSeenRow = { id: number; cells: Readonly<Record<string, GristCell | GristCell[] | undefined>> }
 
 /** What the person had on screen when they made the change, for `table.update` and `updateRecord`. */

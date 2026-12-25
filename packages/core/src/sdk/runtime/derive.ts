@@ -67,6 +67,12 @@ export function deriveColumnMappingStatus(
   return validateColumnMappings(columns, mappings)
 }
 
+/** The column, or columns, mapped to a name; the name itself when none is ("constructor" is one like another). */
+function realOf(mappings: GristWidgetColumnMap | null, name: string): string | string[] {
+  const real = mappings?.[name]
+  return (typeof real === "string" && real) || Array.isArray(real) ? real : name
+}
+
 /**
  * A logical-name patch as real column ids, for a write, each value encoded
  * for its declared type (`encodeGristCell`: lists, dates, references), so
@@ -74,9 +80,9 @@ export function deriveColumnMappingStatus(
  * several Grist columns (`allowMultiple`) can't be written back and is
  * reported in `skipped`; a name with no mapping passes through unchanged.
  *
- * With `cells`, the write door encodes (write-door.ts). A record written back
- * brings its `cells`: only what isn't as they say is written, so a hidden
- * cell or an error, null in the record, stays as it is.
+ * With `cells`, the write door encodes (write-door.ts), and such a column
+ * takes back the list it gave. A record brings its `cells`: a value left as it
+ * was stands for its cell, which says what a null was, hidden or an error.
  */
 export function mapBackPatch(
   patch: Record<string, unknown>,
@@ -87,16 +93,28 @@ export function mapBackPatch(
   const skipped: string[] = []
   const read = cells ? (patch.cells as Record<string, GristCell | GristCell[]> | undefined) : undefined
   for (const [name, value] of Object.entries(patch)) {
-    if (value === undefined || (cells && name === "cells")) continue
-    const real = mappings[name]
-    const declared = columns?.find((c) => nameOf(c) === name)
-    const [type, was] = [declared && typeOf(declared), read?.[name]]
-    if (was && same(value, Array.isArray(was) ? was.map((cell) => plain(cell, type)) : plain(was, type))) continue
-    if (Array.isArray(real)) {
+    // The row's own, in a record that was read.
+    if (value === undefined || (cells && (name === "id" || name === "cells"))) continue
+    const real = realOf(mappings, name)
+    const values = Array.isArray(real) ? value : [value]
+    if (Array.isArray(real) && !(cells && Array.isArray(value) && value.length === real.length)) {
       skipped.push(name)
       continue
     }
-    fields[typeof real === "string" && real ? real : name] = declared && !cells ? encodeGristCell(type, value) : value
+    const declared = columns?.find((c) => nameOf(c) === name)
+    const type = declared && typeOf(declared)
+    for (const [i, id] of [real].flat().entries()) {
+      const given = (values as unknown[])[i]
+      const was = [read?.[name] ?? []].flat()[i]
+      const left = was && same(given, plain(was, type))
+      // The column may be under a second name, which was changed.
+      if (left && Object.keys(fields).includes(id)) continue
+      fields[id] = left ? was : declared && !cells ? encodeGristCell(type, given) : given
+    }
   }
   return { fields, skipped }
 }
+
+/** A row's cells by their real column ids, from the widget's own names. */
+export const byRealId = <T>(cells: Readonly<Record<string, T | T[]>> | undefined, mappings: GristWidgetColumnMap | null): Record<string, T> =>
+  Object.fromEntries(Object.entries(cells ?? {}).flatMap(([name, cell]) => [realOf(mappings, name)].flat().map((id, i) => [id, [cell].flat()[i] as T])))

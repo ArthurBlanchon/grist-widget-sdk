@@ -236,8 +236,8 @@ function secondsOf(day: unknown): number | null {
 /** Grist's formulas read a date and time on its column's clock: both have to be a date they know. */
 const isInstant = (date: Date, timezone: string): boolean => isGristDate(date.getTime()) && isGristDate(date.getTime() + offsetAt(date.getTime(), timezone))
 
-/** Whether a value is a cell, and not a dict of the document's own with a "kind": that one has keys no cell has. */
-function isCell(value: unknown): value is GristCell {
+/** @internal Whether a value is a cell, and not a dict of the document's own with a "kind": that one has keys no cell has. */
+export function isCell(value: unknown): value is GristCell {
   if (typeof value !== "object" || value === null) return false
   const fields = FIELDS.get((value as GristCell).kind)
   return !!fields && Object.keys(value).every((key) => key === "kind" || fields.includes(key))

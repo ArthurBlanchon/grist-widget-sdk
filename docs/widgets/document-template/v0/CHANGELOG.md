@@ -2,6 +2,11 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.4.2 (2026-12-25)
+
+- Its parts are 4 px further apart, the spacing every widget of the catalog now has. Nothing else changes on screen.
+- In a formula's dictionary, a record reads as in Grist (`People[2]`).
+
 ## 0.4.1 (2026-12-23)
 
 - A date and time reads with its time, on its column's clock. A meeting on November 30 at 9:30 PM in New York was written 12/1/2026: the wrong day, and no time. A template that wrote the time in a column of its own beside it may now show it twice.

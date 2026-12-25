@@ -1,8 +1,8 @@
 {
   "slug": "duplicate-finder",
-  "version": "0.4.2",
-  "commit": "2c48ef6a917a678587305573052f7ea3eeb99a85",
-  "released": "2026-12-23T23:36:15.397Z",
-  "changes": "- Nothing changes on screen.\n- An older version's own address now opens the newest one, at `v0`: the site no longer serves the versions it replaced, nor their faults. A document set to `v0` or `latest` sees no difference. To stay on one version, host a copy: https://gristwidgets.com/docs/use/organisations/.",
+  "version": "0.5.0",
+  "commit": "39054023b9d3a776c22baeb0a010a706340cc693",
+  "released": "2026-12-25T09:22:02.161Z",
+  "changes": "- In a group, each row's keys are written as you read them: a date in your language, a toggle as Yes or No, a number with your decimal mark, a list's items with commas, and \"(blank)\" for an empty one.\n- The radio buttons are the theme's, not the browser's.",
   "changelog": "CHANGELOG.md"
 }

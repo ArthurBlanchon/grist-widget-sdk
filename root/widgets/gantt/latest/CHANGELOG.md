@@ -2,6 +2,15 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.8.0 (2026-12-25)
+
+- In a task's panel, an Attachments column is a files field: the row's files with their names, an image as its thumbnail; a file opens large (an image or a PDF, each with its download, another type as a link to download), the next and the previous a key away; files are added by a button, a drop or a paste, and removed by their button. The cell changes on Save, with the other fields. A document open read-only shows the files, with nothing to add or remove.
+- To read and add those files, the widget now calls the document's own Grist server, with the short-lived access token Grist gives a widget with full access, which it already asked for. These are its only network calls. Its Content Security Policy now allows calls to web servers, because no build can know your Grist's address; the widget calls only your Grist.
+- A cell the document's access rules hide from you reads `CENSORED` in the panel, as in Grist; it can't be edited and Save never writes it.
+- While a bar's end is dragged, the date shown follows your language's order: `4 déc. 2026` in French, where it read `déc. 04, 2026`.
+- In the settings, the rows are a few pixels further apart.
+- About 5 KB less to download when the widget opens (168 KB).
+
 ## 0.7.4 (2026-12-23)
 
 - Faster on a large table: with 5,000 tasks, a change in the document held the chart for 0.7 seconds; it takes about 0.1.

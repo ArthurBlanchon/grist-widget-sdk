@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.3.3 (2026-12-25)
+
+- In the gallery, a file that isn't an image shows an icon and its type (PDF, XLSX), where its tile said "File". Nothing else changes: the tiles and the previews are now the catalog's shared components, the ones the Record editor's files field uses.
+
 ## 0.3.2 (2026-12-23)
 
 - Nothing changes on screen.

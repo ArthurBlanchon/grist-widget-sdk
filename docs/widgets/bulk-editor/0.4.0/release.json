@@ -1,0 +1,8 @@
+{
+  "slug": "bulk-editor",
+  "version": "0.4.0",
+  "commit": "39054023b9d3a776c22baeb0a010a706340cc693",
+  "released": "2026-12-25T09:21:58.667Z",
+  "changes": "- A Reference column's new value is chosen among the rows it can point to, and named by that row before you confirm. A text column set to wrap takes several lines.\n- Undo puts back what each cell held (a reference's row, a time with its seconds, text in a date column), on the column it changed. It is offered only while that column is mapped.\n- A row whose cell the document's access rules hide from you is never written: the widget leaves it out and says how many rows are.\n- The rows a change would touch are counted on what the table holds now. When the table, or the rows a reference can point to, can't be read, the widget says so and offers Try again.",
+  "changelog": "CHANGELOG.md"
+}

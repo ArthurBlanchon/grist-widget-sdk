@@ -1,8 +1,0 @@
-{
-  "slug": "gantt",
-  "version": "0.7.4",
-  "commit": "2c48ef6a917a678587305573052f7ea3eeb99a85",
-  "released": "2026-12-23T23:36:17.340Z",
-  "changes": "- Faster on a large table: with 5,000 tasks, a change in the document held the chart for 0.7 seconds; it takes about 0.1.\n- An older version's own address now opens the newest one, at `v0`: the site no longer serves the versions it replaced, nor their faults. A document set to `v0` or `latest` sees no difference. To stay on one version, host a copy: https://gristwidgets.com/docs/use/organisations/.",
-  "changelog": "CHANGELOG.md"
-}

@@ -2,6 +2,11 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.5.0 (2026-12-25)
+
+- In a group, each row's keys are written as you read them: a date in your language, a toggle as Yes or No, a number with your decimal mark, a list's items with commas, and "(blank)" for an empty one.
+- The radio buttons are the theme's, not the browser's.
+
 ## 0.4.2 (2026-12-23)
 
 - Nothing changes on screen.

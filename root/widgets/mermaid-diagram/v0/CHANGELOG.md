@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.4.3 (2026-12-25)
+
+- Its parts are 4 px further apart, the spacing every widget of the catalog now has. Nothing else changes.
+
 ## 0.4.2 (2026-12-23)
 
 - Nothing changes on screen.

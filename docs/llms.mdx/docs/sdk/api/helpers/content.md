@@ -34,9 +34,21 @@ decodeGristValue(["L", 1, 2], { type: "RefList:Tasks" })
 
 decodeGristValue(["E", "TypeError", "expected number"], { type: "Numeric" })
 // → { __error: true, type: "TypeError", message: "expected number" }
+
+decodeGristValue(["O", { n: 3, day: ["d", 0] }])
+// → { day: a Date, n: 3 }, a formula's dict
+
+decodeGristValue(["C"], { type: "Text" })
+// → { __censored: true }, a cell the document's access rules hide
 ```
 
 If `column` is omitted, the codec applies type-inference based on the tag.
+
+Give it a cell as Grist stores it (from `docApi.fetchTable`, or a read with
+`keepEncoded`), not one the plugin API already decoded: a decoded list of one
+choice, `["C"]`, would read as a hidden cell. Tell a marker by what it has
+(`"__ref" in value`), not by what it lacks: an object can also be a formula's
+dict.
 
 ### `encodeGristValue(value, column)` [#encodegristvaluevalue-column]
 
@@ -71,7 +83,8 @@ A decoded cell as text, for wherever a cell is read rather than edited: a
 card's line, a merged letter, a search. A number and a date are written as
 `locale` writes them (the date on its UTC day), a list is joined with
 commas, `true` is "✓", and an empty cell or `false` is `""`. A formula's
-error is written as Grist's cell shows it (`#DIV/0!`).
+error (`#DIV/0!`) and a cell the access rules hide (`CENSORED`) are written
+as Grist's cell shows them, a formula's dict as JSON.
 
 A date and time needs its column's time zone: a `Date` that carries a
 `timezone` is written with its time, on that clock

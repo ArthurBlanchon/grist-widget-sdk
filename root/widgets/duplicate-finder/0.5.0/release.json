@@ -1,0 +1,8 @@
+{
+  "slug": "duplicate-finder",
+  "version": "0.5.0",
+  "commit": "39054023b9d3a776c22baeb0a010a706340cc693",
+  "released": "2026-12-25T09:22:02.161Z",
+  "changes": "- In a group, each row's keys are written as you read them: a date in your language, a toggle as Yes or No, a number with your decimal mark, a list's items with commas, and \"(blank)\" for an empty one.\n- The radio buttons are the theme's, not the browser's.",
+  "changelog": "CHANGELOG.md"
+}

@@ -2,6 +2,13 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.4.0 (2026-12-25)
+
+- A Reference column's new value is chosen among the rows it can point to, and named by that row before you confirm. A text column set to wrap takes several lines.
+- Undo puts back what each cell held (a reference's row, a time with its seconds, text in a date column), on the column it changed. It is offered only while that column is mapped.
+- A row whose cell the document's access rules hide from you is never written: the widget leaves it out and says how many rows are.
+- The rows a change would touch are counted on what the table holds now. When the table, or the rows a reference can point to, can't be read, the widget says so and offers Try again.
+
 ## 0.3.4 (2026-12-23)
 
 - Nothing changes on screen.

@@ -31,7 +31,7 @@ attachment [helpers](/docs/sdk/api/helpers), and the [types](/docs/sdk/api/types
 
 | Name | Kind | What it is |
 | --- | --- | --- |
-| `cellText` | function | A decoded cell as text in `locale`: numbers and dates as the language writes them, a list joined with commas, a boolean as a check mark or nothing, an empty cell as "", a formula's error as Grist shows it. A date that carries a `timezone` (a DateTime) is written with its time, on that clock. For a card's line, a merged letter, a search: wherever a cell is read rather than edited.<br/>`cellText(value: unknown, locale: string): string` |
+| `cellText` | function | A decoded cell as text in `locale`: numbers and dates as the language writes them, a list joined with commas, a boolean as a check mark or nothing, an empty cell as "", a formula's error or a cell the access rules hide as Grist shows it, a formula's dict as JSON. A date that carries a `timezone` (a DateTime) is written with its time, on that clock. For a card's line, a merged letter, a search: wherever a cell is read rather than edited.<br/>`cellText(value: unknown, locale: string): string` |
 | `checkGristCell` | function | Checks one value against a Grist column type (`"Numeric"`, `"Ref:People"`, `"Text,Ref"`), as typed reads do: the value the type promises, or why it doesn't fit.<br/>`checkGristCell(type: string \| undefined, value: unknown, options?: { encoded?: boolean; }): GristCellCheck` |
 | `decodeGristValue` | function | Decodes a Grist cell value into an idiomatic JS value.<br/>`decodeGristValue(value: unknown, column?: GristReplicaColumn): GristDecodedValue` |
 | `defineGristWidget` | function | Declares a widget. The `const` type parameter keeps the column names and types literal, so the mapped record is typed with no annotation, no `as const` and no generics.<br/>`defineGristWidget<const D extends GristWidgetDefinition>(definition: D): GristWidget<D>` |
@@ -58,7 +58,7 @@ attachment [helpers](/docs/sdk/api/helpers), and the [types](/docs/sdk/api/types
 | `GristColumnsToMap` | type | Argument shape for `grist.ready({ columns })`. |
 | `GristColumnToMap` | type | Single-column declaration in `grist.ready({ columns })`. Mirrors Grist `ColumnToMap`. See https://support.getgrist.com/code/interfaces/grist_plugin_api.ColumnToMap/ |
 | `GristCursorPos` | type | Argument to `grist.setCursorPos` (subset of Grist `CursorPos`). |
-| `GristDecodedValue` | type | A cell as `decodeGristValue` returns it: plain values, `Date`s and lists, or an error or a reference marker. |
+| `GristDecodedValue` | type | A cell as `decodeGristValue` returns it: plain values, `Date`s, lists and a formula's dict, or the marker of an error, a reference or a cell the access rules hide. |
 | `GristDocumentMode` | type | How row bodies were populated when the replica document was built (hint only). Loaders should still treat omitted `rows` like `[]` via `normalizeReplicaTableInput`. |
 | `GristEncodedAttachmentList` | type | An Attachments cell as Grist writes it: `["L", ...ids]`. |
 | `GristEncodedError` | type | `["E", "ErrorClass", "message", traceback?]` — Grist error sentinel. |

@@ -2,6 +2,15 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.17.0 (2026-12-25)
+
+- In a card's panel, an Attachments column is a files field: the row's files with their names, an image as its thumbnail; a file opens large (an image or a PDF, each with its download, another type as a link to download), the next and the previous a key away; files are added by a button, a drop or a paste, and removed by their button. The cell changes on Save, with the other fields. A document open read-only shows the files, with nothing to add or remove.
+- To read and add those files, the widget now calls the document's own Grist server, with the short-lived access token Grist gives a widget with full access, which it already asked for. These are its only network calls. Its Content Security Policy now allows calls to web servers, because no build can know your Grist's address; the widget calls only your Grist.
+- A cell the document's access rules hide from you reads `CENSORED` in the panel, as in Grist; it can't be edited and Save never writes it.
+- On a card, a number reads as its column's format in Grist gives it: separators, a percentage, a currency the column names, its decimals, a negative in parentheses. A currency the column leaves to the document is written without its symbol.
+- A date and time, among a card's fields and as its due date, reads on its column's time zone, as Grist shows it. It read on your computer's.
+- About 12 KB more to download when the widget opens (159 KB): the files field and the window a file opens in.
+
 ## 0.16.7 (2026-12-23)
 
 - Faster on a large table: with 5,000 cards, a change in the document held the board for 0.2 seconds; it takes under 0.1.

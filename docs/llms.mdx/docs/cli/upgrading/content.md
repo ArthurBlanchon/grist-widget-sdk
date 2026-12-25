@@ -137,7 +137,12 @@ of that file too (`Alerts`, `LocalDevPage`, `ReleasePage`), never an edit of
 `src/app/App.smoke.test.tsx`, is yours to extend, say with a `vi.mock` for a
 browser API jsdom lacks. shadcn primitives stay in `src/components/ui/`,
 where `shadcn add` writes them, the theme in `src/index.css`, and shadcn's
-configuration in `components.json`, with any registry you add to it.
+configuration in `components.json`, with any registry you add to it. A
+widget made since the template moved to Base UI has the `base-nova` style
+there; an older one keeps Radix (`radix-nova`) until you change the style and
+run `shadcn add --overwrite` for its components. Then each `asChild` becomes
+`render`, and a `Button` that submits a form needs `type="submit"`: Base UI's
+is `type="button"` unless told.
 `tsconfig.app.json` and `tsconfig.node.json` take their compiler settings from
 `grist-widget-sdk` and keep the widget's own paths and types.
 
@@ -200,7 +205,9 @@ What `upgrade` changes:
   the `types` yours listed. Once they extend the SDK's, they're left alone.
 - **`package.json`**: the template's scripts replace yours of the same name.
   Each template dependency is added if missing, or raised to the template's
-  version if your range allows older ones; none is lowered or removed.
+  version if your range allows older ones; none is lowered or removed. What
+  only the template's shadcn components import (`@base-ui/react`) is added
+  only when `components.json` has a Base UI style: yours stay as they are.
   `createGristWidgetVersion` records the version you upgraded to.
 - **`pnpm-workspace.yaml`**: `minimumReleaseAgeExclude` entries for versions
   now old enough for pnpm's age check are removed. `upgrade` asks the npm

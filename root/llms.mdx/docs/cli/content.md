@@ -465,6 +465,90 @@ rest of the widget. The rule sees HTML elements only: a component that
 forwards `href` or `src` to one (`<BreadcrumbLink href={…}>`) has to be given
 `httpUrl(…)` too, and lint won't say so.
 
+## The catalog's components [#the-catalogs-components]
+
+The [catalog's widgets](/widgets/) are drawn with one small library of Grist
+components, built on shadcn's. A widget made from the template takes it, as
+source, from this site's shadcn registry, and uses it wherever a component
+fits, in place of a field, a cell, a form or a settings panel of its own: that
+is what keeps a column's type, a hidden cell, the keyboard and both themes
+right in every widget. The template's `AGENTS.md` tells an agent the same.
+
+```bash
+pnpm exec shadcn add https://gristwidgets.com/r/grist.json
+```
+
+(`shadcn` is one of the widget's own dev dependencies, at the version its
+lockfile holds.)
+
+It writes into the widget, where its `components.json` says:
+
+- `src/components/grist/`: the components.
+  - `field.tsx`, `fields.ts`: `GristField`, an input for each Grist column
+    type (text, number, toggle, date, choice, choice list, reference), and
+    what turns a column into a field and a cell into the form's value and
+    back.
+  - `cell.tsx`: `GristCell`, a cell drawn as its column's type reads, and
+    `valueShown()`, the same as text.
+  - `files.tsx`, `files-field.tsx`: an attachment's preview and thumbnail,
+    and `FilesField`, which lists a cell's files, adds one by a button or a
+    drop, and removes one.
+  - `form.tsx`, `form-state.ts`, `record-sheet.tsx`, `form-settings.tsx`:
+    `GristForm`, a record's fields with their validation; `RecordSheet`, the
+    side panel that edits one record; `FormFieldsSettings`, where a person
+    chooses the fields and their order.
+  - `settings.tsx`: `useSettings()`, `SettingsPanel`, `SettingsSection` and
+    `SettingSelect`, for the widget's own settings.
+  - `shell.tsx`: `WidgetShell`, the widget's page, and `WidgetNote`, its few
+    words when there is nothing to show.
+  - `messages.ts`: the components' words, in English and French.
+- `src/components/ui/`: the shadcn components they use, the catalog's copies
+  (the template's are the same: `shadcn add` skips an identical file and
+  asks before it overwrites another).
+- `src/lib/grist/`: translations, link and stored-value helpers.
+- `src/index.css`: the theme tokens the catalog adds to shadcn's (a warning
+  tint, category colours, a scale) and the `bg-data` utility.
+
+Before the command:
+
+- **The widget is on the template's Base UI components**: `"style":
+  "base-nova"` in `components.json`, and `@base-ui/react` in `package.json`.
+  The item installs no package, because a widget made from that template has
+  them all. A widget made from an earlier one (`radix-nova`)
+  [moves first](/docs/cli/upgrading#the-templates-files): on it, the command stops where a
+  component differs, and what it wrote doesn't compile.
+- **`grist-widget-sdk` is up to date**
+  ([`create-grist-widget update`](/docs/cli/upgrading#sdk-updates)): the
+  components follow the catalog, which uses the current SDK.
+
+A form or a cell that shows attachments reads them from the document's Grist
+server, and adds them there. The built widget's Content Security Policy
+refuses that until its `SPEC.md` says so, as the catalog's widgets do (see
+[The build](#the-build)); the dev server sets no policy, so only the built
+widget shows it:
+
+```md title="SPEC.md"
+---
+csp: connect-src grist; object-src blob:
+---
+```
+
+The files are the widget's own from then on, linted and built with it. The
+library has no version of its own: it is what the catalog uses at the site's
+last publication. Run the command again with `--overwrite` to take the
+current files, and read the difference in `git diff`; a theme token already
+in `src/index.css` keeps its value. How each component is
+used is in the catalog:
+[`widgets/_shared/grist/`](https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/_shared/grist)
+is its source, and the Record editor, the Kanban board and the Gantt chart
+use most of it.
+
+When a component is missing, or one can't do what your widget needs, build it
+in `src/app/` on the same components and
+[open an issue](https://github.com/ArthurBlanchon/grist-widget-sdk/issues/new?template=improvement.yml)
+titled `Component: <what it is>`, saying what was missing and what you built:
+that is how it joins the library. Report a fault in a component the same way.
+
 ## The bundled deploy pipeline [#the-bundled-deploy-pipeline]
 
 Every scaffolded repo ships its own `.github/workflows/deploy.yml`, two

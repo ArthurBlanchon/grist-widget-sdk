@@ -41,6 +41,11 @@ export type GristWidgetDemo = {
        * or the URL alone.
        */
       hyperlinks?: string[]
+      /**
+       * Per number or date column, its cell format, as Grist stores it:
+       * `{ Price: { numMode: "currency", currency: "EUR" }, Due: { dateFormat: "MMMM D, YYYY" } }`.
+       */
+      formats?: Record<string, Record<string, unknown>>
     }
   >
   /** The widget's table, the document's first page: the first one when left out. */

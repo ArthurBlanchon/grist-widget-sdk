@@ -9,7 +9,7 @@ import { loadColumnMetadataByTable, type ReplicaTableColumnMetaLite } from "../h
 import { isGristNoiseColumn, type GristNoiseColumnsOptions } from "../helpers/grist-columns-filters"
 import { fetchAttachmentBlob, getAttachmentDownloadUrl, type GristFetchedAttachmentBlob } from "../helpers/grist-attachment-download"
 import { uploadGristAttachment, type GristAttachmentUploadResult } from "../helpers/grist-attachment-upload"
-import { fetchWithGristAuth } from "../helpers/grist-fetch-with-auth"
+import { clearGristAccessTokenCache, fetchWithGristAuth } from "../helpers/grist-fetch-with-auth"
 import {
   fetchGristTableRows,
   materializeGristRowsFromColumnar,
@@ -161,7 +161,9 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       try {
         return await fn()
       } catch (err) {
-        failure = message(err)
+        // A widget saved in the document has no address to say it is read-only: Grist's refusal does.
+        if (message(err).startsWith("No write access")) runtime.update({ readOnly: true, readOnlyRefused: true })
+        else failure = message(err)
         throw err
       } finally {
         if (--running === 0) runtime.update(failure ? { actionStatus: "error", actionError: failure } : { actionStatus: "idle" })
@@ -332,7 +334,20 @@ export function createGristApi(runtime: GristRuntime): GristApi {
 
     getAttachmentUrl: (id, options) => read(() => getAttachmentDownloadUrl(docApi(), id, options)),
     fetchAttachmentBlob: (id, options) => read(() => fetchAttachmentBlob(docApi(), id, options)),
-    uploadAttachment: (file, options) => write(() => uploadGristAttachment(docApi(), file, options)),
+    uploadAttachment: (file, options) =>
+      write(async () => {
+        const upload = () => uploadGristAttachment(docApi(), file, options)
+        try {
+          return await upload()
+        } catch (err) {
+          // Grist says so to a viewer, but also to a visitor trying a copy, which only a write makes. An empty
+          // write tells them apart: refused to the first, it makes the second's copy, where the upload then goes.
+          if (!message(err).startsWith('Attachment upload failed (403): {"error":"No write access')) throw err
+          await docApi().applyUserActions([])
+          clearGristAccessTokenCache()
+          return upload()
+        }
+      }),
     fetchWithAuth: (path, init) => read(() => fetchWithGristAuth(docApi(), path, init)),
   }
 }

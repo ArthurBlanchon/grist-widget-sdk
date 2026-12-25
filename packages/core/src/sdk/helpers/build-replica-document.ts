@@ -6,6 +6,7 @@ import type {
   GristReplicaTable,
 } from "../types"
 import { computeRowCount, decodeColumnarToReplicaRows, type GristColumnarTable } from "./grist-table-data"
+import { readDocumentSettings } from "./grist-input"
 import { inferGristFormulaKind } from "./grist-schema-formula"
 import { parseGristWidgetOptionsCell } from "./grist-widget-options"
 import { coerceGristDocApiRefRowId } from "./grist-value-codec"
@@ -75,7 +76,8 @@ export async function loadColumnMetadataByTable(
 ): Promise<Map<string, Map<string, ReplicaTableColumnMetaLite>>> {
   const byTable = new Map<string, Map<string, ReplicaTableColumnMetaLite>>()
   try {
-    const [tables, columns] = await Promise.all([docApi.fetchTable("_grist_Tables"), docApi.fetchTable("_grist_Tables_column")])
+    // The document's settings beside the columns: whoever knows a column can read what is typed for it.
+    const [tables, columns] = await Promise.all([docApi.fetchTable("_grist_Tables"), docApi.fetchTable("_grist_Tables_column"), readDocumentSettings(docApi)])
     const tableIds = tables.tableId
     const tableInternalIds = tables.id
     if (!Array.isArray(tableIds) || !Array.isArray(tableInternalIds)) return byTable

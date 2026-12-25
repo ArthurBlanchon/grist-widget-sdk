@@ -54,6 +54,9 @@ export default function App() {
     }
   }, [fetchRows, currentKey])
 
+  // The columns bring the document's locale, which the size is typed in, to a widget saved in the document.
+  const toggleSettings = () => w.listColumns(w.currentTableId ?? "").catch(() => []).then(() => setSettings((s) => !s))
+
   const files: Named[] = current.map((id) => ({ id, name: names.get(id) ?? `#${id}` }))
   const busy = uploading > 0
 
@@ -166,7 +169,7 @@ export default function App() {
       </section>
 
       <footer className="flex flex-col gap-2 border-t pt-2">
-        <Button type="button" size="sm" variant="ghost" className="self-start" aria-expanded={settings} onClick={() => setSettings((s) => !s)}>
+        <Button type="button" size="sm" variant="ghost" className="self-start" aria-expanded={settings} onClick={() => void toggleSettings()}>
           {t("settings")}
         </Button>
         {settings ? <Settings limits={limits} save={(next) => w.patchWidgetOptions(next)} t={t} /> : null}

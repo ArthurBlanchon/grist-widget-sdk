@@ -71,7 +71,7 @@ export type GristRuntimeState = {
   readError: string | null
   /** Logical columns the last `mapBack` couldn't write (allowMultiple), for the alerts. */
   mapBackSkipped: readonly string[]
-  /** Grist opened the document read-only (`readonly=true` in the widget's URL): no write goes through. */
+  /** Grist opened the document read-only (`readonly=true` in the widget's URL, or a write it refused): no write goes through. */
   readOnly: boolean
   /** A write was refused because the document is read-only, for the alerts. */
   readOnlyRefused: boolean

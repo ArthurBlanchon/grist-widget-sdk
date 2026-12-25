@@ -15,7 +15,7 @@ import { screen, waitFor } from "@testing-library/react"
 import { presets } from "../../src/emulator"
 import { actionsOf, eventsOf } from "../../src/emulator/testing"
 import { renderProbe, settle, untilReady } from "./harness"
-import type { UseGristOptions } from "../../src/sdk"
+import { gristCellText, parseGristInput, type UseGristOptions } from "../../src/sdk"
 
 /** todoList with a REST access token, for the attachment and REST members. */
 const withToken = () => ({
@@ -439,6 +439,21 @@ describe("listColumns", () => {
     expect(cols.find((c) => c.colId === "owner")).toMatchObject({ type: "Ref:People", visibleCol: "name", shows: { type: "Date", widgetOptions: { dateFormat: "YYYY" } } })
     expect(cols.find((c) => c.colId === "title")?.visibleCol).toBeUndefined()
   })
+
+  it("also reads the document's locale and currency, which a widget saved in the document has no address to learn", async () => {
+    const amount = { type: "Numeric" }
+    const doc = presets.todoList()
+    doc.tables._grist_DocInfo = {
+      columns: { documentSettings: { type: "Text" } },
+      rows: [{ id: 1, documentSettings: JSON.stringify({ locale: "fr-FR", currency: "USD" }) }],
+    }
+    const { w } = renderProbe({ requiredAccess: "full" }, { emulator: { document: doc } })
+    await untilReady(w)
+    expect(parseGristInput(amount, "1 234,5")).toEqual({ ok: false, issue: "notNumber" })
+    await w().listColumns("Tasks")
+    expect(["1 234,5", "1,234", "5 $"].map((text) => parseGristInput(amount, text))).toEqual([1234.5, 1.234, 5].map((value) => ({ ok: true, value })))
+    expect(gristCellText({ kind: "number", value: 1234.5 }, { type: "Numeric", widgetOptions: { numMode: "currency" } })).toMatch(/^1\s234,50\s\$$/)
+  })
 })
 
 describe("table", () => {
@@ -489,6 +504,14 @@ describe("readOnly", () => {
     await untilReady(w)
     expect(new URLSearchParams(location.search).get("readonly")).toBe("true")
     await expect(emulator.grist!.docApi.applyUserActions([["UpdateRecord", "Tasks", 1, { title: "x" }]])).rejects.toThrow("No write access")
+  })
+
+  it("is learnt from the first write Grist refuses where no address says it, in a widget saved in the document", async () => {
+    const { w, emulator } = renderProbe({ requiredAccess: "full" })
+    await untilReady(w)
+    emulator.state.readOnly = true
+    await settle(() => w().table.update({ id: 1, fields: { title: "Changed" } }).catch((err: Error) => expect(err.message).toBe("No write access")))
+    expect([w().readOnly, w().actionStatus, w().actionError]).toEqual([true, "idle", null])
   })
 })
 
@@ -765,6 +788,38 @@ describe("uploadAttachment", () => {
       const got = await w().uploadAttachment(new Blob(["x"]), { fileName: "a.txt" })
       expect(got.ids).toEqual(["12"])
       expect(String(fetchMock.mock.calls[0]![0])).toMatch(/\/attachments\?auth=/)
+    } finally {
+      fetchMock.mockRestore()
+    }
+  })
+
+  // Grist refuses an upload with the same words to a viewer, and to a visitor trying a copy who hasn't written yet.
+  const refusal = () => new Response('{"error":"No write access"}', { status: 403 })
+
+  it("refused to a viewer, says the document is read-only, as a refused write does", async () => {
+    const { w, emulator } = renderProbe({ requiredAccess: "full" }, withToken())
+    await untilReady(w)
+    emulator.state.readOnly = true
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => refusal())
+    try {
+      await settle(() => expect(w().uploadAttachment(new Blob(["x"]))).rejects.toThrow(/^No write access$/))
+      expect([w().readOnly, w().actionError, fetchMock.mock.calls.length]).toEqual([true, null, 1])
+    } finally {
+      fetchMock.mockRestore()
+    }
+  })
+
+  it("refused to a visitor trying a copy, goes to the copy, with its own token", async () => {
+    const { w, emulator } = renderProbe({ requiredAccess: "full" }, withToken())
+    await untilReady(w)
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      if (String(url).endsWith("auth=copy")) return new Response("[12]")
+      emulator.state.accessToken = { ...emulator.state.accessToken!, token: "copy" }
+      return refusal()
+    })
+    try {
+      await settle(async () => expect((await w().uploadAttachment(new Blob(["x"]))).ids).toEqual(["12"]))
+      expect([w().readOnly, w().actionStatus, fetchMock.mock.calls.length]).toEqual([false, "idle", 2])
     } finally {
       fetchMock.mockRestore()
     }

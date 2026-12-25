@@ -1,13 +1,13 @@
 import { useMemo, useState, type KeyboardEvent } from "react"
 
-import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, useMessages, useWidgetLanguage, type GristCell } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
 import { Input } from "@shared/ui/input"
 import { reportUrl } from "@shared/report-url"
 
 import { messages } from "./messages"
-import { useCellLabels, valueShown } from "@shared/grist/cell"
+import { cellLine, useCellLabels } from "@shared/grist/cell"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 import { matches, normalize } from "./search"
 
@@ -17,6 +17,7 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "read table",
+  cells: true,
   // It is there to drive the page's other sections: say so when none follows it.
   requiredLinking: "source",
   allowSelectBy: true,
@@ -43,14 +44,14 @@ export default function App() {
 
   const rows = useMemo<Result[]>(
     () =>
-      (w.mappedRecords ?? []).map((row) => {
-        // A cell as the person reads it (valueShown): what is listed, and what the search looks in.
-        const shown = (value: unknown) => valueShown(value, locale, yesNo)
-        const title = shown(row.Title).trim()
-        const subtitle = shown(row.Subtitle)
-        return { id: row.id, title: title || t("untitled"), subtitle, fields: [title, subtitle, ...(row.Search ?? []).map(shown)] }
+      (w.mappedRecords ?? []).map(({ id, cells }) => {
+        // What is listed is what the search looks in.
+        const text = (cell: GristCell) => cellLine(cell, undefined, yesNo)
+        const title = text(cells.Title).trim()
+        const subtitle = cells.Subtitle ? text(cells.Subtitle) : ""
+        return { id, title: title || t("untitled"), subtitle, fields: [title, subtitle, ...(cells.Search ?? []).map(text)] }
       }),
-    [w.mappedRecords, t, locale, yesNo],
+    [w.mappedRecords, t, yesNo],
   )
   const q = normalize(query.trim())
   const matching = useMemo(() => rows.filter((r) => matches(q, r.fields)), [rows, q])

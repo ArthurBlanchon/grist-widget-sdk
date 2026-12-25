@@ -2,6 +2,8 @@ import "@testing-library/jest-dom/vitest"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 
+import type { GristReplicaRow } from "grist-widget-sdk"
+
 import App, { MAX_RESULTS, widget } from "./App"
 import { demo } from "./demo"
 
@@ -29,8 +31,7 @@ describe("Record selector", () => {
     expect(options().map((o) => o.textContent)).toEqual(["AcmeLyon", "BrindilleNantes", "Éclair StudioParis"])
   })
 
-  it("AC-1, AC-2 writes a value that isn't text as the person reads it, and searches that: a date in their language, a toggle by its name, a number without thousands", async () => {
-    const day = Date.UTC(2026, 10, 4)
+  it("AC-1, AC-2 writes a value that isn't text as Grist does, and searches that: a date, an error, a hidden cell, a number without thousands; a toggle by its name", async () => {
     const at = Date.UTC(2026, 10, 4, 15, 30)
     const { emulator } = renderWithGrist(<App />, {
       widget,
@@ -43,9 +44,10 @@ describe("Record selector", () => {
             Visits: {
               columns: { When: { type: "Date" }, Done: { type: "Bool" }, Cost: { type: "Numeric" }, Days: { type: "ChoiceList" }, At: { type: "DateTime:UTC" } },
               rows: [
-                { id: 1, When: day / 1000, Done: true, Cost: 12345.5, Days: ["L", "Mon", "L"], At: at / 1000 },
+                { id: 1, When: Date.UTC(2026, 10, 4) / 1000, Done: true, Cost: 12345.5, Days: ["L", "Mon", "L"], At: at / 1000 },
                 { id: 2, When: null, Done: false, Cost: 1999, Days: null, At: null },
-              ],
+                { id: 3, When: ["E", "ZeroDivisionError"], Done: ["C"], Cost: 1, Days: null, At: null },
+              ] as unknown as GristReplicaRow[],
             },
           },
         },
@@ -53,19 +55,18 @@ describe("Record selector", () => {
     })
     emulator.setColumnMappings({ Title: "When", Subtitle: "Done", Search: ["Cost", "Days", "At"] })
     await screen.findByRole("listbox")
-    const written = new Intl.DateTimeFormat("en", { timeZone: "UTC", dateStyle: "medium" }).format(day)
-    expect(options().map((o) => o.textContent)).toEqual([`${written}Yes`, "UntitledNo"])
+    expect(options().map((o) => o.textContent)).toEqual(["2026-11-04Yes", "UntitledNo", "#DIV/0!CENSORED"])
     type("yes")
-    expect(options().map((o) => o.textContent)).toEqual([`${written}Yes`])
+    expect(options().map((o) => o.textContent)).toEqual(["2026-11-04Yes"])
+    type("#div")
+    expect(options().map((o) => o.textContent)).toEqual(["#DIV/0!CENSORED"])
     // A search column is searched as it would be written: a number without a thousands separator,
     // a list's every item (a choice named "L" too), a date and time with its time.
     type("12345.5")
     expect(options()).toHaveLength(1)
     type("mon, l")
     expect(options()).toHaveLength(1)
-    type(new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(at))
-    expect(options()).toHaveLength(1)
-    type(written.slice(0, 3))
+    type("2026-11-04 3:30pm")
     expect(options()).toHaveLength(1)
   })
 

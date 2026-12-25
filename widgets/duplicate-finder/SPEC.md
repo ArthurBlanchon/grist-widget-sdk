@@ -4,6 +4,7 @@ title: Duplicate finder
 category: data-entry
 status: beta
 access: full
+bundle-kb: 127
 ---
 
 # Duplicate finder

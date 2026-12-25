@@ -46,7 +46,6 @@ checked in grist-static 0.1.6, built from grist-core).
 - Grist offers a column for mapping by its base type
   (`ColumnToMapImpl.canByMapped`): a declared `Ref:People` matched no
   column, so the SDK hands Grist `Ref` (and `DateTime` for
-  `DateTime:<zone>`), and keeps the full type for its own reads. Checked in
-  a real Grist by `scripts/real-grist/ref-read.mjs` (`real-grist.yml`), where a
-  widget declaring `Ref:People`, `RefList:People` and a reference showing a
-  number reads the row ids.
+  `DateTime:<zone>`), and keeps the full type for its own reads. Both facts,
+  the types that map and the ids read, are in the recording of a real Grist
+  (`packages/core/tests/recording/recording.json`).

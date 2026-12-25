@@ -49,9 +49,6 @@ export class GristWriteError extends Error {
   }
 }
 
-/** @internal What an update that the door can't check is told. */
-export const AROUND = "applyActions() writes there, unchecked"
-
 type Columns = ReadonlyMap<string, ReplicaTableColumnMetaLite>
 type Fields = Record<string, unknown>
 
@@ -76,7 +73,7 @@ export function storeRecords<T extends { id?: number; fields?: Fields; require?:
     return out
   }
   const writable = (column: ReplicaTableColumnMetaLite | undefined) =>
-    column ? column.isFormula && column.formula && "a formula computes it" : !adds && `no such column, or the access rules hide it: ${AROUND}`
+    column ? column.isFormula && column.formula && "a formula computes it" : !adds && "no such column, or the access rules hide it"
   const stored = records.map((record) => ({
     ...record,
     ...(record.fields && { fields: store(record.id ?? null, record.fields, writable) }),

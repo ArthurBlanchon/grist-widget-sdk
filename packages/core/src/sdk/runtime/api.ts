@@ -34,7 +34,7 @@ import { byRealId } from "./derive"
 import { readWidgetOptions, writeWidgetOptions } from "./options-version"
 import { CELLS, inOrder, oneRow, sectionRows, SHOWN, tableRows, type GristRow } from "./rows"
 import { stableJson, type GristRuntime } from "./runtime"
-import { AROUND, GristWriteError, storeRecords, storeUpdates } from "./write-door"
+import { GristWriteError, storeRecords, storeUpdates } from "./write-door"
 
 export type ListTablesOptions = {
   /** Include Grist's own tables (`_grist_*`, `GristHidden_*`). */
@@ -185,7 +185,7 @@ export function createGristApi(runtime: GristRuntime): GristApi {
   /** The table's columns, asked at each write: one whose type has just changed would store something else. */
   const columnsOf = async (tableId: string, adds: boolean) => {
     const columns = (await allColumns()).get(tableId)
-    if (!columns && !adds) throw new GristWriteError("invalid", [], `No table ${tableId}, or the access rules hide it: ${AROUND}.`)
+    if (!columns && !adds) throw new GristWriteError("invalid", [], `No table ${tableId}, or the access rules hide it.`)
     return columns ?? new Map<string, ReplicaTableColumnMetaLite>()
   }
 

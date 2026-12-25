@@ -55,7 +55,7 @@ describe("a value its column doesn't take", () => {
     expect(said(await refused(() => w().getTable("People").upsert({ require: { Name: 3 } })))).toEqual(["invalid", "Name: not text"])
     expect(said(await refused(() => w().table.update({ id: 1, fields: { gristHelper_Display: "x", Nowhere: 1 } })))).toEqual([
       "invalid",
-      "gristHelper_Display: a formula computes it; Nowhere: no such column, or the access rules hide it: applyActions() writes there, unchecked",
+      "gristHelper_Display: a formula computes it; Nowhere: no such column, or the access rules hide it",
     ])
     expect(stored(1)).toEqual(before)
     expect(w().actionStatus).toBe("error")
@@ -85,7 +85,7 @@ describe("a table the access rules hide", () => {
     try {
       await act(() => w().table.create({ fields: { Title: "2026-03-16", Due: "2026-03-16", Owner: 1, Team: [2] } }))
       expect(stored(3)).toMatchObject({ Title: "2026-03-16", Due: 1773619200, Owner: 1, Team: ["L", 2] })
-      expect((await refused(() => w().updateRecord(3, { Title: "x" }))).message).toBe("No table Tasks, or the access rules hide it: applyActions() writes there, unchecked.")
+      expect((await refused(() => w().updateRecord(3, { Title: "x" }))).message).toBe("No table Tasks, or the access rules hide it.")
     } finally {
       grist.docApi.fetchTable = fetchTable
     }

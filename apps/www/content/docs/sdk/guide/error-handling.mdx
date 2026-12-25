@@ -89,7 +89,7 @@ export async function save(write: () => Promise<void>) {
 
 | `reason` | Why |
 | --- | --- |
-| `"invalid"` | The column doesn't take the value, a formula computes it, or there is no such column that this person can see |
+| `"invalid"` | The column doesn't take the value, a formula computes it, or there is no such column that this person can see (`applyActions` can update one they can't) |
 | `"hidden"` | The access rules hide the cell from this person |
 | `"conflict"` | The cell isn't as `seen` says ([Write data](/docs/sdk/guide/writing-data#without-writing-over-someone-elses-change)) |
 | `"refused"` | Grist said no: `message` has its words |

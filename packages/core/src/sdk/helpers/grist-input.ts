@@ -118,7 +118,8 @@ function readNumber(text: string, s: Signs | null): number | null {
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
 const PARTS: Record<string, RegExp> = { YYYY: /\d{4}/y, YY: /\d\d/y, M: /\d\d?/y, MMM: /[a-zA-Z]+/y, MMMM: /[a-zA-Z]+/y, D: /\d\d?/y, Do: /\d\d?(?:st|nd|rd|th)/y, " ": / /y }
 /** What Grist reads besides the column's format, in words or the year first: nothing that could swap the day and the month. */
-const FORMATS = ["YYYY M D", ...["MMMM", "MMM"].flatMap((m) => [m, ...["D", "Do"].flatMap((d) => [`${m} ${d} YYYY`, `${m} ${d}`, `${d} ${m} YYYY`, `${d} ${m}`])])]
+const FORMATS =
+  "YYYY M D|MMMM|MMMM D YYYY|MMMM D|D MMMM YYYY|D MMMM|MMMM Do YYYY|MMMM Do|Do MMMM YYYY|Do MMMM|MMM|MMM D YYYY|MMM D|D MMM YYYY|D MMM|MMM Do YYYY|MMM Do|Do MMM YYYY|Do MMM"
 
 /** A day of the calendar, null when there is none (February 30). */
 function utcDay(year: number, month: number, day: number): number | null {
@@ -163,14 +164,12 @@ function readDay(text: string, dateFormat: string): number | null {
   const parts = (s: string) => s.match(/Y+|M+o?|D+o?|[a-zA-Z0-9]+/gi)?.length ?? 0
   for (const left of [/Y+/, /M+/]) if (parts(format) > parts(text)) format = format.replace(left, " ").trim()
   const otherYear = format.replace(/Y{2,4}/, (y) => (y === "YY" ? "YYYY" : y === "YYYY" ? "YY" : y))
-  for (const f of [format, otherYear, format.replace(/MMM+/, "M"), otherYear.replace(/MMM+/, "M"), ...FORMATS]) {
+  for (const f of [format, otherYear, format.replace(/MMM+/, "M"), otherYear.replace(/MMM+/, "M"), ...FORMATS.split("|")]) {
     const day = dayIn(f, spaced(text))
     if (day !== null) return day
   }
   return null
 }
-
-const LAST_CHANGE = Date.UTC(2037, 11, 31)
 
 /** How far the clock of a time zone is from UTC at an instant; UTC for a zone this browser doesn't know. */
 function offsetAt(t: number, timeZone: string): number {
@@ -186,7 +185,7 @@ function offsetAt(t: number, timeZone: string): number {
     clocks.set(timeZone, clock)
   }
   // Grist's clocks don't change after 2037. Before the year 1000 they are as they were then, and Intl writes a year with no era.
-  const at = Math.floor(Math.min(Math.max(t, -3e13), LAST_CHANGE) / 1000) * 1000
+  const at = Math.floor(Math.min(Math.max(t, -3e13), Date.UTC(2037, 11, 31)) / 1000) * 1000
   const [mo, d, y, h, mi, s] = clock.formatToParts(at).flatMap((p) => (p.type === "literal" ? [] : [+p.value]))
   return Date.UTC(y!, mo! - 1, d!, h!, mi!, s!) - at
 }

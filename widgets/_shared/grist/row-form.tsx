@@ -4,6 +4,7 @@ import { useGrist, useMessages, type GristColumnInfo } from "grist-widget-sdk"
 import { cn } from "@shared/lib/utils"
 import { Button } from "@shared/ui/button"
 
+import { fieldOf } from "./fields"
 import { GristField, GristSave } from "./grist-field"
 import { kitMessages } from "./kit-messages"
 import { cellOf, readAgain, TABLE, useTable, type GristTableRow } from "./table"
@@ -52,8 +53,12 @@ export function GristForm({
   }
   if (!loading && !there.size) throw new Error('GristForm reads what its columns take, which takes `requiredAccess: "full"`.')
   const fields = loading ? [] : asked ? asked.map(infoOf) : [...there.values()].filter(({ colId, isFormula }) => !isFormula && (!row || Object.hasOwn(row.cells, colId)))
-  if (!loading) required?.forEach(infoOf)
-  const form = useGristForm(row ?? "new", fields, { mapped: true, required, table: other })
+  for (const column of (!loading && required) || []) {
+    const info = infoOf(column)
+    if (!fields.includes(info)) throw new Error(`GristForm can't require "${column}": it isn't one of the form's columns.`)
+    if (fieldOf(info).kind === "readonly") throw new Error(`GristForm can't require "${column}": it is shown, and nobody can fill it in there.`)
+  }
+  const form = useGristForm(row ?? "new", fields, { mapped: true, required, table: other, another: true })
   return (
     <form className="flex w-full shrink-0 flex-col gap-3">
       <div className={cn("grid gap-3", className)}>

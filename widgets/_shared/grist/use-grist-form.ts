@@ -169,12 +169,13 @@ export type GristForm = {
  * which are required or read-only. With `mapped`, the columns are those the
  * person mapped in Grist, in their order, and the settings say only the rest.
  * `required` are columns to fill in whatever the settings say; `table`, the
- * table the row is of when it isn't the widget's own.
+ * table the row is of when it isn't the widget's own; `another`, whether a
+ * new row saved is followed by another one here.
  *
  * A row left with changes keeps them until it is saved or cancelled. A field
  * nobody touched follows the row.
  */
-export function useGristForm(row: GristRow | "new" | null, columns: readonly GristColumnInfo[], { mapped = false, required: asks, table }: { mapped?: boolean; required?: readonly string[]; table?: string } = {}): GristForm {
+export function useGristForm(row: GristRow | "new" | null, columns: readonly GristColumnInfo[], { mapped = false, required: asks, table, another = false }: { mapped?: boolean; required?: readonly string[]; table?: string; another?: boolean } = {}): GristForm {
   const w = useCells()
   const formId = useId()
   const settings = useMemo(() => readFormFields(w.widgetOptions), [w.widgetOptions])
@@ -343,9 +344,9 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
       }
       setAsked(null)
       setDrafts((all) => {
-        // What was typed while it saved stays, for the row that was saved.
+        // What was typed while it saved stays, for the row that was saved, or the next one to add.
         const later = Object.entries(all[name] ?? NOTHING).filter(([colId, one]) => one !== draft[colId])
-        return { ...without(all, name), [nameOf(id)]: Object.fromEntries(later.map(([colId, one]) => [colId, { ...one, seen: cells[colId] ?? one.seen }])) }
+        return { ...without(all, name), [row === "new" && another ? name : nameOf(id)]: Object.fromEntries(later.map(([colId, one]) => [colId, { ...one, seen: cells[colId] ?? one.seen }])) }
       })
       return id
     } catch (err) {

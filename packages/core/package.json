@@ -101,7 +101,7 @@
     "test:coverage": "vitest --run --project unit --project emulator --coverage",
     "bench": "vitest run --project bench",
     "bench:update": "BENCH_UPDATE=1 vitest run --project bench",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.vitest.json --noEmit",
+    "typecheck": "node ../../node_modules/typescript/bin/tsc -p tsconfig.json --noEmit && node ../../node_modules/typescript/bin/tsc -p tsconfig.vitest.json --noEmit",
     "lint": "eslint .",
     "api:report": "node scripts/api-report.mjs"
   },

@@ -32,7 +32,7 @@ in a real Grist judge the update.
   a major.
 - **Held by hand** (upkeep.md): eslint and `@eslint/js` majors leave
   `apps/www` on eslint 9 (run `pnpm --filter www lint` after any eslint
-  move); TypeScript 7 waits for `typescript-eslint` and tsup.
+  move); TypeScript stays on 6 where its JavaScript API is used.
 - **fumadocs moves as one,** in a pull request of its own:
   `fumadocs-core`, `fumadocs-mdx` and `fumadocs-typescript` with the
   `fumadocs-ui` alias (`npm:@fumadocs/base-ui@<version>` in

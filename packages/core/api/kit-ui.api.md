@@ -10,8 +10,10 @@ import { Dialog as Dialog_2 } from '@base-ui/react/dialog';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup as RadioGroup_2 } from '@base-ui/react/radio-group';
 import * as React_2 from 'react';
+import * as RechartsPrimitive from 'recharts';
 import { Switch as Switch_2 } from '@base-ui/react/switch';
 import { Tabs as Tabs_2 } from '@base-ui/react/tabs';
+import { TooltipValueType } from 'recharts';
 import { useRender } from '@base-ui/react/use-render';
 import { VariantProps } from 'class-variance-authority';
 
@@ -66,6 +68,55 @@ export function CardHeader(input: React_2.ComponentProps<"div">): React_2.JSX.El
 
 // @public (undocumented)
 export function CardTitle(input: React_2.ComponentProps<"div">): React_2.JSX.Element;
+
+// @public (undocumented)
+export type ChartConfig = Record<string, {
+    label?: React_2.ReactNode;
+    icon?: React_2.ComponentType;
+} & ({
+    color?: string;
+    theme?: never;
+} | {
+    color?: never;
+    theme: Record<keyof typeof THEMES, string>;
+})>;
+
+// @public (undocumented)
+export function ChartContainer(input: React_2.ComponentProps<"div"> & {
+    config: ChartConfig;
+    children: React_2.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>["children"];
+    initialDimension?: {
+        width: number;
+        height: number;
+    };
+}): React_2.JSX.Element;
+
+// @public (undocumented)
+export const ChartLegend: React_2.MemoExoticComponent<(outsideProps: RechartsPrimitive.LegendProps) => React_2.ReactPortal | null>;
+
+// @public (undocumented)
+export function ChartLegendContent(input: React_2.ComponentProps<"div"> & {
+    hideIcon?: boolean;
+    nameKey?: string;
+} & RechartsPrimitive.DefaultLegendContentProps): React_2.JSX.Element | null;
+
+// @public (undocumented)
+export const ChartStyle: (input: {
+    id: string;
+    config: ChartConfig;
+}) => React_2.JSX.Element | null;
+
+// @public (undocumented)
+export const ChartTooltip: typeof RechartsPrimitive.Tooltip;
+
+// @public (undocumented)
+export function ChartTooltipContent(input: React_2.ComponentProps<typeof RechartsPrimitive.Tooltip> & React_2.ComponentProps<"div"> & {
+    hideLabel?: boolean;
+    hideIndicator?: boolean;
+    indicator?: "dashed" | "dot" | "line";
+    nameKey?: string;
+    labelKey?: string;
+} & Omit<RechartsPrimitive.DefaultTooltipContentProps<TooltipValueType, TooltipNameType>, "accessibilityLayer">): React_2.JSX.Element | null;
 
 // @public (undocumented)
 export function Dialog(input: Dialog_2.Root.Props): React_2.JSX.Element;

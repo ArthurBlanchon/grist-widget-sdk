@@ -41,7 +41,7 @@ export const ORDERED_KINDS: readonly ChartKind[] = ["line", "area", "combined"]
  * - ordered categories (`ordered`, or every label a date or a number), past
  *   `MAX_POINTS`, are put together with their neighbours, in order, under
  *   "first – last";
- * - the others, past `MAX_CATEGORIES`, keep the largest (by the first
+ * - the others, past `max`, keep the largest (by the first
  *   series' value, sign aside) and put the rest in one `other` category, a
  *   category already named so included.
  * Put-together categories are aggregated from their rows' numbers: an
@@ -54,6 +54,7 @@ export function buildData(
   blank: string,
   other = "Other",
   ordered = false,
+  max = MAX_CATEGORIES,
 ): Datum[] {
   const groups = new Map<string, GristCell[][]>()
   let datesOrNumbers = true
@@ -78,9 +79,9 @@ export function buildData(
       buckets.push([run.length > 1 ? `${run[0]![0]} – ${run.at(-1)![0]}` : run[0]![0], merged(run)])
     }
     entries = buckets
-  } else if (!(ordered || datesOrNumbers) && entries.length > MAX_CATEGORIES) {
+  } else if (!(ordered || datesOrNumbers) && entries.length > max) {
     const ranked = entries.filter(([label]) => label !== other).sort(([, a], [, b]) => Math.abs(totalOf(b[0] ?? [], fn) ?? 0) - Math.abs(totalOf(a[0] ?? [], fn) ?? 0))
-    const kept = new Set(ranked.slice(0, MAX_CATEGORIES - 1).map(([label]) => label))
+    const kept = new Set(ranked.slice(0, max - 1).map(([label]) => label))
     entries = [...entries.filter(([label]) => kept.has(label)), [other, merged(entries.filter(([label]) => !kept.has(label)))]]
   }
   return entries.map(([label, g]) => {
@@ -91,3 +92,6 @@ export function buildData(
     return d
   })
 }
+
+/** The theme's chart colours, in their order. */
+export const chartColour = (i: number) => `var(--chart-${(i % 5) + 1})`

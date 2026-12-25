@@ -11,8 +11,8 @@ rules decide whether a change to the public surface is accepted.
 - **The public surface is the entry points.** They are `src/sdk/index.ts`,
   `src/app/index.ts`, `src/actions/index.ts`, `src/emulator/index.ts`,
   `src/emulator/testing/index.ts` and, for the kit,
-  `widgets/_shared/kit.ts` and the `widgets/_shared/ui/` files that
-  `tsup.kit.config.ts` lists; nothing else is public. A change to a
+  `widgets/_shared/kit.ts`, `widgets/_shared/kit-settings.ts` and the
+  `widgets/_shared/ui/` files that `tsup.kit.config.ts` lists; nothing else is public. A change to a
   public name or type is reviewed through the API report.
 - **A change to the public API comes with:**
   - the API report regenerated: `build`, then `api:report`, and the

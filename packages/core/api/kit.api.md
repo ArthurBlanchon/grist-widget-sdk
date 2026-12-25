@@ -21,8 +21,27 @@ export function GristButton(input: {
 } & Omit<ComponentProps<typeof Button>, "onClick">): React_2.JSX.Element;
 
 // @public
+export function GristCard(input: {
+    row: GristTableRow;
+    title: string;
+    columns?: readonly string[];
+    onOpen?: (row: GristTableRow) => void;
+    children?: ReactNode;
+}): React_2.JSX.Element;
+
+// @public
+export function GristChart(input: {
+    rows: readonly GristTableRow[];
+    type?: ChartKind;
+    by: string | ((row: GristTableRow) => string | number | null | undefined);
+    sum?: string | readonly string[];
+    className?: string;
+}): React_2.JSX.Element;
+
+// @public
 export function GristFilter(input: {
     column: string;
+    table?: string;
     value: string | null;
     onChange: (value: string | null) => void;
 }): React_2.JSX.Element | null;
@@ -44,10 +63,29 @@ export function GristPage(input: {
 }): React_2.JSX.Element;
 
 // @public
+export function GristPanel(input: {
+    row: GristTableRow | null;
+    title: string;
+    columns?: readonly string[];
+    onClose: () => void;
+    children?: (row: GristTableRow) => ReactNode;
+}): React_2.JSX.Element | null;
+
+// @public
+export function GristTable(input: {
+    rows: readonly GristTableRow[];
+    columns?: readonly string[];
+    empty?: ReactNode;
+    onOpen?: (row: GristTableRow) => void;
+    children?: (row: GristTableRow) => ReactNode;
+}): React_2.JSX.Element;
+
+// @public
 export type GristTableRow = {
     readonly id: number;
     readonly cells: GristRow["cells"];
     readonly [COLUMNS]: Columns;
+    readonly [TABLE]?: string;
     readonly [column: string]: any;
 };
 
@@ -69,10 +107,11 @@ export const shown: (row: GristTableRow, column: string) => string;
 export function today(): string;
 
 // @public
-export function useTable(): {
+export function useTable(table?: string): {
     rows: readonly GristTableRow[];
     columns: Columns;
     loading: boolean;
+    reload: () => void;
 };
 
 // (No @packageDocumentation comment for this package)

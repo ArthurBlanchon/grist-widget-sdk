@@ -3,8 +3,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import { readGristCell, type GristReplicaDocument, type GristReplicaRow } from "grist-widget-sdk"
 
+import { buildData, KINDS, MAX_CATEGORIES, MAX_POINTS } from "@shared/grist/series"
+
 import App, { Settings, widget } from "./App"
-import { buildData, KINDS, MAX_CATEGORIES, MAX_POINTS } from "./series"
 import { demo } from "./demo"
 
 beforeAll(installJsdomStubs)
@@ -132,7 +133,7 @@ describe("Chart builder", () => {
   it("AC-6 gives the chart's data as a table for screen readers", async () => {
     setup()
     const t = await screen.findByRole("table", { name: "The chart's data" })
-    expect(t).toHaveClass("sr-only")
+    expect(t.parentElement).toHaveClass("sr-only")
     expect(within(t).getAllByRole("rowheader").map((h) => h.textContent)).toEqual(["Jan", "Feb", "(blank)"])
   })
 

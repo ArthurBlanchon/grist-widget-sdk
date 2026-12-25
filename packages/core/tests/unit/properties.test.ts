@@ -10,6 +10,7 @@ import fc from "fast-check"
 import { describe, expect, it } from "vitest"
 
 import { coerceGristDocApiRefRowId, decodeGristValue, encodeGristValue } from "../../src/sdk/helpers/grist-value-codec"
+import { gristInputText, parseGristInput } from "../../src/sdk/helpers/grist-input"
 import { parseGristWidgetOptionsCell } from "../../src/sdk/helpers/grist-widget-options"
 import { parseGristThemePayload } from "../../src/sdk/helpers/grist-theme-payload"
 import { checkGristCell, encodeGristCell } from "../../src/sdk/runtime/cells"
@@ -54,6 +55,20 @@ describe("reading what Grist sends never throws", () => {
 })
 
 describe("encoding is the inverse of decoding", () => {
+  it("the text put in a box reads back as the cell's number, in any locale, and as its time, on any clock", () => {
+    // en-DK writes amounts in euros with the signs it writes numbers with, swapped.
+    const locale = fc.constantFrom("en-US", "fr-FR", "de-DE", "de-CH", "de-AT", "en-IN", "ja-JP", "sv-SE", "ar-EG", "fa-IR", "en-DK")
+    fc.assert(fc.property(fc.double({ noDefaultInfinity: true, noNaN: true }), locale, fc.constantFrom(undefined, "EUR"), (n, locale, currency) => {
+      const column = { type: "Numeric" }
+      const settings = { locale, currency }
+      expect(parseGristInput(column, gristInputText(column, n, settings), settings)).toEqual({ ok: true, value: n === 0 ? 0 : n })
+    }))
+    fc.assert(fc.property(date, fc.constantFrom("UTC", "Asia/Kolkata", "Asia/Tokyo", "America/Bogota"), (d, zone) => {
+      const column = { type: `DateTime:${zone}` }
+      expect(parseGristInput(column, gristInputText(column, d))).toEqual({ ok: true, value: d })
+    }))
+  })
+
   it("a Date written to a Date or DateTime column reads back as the same instant", () => {
     fc.assert(fc.property(date, fc.constantFrom("Date", "DateTime:UTC"), (d, type) => {
       const column = { id: "c", type }

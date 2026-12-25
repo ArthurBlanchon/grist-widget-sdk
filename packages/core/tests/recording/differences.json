@@ -83,7 +83,9 @@
     "read FormulaRef, ordinary": {"stored":2,"encoded":"Linus","encodedIds":2,"decodedIds":2},
     "read FormulaRef, no record": {"stored":0,"encoded":"","encodedIds":0,"decodedIds":0},
     "read FormulaRef, a division by zero": {"stored":["E","ZeroDivisionError"],"encoded":"","encodedIds":["E","ZeroDivisionError"],"decodedIds":{"$RaisedException":{"name":"ZeroDivisionError"}}},
-    "read FormulaRef, hidden by the access rules": {"stored":["C"],"encoded":"","encodedIds":["C"],"decodedIds":["C"]}
+    "read FormulaRef, hidden by the access rules": {"stored":["C"],"encoded":"","encodedIds":["C"],"decodedIds":["C"]},
+    "write Date \"2026-11-12\"": {"stored":1794441600,"read":{"$Date":"2026-11-12T00:00:00.000Z"}},
+    "write in French Date \"2026-11-12\"": {"parsed":{"stored":1794441600,"read":{"$Date":"2026-11-12T00:00:00.000Z"}}}
   },
   "The emulator leaves a new row's cells empty, where Grist gives them their type's own empty value (#432).": {
     "new row, Text": {"$undefined":true},
@@ -235,7 +237,6 @@
     "write Bool [\"U\",\"x\"]": {"stored":["U","x"]},
     "write Date {\"$undefined\":true}": {"stored":{"$undefined":true}},
     "write Date \"\"": {"stored":""},
-    "write Date \"2026-11-12\"": {"stored":"2026-11-12"},
     "write Date \"2026-11-12T09:30:00Z\"": {"stored":"2026-11-12T09:30:00Z"},
     "write Date 0": {"stored":0,"read":{"$Date":"1970-01-01T00:00:00.000Z"}},
     "write Date 1": {"stored":1,"read":{"$Date":"1970-01-01T00:00:01.000Z"}},
@@ -544,7 +545,6 @@
     "write in French Int \"1 234\"": {"parsed":{"stored":"1 234"}},
     "write in French Int \"4,5\"": {"parsed":{"stored":"4,5"}},
     "write in French Bool \"true\"": {"parsed":{"stored":"true"}},
-    "write in French Date \"2026-11-12\"": {"parsed":{"stored":"2026-11-12"}},
     "write in French DateTime \"2026-11-12T09:30:00Z\"": {"parsed":{"stored":"2026-11-12T09:30:00Z"}}
   },
   "The emulator refuses in its own words, and its table operations take and give less (#432).": {

@@ -11,6 +11,7 @@
  * was made.
  */
 
+import { gristUrlParam } from "../helpers/url-param"
 import { parseGristThemePayload } from "../helpers/grist-theme-payload"
 import type { GristSdkAlertKind } from "../helpers/grist-sdk-alerts"
 import type { StandardSchema } from "./cells"
@@ -116,10 +117,7 @@ const READY_TIMEOUT_MS = 30_000
 
 /** Whether the widget's URL says the document is read-only, as Grist writes it (`readonly=true`). */
 export function isReadOnlyUrl(): boolean {
-  // Grist appends its value: the last one wins over one the widget's own URL carries.
-  if (typeof location === "undefined") return false
-  const values = new URLSearchParams(location.search).getAll("readonly")
-  return values[values.length - 1] === "true"
+  return gristUrlParam("readonly") === "true"
 }
 
 export function initialRuntimeState(options: GristReadyOptions = {}): GristRuntimeState {

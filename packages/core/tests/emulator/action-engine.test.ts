@@ -62,6 +62,19 @@ describe("action engine", () => {
     expect(state.tables.get("Tasks")!.rows[0].title).toBe("Buy oat")
   })
 
+  it("stores a typed date as Grist does: a day in a Date column as seconds, any other text as it is", () => {
+    const { bus, state } = makeFixture()
+    applyUserActions(state, bus, [["AddColumn", "Tasks", "due", { type: "Date" }]])
+    const write = (value: unknown) => {
+      applyUserActions(state, bus, [["UpdateRecord", "Tasks", 1, { due: value }]])
+      return state.tables.get("Tasks")!.rows[0].due
+    }
+    expect(write("2026-11-12")).toBe(1794441600)
+    expect(write("1970-01-01")).toBe(0)
+    expect(write("11/12/2026")).toBe("11/12/2026")
+    expect(write("2026-02-31")).toBe("2026-02-31")
+  })
+
   it("RemoveRecord drops the row and resets selection if needed", () => {
     const { bus, state } = makeFixture()
     state.selection.rowId = 1

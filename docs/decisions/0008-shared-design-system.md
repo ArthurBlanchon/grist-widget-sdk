@@ -19,6 +19,7 @@ Thirty to a hundred widgets must look like one product, meet a production bar on
   A person's own theme, once there is one, goes on top, in that same place.
 - Grist's names aren't a contract: one it doesn't send leaves the widget's own value.
 - Contrast is computed, not assumed: Grist's colours are moved, only as far as needed, to WCAG AA (4.5:1 for text, 3:1 for a control and a chart's mark).
+- Sizes come from the same place. With a mouse, `theme.css` sets shadcn's `--spacing` and text sizes to the density of Grist's own panels (a field 28 px high, text 13 px); a touch screen keeps shadcn's sizes, 16 px in a field, below which iOS zooms. A target is never under 24 px (WCAG 2.2 AA).
 - A choice's colours belong to the document: they stay as they are.
 - Every widget ships in English and French from the first wave.
 

@@ -69,7 +69,7 @@ export type GristApi = {
     listColumns: (tableId: string, options?: ListColumnsOptions) => Promise<GristColumnInfo[]>;
     table: GristTableOperations;
     getTable: (tableId: string) => GristTableOperations;
-    applyActions: (actions: GristUserActionTuple[], options?: GristApplyUserActionsOptions) => Promise<unknown>;
+    applyActions: (actions: GristUserActionTuple[], options?: GristApplyUserActionsOptions & Pick<GristTableOpOptions, "alert">) => Promise<unknown>;
     setWidgetOptions: (options: Record<string, unknown>) => Promise<void>;
     patchWidgetOptions: (patch: Record<string, unknown>) => Promise<void>;
     openConfiguration: () => void;
@@ -84,7 +84,7 @@ export type GristApi = {
     }) => Promise<GristFetchedAttachmentBlob>;
     uploadAttachment: (file: Blob | File, options?: {
         fileName?: string;
-    }) => Promise<GristAttachmentUploadResult>;
+    } & Pick<GristTableOpOptions, "alert">) => Promise<GristAttachmentUploadResult>;
     fetchWithAuth: (path: string, init?: RequestInit & {
         readOnly?: boolean;
     }) => Promise<Response>;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 
-import { defineGristWidget, useMessages } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, useMessages } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
@@ -9,7 +9,7 @@ import { reportUrl } from "@shared/report-url"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { messages } from "./messages"
-import { renderDiagram, svgNode } from "./render"
+import { renderDiagram } from "./render"
 import { flowchart } from "./source"
 
 export const widget = defineGristWidget({
@@ -18,6 +18,7 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "read table",
+  cells: true,
   columns: [
     { name: "Diagram", type: "Text", optional: true, title: "Mermaid source (cell mode)" },
     { name: "From", optional: true, title: "From (rows mode: an arrow per row)" },
@@ -34,7 +35,7 @@ export default function App() {
   const t = useMessages(messages)
   const holder = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
-  const [svg, setSvg] = useState<string | null>(null)
+  const [svg, setSvg] = useState<SVGSVGElement | null>(null)
   const [theme, setTheme] = useState(pageTheme)
 
   const rowsMode = Boolean(w.mappings.From && w.mappings.To)
@@ -69,13 +70,12 @@ export default function App() {
   }, [source, theme])
 
   useEffect(() => {
-    const node = svg ? svgNode(svg) : null
-    holder.current?.replaceChildren(...(node ? [node] : []))
+    holder.current?.replaceChildren(...(svg ? [svg] : []))
   }, [svg])
 
   function download() {
     if (!svg) return
-    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }))
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }))
     const a = document.createElement("a")
     a.href = url
     a.download = "diagram.svg"
@@ -84,7 +84,9 @@ export default function App() {
   }
 
   if (!source) {
-    const empty = rowsMode ? t("noRows") : w.mappings.Diagram ? (w.record ? t("emptyCell") : t("noRow")) : t("howTo")
+    const cell = w.mappedRecord?.cells.Diagram
+    const inCell = cell && cell.kind !== "empty" && cell.kind !== "text" ? t("noText", { cell: gristCellText(cell) }) : t("emptyCell")
+    const empty = rowsMode ? t("noRows") : w.mappings.Diagram ? (w.record ? inCell : t("noRow")) : t("howTo")
     return <WidgetShell><WidgetNote>{empty}</WidgetNote></WidgetShell>
   }
 

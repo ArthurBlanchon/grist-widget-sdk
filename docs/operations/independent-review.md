@@ -75,7 +75,7 @@ branch with full history, the tags, widgets-dist and site. Name the head
 you review in full (40 characters), and say plainly if origin/main isn't its ancestor. Read
 AGENTS.md and docs/decisions/.
 
-- npm: from the highest grist-widget-sdk@ tag, diff packages/, the
+- npm: from the last release's merge, not its tag, diff packages/, the
   template, the lockfile, pnpm-workspace.yaml, the root package.json,
   .github/ and scripts/.
 - Each widget it raises: from the commit its last release.json in

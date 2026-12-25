@@ -10,14 +10,20 @@ run-name: release at ${{ inputs.sha }}
 # ── The agent launches, the maintainer approves (ADR 0034) ────────────────
 # Nothing starts this workflow but a dispatch from main, by the maintainer
 # or the release agent (vars.RELEASE_AGENT), with the commit the release
-# review read (`sha`), once main's ci is green there. No bot pushes a
-# branch. `changeset version` runs in the agent's session, in the release
-# pull request.
+# review read (`sha`), once main's ci is green there, whatever merged since
+# beside the packages. No bot pushes a branch. `changeset version` runs in
+# the agent's session, in the release pull request.
 #
-#   plan           Fails in seconds unless the maintainer or the release
-#                  agent launched it, from main, at main's tip, and main's
-#                  ci run for that push concluded success
-#                  (scripts/release/main-ci.mjs). Then reads that commit
+# npm's provenance names the run's own commit (GITHUB_SHA, main's tip at
+# launch), so that is the commit built, tagged and released: `plan` refuses
+# the run unless everything the packages are made of is the same at `sha`.
+#
+#   plan           Fails unless the maintainer or the release agent launched
+#                  it, from main; unless the packages and this release are
+#                  at the run's commit as at `sha`
+#                  (scripts/release/launch.mjs); and unless main's ci run
+#                  for the push of `sha` concluded success
+#                  (scripts/release/main-ci.mjs). Then reads `sha`
 #                  (scripts/release/release-plan.mjs): a published package
 #                  whose version isn't on npm yet, raised by that very
 #                  commit, with no changeset pending. Nothing to publish:
@@ -26,11 +32,12 @@ run-name: release at ${{ inputs.sha }}
 #   publish-build  The packages packed, with their release notes.
 #   brief          The approval brief (scripts/release/approval-brief.mjs)
 #                  in its summary, which the run page shows above "Review
-#                  deployments": from this commit's scripts and the
+#                  deployments": from the scripts at `sha` and the
 #                  digest-checked tarballs, installing nothing, so no code
 #                  the build ran writes it.
 #   publish        Published over OIDC (tag: latest), with their git tags
-#                  at the commit and GitHub Releases. Only this job uses
+#                  at the run's commit, which their provenance names, and
+#                  GitHub Releases. Only this job uses
 #                  the `npm` environment, whose reviewer is the maintainer.
 #
 # template-canary.yml runs after a successful run.
@@ -72,15 +79,11 @@ jobs:
       publish: ${{ steps.plan.outputs.publish }}
     steps:
       # Fails in seconds unless the maintainer or the release agent launched
-      # this run, and this attempt, from main, at main's tip (ADR 0034).
-      # RELEASE_AGENT is the agents' account, set by the maintainer alone;
-      # unset or empty, it matches no one and only the maintainer launches.
-      # The environment's reviewer stays the lock. Only the tip: a
-      # dispatched run runs this file as main's tip has it, and npm's
-      # provenance names the run's commit, so both must be the commit
-      # released. Every job then checks out the run's own commit, which is
-      # `sha`.
-      - name: The maintainer or the release agent, from main, at main's tip
+      # this run, and this attempt, from main (ADR 0034). RELEASE_AGENT is
+      # the agents' account, set by the maintainer alone; unset or empty, it
+      # matches no one and only the maintainer launches. The environment's
+      # reviewer stays the lock.
+      - name: The maintainer or the release agent, from main
         env:
           MAINTAINER: ${{ vars.MAINTAINER }}
           RELEASE_AGENT: ${{ vars.RELEASE_AGENT }}
@@ -94,17 +97,19 @@ jobs:
           done
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::run from $GITHUB_REF: run it from main"; exit 1; }
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a whole commit id, 40 lowercase hex characters"; exit 1; }
-          [ "$SHA" = "$GITHUB_SHA" ] || { echo "::error::$SHA is not main's tip ($GITHUB_SHA): a release runs at the release pull request's merge, before anything else merges. Prepare a new release pull request"; exit 1; }
-          echo "Launched by $GITHUB_ACTOR at $SHA, main's tip." | tee -a "$GITHUB_STEP_SUMMARY"
-      # With its first parent: release-plan publishes only from the commit
-      # that raised the version.
+          echo "Launched by $GITHUB_ACTOR." | tee -a "$GITHUB_STEP_SUMMARY"
+      # The run's own commit, with main's whole history.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      - name: What this run publishes is what the commit holds
+        env:
+          SHA: ${{ inputs.sha }}
+        run: node scripts/release/launch.mjs npm "$SHA" "$GITHUB_SHA"
       # A release only from a green main: main runs every check, the real
       # Grist and the smokes included. Still running: launch again after.
       - name: main's ci at this commit is green
@@ -112,9 +117,13 @@ jobs:
           SHA: ${{ inputs.sha }}
           GH_TOKEN: ${{ github.token }}
         run: node scripts/release/main-ci.mjs "$SHA"
+      # At `sha`: release-plan publishes only from the commit that raised
+      # the version.
       - id: plan
         name: What this commit asks for
-        run: node scripts/release/release-plan.mjs
+        env:
+          SHA: ${{ inputs.sha }}
+        run: git checkout -q --detach "$SHA" && node scripts/release/release-plan.mjs
 
   # The tarballs npm will get and their release notes, with no credential.
   publish-build:
@@ -257,8 +266,6 @@ jobs:
     env:
       REPO: ${{ github.repository }}
       DIGEST: ${{ needs.publish-build.outputs.digest }}
-      # Checked by plan: the run's own commit, main's tip at launch.
-      SHA: ${{ inputs.sha }}
       GH_TOKEN: ${{ github.token }}
     steps:
       # "Re-run failed jobs" runs this job without plan: the guard again.
@@ -369,7 +376,8 @@ jobs:
 
       # Both packages are published before either is tagged: a tag or a
       # release that fails then stops nothing on npm, and a re-run of this
-      # job tags and releases what it finds published.
+      # job tags and releases what it finds published. The tags name the
+      # run's own commit, as npm's provenance does: the one built.
       - name: Publish
         run: |
           set -euo pipefail
@@ -411,7 +419,7 @@ jobs:
             if gh api "repos/$REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
               echo "tag $tag exists already"
             else
-              gh api "repos/$REPO/git/refs" -f "ref=refs/tags/$tag" -f "sha=$SHA" --jq .ref
+              gh api "repos/$REPO/git/refs" -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" --jq .ref
             fi
             if gh api "repos/$REPO/releases/tags/$tag" >/dev/null 2>&1; then
               echo "release $tag exists already"

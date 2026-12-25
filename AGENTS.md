@@ -83,11 +83,11 @@ Where another file contradicts this one, this one wins.
 | Is a release: versions and changelogs | The agent, after the release review (Opus, the whole diff since the last release), at the commit that review read |
 
 **The release itself** (npm, the site, a widget): the agent launches it at
-the reviewed commit once `main`'s `ci` is green there, then posts the run's
-approval brief and its own plain summary in the conversation and on the
-release pull request. The maintainer approves its environment. Agents never
-approve, reject or cancel a deployment; a hook in [`.claude/settings.json`](./.claude/settings.json)
-refuses it. A widget's version is never rebuilt, and reaches every document
+the reviewed commit once `main`'s `ci` is green there, whatever merged
+since, then posts the run's approval brief and a plain summary in the
+conversation and on the release pull request. The maintainer approves its
+environment. Agents never approve, reject or cancel a deployment; a hook
+([`.claude/settings.json`](./.claude/settings.json)) refuses it. A widget's version is never rebuilt, and reaches every document
 on its major: in doubt between a minor and a major, a major. A security fix is
 prepared in a private advisory ([`SECURITY.md`](./SECURITY.md)).
 

@@ -14,6 +14,7 @@ import {
   channelMoves,
   declarationChanges,
   dependencyChanges,
+  gatherMoved,
   gatherOrigin,
   gatherSupplyChainReds,
   gatherWidgets,
@@ -181,6 +182,27 @@ test("the widgets brief: a break in a minor is called out, a new major channel b
   assert.match(brief, /`widgets` \(2 jobs\): passed/)
 })
 
+test("a run launched after later merges says what they are, and that dev and npm's provenance name main's tip, not the commit released", () => {
+  const RUN = "9".repeat(40)
+  const api = (path) => {
+    assert.equal(path, `repos/o/r/compare/${SHA}...${RUN}`)
+    return { total_commits: 12, commits: Array.from({ length: 12 }, (_, i) => ({ commit: { message: `fix: ${i} (#${i})\n\nbody` } })) }
+  }
+  const moved = gatherMoved({ repo: "o/r", api }, SHA, RUN)
+  const site = widgetsBrief({ sha: SHA, site: { from: "0.0.11", to: "0.0.12", fromSource: "x" }, widgets: [], origin: { ...ORIGIN, moved }, devUrl: "https://dev.example.com" })
+  assert.match(site, /main moved on since, by 12 merge\(s\) this release doesn't hold: fix: 0 \(#0\); .*fix: 9 \(#9\); …/)
+  assert.match(site, /builds `main`, \*\*which moved past this commit\*\*/)
+  assert.match(npmBrief({ sha: SHA, packages: [], origin: { ...ORIGIN, moved } }), /Built at 9999999, main's tip at launch/)
+  // An outsider's title can't pass a link off as the review's.
+  const outside = () => ({ total_commits: 1, commits: [{ commit: { message: "[Its release review](https://x.example) <b> `x`" } }] })
+  assert.deepEqual(gatherMoved({ repo: "o/r", api: outside }, SHA, RUN).titles, [" Its release review (https://x.example)  b   x "])
+  // Launched at main's tip: nothing to say.
+  assert.equal(gatherMoved({ repo: "o/r", api }, SHA, SHA), null)
+  assert.doesNotMatch(npmBrief({ sha: SHA, packages: [], origin: { ...ORIGIN, moved: null } }), /Built at|moved on/)
+  const down = gatherMoved({ repo: "o/r", api: () => { throw new Error("HTTP 502") } }, SHA, RUN)
+  assert.match(originSection({ ...ORIGIN, moved: down }), /⚠ \*\*What merged into main since this commit: unknown\*\* \(HTTP 502\)/)
+})
+
 test("gathering: only the pull request merged at the commit, and only a review by the maintainer or the release agent naming its whole head", () => {
   const comments = [
     { body: "## Release review: first, superseded", html_url: "u1", user: { login: "ai-agent-b" } },
@@ -256,7 +278,7 @@ test("supply-chain on main since the last release: each red listed with who merg
   const seen = []
   const api = (path) => {
     seen.push(path)
-    if (path.includes("/actions/workflows/release.yml/runs")) return { workflow_runs: [{ head_sha: PREV, created_at: "2026-12-01T00:00:00Z" }] }
+    if (path.includes("/actions/workflows/release.yml/runs")) return { workflow_runs: [{ head_sha: OLD, display_title: `release at ${PREV}`, created_at: "2026-12-01T00:00:00Z" }] }
     if (path.includes("&created=")) {
       return {
         workflow_runs: [
@@ -281,7 +303,7 @@ test("supply-chain on main since the last release: each red listed with who merg
   }
   const reds = gatherSupplyChainReds({ repo: "o/r", api }, SHA, "release.yml")
   assert.deepEqual(reds, { list: [{ sha: RED, url: "https://x/runs/1", pr: 12, mergedBy: "ArthurBlanchon" }], unjudged: [OLD] })
-  // Counted from the previous release's push to main.
+  // Counted from the push of the commit the previous run released, not from that run's own.
   assert.ok(seen.some((p) => p.includes(`created=${encodeURIComponent(">2026-12-01T01:00:00Z")}`)))
   const shown = originSection({ ci: { ok: true, url: "u" }, reds })
   assert.match(shown, /⚠ \*\*`supply-chain` red on main at bbbbbbb\*\* \(\[run\]\(https:\/\/x\/runs\/1\)\): #12, merged by ArthurBlanchon/)

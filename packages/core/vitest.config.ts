@@ -30,7 +30,7 @@ export default defineConfig({
           name: 'emulator',
           environment: 'jsdom',
           globals: true,
-          include: ['./tests/emulator/**/*.test.{ts,tsx}'],
+          include: ['./tests/emulator/**/*.test.{ts,tsx}', './tests/recording/**/*.test.ts'],
         },
       },
       {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 
 import { useMessages, type GristRowRecord } from "grist-widget-sdk"
 
@@ -142,25 +142,76 @@ export function useStoredRows(
   return stored && stored.tableId === tableId ? stored : null
 }
 
-/**
- * The fields still working (a file on its way to the document), each by
- * the name its form gives it: its column, with its row when the form shows
- * one row after another. A form saved meanwhile would leave the file out,
- * so it waits.
- */
-export function useBusyFields(): [busy: ReadonlySet<string>, mark: (field: string, on: boolean) => void] {
-  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
-  const mark = useCallback((field: string, on: boolean) => {
-    setBusy((was) => {
-      if (was.has(field) === on) return was
-      const next = new Set(was)
-      if (on) next.add(field)
-      else next.delete(field)
-      return next
-    })
-  }, [])
-  return [busy, mark]
+/** What a person changed in a row, and the files on their way to it, until saved or cancelled. */
+export type FormDraft = {
+  /** The fields changed: `formState`'s draft. */
+  values: Readonly<Record<string, FormValue>>
+  edit: (colId: string, value: FormValue) => void
+  /** A file is on its way to the document. A form saved meanwhile would leave it out, so it waits. */
+  uploading: boolean
+  /** Once saved or cancelled. The files still on their way were the draft's: they go with it. */
+  drop: () => void
+  /** What a files field of the row takes (GristForm's `own`). */
+  files: (colId: string) => Pick<FieldOwn, "key" | "onBusy" | "onAddFiles" | "arriving">
 }
+
+/**
+ * The draft of the row shown, and one kept for each row left unsaved: a
+ * form may show a row after another. An upload may end after its row was
+ * left, and it joins that row; or after its draft was dropped, and it
+ * joins nothing, neither the row nor its next draft.
+ */
+export function useFormDraft(row: string): FormDraft {
+  const [drafts, setDrafts] = useState<Record<string, Record<string, FormValue>>>({})
+  // The files fields with files on their way.
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
+  // How many of a row's drafts were dropped with files on their way: the next one has a name they don't know.
+  const [dropped, setDropped] = useState<Record<string, number>>({})
+  const name = `${row}#${dropped[row] ?? 0}`
+  const values = drafts[name] ?? NOTHING
+  const uploading = [...busy].some((key) => key.startsWith(`${name}:`))
+
+  const set = (colId: string, next: (now: FormValue | undefined) => FormValue) =>
+    setDrafts((d) => ({ ...d, [name]: { ...d[name], [colId]: next(d[name]?.[colId]) } }))
+
+  return {
+    values,
+    edit: (colId, value) => set(colId, () => value),
+    uploading,
+    drop: () => {
+      if (uploading) setDropped((d) => ({ ...d, [row]: (d[row] ?? 0) + 1 }))
+      setDrafts((d) => {
+        const rest = { ...d }
+        delete rest[name]
+        return rest
+      })
+    },
+    files: (colId) => {
+      // A row's files are its own, and so are a draft's: the field starts afresh with either.
+      const key = `${name}:${colId}`
+      return {
+        key,
+        onBusy: (on) =>
+          setBusy((was) => {
+            if (was.has(key) === on) return was
+            const now = new Set(was)
+            if (on) now.add(key)
+            else now.delete(key)
+            return now
+          }),
+        // They join the row's list as it is then: its files may have changed meanwhile.
+        onAddFiles: (ids, held) =>
+          set(colId, (now) => {
+            const list = Array.isArray(now) ? now : held
+            return [...list, ...ids.filter((id) => !list.includes(id))]
+          }),
+        arriving: busy.has(key),
+      }
+    },
+  }
+}
+
+const NOTHING: Readonly<Record<string, FormValue>> = {}
 
 /** One field of the form: its label, the control its type takes (GristField, or FilesField for a row's files), and its error. */
 export function FieldRow({
@@ -185,7 +236,7 @@ export function FieldRow({
   labels: { none: string; readOnly: string }
   /** Shown but not edited: a document open read-only. */
   disabled?: boolean
-  /** Told when the field has files on their way to the document: the form waits to save (useBusyFields). */
+  /** Told when the field has files on their way to the document: the form waits to save (useFormDraft). */
   onBusy?: (busy: boolean) => void
   /** A files field's `onAdd` and `arriving`, for a form that shows a row after another. */
   onAddFiles?: (ids: string[], held: string[]) => void

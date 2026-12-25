@@ -8,7 +8,7 @@ import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 
 import { fieldOf, type Field, type FormValue } from "@shared/grist/fields"
-import { GristForm, formState, formValues, hiddenFields, useBusyFields, useRefOptions } from "@shared/grist/form"
+import { GristForm, formState, formValues, hiddenFields, useFormDraft, useRefOptions } from "@shared/grist/form"
 import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/grist/form-settings"
 import { SettingsPanel, useSettings } from "@shared/grist/settings"
 import { reportUrl } from "@shared/report-url"
@@ -29,8 +29,6 @@ export const widget = defineGristWidget({
   columns: [{ name: "Fields", allowMultiple: true, optional: true, title: "Fields of the form (none: every column)" }],
 })
 
-type Drafts = Record<string, Record<string, FormValue>>
-
 const NEW = "new"
 
 export default function App() {
@@ -45,7 +43,6 @@ export default function App() {
   const allColumns = mappedIds.length === 0
 
   const [columns, setColumns] = useState<Map<string, GristColumnInfo> | null>(null)
-  const [drafts, setDrafts] = useState<Drafts>({})
   // New was pressed while this row (or none) was selected; selecting another row leaves the new row's form.
   const [newFrom, setNewFrom] = useState<number | null | undefined>(undefined)
   const [saving, setSaving] = useState(false)
@@ -116,37 +113,21 @@ export default function App() {
   }, [fields, record, adding, refIds, tableId, allColumns, options, locale])
   // The row's stored cells are read: what a files field adds to.
   const read = adding || Boolean(refIds && refIds.tableId === tableId && record && refIds.rows.has(record.id as number))
-  // The files on their way, by row and column: an upload may end after its row was left.
-  const [busyFields, markBusy] = useBusyFields()
-  const arriving = (f: Field) => busyFields.has(`${key}:${f.colId}`)
-  const uploading = fields.some(arriving)
-  const form = formState(fields, original, key ? (drafts[key] ?? {}) : {}, adding, hidden)
+  const draft = useFormDraft(key ?? "")
+  const { uploading } = draft
+  const form = formState(fields, original, draft.values, adding, hidden)
   const { invalid, dirty, cells } = form
 
   function edit(colId: string, next: FormValue) {
-    if (!key) return
     setSavedKey(null)
-    setDrafts((d) => ({ ...d, [key]: { ...d[key], [colId]: next } }))
+    draft.edit(colId, next)
   }
 
-  /** Files that arrived join their row's list as it is then: the row may have been left, and its files changed, meanwhile. */
-  function addFiles(rowKey: string, colId: string, ids: string[], held: string[]) {
-    setSavedKey(null)
-    setDrafts((d) => {
-      const now = d[rowKey]?.[colId]
-      const list = Array.isArray(now) ? now : held
-      return { ...d, [rowKey]: { ...d[rowKey], [colId]: [...list, ...ids.filter((id) => !list.includes(id))] } }
-    })
-  }
-
-  function discard() {
-    if (!key) return
+  function cancel() {
     setError(null)
-    setDrafts((d) => {
-      const rest = { ...d }
-      delete rest[key]
-      return rest
-    })
+    setSavedKey(null)
+    draft.drop()
+    if (adding) setAdding(false)
   }
 
   async function save(e: FormEvent) {
@@ -158,7 +139,7 @@ export default function App() {
       if (adding) {
         const created = await w.table.create({ fields: cells })
         const id = Array.isArray(created) ? created[0]?.id : created.id
-        discard()
+        draft.drop()
         setAdding(false)
         if (id) await w.setCursorPosition({ rowId: id })
       } else {
@@ -170,7 +151,7 @@ export default function App() {
           rows.set(record!.id as number, { ...rows.get(record!.id as number), ...cells })
           return { ...r, rows }
         })
-        discard()
+        draft.drop()
         setSavedKey(key)
       }
     } catch (err) {
@@ -214,16 +195,12 @@ export default function App() {
             own={(f) =>
               f.kind === "files"
                 ? {
-                    // A row's files are its own: an upload that ends after another row is shown stays the first row's.
-                    key: `${key}:${f.colId}`,
+                    ...draft.files(f.colId),
                     // A row not read yet doesn't say it has no file.
                     none: read ? undefined : t("loading"),
                     // A file added is uploaded at once and joins the row's files: not to a
                     // document open read-only, nor before the row's files are read.
                     disabled: w.readOnly || !read,
-                    onBusy: (on) => markBusy(`${key}:${f.colId}`, on),
-                    onAddFiles: (ids, held) => addFiles(key, f.colId, ids, held),
-                    arriving: arriving(f),
                   }
                 : {}
             }
@@ -236,7 +213,7 @@ export default function App() {
         </div>
 
         <footer className="flex items-center justify-end gap-2 border-t px-4 py-3">
-          <Button type="button" variant="outline" onClick={adding ? () => (discard(), setAdding(false)) : discard} disabled={saving || (!dirty && !adding)}>
+          <Button type="button" variant="outline" onClick={cancel} disabled={saving || (!dirty && !adding)}>
             {t("cancel")}
           </Button>
           <Button type="submit" disabled={saving || invalid || !dirty || uploading}>

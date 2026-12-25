@@ -45,16 +45,16 @@ document on its major gets it: in doubt between a minor and a major, a major.
    again.
 7. **Merge at the reviewed commit,** pinned:
    `gh api -X PUT repos/ArthurBlanchon/grist-widget-sdk/pulls/<n>/merge -f sha=<reviewed head> -f merge_method=squash`.
-   Merge nothing else into `main` until the publication ran: `plan`
-   accepts only `main`'s tip.
-8. **Once `main`'s `ci` run on the merge is green, launch** (red:
-   fix or revert first):
+   Others then merge as usual, but a change to `publish.yml` or its
+   `plan`'s scripts.
+8. **Once `main`'s `ci` run on the merge is green and the last
+   publication ran, launch** (red: fix or revert first):
    `gh workflow run publish.yml --ref main -f sha=<the merge commit>`.
    Once its `brief` job wrote the approval brief, post in the conversation
    and on the pull request the run's link, the brief's key lines, what
    changes for users, the main risk and what to look at (a visual
    change the diff does not explain). Wait for
-   their approval. A failed run is re-run at the same commit, never
+   their approval. A failed run is re-run, never
    relaunched; not when only `brief` failed after `publish` succeeded.
 9. **Check each release is served,** on both origins:
 

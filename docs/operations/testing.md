@@ -63,36 +63,36 @@ A pull request runs fast checks; `main` runs everything
   React 18, the packed SDK and CLI, the template's deploy and size budget,
   each widget in a real Grist, and `supply-chain` on what landed.
 
-A widget or the SDK is proven in a real Grist before its release, not
-before its merge: a release is prepared only at a green `main`.
-
 ## Real Grist
 
-The emulator checks the SDK alone; these run the widgets in a real Grist
-([ADR 0002](../decisions/0002-real-grist-only.md)).
+The emulator is not Grist ([ADR 0002](../decisions/0002-real-grist-only.md)).
 
 - **On `main`:** `ci.yml`'s `widgets` matrix (batches of 8), after its
   static checks: the real-Grist check on the pinned image with the
   standard criteria ([ADR 0018](../decisions/0018-standard-criteria.md)),
   axe, both themes, and each widget compared with its last release in its
   summary.
+- **On a pull request:** the SDK's tests ask the emulator what a real
+  Grist was asked (`packages/core/tests/recording/`). `differences.json`
+  lists what differs, by reason: one more, or one gone but still listed,
+  fails. A new case goes in `scripts/real-grist/record/document.mjs`, and
+  `node scripts/real-grist/record.mjs` (Docker, Chromium) records again.
+  When the pin moves, run it with `--check` to see what changes, then
+  record again.
 - **On demand:** `real-grist.yml` runs every catalog widget with the
-  standard criteria and in Firefox, the template, Grist's gallery serving the catalog's ids
-  (`scripts/widgets/gallery-check.mjs`), every declared type written and
-  read back (`write-round-trip.mjs`), and references read as row ids
-  (`ref-read.mjs`). Its `grist` input is `pinned` (default) or `latest`.
-  No schedule runs it: an agent launches it in a batch that
-  changes the SDK, the CLI or the catalog, before a release, and with
-  `latest` once a Grist release is out:
+  standard criteria and in Firefox, the template, and Grist's gallery
+  serving the catalog's ids (`scripts/widgets/gallery-check.mjs`), on its
+  `grist` input: `pinned` (default) or `latest`. An agent launches it in a
+  batch that changes the SDK, the CLI or the catalog, before a release,
+  and with `latest` once a Grist release is out:
 
 ```bash
 gh api -X POST repos/ArthurBlanchon/grist-widget-sdk/actions/workflows/real-grist.yml/dispatches \
   -f ref=<branch> -f 'inputs[grist]=latest'
 ```
 
-Whoever launched it reads it. The gallery step fails for a widget or a
-major not published yet, until the publication. A failure on the pinned
-image is a regression. On `latest`: read the run's summary and
+Whoever launched it reads it. The gallery step fails until a new widget or
+major is published. A failure on the pinned image is a regression. On `latest`: read the run's summary and
 screenshots, reproduce with `GRIST_IMAGE=gristlabs/grist:latest pnpm e2e:grist widgets/<slug>`,
 and fix before the pin (`packages/create-grist-widget/src/grist-local.mjs`)
 moves.
@@ -100,8 +100,8 @@ moves.
 By hand, `pnpm e2e:grist widgets/<slug> --build` (`--keep` leaves Grist
 running, with the document's URL) makes a document from the widget's
 demo data, maps every column, and passes when the widget renders past
-`GristBoundary` with no uncaught exception. A widget passing its smoke
-test but failing here points at a gap in the emulator, fixed in the SDK.
+`GristBoundary` with no uncaught exception. A widget that
+passes its tests and fails here found a case to record.
 
 ## Waiting for work
 

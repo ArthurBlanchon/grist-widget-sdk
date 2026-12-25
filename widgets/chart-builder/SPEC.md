@@ -46,7 +46,9 @@ a theme and a fill layer, for every chart.
 ## Acceptance criteria
 
 - **AC-1** Given rows, they are grouped by label, in order of first
-  appearance, and each series is the sum of its numbers in the group.
+  appearance, and each series is the sum of its numbers in the group. A
+  label is its cell as Grist writes it, a reference by what its column
+  shows, a date and time by its day on its column's clock.
 - **AC-2** Given the total buttons, a series is the sum, the average or the
   count of its numbers instead.
 - **AC-3** Given several Values columns, each is a series named after its
@@ -78,6 +80,11 @@ a theme and a fill layer, for every chart.
 
   Put-together categories are aggregated from their rows' numbers (an
   average stays an average of the rows).
+- **AC-12** Given a Values cell that isn't a number (hidden by the access
+  rules, an error, a text), the widget says how many it leaves out of the
+  totals and what they show; a group with no number beside them has no
+  total, rather than a zero, and a line joins the totals it has. A label that isn't a value is a category
+  named as Grist shows it (`CENSORED`, `#DIV/0!`).
 
 ## Standard criteria
 

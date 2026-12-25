@@ -5,17 +5,26 @@
 
 ## Context
 
-Thirty to a hundred widgets must look like one product, meet a production bar on design, and be restyled without touching each one.
+Thirty to a hundred widgets must look like one product, meet a production bar on design, and be restyled without touching each one. Inside Grist, each must look like part of the page it sits in, in light, in dark, and in an organisation's own colours.
 
 ## Decision
 
 - Catalog widgets use shadcn/ui from one shared copy, `widgets/_shared/ui/`, with the factory's only `components.json`.
-- One theme of tokens, `widgets/_shared/theme.css`, maps to Grist's light and dark themes. Changing it restyles every widget at the next release.
-- Widget code hard-codes no colour, pixel size or arbitrary Tailwind value; lint enforces it.
-- Third-party views take their colours from the same tokens.
+- Every colour, radius and font is one of shadcn's variables (`--primary`, `--border`, `--radius`, `--chart-1`…). Widget code hard-codes no colour, pixel size or arbitrary Tailwind value; lint enforces it. Third-party views take their colours from the same variables.
+- The variables have these sources, each over the one before:
+  1. the widget's own theme: the catalog's is `widgets/_shared/theme.css`;
+  2. inside Grist, Grist's theme, an organisation's `custom.css` included. The SDK sets it on the page (`packages/core/src/app/grist-theme.ts`), so a widget made outside this repository has it too.
+  A person's own theme, once there is one, goes on top, in that same place.
+- Grist's names aren't a contract: one it doesn't send leaves the widget's own value.
+- Contrast is computed, not assumed: Grist's colours are moved, only as far as needed, to WCAG AA (4.5:1 for text, 3:1 for a control and a chart's mark).
+- A choice's colours belong to the document: they stay as they are.
 - Every widget ships in English and French from the first wave.
 
 ## Consequences
 
 - A shadcn update is made once, for every widget.
+- `theme.css` decides what a widget looks like outside Grist, and whatever Grist's theme doesn't say.
+- A widget's main colour can be a shade darker or lighter than Grist's own buttons: white on Grist's green is 2.7:1.
+- A widget draws nothing until Grist's theme arrives, rather than colours that change.
+- An organisation's colours reach a widget only from a Grist that sends them: 1.7.22 does, 1.7.10 sends plain Grist's.
 - CI fails on a translation key missing from either language.

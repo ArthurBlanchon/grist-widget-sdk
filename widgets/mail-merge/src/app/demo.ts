@@ -23,6 +23,7 @@ export const demo: GristWidgetDemo = {
   tables: {
     Members: {
       columns: { Name: "Text", Email: "Text", MembershipEnds: "Date", Sent: "DateTime" },
+      formats: { MembershipEnds: { dateFormat: "MMMM D, YYYY" } },
       rows: MEMBERS.map(([Name, Email, MembershipEnds], i) => ({
         Name,
         Email,

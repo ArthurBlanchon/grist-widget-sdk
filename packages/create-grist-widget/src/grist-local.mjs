@@ -276,6 +276,11 @@ export function checkDemo(demo) {
     if (t.hyperlinks !== undefined && (!Array.isArray(t.hyperlinks) || t.hyperlinks.some((col) => t.columns[col] !== "Text"))) {
       throw new Error(`demo: ${name}.hyperlinks lists Text columns, which Grist then shows as links`)
     }
+    for (const [col, format] of Object.entries(t.formats ?? {})) {
+      if (!["Numeric", "Int", "Date", "DateTime"].includes(baseType(t.columns[col] ?? "")) || !format || typeof format !== "object" || Array.isArray(format)) {
+        throw new Error(`demo: ${name}.formats.${col} gives a number or date column its cell format in Grist, { numMode: "currency", currency: "EUR" }`)
+      }
+    }
     for (const [col, list] of Object.entries(t.choices ?? {})) {
       if (!["Choice", "ChoiceList"].includes(t.columns[col]) || !Array.isArray(list)) throw new Error(`demo: ${name}.choices.${col} lists the choices of a Choice or ChoiceList column`)
     }
@@ -328,6 +333,7 @@ export function demoSpec(options, demo) {
           fields.widgetOptions = JSON.stringify({ choices, ...(choiceOptions ? { choiceOptions } : {}) })
         }
         if (t.hyperlinks?.includes(col)) fields.widgetOptions = JSON.stringify({ widget: "HyperLink" })
+        if (t.formats?.[col]) fields.widgetOptions = JSON.stringify(t.formats[col])
         return { id: col, fields, ref: /^(?:Ref|RefList):(.+)$/.exec(type)?.[1] ?? null }
       }),
       rows: t.rows.map((r) => Object.fromEntries(Object.entries(r).map(([col, v]) => [col, demoValue(t.columns[col], v)]))),

@@ -189,7 +189,7 @@ export function createInlineTransport(
         // already have to avoid extra work and to match production where
         // the same fetch is broadcast to every listener.
         const own = readOptionsOf(fetchOptions)
-        const rows = own ? columnsToRows(await api.GristView.fetchSelectedTable(own)) : baseRows
+        const rows = own ? inFormat(await api.GristView.fetchSelectedTable(own), opts) : baseRows
         cb(rows, mappings)
       } catch (err) {
         logErr(err)
@@ -377,7 +377,7 @@ export function createInlineTransport(
         const own = readOptionsOf(coerceFetchOptions(opts))
         if (own) {
           void api.GristView.fetchSelectedTable(own).then((c) => {
-            try { cb(columnsToRows(c), mappings) } catch (err) { logErr(err) }
+            try { cb(inFormat(c, opts), mappings) } catch (err) { logErr(err) }
           }, logErr)
         }
         else {
@@ -511,6 +511,11 @@ export function createInlineTransport(
       void pushRecords().then(() => pushRecord(state.selection.rowId))
     },
   }
+}
+
+/** What `onRecords` gives: rows, unless the subscriber asks for columns. */
+function inFormat(columnar: Record<string, unknown[]>, opts: GristFetchSelectedOptions | undefined): Record<string, unknown>[] {
+  return opts?.format === "columns" ? (columnar as unknown as Record<string, unknown>[]) : columnsToRows(columnar)
 }
 
 function columnsToRows(columnar: Record<string, unknown[]>): Record<string, unknown>[] {

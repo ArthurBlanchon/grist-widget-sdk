@@ -5,7 +5,7 @@
  */
 
 import { sectionReadOptions } from "./host"
-import { loadColumnMetadataByTable } from "../helpers/build-replica-document"
+import { loadColumnMetadataByTable, type ReplicaTableColumnMetaLite } from "../helpers/build-replica-document"
 import { isGristNoiseColumn, type GristNoiseColumnsOptions } from "../helpers/grist-columns-filters"
 import { fetchAttachmentBlob, getAttachmentDownloadUrl, type GristFetchedAttachmentBlob } from "../helpers/grist-attachment-download"
 import { uploadGristAttachment, type GristAttachmentUploadResult } from "../helpers/grist-attachment-upload"
@@ -26,6 +26,7 @@ import type {
   GristTableOperations,
 } from "../types"
 import { readWidgetOptions, writeWidgetOptions } from "./options-version"
+import { inOrder, sectionRows, SHOWN, tableRows, type GristRow } from "./rows"
 import { stableJson, type GristRuntime } from "./runtime"
 
 export type ListTablesOptions = {
@@ -52,6 +53,8 @@ export type GristColumnInfo = {
   widgetOptions?: Record<string, unknown>
   /** For a Ref or RefList column, the id of the referenced table's column its cells show. */
   visibleCol?: string
+  /** That column's type and settings: how `gristCellText` writes what the reference shows. */
+  shows?: Pick<GristColumnInfo, "type" | "widgetOptions">
 }
 
 /** `fetchRows()` options: rows (the default) or Grist's columns. */
@@ -189,9 +192,32 @@ export function createGristApi(runtime: GristRuntime): GristApi {
   const tableColumns = (tableId: string): Promise<GristColumnarTable> =>
     read(async () => (await docApi().fetchTable(tableId)) as GristColumnarTable)
 
+  /** Every column's type and settings, asked once for the reads made together: a type can change between two others. */
+  let asked: ReturnType<typeof loadColumnMetadataByTable> | null = null
+  const allColumns = () =>
+    (asked ??= loadColumnMetadataByTable(docApi()).finally(() => {
+      asked = null
+    }))
+
+  /** `fetchRows()` for a widget that reads cells. */
+  const fetchCells = async (tableId: string | null, { order }: Pick<FetchRowsOptions, "order">): Promise<GristRow[]> => {
+    const sorted = (rows: GristColumnarTable) => inOrder(rows, materializeGristRowsFromColumnar(rows, { order }).map((row) => row.id))
+    if (tableId === null) {
+      const [rows, shown] = await Promise.all([selectedColumns(), selectedColumns(SHOWN)])
+      const cells = order ? sorted(rows) : rows
+      return sectionRows({ cells, shown: inOrder(shown, cells.id!) }, runtime.options.columns, runtime.getState().mappings)
+    }
+    const [table, all] = await Promise.all([tableColumns(tableId), allColumns()])
+    const columns = all.get(tableId)
+    // Without its type, a date would read as a number. Grist lists no column of its own tables.
+    if (!columns && !tableId.startsWith("_grist_")) throw new Error(`Grist gave no column for the table ${tableId}.`)
+    return tableRows(sorted(table), columns ?? new Map())
+  }
+
   const fetchRows = (async (a?: string | null | FetchRowsOptions, b?: FetchRowsOptions) => {
     const tableId = typeof a === "string" ? a : null
     const { columnar, ...rowOptions } = (typeof a === "object" && a !== null ? a : b) ?? {}
+    if (runtime.options.cells && !columnar) return fetchCells(tableId, rowOptions)
     if (tableId === null) {
       // The section's rows: Grist decodes them unless `columns` asks for the SDK's decoding.
       const data = await selectedColumns(rowOptions.columns ? { keepEncoded: true } : undefined)
@@ -212,12 +238,12 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       }),
     listColumns: (tableId, options) =>
       read(async () => {
-        const all = await loadColumnMetadataByTable(docApi())
+        const all = await allColumns()
         const meta = all.get(tableId)
         if (!meta) return []
         // A Ref's visible column is a column of the referenced table: colRefs are document-wide.
-        const colIdByRef = new Map<number, string>()
-        for (const cols of all.values()) for (const [colId, m] of cols) if (m.colRef !== undefined) colIdByRef.set(m.colRef, colId)
+        const byRef = new Map<number, [colId: string, column: ReplicaTableColumnMetaLite]>()
+        for (const cols of all.values()) for (const column of cols) if (column[1].colRef !== undefined) byRef.set(column[1].colRef, column)
         const noise: GristNoiseColumnsOptions = {
           excludeId: options?.excludeId ?? true,
           excludeGristHelpers: options?.excludeGristHelpers ?? true,
@@ -229,8 +255,11 @@ export function createGristApi(runtime: GristRuntime): GristApi {
           .map(([colId, m]) => {
             const info: GristColumnInfo = { colId, type: m.type, label: m.label, isFormula: m.isFormula, formula: m.formula, description: m.description }
             if (m.widgetOptions) info.widgetOptions = m.widgetOptions
-            const visibleCol = m.visibleColRef ? colIdByRef.get(m.visibleColRef) : undefined
-            if (visibleCol) info.visibleCol = visibleCol
+            const visible = m.visibleColRef ? byRef.get(m.visibleColRef) : undefined
+            if (visible) {
+              const [colId, { type, widgetOptions }] = visible
+              Object.assign(info, { visibleCol: colId, shows: widgetOptions ? { type, widgetOptions } : { type } } satisfies Partial<GristColumnInfo>)
+            }
             return info
           })
       }),

@@ -13,7 +13,9 @@
  */
 
 import { basesOf, dateOf } from "../helpers/column-types"
+import type { GristCell } from "../helpers/grist-cell"
 import type { GristColumnsToMap, GristWidgetColumnMap } from "../types"
+import type { GristRow } from "./rows"
 
 /** A mapped cell that didn't match its declared type, or a rule of the widget's schema. */
 export type GristCellIssue = {
@@ -238,21 +240,25 @@ export function mapAndCheck<T>(
     else if (typeof real === "string" && real) out[name] = take(record[real])
     else if (!isOptional(col)) return { value: null, issues: [] }
   }
-  if (schema) {
-    const result = schema["~standard"].validate(out)
-    if (result instanceof Promise) {
-      issues.push({ rowId, column: "", message: "the schema validates asynchronously; useGrist() needs a synchronous one", value: out })
-    } else if ("issues" in result && result.issues) {
-      for (const issue of result.issues) {
-        const key = issue.path?.[0]
-        const column = key === undefined ? "" : String(typeof key === "object" ? key.key : key)
-        issues.push({ rowId, column, message: issue.message, value: column ? out[column] : out })
-      }
-    } else if ("value" in result) {
-      return { value: result.value as T, issues }
+  return { value: (schema ? checkSchema(schema, out, issues) : out) as T, issues }
+}
+
+/** @internal The record as the widget's schema gives it; what the schema refuses goes to `issues`. */
+export function checkSchema(schema: StandardSchema, record: Record<string, unknown>, issues: GristCellIssue[]): unknown {
+  const rowId = typeof record.id === "number" ? record.id : 0
+  const result = schema["~standard"].validate(record)
+  if (result instanceof Promise) {
+    issues.push({ rowId, column: "", message: "the schema validates asynchronously; useGrist() needs a synchronous one", value: record })
+  } else if ("issues" in result && result.issues) {
+    for (const issue of result.issues) {
+      const key = issue.path?.[0]
+      const column = key === undefined ? "" : String(typeof key === "object" ? key.key : key)
+      issues.push({ rowId, column, message: issue.message, value: column ? record[column] : record })
     }
+  } else if ("value" in result) {
+    return result.value
   }
-  return { value: out as T, issues }
+  return record
 }
 
 // ---------------------------------------------------------------------------
@@ -261,8 +267,9 @@ export function mapAndCheck<T>(
 
 type BaseOf<T extends string> = T extends `${infer B}:${string}` ? B : T
 
-type CellOf<T extends string> = T extends `${infer A},${infer Rest}`
-  ? CellOf<A> | CellOf<Rest>
+/** `Day`: how a Date column's value is given, a `Date` or, to a widget that reads cells, `"2026-01-05"`. */
+type CellOf<T extends string, Day> = T extends `${infer A},${infer Rest}`
+  ? CellOf<A, Day> | CellOf<Rest, Day>
   : BaseOf<T> extends "Text"
     ? string
     : BaseOf<T> extends "Numeric" | "Int"
@@ -270,7 +277,7 @@ type CellOf<T extends string> = T extends `${infer A},${infer Rest}`
       : BaseOf<T> extends "Bool"
         ? boolean
         : BaseOf<T> extends "Date" | "DateTime"
-          ? Date | null
+          ? (BaseOf<T> extends "Date" ? Day : Date) | null
           : BaseOf<T> extends "Choice"
             ? string | null
             : BaseOf<T> extends "ChoiceList"
@@ -283,10 +290,10 @@ type CellOf<T extends string> = T extends `${infer A},${infer Rest}`
 
 // Every checked cell is `| null`: a cell that doesn't match its declared type
 // is null in mappedRecord (and listed in cellIssues), whatever the type.
-type ColumnValue<C> = C extends { type: infer T extends string; allowMultiple: true }
-  ? (CellOf<T> | null)[]
+type ColumnValue<C, Day> = C extends { type: infer T extends string; allowMultiple: true }
+  ? (CellOf<T, Day> | null)[]
   : C extends { type: infer T extends string }
-    ? CellOf<T> | null
+    ? CellOf<T, Day> | null
     : C extends { allowMultiple: true }
       ? unknown[]
       : unknown
@@ -294,6 +301,8 @@ type ColumnValue<C> = C extends { type: infer T extends string; allowMultiple: t
 type RequiredName<C> = C extends { optional: true } ? never : C extends string ? C : C extends { name: infer N extends string } ? N : never
 type OptionalName<C> = C extends { optional: true; name: infer N extends string } ? N : never
 type ByName<Cs, N> = Extract<Cs, N | { name: N }>
+
+type Row<C, Day> = { id: number } & { [N in RequiredName<C>]: ColumnValue<ByName<C, N>, Day> } & { [N in OptionalName<C>]?: ColumnValue<ByName<C, N>, Day> }
 
 /**
  * The mapped record a declaration's columns give: `{ id }` and each
@@ -310,6 +319,11 @@ type ByName<Cs, N> = Extract<Cs, N | { name: N }>
  * w.mappedRecord?.Due // Date | null | undefined
  * ```
  */
-export type GristMappedRow<O extends { columns?: readonly unknown[] }> = O["columns"] extends readonly (infer C)[]
-  ? { id: number } & { [N in RequiredName<C>]: ColumnValue<ByName<C, N>> } & { [N in OptionalName<C>]?: ColumnValue<ByName<C, N>> }
-  : Record<string, unknown>
+export type GristMappedRow<O extends { columns?: readonly unknown[] }> = O["columns"] extends readonly (infer C)[] ? Row<C, Date> : Record<string, unknown>
+
+type CellsOf<C> = C extends { allowMultiple: true } ? GristCell[] : GristCell
+
+/** @internal The mapped record of a widget that reads cells: a day as `"2026-01-05"`, and the cells behind the values. */
+export type GristMappedCells<O extends { columns?: readonly unknown[] }> = O["columns"] extends readonly (infer C)[]
+  ? Row<C, string> & { cells: { [N in RequiredName<C>]: CellsOf<ByName<C, N>> } & { [N in OptionalName<C>]?: CellsOf<ByName<C, N>> } }
+  : GristRow

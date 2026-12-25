@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react"
 import { fr } from "date-fns/locale"
-import { Calendar, CalendarDays, CalendarRange, Settings as SettingsIcon } from "lucide-react"
+import { Calendar, CalendarDays, CalendarRange } from "lucide-react"
 
 import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
@@ -25,7 +25,7 @@ import { reportUrl } from "@shared/report-url"
 import { formColumns, readFormFields, useTableColumns } from "@shared/grist/form-settings"
 import { RecordSheet } from "@shared/grist/record-sheet"
 import { choice, defineSettings, formFields } from "@shared/grist/settings"
-import { settingsView } from "@shared/grist/settings-view"
+import { SettingsButton, settingsView, useForNow } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { choiceStyles } from "./colors"
@@ -66,15 +66,8 @@ export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const locale = useWidgetLanguage()
-  // The buttons change the view for now; the configuration sets the scale it opens on.
-  const defaultScale = settings.read(w.widgetOptions).defaultScale
-  const [scale, setScale] = useState<Scale>(defaultScale)
-  // A new default (the options arrive, or the configuration saves one) moves the view to it.
-  const [shownDefault, setShownDefault] = useState<Scale>(defaultScale)
-  if (shownDefault !== defaultScale) {
-    setShownDefault(defaultScale)
-    setScale(defaultScale)
-  }
+  // The buttons change the view for now; the settings say which scale it opens on.
+  const [scale, setScale] = useForNow<Scale>(settings.read(w.widgetOptions).defaultScale)
   const [error, setError] = useState<string | null>(null)
 
   // The table's columns: the Choice colours, from their settings in Grist, and the task form's fields.
@@ -192,12 +185,7 @@ export default function App() {
               </Button>
             ))}
           </div>
-          {w.readOnly ? null : (
-            <Button variant="ghost" size="icon-sm" title={t("settings")} aria-expanded={w.configurationOpen} onClick={w.openConfiguration}>
-              <SettingsIcon aria-hidden />
-              <span className="sr-only">{t("settings")}</span>
-            </Button>
-          )}
+          <SettingsButton />
         </div>
       </header>
 

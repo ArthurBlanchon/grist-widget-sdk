@@ -4,7 +4,7 @@ import { cleanup, fireEvent, renderWithGrist, screen, waitFor, within, expectVol
 
 import { readGristCell, type GristReplicaDocument } from "grist-widget-sdk"
 
-import App, { widget } from "./App"
+import App, { Settings, widget } from "./App"
 import { demo } from "./demo"
 import { itemsOf, sortKeys } from "./group"
 
@@ -25,7 +25,7 @@ const rows = [
 
 /** The grouped view: every column mapped but Across. */
 function grouped(given: Record<string, unknown>[] = rows) {
-  const result = renderWithGrist(<App />, { widget, rows: given })
+  const result = renderWithGrist(<><App /><Settings /></>, { widget, rows: given })
   result.emulator.setColumnMappings({ Group: "Group", Label: "Label", Value: "Value" })
   return result
 }
@@ -167,12 +167,20 @@ describe("Grouped view", () => {
     const { emulator } = grouped()
     const travel = (await screen.findByText("Travel")).closest("li")!
     expect(within(travel).getByRole("button", { name: /^Travel: 420\./ })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "Average" }))
+    const choose = (value: string) => fireEvent.change(screen.getByLabelText("Total"), { target: { value } })
+    choose("average")
     await waitFor(() => expect(within(travel).getByRole("button", { name: /^Travel: 210\./ })).toBeInTheDocument())
-    fireEvent.click(screen.getByRole("button", { name: "Maximum" }))
+    choose("max")
     await waitFor(() => expect(within(travel).getByRole("button", { name: /^Travel: 300\./ })).toBeInTheDocument())
-    expect(screen.getByRole("button", { name: "Maximum" })).toHaveAttribute("aria-pressed", "true")
     expect(emulator.state.widgetOptions).toMatchObject({ aggregate: "max" })
+  })
+
+  it("AC-15 says next to the count of rows what the figures are, when they aren't sums", async () => {
+    grouped()
+    const count = await screen.findByText(/^\d+ rows/, { selector: "header p" })
+    expect(count).toHaveTextContent(/^\d+ rows$/)
+    fireEvent.change(screen.getByLabelText("Total"), { target: { value: "average" } })
+    await waitFor(() => expect(count).toHaveTextContent(/^\d+ rows · Average$/))
   })
 
   it("AC-4 collapses and expands a group, which lists its rows by label", async () => {

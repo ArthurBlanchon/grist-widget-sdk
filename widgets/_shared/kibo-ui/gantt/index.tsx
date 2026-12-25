@@ -12,11 +12,9 @@ import {
   addDays,
   addMonths,
   addWeeks,
-  differenceInDays,
-  differenceInHours,
-  differenceInMonths,
-  differenceInWeeks,
-  endOfMonth,
+  differenceInCalendarDays,
+  differenceInCalendarMonths,
+  differenceInCalendarWeeks,
   format,
   formatDate,
   formatDistance,
@@ -24,7 +22,8 @@ import {
   getDaysInMonth,
   getISOWeek,
   isSameDay,
-  startOfDay,
+  max,
+  min,
   startOfMonth,
   startOfWeek,
 } from "date-fns";
@@ -84,14 +83,9 @@ export type Range = "daily" | "weekly" | "monthly" | "quarterly";
 
 const weekStartsOn = { weekStartsOn: 1 as const };
 
-const weeksInMonth = (year: number, monthIndex: number): number => {
-  const monthStart = startOfMonth(new Date(year, monthIndex, 1));
-  const monthEnd = endOfMonth(monthStart);
-  const firstWeekStart = startOfWeek(monthStart, weekStartsOn);
-  const lastWeekStart = startOfWeek(monthEnd, weekStartsOn);
-
-  return differenceInWeeks(lastWeekStart, firstWeekStart) + 1;
-};
+/** The weeks shown under a month: from the one its first day is in, to the one before the next month's. Each week has one column. */
+const weeksInMonth = (year: number, monthIndex: number): number =>
+  differenceInCalendarWeeks(new Date(year, monthIndex + 1, 1), new Date(year, monthIndex, 1), weekStartsOn);
 
 const weekStartInMonth = (
   year: number,
@@ -116,89 +110,6 @@ const getTimelineStartDate = (
   }
 
   return jan1;
-};
-
-/**
- * Weekly headers list one column per week-start that falls in each month, so the
- * same week can appear twice at month boundaries. Offsets must walk that same
- * column sequence — not a flat differenceInWeeks from timeline start. The walk is
- * done once per timeline (each week's first column, by its start): a chart asks
- * for the offset of every bar.
- */
-const weeklyHeaderColumns = new WeakMap<TimelineData, Map<number, number>>();
-
-const getWeeklyHeaderColumns = (
-  timelineData: TimelineData,
-  timelineStartDate: Date
-): Map<number, number> => {
-  const known = weeklyHeaderColumns.get(timelineData);
-  if (known) return known;
-
-  const columns = new Map<number, number>();
-  let weekColumns = 0;
-  for (const yearObj of timelineData) {
-    for (let monthIndex = 0; monthIndex < 12; monthIndex++) {
-      const monthStart = startOfMonth(new Date(yearObj.year, monthIndex, 1));
-      const lastWeekStart = startOfWeek(endOfMonth(monthStart), weekStartsOn);
-      let weekStart = startOfWeek(monthStart, weekStartsOn);
-
-      for (; weekStart <= lastWeekStart; weekStart = addWeeks(weekStart, 1)) {
-        if (weekStart < timelineStartDate) continue;
-        const start = weekStart.getTime();
-        if (!columns.has(start)) columns.set(start, weekColumns);
-        weekColumns++;
-      }
-    }
-  }
-  weeklyHeaderColumns.set(timelineData, columns);
-  return columns;
-};
-
-const getWeeklyHeaderColumnOffset = (
-  date: Date,
-  timelineData: TimelineData,
-  timelineStartDate: Date
-): { weekColumns: number; dayInWeek: number } | null => {
-  const weekStart = startOfWeek(date, weekStartsOn);
-  const weekColumns = getWeeklyHeaderColumns(timelineData, timelineStartDate).get(weekStart.getTime());
-  if (weekColumns === undefined) return null;
-  return { weekColumns, dayInWeek: differenceInDays(startOfDay(date), weekStart) };
-};
-
-const getDateFromWeeklyHeaderColumn = (
-  mouseX: number,
-  timelineData: TimelineData,
-  timelineStartDate: Date,
-  columnWidth: number
-): Date => {
-  let remaining = mouseX;
-
-  for (const yearObj of timelineData) {
-    for (let monthIndex = 0; monthIndex < 12; monthIndex++) {
-      const monthStart = startOfMonth(new Date(yearObj.year, monthIndex, 1));
-      const monthEnd = endOfMonth(monthStart);
-      let weekStart = startOfWeek(monthStart, weekStartsOn);
-      const lastWeekStart = startOfWeek(monthEnd, weekStartsOn);
-
-      while (weekStart <= lastWeekStart) {
-        if (weekStart < timelineStartDate) {
-          weekStart = addWeeks(weekStart, 1);
-          continue;
-        }
-        if (remaining <= columnWidth) {
-          const dayOffset = Math.min(
-            6,
-            Math.floor(remaining / (columnWidth / 7))
-          );
-          return addDays(weekStart, dayOffset);
-        }
-        remaining -= columnWidth;
-        weekStart = addWeeks(weekStart, 1);
-      }
-    }
-  }
-
-  return timelineStartDate;
 };
 
 export type TimelineData = {
@@ -231,94 +142,19 @@ export type GanttContextProps = {
 export type GanttLabels = { move: string; start: string; end: string };
 const DEFAULT_LABELS: GanttLabels = { move: "Move", start: "Start of", end: "End of" };
 
-const getsDaysIn = (range: Range) => {
-  if (range === "weekly") {
-    return () => 7;
+const isMonths = (range: Range) => range === "monthly" || range === "quarterly";
+
+/** The day at a place on the timeline, in pixels from its start: {@link getOffset}'s inverse. */
+const getDateAt = (context: GanttContextProps, x: number): Date => {
+  const start = getTimelineStartDate(context.timelineData, context.range);
+  const columns = x / ((context.columnWidth * context.zoom) / 100);
+
+  if (isMonths(context.range)) {
+    const month = addMonths(start, Math.floor(columns));
+    return addDays(month, Math.floor((columns - Math.floor(columns)) * getDaysInMonth(month)));
   }
 
-  if (range === "monthly" || range === "quarterly") {
-    return getDaysInMonth;
-  }
-
-  return () => 1;
-};
-
-const getDifferenceIn = (range: Range) => {
-  let fn = differenceInDays;
-
-  if (range === "weekly") {
-    fn = (dateLeft, dateRight) =>
-      differenceInWeeks(
-        startOfWeek(dateLeft, weekStartsOn),
-        startOfWeek(dateRight, weekStartsOn)
-      );
-  } else if (range === "monthly" || range === "quarterly") {
-    fn = differenceInMonths;
-  }
-
-  return fn;
-};
-
-const getInnerDifferenceIn = (range: Range) => {
-  let fn = differenceInHours;
-
-  if (range === "weekly" || range === "monthly" || range === "quarterly") {
-    fn = differenceInDays;
-  }
-
-  return fn;
-};
-
-const getStartOf = (range: Range) => {
-  let fn = startOfDay;
-
-  if (range === "weekly") {
-    fn = (date) => startOfWeek(date, weekStartsOn);
-  } else if (range === "monthly" || range === "quarterly") {
-    fn = startOfMonth;
-  }
-
-  return fn;
-};
-
-const getAddRange = (range: Range) => {
-  let fn = addDays;
-
-  if (range === "weekly") {
-    fn = addWeeks;
-  } else if (range === "monthly" || range === "quarterly") {
-    fn = addMonths;
-  }
-
-  return fn;
-};
-
-const getDateByMousePosition = (context: GanttContextProps, mouseX: number) => {
-  const timelineStartDate = getTimelineStartDate(
-    context.timelineData,
-    context.range
-  );
-  const columnWidth = (context.columnWidth * context.zoom) / 100;
-  const offset = Math.floor(mouseX / columnWidth);
-
-  if (context.range === "weekly") {
-    return getDateFromWeeklyHeaderColumn(
-      mouseX,
-      context.timelineData,
-      timelineStartDate,
-      columnWidth
-    );
-  }
-
-  const daysIn = getsDaysIn(context.range);
-  const addRange = getAddRange(context.range);
-  const month = addRange(timelineStartDate, offset);
-  const daysInMonth = daysIn(month);
-  const pixelsPerDay = Math.round(columnWidth / daysInMonth);
-  const dayOffset = Math.floor((mouseX % columnWidth) / pixelsPerDay);
-  const actualDate = addDays(month, dayOffset);
-
-  return actualDate;
+  return addDays(start, Math.floor(columns * (context.range === "weekly" ? 7 : 1)));
 };
 
 const createInitialTimelineData = (today: Date) => {
@@ -344,109 +180,35 @@ const createInitialTimelineData = (today: Date) => {
   return data;
 };
 
+/** A day's place on the timeline, in pixels from its start: a column is a day, a week, or a month whatever its length. */
 const getOffset = (
   date: Date,
   timelineStartDate: Date,
   context: GanttContextProps
 ) => {
-  const parsedColumnWidth = (context.columnWidth * context.zoom) / 100;
-  const differenceIn = getDifferenceIn(context.range);
-  const startOf = getStartOf(context.range);
-  const fullColumns = differenceIn(startOf(date), timelineStartDate);
+  const columnWidth = (context.columnWidth * context.zoom) / 100;
 
-  if (context.range === "daily") {
-    return parsedColumnWidth * fullColumns;
+  if (isMonths(context.range)) {
+    const months = differenceInCalendarMonths(date, timelineStartDate);
+    return columnWidth * (months + (getDate(date) - 1) / getDaysInMonth(date));
   }
 
-  if (context.range === "weekly") {
-    const headerOffset = getWeeklyHeaderColumnOffset(
-      date,
-      context.timelineData,
-      timelineStartDate
-    );
-    const pixelsPerDay = parsedColumnWidth / 7;
-
-    if (headerOffset) {
-      return (
-        headerOffset.weekColumns * parsedColumnWidth +
-        headerOffset.dayInWeek * pixelsPerDay
-      );
-    }
-
-    const partialColumns = differenceInDays(
-      startOfDay(date),
-      startOfWeek(date, weekStartsOn)
-    );
-
-    return fullColumns * parsedColumnWidth + partialColumns * pixelsPerDay;
-  }
-
-  const partialColumns = differenceInDays(
-    startOfDay(date),
-    startOfMonth(date)
-  );
-  const daysInMonth = getDaysInMonth(date);
-  const pixelsPerDay = parsedColumnWidth / daysInMonth;
-
-  return fullColumns * parsedColumnWidth + partialColumns * pixelsPerDay;
+  const days = differenceInCalendarDays(date, timelineStartDate);
+  return (columnWidth * days) / (context.range === "weekly" ? 7 : 1);
 };
 
+/** A bar's width: its days, the last one included; one day when it ends before it starts. */
 const getWidth = (
   startAt: Date,
   endAt: Date | null,
   context: GanttContextProps
 ) => {
-  const parsedColumnWidth = (context.columnWidth * context.zoom) / 100;
-  const timelineStartDate = getTimelineStartDate(
-    context.timelineData,
-    context.range
-  );
-
   if (!endAt) {
-    return parsedColumnWidth * 2;
+    return ((context.columnWidth * context.zoom) / 100) * 2;
   }
 
-  const differenceIn = getDifferenceIn(context.range);
-
-  if (context.range === "daily") {
-    const delta = differenceIn(endAt, startAt);
-
-    return parsedColumnWidth * (delta ? delta : 1);
-  }
-
-  if (context.range === "weekly") {
-    const pixelsPerDay = parsedColumnWidth / 7;
-    const startPx = getOffset(startAt, timelineStartDate, context);
-    const endPx = getOffset(addDays(startOfDay(endAt), 1), timelineStartDate, context);
-
-    return Math.max(endPx - startPx, pixelsPerDay);
-  }
-
-  const daysInStartMonth = getDaysInMonth(startAt);
-  const pixelsPerDayInStartMonth = parsedColumnWidth / daysInStartMonth;
-
-  if (isSameDay(startAt, endAt)) {
-    return pixelsPerDayInStartMonth;
-  }
-
-  const innerDifferenceIn = getInnerDifferenceIn(context.range);
-  const startOf = getStartOf(context.range);
-
-  if (isSameDay(startOf(startAt), startOf(endAt))) {
-    return innerDifferenceIn(endAt, startAt) * pixelsPerDayInStartMonth;
-  }
-
-  const startRangeOffset = daysInStartMonth - getDate(startAt);
-  const endRangeOffset = getDate(endAt);
-  const fullRangeOffset = differenceIn(startOf(endAt), startOf(startAt));
-  const daysInEndMonth = getDaysInMonth(endAt);
-  const pixelsPerDayInEndMonth = parsedColumnWidth / daysInEndMonth;
-
-  return (
-    (fullRangeOffset - 1) * parsedColumnWidth +
-    startRangeOffset * pixelsPerDayInStartMonth +
-    endRangeOffset * pixelsPerDayInEndMonth
-  );
+  const start = getTimelineStartDate(context.timelineData, context.range);
+  return getOffset(addDays(max([startAt, endAt]), 1), start, context) - getOffset(startAt, start, context);
 };
 
 const GanttContext = createContext<GanttContextProps>({
@@ -837,7 +599,7 @@ export const GanttAddFeatureHelper: FC<GanttAddFeatureHelperProps> = ({
     const ganttRect = gantt.ref?.current?.getBoundingClientRect();
     const x =
       mousePosition.x - (ganttRect?.left ?? 0) + scrollX - gantt.sidebarWidth;
-    const currentDate = getDateByMousePosition(gantt, x);
+    const currentDate = getDateAt(gantt, x);
 
     gantt.onAddItem?.(currentDate);
   };
@@ -948,7 +710,7 @@ export const GanttCreateMarkerTrigger: FC<GanttCreateMarkerTriggerProps> = ({
   const [pointerX, setPointerX] = useState(0);
   const x = useThrottle(pointerX, 10);
 
-  const date = getDateByMousePosition(gantt, x);
+  const date = getDateAt(gantt, x);
 
   const handleClick = () => onCreateMarker(date);
   const handleMouseMove = (event: MouseEvent<HTMLDivElement>) => {
@@ -1158,12 +920,10 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
     [startAt, timelineStartDate, gantt]
   );
 
-  const addRange = useMemo(() => getAddRange(gantt.range), [gantt.range]);
   const [mousePosition] = useMouse<HTMLDivElement>();
 
-  const [previousMouseX, setPreviousMouseX] = useState(0);
-  const [previousStartAt, setPreviousStartAt] = useState(startAt);
-  const [previousEndAt, setPreviousEndAt] = useState(endAt);
+  // The day under the mouse when the bar was grabbed, and the bar's dates then.
+  const [grabbed, setGrabbed] = useState({ day: startAt, startAt, endAt });
 
   const mouseSensor = useSensor(MouseSensor, {
     activationConstraint: {
@@ -1171,48 +931,38 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
     },
   });
 
-  const handleItemDragStart = useCallback(() => {
-    setPreviousMouseX(mousePosition.x);
-    setPreviousStartAt(startAt);
-    setPreviousEndAt(endAt);
-  }, [mousePosition.x, startAt, endAt]);
+  const dayUnderMouse = useCallback(() => {
+    const left = gantt.ref?.current?.getBoundingClientRect().left ?? 0;
+    return getDateAt(gantt, mousePosition.x - left + scrollX - gantt.sidebarWidth);
+  }, [gantt, mousePosition.x, scrollX]);
+
+  const handleItemDragStart = useCallback(
+    () => setGrabbed({ day: dayUnderMouse(), startAt, endAt }),
+    [dayUnderMouse, startAt, endAt]
+  );
 
   const handleItemDragMove = useCallback(() => {
-    const currentDate = getDateByMousePosition(gantt, mousePosition.x);
-    const originalDate = getDateByMousePosition(gantt, previousMouseX);
-    const delta =
-      gantt.range === "daily"
-        ? getDifferenceIn(gantt.range)(currentDate, originalDate)
-        : getInnerDifferenceIn(gantt.range)(currentDate, originalDate);
-    const newStartDate = addDays(previousStartAt, delta);
-    const newEndDate = previousEndAt ? addDays(previousEndAt, delta) : null;
+    const days = differenceInCalendarDays(dayUnderMouse(), grabbed.day);
 
-    setStartAt(newStartDate);
-    setEndAt(newEndDate);
-  }, [gantt, mousePosition.x, previousMouseX, previousStartAt, previousEndAt, setStartAt, setEndAt]);
+    setStartAt(addDays(grabbed.startAt, days));
+    setEndAt(grabbed.endAt && addDays(grabbed.endAt, days));
+  }, [dayUnderMouse, grabbed, setStartAt, setEndAt]);
 
   const onDragEnd = useCallback(
     () => onMove?.(feature.id, startAt, endAt),
     [onMove, feature.id, startAt, endAt]
   );
 
+  // An end dragged past the other one stops there.
   const handleLeftDragMove = useCallback(() => {
-    const ganttRect = gantt.ref?.current?.getBoundingClientRect();
-    const x =
-      mousePosition.x - (ganttRect?.left ?? 0) + scrollX - gantt.sidebarWidth;
-    const newStartAt = getDateByMousePosition(gantt, x);
+    const day = dayUnderMouse();
+    setStartAt(endAt ? min([day, endAt]) : day);
+  }, [dayUnderMouse, endAt, setStartAt]);
 
-    setStartAt(newStartAt);
-  }, [gantt, mousePosition.x, scrollX, setStartAt]);
-
-  const handleRightDragMove = useCallback(() => {
-    const ganttRect = gantt.ref?.current?.getBoundingClientRect();
-    const x =
-      mousePosition.x - (ganttRect?.left ?? 0) + scrollX - gantt.sidebarWidth;
-    const newEndAt = getDateByMousePosition(gantt, x);
-
-    setEndAt(newEndAt);
-  }, [gantt, mousePosition.x, scrollX, setEndAt]);
+  const handleRightDragMove = useCallback(
+    () => setEndAt(max([dayUnderMouse(), startAt])),
+    [dayUnderMouse, startAt, setEndAt]
+  );
 
   return (
     <div
@@ -1266,7 +1016,7 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
             sensors={[mouseSensor]}
           >
             <GanttFeatureDragHelper
-              date={endAt ?? addRange(startAt, 2)}
+              date={endAt}
               direction="right"
               featureId={feature.id}
               label={`${(gantt.labels ?? DEFAULT_LABELS).end} ${feature.name}`}

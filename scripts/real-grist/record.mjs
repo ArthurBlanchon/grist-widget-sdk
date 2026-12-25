@@ -24,11 +24,12 @@ import { chromium } from "playwright"
 
 import { apiKey, firstWorkspace, gristApi, startGrist, stopGrist } from "../../packages/create-grist-widget/src/grist-local.mjs"
 import { pinnedPluginApi } from "../../packages/create-grist-widget/src/plugin-api.mjs"
-import { DOORS, WAYS, onlyParticular } from "../../packages/core/tests/recording/notation.mjs"
 import { COLUMNS, FRENCH, HELPERS, MAPPED, PEOPLE, VALUES, WRITTEN } from "./record/document.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
-const RECORDING = path.join(root, "packages/core/tests/recording/recording.json")
+/** The recording, how it is written (notation.mjs) and the widget that asks (widget.mjs). */
+const HERE = path.join(root, "packages/core/tests/recording")
+const RECORDING = path.join(HERE, "recording.json")
 const CONTAINER = "grist-record"
 const PORT = 8596
 const TABLE = "Hard"
@@ -154,11 +155,14 @@ const WIDGETS = {
 function serveWidget() {
   const files = {
     "/plugin-api.js": pinnedPluginApi().bytes,
-    "/widget.mjs": readFileSync(path.join(root, "scripts/real-grist/record/widget.mjs")),
-    "/notation.mjs": readFileSync(path.join(path.dirname(RECORDING), "notation.mjs")),
+    "/widget.mjs": readFileSync(path.join(HERE, "widget.mjs")),
+    "/notation.mjs": readFileSync(path.join(HERE, "notation.mjs")),
   }
   const page = (told) =>
-    `<!doctype html><script src="/plugin-api.js"></script><script>const told = ${JSON.stringify(told)}</script><script type="module" src="/widget.mjs"></script>`
+    `<!doctype html><script src="/plugin-api.js"></script><script type="module">
+import { askingWidget } from "/widget.mjs"
+window.widget = askingWidget(grist, ${JSON.stringify(told)})
+</script>`
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const { pathname } = new URL(req.url, "http://x")
@@ -174,7 +178,7 @@ function serveWidget() {
  * loads a widget a second time after it declares columns, so a frame found
  * early may go.
  */
-async function open(context, url, widgetUrl, ready = () => Boolean(window.call)) {
+async function open(context, url, widgetUrl, ready = () => Boolean(window.widget)) {
   const tab = await context.newPage()
   await tab.goto(url)
   for (let i = 0; i < 300; i++) {
@@ -210,49 +214,11 @@ function columnsRecorded(tables, columns) {
     )
 }
 
-/** Folds what each function gave: one value a way, and a line of its own for a function that gives another. */
-function foldReads(reads, col, rowId) {
-  const cell = {}
-  for (const way of Object.keys(WAYS)) {
-    const [[, first], ...others] = Object.entries(reads[way]).map(([by, cells]) => [by, cells[col]?.[rowId]])
-    cell[way] = first === undefined ? { $undefined: true } : first
-    for (const [by, value] of others) if (!same(value, first)) cell[`${way} by ${by}`] = value === undefined ? { $undefined: true } : value
-  }
-  return onlyParticular(cell)
-}
-
-/**
- * Grist reads a text with a day but no year ("12", "4.5") in a date as one of
- * the current month or year: the recording says so, not the date, which would
- * change with the day it is made.
- */
-const changesWithTheDay = (col, value, door) =>
-  door === "parsed" && col.startsWith("Date") && typeof value === "string" && /^\D*\d{1,2}(\D+\d{1,2})?\D*$/.test(value)
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 /** What Grist tells a widget in its address: the document's language, time zone, currency. */
 const query = (frame) => Object.fromEntries([...new URL(frame.url()).searchParams].sort())
 
-/**
- * Writes rows of cells, `{ id, door, cells: { column: value } }`, and gives for
- * each cell what Grist stored and, where it differs, what the widget reads
- * back; or why Grist refused it.
- */
-async function write(widget, rows) {
-  const refused = await widget.evaluate(([table, list]) => window.write(table, list), [TABLE, rows])
-  const stored = await widget.evaluate((table) => window.fetchTable(table), TABLE)
-  const read = (await widget.evaluate((options) => window.call("fetchSelectedTable", options), WAYS.decodedIds.options)).gives
-  return rows.map(({ id, cells }) =>
-    Object.fromEntries(
-      Object.keys(cells).map((col) => {
-        if (refused[id]?.[col] !== undefined) return [col, { refused: refused[id][col] }]
-        // Python's address of an object is this run's.
-        const at = (table) => JSON.parse(JSON.stringify(table[col][table.id.indexOf(id)]).replace(/ at 0x[0-9a-f]+>/g, " at 0x…>"))
-        const cell = { stored: at(stored), read: at(read) }
-        return [col, same(cell.stored, cell.read) ? { stored: cell.stored } : cell]
-      })
-    )
-  )
-}
+/** Asks a widget one of widget.mjs's questions: `ask(frame, "write", table, rows)`. */
+const ask = (frame, question, ...args) => frame.evaluate(([name, list]) => window.widget[name](...list), [question, args])
 
 async function record(gristUrl) {
   const api = gristApi(gristUrl, await apiKey(gristUrl))
@@ -268,56 +234,26 @@ async function record(gristUrl) {
     await share("editors")
     const widget = await widgetOf("reads")
     const readRows = Array.from({ length: LAST_READ_ROW }, (_, i) => i + 1)
-    const reads = await widget.evaluate(([table, rows]) => window.readSection(table, rows), [TABLE, readRows])
-    const people = await widget.evaluate(() => window.fetchTable("People"))
-    const columnsOf = columnsRecorded(
-      await widget.evaluate(() => window.fetchTable("_grist_Tables")),
-      await widget.evaluate(() => window.fetchTable("_grist_Tables_column"))
-    )
+    const reads = await ask(widget, "readSection", TABLE, readRows)
+    const people = await ask(widget, "fetchTable", "People")
+    const columnsOf = columnsRecorded(await ask(widget, "fetchTable", "_grist_Tables"), await ask(widget, "fetchTable", "_grist_Tables_column"))
 
     // Declared columns.
-    const mapped = await widgetOf("mapped", async () => Boolean((await window.mappings()).mappings))
-    const { mappings, received } = await mapped.evaluate(() => window.mappings())
+    const mapped = await widgetOf("mapped", async () => Boolean((await window.widget.mappings()).mappings))
+    const { mappings, received } = await ask(mapped, "mappings")
 
-    // Writes: a row for each value and each door it goes through.
+    // Writes.
     const writer = await widgetOf("writes")
-    const call = (frame, ...args) => frame.evaluate((a) => window.call(...a), args)
-    const doors = Object.keys(DOORS)
-    const rows = VALUES.flatMap((value) =>
-      doors.map((door) => ({ door, cells: Object.fromEntries(WRITTEN.filter((col) => !changesWithTheDay(col, value, door)).map((col) => [col, value])) }))
-    ).map((row, i) => ({ id: LAST_READ_ROW + 1 + i, ...row }))
-    const newRow = rows.at(-1).id + 1
-    await call(writer, "docApi.applyUserActions", [["BulkAddRecord", TABLE, [...rows.map((r) => r.id), newRow], {}]])
-    const outcomes = await write(writer, rows)
-    const written = Object.fromEntries(
-      WRITTEN.map((col) => [
-        col,
-        VALUES.map((value, v) => {
-          const [applied, updated, parsed = { changesWithTheDay: true }] = doors.map((_, d) => outcomes[doors.length * v + d][col])
-          return {
-            write: value,
-            ...applied,
-            ...(same(updated, applied) ? {} : { update: updated }),
-            ...(same(parsed, updated) ? {} : { parsed }),
-          }
-        }),
-      ])
-    )
-    const stored = await writer.evaluate((table) => window.fetchTable(table), TABLE)
-    const newCells = Object.fromEntries(WRITTEN.map((col) => [col, stored[col][stored.id.indexOf(newRow)]]))
+    const newRow = await ask(writer, "newRow", TABLE, WRITTEN)
+    const writes = await ask(writer, "write", TABLE, Object.fromEntries(WRITTEN.map((col) => [col, VALUES])))
 
     // What Grist answers to a call, or why it refuses.
     const tableOnly = await widgetOf("table-only")
     const free = await widgetOf("open")
     const update = (id, fields, table = TABLE) => ["UpdateRecord", table, id, fields]
-    const ask = async (who, frame, name, ...args) => {
-      const answer = await call(frame, name, ...args)
-      // An action's number and hash are this run's.
-      if (answer.gives?.actionHash) answer.gives = { retValues: answer.gives.retValues }
-      return { as: who, call: [name, ...args], ...answer }
-    }
     const calls = []
-    for (const [who, frame, name, ...args] of [
+    const call = async (who, frame, ...args) => calls.push({ as: who, call: args, ...(await ask(frame, "call", ...args)) })
+    for (const args of [
       ["editor", writer, "docApi.applyUserActions", [update(1, { Nowhere: "x" })]],
       ["editor", writer, "docApi.applyUserActions", [update(9999, { Text: "x" })]],
       ["editor", writer, "docApi.applyUserActions", [update(1, { Text: "x" }, "Nowhere")]],
@@ -329,16 +265,15 @@ async function record(gristUrl) {
       ["editor", writer, "selectedTable.update", { id: 9999, fields: { Text: "x" } }],
       ["editor", writer, "selectedTable.update", { id: 1, fields: {} }],
       ["editor", writer, "selectedTable.update", [{ id: 1, fields: { Text: "x" } }, { id: 2, fields: { Int: 1 } }]],
-      ["editor", writer, "selectedTable.create", { fields: { Text: "created" } }],
       ["editor", writer, "selectedTable.create", { fields: { Nowhere: "x" } }],
-      ["editor", writer, "selectedTable.upsert", { require: { Text: "created" }, fields: { Int: 1 } }],
-      ["editor", free, "selectedTable.create", [{ fields: { Name: "a" } }, { fields: { Count: 2 } }, {}]],
-      ["editor", free, "selectedTable.upsert", { require: { Name: "a" }, fields: { Count: 1 } }],
-      ["editor", free, "selectedTable.upsert", { require: { Name: "b" }, fields: { Count: 3 } }],
-      ["editor", free, "selectedTable.upsert", { require: { Name: "" }, fields: { Count: 4 } }, { onMany: "all" }],
-      ["editor", free, "selectedTable.upsert", { require: { Name: "c" }, fields: { Count: 5 } }, { add: false }],
-      ["editor", free, "selectedTable.upsert", { require: {}, fields: { Count: 6 } }],
-      ["editor", free, "docApi.fetchTable", OPEN_TABLE],
+      ["editor", writer, "selectedTable.upsert", { require: { Text: "hello" }, fields: { Int: 1 } }],
+      ["editor, on Open", free, "selectedTable.create", [{ fields: { Name: "a" } }, { fields: { Count: 2 } }, {}]],
+      ["editor, on Open", free, "selectedTable.upsert", { require: { Name: "a" }, fields: { Count: 1 } }],
+      ["editor, on Open", free, "selectedTable.upsert", { require: { Name: "b" }, fields: { Count: 3 } }],
+      ["editor, on Open", free, "selectedTable.upsert", { require: { Name: "" }, fields: { Count: 4 } }, { onMany: "all" }],
+      ["editor, on Open", free, "selectedTable.upsert", { require: { Name: "c" }, fields: { Count: 5 } }, { add: false }],
+      ["editor, on Open", free, "selectedTable.upsert", { require: {}, fields: { Count: 6 } }],
+      ["editor, on Open", free, "docApi.fetchTable", OPEN_TABLE],
       ["editor", writer, "selectedTable.destroy", 9999],
       ["editor", writer, "docApi.fetchTable", "Nowhere"],
       ["editor", writer, "fetchSelectedRecord", 9999],
@@ -347,12 +282,12 @@ async function record(gristUrl) {
       ["editor, access to the table only", tableOnly, "docApi.listTables"],
       ["editor, access to the table only", tableOnly, "docApi.getAccessToken", {}],
     ]) {
-      calls.push(await ask(who, frame, name, ...args))
+      await call(...args)
     }
     await share("viewers")
     const viewer = await widgetOf("writes")
-    calls.push(await ask("viewer", viewer, "docApi.applyUserActions", [update(1, { Text: "x" })]))
-    calls.push(await ask("viewer", viewer, "selectedTable.update", { id: 1, fields: { Text: "x" } }))
+    await call("viewer", viewer, "docApi.applyUserActions", [update(1, { Text: "x" })])
+    await call("viewer", viewer, "selectedTable.update", { id: 1, fields: { Text: "x" } })
 
     // The same document in French: what `parseStrings` makes of the text a person types.
     const urls = { "en-US, as an editor": query(widget), "en-US, as a viewer": query(viewer) }
@@ -360,24 +295,12 @@ async function record(gristUrl) {
     await apply([["UpdateRecord", "_grist_DocInfo", 1, { documentSettings: JSON.stringify(FRENCH.settings) }]])
     const french = await widgetOf("writes")
     urls["fr-FR, as an editor"] = query(french)
-    const typed = Object.entries(FRENCH.writes)
-    const longest = Math.max(...typed.map(([, values]) => values.length))
-    const frenchOutcomes = await write(
-      french,
-      Array.from({ length: longest }, (_, i) => ({
-        id: rows[i].id,
-        door: "parsed",
-        cells: Object.fromEntries(typed.flatMap(([col, values]) => (i in values ? [[col, values[i]]] : []))),
-      }))
-    )
-    const writtenInFrench = Object.fromEntries(
-      typed.map(([col, values]) => [col, values.map((value, i) => ({ write: value, parsed: frenchOutcomes[i][col] }))])
-    )
+    const writesInFrench = await ask(french, "write", TABLE, FRENCH.writes, ["parsed"])
 
     const cells = Object.fromEntries(
       Object.entries(COLUMNS).map(([col, column]) => [
         col,
-        Object.fromEntries(Object.entries(rowsOf(column)).map(([name, id]) => [name, foldReads(reads, col, id)])),
+        Object.fromEntries(Object.entries(rowsOf(column)).map(([name, id]) => [name, reads[col][id]])),
       ])
     )
     return {
@@ -389,12 +312,13 @@ async function record(gristUrl) {
           columns: columnsOf("People", Object.keys(PEOPLE.columns)),
           rows: people.id.map((id, i) => ({ id, ...Object.fromEntries(Object.keys(PEOPLE.columns).flatMap((c) => (c in people ? [[c, people[c][i]]] : []))) })),
         },
+        [OPEN_TABLE]: { columns: columnsOf(OPEN_TABLE, ["Name", "Count"]), rows: [] },
       },
       columns: columnsOf(TABLE, Object.keys(COLUMNS)),
       reads: cells,
-      newRow: newCells,
-      writes: written,
-      writesInFrench: writtenInFrench,
+      newRow,
+      writes,
+      writesInFrench,
       mappings: { declared: MAPPED.map(({ to, ...declared }) => ({ ...declared, to, given: mappings[declared.name] ?? null })), received },
       calls,
     }

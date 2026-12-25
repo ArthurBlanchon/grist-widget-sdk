@@ -4,13 +4,11 @@ name: Real Grist
 # cron, ADR 0034): in a batch that changes the SDK, the CLI or the catalog,
 # before an npm release or a publication, and with `grist: latest` before
 # the pin (GRIST_IMAGE in create-grist-widget's grist-local.mjs) moves.
-# docs/operations/testing.md (Real Grist) says when to launch it. Its jobs:
-#   - `catalog`: every catalog widget, with axe, both themes and no console
-#     error, the template the same way, the widgets again in Firefox (it
-#     renders, no console error, axe), then Grist's gallery listing the
-#     catalog (ADR 0014);
-#   - `write-round-trip` and `ref-read`: the SDK's writes and declared
-#     references in a real Grist (ADR 0022).
+# docs/operations/testing.md (Real Grist) says when to launch it. Its job,
+# `catalog`: every catalog widget, with axe, both themes and no console
+# error, the template the same way, the widgets again in Firefox (it
+# renders, no console error, axe), then Grist's gallery listing the
+# catalog (ADR 0014).
 #
 # A result is read on the run, by whoever launched it: nothing waits on it,
 # nothing writes. It runs the branch's own code, never a pull request's: a
@@ -115,50 +113,3 @@ jobs:
           path: ${{ runner.temp }}/screenshots
           if-no-files-found: ignore
           retention-days: 14
-
-  # What typed reads give, encoded by the SDK (encodeGristCell, what mapBack
-  # does), written into a real Grist and read back, every declared type. A
-  # bare list is an error cell in Grist and nowhere else.
-  write-round-trip:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter grist-widget-sdk build
-      - name: Write every declared type into a real Grist and read it back
-        run: node scripts/real-grist/write-round-trip.mjs
-
-  # A widget declaring Ref:People, RefList:People and a Ref to a table
-  # showing numbers, mapped in a real Grist, reads each as the row id it
-  # points to (ADR 0022). Grist maps a column by its base type, so only a
-  # real Grist shows whether the declaration can be mapped at all.
-  ref-read:
-    # ubuntu-24.04: as `catalog` above (actions/runner-images#15501).
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter grist-widget-sdk build
-      - run: |
-          # The runner's Microsoft apt source (PowerShell, Azure CLI) is none of ours, and its
-          # 403s fail the apt-get update that --with-deps runs: it goes first.
-          { grep -rl packages.microsoft.com /etc/apt/sources.list.d/ || true; } | xargs -r sudo rm -f
-          pnpm exec playwright install --with-deps chromium
-      - name: Read declared references in a real Grist
-        run: node scripts/real-grist/ref-read.mjs

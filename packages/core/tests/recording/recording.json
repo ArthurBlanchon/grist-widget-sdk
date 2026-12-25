@@ -31,6 +31,10 @@
     "People": {
       "columns": {"Name":{"type":"Text"},"Rank":{"type":"Numeric"},"Born":{"type":"Date"}},
       "rows": [{"id":1,"Name":"Ada","Rank":1001,"Born":-4862246400},{"id":2,"Name":"Linus","Rank":2,"Born":-345600},{"id":3,"Name":"","Rank":3,"Born":null},{"id":5,"Name":["C"],"Rank":5,"Born":0}]
+    },
+    "Open": {
+      "columns": {"Count":{"type":"Int"},"Name":{"type":"Text"}},
+      "rows": []
     }
   },
   "columns": {
@@ -1018,16 +1022,15 @@
     {"as":"editor","call":["selectedTable.update",{"id":9999,"fields":{"Text":"x"}}],"refused":"Invalid row id 9999"},
     {"as":"editor","call":["selectedTable.update",{"id":1,"fields":{}}],"gives":{"$undefined":true}},
     {"as":"editor","call":["selectedTable.update",[{"id":1,"fields":{"Text":"x"}},{"id":2,"fields":{"Int":1}}]],"refused":"requires all records to have same fields"},
-    {"as":"editor","call":["selectedTable.create",{"fields":{"Text":"created"}}],"gives":{"id":176}},
     {"as":"editor","call":["selectedTable.create",{"fields":{"Nowhere":"x"}}],"refused":"Invalid column \"Nowhere\""},
-    {"as":"editor","call":["selectedTable.upsert",{"require":{"Text":"created"},"fields":{"Int":1}}],"refused":"Blocked by table read access rules"},
-    {"as":"editor","call":["selectedTable.create",[{"fields":{"Name":"a"}},{"fields":{"Count":2}},{}]],"gives":[{"id":1},{"id":2},{"id":3}]},
-    {"as":"editor","call":["selectedTable.upsert",{"require":{"Name":"a"},"fields":{"Count":1}}],"gives":{"recordIds":[[1]],"addRecordIds":[],"updateRecordIds":[[1]]}},
-    {"as":"editor","call":["selectedTable.upsert",{"require":{"Name":"b"},"fields":{"Count":3}}],"gives":{"recordIds":[[4]],"addRecordIds":[4],"updateRecordIds":[]}},
-    {"as":"editor","call":["selectedTable.upsert",{"require":{"Name":""},"fields":{"Count":4}},{"onMany":"all"}],"gives":{"recordIds":[[5]],"addRecordIds":[5],"updateRecordIds":[]}},
-    {"as":"editor","call":["selectedTable.upsert",{"require":{"Name":"c"},"fields":{"Count":5}},{"add":false}],"gives":{"recordIds":[[]],"addRecordIds":[],"updateRecordIds":[]}},
-    {"as":"editor","call":["selectedTable.upsert",{"require":{},"fields":{"Count":6}}],"refused":"Error manipulating data: [Sandbox] ValueError require is empty but allow_empty_require isn't set"},
-    {"as":"editor","call":["docApi.fetchTable","Open"],"gives":{"id":[1,2,3,4,5],"manualSort":[1,2,3,4,5],"Name":["a",null,null,"b",""],"Count":[1,2,null,3,4]}},
+    {"as":"editor","call":["selectedTable.upsert",{"require":{"Text":"hello"},"fields":{"Int":1}}],"refused":"Blocked by table read access rules"},
+    {"as":"editor, on Open","call":["selectedTable.create",[{"fields":{"Name":"a"}},{"fields":{"Count":2}},{}]],"gives":[{"id":1},{"id":2},{"id":3}]},
+    {"as":"editor, on Open","call":["selectedTable.upsert",{"require":{"Name":"a"},"fields":{"Count":1}}],"gives":{"recordIds":[[1]],"addRecordIds":[],"updateRecordIds":[[1]]}},
+    {"as":"editor, on Open","call":["selectedTable.upsert",{"require":{"Name":"b"},"fields":{"Count":3}}],"gives":{"recordIds":[[4]],"addRecordIds":[4],"updateRecordIds":[]}},
+    {"as":"editor, on Open","call":["selectedTable.upsert",{"require":{"Name":""},"fields":{"Count":4}},{"onMany":"all"}],"gives":{"recordIds":[[5]],"addRecordIds":[5],"updateRecordIds":[]}},
+    {"as":"editor, on Open","call":["selectedTable.upsert",{"require":{"Name":"c"},"fields":{"Count":5}},{"add":false}],"gives":{"recordIds":[[]],"addRecordIds":[],"updateRecordIds":[]}},
+    {"as":"editor, on Open","call":["selectedTable.upsert",{"require":{},"fields":{"Count":6}}],"refused":"Error manipulating data: [Sandbox] ValueError require is empty but allow_empty_require isn't set"},
+    {"as":"editor, on Open","call":["docApi.fetchTable","Open"],"gives":{"id":[1,2,3,4,5],"manualSort":[1,2,3,4,5],"Name":["a",null,null,"b",""],"Count":[1,2,null,3,4]}},
     {"as":"editor","call":["selectedTable.destroy",9999],"gives":{"$undefined":true}},
     {"as":"editor","call":["docApi.fetchTable","Nowhere"],"refused":"[Sandbox] KeyError 'Nowhere'"},
     {"as":"editor","call":["fetchSelectedRecord",9999],"gives":{"id":9999}},

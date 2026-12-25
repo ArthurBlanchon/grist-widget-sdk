@@ -35,6 +35,18 @@ const GROUPS_SHOWN = 50
 const ITEMS_SHOWN = 10
 const COLUMNS_SHOWN = 20
 
+/** A date's day as the language writes it: a date and time's on its column's time zone, the day it is grouped by (`keyOf`). */
+function dayText(date: Date & { timezone?: string }, locale: string): string {
+  if (date.timezone) {
+    try {
+      return new Intl.DateTimeFormat(locale, { timeZone: date.timezone, dateStyle: "medium" }).format(date)
+    } catch {
+      // A zone the browser doesn't know: UTC's day, as it is grouped by.
+    }
+  }
+  return dateText(date, "Date", locale)
+}
+
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
@@ -55,7 +67,7 @@ export default function App() {
       for (const value of Array.isArray(cell) ? cell : [cell]) {
         const key = keyOf(value)
         // A date groups by its day, so it is named by its day, a time aside.
-        if (!names.has(key)) names.set(key, (value instanceof Date ? dateText(new Date(`${key}T00:00:00Z`), "Date", locale) : valueShown(value, locale, yesNo).trim()) || key)
+        if (key !== BLANK && !names.has(key)) names.set(key, (value instanceof Date ? dayText(value, locale) : valueShown(value, locale, yesNo).trim()) || key)
       }
       return keysOf(cell)
     }

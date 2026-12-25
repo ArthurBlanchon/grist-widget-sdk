@@ -97,6 +97,36 @@ describe("Grouped view", () => {
     expect(within(screen.getByText(group).closest("li")!).getByText(/Nov 4, 2026, 11:30/)).toBeInTheDocument()
   })
 
+  it("AC-1 keeps working on a date and time whose year was mistyped", async () => {
+    const at = (year: number) => Date.UTC(year, 10, 5, 4, 30) / 1000
+    const { emulator } = renderWithGrist(<App />, {
+      widget,
+      emulator: {
+        document: {
+          generatedAt: "1970-01-01T00:00:00.000Z",
+          docName: "Visits",
+          mode: "schema+data",
+          tables: {
+            Visits: {
+              columns: { At: { type: "DateTime:America/New_York" }, Cost: { type: "Numeric" } },
+              rows: [
+                { id: 1, At: at(2026), Cost: 1 },
+                { id: 2, At: at(202), Cost: 2 },
+                { id: 3, At: at(20226), Cost: 3 },
+              ],
+            },
+          },
+        },
+      },
+    })
+    emulator.setColumnMappings({ Group: "At", Label: "Cost", Value: "Cost" })
+    await waitFor(() => expect(groupNames()).toHaveLength(3))
+    expect(groupNames()).toContain("Nov 4, 2026")
+    // As a pivot's columns too.
+    emulator.setColumnMappings({ Group: "Cost", Label: "Cost", Value: "Cost", Across: "At" })
+    expect(await screen.findByRole("columnheader", { name: "Nov 4, 2026" })).toBeInTheDocument()
+  })
+
   it("AC-2 puts blank values in a (blank) group, last", async () => {
     grouped()
     await screen.findByText("(blank)")

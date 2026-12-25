@@ -59,15 +59,15 @@ aren't mapped are read from the table itself, which both need full access.
   and it is sent as written. Given one whose cell is hidden or an error, in
   the row previewed or the next one, the widget names it before the e-mail
   is opened.
-- **AC-3** Given a row, Open opens its e-mail in the chosen client: a
-  `mailto:` link, Gmail's or Outlook's compose page, with the address,
-  subject and message encoded in the link.
+- **AC-3** Given a row, Open opens its e-mail in the client the widget's
+  settings name: a `mailto:` link, Gmail's or Outlook's compose page, with
+  the address, subject and message encoded in the link.
 - **AC-4** Given an address cell with several addresses, all receive the
   e-mail; a cell without a valid address has no Open, and is counted out.
 - **AC-5** Given a value that tries to add a recipient or a header to the
   link (`?`, `&`, a line break), it stays inside the address or the text.
-- **AC-6** Given Save, the subject, message and client are saved in the
-  widget's options and used from then on.
+- **AC-6** Given Save, the subject and the message are saved in the widget's
+  options and used from then on; the client is saved there by the settings.
 - **AC-7** Given a mapped Sent column, opening a row's e-mail sets it:
   the time for a DateTime, the person's own day for a Date, true for a
   Bool. Opened again while the page stays open, it is not logged again,

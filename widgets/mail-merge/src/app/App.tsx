@@ -9,9 +9,10 @@ import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
 import { Button, buttonVariants } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
-import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { Textarea } from "@shared/ui/textarea"
 import { reportUrl } from "@shared/report-url"
+import { choice, defineSettings } from "@shared/grist/settings"
+import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { DEFAULTS, fill, link, LONG_LINK, recipients, type Client } from "./mail"
@@ -32,7 +33,12 @@ export const widget = defineGristWidget({
   ],
 })
 
-const CLIENTS: Client[] = ["mailto", "gmail", "outlook"]
+export const settings = defineSettings(messages, {
+  client: choice({ label: "openIn", of: ["mailto", "gmail", "outlook"] satisfies Client[], default: "mailto" }),
+})
+
+export const Settings = settingsView(settings)
+
 /** The rows the list shows at a time: Open the next one goes through all of them. */
 const PAGE = 100
 
@@ -51,10 +57,9 @@ export default function App() {
   const defaults = locale === "fr" ? DEFAULTS.fr : DEFAULTS.en
   const savedSubject = typeof opts.subject === "string" ? opts.subject : defaults.subject
   const savedBody = typeof opts.body === "string" ? opts.body : defaults.body
-  const savedClient = CLIENTS.includes(opts.client as Client) ? (opts.client as Client) : "mailto"
+  const { client } = settings.read(w.widgetOptions)
   const [subject, setSubject] = useState<string | null>(null)
   const [body, setBody] = useState<string | null>(null)
-  const [client, setClient] = useState<Client | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [opened, setOpened] = useState<ReadonlySet<number>>(new Set())
   const logged = useRef(new Set<number>())
@@ -62,8 +67,7 @@ export default function App() {
 
   const s = subject ?? savedSubject
   const b = body ?? savedBody
-  const c = client ?? savedClient
-  const dirty = s !== savedSubject || b !== savedBody || c !== savedClient
+  const dirty = s !== savedSubject || b !== savedBody
 
   const emailCol = typeof w.mappings.Email === "string" ? w.mappings.Email : null
   const sentCol = typeof w.mappings.Sent === "string" ? w.mappings.Sent : null
@@ -107,7 +111,7 @@ export default function App() {
     }
     const subj = fill(s, cell)
     const text = fill(b, cell)
-    return { to, subject: subj.text, body: text.text, href: link(c, to, subj.text, text.text), unknown: [...new Set([...subj.unknown, ...text.unknown])], unread: [...unread].join(", ") }
+    return { to, subject: subj.text, body: text.text, href: link(client, to, subj.text, text.text), unknown: [...new Set([...subj.unknown, ...text.unknown])], unread: [...unread].join(", ") }
   }
   const shown = mails.find((m) => m.id === w.record?.id) ?? mails[0]
   const selected = shown && compose(shown)
@@ -121,10 +125,9 @@ export default function App() {
   async function save() {
     setError(null)
     try {
-      await w.patchWidgetOptions({ subject: s, body: b, client: c })
+      await w.patchWidgetOptions({ subject: s, body: b })
       setSubject(null)
       setBody(null)
-      setClient(null)
     } catch (err) {
       failed(err)
     }
@@ -174,22 +177,11 @@ export default function App() {
           ))}
         </div>
         {unknown.length ? <p className="text-xs text-destructive">{t("unknown", { names: unknown.join(", ") })}</p> : null}
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="client" className="text-xs text-muted-foreground">
-            {t("openIn")}
-          </label>
-          <div className="w-44">
-            <NativeSelect id="client" value={c} onChange={(e) => setClient(e.target.value as Client)}>
-              {CLIENTS.map((x) => (
-                <NativeSelectOption key={x} value={x}>
-                  {t(x)}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </div>
+        <div className="flex items-center gap-2">
           <Button size="sm" disabled={!dirty} onClick={() => void save()}>
             {dirty ? t("save") : t("saved")}
           </Button>
+          <SettingsButton />
         </div>
       </section>
 

@@ -8,6 +8,8 @@ import { LOCALES } from "@shared/i18n"
 import { Button } from "@shared/ui/button"
 import { RowButton } from "@shared/ui/row-button"
 import { reportUrl } from "@shared/report-url"
+import { choice, defineSettings } from "@shared/grist/settings"
+import { SettingsButton, settingsView, useForNow } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { messages } from "./messages"
@@ -29,7 +31,13 @@ export const widget = defineGristWidget({
 /** The most files the gallery fetches: Grist has no thumbnails, so each is a full download. */
 export const GALLERY_MAX = 60
 
-type Mode = "viewer" | "gallery"
+const MODES = ["viewer", "gallery"] as const
+
+export const settings = defineSettings(messages, {
+  mode: choice({ label: "opensOn", hint: "opensOnHint", of: MODES, default: "viewer" }),
+})
+
+export const Settings = settingsView(settings)
 
 /** A files' cell that holds neither files nor nothing: hidden, or in error. */
 const unread = (cell: GristCell | undefined) => cell !== undefined && cell.kind !== "refs" && cell.kind !== "empty"
@@ -37,7 +45,8 @@ const unread = (cell: GristCell | undefined) => cell !== undefined && cell.kind 
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
-  const mode: Mode = w.widgetOptions?.mode === "gallery" ? "gallery" : "viewer"
+  // The buttons change the view for now; the settings say what it opens on.
+  const [mode, setMode] = useForNow(settings.read(w.widgetOptions).mode)
   const [index, setIndex] = useState(0)
 
   const rowFiles = useMemo(() => w.mappedRecord?.Files ?? [], [w.mappedRecord])
@@ -64,17 +73,16 @@ export default function App() {
     setIndex(0)
   }
 
-  const setMode = (next: Mode) => void w.patchWidgetOptions({ mode: next })
-
   const header = (
-    <header className="flex items-center gap-2">
+    <header className="flex items-center justify-between gap-2">
       <div role="group" aria-label={t("mode")} className="flex gap-1">
-        {(["viewer", "gallery"] as const).map((m) => (
+        {MODES.map((m) => (
           <Button key={m} size="sm" variant={mode === m ? "secondary" : "ghost"} aria-pressed={mode === m} onClick={() => setMode(m)}>
             {t(m)}
           </Button>
         ))}
       </div>
+      <SettingsButton />
     </header>
   )
 

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument } from "grist-widget-sdk"
 
-import App, { widget } from "./App"
+import App, { Settings, widget } from "./App"
 import { demo } from "./demo"
 
 afterEach(() => {
@@ -42,7 +42,7 @@ const doc = (options: Record<string, unknown> = {}): GristReplicaDocument => ({
 })
 
 function setup(options?: Record<string, unknown>) {
-  const result = renderWithGrist(<App />, { widget, emulator: { document: doc(options), widgetInteraction: { access_level: "full" } } })
+  const result = renderWithGrist(<><App /><Settings /></>, { widget, emulator: { document: doc(options), widgetInteraction: { access_level: "full" } } })
   result.emulator.setColumnMappings({ Files: "Files" })
   result.emulator.selectRow(1)
   return result
@@ -113,10 +113,12 @@ describe("File uploader", () => {
     const { emulator } = setup()
     await screen.findByText("cv-lea.pdf")
     expect(screen.getByText("Any type, up to 25 MB each.")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }))
-    fireEvent.change(await screen.findByLabelText("Accepted types (blank for any)"), { target: { value: ".pdf" } })
-    fireEvent.change(screen.getByLabelText("Largest file, in MB"), { target: { value: "1,5" } })
-    fireEvent.click(screen.getByRole("button", { name: "Save settings" }))
+    const type = (setting: string, value: string) => {
+      fireEvent.change(screen.getByLabelText(setting), { target: { value } })
+      fireEvent.blur(screen.getByLabelText(setting))
+    }
+    type("Accepted types", ".pdf")
+    type("Largest file, in MB", "1,5")
     await waitFor(() => expect(emulator.state.widgetOptions).toMatchObject({ accept: ".pdf", maxSizeMB: 1.5 }))
     expect(await screen.findByText(".pdf, up to 1.5 MB each.")).toBeInTheDocument()
   })

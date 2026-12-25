@@ -6,7 +6,7 @@ const TEMPLATE = `<p style="text-align:right">Atelier Martin<br>12 rue des Lilas
 <h2>Quote {{Number}}</h2>
 <p>Dear {{Contact}},</p>
 <p>Thank you for your request. For <strong>{{Work}}</strong>, our price is
-<strong>{{Amount}} EUR</strong> excluding VAT, valid for thirty days.</p>
+<strong>{{Amount}}</strong> excluding VAT, valid for thirty days.</p>
 <p>The work can start two weeks after your signed approval.</p>
 <p>Kind regards,<br>Paul Martin</p>`
 
@@ -16,6 +16,7 @@ export const demo: GristWidgetDemo = {
     Quotes: {
       columns: { Number: "Text", Client: "Text", Contact: "Text", Address: "Text", Work: "Text", Date: "Date", Amount: "Numeric", Status: "Choice" },
       choices: { Status: ["Draft", "Sent", "Accepted", "Declined"] },
+      formats: { Date: { dateFormat: "MMMM D, YYYY" }, Amount: { numMode: "currency", currency: "EUR" } },
       rows: [
         { Number: "Q-2026-031", Client: "Café Tostado", Contact: "Ms Romero", Address: "4 place Bellecour, Lyon", Work: "a new counter in oak", Date: "2026-10-02", Amount: 4200, Status: "Accepted" },
         { Number: "Q-2026-032", Client: "Librairie Pages", Contact: "Mr Faure", Address: "18 rue Mercière, Lyon", Work: "twelve wall bookcases", Date: "2026-10-06", Amount: 7800, Status: "Sent" },

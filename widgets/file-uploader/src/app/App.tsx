@@ -1,6 +1,6 @@
-import { useRef, useState, type DragEvent, type FormEvent } from "react"
+import { useRef, useState, type DragEvent } from "react"
 
-import { defineGristWidget, gristCellText, gristInputText, parseGristInput, useMessages, type GristCell, type GristTranslate } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, useMessages, type GristCell } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
@@ -9,9 +9,11 @@ import { Input } from "@shared/ui/input"
 import { reportUrl } from "@shared/report-url"
 import { useFileNames } from "@shared/grist/files"
 import { messages as shared } from "@shared/grist/messages"
+import { defineSettings, number, text } from "@shared/grist/settings"
+import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
-import { readLimits, refusal, type Limits } from "./limits"
+import { refusal } from "./limits"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -26,6 +28,13 @@ export const widget = defineGristWidget({
   columns: [{ name: "Files", type: "Attachments", title: "Attachments column" }],
 })
 
+export const settings = defineSettings(messages, {
+  accept: text({ label: "acceptLabel", hint: "acceptHint" }),
+  maxSizeMB: number({ label: "maxLabel", min: 0.01, default: 25 }),
+})
+
+export const Settings = settingsView(settings)
+
 /** The files a cell holds, or null when it holds something else: it is hidden, an error, a text. */
 const filesIn = (cell: GristCell): readonly number[] | null => (cell.kind === "refs" ? cell.value : cell.kind === "empty" ? [] : null)
 
@@ -33,7 +42,7 @@ export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const s = useMessages(shared)
-  const limits = readLimits(w.widgetOptions)
+  const limits = settings.read(w.widgetOptions)
   const row = w.record
   const cell = w.mappedRecord?.cells.Files ?? { kind: "empty" }
   const files = filesIn(cell)
@@ -41,11 +50,7 @@ export default function App() {
   const [uploading, setUploading] = useState(0)
   const [problems, setProblems] = useState<string[]>([])
   const [over, setOver] = useState(false)
-  const [settings, setSettings] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
-
-  // The columns bring the document's locale, which the size is typed in, to a widget saved in the document.
-  const toggleSettings = () => w.listColumns(w.currentTableId ?? "").catch(() => []).then(() => setSettings((shown) => !shown))
 
   const busy = uploading > 0
   const notFiles = (held: GristCell) => (held.kind === "hidden" ? s("hiddenField") : t("notFiles", { value: gristCellText(held) }))
@@ -171,44 +176,9 @@ export default function App() {
         </ul>
       </section>
 
-      <footer className="flex flex-col gap-2 border-t pt-2">
-        <Button type="button" size="sm" variant="ghost" className="self-start" aria-expanded={settings} onClick={() => void toggleSettings()}>
-          {t("settings")}
-        </Button>
-        {settings ? <Settings limits={limits} save={(next) => w.patchWidgetOptions(next)} t={t} /> : null}
+      <footer className="flex">
+        <SettingsButton />
       </footer>
     </WidgetShell>
-  )
-}
-
-/** The size is typed as a number is in a cell of the document. */
-const SIZE = { type: "Numeric" }
-
-function Settings({ limits, save, t }: { limits: Limits; save: (next: Limits) => Promise<unknown>; t: GristTranslate<keyof (typeof messages)["en"]> }) {
-  const [accept, setAccept] = useState(limits.accept)
-  const [max, setMax] = useState(gristInputText(SIZE, limits.maxSizeMB))
-  const read = parseGristInput(SIZE, max)
-  const n = read.ok ? Number(read.value) : 0
-  const valid = n > 0
-
-  function submit(e: FormEvent) {
-    e.preventDefault()
-    if (valid) void save({ accept: accept.trim(), maxSizeMB: n })
-  }
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-2">
-      <label className="flex flex-col gap-1 text-sm">
-        <span className="font-medium">{t("acceptLabel")}</span>
-        <Input value={accept} placeholder="image/*, .pdf" onChange={(e) => setAccept(e.target.value)} />
-      </label>
-      <label className="flex flex-col gap-1 text-sm">
-        <span className="font-medium">{t("maxLabel")}</span>
-        <Input inputMode="decimal" value={max} aria-invalid={valid ? undefined : true} onChange={(e) => setMax(e.target.value)} />
-      </label>
-      <Button type="submit" size="sm" className="self-start" disabled={!valid}>
-        {t("saveSettings")}
-      </Button>
-    </form>
   )
 }

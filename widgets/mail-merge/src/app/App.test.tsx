@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
-import App, { widget } from "./App"
+import App, { Settings, widget } from "./App"
 import { link, recipients } from "./mail"
 import { demo } from "./demo"
 
@@ -54,7 +54,7 @@ const doc = (rows = MEMBERS, widgetOptions?: Record<string, unknown>): GristRepl
 const TEMPLATE = { subject: "Renewal for {{Name}}", body: "Dear {{Name}},\nyour membership ends on {{Ends}}; the fee is {{Fee}}.", client: "mailto" }
 
 function setup(options: Record<string, unknown> | null = TEMPLATE, sent?: string, rows?: GristReplicaRow[]) {
-  const result = renderWithGrist(<App />, { widget, emulator: { document: doc(rows, options ?? undefined), widgetInteraction: { access_level: "full" } } })
+  const result = renderWithGrist(<><App /><Settings /></>, { widget, emulator: { document: doc(rows, options ?? undefined), widgetInteraction: { access_level: "full" } } })
   result.emulator.setColumnMappings(sent ? { Email: "Email", Sent: sent } : { Email: "Email" })
   return result
 }
@@ -127,10 +127,10 @@ describe("Mail merge", () => {
   it("AC-3 opens the e-mail in the chosen client", async () => {
     setup()
     expect((await openLink("zoe@example.org")).getAttribute("href")).toMatch(/^mailto:zoe@example\.org\?subject=Renewal%20for%20Zo%C3%A9&body=/)
-    fireEvent.change(screen.getByLabelText("Open in"), { target: { value: "gmail" } })
+    fireEvent.change(screen.getByLabelText("Open e-mails in"), { target: { value: "gmail" } })
     const gmail = (await openLink("zoe@example.org")).getAttribute("href")!
     expect(gmail.startsWith("https://mail.google.com/mail/?view=cm&fs=1&to=zoe%40example.org&su=Renewal%20for%20Zo%C3%A9&body=")).toBe(true)
-    fireEvent.change(screen.getByLabelText("Open in"), { target: { value: "outlook" } })
+    fireEvent.change(screen.getByLabelText("Open e-mails in"), { target: { value: "outlook" } })
     const outlook = (await openLink("zoe@example.org")).getAttribute("href")!
     expect(outlook.startsWith("https://outlook.office.com/mail/deeplink/compose?to=zoe%40example.org&subject=")).toBe(true)
     expect((await openLink("zoe@example.org")).getAttribute("target")).toBe("_blank")
@@ -160,7 +160,7 @@ describe("Mail merge", () => {
   it("AC-6 saves the subject, message and client in the widget's options", async () => {
     const { emulator } = setup(null)
     fireEvent.change(await screen.findByLabelText("Subject"), { target: { value: "News for {{Name}}" } })
-    fireEvent.change(screen.getByLabelText("Open in"), { target: { value: "gmail" } })
+    fireEvent.change(screen.getByLabelText("Open e-mails in"), { target: { value: "gmail" } })
     fireEvent.click(screen.getByRole("button", { name: "Save the template" }))
     await waitFor(() => expect(emulator.state.widgetOptions).toMatchObject({ subject: "News for {{Name}}", client: "gmail", body: "Hello,\n\n\n\nBest regards" }))
     expect(await screen.findByRole("button", { name: "Template saved" })).toBeDisabled()

@@ -55,8 +55,8 @@ export function inOrder(of: Columns, ids: unknown[]): Columns {
   return mapKeys(of, (column) => ids.map((id) => column[at.get(id)!]))
 }
 
-/** What stands in for a reference's `shown` until it is read, by the cell's kind: the first look at it asks for it. */
-type Asking = { ref: object; refs: object }
+/** Asks for what references show. `ref`, `refs`: what stands in for a reference's `shown` until then, by the cell's kind, and asks at the first look. */
+type Asking = { ask: () => void; ref: object; refs: object }
 
 /** A reference with what its column shows for it. `shown` is as Grist sends it, undefined when it wasn't read. */
 function withShown(cell: GristCell, shown: unknown, asking?: Asking): GristCell {
@@ -77,7 +77,14 @@ function withShown(cell: GristCell, shown: unknown, asking?: Asking): GristCell 
 function sectionCell(raw: unknown, type: string | undefined, shown: unknown, asking?: Asking): GristCell {
   const cell = readGristCell(raw, type)
   if (typeof raw === "number" && cell.kind !== "number" && cell.kind !== "bool") return { kind: "misfit", text: String(raw) }
-  return shown !== undefined && same(raw, shown) ? cell : withShown(cell, shown, asking)
+  if (shown !== undefined && same(raw, shown)) return cell
+  // A Grist before 1.7.12 sends a list of references as one of numbers, where the
+  // widget declares no type: only what it shows says which one it is.
+  if (cell.kind === "list" && cell.value.every((item) => item.kind === "number")) {
+    if (shown === undefined) asking?.ask()
+    else return withShown({ kind: "refs", value: gristCellValue(cell) as number[], table: "" }, shown)
+  }
+  return withShown(cell, shown, asking)
 }
 
 type ReadCell = (column: string, raw: unknown, shown: unknown) => GristCell
@@ -215,6 +222,7 @@ type Rows = { record: SentRows | null; records: SentRows | null; mappings: Grist
 export function createRowReader(declared: GristColumnsToMap = [], schema: StandardSchema | undefined, ask: () => void): (rows: Rows) => RowsRead {
   const PENDING: GristCell = { kind: "pending" }
   const asking: Asking = {
+    ask,
     ref: {
       get shown() {
         ask()

@@ -530,6 +530,7 @@ export type GristWidgetDemo = {
             textColor?: string;
         }>>;
         hyperlinks?: string[];
+        formats?: Record<string, Record<string, unknown>>;
     }>;
     table?: string;
     mapping?: Record<string, string | string[]>;

@@ -10,14 +10,14 @@
  */
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react"
 
-import { gristInputText, parseGristInput, useGrist, useMessages, type GristTranslate } from "grist-widget-sdk"
+import { gristInputText, parseGristInput, useGrist, useMessages, type GristColumnInfo, type GristTranslate } from "grist-widget-sdk"
 
 import { cn } from "@shared/lib/utils"
 import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { Switch } from "@shared/ui/switch"
-import { ArrowDownIcon, ArrowUpIcon, Undo2Icon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpIcon, SettingsIcon, Undo2Icon } from "lucide-react"
 
 import { useTableColumns } from "./form-settings"
 import { messages as shared } from "./messages"
@@ -31,6 +31,8 @@ type Drawn = {
   at: string
   locked: boolean
   options: Readonly<Record<string, unknown>>
+  /** The table's columns, for a form's fields. */
+  columns: ReadonlyMap<string, GristColumnInfo>
   /** Writes options of the widget: `undefined` takes one back to its default. */
   save: (patch: Record<string, unknown>) => void
   refused: string | null
@@ -48,6 +50,8 @@ export function settingsView<S extends Readonly<Record<string, AnySetting<string
     // What is on its way to Grist shows already: a second change is made over the first.
     const [saving, setSaving] = useState<readonly Record<string, unknown>[]>([])
     const options = Object.assign({}, w.widgetOptions, ...saving) as Record<string, unknown>
+    // Reading them brings the document's locale too, which a number is typed in, to a widget saved in the document.
+    const columns = useTableColumns(w.listColumns, Object.values(settings.all).some((s) => s.kind === "list" || s.kind === "number") ? w.currentTableId : null)
     // A list is a group of its own.
     const groups: { title?: string; of: [string, AnySetting<string>][] }[] = []
     for (const entry of Object.entries(settings.all)) {
@@ -61,6 +65,7 @@ export function settingsView<S extends Readonly<Record<string, AnySetting<string
       at,
       locked: w.readOnly || w.optionsIssue !== null,
       options,
+      columns,
       save: (patch) => {
         setRefused(null)
         setSaving((before) => [...before, patch])
@@ -83,6 +88,25 @@ export function settingsView<S extends Readonly<Record<string, AnySetting<string
       </div>
     )
   }
+}
+
+/** The widget's own way to its settings, where it has room for one; none in a document open read-only. */
+export function SettingsButton() {
+  const w = useGrist()
+  const g = useMessages(shared)
+  if (w.readOnly) return null
+  return (
+    <Button variant="ghost" size="icon-sm" title={g("settings")} aria-label={g("settings")} aria-expanded={w.configurationOpen} onClick={w.openConfiguration}>
+      <SettingsIcon aria-hidden="true" />
+    </Button>
+  )
+}
+
+/** What a setting opens the widget on, which its own buttons change for now: a new setting takes over. */
+export function useForNow<T>(setting: T): [T, (now: T) => void] {
+  const [at, setAt] = useState({ setting, now: setting })
+  if (at.setting !== setting) setAt({ setting, now: setting })
+  return [at.now, (now) => setAt({ setting, now })]
 }
 
 const Hint = ({ id, children }: { id?: string; children: ReactNode }) => (
@@ -287,10 +311,9 @@ const OwnItems = ({ useItems, ...props }: ListProps & { useItems: () => readonly
 
 /** The table's columns, for a form; where the widget maps some, the mapping decides, and there is nothing to set. */
 function TableColumns({ mapped, hint, ...props }: ListProps & { mapped?: string; hint?: string }) {
-  const w = useGrist()
-  const columns = useTableColumns(w.listColumns, w.currentTableId)
-  if (mapped !== undefined && [w.mappings[mapped] ?? []].flat().length > 0) return hint ? <Hint>{props.t(hint)}</Hint> : null
-  return <Items {...props} items={[...columns.values()].map((c) => ({ id: c.colId, name: c.label?.trim() || c.colId }))} />
+  const { mappings } = useGrist()
+  if (mapped !== undefined && [mappings[mapped] ?? []].flat().length > 0) return hint ? <Hint>{props.t(hint)}</Hint> : null
+  return <Items {...props} items={[...props.columns.values()].map((c) => ({ id: c.colId, name: c.label?.trim() || c.colId }))} />
 }
 
 /** The items, under a line that names each column of controls. */

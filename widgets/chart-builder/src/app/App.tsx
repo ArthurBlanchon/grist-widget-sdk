@@ -4,14 +4,15 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, ComposedChart, Line, Lin
 import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
-import { Button } from "@shared/ui/button"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@shared/ui/chart"
 import { reportUrl } from "@shared/report-url"
 import { NotCounted } from "@shared/grist/not-counted"
+import { choice, defineSettings } from "@shared/grist/settings"
+import { settingsView } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { messages } from "./messages"
-import { AGGREGATES, KINDS, ORDERED_KINDS, buildData, readSettings, type ChartKind } from "./series"
+import { AGGREGATES, KINDS, ORDERED_KINDS, buildData, type ChartKind } from "./series"
 
 export const widget = defineGristWidget({
   title: "Chart builder",
@@ -30,13 +31,20 @@ export const widget = defineGristWidget({
   ],
 })
 
+export const settings = defineSettings(messages, {
+  chart: choice({ label: "kind", of: KINDS, default: "bar" }),
+  aggregate: choice({ label: "aggregate", of: AGGREGATES, default: "sum" }),
+})
+
+export const Settings = settingsView(settings)
+
 const colour = (i: number) => `var(--chart-${(i % 5) + 1})`
 
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const locale = useWidgetLanguage()
-  const { kind, fn } = readSettings(w.widgetOptions)
+  const { chart: kind, aggregate: fn } = settings.read(w.widgetOptions)
 
   // Series names: the mapped columns' labels in Grist where someone gave the widget
   // full access (it used to ask for it), else their ids, which Grist makes from the labels.
@@ -58,34 +66,17 @@ export default function App() {
     }
   }, [listColumns, tableId])
 
-  const series = valueCols.map((col, i) => ({ key: `s${i}`, name: labels.get(col) ?? col.replaceAll("_", " ") }))
+  // Nobody should read an average or a count as a total: the series says it, wherever its name is.
+  const computed = fn === "sum" ? "" : `, ${t(fn).toLocaleLowerCase(locale)}`
+  const series = valueCols.map((col, i) => ({ key: `s${i}`, name: (labels.get(col) ?? col.replaceAll("_", " ")) + computed }))
   // The React compiler memoizes this; the rows are a section's, so it stays light.
   const rows = (w.mappedRecords ?? []).map((r) => ({ label: r.cells.Label, values: r.cells.Values }))
   const data = buildData(rows, seriesCount, fn, t("blank"), t("other"), ORDERED_KINDS.includes(kind))
   const config: ChartConfig = Object.fromEntries(series.map((s, i) => [s.key, { label: s.name, color: colour(i) }]))
   const number = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), [locale])
 
-  const save = (patch: Record<string, unknown>) => void w.patchWidgetOptions(patch)
-
   return (
     <WidgetShell>
-      <header className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label={t("kind")} className="flex flex-wrap gap-1">
-          {KINDS.map((k) => (
-            <Button key={k} size="sm" variant={kind === k ? "secondary" : "ghost"} aria-pressed={kind === k} onClick={() => save({ chart: k })}>
-              {t(k)}
-            </Button>
-          ))}
-        </div>
-        <div role="group" aria-label={t("aggregate")} className="ml-auto flex gap-1">
-          {AGGREGATES.map((a) => (
-            <Button key={a} size="sm" variant={fn === a ? "secondary" : "ghost"} aria-pressed={fn === a} onClick={() => save({ aggregate: a })}>
-              {t(a)}
-            </Button>
-          ))}
-        </div>
-      </header>
-
       {data.length === 0 || series.length === 0 ? (
         <WidgetNote>{t("empty")}</WidgetNote>
       ) : (
@@ -94,6 +85,8 @@ export default function App() {
           <ChartContainer config={config} className="min-h-0 w-full flex-1" data-kind={kind}>
             {chart(kind, data, series, kind === "pie" ? data.map((_, i) => colour(i)) : [])}
           </ChartContainer>
+          {/* A pie's legend would be its slices: nothing else names its series. */}
+          {kind === "pie" && computed ? <p className="text-center text-xs">{series[0]!.name}</p> : null}
           <table className="sr-only">
             <caption>{t("tableCaption")}</caption>
             <thead>

@@ -160,6 +160,18 @@ describe("a widget's demo data (src/app/demo.ts)", () => {
     expect(JSON.parse(spec.tables[0].columns.find((c) => c.id === "Title").fields.widgetOptions)).toEqual({ widget: "HyperLink" })
     expect(() => demoSpec(options, { ...demo, tables: { ...demo.tables, Tasks: { ...tasks, hyperlinks: ["Status"] } } })).toThrow(/Tasks\.hyperlinks lists Text columns/)
   })
+
+  it("gives an amount and a date the format formats says, and only them", async () => {
+    const { demoSpec } = await import("../src/grist-local.mjs")
+    const formatted = (formats) => demoSpec(options, { ...demo, tables: { ...demo.tables, Tasks: { ...demo.tables.Tasks, formats } } })
+    const spec = formatted({ Costs: { numMode: "currency", currency: "EUR" }, Due: { dateFormat: "MMMM D, YYYY" } })
+    const settings = (id) => spec.tables[0].columns.find((c) => c.id === id).fields.widgetOptions
+    expect(JSON.parse(settings("Costs"))).toEqual({ numMode: "currency", currency: "EUR" })
+    expect(JSON.parse(settings("Due"))).toEqual({ dateFormat: "MMMM D, YYYY" })
+    expect(settings("Revenue")).toBeUndefined()
+    expect(() => formatted({ Status: { currency: "EUR" } })).toThrow(/Tasks\.formats\.Status/)
+    expect(() => formatted({ Costs: "EUR" })).toThrow(/Tasks\.formats\.Costs/)
+  })
 })
 
 describe("the demo document (createDocument)", () => {

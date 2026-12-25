@@ -16,6 +16,7 @@
  * ```
  */
 
+import type { GristColumnarTable } from "./helpers/grist-table-data"
 import type { GristMappedCells, GristMappedRow } from "./runtime/cells"
 import type { GristRowRecord } from "./types"
 import { checkOptionsVersioning } from "./runtime/options-version"
@@ -57,7 +58,11 @@ type MappedRow<D extends GristWidgetDefinition> = D extends { cells: true } ? Gr
 type CellsResult<D extends GristWidgetDefinition> = Omit<UseGristResult<GristRowRecord, GristMappedCells<D>>, "record" | "records" | "fetchRows"> & {
   record: GristRow | null
   records: GristRow[] | null
-  fetchRows: (tableId?: string | null, options?: Pick<FetchRowsOptions, "order">) => Promise<GristRow[]>
+  fetchRows: {
+    (tableId?: string | null, options?: Pick<FetchRowsOptions, "order">): Promise<GristRow[]>
+    /** A table as Grist stores it, a list per column: what `applyActions` copies from one row to another. */
+    (tableId: string, options: { columnar: true }): Promise<GristColumnarTable>
+  }
 }
 
 /** A declared widget. Pass it to `mountGristWidget()` (as `widget`, exported from `src/app/App.tsx`). */

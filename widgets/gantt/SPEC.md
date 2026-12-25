@@ -5,7 +5,7 @@ category: planning
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
-bundle-kb: 170
+bundle-kb: 174
 ---
 
 # Gantt chart
@@ -51,6 +51,11 @@ read from the columns' settings, which only full access reads. A row's
 files, in the panel, are read from and added to the document's own server,
 with a short-lived access token Grist gives a widget with full access: the
 widget's only network calls.
+
+## Size
+
+About 172.6 KB of JavaScript (gzip), of which Grist's theme, set by the SDK,
+is about 1 KB; budget 174 KB.
 
 ## Acceptance criteria
 

@@ -12,6 +12,8 @@ import { describe, expect, it } from "vitest"
 import { contrast, shadcnTheme, type ReadColor, type Rgb } from "../../src/app/grist-theme"
 import { coerceGristDocApiRefRowId, decodeGristValue, encodeGristValue } from "../../src/sdk/helpers/grist-value-codec"
 import { gristInputText, parseGristInput } from "../../src/sdk/helpers/grist-input"
+import { readGristCell } from "../../src/sdk/helpers/grist-cell"
+import { gristCellText } from "../../src/sdk/helpers/grist-cell-text"
 import { parseGristWidgetOptionsCell } from "../../src/sdk/helpers/grist-widget-options"
 import { parseGristThemePayload } from "../../src/sdk/helpers/grist-theme-payload"
 import { checkGristCell, encodeGristCell } from "../../src/sdk/runtime/cells"
@@ -27,6 +29,12 @@ const date = fc.date({ min: new Date("1900-01-01T00:00:00Z"), max: new Date("220
 const rowId = fc.integer({ min: 1, max: 2 ** 31 - 1 })
 
 describe("reading what Grist sends never throws", () => {
+  it("readGristCell and gristCellText, for any cell and column type", () => {
+    fc.assert(fc.property(cell, columnType, (raw, type) => {
+      expect(typeof gristCellText(readGristCell(raw, type), { type })).toBe("string")
+    }))
+  })
+
   it("decodeGristValue, for any cell and column type", () => {
     fc.assert(fc.property(cell, columnType, (value, type) => {
       decodeGristValue(value, type ? { id: "c", type } : undefined)

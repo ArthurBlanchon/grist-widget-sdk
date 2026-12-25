@@ -5,7 +5,7 @@ category: data-entry
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
-bundle-kb: 138
+bundle-kb: 141
 ---
 
 # Record editor
@@ -37,7 +37,7 @@ Grist column, read with `listColumns`.
 | Grist type | Field |
 | --- | --- |
 | Text, Any | a text box |
-| Numeric, Int | a number box, checked |
+| Numeric, Int | a box, read as Grist's own cell reads what is typed: in the document's locale, with or without a currency or a percent sign |
 | Bool | a switch |
 | Date | a date picker |
 | DateTime | a date and time picker, in the column's time zone |
@@ -57,9 +57,10 @@ access: the widget's only network calls.
 
 ## Size
 
-About 136.7 KB of JavaScript (gzip). The files field is about 19 KB of it:
-a file opens large in shadcn's Dialog (Base UI), which the form didn't
-carry before. Grist's theme, set by the SDK, is about 1 KB; budget 138 KB.
+About 139.6 KB of JavaScript (gzip); budget 141 KB. The files field is about
+19 KB of it: a file opens large in shadcn's Dialog (Base UI), which the form
+didn't carry before. Reading what is typed as Grist does is about 3 KB,
+and Grist's theme, set by the SDK, about 1 KB.
 
 ## Acceptance criteria
 
@@ -78,9 +79,9 @@ carry before. Grist's theme, set by the SDK, is about 1 KB; budget 138 KB.
   row, each encoded for its column's type, in one action (one undo in
   Grist).
 - **AC-5** Given edited fields, Cancel puts back the row's values.
-- **AC-6** Given a number field holding something that is not a number
-  (or not a whole number for an Int column), the field says so and Save is
-  disabled. A field left as it was never blocks Save, whatever it holds
+- **AC-6** Given a number field holding something that is not a number in the
+  document's locale (or not a whole number for an Int column), or a date
+  outside the years 1 to 9999, the field says so and Save is disabled. A field left as it was never blocks Save, whatever it holds
   (text in a number or a date column).
 - **AC-7** Given unsaved edits, when another row is selected and then the
   first one again, the edits are still there, marked as not saved.

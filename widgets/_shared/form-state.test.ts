@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { fieldOf, isHidden, toForm } from "./grist/fields"
 import { formState } from "./grist/form-state"
@@ -20,6 +20,19 @@ describe("formState", () => {
     // A new row has no value of its own: a drafted field is written even when it equals the empty form.
     expect(formState(fields, { Name: "", Age: "", Total: "" }, { Name: "" }, true)).toMatchObject({ cells: { Name: "" }, dirty: true })
     expect(formState(fields, { Name: "", Age: "", Total: "" }, {}, true).dirty).toBe(false)
+  })
+})
+
+describe("a number typed", () => {
+  afterEach(() => void vi.unstubAllGlobals())
+
+  it("is read, and shown in its box, as the document's locale writes it, which Grist gives in the widget's address", () => {
+    const price = fieldOf({ colId: "Price", type: "Numeric", widgetOptions: { currency: "GBP" } })
+    const saved = (text: string) => formState([price], { Price: "" }, { Price: text }).cells.Price
+    vi.stubGlobal("location", { search: "?culture=en-US" })
+    expect([saved("1,234"), saved("£1,234.50"), toForm(price, 1234.5)]).toEqual([1234, 1234.5, "1234.5"])
+    vi.stubGlobal("location", { search: "?culture=fr-FR" })
+    expect([saved("1,234"), saved("1 234,5"), toForm(price, 1234.5)]).toEqual([1.234, 1234.5, "1234,5"])
   })
 })
 

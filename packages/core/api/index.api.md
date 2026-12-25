@@ -116,6 +116,54 @@ export type GristBoundaryProps = {
 };
 
 // @public
+export type GristCell = {
+    kind: "text";
+    value: string;
+} | {
+    kind: "number";
+    value: number;
+} | {
+    kind: "bool";
+    value: boolean;
+} | {
+    kind: "date";
+    value: string;
+} | {
+    kind: "datetime";
+    value: Date;
+    timezone: string;
+} | {
+    kind: "list";
+    value: GristCell[];
+} | {
+    kind: "dict";
+    value: Record<string, GristCell>;
+} | {
+    kind: "ref";
+    value: number;
+    table: string;
+    shown?: GristCell;
+} | {
+    kind: "refs";
+    value: number[];
+    table: string;
+    shown?: GristCell[];
+} | {
+    kind: "empty";
+} | {
+    kind: "hidden";
+} | {
+    kind: "misfit";
+    text: string;
+} | {
+    kind: "error";
+    name: string;
+    message: string;
+} | {
+    kind: "pending";
+};
+
+// @public
 export type GristCellCheck = {
     ok: true;
     value: unknown;
@@ -131,6 +179,9 @@ export type GristCellIssue = {
     message: string;
     value: unknown;
 };
+
+// @public
+export function gristCellText(cell: GristCell, column?: GristTextColumn, settings?: GristDocumentSettings | null): string;
 
 // @public
 export type GristChoiceListEntry = {
@@ -416,6 +467,13 @@ export type GristTableUpsertRecord = {
 };
 
 // @public
+export type GristTextColumn = {
+    type?: string;
+    widgetOptions?: Record<string, unknown>;
+    shows?: GristTextColumn;
+};
+
+// @public
 export type GristTheme = "light" | "dark";
 
 // @public
@@ -540,6 +598,9 @@ export function normalizeGristChoiceListEntries(widgetOptions: Record<string, un
 
 // @public
 export function parseGristInput(column: GristInputColumn, text: string, settings?: GristDocumentSettings | null): GristInputResult;
+
+// @public
+export function readGristCell(raw: unknown, type?: string): GristCell;
 
 // @public
 export type ReplicaDocumentJsonOptions = {

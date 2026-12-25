@@ -142,7 +142,8 @@ record.
 3. **Decoded by default.** Reads return JavaScript values: `Date`, reference
    objects, error objects. Only the columnar readers (`fetchRows(…, {
    columnar: true })`) return Grist's wire values, because that is their
-   contract.
+   contract. Reads are moving to cells, where a day is text and a reference
+   is its row's id ([ADR 0036](./decisions/0036-one-cell.md)).
 4. **One `mode`, not several flags.** `"empty" | "row" | "new-row"`; a new
    state extends `mode` before it adds a flag.
 5. **Two write paths, and only two** (above). A higher-level pattern, such as

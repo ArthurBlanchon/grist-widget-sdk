@@ -235,7 +235,7 @@
     "write Bool [\"U\",\"x\"]": {"stored":["U","x"]},
     "write Date {\"$undefined\":true}": {"stored":{"$undefined":true}},
     "write Date \"\"": {"stored":""},
-    "write Date \"2026-11-12\"": {"stored":"2026-11-12"},
+    "write Date \"2026-11-12\"": {"stored":1794441600,"read":{"$Date":"2026-11-12T00:00:00.000Z"}},
     "write Date \"2026-11-12T09:30:00Z\"": {"stored":"2026-11-12T09:30:00Z"},
     "write Date 0": {"stored":0,"read":{"$Date":"1970-01-01T00:00:00.000Z"}},
     "write Date 1": {"stored":1,"read":{"$Date":"1970-01-01T00:00:01.000Z"}},
@@ -544,7 +544,7 @@
     "write in French Int \"1 234\"": {"parsed":{"stored":"1 234"}},
     "write in French Int \"4,5\"": {"parsed":{"stored":"4,5"}},
     "write in French Bool \"true\"": {"parsed":{"stored":"true"}},
-    "write in French Date \"2026-11-12\"": {"parsed":{"stored":"2026-11-12"}},
+    "write in French Date \"2026-11-12\"": {"parsed":{"stored":1794441600,"read":{"$Date":"2026-11-12T00:00:00.000Z"}}},
     "write in French DateTime \"2026-11-12T09:30:00Z\"": {"parsed":{"stored":"2026-11-12T09:30:00Z"}}
   },
   "The emulator refuses in its own words, and its table operations take and give less (#432).": {

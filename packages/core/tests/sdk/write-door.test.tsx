@@ -10,13 +10,13 @@ import { tasks, widget } from "./cells-widget"
 
 type W = ReturnType<typeof widget.useGrist>
 
-async function open() {
+async function open(from = widget) {
   let last: W | undefined
   const Probe = () => {
-    last = widget.useGrist()
+    last = from.useGrist()
     return null
   }
-  const { emulator } = renderWithGrist(<Probe />, { widget: widget as unknown as GristWidget, emulator: { document: tasks, widgetInteraction: { access_level: "full" } } })
+  const { emulator } = renderWithGrist(<Probe />, { widget: from as unknown as GristWidget, emulator: { document: tasks, widgetInteraction: { access_level: "full" } } })
   await waitFor(() => expect(last?.mappedRecords).toHaveLength(2))
   /** The row as Grist stores it. */
   const stored = (id: number, tableId = "Tasks") => emulator.state.tables.get(tableId)!.rows.find((row) => row.id === id)
@@ -156,6 +156,16 @@ describe("a column under another name", () => {
   })
 })
 
+describe("a column whose type the widget doesn't say", () => {
+  it("isn't taken for changed when it holds what doesn't fit it, which reads as text there", async () => {
+    const { w, stored } = await open(defineGristWidget({ requiredAccess: "full", cells: true, columns: [{ name: "Due" }] }) as unknown as typeof widget)
+    const second = w().records![1]!
+    expect(second.cells.Due).toEqual({ kind: "text", value: "soon" })
+    await act(() => w().updateRecord(2, { Due: "2026-03-16" }, { seen: second }))
+    expect(stored(2)).toMatchObject({ Due: 1773619200 })
+  })
+})
+
 describe("a cell the access rules hide", () => {
   it("is not updated, `seen` or not", async () => {
     const { w, stored } = await open()
@@ -198,6 +208,17 @@ describe("a record written back", () => {
     await act(() => colleague({ Due: 86400 }))
     await act(() => w().updateRecord({ ...row, Title: "Mine" }, { seen: row }))
     expect(stored(1)).toMatchObject({ Title: "Mine", Due: 86400 })
+  })
+})
+
+describe("a list of rows", () => {
+  it("keeps each change, in a column that one of the rows leaves alone", async () => {
+    const { w, stored } = await open()
+    await act(() => w().addRecord({ ...w().mappedRecord! }))
+    await waitFor(() => expect(w().mappedRecords).toHaveLength(3))
+    const rows = w().mappedRecords!.filter((row) => row.id !== 2)
+    await act(() => w().table.update(rows.map((row) => ({ id: row.id, fields: w().mapBack({ ...row, Cost: row.id === 3 ? 7 : row.Cost }) })), { seen: rows }))
+    expect([stored(1)!.Cost, stored(3)!.Cost]).toEqual([12.5, 7])
   })
 })
 

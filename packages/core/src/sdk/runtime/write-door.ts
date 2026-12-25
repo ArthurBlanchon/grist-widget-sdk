@@ -88,53 +88,57 @@ export function storeRecords<T extends { id?: number; fields?: Fields; require?:
   return stored
 }
 
-/** The same cell, whichever way each was read. */
+/**
+ * The same cell, however each was read: both as their column reads them. A
+ * widget that doesn't say its column's type reads "soon" in a date as text.
+ */
 function sameCell(a: GristCell, b: GristCell, type: string | undefined): boolean {
-  const [x, y] = [storeGristValue(a, type), storeGristValue(b, type)]
-  return x.ok && y.ok ? same(x.stored, y.stored) : a.kind === b.kind && plainText(a) === plainText(b)
+  const asColumn = (cell: GristCell) => {
+    const store = storeGristValue(cell, undefined)
+    return store.ok ? readGristCell(store.stored, type) : cell
+  }
+  return same(asColumn(a), asColumn(b))
 }
 
 /**
- * The records without the cells they give back as they were `seen`, or as they
- * are `now`: in a record that was read and is written whole, what the person
- * left alone. A column goes from every row or from none, since Grist takes a
- * list only when its records have the same fields.
+ * An update as Grist stores it. Refused over a cell that is hidden, or that
+ * isn't as it was `seen`. `now`: the rows as Grist has them, encoded; what
+ * isn't there isn't compared, and Grist answers for a row that is gone.
+ *
+ * A cell given back as it was `seen`, or as it is `now`, is what the person
+ * left alone in a record written whole: it is left as it is. A column is left
+ * in every row or in none, since Grist takes a list only when its records
+ * have the same fields.
  */
-export function changedRecords(records: GristTableUpdateRecord[], columns: Columns, now: ReadonlyMap<number, Fields>, seen?: readonly GristSeenRow[]): GristTableUpdateRecord[] {
+export function storeUpdates(records: GristTableUpdateRecord[], columns: Columns, now: ReadonlyMap<number, Fields>, seen?: readonly GristSeenRow[]): GristTableUpdateRecord[] {
   const read = new Map(seen?.map((row) => [row.id, row.cells]))
-  const left = (column: string) =>
+  const typeOf = (column: string) => columns.get(column)?.type
+  const cellNow = (id: number, column: string) => {
+    const raw = now.get(id)?.[column]
+    return raw === undefined ? undefined : readGristCell(raw, typeOf(column))
+  }
+  const left = [...new Set(records.flatMap(({ fields }) => Object.keys(fields)))].filter((column) =>
     records.every(({ id, fields }) => {
-      const [given, raw, type] = [fields[column], now.get(id)?.[column], columns.get(column)?.type]
-      const was = read.get(id)?.[column] ?? (raw === undefined ? null : readGristCell(raw, type))
-      return isCell(given) && isCell(was) && sameCell(given, was, type)
+      const [given, was] = [fields[column], read.get(id)?.[column] ?? cellNow(id, column)]
+      return isCell(given) && isCell(was) && sameCell(given, was, typeOf(column))
     })
-  const leave = new Set(records.flatMap(({ fields }) => Object.keys(fields)).filter(left))
-  return leave.size ? records.map(({ id, fields }) => ({ id, fields: Object.fromEntries(Object.entries(fields).filter(([column]) => !leave.has(column))) })) : records
-}
+  )
+  const leave = Object.fromEntries(left.map((column) => [column, undefined]))
+  const stored = storeRecords(records.map((record) => ({ ...record, fields: { ...record.fields, ...leave } })), columns)
 
-/**
- * Refuses a write over a cell that is hidden, or that isn't as it was `seen`.
- * `now`: the rows as Grist has them, encoded; what isn't there isn't compared,
- * and Grist answers for a row that is gone.
- */
-export function checkRecords(records: GristTableUpdateRecord[], columns: Columns, now: ReadonlyMap<number, Fields>, seen?: readonly GristSeenRow[]): void {
   const found = { hidden: [] as GristWriteCell[], invalid: [] as GristWriteCell[], conflict: [] as GristWriteCell[] }
-  const read = new Map(seen?.map((row) => [row.id, row.cells]))
-  for (const { id: rowId, fields } of records) {
-    const before = read.get(rowId)
-    for (const column of Object.keys(fields)) {
-      const raw = now.get(rowId)?.[column]
-      if (raw === undefined) continue
-      const type = columns.get(column)?.type
-      const cell = readGristCell(raw, type)
-      const was = before?.[column] as GristCell | undefined
+  for (const { id: rowId, fields } of stored) {
+    for (const [column, value] of Object.entries(fields)) {
+      const [type, cell, was] = [typeOf(column), cellNow(rowId, column), read.get(rowId)?.[column] as GristCell | undefined]
+      if (!cell) continue
       if (cell.kind === "hidden") found.hidden.push({ rowId, column, message: "the access rules hide it", now: cell })
       else if (seen && !was) found.invalid.push({ rowId, column, message: "`seen` doesn't say what it was" })
       // Two people who write the same value lose nothing.
-      else if (was && !sameCell(was, cell, type) && !sameCell(cell, readGristCell(fields[column], type), type)) {
+      else if (was && !sameCell(was, cell, type) && !sameCell(cell, readGristCell(value, type), type)) {
         found.conflict.push({ rowId, column, message: `it changed meanwhile, and is now ${plainText(cell) || "empty"}`, now: cell })
       }
     }
   }
   for (const reason of ["hidden", "invalid", "conflict"] as const) if (found[reason].length) throw new GristWriteError(reason, found[reason])
+  return stored
 }

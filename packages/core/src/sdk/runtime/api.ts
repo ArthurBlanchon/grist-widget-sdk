@@ -34,7 +34,7 @@ import { byRealId } from "./derive"
 import { readWidgetOptions, writeWidgetOptions } from "./options-version"
 import { CELLS, inOrder, oneRow, sectionRows, SHOWN, tableRows, type GristRow } from "./rows"
 import { stableJson, type GristRuntime } from "./runtime"
-import { AROUND, changedRecords, checkRecords, GristWriteError, storeRecords } from "./write-door"
+import { AROUND, GristWriteError, storeRecords, storeUpdates } from "./write-door"
 
 export type ListTablesOptions = {
   /** Include Grist's own tables (`_grist_*`, `GristHidden_*`). */
@@ -237,8 +237,7 @@ export function createGristApi(runtime: GristRuntime): GristApi {
           const { currentTableId, mappings } = runtime.getState()
           // A mapped record too says what the section's cells were, under the widget's own names.
           const were = seen && [seen].flat().map(({ id, cells }) => ({ id, cells: tableId === currentTableId ? { ...byRealId(cells, mappings), ...cells } : cells }))
-          const stored = storeRecords(changedRecords(rows, columns, now, were), columns)
-          checkRecords(stored, columns, now, were)
+          const stored = storeUpdates(rows, columns, now, were)
           // Nothing changed: Grist has nothing to do.
           if (!stored.some(({ fields }) => Object.keys(fields).length)) return undefined as R
           return to(ops, oneOrAll(stored as unknown as T[]), options)

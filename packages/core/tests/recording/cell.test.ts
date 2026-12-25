@@ -58,6 +58,8 @@ describe("a cell of a real Grist", () => {
     const cell = readGristCell(stored, type)
     expect(cell).toEqual(decodedByGrist(decodedIds, type))
     expect(readGristCell(typed, type)).toEqual(cell)
+    // Read first without its column's type, as a widget that declares no column reads it.
+    expect(readGristCell(readGristCell(typed), type)).toEqual(cell)
     expect(readGristCell(encodedIds, type)).toEqual(cell)
     // A reference is read by default as what its column shows: another cell, that `shown` holds.
     if (!isReference(type)) expect(readGristCell(encoded, type)).toEqual(cell)

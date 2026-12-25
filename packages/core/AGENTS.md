@@ -22,7 +22,9 @@ rules decide whether a change to the public surface is accepted.
   when a member exists without its block.
 - **The emulator follows Grist.** A behaviour change in the runtime is
   mirrored in the emulator, never papered over with a test-only shim.
-  Writes go through `mapBack`, in both.
+  Writes go through `mapBack`, in both. A real Grist's recorded answers
+  judge it (`tests/recording/`): a difference fixed leaves
+  `differences.json`, and none joins it without its reason.
 - **React 18 and 19.** `main`'s CI runs the tests on both
   (`core-react18`); a pull request runs React 19 only.
 - **The size budget** (`size`, on `main`) and the render budget (`bench`)

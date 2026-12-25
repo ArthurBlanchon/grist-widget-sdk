@@ -19,4 +19,4 @@ Outside Grist, `pnpm dev` shows the SDK's local-dev page, not the widget. Real G
 ## Consequences
 
 - Nobody builds or suggests a seeded `pnpm dev` preview; it is listed as an anti-pattern in the template's `AGENTS.md`.
-- The emulator is checked against a real Grist by the catalog widgets' real-Grist check (`pnpm e2e:grist`), and fixed when they differ.
+- The emulator is judged on what a real Grist answered, recorded once and compared on every pull request ([testing.md](../operations/testing.md#real-grist)), and fixed when they differ.

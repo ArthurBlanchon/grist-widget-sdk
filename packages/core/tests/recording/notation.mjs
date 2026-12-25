@@ -26,19 +26,21 @@ export function toNotation(value) {
   return name === "Object" ? own : { [`$${name}`]: own }
 }
 
-/** The value a notation says, to write it: an object of a class is a plain object of the same fields. */
+/** The value a notation says: an object of one of Grist's classes is one of a class of that name. */
 export function fromNotation(written) {
   if (written === null || typeof written !== "object") return written
   if (Array.isArray(written)) return written.map(fromNotation)
   if ("$undefined" in written) return undefined
   if ("$number" in written) return Number(written.$number)
-  const [name] = Object.keys(written)
+  const [name = ""] = Object.keys(written)
   if (/^\$(Grist)?Date(Time)?$/.test(name)) {
     const date = new Date(written[name] ?? NaN)
     return written.timezone === undefined ? date : Object.assign(date, { timezone: written.timezone })
   }
-  const fields = name?.startsWith("$") ? written[name] : written
-  return Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, fromNotation(v)]))
+  const fields = (of) => Object.fromEntries(Object.entries(of).map(([k, v]) => [k, fromNotation(v)]))
+  if (!name.startsWith("$")) return fields(written)
+  const className = name.slice(1)
+  return Object.assign(new { [className]: class {} }[className](), fields(written[name]))
 }
 
 /**

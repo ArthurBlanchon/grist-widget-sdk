@@ -89,6 +89,12 @@ Name the row, `row.id`: by the time the file is uploaded, the person may have
 selected another. Take no other file meanwhile: it would be added to the list
 as it was before the first.
 
+#### A built widget's policy
+
+A built widget may call Grist's REST API only once its `SPEC.md` says so, with
+`csp: connect-src grist` ([The build](/docs/cli#the-build)). `pnpm dev` works
+without it.
+
 #### Cross-origin widgets (CORS)
 
 If the widget is hosted on a different origin than Grist (e.g. `localhost:5173`, ngrok), the browser blocks REST unless the Grist server allows your widget origin and headers such as `X-Requested-With`. A failed preflight often shows as `TypeError: Failed to fetch` with no HTTP status. See [grist-core#2040](https://github.com/gristlabs/grist-core/issues/2040) for operator notes.

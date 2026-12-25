@@ -37,4 +37,19 @@ describe("uploadGristAttachment", () => {
     expect(init.method).toBe("POST")
     expect(init.body).toBeInstanceOf(FormData)
   })
+
+  it.each([
+    ["the widget's own policy", "enforce", "csp: connect-src grist"],
+    ["Grist, whatever a policy only reports", "report", "CORS"],
+  ])("names what refused the upload: %s", async (_, disposition, cause) => {
+    // As Chromium does: the refusal is told once the request has failed.
+    vi.stubGlobal("fetch", async (url: string) => {
+      setTimeout(() => document.dispatchEvent(Object.assign(new Event("securitypolicyviolation"), { effectiveDirective: "connect-src", blockedURI: url, disposition })))
+      throw new TypeError("Failed to fetch")
+    })
+    const docApi = { getAccessToken: async () => ({ token: "t", baseUrl: "https://grist.example/api/docs/doc1" }) } as unknown as GristDocApi
+    const error = await uploadGristAttachment(docApi, new File(["data"], "doc.pdf")).catch((err: Error) => err.message)
+    expect(error).toContain(cause)
+    expect(String(error).includes("CORS")).toBe(cause === "CORS")
+  })
 })

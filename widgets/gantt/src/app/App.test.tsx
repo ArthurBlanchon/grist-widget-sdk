@@ -193,7 +193,7 @@ describe("Gantt chart", () => {
     expect(screen.queryByText("S200")).not.toBeInTheDocument()
     const chart = document.querySelector<HTMLElement>(".gantt")!
     Object.defineProperty(chart, "clientHeight", { configurable: true, value: 600 })
-    chart.scrollTop = 200 * 28
+    chart.scrollTop = 200 * 36
     fireEvent.scroll(chart)
     expect(await screen.findAllByText("S200")).not.toHaveLength(0)
     expect(screen.queryByText("S1")).not.toBeInTheDocument()

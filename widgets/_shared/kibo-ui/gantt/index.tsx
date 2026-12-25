@@ -211,8 +211,8 @@ const getWidth = (
   return getOffset(addDays(max([startAt, endAt]), 1), start, context) - getOffset(startAt, start, context);
 };
 
-/** A row's height in pixels; its bar is 4 px less, the 24 px a target needs. */
-const ROW_HEIGHT = 28;
+/** A row's height in pixels, by the theme's own question; its bar is 4 px less, the 24 px a target needs. */
+const ROW_HEIGHT = globalThis.matchMedia?.("(pointer: fine)").matches ? 28 : 36;
 
 const GanttContext = createContext<GanttContextProps>({
   zoom: 100,

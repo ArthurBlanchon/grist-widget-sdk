@@ -674,6 +674,7 @@ function MarkerPopup({
       className={cn(
         "bg-popover text-popover-foreground relative max-w-62 rounded-md border p-3 shadow-md",
         "animate-in fade-in-0 zoom-in-95 duration-200 ease-out",
+        closeButton && "pr-8",
         className,
       )}
     >
@@ -1099,6 +1100,7 @@ function MapPopup({
       className={cn(
         "bg-popover text-popover-foreground relative max-w-62 rounded-md border p-3 shadow-md",
         "animate-in fade-in-0 zoom-in-95 duration-200 ease-out",
+        closeButton && "pr-8",
         className,
       )}
     >

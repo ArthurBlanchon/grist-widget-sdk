@@ -59,6 +59,7 @@ export function FilesField({
   const ids = Array.isArray(value) ? value.map(Number).filter((n) => Number.isInteger(n) && n > 0) : []
   // The cell as the last upload left it: several files land one after the other.
   const latest = useRef(ids)
+  // oxlint-disable-next-line react/refs -- written at each render, read by an upload that ends after it
   latest.current = ids
 
   const [all, setAll] = useState(false)
@@ -256,7 +257,7 @@ export function FilesField({
             {large?.state === "ready" && kindOf(large.type) !== "other" ? (
               <a
                 className={buttonVariants({ size: "sm", variant: "ghost" })}
-                // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment the widget fetched
+                // oxlint-disable-next-line grist/http-url -- a blob: URL of the attachment the widget fetched
                 href={large.url}
                 download={open === null ? undefined : name(open)}
               >

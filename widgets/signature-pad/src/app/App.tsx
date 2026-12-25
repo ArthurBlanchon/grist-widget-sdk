@@ -184,7 +184,7 @@ function Signed({ id, fetchBlob, label }: { id: number; fetchBlob: (id: string) 
     <div className="flex min-h-32 flex-1 items-center justify-center rounded-lg border bg-muted/40">
       {url ? (
         <img
-          // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the signature this widget fetched
+          // oxlint-disable-next-line grist/http-url -- a blob: URL of the signature this widget fetched
           src={url}
           alt={label}
           className="max-h-full max-w-full object-contain"

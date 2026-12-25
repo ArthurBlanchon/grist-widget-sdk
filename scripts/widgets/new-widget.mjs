@@ -34,7 +34,6 @@ export function widgetFiles({ slug, title = titleFromSlug(slug), category = "vis
   return {
     "package.json": json(pkg),
     "vite.config.ts": readFileSync(join(WIDGETS_DIR, "kanban-board", "vite.config.ts"), "utf8"),
-    "eslint.config.js": readFileSync(join(WIDGETS_DIR, "kanban-board", "eslint.config.js"), "utf8"),
     "tsconfig.json": readFileSync(join(WIDGETS_DIR, "kanban-board", "tsconfig.json"), "utf8"),
     "index.html": readFileSync(join(WIDGETS_DIR, "kanban-board", "index.html"), "utf8").replace(
       "<title>Kanban board</title>",

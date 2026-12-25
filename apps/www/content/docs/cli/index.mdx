@@ -65,7 +65,7 @@ example.
     <File name="main.tsx" />
   </Folder>
   <File name="SPEC.md" />
-  <File name="eslint.config.js" />
+  <File name="oxlint.config.ts" />
   <File name=".prettierrc" />
   <File name="package.json" />
 </Files>
@@ -95,7 +95,7 @@ example.
   belong to the template: their changes ship with new CLI releases
   ([Upgrading a widget](/docs/cli/upgrading) lists them).
 - Tailwind preconfigured for theme-aware widgets (light / dark / system).
-- Prettier + ESLint with project-wide rules.
+- Prettier and [Oxlint](#the-lint-rules).
 - `tsconfig.app.json` and `tsconfig.node.json` extend the TypeScript settings
   `grist-widget-sdk` ships, so compiler-setting changes arrive with SDK
   updates. Each keeps only the widget's own files, paths and types.
@@ -351,16 +351,18 @@ tag: without one of them it stops and says which.
 
 ## The lint rules
 
-`eslint.config.js` re-exports `create-grist-widget/eslint`, the rules the
-catalog's widgets pass too. Besides ESLint's, typescript-eslint's and React
-Hooks' recommended rules, `pnpm lint` refuses what lets a document's content
-attack the person reading it:
+`pnpm lint` runs [Oxlint](https://oxc.rs/docs/guide/usage/linter).
+`oxlint.config.ts` re-exports `create-grist-widget/oxlint`, the rules the
+catalog's widgets pass too. Besides what is wrong or useless in JavaScript,
+TypeScript and React (its hooks included), they refuse what lets a document's
+content attack the person reading it:
 
-- `dangerouslySetInnerHTML` and `srcDoc`: data is never rendered as HTML.
+- `dangerouslySetInnerHTML` and `srcDoc` (`grist/no-html`): data is never
+  rendered as HTML.
 - `eval`, which the built widget's policy refuses as well.
 - A computed `href`, `src`, `srcSet`, `action`, `formAction`, `poster`,
   `data` or `xlinkHref` on an HTML element that doesn't go through
-  [`httpUrl()`](/docs/sdk/api/helpers#httpurlvalue): a link from a cell can
+  [`httpUrl()`](/docs/sdk/api/helpers#httpurlvalue) (`grist/http-url`): a link from a cell can
   be `javascript:`, and `httpUrl()` keeps `http(s)` only.
 - The `grist` global: a widget reads Grist through the SDK.
 
@@ -369,7 +371,7 @@ A URL the widget made itself (a `blob:` of an attachment it fetched, a
 
 ```tsx
 export function Preview({ blobUrl, name }: { blobUrl: string; name: string }) {
-  // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment this widget fetched
+  // oxlint-disable-next-line grist/http-url -- a blob: URL of the attachment this widget fetched
   return <img src={blobUrl} alt={name} />
 }
 ```

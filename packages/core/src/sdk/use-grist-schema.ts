@@ -173,7 +173,7 @@ export function useGristSchema(options?: UseGristSchemaOptions): UseGristSchemaR
   ])
 
   useEffect(() => {
-    if (docApi) void load()
+    if (docApi) void load() // oxlint-disable-line react/set-state-in-effect -- it says it is reading, then reads
   }, [docApi, load])
 
   const buildDocumentJson = useCallback((target: GristReplicaDocument, options?: ReplicaDocumentJsonOptions): string => {

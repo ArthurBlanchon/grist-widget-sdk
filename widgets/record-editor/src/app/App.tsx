@@ -100,7 +100,7 @@ export default function App() {
       live = false
     }
     // t is stable for a locale.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchRows, tableId, fromTable, records])
   const adding = newFrom !== undefined && newFrom === (record?.id ?? null)
   const setAdding = (on: boolean) => setNewFrom(on ? (record?.id ?? null) : undefined)
@@ -112,7 +112,7 @@ export default function App() {
     const read = (f: Field) => ({ cell: adding ? null : cell(f), stored: stored(f) })
     return [formValues(fields, read, options, locale), hiddenFields(fields, read)] as const
     // stored() reads allColumns only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [fields, record, adding, refIds, tableId, allColumns, options, locale])
   // The row's stored cells are read: what a files field adds to.
   const read = adding || Boolean(refIds && refIds.tableId === tableId && record && refIds.rows.has(record.id as number))

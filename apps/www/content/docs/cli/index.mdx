@@ -433,9 +433,10 @@ Before the command:
   them all. A widget made from an earlier one (`radix-nova`)
   [moves first](/docs/cli/upgrading#the-templates-files): on it, the command stops where a
   component differs, and what it wrote doesn't compile.
-- **`grist-widget-sdk` is up to date**
+- **`grist-widget-sdk` and `create-grist-widget` are up to date**
   ([`create-grist-widget update`](/docs/cli/upgrading#sdk-updates)): the
-  components follow the catalog, which uses the current SDK.
+  components follow the catalog, which uses the current SDK, and `pnpm lint`
+  accepts them from `create-grist-widget` 0.14.
 
 A form or a cell that shows attachments reads them from the document's Grist
 server, and adds them there. The built widget's Content Security Policy

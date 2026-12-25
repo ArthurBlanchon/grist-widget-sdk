@@ -40,6 +40,10 @@ updates:
     ignore:
       - dependency-name: "grist-widget-sdk"
       - dependency-name: "create-grist-widget"
+      # A minor of Oxlint can refuse what the last one accepted: it moves with
+      # `create-grist-widget upgrade`.
+      - dependency-name: "oxlint"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     # "/" covers .github/workflows/.

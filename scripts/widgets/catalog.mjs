@@ -123,6 +123,10 @@ export function readCatalog(widgetsDir = WIDGETS_DIR) {
 /** The id of a widget's major channel in Grist's widget list (ADR 0014). */
 export const gristWidgetId = (slug, channel) => `@grist-widgets/${slug}/${channel}`
 
+/** A spec's columns in the form `grist.ready()` takes, which Grist's list takes too (ICustomWidget). */
+export const gristColumns = (columns) =>
+  columns.map((c) => ({ name: c.name, type: c.types.join(","), optional: !c.required, allowMultiple: c.multiple, description: c.use }))
+
 /**
  * The list Grist's widget gallery reads, at the install URLs of `origin`: the
  * origin serving the list, so each copy works if the other is down.
@@ -139,8 +143,12 @@ export const gristWidgetId = (slug, channel) => `@grist-widgets/${slug}/${channe
  * listed on its declared one when it is beta or stable. A released widget
  * whose folder is gone fails: its ids would vanish, and every document using
  * them would go blank. A retired widget keeps its folder.
+ *
+ * `columns` is each widget's columns as its newest release recorded them
+ * (release.json): the spec may be ahead of what its URL serves. The spec's
+ * stand in for a release that recorded none.
  */
-export function gristWidgetList(widgets, origin, channels = {}) {
+export function gristWidgetList(widgets, origin, channels = {}, columns = {}) {
   const base = origin.replace(/\/$/, "")
   const known = new Set(widgets.map((w) => w.slug))
   const orphans = Object.keys(channels).filter((slug) => !known.has(slug))
@@ -152,6 +160,7 @@ export function gristWidgetList(widgets, origin, channels = {}) {
   }
   return widgets.flatMap((w) => {
     const released = channels[w.slug] ?? (LISTED.has(w.status) ? { [w.channel]: w.version } : {})
+    const asks = columns[w.slug] ?? gristColumns(w.columns)
     const majors = Object.keys(released).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
     return majors.map((channel) => {
       const published = LISTED.has(w.status) && channel === majors.at(-1)
@@ -162,6 +171,9 @@ export function gristWidgetList(widgets, origin, channels = {}) {
         widgetId: gristWidgetId(w.slug, channel),
         published,
         accessLevel: w.access,
+        // What Grist's AI tools map, before the widget runs. These are the
+        // newest release's: an older major lists none, as its own may differ.
+        ...(published && asks.length ? { columns: asks } : {}),
         // The SDK shows its own connecting screen until Grist is ready
         // (create-grist-widget's manifest says the same).
         renderAfterReady: false,
@@ -187,10 +199,10 @@ const json = (value) => `${JSON.stringify(value, null, 2)}\n`
  * released major of every widget, see gristWidgetList) into `dir`, for
  * `origin`.
  */
-export function writeSiteCatalog(dir, origin, { widgets = readWidgets(), channels = {} } = {}) {
+export function writeSiteCatalog(dir, origin, { widgets = readWidgets(), channels = {}, columns = {} } = {}) {
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, "catalog.json"), json(widgets.filter((w) => LISTED.has(w.status))))
-  writeFileSync(join(dir, "grist-widgets.json"), json(gristWidgetList(widgets, origin, channels)))
+  writeFileSync(join(dir, "grist-widgets.json"), json(gristWidgetList(widgets, origin, channels, columns)))
 }
 
 function main(argv) {

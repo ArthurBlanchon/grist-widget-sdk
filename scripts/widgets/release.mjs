@@ -11,6 +11,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { catalogEntry, gristColumns } from "./catalog.mjs"
 import { changelogEntries, checkChangelog } from "./check-widgets.mjs"
 import { declaredVersions, releasedVersions, unreleased } from "./dist.mjs"
 
@@ -43,12 +44,14 @@ for (const { slug, version } of todo) {
     stdio: ["ignore", 2, "inherit"],
   })
   // The widget's changelog travels with each version: /widgets/<slug>/<version>/CHANGELOG.md,
-  // and this version's entry in release.json.
+  // and this version's entry in release.json. So do its columns: Grist's widget
+  // list gives them, and the spec moves on before the next release.
   const changes = changelogEntries(readFileSync(changelog, "utf8")).find(([v]) => v === version)[1]
+  const columns = gristColumns(catalogEntry(slug).columns)
   copyFileSync(changelog, join(out, "CHANGELOG.md"))
   writeFileSync(
     join(out, "release.json"),
-    `${JSON.stringify({ slug, version, commit, released: new Date().toISOString(), changes, changelog: "CHANGELOG.md" }, null, 2)}\n`,
+    `${JSON.stringify({ slug, version, commit, released: new Date().toISOString(), changes, changelog: "CHANGELOG.md", columns }, null, 2)}\n`,
   )
   console.log(`${slug}@${version}`)
 }

@@ -211,13 +211,16 @@ const getWidth = (
   return getOffset(addDays(max([startAt, endAt]), 1), start, context) - getOffset(startAt, start, context);
 };
 
+/** A row's height in pixels; its bar is 4 px less, the 24 px a target needs. */
+const ROW_HEIGHT = 28;
+
 const GanttContext = createContext<GanttContextProps>({
   zoom: 100,
   range: "monthly",
   columnWidth: 50,
   headerHeight: 60,
   sidebarWidth: 300,
-  rowHeight: 36,
+  rowHeight: ROW_HEIGHT,
   onAddItem: undefined,
   placeholderLength: 2,
   timelineData: [],
@@ -536,10 +539,10 @@ export type GanttSidebarGroupProps = {
 export const GanttSidebarGroupHeader: FC<{ name: string; className?: string }> = ({ name, className }) => (
   <p
     className={cn(
-      "gantt-group-divider-bottom w-full truncate p-2.5 text-left font-medium text-muted-foreground text-xs",
+      "gantt-group-divider-bottom w-full truncate px-2.5 text-left font-medium text-muted-foreground text-xs",
       className
     )}
-    style={{ height: "var(--gantt-row-height)" }}
+    style={{ height: "var(--gantt-row-height)", lineHeight: "var(--gantt-row-height)" }}
   >
     {name}
   </p>
@@ -772,7 +775,7 @@ export const GanttFeatureDragHelper: FC<GanttFeatureDragHelperProps> = ({
     <div
       className={cn(
         // Inside the bar, a third of it at most: the bar next to it keeps its own end, and a short one its middle.
-        "group -translate-y-1/2 !cursor-col-resize absolute top-1/2 z-[3] h-full w-3.5 max-w-1/3 rounded-md outline-none",
+        "group -translate-y-1/2 !cursor-col-resize absolute top-1/2 z-[3] h-full w-4 max-w-1/3 rounded-md outline-none",
         direction === "left" ? "left-0" : "right-0"
       )}
       ref={setNodeRef}
@@ -1113,8 +1116,6 @@ export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({
   const from = horizontal.x - horizontal.viewport / 2;
   const to = horizontal.x + 1.5 * horizontal.viewport;
 
-  const subRowHeight = 36; // Base row height — keep in sync with --gantt-row-height
-
   return (
     <div
       className={cn(
@@ -1123,15 +1124,15 @@ export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({
         className
       )}
       style={{
-        height: `${subRows * subRowHeight}px`,
+        height: `${subRows * ROW_HEIGHT}px`,
         minHeight: "var(--gantt-row-height)",
       }}
     >
       {placed.map((feature, index) => {
         const inViewVertically =
           !visible ||
-          ((feature.subRow + 1) * subRowHeight > visible.top &&
-            feature.subRow * subRowHeight < visible.bottom);
+          ((feature.subRow + 1) * ROW_HEIGHT > visible.top &&
+            feature.subRow * ROW_HEIGHT < visible.bottom);
         const edge = edges[index]!;
         const inViewHorizontally = !culls || (edge.right >= from && edge.left <= to);
         if (!inViewVertically || !inViewHorizontally) return null;
@@ -1140,8 +1141,8 @@ export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({
             className="pointer-events-none absolute w-full"
             key={feature.id}
             style={{
-              top: `${feature.subRow * subRowHeight}px`,
-              height: `${subRowHeight}px`,
+              top: `${feature.subRow * ROW_HEIGHT}px`,
+              height: `${ROW_HEIGHT}px`,
             }}
           >
             <GanttFeatureItem {...feature} onMove={onMove} onOpen={onOpen}>
@@ -1283,7 +1284,6 @@ export const GanttProvider: FC<GanttProviderProps> = ({
   const [sidebarWidth, setSidebarWidth] = useState(0);
 
   const headerHeight = 60;
-  const rowHeight = 36;
   let columnWidth = 50;
 
   if (range === "monthly") {
@@ -1301,7 +1301,7 @@ export const GanttProvider: FC<GanttProviderProps> = ({
         "--gantt-zoom": `${zoom}`,
         "--gantt-column-width": `${(zoom / 100) * columnWidth}px`,
         "--gantt-header-height": `${headerHeight}px`,
-        "--gantt-row-height": `${rowHeight}px`,
+        "--gantt-row-height": `${ROW_HEIGHT}px`,
         "--gantt-sidebar-width": `${sidebarWidth}px`,
       }) as CSSProperties,
     [zoom, columnWidth, sidebarWidth]
@@ -1323,7 +1323,7 @@ export const GanttProvider: FC<GanttProviderProps> = ({
       columnWidth,
       sidebarWidth,
       headerHeight,
-      rowHeight,
+      rowHeight: ROW_HEIGHT,
       onAddItem,
       placeholderLength: 2,
       timelineData,
@@ -1480,7 +1480,7 @@ export const GanttProvider: FC<GanttProviderProps> = ({
         columnWidth,
         sidebarWidth,
         headerHeight,
-        rowHeight,
+        rowHeight: ROW_HEIGHT,
         onAddItem,
         placeholderLength: 2,
         timelineData,
@@ -1506,7 +1506,7 @@ export const GanttProvider: FC<GanttProviderProps> = ({
         headerHeight,
         columnWidth,
         sidebarWidth,
-        rowHeight,
+        rowHeight: ROW_HEIGHT,
         onAddItem,
         timelineData,
         placeholderLength: 2,

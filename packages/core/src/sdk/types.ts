@@ -70,9 +70,9 @@ export type GristFormulaKind = "computed" | "trigger" | "none" | "empty_slot"
 export type GristFetchSelectedOptions = {
   keepEncoded?: boolean
   format?: "rows" | "columns" | string
-  /** A reference as the text its column shows (Grist's default), or as its row id (`false`). */
+  /** A reference as the text its column shows (Grist's default), or as the row it points at (`false`). */
   expandRefs?: boolean
-  /** `"typed"` sends references as row ids, unless `expandRefs` says otherwise. */
+  /** `"typed"` sends references as the rows they point at, unless `expandRefs` says otherwise. */
   cellFormat?: "normal" | "typed" | string
 }
 

@@ -4,7 +4,11 @@
     "noEmit": true,
     // Tests emit nothing: a test helper's inferred type needn't be nameable.
     "declaration": false,
-    "types": ["vitest/globals", "@testing-library/jest-dom/vitest"]
+    // Node runs them, whatever the browsers the source is for.
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node", "vitest/globals", "@testing-library/jest-dom/vitest"]
   },
-  "include": ["src", "tests/**/*.ts", "tests/**/*.tsx"]
+  "include": ["src", "tests/**/*.ts", "tests/**/*.tsx"],
+  // Not tsconfig.json's list, which leaves the tests out.
+  "exclude": ["node_modules", "dist"]
 }

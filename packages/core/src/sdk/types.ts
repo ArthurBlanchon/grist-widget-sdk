@@ -174,7 +174,10 @@ export type GristDocApi = {
   /** Present when the widget requested sufficient access (e.g. full). */
   getAccessToken?: (options?: { readOnly?: boolean }) => Promise<{ token: string; baseUrl: string }>
   /** Current section's table data (often smaller than {@link fetchTable} for the whole table). */
-  fetchSelectedTable?: (options?: GristFetchSelectedOptions) => Promise<Record<string, unknown[]>>
+  fetchSelectedTable?: {
+    (options: GristFetchSelectedOptions & { format: "rows" }): Promise<Record<string, unknown>[]>
+    (options?: GristFetchSelectedOptions): Promise<Record<string, unknown[]>>
+  }
   /** Single row in the current section by numeric row id. */
   fetchSelectedRecord?: (rowId: number, options?: GristFetchSelectedOptions) => Promise<Record<string, unknown>>
 }

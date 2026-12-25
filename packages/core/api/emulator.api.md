@@ -183,7 +183,12 @@ export type InlineGristGlobal = {
     clearOptions: () => Promise<void>;
     setCursorPos: (pos: GristCursorPos) => Promise<void>;
     setSelectedRows: (rowIds: number[] | null) => Promise<void>;
-    fetchSelectedTable: (options?: GristFetchSelectedOptions) => Promise<Record<string, unknown[]>>;
+    fetchSelectedTable: {
+        (options: GristFetchSelectedOptions & {
+            format: "rows";
+        }): Promise<Record<string, unknown>[]>;
+        (options?: GristFetchSelectedOptions): Promise<Record<string, unknown[]>>;
+    };
     fetchSelectedRecord: (rowId: number, options?: GristFetchSelectedOptions) => Promise<Record<string, unknown>>;
     docApi: {
         getDocName: () => Promise<string>;
@@ -200,7 +205,7 @@ export type InlineGristGlobal = {
             token: string;
             baseUrl: string;
         }>;
-        fetchSelectedTable: (options?: GristFetchSelectedOptions) => Promise<Record<string, unknown[]>>;
+        fetchSelectedTable: InlineGristGlobal["fetchSelectedTable"];
         fetchSelectedRecord: (rowId: number, options?: GristFetchSelectedOptions) => Promise<Record<string, unknown>>;
     };
     selectedTable: GristTableOperations;

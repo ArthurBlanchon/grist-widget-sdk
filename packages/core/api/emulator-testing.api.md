@@ -54,7 +54,7 @@ export function renderWithGrist(ui: ReactElement, options?: RenderWithGristOptio
 
 // @public
 export type RenderWithGristOptions = RenderOptions & {
-    emulator?: CreateGristEmulatorOptions;
+    emulator?: Partial<CreateGristEmulatorOptions>;
     existing?: GristEmulator;
     widget?: GristWidget | UseGristOptions;
     rows?: ReadonlyArray<Record<string, unknown>>;

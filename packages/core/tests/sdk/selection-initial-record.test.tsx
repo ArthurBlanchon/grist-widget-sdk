@@ -169,7 +169,7 @@ describe("selection initial record (regression)", () => {
             ],
           }}
         >
-          <GristBoundary gate="canRender">
+          <GristBoundary>
             <FormEditProbe />
           </GristBoundary>
         </GristWidgetProvider>

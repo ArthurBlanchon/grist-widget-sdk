@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor } from "grist-widget-sdk/emulator/testing"
 import { defineGristWidget } from "grist-widget-sdk"
 
-import { colour, defineSettings, list, number, text } from "./grist/settings"
+import { choice, colour, defineSettings, list, number, text } from "./grist/settings"
 import { settingsView } from "./grist/settings-view"
 
 beforeAll(installJsdomStubs)
@@ -42,6 +42,14 @@ describe("a widget's settings", () => {
   it("are read as values they take, whatever the document holds", () => {
     expect(settings.read(SAVED)).toEqual({ size: 40, subject: "", board: { order: [], hidden: ["gone"], limits: { a: 3, gone: 2 }, colours: {} } })
     expect(settings.read({ size: 0.5, subject: 3, order: "a", limits: ["a"] })).toEqual(settings.read(null))
+  })
+
+  it("say their words as they are given, in a widget that has no messages", async () => {
+    const own = defineSettings({ show: choice({ label: "Rows to show", of: ["Late", "All"], default: "All" }) })
+    const Settings = settingsView(own)
+    const { emulator } = renderWithGrist(<Settings />, { widget, emulator: { widgetInteraction: { access_level: "full" } } })
+    fireEvent.change(await screen.findByLabelText("Rows to show"), { target: { value: "Late" } })
+    await waitFor(() => expect(own.read(emulator.state.widgetOptions as Record<string, unknown>)).toEqual({ show: "Late" }))
   })
 
   it("save what was changed only: two quick changes both land, and what this version doesn't know stays", async () => {

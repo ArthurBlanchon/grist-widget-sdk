@@ -944,6 +944,57 @@
       ]
     }
   ],
+  "grist-widget-sdk/kit/settings": [
+    {
+      "name": "choice",
+      "kind": "function",
+      "summary": "One of the values `of`, in a list to pick from.",
+      "signatures": [
+        "choice: <const K extends string, const V extends string>(s: Words<K> & { of: readonly V[]; default: NoInfer<V>; }) => ChoiceSetting<K, V>"
+      ]
+    },
+    {
+      "name": "defineSettings",
+      "kind": "function",
+      "summary": "Declares a widget's settings, in the order they are drawn: their words are keys of `messages`, or, without any, the text itself.",
+      "signatures": [
+        "defineSettings<const S extends Readonly<Record<string, AnySetting<string>>>>(settings: S): Settings<S>",
+        "defineSettings<K extends string, const S extends Readonly<Record<string, AnySetting<K>>>>(messages: Readonly<Record<string, GristMessages<K>>>, settings: S): Settings<S>"
+      ]
+    },
+    {
+      "name": "number",
+      "kind": "function",
+      "summary": "A number, typed as in a cell of the document; one with a `max` has a `min`. Without a default, it may be left empty: null.",
+      "signatures": [
+        "number: <const K extends string, D extends number | null = null>(s: Words<K> & { whole?: boolean; default?: D; } & ({ min?: number; max?: undefined; } | { min: number; max: number; })) => NumberSetting<K, D>"
+      ]
+    },
+    {
+      "name": "onOff",
+      "kind": "function",
+      "summary": "A switch: true or false.",
+      "signatures": [
+        "onOff: <const K extends string>(s: Words<K> & { default: boolean; }) => SwitchSetting<K>"
+      ]
+    },
+    {
+      "name": "settingsView",
+      "kind": "function",
+      "summary": "The widget's `Settings`, to export next to its `App`.",
+      "signatures": [
+        "settingsView<S extends Readonly<Record<string, AnySetting<string>>>>(settings: Settings<S>): () => React.JSX.Element"
+      ]
+    },
+    {
+      "name": "text",
+      "kind": "function",
+      "summary": "A line of text.",
+      "signatures": [
+        "text: <const K extends string>(s: Words<K> & { default?: string; }) => TextSetting<K>"
+      ]
+    }
+  ],
   "grist-widget-sdk/emulator": [
     {
       "name": "CreateDocumentInput",

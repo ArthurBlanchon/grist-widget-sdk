@@ -85,6 +85,44 @@ read again when the widget's own rows change, when the pointer comes back to
 the widget, and once a part of the kit has written to it. After a write of your
 own, call the `reload()` that `useTable("Clients")` gives with the rows.
 
+## Settings
+
+List the settings, and export the view made from the list: Grist opens it with
+"Open configuration". A change shows at once, and
+[Grist's Save](/docs/sdk/guide/widget-options#a-settings-view) keeps it for everyone.
+
+```tsx
+import { useGrist } from "grist-widget-sdk"
+import { GristPage, GristTable, today, useTable } from "grist-widget-sdk/kit"
+import { choice, defineSettings, number, onOff, settingsView, text } from "grist-widget-sdk/kit/settings"
+
+const settings = defineSettings({
+  title: text({ label: "Title", default: "Orders" }),
+  show: choice({ label: "Show", of: ["Late", "All"], default: "All" }),
+  from: number({ label: "Lowest price", min: 0, default: 0 }),
+  notes: onOff({ label: "With the notes", default: false }),
+})
+export const Settings = settingsView(settings)
+
+export default function App() {
+  const { title, show, from, notes } = settings.read(useGrist().widgetOptions)
+  const { rows } = useTable()
+  const shown = rows.filter((r) => (show === "All" || (r.Due && r.Due < today())) && (r.Price ?? 0) >= from)
+  return (
+    <GristPage title={title}>
+      <GristTable rows={shown} columns={notes ? ["Client", "Price", "Notes"] : ["Client", "Price"]} />
+    </GristPage>
+  )
+}
+```
+
+`read()` always gives a value the setting takes. Each key, `show`, is the
+option's name in people's documents: keep it once the widget is out. In a
+widget in [several languages](/docs/cli#a-widgets-settings), the words are keys
+of its messages, given first: `defineSettings(messages, { … })`. In a widget
+saved in the document, Grist 1.7.23's button does nothing: open the settings
+with one of your own, `onClick={w.openConfiguration}`.
+
 ## What the kit has no part for
 
 [`useGrist()`](/docs/sdk/api/use-grist) from `grist-widget-sdk` is there in the

@@ -32,6 +32,7 @@
       "grist-widget-sdk/app": ["../../src/app/index.ts"],
       "grist-widget-sdk/actions": ["../../src/actions/index.ts"],
       "grist-widget-sdk/kit": ["../../../../widgets/_shared/kit.ts"],
+      "grist-widget-sdk/kit/settings": ["../../../../widgets/_shared/kit-settings.ts"],
       "@shared/*": ["../../../../widgets/_shared/*"],
       "@/components/ui/*": ["../../../../widgets/_shared/ui/*"],
       "grist-widget-sdk/emulator": ["../../src/emulator/index.ts"],

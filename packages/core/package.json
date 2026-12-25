@@ -85,6 +85,10 @@
       "types": "./dist/kit.d.ts",
       "default": "./dist/kit.js"
     },
+    "./kit/settings": {
+      "types": "./dist/kit/settings.d.ts",
+      "default": "./dist/kit/settings.js"
+    },
     "./kit/ui/*": {
       "types": "./dist/kit/ui/*.d.ts",
       "default": "./dist/kit/ui/*.js"

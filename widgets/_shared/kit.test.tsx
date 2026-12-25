@@ -220,7 +220,7 @@ it("GristPanel follows the row a line opened, and a button in that line isn't a 
           {(row) => cost(row, 1)}
         </GristTable>
         <GristPanel row={opened} title="Title" columns={["Cost"]} onClose={() => setOpened(null)}>
-          {(row) => cost(row, Number(row.Cost) + 1)}
+          {(row) => cost(row, row.Cost + 1)}
         </GristPanel>
       </>
     )
@@ -231,8 +231,12 @@ it("GristPanel follows the row a line opened, and a button in that line isn't a 
 
   fireEvent.click(screen.getByRole("cell", { name: "Ship" }))
   // Each press starts from what the one before it left: the row as it was clicked would be a conflict.
-  fireEvent.click(await screen.findByRole("button", { name: "Cost 2" }))
-  fireEvent.click(await screen.findByRole("button", { name: "Cost 3" }))
+  for (const name of ["Cost 2", "Cost 3"]) {
+    const button = await screen.findByRole("button", { name })
+    // The row it wrote may show before the write has ended.
+    await waitFor(() => expect(button).toHaveProperty("disabled", false))
+    fireEvent.click(button)
+  }
   await waitFor(() => expect(stored(1)).toMatchObject({ Cost: 3 }))
 })
 

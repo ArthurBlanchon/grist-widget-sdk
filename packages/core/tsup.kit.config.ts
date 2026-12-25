@@ -14,7 +14,7 @@ const ui = ["alert", "badge", "button", "card", "chart", "dialog", "input", "nat
 const builtIn = ["lucide-react"]
 
 export default defineConfig({
-  entry: { kit: `${shared}/kit.ts`, ...Object.fromEntries(ui.map((name) => [`kit/ui/${name}`, `${shared}/ui/${name}.tsx`])) },
+  entry: { kit: `${shared}/kit.ts`, "kit/settings": `${shared}/kit-settings.ts`, ...Object.fromEntries(ui.map((name) => [`kit/ui/${name}`, `${shared}/ui/${name}.tsx`])) },
   tsconfig: `${shared}/tsconfig.json`,
   format: ["esm"],
   // Where the shared `paths` start from: without it, the types would name files no widget has.

@@ -26,6 +26,7 @@ export const ENTRIES = [
   { entry: "./app", dts: "dist/app.d.ts", report: "app" },
   { entry: "./actions", dts: "dist/actions.d.ts", report: "actions" },
   { entry: "./kit", dts: "dist/kit.d.ts", report: "kit" },
+  { entry: "./kit/settings", dts: "dist/kit/settings.d.ts", report: "kit-settings" },
   { entry: "./emulator", dts: "dist/emulator.d.ts", report: "emulator" },
   { entry: "./emulator/testing", dts: "dist/emulator/testing.d.ts", report: "emulator-testing" },
 ]

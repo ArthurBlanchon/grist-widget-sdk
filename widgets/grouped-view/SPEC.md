@@ -31,8 +31,7 @@ to those rows.
 | Across | Any | no | mapped, the view is a pivot table: this column's values across the top |
 | Value | Numeric or Int | no | the number totalled in each group or cell; without it, rows are counted |
 
-Grouped by a Ref column, a group shows the referenced row's id: map a
-formula column such as `$Client.Name` instead.
+Grouped by a reference column, a group is named by what the column shows.
 
 ## Access
 
@@ -42,19 +41,20 @@ The chosen total is saved in the widget's options, which needs no more.
 ## Acceptance criteria
 
 - **AC-1** Given rows, they are grouped by their Group value, one group per
-  value, in order (numbers by value, text alphabetically, dates by day),
-  each with its count. A group is named as the person reads its value: a
-  date by its day in their language (a date and time too: it groups by its
-  day on its column's time zone, where its label reads it), a toggle as Yes
-  or No, a number with their decimal mark.
+  value, in order (numbers by value, then text alphabetically, dates by
+  day), each with its count. A group is named as Grist's cell shows its
+  value: `2026-11-04` (a date and time too: it groups by its day on its
+  column's time zone, where its label reads it), a number with the
+  document's decimal mark, what a reference's column shows; a toggle is Yes
+  or No.
 - **AC-2** Given rows with a blank Group value, they are in a "(blank)"
   group, listed last.
 - **AC-3** Given a mapped Value, each group shows its sum; average, minimum
   and maximum can be chosen instead, and the choice is saved in the
   widget's options.
 - **AC-4** Given a group, it collapses and expands; expanded, it lists its
-  rows by their Label, written as the person reads it (AC-1; a date and
-  time with its time).
+  rows by their Label, written the same way (a date and time with its
+  time), each with its Value as Grist shows it.
 - **AC-5** Given a row in a group, clicking it selects it in Grist.
 - **AC-6** Given a group, clicking its total filters the linked widgets to
   its rows; clicking it again shows them all.
@@ -79,6 +79,10 @@ The chosen total is saved in the widget's options, which needs no more.
   are not shown: 50 groups (in a pivot too), the first 10 rows of an open
   group, then 50 more at a time, and 20 Across values. Totals count every
   row.
+- **AC-14** Given a cell that isn't a value (hidden by the access rules, an
+  error, a text in the Value column), it is shown as Grist shows it
+  (`CENSORED`, `#DIV/0!`), as a group's name, a row's label or its value,
+  and the widget says how many Value cells its totals leave out.
 
 ## Standard criteria
 

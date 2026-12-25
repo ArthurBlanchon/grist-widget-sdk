@@ -18,7 +18,7 @@ line in the console only.
 | `localStorage`, `sessionStorage`, cookies, IndexedDB | Throws. Catch it, or use the [widget's options](/docs/sdk/guide/widget-options). |
 | A link to `#part` | Leaves the widget. Use `element.scrollIntoView()`. |
 | `new URL(path, location.href)` | Throws: the page's address is `about:srcdoc`. |
-| `w.readOnly` | `false` until a write, even in a document open read-only. The first write Grist refuses makes it `true`, and the alert says why. |
+| `w.readOnly` | `false` until a write, even in a document open read-only. The first write or upload Grist refuses makes it `true`, and the alert says why. |
 | The document's locale and currency, to read [typed text](/docs/sdk/api/helpers#text-typed-for-a-cell) | Known once `listColumns()` has answered, which needs full access. |
 
 File inputs, drag and drop, `navigator.clipboard.writeText()`,

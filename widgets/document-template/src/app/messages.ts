@@ -17,6 +17,7 @@ export const messages = defineMessages({
     webFiles: "This document points to images or fonts on the web. They aren't loaded, so that nothing in the document reaches another site. For an image, use \"Add an image\" in the editor.",
     columns: "Columns: {list}",
     unknown: "No column is called: {list}",
+    notRead: "The table couldn't be read, so the document is missing or out of date: {error}",
     noRow: "No row is selected. Select one in the table, or add a {{#rows}} section to the template to list them all.",
   },
   fr: {
@@ -35,6 +36,7 @@ export const messages = defineMessages({
     webFiles: "Ce document pointe vers des images ou des polices sur le web. Elles ne sont pas chargées, pour que rien du document n'atteigne un autre site. Pour une image, utilisez « Ajouter une image » dans l'éditeur.",
     columns: "Colonnes : {list}",
     unknown: "Aucune colonne ne s'appelle : {list}",
+    notRead: "La table n'a pas pu être lue : le document manque ou n'est plus à jour. {error}",
     noRow: "Aucune ligne n'est sélectionnée. Choisissez-en une dans la table, ou ajoutez au modèle une section {{#rows}} pour toutes les lister.",
   },
 })

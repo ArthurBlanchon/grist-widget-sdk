@@ -36,6 +36,7 @@ export default function App() {
   const picker = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState<string | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
+  const [notRead, setNotRead] = useState<string | null>(null)
 
   // The table itself, read again on each change: the section leaves out a
   // column that it doesn't show, and the columns say how to write a cell.
@@ -45,8 +46,13 @@ export default function App() {
     if (!tableId) return
     let live = true
     Promise.all([listColumns(tableId), fetchRows(tableId)]).then(
-      ([columns, rows]) => live && setRead({ tableId, columns: new Map(columns.map((c) => [c.colId, c])), rows: new Map(rows.map((r) => [r.id, r])) }),
-      () => undefined,
+      ([columns, rows]) => {
+        if (!live) return
+        setRead({ tableId, columns: new Map(columns.map((c) => [c.colId, c])), rows: new Map(rows.map((r) => [r.id, r])) })
+        setNotRead(null)
+      },
+      // The last document read stays.
+      (err: unknown) => live && setNotRead(err instanceof Error ? err.message : String(err)),
     )
     return () => {
       live = false
@@ -152,6 +158,12 @@ export default function App() {
         </section>
       ) : null}
 
+      {notRead ? (
+        <p role="alert" className="text-xs text-destructive">
+          {t("notRead", { error: notRead })}
+        </p>
+      ) : null}
+
       {unknown.length ? (
         <p role="status" className="text-xs text-destructive">
           {t("unknown", { list: unknown.join(", ") })}
@@ -167,7 +179,7 @@ export default function App() {
       {needsRow ? (
         <WidgetNote>{t("noRow")}</WidgetNote>
       ) : html === null ? (
-        <WidgetNote>{s("loading")}</WidgetNote>
+        notRead ? null : <WidgetNote>{s("loading")}</WidgetNote>
       ) : (
         <iframe
           ref={frame}

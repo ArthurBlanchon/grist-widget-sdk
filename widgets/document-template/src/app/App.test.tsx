@@ -218,6 +218,28 @@ describe("Document template", () => {
       expect(screen.queryByText(/points to images or fonts on the web/)).not.toBeInTheDocument()
     },
   )
+
+  it("AC-14 says that the table can't be read, and keeps the last document it read", async () => {
+    const { emulator } = setup("<p>{{Client}}</p>")
+    let down = true
+    const { docApi } = emulator.grist!
+    const fetchTable = docApi.fetchTable.bind(docApi)
+    vi.spyOn(docApi, "fetchTable").mockImplementation((id) => (down && id === "Quotes" ? Promise.reject(new Error("Connection lost")) : fetchTable(id)))
+    const alert = await screen.findByRole("alert")
+    expect(alert).toHaveTextContent("Connection lost")
+    expect(screen.queryByText("Loading…")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Print" })).toBeDisabled()
+
+    down = false
+    emulator.mutate.updateRow("Quotes", 1, { Client: "Acme 2" })
+    await shown("<p>Acme 2</p>")
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+
+    down = true
+    emulator.mutate.updateRow("Quotes", 1, { Client: "Acme 3" })
+    expect(await screen.findByRole("alert")).toHaveTextContent("Connection lost")
+    await shown("<p>Acme 2</p>")
+  })
 })
 
 it("AC-volume renders 5,000 rows within the DOM budget", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)

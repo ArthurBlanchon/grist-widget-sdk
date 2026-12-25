@@ -86,6 +86,8 @@ itself, which Grist gives only to a widget with full access. It writes nothing t
   to 100 KB; a larger one, or another file, is refused, saying why.
 - **AC-13** Given a document that points to images or fonts on the web, the
   widget says they aren't loaded, and why.
+- **AC-14** Given a table that can't be read, the widget says so, and keeps
+  the last document it read.
 
 ## Standard criteria
 

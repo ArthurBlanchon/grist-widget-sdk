@@ -44,7 +44,8 @@ Grist column, read with `listColumns`.
 | Choice | a list of the column's choices |
 | ChoiceList | a toggle for each of the column's choices |
 | Ref | a list of the referenced table's rows, by the column they show |
-| RefList, Attachments, formula columns | shown, not editable |
+| Attachments | the row's files, added and removed |
+| RefList, formula columns | shown, not editable |
 
 ## Access
 
@@ -136,8 +137,7 @@ Planned for a later version:
 - the multi-step mode (a wizard of several pages).
 
 Not planned:
-- editing RefList and Attachments columns: Grist's own cell editors do it;
-  the File uploader adds attachments;
+- editing RefList columns: Grist's own cell editor does it;
 - a public form for people outside the document: Grist Forms does it.
 
 ## Demo data

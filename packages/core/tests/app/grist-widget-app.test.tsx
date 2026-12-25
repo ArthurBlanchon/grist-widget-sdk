@@ -722,17 +722,22 @@ describe("in a frame that opens no tab and saves no file (a widget saved in the 
         <a href={`${docs}/download/xlsx?tableId=T&auth=secret`} download>Export</a>
         <button onClick={save}>Save</button>
         <svg><a href="https://example.com/node" target="_blank"><text>Node</text></a></svg>
+        <button onClick={() => window.open("https://example.com/top", "_top")}>Top</button>
+        <a href={`https://viewer.example/?url=${encodeURIComponent(`${file}?auth=se-c.ret`)}&page=2`} target="_blank">Viewer</a>
+        <a href={`mailto:lea@example.com?body=${file}?auth=se-c.ret%20and%20${file}?auth=se-c.ret`}>Mail</a>
         <a href="https://example.com/preview" target="preview">Preview</a>
         <iframe name="preview" title="preview" />
         <button onClick={draw}>Drawing</button>
       </>
     )
     renderWithGrist(<GristWidgetApp App={Links} options={{ requiredAccess: "full" }} />, { emulator: { document: presets.blank() } })
-    for (const name of ["Plan", "Map", "Report", "Signed", "Export", "Save", "Node"]) {
+    for (const name of ["Plan", "Map", "Report", "Signed", "Export", "Save", "Node", "Top", "Viewer", "Mail"]) {
       fireEvent.click(await screen.findByText(name))
       expect(await screen.findByRole("alert")).toHaveTextContent("Link copied: paste it in a new tab.")
     }
-    const links = ["https://example.com/plan", "http://example.com/map", file, file, `${docs}/download/xlsx?tableId=T`, file, "https://example.com/node"]
+    const viewer = `https://viewer.example/?url=${encodeURIComponent(file)}&page=2`
+    const mail = `mailto:lea@example.com?body=${file}%20and%20${file}`
+    const links = ["https://example.com/plan", "http://example.com/map", file, file, `${docs}/download/xlsx?tableId=T`, file, "https://example.com/node", "https://example.com/top", viewer, mail]
     expect(copied).toEqual(links)
     // A frame of the widget's own opens there: left to the browser.
     fireEvent.click(screen.getByText("Preview"))

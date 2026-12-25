@@ -86,17 +86,17 @@ function catchBlockedLinks(downloadsBlocked: boolean, tell: (notice: Notice) => 
 
   const native = window.open
   window.open = (url, target, features) => {
-    if (/^_(self|parent|top)$/i.test(target ?? "")) return native.call(window, url, target, features)
+    if (/^_self$/i.test(target ?? "")) return native.call(window, url, target, features)
     // Asked to keep the new tab apart, the browser returns null whether it opened one or not: done here instead.
     const apart = /noopener|noreferrer/i.test(features ?? "")
     let tab: Window | null = null
     try {
       tab = native.call(window, url, target, apart ? undefined : features)
+      if (tab && apart) tab.opener = null
     } catch {
-      // Firefox throws where Chromium returns null.
+      // Firefox throws where Chromium returns null; both do for the opener of a frame of the page's own.
     }
     if (!tab) copy(String(url || "about:blank"))
-    else if (apart) tab.opener = null
     return apart ? null : tab
   }
 
@@ -146,7 +146,8 @@ function addressOf(link: string): string {
   try {
     const url = new URL(link, document.baseURI)
     if (url.pathname.includes("/api/docs/")) url.searchParams.delete("auth")
-    return url.href
+    // Also in an address given to another one, encoded or not: `https://viewer.example/?url=…`, the text of a `mailto:`.
+    return url.href.replace(/((?:\/|%2F)api(?:\/|%2F)docs(?:\/|%2F)\S*?)(?:[?&]|%3F|%26)auth(?:=|%3D)[\w.-]*/gi, "$1")
   } catch {
     return ""
   }

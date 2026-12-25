@@ -60,7 +60,7 @@ describe("a declared reference column", () => {
     }
     renderWithGrist(<App />, { widget, emulator: { document } })
     // Marc is row 2, Léa row 1: never the shown 9 or 7.
-    expect(await screen.findByText("2|1|1,2|raw 2|0")).toBeTruthy()
+    expect(await screen.findByText("2|1|1,2|raw People[2]|0")).toBeTruthy()
   })
 
   it("declared Text,Ref keeps the text its column shows", async () => {
@@ -73,7 +73,7 @@ describe("a declared reference column", () => {
     expect(await screen.findByText("owner Marc")).toBeTruthy()
   })
 
-  it("fetchRows() gives the same ids as w.records", async () => {
+  it("fetchRows() gives the same references as w.records", async () => {
     const widget = defineGristWidget({ requiredAccess: "read table", columns: [{ name: "Owner", type: "Ref:People" }] })
     function App() {
       const { fetchRows, records } = widget.useGrist()
@@ -84,7 +84,7 @@ describe("a declared reference column", () => {
       return <p>{`rows ${rows} records ${records?.map((r) => String(r.Owner)).join(",")}`}</p>
     }
     renderWithGrist(<App />, { widget, emulator: { document } })
-    expect(await screen.findByText("rows 2 records 2")).toBeTruthy()
+    expect(await screen.findByText("rows People[2] records People[2]")).toBeTruthy()
   })
 
   it("mixed with a Text,Ref column, that one reads the id too, and the SDK says so", async () => {

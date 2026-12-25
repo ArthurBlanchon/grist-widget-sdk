@@ -25,8 +25,8 @@ external widget it checks. The six repositories are left as they are.
 
 - `ci.yml` loses its `real-widgets` job; `real-widgets.yml`, its scripts
   and the `upgrade-reference-widgets` skill go.
-- The real-Grist harness the catalog uses (`pnpm e2e:grist`,
-  `write-round-trip.mjs`, `ref-read.mjs`) moves to `scripts/real-grist/`.
+- The real-Grist harness the catalog uses (`pnpm e2e:grist`) moves to
+  `scripts/real-grist/`.
 - An SDK change is proved by the catalog widgets in a real Grist, the
   external install and scaffold smokes, and the template canary
   ([testing](../operations/testing.md#real-grist)).

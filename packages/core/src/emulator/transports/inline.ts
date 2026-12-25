@@ -26,17 +26,9 @@ import type {
   GristWidgetColumnMap,
   GristWidgetInteraction,
 } from "../../sdk/types"
-import {
-  gristAddRecordAction,
-  gristBulkAddRecordAction,
-  gristBulkRemoveRecordAction,
-  gristBulkUpdateRecordAction,
-  gristRemoveRecordAction,
-  gristUpdateRecordAction,
-} from "../../sdk/helpers/grist-user-actions"
-import { applyUserActions } from "../core/action-engine"
+import { notModelled, splitType } from "../core/cells"
+import type { ReadOptions } from "../core/columnar"
 import type { EmulatorEvent } from "../core/event-bus"
-import { findRow, getTable } from "../core/document"
 import { resolveMappings } from "../core/mappings"
 import { buildGristThemeHostMessage } from "../theme-message"
 import type { EmulatorTransport, TransportContext } from "./types"
@@ -206,8 +198,7 @@ export function createInlineTransport(
    * Mirror what `viewApi.fetchSelectedTable` does inside `grist-plugin-api.js`:
    * the host RPC stub always returns columnar; the wrapper applies the
    * `format: "rows"` transpose. The decoding Grist's wrapper does with
-   * `keepEncoded: false` is done on the host side here: `rowsToColumnar`
-   * already decodes lists and dates in that case.
+   * `keepEncoded: false` is done on the host side here (api/grist-view.ts).
    *
    * Keeping this logic on the inline side guarantees that widgets see the
    * same result whether they go through the iframe transport (real plugin
@@ -263,60 +254,78 @@ export function createInlineTransport(
     }
   })
 
-  // A table write, refused on a document open read-only, as Grist does.
-  function applyOrRefuse(actions: unknown[][]) {
-    if (state.readOnly) throw new Error("No write access")
-    return applyUserActions(state, bus, actions)
-  }
-
+  /**
+   * The plugin API's table operations (TableOperationsImpl.ts): each is one
+   * user action, on one row or several, and a refusal of the data engine's is
+   * said in their own words.
+   */
   function makeTableOps(tableId: string): GristTableOperations {
+    type Fields = Record<string, unknown>
+    const columnsOf = (list: (Fields | undefined)[]) =>
+      Object.fromEntries([...new Set(list.flatMap((fields) => Object.keys(fields ?? {})))].map((col) => [col, list.map((fields) => fields?.[col] ?? null)]))
+    const haveSameFields = (list: (Fields | undefined)[]) => new Set(list.map((fields) => Object.keys(fields ?? {}).sort().join())).size === 1
+    const rowOf = (fields: Fields | undefined) => Object.fromEntries(Object.entries(fields ?? {}).map(([col, value]) => [col, value ?? null]))
+
+    async function apply(action: unknown[], written: Record<string, unknown[]>, options?: GristTableOpOptions): Promise<unknown> {
+      if (options?.parseStrings) refuseToParse(written)
+      try {
+        return (await api.GristDocAPI.applyUserActions([action])).retValues[0]
+      } catch (err) {
+        const { message } = err as Error
+        if (!message.startsWith("[Sandbox] ")) throw err
+        throw new Error(inTheirWords(message, written), { cause: err })
+      }
+    }
+
+    function inTheirWords(refusal: string, written: Record<string, unknown[]>): string {
+      const row = /non-existent record #(\d+)/.exec(refusal)?.[1]
+      if (row) return `Invalid row id ${row}`
+      const missing = /KeyError '(\w+)'/.exec(refusal)?.[1]
+      if (missing === tableId) return `Table not found "${tableId}"`
+      if (missing && missing in written) return `Invalid column "${missing}"`
+      return `Error manipulating data: ${refusal}`
+    }
+
+    /** With `parseStrings`, Grist reads a text by its column's type, format and the document's locale. */
+    function refuseToParse(written: Record<string, unknown[]>) {
+      for (const [col, values] of Object.entries(written)) {
+        const type = state.tables.get(tableId)?.columns[col]?.type
+        const isParsed = !/^(Text|Choice|Bool|Attachments|Any)$/.test(splitType(type)[0])
+        if (isParsed && values.some((value) => typeof value === "string" || value instanceof Date)) throw notModelled(`parseStrings on a text written to a ${type} column`)
+      }
+    }
+
     return {
       async getTableId() { return tableId },
       async create(records, options) {
-        const list = Array.isArray(records) ? records : [records]
-        const ids: GristMinimalRecord[] = []
-        for (const r of list) {
-          const result = applyOrRefuse([
-            gristAddRecordAction(tableId, parseFields(r.fields, options)),
-          ])
-          ids.push({ id: result.retValues[0] as number })
-        }
-        return Array.isArray(records) ? ids : ids[0]
+        if (!Array.isArray(records)) return { id: (await apply(["AddRecord", tableId, null, rowOf(records.fields)], columnsOf([records.fields]), options)) as number }
+        if (records.length === 0) return []
+        const columns = columnsOf(records.map((r) => r.fields))
+        const ids = (await apply(["BulkAddRecord", tableId, records.map(() => null), columns], columns, options)) as number[]
+        return ids.map((id): GristMinimalRecord => ({ id }))
       },
       async update(records: GristTableUpdateRecord | GristTableUpdateRecord[], options?: GristTableOpOptions) {
-        const list = Array.isArray(records) ? records : [records]
-        const actions = list.map((r) => gristUpdateRecordAction(tableId, r.id, parseFields(r.fields, options)))
-        applyOrRefuse(actions)
-      },
-      async upsert(records: GristTableUpsertRecord | GristTableUpsertRecord[], options?: GristTableUpsertOptions) {
-        const list = Array.isArray(records) ? records : [records]
-        const allowAdd = options?.add !== false
-        const allowUpdate = options?.update !== false
-        const table = getTable(state, tableId)
-        const actions: unknown[][] = []
-        for (const r of list) {
-          const matches = table.rows.filter((row) =>
-            Object.entries(r.require).every(([k, v]) => row[k] === v)
-          )
-          if (matches.length > 0) {
-            if (!allowUpdate) continue
-            const fields = parseFields(r.fields ?? {}, options)
-            for (const m of matches) actions.push(gristUpdateRecordAction(tableId, m.id, fields))
-          } else if (allowAdd) {
-            actions.push(gristAddRecordAction(tableId, { ...r.require, ...parseFields(r.fields ?? {}, options) }))
-          }
+        if (!Array.isArray(records)) {
+          await apply(["UpdateRecord", tableId, records.id, rowOf(records.fields)], columnsOf([records.fields]), options)
+          return
         }
-        if (actions.length > 0) applyOrRefuse(actions)
+        if (records.length === 0) return
+        if (!haveSameFields(records.map((r) => r.fields))) throw new Error("requires all records to have same fields")
+        const columns = columnsOf(records.map((r) => r.fields))
+        await apply(["BulkUpdateRecord", tableId, records.map((r) => r.id), columns], columns, options)
+      },
+      async upsert(records: GristTableUpsertRecord | GristTableUpsertRecord[], options: GristTableUpsertOptions = {}) {
+        const rows = Array.isArray(records) ? records : [records]
+        if (rows.length === 0) return
+        const [requires, fields] = [rows.map((r) => r.require), rows.map((r) => r.fields)]
+        if (!haveSameFields(requires) || !haveSameFields(fields)) throw notModelled("an upsert of rows that don't have the same fields")
+        const { add, update, onMany, allowEmptyRequire } = options
+        const asked = Object.entries({ add, update, on_many: onMany, allow_empty_require: allowEmptyRequire }).filter(([, value]) => value !== undefined)
+        const action = ["BulkAddOrUpdateRecord", tableId, columnsOf(requires), columnsOf(fields), Object.fromEntries(asked)]
+        return (await apply(action, columnsOf(rows.map((r) => ({ ...r.require, ...r.fields }))), options)) as never
       },
       async destroy(recordIds: number | number[]) {
-        if (Array.isArray(recordIds)) {
-          applyOrRefuse([gristBulkRemoveRecordAction(tableId, recordIds)])
-        } else {
-          applyOrRefuse([gristRemoveRecordAction(tableId, recordIds)])
-        }
-        // touch the unused bulk-add reference for tree-shaking parity, no-op
-        void gristBulkAddRecordAction
-        void gristBulkUpdateRecordAction
+        await apply(Array.isArray(recordIds) ? ["BulkRemoveRecord", tableId, recordIds] : ["RemoveRecord", tableId, recordIds], {})
       },
     }
   }
@@ -516,23 +525,17 @@ function columnsToRows(columnar: Record<string, unknown[]>): Record<string, unkn
   return rows
 }
 
-function parseFields(fields: Record<string, unknown>, _options?: GristTableOpOptions): Record<string, unknown> {
-  // The emulator currently doesn't implement string-parsing; pass-through.
-  // Hook into here to add date/number parsing when we surface that toggle.
-  return { ...fields }
-}
-
 /** The read options that change what a subscriber gets, or undefined for the default (decoded, references shown). */
 function readOptionsOf(
-  opts: { keepEncoded?: boolean; expandRefs?: boolean; cellFormat?: string } | undefined
-): { keepEncoded?: boolean; expandRefs?: boolean; cellFormat?: string } | undefined {
-  if (!opts || !(opts.keepEncoded || opts.expandRefs === false || opts.cellFormat === "typed")) return undefined
+  opts: ReadOptions | undefined
+): ReadOptions | undefined {
+  if (!opts || !(opts.keepEncoded || opts.expandRefs === false || opts.cellFormat)) return undefined
   return { keepEncoded: opts.keepEncoded, expandRefs: opts.expandRefs, cellFormat: opts.cellFormat }
 }
 
 function coerceFetchOptions(
   opts: GristFetchSelectedOptions | undefined
-): { keepEncoded?: boolean; format?: "rows" | "columns"; expandRefs?: boolean; cellFormat?: string } | undefined {
+): (ReadOptions & { format?: "rows" | "columns" }) | undefined {
   if (!opts) return undefined
   const format = opts.format === "rows" || opts.format === "columns" ? opts.format : undefined
   return { keepEncoded: opts.keepEncoded, format, expandRefs: opts.expandRefs, cellFormat: opts.cellFormat }
@@ -541,9 +544,6 @@ function coerceFetchOptions(
 function logErr(err: unknown) {
   console.error("[grist-emulator/inline]", err)
 }
-
-// Touch helpers to keep them tree-shake-friendly even if unused in current scope.
-void findRow
 
 /**
  * Make `window.self !== window.top` evaluate to `true`. The SDK uses this

@@ -44,6 +44,8 @@ function lock(hashes: Files["hashes"]): void {
     "media-src blob:",
     `connect-src ${grist}`,
     "frame-src blob:",
+    // Chrome's viewer for a PDF of the document, which some versions count as an object.
+    "object-src blob:",
     "form-action 'none'",
   ].join("; ")
   document.head.append(map, policy)

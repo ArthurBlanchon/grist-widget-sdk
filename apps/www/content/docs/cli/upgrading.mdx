@@ -12,7 +12,7 @@ four groups:
 | The SDK | `grist-widget-sdk`, `create-grist-widget` (the deploy command) | [`create-grist-widget update`](#sdk-updates): one pull request into `dev` |
 | Other dependencies and workflow actions | React, Vite, `actions/checkout` | [Dependabot pull requests](#dependency-updates), on `dev` |
 | Compiler settings | what `tsconfig.app.json` and `tsconfig.node.json` extend from `grist-widget-sdk` | With `grist-widget-sdk`'s own updates |
-| [The template's files](#the-templates-files) | `src/main.tsx`, `.github/workflows/*.yml`, `vite.config.ts`, `eslint.config.js` | [`create-grist-widget upgrade`](#template-changes), on `dev` |
+| [The template's files](#the-templates-files) | `src/main.tsx`, `.github/workflows/*.yml`, `vite.config.ts`, `oxlint.config.ts` | [`create-grist-widget upgrade`](#template-changes), on `dev` |
 | Your widget | `src/app/`, `src/components/ui/`, `src/index.css`, and everything else you add | Never touched, except the [renamed SDK names](#renamed-sdk-names) `upgrade` rewrites |
 
 ## SDK updates
@@ -71,9 +71,6 @@ against `dev`:
   `@vitejs/plugin-react` only builds against its own Vite major),
 - one for the GitHub Actions your workflows use.
 
-TypeScript 7 is held back: `typescript-eslint` doesn't support it yet, so
-`pnpm lint` would fail on every pull request proposing it.
-
 A version is only proposed once it is a week old, which leaves time for a
 broken or compromised release to be pulled. Each pull request runs
 `.github/workflows/ci.yml` (`pnpm lint`, `pnpm test`, `pnpm build`), so you
@@ -124,7 +121,7 @@ them as they are: [`upgrade`](#template-changes) rewrites them.
   rulesets `protect` applies:
   `.github/rulesets/main.json`, `.github/rulesets/dev.json`,
   `.github/rulesets/tags.json`
-- `vite.config.ts`, `tsconfig.json`, `eslint.config.js`, `.prettierrc`,
+- `vite.config.ts`, `tsconfig.json`, `oxlint.config.ts`, `.prettierrc`,
   `.prettierignore`
 - `AGENTS.md`, `CLAUDE.md`
 

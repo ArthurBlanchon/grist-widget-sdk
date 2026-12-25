@@ -67,7 +67,7 @@ export function useRefOptions(
     }
     // key stands for the Ref fields' targets: refetch only when they or the version change.
     // onError is the caller's message, read when a read fails.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchRows, key, version])
   return options
 }
@@ -137,7 +137,7 @@ export function useStoredRows(
       live = false
     }
     // onError is the caller's message, read when it fails.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchRows, tableId, enabled, version])
   return stored && stored.tableId === tableId ? stored : null
 }

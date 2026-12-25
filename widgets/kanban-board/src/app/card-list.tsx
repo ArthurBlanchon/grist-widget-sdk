@@ -46,11 +46,11 @@ function VirtualList<T extends { id: number }>({ items, keep, render, after, bou
   const rangeExtractor = useCallback(
     (range: Range) => [...new Set([...defaultRangeExtractor(range), ...kept])].sort((a, b) => a - b),
     // keptKey stands for the kept indexes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
     [keptKey],
   )
   // TanStack Virtual's functions change on each render, so the hooks lint warns that they can't be memoized: none is.
-  // eslint-disable-next-line react-hooks/incompatible-library
+  // oxlint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scroller.current,
@@ -67,7 +67,7 @@ function VirtualList<T extends { id: number }>({ items, keep, render, after, bou
   useEffect(() => {
     if (selected >= 0) virtualizer.scrollToIndex(selected, { align: "auto" })
     // Only when the selection changes: a list that scrolls on its own isn't pulled back to it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [scrollToId])
 
   // No height to fill yet, the virtualizer renders nothing: the first cards and those kept stand in, at their estimated places.

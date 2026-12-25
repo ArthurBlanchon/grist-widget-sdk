@@ -18,11 +18,8 @@
 
 Dependabot opens no pull request; its alerts stay. What its ignore list
 held is now taken by hand, in an update the maintainer asks for:
-- **eslint and `@eslint/js` majors:** `apps/www` stays on eslint 9:
-  `eslint-config-next`'s plugins crash on 10 (CI's `lint (www)` shows it);
 - **TypeScript 6** stays where its JavaScript API is used:
-  `packages/core` (tsup), `apps/www` (Next), and the CLI's and the
-  template's `typescript-eslint`.
+  `packages/core` (tsup) and `apps/www` (Next).
 
 After a milestone or a first release on a new cycle, a short look back:
 what slowed the work, each as an issue.

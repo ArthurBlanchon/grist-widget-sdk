@@ -15,7 +15,7 @@ function PageHeader({ className, children, ...props }: React.ComponentProps<'sec
   );
 }
 
-function PageHeaderHeading({ className, ...props }: React.ComponentProps<'h1'>) {
+function PageHeaderHeading({ className, children, ...props }: React.ComponentProps<'h1'>) {
   return (
     <h1
       className={cn(
@@ -23,7 +23,9 @@ function PageHeaderHeading({ className, ...props }: React.ComponentProps<'h1'>) 
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+    </h1>
   );
 }
 

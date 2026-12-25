@@ -30,7 +30,7 @@ import {
   type GristWriteCell,
 } from "grist-widget-sdk"
 
-import { fieldOf, sameValue, type Field, type FormValue, type InputError } from "./fields"
+import { fieldOf, sameValue, UNFINISHED, type Field, type FormValue, type InputError } from "./fields"
 import { LINES, type RefOption } from "./field"
 import { formColumns, readFormFields } from "./form-settings"
 
@@ -215,6 +215,12 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
       return was && Object.keys(cells).length ? { ...was, cells } : null
     })
 
+  // A date half typed is in its box only: it goes with the box.
+  useEffect(
+    () => () => setDrafts((all) => (all[name] ? { ...all, [name]: Object.fromEntries(Object.entries(all[name]).filter(([, one]) => one.value !== UNFINISHED)) } : all)),
+    [name],
+  )
+
   const states = new Map<string, GristFieldState>()
   const changes: Record<string, { draft: Draft; cell: GristCell }> = {}
   const missing: string[] = []
@@ -226,7 +232,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
     const text = gristCellText(cell, column)
     const typed = is === "edited" ? own(draft, colId) : undefined
     // The files a formula gives are shown as files; a text of several lines, the cell's or the person's, keeps them.
-    const files = is === "readOnly" && column.refTable === "_grist_Attachments"
+    const files = is === "readOnly" && column.refTable === "_grist_Attachments" && cell.kind !== "error" && cell.kind !== "misfit"
     const lines = column.kind === "text" && [text, typed?.value].some((held) => typeof held === "string" && LINES.test(held))
     const field: Field = files ? { ...column, kind: "files" } : lines ? { ...column, kind: "longText" } : column
     const held = toValue(field, cell)

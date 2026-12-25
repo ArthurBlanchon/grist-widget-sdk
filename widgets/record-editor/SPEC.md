@@ -57,7 +57,7 @@ access: the widget's only network calls.
 
 ## Size
 
-About 145.9 KB of JavaScript (gzip); budget 147 KB. The files field is about
+About 146.0 KB of JavaScript (gzip); budget 147 KB. The files field is about
 19 KB of it: a file opens large in shadcn's Dialog (Base UI), which the form
 didn't carry before. Reading what is typed as Grist does is about 3 KB,
 the settings' view, the same in every widget, about 3 KB, and Grist's theme,
@@ -86,7 +86,8 @@ set by the SDK, about 1 KB.
   it is never saved as an empty cell. A field left as it was never blocks
   Save, whatever it holds (text in a number or a date column).
 - **AC-7** Given unsaved edits, when another row is selected and then the
-  first one again, the edits are still there, marked as not saved.
+  first one again, the edits are still there, marked as not saved. Only a
+  date left half typed isn't: its field shows the row's again.
 - **AC-8** Given New, the form is empty; Save adds the row and selects it.
 - **AC-9** Given a save that Grist refuses, the widget says why, once,
   beside Save, or under the field when it is that field's; the edits stay.

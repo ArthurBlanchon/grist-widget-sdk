@@ -12,7 +12,8 @@
 //
 // Without slug@version, the widget versions are those whose release.json
 // names the commit. Environment: GITHUB_REPOSITORY, SHA (the commit
-// released; GITHUB_SHA otherwise), GH_TOKEN for gh, MAINTAINER and
+// released), GITHUB_SHA (the run's own, main's tip at launch, which may be
+// later: launch.mjs), GH_TOKEN for gh, MAINTAINER and
 // RELEASE_AGENT (whose `## Release review` comments count), DEV_URL
 // (unset: https://dev.gristwidgets.com), GITHUB_STEP_SUMMARY (unset: the
 // brief goes to stdout).
@@ -231,7 +232,9 @@ export function originSection(origin) {
   for (const other of review?.others ?? []) lines.push(`- ⚠ **A [\`## Release review\` comment](${other.url}) by ${other.author}**, neither the maintainer nor the release agent: not the review`)
   if (ci?.ok) lines.push(`- main's ci at this commit: green ([run](${ci.url}))`)
   else lines.push(`- ⚠ **main's ci at this commit: ${ci?.message ?? "unknown"}**`)
-  const { reds } = origin
+  const { moved, reds } = origin
+  if (moved?.error) lines.push(`- ⚠ **What merged into main since this commit: unknown** (${moved.error})`)
+  else if (moved) lines.push(`- main moved on since, by ${moved.count} merge(s) this release doesn't hold: ${moved.titles.join("; ")}${moved.count > moved.titles.length ? "; …" : ""}`)
   if (reds?.error) lines.push(`- ⚠ **\`supply-chain\` on main since the last release: unknown** (${reds.error})`)
   else if (reds?.list.length === 0 && !reds.unjudged?.length) lines.push("- `supply-chain` on main since the last release: green at every push")
   if (reds?.unjudged?.length) lines.push(`- ⚠ **\`supply-chain\` didn't judge ${reds.unjudged.length} push(es) to main since the last release** (missing, cancelled or still running): ${reds.unjudged.map(short).join(", ")}`)
@@ -298,6 +301,7 @@ export function npmBrief({ sha, packages: all, origin }) {
     ...head,
     "",
     `Previous versions from ${sources.join(", ")}. A version on npm is published for good.`,
+    ...(origin.moved ? ["", `Built at ${short(origin.moved.run)}, main's tip at launch, whose packages are this commit's: npm's provenance, the tags and the releases name it.`] : []),
     "",
     originSection(origin),
     irreversibleSection(risks),
@@ -364,7 +368,7 @@ export function widgetsBrief({ sha, site, widgets, origin, devUrl }) {
     ...(widgets.length ? sameEntries(widgets).map(([title, text]) => changelogBlock(title, text)) : ["The site only: no changelog entry.", ""]),
     "### Try it before approving",
     "",
-    `- [${devUrl.replace(/^https?:\/\//, "")}](${devUrl}/) builds \`main\`, which is this commit until anything else merges. Each widget's **build** link above is this commit's widget: paste it as a custom widget URL in a Grist document.`,
+    `- [${devUrl.replace(/^https?:\/\//, "")}](${devUrl}/) builds \`main\`${origin.moved ? ", **which moved past this commit**: each widget's **build** link above holds what merged since too" : ", which is this commit until anything else merges: each widget's **build** link above is this commit's widget"}. Paste it as a custom widget URL in a Grist document.`,
     ...proofLines(origin.jobs, ["widgets"]).map((l) => `- ${l}: each widget in a real Grist, both themes, axe, compared with its last release in the jobs' summaries`),
     "",
     REJECT,
@@ -447,6 +451,17 @@ export function gatherOrigin(io, sha, reviewers = []) {
   return origin
 }
 
+/** `{ run, count, titles }`: what merged into main after `sha`, up to the run's own commit `run`; null when they are the same. */
+export function gatherMoved(io, sha, run) {
+  if (!run || run === sha) return null
+  try {
+    const { total_commits, commits } = io.api(`repos/${io.repo}/compare/${sha}...${run}`)
+    return { run, count: total_commits, titles: commits.slice(0, 10).map((c) => c.commit.message.split("\n")[0]) }
+  } catch (e) {
+    return { run, error: reason(e) }
+  }
+}
+
 /**
  * `{ list, unjudged }` since the last release: each push to `main` whose
  * `ci` run's `supply-chain` job failed in any attempt (guardrails.md; a
@@ -454,19 +469,21 @@ export function gatherOrigin(io, sha, reviewers = []) {
  * it, and the pushes it hasn't judged green (missing, cancelled, still
  * running); `{ error }` when it can't be read. The last release is the
  * newest successful run of `workflow` (release.yml or publish.yml),
- * counted from its commit's push, up to `sha`'s.
+ * counted from the push of the commit it released, which its name ends
+ * with (the run's own commit may be later), up to `sha`'s.
  */
 export function gatherSupplyChainReds(io, sha, workflow) {
   try {
     const previous = io.api(`repos/${io.repo}/actions/workflows/${workflow}/runs?status=success&per_page=1`).workflow_runs?.[0]
-    const since = previous ? (findCiRun(io.repo, previous.head_sha, io.api)?.created_at ?? previous.created_at) : null
+    const released = previous && (/ at ([0-9a-f]{40})$/.exec(previous.display_title ?? "")?.[1] ?? previous.head_sha)
+    const since = previous ? (findCiRun(io.repo, released, io.api)?.created_at ?? previous.created_at) : null
     const until = findCiRun(io.repo, sha, io.api)?.created_at
     const created = since ? `&created=${encodeURIComponent(`>${since}`)}` : ""
     const runs = pages((p) => io.api(p).workflow_runs, `repos/${io.repo}/actions/workflows/${CI_WORKFLOW}/runs?branch=main&event=push${created}`)
     const list = []
     const unjudged = []
     for (const run of runs) {
-      if ((previous && run.head_sha === previous.head_sha) || (until && run.created_at > until)) continue
+      if ((previous && run.head_sha === released) || (until && run.created_at > until)) continue
       const jobs = pages((p) => io.api(p).jobs, `repos/${io.repo}/actions/runs/${run.id}/jobs?filter=all`).filter((j) => j.name === "supply-chain")
       if (!jobs.some((j) => j.conclusion === "failure")) {
         if (!jobs.some((j) => j.conclusion === "success")) unjudged.push(run.head_sha)
@@ -612,6 +629,7 @@ function main() {
   try {
     const io = realIo(root, repo)
     const origin = gatherOrigin(io, sha, [process.env.MAINTAINER, process.env.RELEASE_AGENT])
+    origin.moved = gatherMoved(io, sha, process.env.GITHUB_SHA)
     origin.reds = gatherSupplyChainReds(io, sha, what === "npm" ? "release.yml" : "publish.yml")
     if (what === "npm") brief = npmBrief({ sha, packages: gatherNpm(io, sha, flag("--packed")), origin })
     else {

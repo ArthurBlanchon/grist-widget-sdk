@@ -1,11 +1,13 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { auditLines, capped, distVersions, itemLine, raised, releaseWaits, repoFrom, triggers } from "./status.mjs"
+import { auditLines, capped, distVersions, itemLine, raised, releaseWaits as waits, repoFrom, triggers } from "./status.mjs"
 
-// As GitHub reports a dispatched run: its name is its run-name.
-const run = (file, conclusion, status = "completed") => ({
-  name: `${file === "publish" ? "Publish" : "release"} at c77e2dd300550f610537e6d9772ff51f92dd6907`,
+const SHA = "c77e2dd300550f610537e6d9772ff51f92dd6907"
+// As GitHub reports a dispatched run: its title is its run-name, its commit main's tip at launch.
+const run = (file, conclusion, status = "completed", sha = SHA) => ({
+  display_title: `${file === "publish" ? "Publish" : "release"} at ${sha}`,
+  head_sha: "f".repeat(40),
   path: `.github/workflows/${file}.yml`,
   status,
   conclusion,
@@ -13,21 +15,24 @@ const run = (file, conclusion, status = "completed") => ({
   html_url: `https://github.com/o/r/actions/runs/${file}`,
 })
 
-test("a release commit waits for the run that releases each thing it raised, at main's tip only", () => {
+test("a release commit waits for the run that releases each thing it raised, launched while main allows it", () => {
+  const releaseWaits = (what, runs, why = "") => waits(what, SHA, runs, () => why)
   const before = { "apps/www": "0.0.11", "packages/core": "0.9.1", "widgets/map": "0.3.5", "widgets/gantt": "0.5.3" }
   const site = raised(before, { ...before, "apps/www": "0.0.12", "widgets/map": "0.4.0" })
   assert.deepEqual(site, { site: true, packages: [], widgets: ["map"] })
-  assert.match(releaseWaits(site, [], true)[0], /the agent launches it at this commit once main's ci is green here, the maintainer approves; merge nothing/)
-  assert.match(releaseWaits(site, [], false)[0], /main moved past it, so a launch is refused/)
-  assert.match(releaseWaits(site, [run("publish", null, "waiting")], true)[0], /waiting for its environment's approval/)
-  assert.match(releaseWaits(site, [run("publish", "failure")], true)[0], /re-run that run/)
-  assert.deepEqual(releaseWaits(site, [run("publish", "success")], true), [])
+  assert.match(releaseWaits(site, [])[0], /the agent launches it at this commit once main's ci is green here, the maintainer approves$/)
+  assert.match(releaseWaits(site, [], "main lowered a version.")[0], /never launched, and can't be now\. main lowered a version\./)
+  assert.match(releaseWaits(site, [run("publish", null, "waiting")])[0], /waiting for its environment's approval/)
+  assert.match(releaseWaits(site, [run("publish", "failure")])[0], /re-run that run/)
+  assert.deepEqual(releaseWaits(site, [run("publish", "success")]), [])
+  // A run is the one of the commit its title names, not of its own.
+  assert.match(releaseWaits(site, [run("publish", "success", "completed", "f".repeat(40))])[0], /the agent launches it/)
   // A widget raised without the site: publish.yml there is green and publishes nothing.
   const widget = raised(before, { ...before, "widgets/gantt": "0.6.0" })
-  assert.match(releaseWaits(widget, [run("publish", "success")], true)[0], /gantt raised without the site's version/)
+  assert.match(releaseWaits(widget, [run("publish", "success")])[0], /gantt raised without the site's version/)
   const npm = raised(before, { ...before, "packages/core": "0.9.2" })
-  assert.deepEqual(releaseWaits(npm, [run("release", "success")], true), [])
-  assert.match(releaseWaits(npm, [run("publish", "success")], true)[0], /npm release \(release\.yml\) of packages\/core/)
+  assert.deepEqual(releaseWaits(npm, [run("release", "success")]), [])
+  assert.match(releaseWaits(npm, [run("publish", "success")])[0], /npm release \(release\.yml\) of packages\/core/)
   // A revert lowers a version: it raises nothing.
   assert.deepEqual(raised({ ...before, "packages/core": "0.9.2" }, before), { site: false, packages: [], widgets: [] })
   assert.deepEqual(raised(before, { ...before, "widgets/map": "1.0.0-beta.1" }).widgets, ["map"])

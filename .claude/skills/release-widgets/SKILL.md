@@ -45,8 +45,8 @@ document on its major gets it: in doubt between a minor and a major, a major.
    again.
 7. **Merge at the reviewed commit,** pinned:
    `gh api -X PUT repos/ArthurBlanchon/grist-widget-sdk/pulls/<n>/merge -f sha=<reviewed head> -f merge_method=squash`.
-   Merge nothing else into `main` until the publication ran: `plan`
-   accepts only `main`'s tip.
+   Others then merge as usual, but a change to `publish.yml` or a script
+   it calls.
 8. **Once `main`'s `ci` run on the merge is green, launch** (red:
    fix or revert first):
    `gh workflow run publish.yml --ref main -f sha=<the merge commit>`.

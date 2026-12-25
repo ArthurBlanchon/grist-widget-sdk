@@ -22,16 +22,14 @@ packages' `CHANGELOG.md`; the root one is written by hand.
 
 ## Cutting a release
 
-The agent launches each release; the maintainer approves it
+The agent launches, the maintainer approves
 ([ADR 0034](../decisions/0034-the-solo-factory.md)).
 
 1. **The release pull request,** when the maintainer asks (at once for
    a security fix): `pnpm run version-packages`,
    then `node scripts/release/notes.mjs version-pr` for its body.
 2. **Its release review** ([independent-review.md](./independent-review.md#the-release-review)),
-   posted and answered. The agent merges at the commit the review read,
-   and merges nothing else into `main` until the release ran: `plan`
-   accepts only `main`'s tip.
+   posted and answered. The agent merges at the commit the review read.
 3. **Once `main`'s `ci` is green there, the agent launches it** and
    posts the run's link and its summary:
 
@@ -42,33 +40,41 @@ The agent launches each release; the maintainer approves it
 4. **The maintainer reads the run's approval brief,** then approves the
    `npm` environment or rejects it.
 
+## Merging meanwhile
+
+Merges go on while a release waits for its launch, which takes the
+release's own commit. The launch is refused
+(`scripts/release/launch.mjs`) only if `main` since:
+
+- changed the workflow, or a script it calls;
+- changed what npm's packages are made of: the run's commit, `main`'s tip,
+  is the one built, tagged and named by their provenance;
+- lowered a version of the site's or a widget's (a publication reverted).
+
+So a change to the SDK, the template, the lockfile or a root file merges
+after npm's launch. A release refused takes a new pull request.
+
 ## What `release.yml` runs
 
 Credentials never meet the code they publish
 (`scripts/ci/credential-jobs.test.mjs` holds every workflow to it):
 
-- **`plan`**, read-only: fails unless `vars.MAINTAINER` or
-  `vars.RELEASE_AGENT` launched the run, from `main`, at its tip, with
-  `main`'s `ci` green there (`scripts/release/main-ci.mjs`); then
-  `scripts/release/release-plan.mjs`: a version not on npm, raised by
-  that commit, no changeset pending. Nothing to publish: green.
+- **`plan`**, read-only: who launched it, at which commit, `main`'s `ci`
+  there; then a version not on npm, raised by that commit, no changeset
+  pending. Nothing to publish: green.
 - **`publish-build`**, read-only: install, build, `pnpm pack`.
 - **`brief`**, read-only, installing nothing: the approval brief
-  (`scripts/release/approval-brief.mjs`), which `publish` waits for (a ⚠
-  if it fails).
+  (`approval-brief.mjs`), which `publish` waits for (a ⚠ if it fails).
 - **`publish`**, with npm's OIDC token, installing nothing: the digest,
   each tarball against the commit, `npm publish --ignore-scripts`, the
-  tags, the GitHub Releases with npm's provenance bundle (a warning when
-  npm serves none).
+  tags, the GitHub Releases with npm's provenance bundle.
 
-A failed run is re-run, never launched again: a re-run publishes only what
-npm lacks and adds only the missing tags, releases and assets.
-`CHANGESET_PUSH_TOKEN` stays unset: a token with workflow write would be a
+A failed run is re-run, never launched again: it adds only what is
+missing. `CHANGESET_PUSH_TOKEN` stays unset: a token with workflow write would be a
 second identity able to change what CI runs.
 
 ## After a release
 
-`npm view grist-widget-sdk version`, and the Releases page. Then
 `template-canary.yml` scaffolds from npm, with no credential, and pushes
 the scaffold to
 [`grist-widget-template`](https://github.com/ArthurBlanchon/grist-widget-template)
@@ -90,7 +96,3 @@ npm's Trusted Publishing attaches only to a name that exists: publish its
 first version by hand (`pnpm publish --access public`, with 2FA), then on
 npmjs.com add a Trusted Publisher (this repository,
 `.github/workflows/release.yml`, environment `npm`).
-
-The template's `version` stays `0.0.1` (a scaffold's version is its
-author's): it is in `.changeset/config.json`'s `ignore`, and
-`build-template.mjs` writes `0.0.1` whatever its source says.

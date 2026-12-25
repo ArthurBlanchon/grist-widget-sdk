@@ -28,19 +28,21 @@ never add a token.
 4. **The release review**
    ([independent-review.md](../../../docs/operations/independent-review.md#the-release-review)):
    bring the branch up to date with `main`, then a fresh Opus subagent
-   reads everything the release ships since the highest
-   `grist-widget-sdk@` tag, and names the full head it read. Post its report
-   under `## Release review` and answer every finding. A defect in what
-   ships is fixed on `main` in its own pull request, reviewed the same
-   way, then the release review runs again.
+   reads everything the release ships since the last one, and names the
+   full head it read. Post its report under `## Release review` and answer
+   every finding. A defect in what ships is fixed on `main` in its own pull
+   request, reviewed the same way, then the release review runs again.
 5. **Merge at the reviewed commit,** pinned:
 
    ```bash
    gh api -X PUT repos/ArthurBlanchon/grist-widget-sdk/pulls/<n>/merge -f sha=<reviewed head> -f merge_method=squash
    ```
 
-   Merge nothing else into `main` until the release ran: its `plan` job
-   accepts only `main`'s tip.
+   Its branch must still be up to date with `main`. Others then merge as
+   usual, but a change to the SDK, the CLI, the template, the lockfile, a
+   root file or `release.yml`'s own scripts waits for the launch, which it
+   would get refused
+   ([merging meanwhile](../../../docs/operations/releasing.md#merging-meanwhile)).
 6. **Wait for `main`'s `ci` run on the merge.** Red: launch nothing; fix
    or revert on `main`, then a new release pull request. Green: launch
    (`plan` refuses a run before ci is green there):

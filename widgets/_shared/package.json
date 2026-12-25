@@ -6,7 +6,7 @@
   "description": "What every catalog widget shares: the shadcn components (ui/), the theme (theme.css), the translation helper (i18n.ts), and the Vite and ESLint configurations. Widgets reach the source through the @shared/* alias; this package holds its dependencies.",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc -b",
     "lint": "eslint ."
   },
   "dependencies": {
@@ -45,7 +45,6 @@
     "globals": "catalog:",
     "jsdom": "catalog:",
     "typescript": "catalog:",
-    "typescript-eslint": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   }

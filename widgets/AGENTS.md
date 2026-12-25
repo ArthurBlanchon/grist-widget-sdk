@@ -18,7 +18,7 @@ Each `widgets/<slug>/` is one widget, a private workspace package;
   `demo.ts` (demo data, files in `demo/`), and the tests.
 - **`package.json`**: `@grist-widgets/<slug>`, private, MIT.
 
-Start with `pnpm new-widget <slug>`, and write `SPEC.md` before any code.
+Start with `pnpm new-widget <slug>`, and write `SPEC.md` before code.
 
 ## The spec and its proof
 
@@ -65,7 +65,7 @@ Start with `pnpm new-widget <slug>`, and write `SPEC.md` before any code.
 
 ## Checking
 
-`pnpm check:widgets` (`--sizes` after a build) and lint enforce most of the above.
+`pnpm check:widgets` (`--sizes` after a build), `pnpm typecheck:widgets` and lint enforce most of this.
 In a real Grist: `pnpm e2e:grist widgets/<slug> --build --axe --themes --standard`.
 On `main`, CI compares each widget with its last release: when pixels
 changed, open `<slug>-diff.png`; fix it before a release unless intended.

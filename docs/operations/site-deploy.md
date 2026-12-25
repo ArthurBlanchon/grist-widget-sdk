@@ -46,8 +46,7 @@ domain root). `grep -o 'href="[^"]*_next[^"]*"' site/index.html` gives
 
 ## The publication
 
-Nothing reaches the site's users without one, launched by the
-agent and approved by the maintainer
+Nothing reaches the site's users without one
 ([ADR 0034](../decisions/0034-the-solo-factory.md)).
 
 1. **Its pull request** raises the site's version
@@ -56,8 +55,9 @@ agent and approved by the maintainer
    widget raised without the site isn't released, and the next
    publication refuses it once its sources changed.
 2. **Its release review** ([independent-review.md](./independent-review.md#the-release-review)),
-   posted and answered; the agent merges at the commit it read, merges
-   nothing else until it ran, and launches it once `main`'s `ci` is green:
+   posted and answered; the agent merges at the commit it read, and
+   launches it once `main`'s `ci` is green there and the last one ran
+   ([merging meanwhile](./releasing.md#merging-meanwhile)):
 
    ```bash
    gh workflow run publish.yml --ref main -f sha=<the merge commit>
@@ -67,9 +67,9 @@ agent and approved by the maintainer
    `publication` environment or rejects it.
 
 `publish.yml` then runs:
-- **`plan`**: `release.yml`'s checks of who launched it, from where and
-  `main`'s `ci` ([releasing.md](./releasing.md)); a commit that doesn't
-  raise the site's version ends green, publishing nothing.
+- **`plan`**: `release.yml`'s checks ([releasing.md](./releasing.md)); a
+  commit that doesn't raise the site's version ends green, publishing
+  nothing.
 - **`build`**, read-only: each new widget version into `widgets-dist`
   (`scripts/widgets/release.mjs`, refused without its changelog entry),
   with its demo document from a real Grist (`scripts/widgets/demos.mjs`);
@@ -77,11 +77,10 @@ agent and approved by the maintainer
 - **`brief`**: the approval brief, as in [releasing.md](./releasing.md).
 - **`publish`**, holding the deploy key and installing nothing: the
   digests, `scripts/site/publication-check.mjs` (the archive's shape, no
-  dev build, the commit is the one raising the site's version) and
+  dev build, the commit raising the site's version) and
   `scripts/widgets/release-check.mjs` (only the versions the commit
-  declares, each built from the tree its review read); then pushes
-  `widgets-dist`, then `site`. A site version older than `site`'s is
-  refused.
+  declares, each from the tree its review read); then pushes
+  `widgets-dist`, then `site`, never an older site.
 
 A version is never rebuilt. A publication refused is
 reverted; one that failed is re-run at the same commit. `widgets-dist`

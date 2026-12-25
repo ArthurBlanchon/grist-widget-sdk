@@ -419,6 +419,8 @@ function normalizeCellValueForType(value: unknown, type: string | undefined): un
   // As Grist does (checked in 1.7.22): a list column takes `["L", ...]`; a
   // bare array written to it is stored as an error cell, not as the list.
   if (isListColumnType(type) && Array.isArray(value) && value[0] !== "L") return ["E", "KeyError"]
+  // A day, "2026-03-16", is a date; any other text stays that text.
+  if (type === "Date" && typeof value === "string" && new Date(value).toJSON()?.slice(0, 10) === value) return Date.parse(value) / 1000
   if (type.startsWith("Ref:")) return normalizeRefValue(value)
   if (type.startsWith("RefList:")) return normalizeRefListValue(value)
   return value

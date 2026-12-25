@@ -38,7 +38,7 @@ name: Template canary
 # canary commit on top of dev's real, continuous history keeps that path
 # open, same as every other widget's dev branch in this project.
 #
-# Runs after every successful release.yml run, launched at main's tip and
+# Runs after every successful release.yml run, launched from main and
 # approved by the maintainer (ADR 0034). A dry run, which published nothing,
 # skips the canary below. `workflow_run` only guarantees release.yml's `npm publish` step
 # has *finished*, not that the registry already *serves* what it accepted,
@@ -81,7 +81,7 @@ env:
   CANARY_REPO: grist-widget-template
 
 jobs:
-  # release.yml runs only at main's tip, the commit it releases, and tags
+  # release.yml builds its run's own commit, main's tip at launch, and tags
   # create-grist-widget@<version> there. A run whose commit is not the
   # tagged one (a dry run) published nothing, so there is nothing new to
   # scaffold.

@@ -74,8 +74,9 @@ counts.
   CI checks it. No GPL or dual-licensed libraries, which rules out several
   well-known Gantt libraries.
 - **Columns declared in the manifest.** The catalog's `grist-widgets.json`
-  publishes each widget's declared columns. An AI can then install and set
-  up a widget through Grist's MCP server, which gained widget settings in
+  publishes each widget's columns, from its `SPEC.md`. In a self-hosted
+  Grist that reads this list, an AI can then add a widget and map its
+  columns through Grist's MCP server, which gained widget settings in
   August 2026.
 
 ## Wave 1: the core, 10 widgets

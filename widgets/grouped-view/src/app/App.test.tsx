@@ -2,9 +2,11 @@ import "@testing-library/jest-dom/vitest"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 
+import { readGristCell, type GristReplicaDocument } from "grist-widget-sdk"
+
 import App, { widget } from "./App"
 import { demo } from "./demo"
-import { keysOf } from "./group"
+import { itemsOf, sortKeys } from "./group"
 
 afterEach(() => {
   cleanup()
@@ -40,9 +42,9 @@ describe("Grouped view", () => {
     expect(within(travel).getByText("2 rows")).toBeInTheDocument()
   })
 
-  it("AC-1, AC-4 names a group and a row as the person reads the value, and orders dates by day: a date in their language, a toggle as Yes or No", async () => {
+  it("AC-1, AC-4 names a group and a row as Grist writes the value, and orders dates by day; a toggle as Yes or No", async () => {
     const day = (d: number) => Date.UTC(2026, 10, d) / 1000
-    const written = (d: number) => new Intl.DateTimeFormat("en", { timeZone: "UTC", dateStyle: "medium" }).format(day(d) * 1000)
+    const written = (d: number) => `2026-11-${String(d).padStart(2, "0")}`
     const { emulator } = renderWithGrist(<App />, {
       widget,
       emulator: {
@@ -65,7 +67,6 @@ describe("Grouped view", () => {
     })
     emulator.setColumnMappings({ Group: "On", Label: "Done", Value: "Cost" })
     await screen.findByText(written(12))
-    // 4 November before 12 November: by day, not by how the language writes them.
     expect(groupNames()).toEqual([written(4), written(12)])
     expect(within(screen.getByText(written(12)).closest("li")!).getAllByText("Yes")).toHaveLength(2)
     expect(within(screen.getByText(written(4)).closest("li")!).getByText("No")).toBeInTheDocument()
@@ -92,9 +93,8 @@ describe("Grouped view", () => {
       },
     })
     emulator.setColumnMappings({ Group: "At", Label: "At", Value: "Cost" })
-    const group = new Intl.DateTimeFormat("en", { timeZone: "UTC", dateStyle: "medium" }).format(Date.UTC(2026, 10, 4))
-    await waitFor(() => expect(groupNames()).toEqual([group]))
-    expect(within(screen.getByText(group).closest("li")!).getByText(/Nov 4, 2026, 11:30/)).toBeInTheDocument()
+    await waitFor(() => expect(groupNames()).toEqual(["2026-11-04"]))
+    expect(within(screen.getByText("2026-11-04").closest("li")!).getByText("2026-11-04 11:30pm")).toBeInTheDocument()
   })
 
   it("AC-1 keeps working on a date and time whose year was mistyped", async () => {
@@ -121,10 +121,39 @@ describe("Grouped view", () => {
     })
     emulator.setColumnMappings({ Group: "At", Label: "Cost", Value: "Cost" })
     await waitFor(() => expect(groupNames()).toHaveLength(3))
-    expect(groupNames()).toContain("Nov 4, 2026")
+    expect(groupNames()).toContain("2026-11-04")
     // As a pivot's columns too.
     emulator.setColumnMappings({ Group: "Cost", Label: "Cost", Value: "Cost", Across: "At" })
-    expect(await screen.findByRole("columnheader", { name: "Nov 4, 2026" })).toBeInTheDocument()
+    expect(await screen.findByRole("columnheader", { name: "2026-11-04" })).toBeInTheDocument()
+  })
+
+  it("AC-1 orders numbers by value, a negative one and its decimals too, before text", () => {
+    const numbers = new Map([-10, -9, 1.25, 1.5, 100].map((n) => [String(n), n]))
+    expect(sortKeys(["soon", "1.5", "", "100", "-9", "1.25", "-10"], numbers)).toEqual(["-10", "-9", "1.25", "1.5", "100", "soon", ""])
+  })
+
+  it("AC-14 shows a hidden cell, an error or a text as what it is, and says what the totals leave out", async () => {
+    const document = {
+      generatedAt: "1970-01-01T00:00:00.000Z",
+      docName: "Costs",
+      mode: "schema+data",
+      tables: {
+        Costs: {
+          columns: { Who: { type: "Text" }, Cost: { type: "Numeric" } },
+          rows: [
+            { id: 1, Who: ["E", "ZeroDivisionError"], Cost: 10 },
+            { id: 2, Who: ["C"], Cost: ["C"] },
+            { id: 3, Who: "Zoé", Cost: "soon" },
+            { id: 4, Who: "Zoé", Cost: 5 },
+          ],
+        },
+      },
+    } as unknown as GristReplicaDocument
+    renderWithGrist(<App />, { widget, emulator: { document } }).emulator.setColumnMappings({ Group: "Who", Value: "Cost" })
+    await screen.findByText("Zoé")
+    expect(groupNames()).toEqual(["#DIV/0!", "CENSORED", "Zoé"])
+    expect(within(screen.getByText("Zoé").closest("li")!).getAllByRole("button", { name: /^#/ }).map((row) => row.textContent)).toEqual(["#3soon", "#45"])
+    expect(screen.getByText("Not counted, 2 cells without a number: CENSORED, soon")).toBeInTheDocument()
   })
 
   it("AC-2 puts blank values in a (blank) group, last", async () => {
@@ -276,7 +305,9 @@ it("AC-volume holds as a list with a distinct group for every row", () => expect
 
 describe('a choice "L" (#133)', () => {
   it("AC-9 counts a ChoiceList row under each choice, a first \"L\" included", () => {
-    // Mapped records come decoded: ["L", "M"] is the choices L and M.
-    expect(keysOf(["L", "M"])).toEqual(["L", "M"])
+    expect(itemsOf(readGristCell(["L", "L", "M"], "ChoiceList"))).toEqual([
+      { kind: "text", value: "L" },
+      { kind: "text", value: "M" },
+    ])
   })
 })

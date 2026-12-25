@@ -1,8 +1,9 @@
 import { Fragment, useMemo, useState } from "react"
 
-import { defineGristWidget, useMessages, useWidgetLanguage, type GristTranslate } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, useMessages, useWidgetLanguage, type GristCell, type GristTranslate } from "grist-widget-sdk"
 
-import { dateText, useCellLabels, valueShown } from "@shared/grist/cell"
+import { cellLine, useCellLabels } from "@shared/grist/cell"
+import { NotCounted } from "@shared/grist/not-counted"
 import { LOCALES } from "@shared/i18n"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
@@ -10,7 +11,7 @@ import { RowButton } from "@shared/ui/row-button"
 import { reportUrl } from "@shared/report-url"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
-import { AGGREGATES, BLANK, aggregate, groupItems, keyOf, keysOf, numberOf, pivotItems, readAggregate, type Item } from "./group"
+import { AGGREGATES, BLANK, aggregate, groupItems, itemsOf, pivotItems, readAggregate, type Item, type Numbers } from "./group"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -19,6 +20,7 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "read table",
+  cells: true,
   // Options carry their version (ADR 0017).
   optionsVersion: 1,
   allowSelectBy: true,
@@ -35,17 +37,8 @@ const GROUPS_SHOWN = 50
 const ITEMS_SHOWN = 10
 const COLUMNS_SHOWN = 20
 
-/** A date's day as the language writes it: a date and time's on its column's time zone, the day it is grouped by (`keyOf`). */
-function dayText(date: Date & { timezone?: string }, locale: string): string {
-  if (date.timezone) {
-    try {
-      return new Intl.DateTimeFormat(locale, { timeZone: date.timezone, dateStyle: "medium" }).format(date)
-    } catch {
-      // A zone the browser doesn't know: UTC's day, as it is grouped by.
-    }
-  }
-  return dateText(date, "Date", locale)
-}
+/** A date and time is grouped by its day, on its column's clock. */
+const DAY = { widgetOptions: { timeFormat: "" } }
 
 export default function App() {
   const w = widget.useGrist()
@@ -60,29 +53,29 @@ export default function App() {
   const hasValue = Boolean(w.mappings.Value)
   const pivot = Boolean(w.mappings.Across)
   const yesNo = useCellLabels()
-  // A value is grouped and ordered by its key, and named as the person reads it.
-  const [items, names] = useMemo(() => {
-    const names = new Map<string, string>()
-    const keys = (cell: unknown) => {
-      for (const value of Array.isArray(cell) ? cell : [cell]) {
-        const key = keyOf(value)
-        // A date groups by its day, so it is named by its day, a time aside.
-        if (key !== BLANK && !names.has(key)) names.set(key, (value instanceof Date ? dayText(value, locale) : valueShown(value, locale, yesNo).trim()) || key)
+  const [items, numbers] = useMemo(() => {
+    const numbers = new Map<string, number>()
+    const keys = (cell: GristCell | undefined) => {
+      const keys = new Set<string>()
+      for (const item of itemsOf(cell)) {
+        const key = cellLine(item, DAY, yesNo).trim()
+        if (item.kind === "number") numbers.set(key, item.value)
+        if (key !== BLANK) keys.add(key)
       }
-      return keysOf(cell)
+      return keys.size ? [...keys] : [BLANK]
     }
-    const items = (w.mappedRecords ?? []).map<Item>((row) => ({
-      id: row.id,
-      groups: keys(row.Group),
-      across: keys(row.Across),
-      value: numberOf(row.Value),
-      label: valueShown(row.Label, locale, yesNo).trim() || `#${row.id}`,
+    const items = (w.mappedRecords ?? []).map<Item>(({ id, cells }) => ({
+      id,
+      groups: keys(cells.Group),
+      across: keys(cells.Across),
+      value: cells.Value,
+      label: (cells.Label && cellLine(cells.Label, undefined, yesNo).trim()) || `#${id}`,
     }))
-    return [items, names] as const
-  }, [w.mappedRecords, locale, yesNo])
+    return [items, numbers] as const
+  }, [w.mappedRecords, yesNo])
 
   const number = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), [locale])
-  const name = (key: string) => (key === BLANK ? t("blank") : (names.get(key) ?? key))
+  const name = (key: string) => (key === BLANK ? t("blank") : key)
   /** What a set of rows adds up to: the chosen total of their values, or their count. */
   const total = (rows: Item[]) => {
     if (!hasValue) return number.format(rows.length)
@@ -100,7 +93,7 @@ export default function App() {
     void w.setLinkedRowSelection(off ? null : rows.map((r) => r.id))
   }
 
-  const groups = useMemo(() => (pivot ? [] : groupItems(items)), [items, pivot])
+  const groups = useMemo(() => (pivot ? [] : groupItems(items, numbers)), [items, numbers, pivot])
 
   if (items.length === 0) {
     return <WidgetShell><WidgetNote>{t("empty")}</WidgetNote></WidgetShell>
@@ -120,8 +113,9 @@ export default function App() {
           </div>
         ) : null}
       </header>
+      <NotCounted cells={items.flatMap((item) => item.value ?? [])} />
 
-      {pivot ? <PivotTable items={items} name={name} total={total} filter={filter} filterTo={filterTo} format={number.format} t={t} /> : null}
+      {pivot ? <PivotTable items={items} numbers={numbers} name={name} total={total} filter={filter} filterTo={filterTo} format={number.format} t={t} /> : null}
 
       {!pivot ? (
         <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
@@ -170,7 +164,7 @@ export default function App() {
                           className="items-center gap-2 px-4 py-1 text-sm aria-current:font-semibold"
                         >
                           <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                          {hasValue && item.value !== null ? <span className="tabular-nums">{number.format(item.value)}</span> : null}
+                          {item.value ? <span className="tabular-nums">{gristCellText(item.value)}</span> : null}
                         </RowButton>
                       </li>
                     ))}
@@ -201,6 +195,7 @@ export default function App() {
 
 function PivotTable({
   items,
+  numbers,
   name,
   total,
   filter,
@@ -209,6 +204,7 @@ function PivotTable({
   t,
 }: {
   items: Item[]
+  numbers: Numbers
   name: (key: string) => string
   total: (rows: Item[]) => string
   filter: string | null
@@ -216,7 +212,7 @@ function PivotTable({
   format: (n: number) => string
   t: GristTranslate<keyof (typeof messages)["en"]>
 }) {
-  const p = useMemo(() => pivotItems(items), [items])
+  const p = useMemo(() => pivotItems(items, numbers), [items, numbers])
   const [rowsListed, setRowsListed] = useState(GROUPS_SHOWN)
   const [columnsListed, setColumnsListed] = useState(COLUMNS_SHOWN)
   const columns = p.columns.slice(0, columnsListed)

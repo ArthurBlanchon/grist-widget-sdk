@@ -34,9 +34,11 @@ Data): while none does, it says so.
 ## Acceptance criteria
 
 - **AC-1** Given rows, when the search is empty, every row is listed with
-  its title and subtitle, each as the person reads it: a date in their
-  language, a toggle as Yes or No, a number with their decimal mark and no
-  thousands separator, a list's items with commas.
+  its title and subtitle, each as Grist's cell shows it: `2026-11-04`, a
+  number with the document's decimal mark, a list's items with commas, what
+  a reference's column shows, `CENSORED` for a hidden cell, `#DIV/0!` for an
+  error; a toggle is Yes or No. (A column's own format is not known at this
+  access.)
 - **AC-2** Given a search text, only the rows whose title, subtitle or a
   search column contains it are listed, ignoring case and accents. A value
   is searched as it is written in AC-1.

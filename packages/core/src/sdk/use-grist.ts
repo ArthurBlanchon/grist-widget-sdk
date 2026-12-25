@@ -21,6 +21,7 @@ import {
 } from "./runtime/derive"
 import { mapAndCheck, type GristCellIssue } from "./runtime/cells"
 import { ALL_STREAMS, setSectionRead } from "./runtime/host"
+import type { GristCell } from "./helpers/grist-cell"
 import { resetGristReady } from "./runtime/ready"
 import {
   createGristRuntime,
@@ -39,8 +40,8 @@ export type { FetchRows, FetchRowsOptions, GristColumnInfo, ListColumnsOptions, 
 /** What the widget asks Grist for: access, columns to map, and the alerts it doesn't want. */
 export type UseGristOptions = GristRuntimeOptions
 
-/** A write under declared names: any of the mapped record's fields, but not the row's own `id` and `cells`. */
-export type GristRecordPatch<TMapped> = Partial<Omit<TMapped, "id" | "cells">>
+/** A write under declared names: any of the mapped record's fields, but not the row's own `id`, nor its `cells` when the widget reads them. */
+export type GristRecordPatch<TMapped> = Partial<Omit<TMapped, "id" | (TMapped extends { cells: Record<string, GristCell | GristCell[] | undefined> } ? "cells" : never)>>
 
 /** Derived from the selection: no row, a row, or the add-row placeholder. */
 export type GristWidgetMode = "empty" | "row" | "new-row"

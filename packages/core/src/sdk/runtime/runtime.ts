@@ -258,20 +258,26 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
    */
   let showing = false
   const view = () => (grist.docApi?.fetchSelectedTable ? grist.docApi : grist) as Required<Pick<typeof grist, "fetchSelectedTable" | "fetchSelectedRecord">>
-  /** A second read may end after newer rows came: they win. */
+  /** The turn of the last rows sent, and of the last given: a second read may end after a newer one, which wins. */
   const reads = { record: 0, records: 0 }
+  const given = { record: 0, records: 0 }
   const receive = (what: keyof typeof reads, cells: SentRows["cells"], shown: () => Promise<SentRows["cells"]>, emit: (rows: SentRows) => void) => {
     const turn = ++reads[what]
-    if (!showing) return emit({ cells })
+    const give = (rows: SentRows) => {
+      if (turn < given[what]) return
+      given[what] = turn
+      emit(rows)
+    }
+    if (!showing) return give({ cells })
     void shown().then(
-      (columns) => turn === reads[what] && emit({ cells, shown: inOrder(columns, cells.id!) }),
-      () => turn === reads[what] && emit({ cells })
+      (columns) => give({ cells, shown: inOrder(columns, cells.id!) }),
+      () => give({ cells })
     )
   }
   const receiveRecord = ({ record, mappings }: RecordPayload, patch: Partial<GristRuntimeState> = { isNewRecord: false }) => {
     const mapped = mappings ? { mappings } : {}
     if (!record || !options.cells) {
-      reads.record++
+      given.record = ++reads.record
       // Copies: a host may reuse one record object and mutate it in place.
       return update({ record: record ? ({ ...record } as GristRowRecord) : null, sentRecord: null, ...patch, ...mapped })
     }

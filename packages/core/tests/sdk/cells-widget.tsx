@@ -2,7 +2,7 @@
 // Not a .test file: tsconfig leaves those out of the type check.
 import { expectTypeOf } from "vitest"
 
-import { defineGristWidget, gristCellText, type GristCell, type GristReplicaDocument, type GristWidgetRow } from "../../src/sdk"
+import { defineGristWidget, gristCellText, type GristCell, type GristReplicaDocument, type GristWidgetDefinition, type GristWidgetRow } from "../../src/sdk"
 
 export const widget = defineGristWidget({
   requiredAccess: "full",
@@ -26,13 +26,11 @@ expectTypeOf<Task["cells"]["Team"]>().toEqualTypeOf<GristCell | undefined>()
 expectTypeOf<Task["cells"]["Extra"]>().toEqualTypeOf<GristCell[] | undefined>()
 expectTypeOf<ReturnType<typeof widget.useGrist>["records"]>().toEqualTypeOf<{ id: number; cells: Record<string, GristCell> }[] | null>()
 expectTypeOf<Parameters<ReturnType<typeof widget.useGrist>["addRecord"]>[0]["Due"]>().toEqualTypeOf<string | null | undefined>()
-// The row's own names are refused, and only there.
-export const named = (name: "id" | "cells") => defineGristWidget({ cells: true, columns: [{ name }] as [{ name: string }] })
-// @ts-expect-error a reserved name
-void (() => defineGristWidget({ cells: true, columns: ["Title", "cells"] }))
-// @ts-expect-error a reserved name
-void (() => defineGristWidget({ cells: true, columns: [{ name: "id", type: "Int" }] }))
-void (() => defineGristWidget({ columns: ["cells"] }))
+expectTypeOf<Parameters<ReturnType<typeof widget.useGrist>["addRecord"]>[0]>().not.toHaveProperty("cells")
+// A widget that doesn't read cells may have a column named so.
+export const own = defineGristWidget({ columns: [{ name: "Title" }, { name: "cells", type: "ChoiceList" }] })
+expectTypeOf<Parameters<ReturnType<typeof own.useGrist>["addRecord"]>[0]>().toHaveProperty("cells")
+export const wrapped = <D extends GristWidgetDefinition>(definition: D) => defineGristWidget(definition)
 
 export function Names({ of }: { of: Task[] | null }) {
   return <p>{of?.map((task) => gristCellText(task.cells.Owner)).join(", ")}</p>

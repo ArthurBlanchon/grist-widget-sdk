@@ -60,13 +60,6 @@ type CellsResult<D extends GristWidgetDefinition> = Omit<UseGristResult<GristRow
   fetchRows: (tableId?: string | null, options?: Pick<FetchRowsOptions, "order">) => Promise<GristRow[]>
 }
 
-/** Refuses a column declared as `id` or `cells`, which are the mapped record's own. */
-type OwnNames<D> = D extends { cells: true; columns: readonly (infer C)[] }
-  ? [Extract<C, "id" | "cells" | { name: "id" | "cells" }>] extends [never]
-    ? unknown
-    : { columns: 'A column can\'t be declared as "id" or "cells": the mapped record has its own.' }
-  : unknown
-
 /** A declared widget. Pass it to `mountGristWidget()` (as `widget`, exported from `src/app/App.tsx`). */
 export type GristWidget<D extends GristWidgetDefinition = GristWidgetDefinition> = {
   /** The declaration, as written. */
@@ -87,7 +80,7 @@ export type GristWidget<D extends GristWidgetDefinition = GristWidgetDefinition>
  * types literal, so the mapped record is typed with no annotation, no
  * `as const` and no generics.
  */
-export function defineGristWidget<const D extends GristWidgetDefinition>(definition: D & OwnNames<D>): GristWidget<D> {
+export function defineGristWidget<const D extends GristWidgetDefinition>(definition: D): GristWidget<D> {
   const { title, description, reportUrl, languages, ...options } = definition
   checkOptionsVersioning(options)
   checkColumnNames(options)

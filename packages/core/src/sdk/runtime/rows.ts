@@ -64,7 +64,8 @@ function withShown(cell: GristCell, shown: unknown, asking?: Asking): GristCell 
   // A Grist before 1.7.12 tags a number that a reference shows as if it were a row's id.
   const value = Array.isArray(shown) && shown[0] === "R" && shown[1] === cell.table ? shown[2] : shown
   if (cell.kind === "ref") return { ...cell, shown: readGristCell(value) }
-  return { ...cell, shown: Array.isArray(value) && value[0] === "L" ? value.slice(1).map((item) => readGristCell(item)) : [] }
+  // An error, or a hidden cell, is one for the whole list.
+  return { ...cell, shown: value === null ? [] : (Array.isArray(value) && value[0] === "L" ? value.slice(1) : [value]).map((item) => readGristCell(item)) }
 }
 
 /**
@@ -110,7 +111,12 @@ class LazyRow {
 
   /** The cell, not kept: a widget that declares twenty columns looks at the cells behind few of their values. */
   peek(column: string): GristCell {
-    return this.cells[column] ?? this.read(column, this.from.cells[column]?.[this.at], this.from.shown?.[column]?.[this.at])
+    return this.cells[column] ?? this.read(column, ...this.sent(column))
+  }
+
+  /** The cell as Grist sent it, and what it shows. */
+  sent(column: string): [raw: unknown, shown: unknown] {
+    return [this.from.cells[column]?.[this.at], this.from.shown?.[column]?.[this.at]]
   }
 
   private all(): GristRow["cells"] {
@@ -128,9 +134,12 @@ class LazyRow {
   }
 }
 
-/** The declared type of each mapped column, by its real id. */
-const declaredTypes = (columns: GristColumnsToMap, mappings: GristWidgetColumnMap | null) =>
-  new Map(columns.flatMap((column) => [mappings?.[nameOf(column)]].flat().map((id) => [id, typeOf(column)] as const)))
+/** The declared type of each mapped column, by its real id: under two names, the first that says one. */
+function declaredTypes(columns: GristColumnsToMap, mappings: GristWidgetColumnMap | null): Map<string, string | undefined> {
+  const types = new Map<string, string | undefined>()
+  for (const column of columns) for (const id of [mappings?.[nameOf(column)] ?? []].flat()) types.set(id, types.get(id) ?? typeOf(column))
+  return types
+}
 
 const rowsOf = (from: SentRows, read: ReadCell): LazyRow[] => from.cells.id!.map((_id, at) => new LazyRow(from, at, read))
 
@@ -212,6 +221,7 @@ export function createRowReader(declared: GristColumnsToMap = [], schema: Standa
       },
     },
   }
+  const typeUnder = new Map(declared.map((column) => [nameOf(column), typeOf(column)]))
   let mappings: GristWidgetColumnMap | null = null
   let types = declaredTypes(declared, mappings)
   /** The declared names that are mapped, with their real column ids. */
@@ -262,8 +272,10 @@ export function createRowReader(declared: GristColumnsToMap = [], schema: Standa
   /** The mapped record, with the cells behind its values, read when a component looks at them. */
   function mapRow(from: LazyRow): NonNullable<LazyRow["mapped"]> {
     if (declared.length === 0) return { value: from.row, issues: NO_ISSUES }
+    /** The cell as `name` declares it: the row's own, unless the column is also under another name, of another type. */
+    const cellUnder = (name: string, id: string) => (typeUnder.get(name) === types.get(id) ? from.cell(id) : sectionCell(from.sent(id)[0], typeUnder.get(name), from.sent(id)[1], asking))
     let cells: Raw | undefined
-    const behind = () => (cells ??= mapKeys(mapped, (real) => (typeof real === "string" ? from.cell(real) : real.map((id) => from.cell(id)))))
+    const behind = () => (cells ??= mapKeys(mapped, (real, name) => (typeof real === "string" ? cellUnder(name, real) : real.map((id) => cellUnder(name, id)))))
     const record = (): Raw => ({
       id: from.id,
       get cells() {
@@ -274,10 +286,11 @@ export function createRowReader(declared: GristColumnsToMap = [], schema: Standa
     const issues: GristCellIssue[] = []
     for (const name in mapped) {
       const take = (id: string) => {
-        const cell = from.peek(id)
-        const message = issueOf(cell, types.get(id))
-        if (message) issues.push({ rowId: from.id, column: name, message, value: from.cell(id) })
-        return plain(cell, types.get(id))
+        const type = typeUnder.get(name)
+        const cell = type === types.get(id) ? from.peek(id) : cellUnder(name, id)
+        const message = issueOf(cell, type)
+        if (message) issues.push({ rowId: from.id, column: name, message, value: cellUnder(name, id) })
+        return plain(cell, type)
       }
       const real = mapped[name]!
       values[name] = typeof real === "string" ? take(real) : real.map(take)

@@ -18,7 +18,8 @@ import { isGristDate, isGristInt, offsetAt } from "./grist-input"
  *   time zone it is read in;
  * - `list` (a ChoiceList's choices, a formula's list) and `dict`, of cells;
  * - `ref`, a row's id, and `refs`, several (an Attachments column's files
- *   too). `shown` is what their column shows for them, when it was read.
+ *   too). `shown` is what their column shows for them, when it was read: for a
+ *   list, an item each, or one alone when the whole list is an error or hidden.
  *
  * What isn't a value:
  *

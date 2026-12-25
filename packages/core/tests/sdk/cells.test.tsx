@@ -3,10 +3,10 @@
 import { act, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
-import { gristCellText, type GristWidget } from "../../src/sdk"
-import { createRowReader, sectionRows } from "../../src/sdk/runtime/rows"
+import { defineGristWidget, gristCellText, type GristWidget } from "../../src/sdk"
+import { createRowReader, sectionRows, tableRows } from "../../src/sdk/runtime/rows"
 import { renderWithGrist } from "../../src/emulator/testing"
-import { named, Names, tasks, widget, type Task } from "./cells-widget"
+import { Names, tasks, widget, type Task } from "./cells-widget"
 
 type W = ReturnType<typeof widget.useGrist>
 
@@ -72,7 +72,7 @@ describe("a widget that reads cells", () => {
     draw = true
     act(() => emulator.selectRow(2))
     expect(await screen.findByText("Marc,")).toBeTruthy()
-    // From then on, a name comes with its row's id: never the new row under the old name.
+    // From then on, a row waits for its names.
     const seen = new Set<string>()
     const look = () => seen.add(`${w().mappedRecords![0]!.Owner} ${gristCellText(w().mappedRecords![0]!.cells.Owner)}`)
     look()
@@ -84,6 +84,46 @@ describe("a widget that reads cells", () => {
     look()
     expect([...seen]).toEqual(["2 Marc", "1 Léa"])
     spy.mockRestore()
+  })
+
+  it("keeps up with changes that come faster than the names", async () => {
+    const { w } = await open(({ w }) => <Names of={w.mappedRecords as Task[] | null} />)
+    await screen.findByText("Marc,")
+    const read = grist.docApi.fetchSelectedTable!.bind(grist.docApi)
+    const slow = reads().mockImplementation(async (options: never) => {
+      const rows = await read(options)
+      await new Promise((done) => setTimeout(done, 60))
+      return rows
+    })
+    const seen = new Set<unknown>()
+    await act(async () => {
+      for (let cost = 100; cost < 110; cost++) {
+        await grist.getTable!("Tasks").update({ id: 1, fields: { Cost: cost } })
+        await new Promise((done) => setTimeout(done, 30))
+        seen.add(w().mappedRecords![0]!.Cost)
+      }
+    })
+    expect(seen.size).toBeGreaterThan(3)
+    await waitFor(() => expect(w().mappedRecords![0]!.Cost).toBe(109))
+    slow.mockRestore()
+  })
+
+  it("says why a list of references shows nothing, as a single one does", () => {
+    const shown = (of: unknown) => {
+      const columns = new Map(Object.entries({ Team: { type: "RefList:People", colRef: 1, displayColRef: 2 }, gristHelper_Display: { type: "Any", colRef: 2 } }))
+      return gristCellText(tableRows({ id: [1], Team: [["L", 1, 2]], gristHelper_Display: [of] }, columns as never)[0]!.cells.Team!)
+    }
+    expect([["L", "Léa", "Marc"], ["E", "ZeroDivisionError"], ["C"], null].map(shown)).toEqual(["Léa, Marc", "#DIV/0!", "CENSORED", ""])
+  })
+
+  it("reads one column under two names as each declares it", () => {
+    for (const columns of [[{ name: "N", type: "Numeric" }, "A"], ["A", { name: "N", type: "Numeric" }]]) {
+      const read = createRowReader(columns, undefined, () => {})
+      const { mappedRecords, records, issues } = read({ record: null, records: { cells: { id: [1], Real: ["abc"] } }, mappings: { N: "Real", A: "Real" } })
+      expect(mappedRecords![0]).toMatchObject({ N: null, A: "abc", cells: { N: { kind: "misfit" }, A: { kind: "text" } } })
+      expect(records![0]!.cells.Real).toMatchObject({ kind: "misfit" })
+      expect(issues.map((issue) => issue.column)).toEqual(["N"])
+    }
   })
 
   it("keeps every object whose content didn't change", async () => {
@@ -140,7 +180,6 @@ describe("a widget that reads cells", () => {
   })
 
   it("refuses a column declared under the record's own names", () => {
-    expect(() => named("cells")).toThrow('a column can\'t be declared as "cells"')
-    expect(() => named("id")).toThrow('a column can\'t be declared as "id"')
+    for (const name of ["id", "cells"]) expect(() => defineGristWidget({ cells: true, columns: [{ name }] })).toThrow(`a column can't be declared as "${name}"`)
   })
 })

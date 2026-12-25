@@ -19,7 +19,7 @@ export function checkGristCell(type: string | undefined, value: unknown, options
 export function decodeGristValue(value: unknown, column?: GristReplicaColumn): GristDecodedValue;
 
 // @public
-export function defineGristWidget<const D extends GristWidgetDefinition>(definition: D & OwnNames<D>): GristWidget<D>;
+export function defineGristWidget<const D extends GristWidgetDefinition>(definition: D): GristWidget<D>;
 
 // @public
 export function defineMessages<L extends string, K extends string>(messages: {
@@ -347,7 +347,9 @@ export type GristReadyOptions = {
 };
 
 // @public
-export type GristRecordPatch<TMapped> = Partial<Omit<TMapped, "id" | "cells">>;
+export type GristRecordPatch<TMapped> = Partial<Omit<TMapped, "id" | (TMapped extends {
+    cells: Record<string, GristCell | GristCell[] | undefined>;
+} ? "cells" : never)>>;
 
 // @public
 export type GristReplicaColumn = {

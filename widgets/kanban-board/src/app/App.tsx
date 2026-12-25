@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react"
 
-import { defineGristWidget, normalizeGristChoiceListEntries, type GristColumnInfo, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, normalizeGristChoiceListEntries, type GristCell, type GristColumnInfo, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 import { gristModifyColumnAction } from "grist-widget-sdk/actions"
 
 import { choiceStyles } from "@shared/choice-colors"
-import { asDate, cellField, cellShown, dateText, isEmpty } from "@shared/grist/cell"
-import { display } from "@shared/grist/fields"
-import { fromStored } from "@shared/stored"
+import { cellLine, isBlank, useCellLabels } from "@shared/grist/cell"
 
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
@@ -16,7 +14,7 @@ import { Card, CardContent } from "@shared/ui/card"
 import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { reportUrl } from "@shared/report-url"
-import { formColumns, readFormFields, useTableColumns } from "@shared/grist/form-settings"
+import { useTableColumns } from "@shared/grist/form-settings"
 import { RecordSheet } from "@shared/grist/record-sheet"
 import { colour, defineSettings, formFields, list, number, type ListItem } from "@shared/grist/settings"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
@@ -26,7 +24,7 @@ import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusI
 import { CardList } from "./card-list"
 import { columnPaint } from "./colours"
 import { fold, NO_VIEW, useRememberedView } from "./view"
-import { CardFields } from "./card-fields"
+import { CardFields, type CardField } from "./card-fields"
 import {
   boardColumns,
   inOrder,
@@ -44,6 +42,7 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "full",
+  cells: true,
   // Options carry their version (ADR 0017): version 1, read as before.
   optionsVersion: 1,
   allowSelectBy: true,
@@ -63,19 +62,22 @@ type Card = {
   id: number
   title: string
   status: string
-  notes: string | null
+  notes: string
   position: number | null
-  /** The Fields columns' values, in the order mapped; the Due date; the Color choice. */
-  fields: readonly unknown[]
-  due: unknown
+  /** The Fields columns' cells, in the order mapped; the Due date; the Color choice. */
+  fields: readonly GristCell[]
+  due: GristCell | undefined
   color: string | null
   /** Its swimlane, when Lane is mapped ("" for none). */
   lane: string
 }
 /** Where a dragged card would land: its column, and the card it goes before (null: the end). */
 type DropAt = { status: string; lane: string | null; beforeId: number | null }
-/** A row's status as text: a Reference comes as the text it shows; a bare row id stands as itself, none as "". */
-const statusText = (value: string | number | null | undefined): string => (typeof value === "number" ? (value ? `#${value}` : "") : (value ?? ""))
+const textOf = (cell: GristCell | undefined): string => (cell ? gristCellText(cell).trim() : "")
+/** A row's status or lane as text: a Reference as the text it shows, or its row's number; none as "". */
+const groupText = (cell: GristCell | undefined): string => (cell?.kind === "ref" ? textOf(cell.shown) || `#${cell.value}` : textOf(cell))
+/** A status or a lane this person can't read: a hidden cell, an error. */
+const isUnreadable = (cell: GristCell | undefined) => cell?.kind === "hidden" || cell?.kind === "error" || cell?.kind === "pending"
 /** A column of the board, in one lane (null: the board has no lanes). */
 const cellKey = (status: string, lane: string | null) => (lane === null ? status : `${lane}\u0000${status}`)
 
@@ -106,16 +108,20 @@ export default function App() {
     () =>
       (w.mappedRecords ?? []).map((row) => ({
         id: row.id,
-        title: row.Title?.trim() || t("untitled"),
-        status: statusText(row.Status),
-        notes: row.Notes || null,
-        position: typeof row.Position === "number" && Number.isFinite(row.Position) ? row.Position : null,
-        fields: Array.isArray(row.Fields) ? row.Fields : [],
-        due: row.Due ?? null,
-        color: typeof row.Color === "string" && row.Color ? row.Color : null,
-        lane: typeof row.Lane === "string" ? row.Lane : "",
+        title: textOf(row.cells.Title) || t("untitled"),
+        status: groupText(row.cells.Status),
+        notes: textOf(row.cells.Notes),
+        position: row.Position ?? null,
+        fields: row.cells.Fields ?? [],
+        due: row.cells.Due,
+        color: row.Color || null,
+        lane: groupText(row.cells.Lane),
       })),
     [w.mappedRecords, t],
+  )
+  const unreadable = useMemo(
+    () => new Set((w.mappedRecords ?? []).flatMap(({ cells }) => [cells.Status, cells.Lane].filter(isUnreadable).map(groupText))),
+    [w.mappedRecords],
   )
   // A move shows at once, before Grist confirms it; a refused one goes back where it was. A move
   // holds only over the rows it was made on: once Grist sends the rows again, they say where the card is.
@@ -148,20 +154,26 @@ export default function App() {
   )
   // Until the referenced table is read, a status can't be written as its row: moves and new cards wait.
   const refPending = Boolean(statusColumn?.type?.startsWith("Ref:")) && !refStatuses
+  /** A status or a lane as text to write: what stands for a hidden cell or an error is no value for a card. */
+  const written = (name: string): string => {
+    if (unreadable.has(name)) throw new Error(t("notAValue", { name }))
+    return name
+  }
   /** What a status is written as: its text, or on a Reference Status, its row (0 for none). */
   const statusValue = (status: string): string | number =>
-    refStatuses ? (status === "" ? 0 : (refStatuses.rows.find((r) => r.label === status)?.id ?? status)) : status
+    refStatuses ? (status === "" ? 0 : (refStatuses.rows.find((r) => r.label === written(status))?.id ?? status)) : written(status)
   const styles = useMemo(() => choiceStyles(isChoice ? statusColumn?.widgetOptions : undefined), [isChoice, statusColumn])
 
   // More of the row on each card (#167): the Fields columns, a due date, a colour.
   const locale = useWidgetLanguage()
   const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
-  const yesNo = useMemo(() => ({ yes: t("yes"), no: t("no") }), [t])
+  const yesNo = useCellLabels()
   const mappedFields = w.mappings.Fields
   const fieldKey = (Array.isArray(mappedFields) ? mappedFields : typeof mappedFields === "string" && mappedFields ? [mappedFields] : []).join("\n")
-  const cardFields = useMemo(() => (fieldKey ? fieldKey.split("\n").map((id) => cellField(id, tableColumns.get(id))) : []), [fieldKey, tableColumns])
+  const cardField = (colId: string): CardField => ({ colId, label: tableColumns.get(colId)?.label?.trim() || colId, column: tableColumns.get(colId) })
+  const cardFields = fieldKey ? fieldKey.split("\n").map(cardField) : []
   const dueColId = typeof w.mappings.Due === "string" && w.mappings.Due ? w.mappings.Due : null
-  const dueField = dueColId ? cellField(dueColId, tableColumns.get(dueColId)) : null
+  const dueField = dueColId ? cardField(dueColId) : null
   const colorColId = typeof w.mappings.Color === "string" && w.mappings.Color ? w.mappings.Color : null
   const colorStyles = useMemo(() => (colorColId ? choiceStyles(tableColumns.get(colorColId)?.widgetOptions) : null), [colorColId, tableColumns])
   // Swimlanes (#169): a second grouping, in rows across the columns.
@@ -183,8 +195,6 @@ export default function App() {
   // The columns as the settings set them: their order, those hidden (#179), their limits and their colours.
   const { order, hidden, limits, colours } = settings.read(w.widgetOptions).board
   const columns = columnsOf(order, isChoice || refStatuses ? choices : null, cards.map((c) => c.status))
-  // The card panel's fields, hidden and ordered in the widget's settings.
-  const formFields = readFormFields(w.widgetOptions)
   // A hidden column isn't shown, nor its cards, nor offered as a move.
   const shownColumns = columns.filter((status) => !hidden.includes(status))
   // Each column's colour: Auto (Grist's choice colours, else the theme's categories), or set in the settings.
@@ -195,30 +205,33 @@ export default function App() {
   // oxlint-disable-next-line react/purity -- read at each render: a card becomes late as time passes
   const now = new Date()
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
-  const overdue = (card: Card, due: Date | null) =>
-    due !== null && card.status !== columns[columns.length - 1] && (dueField?.type === "DateTime" ? due < now : due.getTime() < today)
+  const overdue = ({ due, status }: Card) =>
+    status !== columns[columns.length - 1] && (due?.kind === "datetime" ? due.value < now : due?.kind === "date" && Date.parse(due.value) < today)
+  /** The card's fields that hold something, then its due date, each as text with its column's name. */
+  const fieldTexts = (card: Card) =>
+    [...cardFields.map((field, i) => ({ field, cell: card.fields[i] })), ...(dueField ? [{ field: dueField, cell: card.due }] : [])].flatMap(({ field, cell }) =>
+      isBlank(cell) ? [] : [{ label: field.label, text: cellLine(cell, field.column, yesNo) }],
+    )
   /** A card's name for a screen reader: its title, notes and column, then its fields and due date. */
-  const cardName = (card: Card, label: string, due: Date | null) => {
+  const cardName = (card: Card, label: string) => {
     const base = card.notes ? t("cardNotes", { title: card.title, notes: card.notes, status: label }) : t("card", { title: card.title, status: label })
-    const more = cardFields
-      .map((f, i) => ({ f, v: card.fields[i] }))
-      .filter(({ v }) => !isEmpty(v))
-      .map(({ f, v }) => `${f.label}: ${cellShown(f, v, locale, yesNo)}`)
-    if (dueField && due) more.push(`${dueField.label}: ${dateText(due, dueField.type, locale, dueField.timeZone)}${overdue(card, due) ? `, ${t("overdue")}` : ""}`)
+    const more = fieldTexts(card).map(({ label, text }) => `${label}: ${text}`)
+    if (overdue(card)) more.push(t("overdue"))
     return more.length ? `${base}; ${more.join(", ")}` : base
   }
 
   // The person's own view (#168): a search, and a filter on a Choice or Choice List field.
   const [view, setView] = useRememberedView(tableId)
-  const colorField = colorColId ? cellField(colorColId, tableColumns.get(colorColId)) : null
+  const colorField = colorColId ? cardField(colorColId) : null
   const filterable = [...cardFields, ...(colorField ? [colorField] : [])].filter(
-    (f, i, all) => (f.type === "Choice" || f.type === "ChoiceList") && all.findIndex((g) => g.colId === f.colId) === i,
+    (f, i, all) => (f.column?.type === "Choice" || f.column?.type === "ChoiceList") && all.findIndex((g) => g.colId === f.colId) === i,
   )
   /** A card's values in a field shown on it, as text. */
   const valuesOf = (card: Card, colId: string): string[] => {
     const i = cardFields.findIndex((f) => f.colId === colId)
-    const v = i >= 0 ? card.fields[i] : colId === colorColId ? card.color : null
-    return Array.isArray(v) ? v.map(String) : v === null || v === undefined || v === "" ? [] : [String(v)]
+    if (i < 0) return colId === colorColId && card.color ? [card.color] : []
+    const cell = card.fields[i]
+    return isBlank(cell) ? [] : cell.kind === "list" ? cell.value.map((item) => gristCellText(item)) : [gristCellText(cell)]
   }
   const filterField = filterable.find((f) => f.colId === view.filter?.colId) ?? null
   const chosen = filterField ? (view.filter?.values ?? []) : []
@@ -235,14 +248,7 @@ export default function App() {
   const matches = (card: Card) => {
     if (chosen.length > 0 && !valuesOf(card, filterField!.colId).some((v) => chosen.includes(v))) return false
     if (!search) return true
-    const due = dueField ? asDate(card.due, dueField.type) : null
-    const text = [
-      card.title,
-      card.notes ?? "",
-      ...cardFields.map((f, i) => (isEmpty(card.fields[i]) ? "" : cellShown(f, card.fields[i], locale, yesNo))),
-      dueField && due ? dateText(due, dueField.type, locale, dueField.timeZone) : "",
-    ]
-    return fold(text.join("\n")).includes(search)
+    return fold([card.title, card.notes, ...fieldTexts(card).map(({ text }) => text)].join("\n")).includes(search)
   }
   /** A column's cards the person's view lets through, in the board's order. */
   const shownCards = (status: string, lane: string | null = null) =>
@@ -250,6 +256,7 @@ export default function App() {
   const inShownColumn = (card: Card) => !hidden.includes(card.status)
   const shownCount = cards.filter((c) => inShownColumn(c) && (!filtering || matches(c))).length
 
+  /** A write whose failure the board says itself: the SDK's own alert is left out (`alert: false`). */
   async function save(write: () => Promise<unknown>): Promise<boolean> {
     setError(null)
     try {
@@ -292,8 +299,8 @@ export default function App() {
       await w.updateRecord(card.id, {
         Status: statusValue(status),
         ...(hasPosition ? { Position: position } : {}),
-        ...(hasLanes && toLane !== card.lane ? { Lane: toLane } : {}),
-      })
+        ...(hasLanes && toLane !== card.lane ? { Lane: written(toLane) } : {}),
+      }, { alert: false })
       await w.setCursorPosition({ rowId: card.id })
     })
     if (!done) {
@@ -316,7 +323,7 @@ export default function App() {
     if (refStatuses?.visibleCol && !choices.includes(name)) {
       const { tableId: refTable, visibleCol } = refStatuses
       void save(async () => {
-        await w.getTable(refTable).create({ fields: { [visibleCol]: name } })
+        await w.getTable(refTable).create({ fields: { [visibleCol]: name } }, { alert: false })
         setSchemaVersion((v) => v + 1)
         await w.patchWidgetOptions({ columns: [...columns, name] })
       })
@@ -361,8 +368,8 @@ export default function App() {
         Title: title,
         Status: statusValue(status),
         ...(hasPosition ? { Position: positionAt(cell, null) } : {}),
-        ...(lane !== null && lane !== "" ? { Lane: lane } : {}),
-      })
+        ...(lane !== null && lane !== "" ? { Lane: written(lane) } : {}),
+      }, { alert: false })
       await w.setCursorPosition({ rowId: id })
     })
   }
@@ -629,7 +636,7 @@ export default function App() {
               }
               render={(card, j) => {
                 const shown = listedHere
-                const due = dueField ? asDate(card.due, dueField.type) : null
+                const late = overdue(card)
                 const color = stripe(card)
                 return (
                   <>
@@ -648,7 +655,7 @@ export default function App() {
                         }
                         else cardRefs.current.delete(card.id)
                       }}
-                      aria-label={cardName(card, label, due)}
+                      aria-label={cardName(card, label)}
                       aria-describedby="card-hint"
                       aria-pressed={w.record?.id === card.id}
                       onClick={() => void w.setCursorPosition({ rowId: card.id })}
@@ -688,14 +695,14 @@ export default function App() {
                         {color ? <span aria-hidden="true" data-slot="card-colour" className="h-1.5 w-10 rounded-full" style={{ backgroundColor: color }} /> : null}
                         <span className="text-sm leading-snug font-medium">{card.title}</span>
                         {card.notes ? <span className="line-clamp-2 text-xs text-muted-foreground">{card.notes}</span> : null}
-                        <CardFields fields={cardFields} values={card.fields} locale={locale} labels={yesNo} />
-                        {dueField && due ? (
+                        <CardFields fields={cardFields} cells={card.fields} />
+                        {dueField && !isBlank(card.due) ? (
                           <span className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant="outline" className={overdue(card, due) ? "border-destructive text-destructive" : "text-muted-foreground"}>
+                            <Badge variant="outline" className={late ? "border-destructive text-destructive" : "text-muted-foreground"}>
                               <CalendarIcon aria-hidden="true" />
-                              <span title={dueField.label}>{dateText(due, dueField.type, locale, dueField.timeZone)}</span>
+                              <span title={dueField.label}>{cellLine(card.due, dueField.column, yesNo)}</span>
                             </Badge>
-                            {overdue(card, due) ? (
+                            {late ? (
                               <Badge variant="outline" className="border-destructive text-destructive">
                                 {t("overdue")}
                               </Badge>
@@ -966,16 +973,10 @@ export default function App() {
       {panelOpen && w.record ? (
         <RecordSheet
           key={w.record.id}
-          idPrefix="card-field"
           title={fromRows.find((c) => c.id === w.record?.id)?.title ?? t("untitled")}
           rowId={w.record.id}
-          tableId={tableId}
-          columns={formColumns(tableColumns, formFields)}
-          readOnly={w.readOnly}
-          fetchRows={w.fetchRows}
-          version={w.records}
+          columns={tableColumns}
           onClose={() => setPanelOpen(false)}
-          onSave={(cells) => w.table.update({ id: w.record!.id, fields: cells })}
           onDelete={async () => {
             const title = fromRows.find((c) => c.id === w.record?.id)?.title ?? ""
             await w.table.destroy(w.record!.id)
@@ -1008,7 +1009,7 @@ function useRefStatuses(
     fetchRows(refTable).then(
       (rows) =>
         live &&
-        setRead({ tableId: refTable, rows: rows.map((r) => ({ id: r.id, label: (visibleCol ? display(fromStored(r[visibleCol])) : "") || `#${r.id}` })) }),
+        setRead({ tableId: refTable, rows: rows.map((r) => ({ id: r.id, label: (visibleCol && textOf(r.cells[visibleCol])) || `#${r.id}` })) }),
       () => live && setRead(null),
     )
     return () => {
@@ -1042,7 +1043,7 @@ function useBoardColumns(): ListItem[] {
   const { order, colours } = settings.read(w.widgetOptions).board
   // Until the table's columns are read, and a Reference's rows, their order isn't known.
   if (tableColumns.size === 0 || (statusColumn?.type?.startsWith("Ref:") && !refStatuses)) return []
-  const columns = columnsOf(order, choices, (w.mappedRecords ?? []).map((row) => statusText(row.Status)))
+  const columns = columnsOf(order, choices, (w.mappedRecords ?? []).map((row) => groupText(row.cells.Status)))
   const styles = choiceStyles(options)
   return columns.map((id) => ({ id, name: id || t("noStatus"), dot: columnPaint(id, { styles, columns, colours }).dot }))
 }

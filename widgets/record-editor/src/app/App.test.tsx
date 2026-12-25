@@ -128,6 +128,10 @@ describe("Record editor", () => {
   it("AC-4 saves only the changed fields, encoded, in one action", async () => {
     const { emulator } = setup()
     await screen.findByLabelText("Title")
+    // Put back as it was, a field isn't changed.
+    type("Notes", "Bring nothing")
+    type("Notes", "Bring the <b>spare</b> valve")
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
     type("Title", "Fix the boiler today")
     type("Due", "2026-04-01")
     fireEvent.click(within(screen.getByRole("group", { name: "Tags" })).getByRole("button", { name: "client" }))
@@ -265,10 +269,14 @@ describe("Record editor", () => {
     expect(screen.getByLabelText("Title")).toHaveValue("")
     type("Title", "Check the roof")
     type("Status", "Open")
+    // Emptied by the person, it is written empty: its column may fill in what a new row leaves out.
+    type("Notes", "Later")
+    type("Notes", "")
     save()
     await waitFor(() => expect(emulator.state.tables.get("Interventions")!.rows).toHaveLength(3))
     const added = emulator.state.tables.get("Interventions")!.rows.at(-1) as Record<string, unknown>
     expect(added).toMatchObject({ Title: "Check the roof", Status: "Open" })
+    expect(Object.keys(actionsOf(emulator).at(-1)!.at(-1) as Record<string, unknown>).sort()).toEqual(["Notes", "Status", "Title"])
     await waitFor(() => expect(emulator.state.selection.rowId).toBe(added.id))
   })
 
@@ -688,6 +696,11 @@ describe("AC-13, AC-14 no field mapped: every column, set in the settings", () =
       expect(screen.queryByLabelText(label), label).toBeNull()
     }
     type("Notes", "Spare valve in the van")
+    // One hidden once it was being edited isn't written either.
+    type("Title", "Mine")
+    row(emulator, 1)!.Title = ["C"]
+    act(() => emulator.mutate.updateRow("Interventions", 1, { Visits: 2 }))
+    await waitFor(() => expect(screen.queryByLabelText("Title")).toBeNull())
     const before = actionsOf(emulator).length
     save()
     await waitFor(() => expect(row(emulator, 1)?.Notes).toBe("Spare valve in the van"))

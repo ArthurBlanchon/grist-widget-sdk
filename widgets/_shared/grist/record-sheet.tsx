@@ -1,12 +1,12 @@
-import { useMemo, useState, type FormEvent } from "react"
+import { useState } from "react"
 
-import { httpUrl, useMessages, useWidgetLanguage, type GristColumnInfo, type GristRowRecord } from "grist-widget-sdk"
+import { httpUrl, useGrist, useMessages, type GristColumnInfo } from "grist-widget-sdk"
 
-import { fieldOf, type Field } from "@shared/grist/fields"
-import { GristForm, formState, formValues, hiddenFields, useFormDraft, useRefOptions, useStoredRows } from "@shared/grist/form"
+import { GristField, GristSave } from "@shared/grist/grist-field"
+import { useGristForm, useTableRow, type GristForm } from "@shared/grist/use-grist-form"
 import { Button } from "@shared/ui/button"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@shared/ui/sheet"
-import { CheckIcon, ExternalLinkIcon, Trash2Icon, XIcon } from "lucide-react"
+import { ExternalLinkIcon, Trash2Icon, XIcon } from "lucide-react"
 
 import { isHyperlink, linkOf } from "@shared/links"
 
@@ -17,91 +17,54 @@ type Text = (key: RecordSheetKey, vars?: Readonly<Record<string, string | number
 export type RecordSheetKey = "panelHint" | "panelReadOnly" | "deleteAsk" | "deleteConfirm" | "readFailed"
 
 /**
- * A row in a side panel (the Kanban board's card, the Gantt chart's task):
- * the table's columns the widget's settings don't hide (form-settings.tsx),
- * in their order, each edited by its type with the catalog's form (form.tsx),
- * a formula shown, a link offered to open. Grist sends a widget only its
- * mapped columns, so the row is read from the table itself. Mounted per
- * row: a draft is the row's, and goes when the panel closes. shadcn's Sheet:
- * the widget behind is inert, Escape closes it, and the focus goes back to
- * what opened it.
+ * A row in a side panel (the Kanban board's card, the Gantt chart's task),
+ * in the catalog's form (use-grist-form.ts), a link offered to open. Grist
+ * sends a widget only its mapped columns, so the row is read from the table
+ * itself. Mounted per row: what was typed goes when the panel closes.
+ * shadcn's Sheet: the widget behind is inert, Escape closes it, and the
+ * focus goes back to what opened it.
  */
 export function RecordSheet({
   title,
   rowId,
-  tableId,
   columns,
-  readOnly,
-  fetchRows,
-  version,
   onClose,
-  onSave,
   onDelete,
   t,
-  idPrefix = "record-field",
 }: {
   title: string
   rowId: number
-  tableId: string | null
-  /** The columns the form shows, in its order. */
-  columns: readonly GristColumnInfo[]
-  readOnly: boolean
-  fetchRows: (tableId?: string) => Promise<GristRowRecord[]>
-  /** The section's rows: the row is read again when they change. */
-  version: unknown
+  /** The table's columns (`useTableColumns`): the settings say which the form shows. */
+  columns: ReadonlyMap<string, GristColumnInfo>
   onClose: () => void
-  /** Writes the cells changed; throws when Grist refuses. */
-  onSave: (cells: Record<string, unknown>) => Promise<void>
-  onDelete: () => Promise<void>
+  onDelete: () => Promise<unknown>
   t: Text
-  /** The fields' ids start with it. */
-  idPrefix?: string
 }) {
-  const fields = useMemo(() => columns.map((c) => fieldOf(c)), [columns])
-  const hyperlinks = useMemo(() => new Set(columns.filter(isHyperlink).map((c) => c.colId)), [columns])
-  const options = useRefOptions(fetchRows, fields)
-  const locale = useWidgetLanguage()
+  const { readOnly } = useGrist()
   const g = useMessages(messages)
+  const { row, error: unread } = useTableRow(rowId)
+  const form = useGristForm(row, [...columns.values()])
   const [error, setError] = useState<string | null>(null)
-  const draft = useFormDraft(String(rowId))
-  const [busy, setBusy] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [asking, setAsking] = useState(false)
-  const close = onClose
-  const stored = useStoredRows(fetchRows, tableId, true, version, (err) =>
-    setError(t("readFailed", { error: err instanceof Error ? err.message : String(err) })),
-  )
-  const row = stored?.rows.get(rowId) ?? null
+  const said = error ?? (unread && t("readFailed", { error: unread }))
 
-  const [original, hidden] = useMemo(() => {
-    const read = (f: Field) => ({ cell: row ? row[f.colId] : null, stored: true })
-    return [formValues(fields, read, options, locale), hiddenFields(fields, read)] as const
-  }, [fields, row, options, locale])
-  const form = formState(fields, original, draft.values, false, hidden)
-  const { invalid } = form
-
-  async function act(write: () => Promise<void>) {
-    setBusy(true)
+  async function remove() {
+    setDeleting(true)
     setError(null)
     try {
-      await write()
-      close()
+      await onDelete()
+      onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
-      setBusy(false)
+      setDeleting(false)
     }
   }
 
-  function save(e: FormEvent) {
-    e.preventDefault()
-    if (readOnly || invalid || !row || draft.uploading) return
-    if (!form.dirty) return close()
-    void act(() => onSave(form.cells))
-  }
-
   return (
-    <Sheet open onOpenChange={(open) => (open ? undefined : close())}>
+    <Sheet open onOpenChange={(open) => (open ? undefined : onClose())}>
       <SheetContent showCloseButton={false} className="gap-0 sm:max-w-md">
-        <form onSubmit={save} className="flex min-h-0 flex-1 flex-col" aria-busy={busy}>
+        <form className="flex min-h-0 flex-1 flex-col" aria-busy={form.saving || deleting}>
           <SheetHeader className="border-b pr-12">
             <SheetTitle className="truncate">{title}</SheetTitle>
             <SheetDescription>{readOnly ? t("panelReadOnly") : t("panelHint")}</SheetDescription>
@@ -110,36 +73,16 @@ export function RecordSheet({
             <XIcon />
           </SheetClose>
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-            {row ? null : <p className="text-sm text-muted-foreground">{g("loading")}</p>}
-            {row ? (
-              <GristForm
-                idPrefix={idPrefix}
-                state={form}
-                options={options}
-                onChange={draft.edit}
-                disabled={readOnly}
-                own={(f) => (f.kind === "files" ? draft.files(f.colId) : {})}
-                after={(f, value) => {
-                  const link = f.kind === "text" || f.kind === "longText" || f.kind === "readonly" ? linkOf(value, hyperlinks.has(f.colId)) : null
-                  return link ? (
-                    <a
-                      href={httpUrl(link.url)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={link.url}
-                      className="flex min-h-[24px] items-center gap-1 self-start text-xs text-primary underline underline-offset-2"
-                    >
-                      <ExternalLinkIcon aria-hidden="true" className="size-3.5" />
-                      {g("openLink")}
-                      <span className="sr-only">: {f.label}</span>
-                    </a>
-                  ) : null
-                }}
-              />
-            ) : null}
-            {error ? (
+            {row || unread ? null : <p className="text-sm text-muted-foreground">{g("loading")}</p>}
+            {form.columns.map((column) => (
+              <div key={column.colId} className="flex flex-col gap-1">
+                <GristField form={form} column={column} />
+                <OpenLink form={form} column={column} />
+              </div>
+            ))}
+            {said ? (
               <p role="alert" className="text-sm text-destructive">
-                {error}
+                {said}
               </p>
             ) : null}
           </div>
@@ -148,7 +91,7 @@ export function RecordSheet({
               {asking ? (
                 <>
                   <p className="w-full text-sm">{t("deleteAsk")}</p>
-                  <Button type="button" variant="destructive" disabled={busy} onClick={() => void act(onDelete)}>
+                  <Button type="button" variant="destructive" disabled={deleting} onClick={() => void remove()}>
                     <Trash2Icon />
                     {t("deleteConfirm")}
                   </Button>
@@ -162,13 +105,10 @@ export function RecordSheet({
                     <Trash2Icon />
                     {g("delete")}
                   </Button>
-                  <Button type="button" variant="outline" onClick={close}>
+                  <Button type="button" variant="outline" onClick={onClose}>
                     {g("cancel")}
                   </Button>
-                  <Button type="submit" disabled={busy || invalid || !row || draft.uploading}>
-                    <CheckIcon />
-                    {busy ? g("saving") : g("save")}
-                  </Button>
+                  <GristSave form={form} onSaved={onClose} />
                 </>
               )}
             </SheetFooter>
@@ -176,5 +116,27 @@ export function RecordSheet({
         </form>
       </SheetContent>
     </Sheet>
+  )
+}
+
+/** Under a field that holds a link, or a text Grist shows as one: the link to open. */
+function OpenLink({ form, column }: { form: GristForm; column: GristColumnInfo }) {
+  const g = useMessages(messages)
+  const state = form.field(column.colId)
+  if (!state || state.is === "hidden" || !["text", "longText", "readonly"].includes(state.field.kind)) return null
+  const link = linkOf(state.is === "edited" ? state.value : state.text, isHyperlink(column))
+  if (!link) return null
+  return (
+    <a
+      href={httpUrl(link.url)}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={link.url}
+      className="flex min-h-[24px] items-center gap-1 self-start text-xs text-primary underline underline-offset-2"
+    >
+      <ExternalLinkIcon aria-hidden="true" className="size-3.5" />
+      {g("openLink")}
+      <span className="sr-only">: {state.field.label}</span>
+    </a>
   )
 }

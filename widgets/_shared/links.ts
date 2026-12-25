@@ -1,7 +1,7 @@
-import { httpUrl, type GristColumnInfo } from "grist-widget-sdk"
+import { httpUrl, type GristTextColumn } from "grist-widget-sdk"
 
 /** A Text column Grist shows as a link (its HyperLink cell format). */
-export function isHyperlink(column: GristColumnInfo | undefined): boolean {
+export function isHyperlink(column: GristTextColumn | undefined): boolean {
   return column?.widgetOptions?.widget === "HyperLink"
 }
 

@@ -1,13 +1,11 @@
 /**
- * A cell shown, by its column's type: the catalog's one way to read a value
- * that isn't edited (a card's line, a list's row). `GristCell` draws it, and
- * `cellShown()` says it in one line of text: a screen reader's label, a
+ * A cell shown, as Grist's grid shows it: the catalog's one way to draw what
+ * isn't edited (a card's line, a list's row). `CellView` draws it, and
+ * `cellLine()` says it in one line of text: a screen reader's label, a
  * search, a title.
  *
- * The value is decoded, as the section's rows give it. `cellField()` reads
- * what the column's settings add: its type, a choice's colours, a text Grist
- * shows as a link. A widget that can't read them (an access below `full`)
- * reads a cell by its value alone, with `valueShown()`.
+ * `dateText()` and `valueShown()` read a decoded value, for the widgets that
+ * don't read cells yet.
  */
 import { useMemo, type ReactNode } from "react"
 
@@ -19,36 +17,6 @@ import { isHyperlink, linkOf } from "@shared/links"
 import { Badge } from "@shared/ui/badge"
 
 import { messages } from "./messages"
-import { numberStyle, numberText, type NumberStyle } from "./number"
-
-/** A column as its cells are shown: its name, its type, its choices' colours, whether Grist shows it as a link, a DateTime's time zone, and a number column's format. */
-export type CellField = { colId: string; label: string; type: string; styles: Map<string, ChoiceStyle>; hyperlink: boolean; timeZone?: string; number?: NumberStyle }
-
-export function cellField(colId: string, column: GristColumnInfo | undefined): CellField {
-  const [type = "Any", ...zone] = (column?.type ?? "Any").split(":")
-  const choice = type === "Choice" || type === "ChoiceList"
-  return {
-    colId,
-    label: column?.label?.trim() || colId,
-    type,
-    styles: choiceStyles(choice ? column?.widgetOptions : undefined),
-    hyperlink: isHyperlink(column),
-    timeZone: type === "DateTime" && zone.length ? zone.join(":") : undefined,
-    number: numberStyle(type, column?.widgetOptions),
-  }
-}
-
-/** A decoded cell as a date, when its column holds dates: Grist may send the seconds since 1970. */
-export function asDate(value: unknown, type: string): Date | null {
-  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value
-  if ((type === "Date" || type === "DateTime") && typeof value === "number" && Number.isFinite(value)) return new Date(value * 1000)
-  return null
-}
-
-/** Nothing to show: a toggle's false is a value, an empty text, list or reference isn't. */
-export function isEmpty(value: unknown): boolean {
-  return value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0)
-}
 
 // Making an Intl format costs far more than using it, and a list is thousands of cells.
 const formats = new Map<string, { format(value: number | Date): string }>()
@@ -62,7 +30,7 @@ function kept(key: string, make: () => { format(value: number | Date): string })
  * A date as the person's language writes it, its month in words: a Date's
  * day as stored, a DateTime's day and time on its column's clock, as Grist
  * shows it. That clock is the one the value carries (the plugin API's
- * `timezone`), or `timeZone` (the column's, `cellField()`); the person's
+ * `timezone`), or `timeZone` (the column's); the person's
  * own when neither says.
  */
 export function dateText(date: Date, type: string, locale: string, timeZone?: string): string {
@@ -89,22 +57,6 @@ export function useCellLabels(): CellLabels {
   return useMemo(() => ({ yes: t("yes"), no: t("no") }), [t])
 }
 
-/** A cell in one line, as Grist's grid writes it; a toggle by its two names, where the grid draws a box. */
-export function cellLine(cell: Cell, column: GristTextColumn | undefined, labels: CellLabels): string {
-  return cell.kind === "bool" ? (cell.value ? labels.yes : labels.no) : gristCellText(cell, column)
-}
-
-/** The cell in one line of text: what a screen reader hears after its column's name. */
-export function cellShown(field: CellField, value: unknown, locale: string, labels: CellLabels): string {
-  if (typeof value === "boolean") return value ? labels.yes : labels.no
-  const link = linkOf(value, field.hyperlink)
-  if (link) return link.text
-  const date = asDate(value, field.type)
-  if (date) return dateText(date, field.type, locale, field.timeZone)
-  // A number column's cell as its format in Grist writes it (number.ts).
-  return typeof value === "number" && field.number ? numberText(value, field.number, locale) : cellText(value, locale)
-}
-
 /**
  * A cell in one line of text by its value alone, for a widget that can't
  * read its column's settings: a date as `dateText()` writes it (with its
@@ -125,86 +77,102 @@ export function valueShown(value: unknown, locale: string, labels: CellLabels): 
   return cellText(value, locale)
 }
 
+/** Nothing to show: a toggle that is off, or a hidden cell, is something. */
+export const isBlank = (cell: Cell | undefined): cell is undefined | { kind: "empty" } => !cell || cell.kind === "empty"
+
+/** A cell in one line of text, as Grist shows it: a toggle by its two names, a link by its text. */
+export function cellLine(cell: Cell, column: GristTextColumn | undefined, labels: CellLabels): string {
+  if (cell.kind === "bool") return cell.value ? labels.yes : labels.no
+  const text = gristCellText(cell, column)
+  return linkOf(text, isHyperlink(column))?.text ?? text
+}
+
+// Read once per column: a board draws the same choices on every card.
+const readStyles = new WeakMap<GristColumnInfo, Map<string, ChoiceStyle>>()
+function stylesOf(column: GristColumnInfo): Map<string, ChoiceStyle> {
+  let styles = readStyles.get(column)
+  if (!styles) readStyles.set(column, (styles = choiceStyles(column.widgetOptions)))
+  return styles
+}
+
+/**
+ * A cell as Grist shows it: a toggle as a box ticked or not, a choice as a
+ * badge in its colours, a link, anything else as its text in the column's
+ * format; what isn't a value (hidden, an error) in a quiet colour.
+ *
+ * `label` is put with it, as a form's label reads (a choice's badge says
+ * enough alone). A link is one the keyboard reaches, opened in a new tab;
+ * inside a control that can hold nothing focusable, `onOpenLink` takes its
+ * click instead.
+ */
+export function CellView({
+  cell,
+  column,
+  label,
+  onOpenLink,
+}: {
+  cell: Cell
+  column: GristColumnInfo | undefined
+  label?: string
+  onOpenLink?: (url: string) => void
+}): ReactNode {
+  const labels = useCellLabels()
+  if (cell.kind === "bool") return <Toggle on={cell.value} said={cellLine(cell, column, labels)} label={label} />
+  const text = gristCellText(cell, column)
+  if (column?.type === "Choice" && cell.kind === "text") return <Chip value={text} style={stylesOf(column).get(text)} />
+  if (column?.type === "ChoiceList" && cell.kind === "list") {
+    return cell.value.map((item, i) => <Chip key={i} value={gristCellText(item)} style={stylesOf(column).get(gristCellText(item))} />)
+  }
+  const link = linkOf(text, isHyperlink(column))
+  const quiet = cell.kind === "hidden" || cell.kind === "error" || cell.kind === "pending"
+  return (
+    <>
+      {label ? <span className="text-muted-foreground">{label}</span> : null}
+      {link ? <Link link={link} onOpen={onOpenLink} /> : <span className={quiet ? "text-muted-foreground" : undefined}>{text}</span>}
+    </>
+  )
+}
+
+function Toggle({ on, said, label }: { on: boolean; said: string; label?: string }) {
+  const Icon = on ? SquareCheckIcon : SquareIcon
+  return (
+    <>
+      <Icon role="img" aria-hidden={false} aria-label={label ? `${label}: ${said}` : said} className="size-3.5 text-muted-foreground" />
+      {label ? <span aria-hidden="true">{label}</span> : null}
+    </>
+  )
+}
+
+function Link({ link, onOpen }: { link: { text: string; url: string }; onOpen?: (url: string) => void }) {
+  const look = "break-all text-primary underline underline-offset-2"
+  if (!onOpen) {
+    return (
+      <a href={httpUrl(link.url)} target="_blank" rel="noopener noreferrer" title={link.url} className={look}>
+        {link.text}
+      </a>
+    )
+  }
+  return (
+    <span
+      data-slot="cell-link"
+      title={link.url}
+      className={`cursor-pointer ${look}`}
+      onClick={(e) => {
+        e.stopPropagation()
+        onOpen(link.url)
+      }}
+      onDoubleClick={(e) => e.stopPropagation()}
+    >
+      {link.text}
+    </span>
+  )
+}
+
 /** A choice as a badge, in its colours from Grist when it has some. */
 function Chip({ value, style }: { value: string; style: ChoiceStyle | undefined }) {
   return (
     <Badge variant="secondary" style={choiceColors(style)}>
       {value}
     </Badge>
-  )
-}
-
-/**
- * The cell, by its column's type: a toggle as a box ticked or not, a choice
- * as a badge in its colours, a link, and a number, a date, a reference or a
- * text as the person's language writes them.
- *
- * `labelled` puts the column's name with it, as a form's label reads (a
- * choice's badge says enough alone). A link is one the keyboard reaches,
- * opened in a new tab; inside a control that can hold nothing focusable,
- * `onOpenLink` takes its click instead.
- */
-export function GristCell({
-  field,
-  value,
-  locale,
-  labels,
-  labelled = false,
-  onOpenLink,
-}: {
-  field: CellField
-  value: unknown
-  locale: string
-  labels: CellLabels
-  labelled?: boolean
-  onOpenLink?: (url: string) => void
-}): ReactNode {
-  const name = labelled ? <span className="text-muted-foreground">{field.label}</span> : null
-  if (typeof value === "boolean") {
-    const Icon = value ? SquareCheckIcon : SquareIcon
-    const said = value ? labels.yes : labels.no
-    return (
-      <>
-        <Icon role="img" aria-hidden={false} aria-label={labelled ? `${field.label}: ${said}` : said} className="size-3.5 text-muted-foreground" />
-        {labelled ? <span aria-hidden="true">{field.label}</span> : null}
-      </>
-    )
-  }
-  if (field.type === "Choice" && typeof value === "string") return <Chip value={value} style={field.styles.get(value)} />
-  if (field.type === "ChoiceList" && Array.isArray(value)) {
-    return value.map((v) => <Chip key={String(v)} value={cellText(v, locale)} style={field.styles.get(String(v))} />)
-  }
-  const link = linkOf(value, field.hyperlink)
-  if (link) {
-    const look = "break-all text-primary underline underline-offset-2"
-    return (
-      <>
-        {name}
-        {onOpenLink ? (
-          <span
-            data-slot="cell-link"
-            title={link.url}
-            className={`cursor-pointer ${look}`}
-            onClick={(e) => {
-              e.stopPropagation()
-              onOpenLink(link.url)
-            }}
-            onDoubleClick={(e) => e.stopPropagation()}
-          >
-            {link.text}
-          </span>
-        ) : (
-          <a href={httpUrl(link.url)} target="_blank" rel="noopener noreferrer" title={link.url} className={look}>
-            {link.text}
-          </a>
-        )}
-      </>
-    )
-  }
-  return (
-    <>
-      {name}
-      <span>{cellShown(field, value, locale, labels)}</span>
-    </>
   )
 }

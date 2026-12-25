@@ -405,8 +405,8 @@ It writes into the widget, where its `components.json` says:
     type (text, number, toggle, date, choice, choice list, reference), and
     what turns a column into a field and a cell into the form's value and
     back.
-  - `cell.tsx`: `GristCell`, a cell drawn as its column's type reads, and
-    `valueShown()`, the same as text.
+  - `cell.tsx`: `CellView`, a cell drawn as Grist's grid shows it, and
+    `cellLine()`, the same as text.
   - `table.ts`, `value.tsx`, `page.tsx`, `row-actions.tsx`: the parts of
     [the kit](/docs/sdk/guide/kit), for a widget that changes them. One that
     doesn't imports them from `grist-widget-sdk/kit` instead.
@@ -420,10 +420,9 @@ It writes into the widget, where its `components.json` says:
     it takes no value, no error and no handler. The columns' order, and the
     ones hidden, required or read-only, come from the widget's options. The
     widget reads cells (`cells: true` in its declaration).
-  - `form.tsx`, `form-state.ts`, `record-sheet.tsx`, `form-settings.tsx`:
-    `GristForm`, a record's fields with their validation; `RecordSheet`, the
-    side panel that edits one record; `readFormFields()`, the fields a person
-    chose and their order.
+  - `record-sheet.tsx`, `form-settings.tsx`: `RecordSheet`, the side panel
+    that edits one record with that form; `readFormFields()`, the fields a
+    person chose and their order.
   - `settings.ts`, `settings-view.tsx`: `defineSettings()`, the widget's
     settings, and `settingsView()`, which draws and saves them
     ([below](#a-widgets-settings)).

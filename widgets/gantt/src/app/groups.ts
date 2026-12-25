@@ -1,3 +1,5 @@
+import { gristCellText, type GristCell } from "grist-widget-sdk"
+
 import type { GanttFeature, GanttStatus } from "@shared/kibo-ui/gantt"
 import { packSubRows } from "@shared/kibo-ui/gantt/row-layout"
 
@@ -20,20 +22,11 @@ export type Labeled = { key: string; label: string }
 export type Sequence = { id: string; name: string; rowCount: number; features: GanttFeature[]; sidebarFeature: GanttFeature }
 export type Group = { id: string; name: string; status: GanttStatus; sequences: Sequence[] }
 
-const asText = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim())
-
-/**
- * A Text, Choice or Ref cell as a grouping value. A Ref's label is the
- * display helper Grist sends with the row (`gristHelper_<colId>`).
- */
-export function labeled(value: unknown, helper: unknown, empty: string): Labeled {
-  const ref = typeof value === "number" ? value : value && typeof value === "object" && "rowId" in value ? Number((value as { rowId: unknown }).rowId) : NaN
-  if (Number.isFinite(ref) && ref > 0) {
-    const label = Array.isArray(helper) ? helper.map(asText).find(Boolean) : asText(helper)
-    return { key: `ref:${ref}`, label: label || `#${ref}` }
-  }
-  const text = asText(value)
-  return text ? { key: text, label: text } : { key: "", label: empty }
+/** A Text, Choice or Ref cell as a grouping value: two rows of the same name that a reference points to are two groups. */
+export function labeled(cell: GristCell | undefined, empty: string): Labeled {
+  const label = cell ? gristCellText(cell).trim() : ""
+  if (cell?.kind === "ref") return { key: `ref:${cell.value}`, label }
+  return { key: label, label: label || empty }
 }
 
 const status = (id: string, name: string, s: { fillColor: string; textColor?: string }): GanttStatus => ({

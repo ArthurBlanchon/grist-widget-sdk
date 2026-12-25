@@ -91,7 +91,7 @@ export function isHidden(cell: unknown, stored = false): boolean {
   return writer !== undefined && writer !== Object.prototype.toString && String(cell) === HIDDEN
 }
 
-/** The cell as the form shows it: a hidden one as Grist's cell does, whatever its column's type (its field is not one to edit: `formState`'s `hidden`). */
+/** The cell as the form shows it: a hidden one as Grist's cell does, whatever its column's type. */
 export function toForm(field: Field, raw: unknown, shown?: Shown): FormValue {
   if (isHidden(raw, shown?.stored)) return HIDDEN
   if (field.kind === "readonly") return readOnlyText(field, raw, shown)

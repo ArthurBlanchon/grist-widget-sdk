@@ -3,7 +3,7 @@ import { useEffect, useState } from "react"
 import type { GristColumnInfo } from "grist-widget-sdk"
 
 /**
- * A row's form (form.tsx, record-sheet.tsx) as the widget's settings set it
+ * A row's form (use-grist-form.ts) as the widget's settings set it
  * (`formFields`, settings.ts), the same in every widget that has one: the
  * fields' order (`formOrder`), and the ones hidden from it (`formHidden`), to
  * fill in (`formRequired`) or only shown (`formReadOnly`), each a list of

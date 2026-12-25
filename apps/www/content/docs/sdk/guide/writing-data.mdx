@@ -58,7 +58,8 @@ await tasks.destroy([1, 2, 3])
 record or a list. `create` resolves to the new id (or ids); `upsert`
 updates the first row matching `require` (every one with
 `onMany: "all"`, none of several with `"none"`), or adds one. Its other
-options, `add: false` and `update: false`, leave out either.
+options, `add: false` and `update: false`, leave out either. In Grist
+1.7.10, an `upsert` is written, then rejects; not in 1.7.23.
 
 These write values as given, as Grist's plugin API does: a bare list
 written to a ChoiceList, RefList or Attachments column is stored as an

@@ -15,7 +15,7 @@ import { screen, waitFor } from "@testing-library/react"
 import { presets } from "../../src/emulator"
 import { actionsOf, eventsOf } from "../../src/emulator/testing"
 import { renderProbe, settle, untilReady } from "./harness"
-import { parseGristInput, type UseGristOptions } from "../../src/sdk"
+import { gristCellText, parseGristInput, type UseGristOptions } from "../../src/sdk"
 
 /** todoList with a REST access token, for the attachment and REST members. */
 const withToken = () => ({
@@ -452,6 +452,7 @@ describe("listColumns", () => {
     expect(parseGristInput(amount, "1 234,5")).toEqual({ ok: false, issue: "notNumber" })
     await w().listColumns("Tasks")
     expect(["1 234,5", "1,234", "5 $"].map((text) => parseGristInput(amount, text))).toEqual([1234.5, 1.234, 5].map((value) => ({ ok: true, value })))
+    expect(gristCellText({ kind: "number", value: 1234.5 }, { type: "Numeric", widgetOptions: { numMode: "currency" } })).toMatch(/^1\s234,50\s\$$/)
   })
 })
 

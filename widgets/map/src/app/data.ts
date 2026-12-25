@@ -7,8 +7,7 @@ const text = (v: unknown) => (v === null || v === undefined ? "" : Array.isArray
 
 /** A latitude or longitude within its range, or null. */
 function coordinate(value: unknown, limit: number): number | null {
-  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value.replace(",", ".")) : NaN
-  return Number.isFinite(n) && Math.abs(n) <= limit ? n : null
+  return typeof value === "number" && Math.abs(value) <= limit ? value : null
 }
 
 type Row = { id: number; Latitude?: unknown; Longitude?: unknown; Label?: unknown; Category?: unknown; Country?: unknown; Value?: unknown }

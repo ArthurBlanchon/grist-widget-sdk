@@ -74,11 +74,11 @@ describe("a read-only cell", () => {
     expect(toForm(grades, ["E", "M"], decoded)).toBe("E, M")
   })
 
-  it("keeps text held in a date column as that text, shown and written back, without failing", () => {
+  it("shows text held in a date column as that text, and refuses to write any other", () => {
     for (const type of ["Date", "DateTime:Europe/Paris"]) {
       const when = fieldOf({ colId: "When", type })
       expect(toForm(when, "soon", shown)).toBe("soon")
-      expect(fromForm(when, "soon")).toEqual({ ok: true, value: "soon" })
+      expect(fromForm(when, "soon")).toEqual({ ok: false, error: "notDate" })
       expect(fromForm(when, "")).toEqual({ ok: true, value: null })
     }
     expect(fromForm(fieldOf({ colId: "When", type: "Date" }), "2026-03-02")).toEqual({ ok: true, value: Date.UTC(2026, 2, 2) / 1000 })

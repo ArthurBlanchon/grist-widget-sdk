@@ -1,10 +1,11 @@
 grist-widget-sdk is MIT-licensed (LICENSE). Part of it is adapted from other software.
 
-src/sdk/helpers/grist-input.ts reads typed numbers and dates as Grist does. It
-is adapted, with changes stated in the file, from app/common/NumberParse.ts,
-ValueParser.ts and parseDate.ts of grist-core 1.7.22
-(https://github.com/gristlabs/grist-core), under the Apache License 2.0, whose
-text follows, and whose NOTICE reads:
+src/sdk/helpers/grist-input.ts reads typed numbers and dates as Grist does, and
+src/sdk/helpers/grist-cell-text.ts writes cells as Grist does. They are adapted,
+with changes stated in the files, from app/common/NumberParse.ts, ValueParser.ts
+and parseDate.ts, and from ValueFormatter.ts, NumberFormat.ts and csvFormat.ts,
+of grist-core 1.7.22 (https://github.com/gristlabs/grist-core), under the Apache
+License 2.0, whose text follows, and whose NOTICE reads:
 
     Grist Software
     Copyright 2014-2022 Grist Labs Inc.

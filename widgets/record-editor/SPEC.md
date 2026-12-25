@@ -5,7 +5,7 @@ category: data-entry
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
-bundle-kb: 139
+bundle-kb: 141
 ---
 
 # Record editor

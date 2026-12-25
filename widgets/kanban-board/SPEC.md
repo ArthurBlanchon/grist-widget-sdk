@@ -5,7 +5,7 @@ category: visualisation
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
-bundle-kb: 164
+bundle-kb: 166
 ---
 
 # Kanban board

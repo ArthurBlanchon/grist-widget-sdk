@@ -9,7 +9,8 @@
  * its items, a date column's seconds as a `Date` (a DateTime's with its
  * column's `timezone`). When `keepEncoded` is `true`, Date columns are
  * emitted in tuple form (`["d", epoch]`) and lists keep their tag. `raw` is
- * `docApi.fetchTable`'s form: what Grist stores, lists tagged and dates in seconds.
+ * `docApi.fetchTable`'s form: what Grist stores, lists tagged, dates in
+ * seconds in a Date or DateTime column and tagged in any other.
  */
 
 import { dateOf } from "../../sdk/helpers/column-types"
@@ -53,7 +54,8 @@ export type ToColumnarOptions = {
   keepEncoded?: boolean
   /**
    * Grist's stored form, as `docApi.fetchTable` returns it: lists stay
-   * `["L", ...]`, dates are seconds. Without it, a read as the view API
+   * `["L", ...]`, dates are seconds in a date column and `["d", ...]` in
+   * any other. Without it, a read as the view API
    * gives it (`fetchSelectedTable`, `onRecords`): lists decoded unless
    * `keepEncoded`.
    */
@@ -91,7 +93,7 @@ export function encodeForWire(value: unknown, type: string | undefined, keepEnco
   if (value instanceof Date) {
     const epoch = Math.floor(value.getTime() / 1000)
     // The document stores seconds in a Date or DateTime column only: in any
-    // other (an Any, a formula's) it keeps the tag, which `docApi` returns.
+    // other (an Any, say) it keeps the tag, which `docApi` returns.
     if (raw && type && /^Date(Time(:|$)|$)/.test(type)) return epoch
     if (raw || keepEncoded) {
       return type && type.startsWith("DateTime") ? ["D", epoch, type.slice("DateTime:".length) || "UTC"] : ["d", epoch]
@@ -110,6 +112,12 @@ export function encodeForWire(value: unknown, type: string | undefined, keepEnco
   if (!keepEncoded && !raw && Array.isArray(value)) {
     if (value[0] === "L") return value.slice(1)
     if (value[0] === "E" && value.length > 1) return new RaisedException(value.slice(1))
+    // A date stored with its tag, as a column that isn't a date's holds it.
+    // Only in the exact form: a list is stored `["L", ...]`, never bare.
+    if (value[0] === "d" && value.length === 2 && typeof value[1] === "number") return dateOf(value[1], "Date")
+    if (value[0] === "D" && value.length === 3 && typeof value[1] === "number" && typeof value[2] === "string") {
+      return dateOf(value[1], `DateTime:${value[2]}`)
+    }
   }
   return value
 }

@@ -201,6 +201,37 @@ describe("inline transport", () => {
     emu.dispose()
   })
 
+  it("decodes a date stored with its tag, as a column that isn't a date's holds it", async () => {
+    const day = Date.UTC(2026, 10, 4) / 1000
+    const emu = createGristEmulator({
+      document: {
+        generatedAt: "1970-01-01T00:00:00.000Z",
+        docName: "Visits",
+        mode: "schema+data",
+        tables: {
+          Visits: {
+            columns: { Seen: { type: "Any" }, Met: { type: "Any" }, Tags: { type: "ChoiceList" } },
+            rows: [{ id: 1, Seen: ["d", day], Met: ["D", day + 3600, "Europe/Paris"], Tags: ["L", "d", "D"] }],
+          },
+        },
+      },
+    })
+    const g = emu.grist!
+    await g.ready({ requiredAccess: "full" })
+    const [row] = (await g.fetchSelectedTable({ format: "rows", keepEncoded: false })) as Record<string, unknown>[]
+    expect(row.Seen).toEqual(new Date(day * 1000))
+    expect(row.Seen).not.toHaveProperty("timezone")
+    expect(row.Met).toBeInstanceOf(Date)
+    expect(row.Met).toMatchObject({ timezone: "Europe/Paris" })
+    expect((row.Met as Date).getTime()).toBe((day + 3600) * 1000)
+    // A list of choices that starts with the same letter is a list.
+    expect(row.Tags).toEqual(["d", "D"])
+    const stored = { Seen: ["d", day], Met: ["D", day + 3600, "Europe/Paris"] }
+    expect(await g.fetchSelectedRecord(1, { keepEncoded: true })).toMatchObject(stored)
+    expect(await g.docApi.fetchTable("Visits")).toMatchObject({ Seen: [stored.Seen], Met: [stored.Met] })
+    emu.dispose()
+  })
+
   it("setCursorPos fires onRecord for the new row", async () => {
     const emu = createGristEmulator({ document: presets.todoList() })
     const g = emu.grist!

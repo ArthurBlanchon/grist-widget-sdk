@@ -100,19 +100,20 @@ export function findGroups(rows: readonly Row[], keys: readonly string[], mode: 
   return [...groups.values()].filter((g) => g.length > 1)
 }
 
-/** A cell with nothing in it: blank text, no reference, an empty list. */
-export function isBlank(value: unknown): boolean {
+/** A cell with nothing in it: blank text, no reference (Grist's row 0, in a Ref column only), an empty list. */
+export function isBlank(value: unknown, type = ""): boolean {
   if (value === null || value === undefined || value === "") return true
+  if (value === 0) return type.startsWith("Ref:")
   if (Array.isArray(value)) return (fromStored(value) as unknown[]).length === 0
   return false
 }
 
-/** The row to keep by default: the most filled cells, then the first. */
-export function defaultKeep(group: readonly Row[]): number {
+/** The row to keep by default: the most filled cells, then the first. `types`: each column's, by its id. */
+export function defaultKeep(group: readonly Row[], types: ReadonlyMap<string, string | undefined>): number {
   let best = group[0]!
   let bestCount = -1
   for (const row of group) {
-    const count = Object.entries(row).filter(([k, v]) => k !== "id" && !isBlank(v)).length
+    const count = Object.entries(row).filter(([k, v]) => k !== "id" && !isBlank(v, types.get(k))).length
     if (count > bestCount) {
       best = row
       bestCount = count

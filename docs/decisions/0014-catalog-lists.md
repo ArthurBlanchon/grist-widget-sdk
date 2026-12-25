@@ -57,7 +57,8 @@ recommend a plugin holding a copy of `grist-widgets.json`, because
 `GRIST_WIDGET_LIST_URL` takes one URL and replaces Grist Labs' list: every
 document using one of their widgets would go blank. Because an id never
 changes its URL, a stale copy keeps every document working; it only misses
-newer majors and widgets until it is downloaded again.
+newer majors, new widgets and changes to a widget's columns until it is
+downloaded again.
 
 ## Consequences
 

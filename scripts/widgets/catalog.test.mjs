@@ -102,6 +102,16 @@ test("Grist's list points at the origin serving it", () => {
   assert.equal(entry.widgetId, "@grist-widgets/board/v1")
   assert.equal(entry.lastUpdatedAt, "2026-11-15T00:00:00.000Z")
   assert.equal(entry.gristWidgetSdk.channel, "v1")
+  // As grist.ready() takes them: Grist holds whoever adds the widget to them.
+  assert.deepEqual(entry.columns, [
+    { name: "Title", type: "Text", optional: false, allowMultiple: false, description: "the card's title" },
+    { name: "Status", type: "Choice,Text", optional: false, allowMultiple: false, description: "the card's column" },
+    { name: "Value", type: "Numeric,Int", optional: true, allowMultiple: true, description: "summed, a series each" },
+  ])
+  // The spec may be ahead of the release its URL serves: the release's own win.
+  const released = [{ name: "Title", type: "Text", optional: false, allowMultiple: false, description: "" }]
+  const [served] = gristWidgetList(readCatalog(dir), "https://gristwidgets.com", { board: { v1: "1.2.0" } }, { board: released })
+  assert.deepEqual(served.columns, released)
 
   const out = mkdtempSync(join(tmpdir(), "site-"))
   writeSiteCatalog(out, "https://gristwidgets.com", { widgets: readWidgets(dir) })
@@ -118,12 +128,13 @@ test("a new major leaves the documents on the previous one where they are", () =
   const v0 = gristWidgetId("board", "v0")
   assert.equal(before.find((w) => w.widgetId === v0).url, "https://gristwidgets.com/widgets/board/v0/")
   assert.equal(after.find((w) => w.widgetId === v0).url, "https://gristwidgets.com/widgets/board/v0/")
-  // Still found by its id, but no longer offered in the gallery, and named
-  // by its major in the creator panel.
+  // Still found by its id, but no longer offered in the gallery, named by its
+  // major in the creator panel, and without the new major's columns.
   const old = after.find((w) => w.widgetId === v0)
   assert.equal(old.published, false)
   assert.equal(old.name, "board (v0)")
   assert.equal(old.gristWidgetSdk.version, "0.9.0")
+  assert.equal(old.columns, undefined)
   assert.deepEqual(after.filter((w) => w.published).map((w) => w.widgetId), ["@grist-widgets/board/v1"])
 })
 

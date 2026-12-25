@@ -13,7 +13,8 @@ answers for a Grist in an organisation.
 Each user's browser loads a widget's files from `gristwidgets.com`, or
 from `arthurblanchon.github.io/grist-widget-sdk`, another host that serves
 the same files under the same `/widgets/…` paths. Your Grist's server
-contacts neither.
+contacts neither. If it has no internet access, its widget gallery needs
+[one more setting](/docs/use/self-hosted#when-grists-server-has-no-internet-access).
 
 If your network reaches neither, or your policy wants every script served
 from your own servers, host the widgets yourself.
@@ -63,9 +64,12 @@ Some requests still leave your servers, each from the user's browser:
 - **No telemetry,** no analytics and no account: the project receives
   nothing from a widget.
 - **A Content Security Policy in each current release** keeps the page to
-  its own files. Two needs go further: the map's tiles; your Grist's own
-  API for the attachment viewer, the file uploader, the signature pad, and
-  a row's files in the record editor, the Kanban board and the Gantt.
+  its own files. Two needs go further. The map loads its tiles from
+  CARTO. The attachment viewer, the file uploader, the signature pad, the
+  record editor, the Kanban board and the Gantt read or add a row's files
+  through your Grist's API. For these six, the policy allows any web
+  server, because no build can know your Grist's address; the widget calls
+  only your Grist.
 - **Nothing is fetched from a third party to run:** fonts and Grist's
   plugin API are in the release.
 

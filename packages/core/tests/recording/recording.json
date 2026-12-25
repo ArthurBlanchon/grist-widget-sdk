@@ -1,6 +1,6 @@
 {
   "about": "What a real Grist answers a widget, recorded by scripts/real-grist/record.mjs: don't edit it. notation.mjs says how it is written.",
-  "grist": "1.7.22",
+  "grist": "1.7.23",
   "urls": {
     "en-US, as an editor": {
       "access": "full",
@@ -806,7 +806,7 @@
       {"write":0,"stored":0,"read":{"$Reference":{"tableId":"People","rowId":0}}},
       {"write":1,"stored":1,"read":{"$Reference":{"tableId":"People","rowId":1}}},
       {"write":4.5,"stored":"4.5"},
-      {"write":-1,"refused":"[Sandbox] ValueError Reference to unknown temporary row id -1 in column Hard.Ref","update":{"refused":"Error manipulating data: [Sandbox] ValueError Reference to unknown temporary row id -1 in column Hard.Ref"}},
+      {"write":-1,"refused":"[Sandbox] ValueError Reference to temporary row id -1 in column Hard.Ref before it was added; add that row earlier in the bundle, or set this reference in a later action","update":{"refused":"Error manipulating data: [Sandbox] ValueError Reference to temporary row id -1 in column Hard.Ref before it was added; add that row earlier in the bundle, or set this reference in a later action"}},
       {"write":99,"stored":99,"read":{"$Reference":{"tableId":"People","rowId":99}}},
       {"write":1e+21,"stored":"1e+21"},
       {"write":1794441600,"stored":1794441600,"read":{"$Reference":{"tableId":"People","rowId":1794441600}}},
@@ -864,7 +864,7 @@
       {"write":0,"stored":null},
       {"write":1,"stored":["L",1],"read":[1]},
       {"write":4.5,"stored":"4.5"},
-      {"write":-1,"refused":"[Sandbox] ValueError Reference to unknown temporary row id -1 in column Hard.RefList","update":{"refused":"Error manipulating data: [Sandbox] ValueError Reference to unknown temporary row id -1 in column Hard.RefList"}},
+      {"write":-1,"refused":"[Sandbox] ValueError Reference to temporary row id -1 in column Hard.RefList before it was added; add that row earlier in the bundle, or set this reference in a later action","update":{"refused":"Error manipulating data: [Sandbox] ValueError Reference to temporary row id -1 in column Hard.RefList before it was added; add that row earlier in the bundle, or set this reference in a later action"}},
       {"write":99,"stored":["L",99],"read":[99]},
       {"write":1e+21,"stored":"1e+21"},
       {"write":1794441600,"stored":["L",1794441600],"read":[1794441600]},
@@ -922,7 +922,7 @@
       {"write":0,"stored":null},
       {"write":1,"stored":["L",1],"read":[1]},
       {"write":4.5,"refused":"Cannot access attachment"},
-      {"write":-1,"refused":"[Sandbox] ValueError Reference to unknown temporary row id -1 in column Hard.Attachments","update":{"refused":"Error manipulating data: [Sandbox] ValueError Reference to unknown temporary row id -1 in column Hard.Attachments"}},
+      {"write":-1,"refused":"[Sandbox] ValueError Reference to temporary row id -1 in column Hard.Attachments before it was added; add that row earlier in the bundle, or set this reference in a later action","update":{"refused":"Error manipulating data: [Sandbox] ValueError Reference to temporary row id -1 in column Hard.Attachments before it was added; add that row earlier in the bundle, or set this reference in a later action"}},
       {"write":99,"refused":"Cannot access attachment"},
       {"write":1e+21,"refused":"Cannot access attachment"},
       {"write":1794441600,"refused":"Cannot access attachment"},

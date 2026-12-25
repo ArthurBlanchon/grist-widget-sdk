@@ -63,5 +63,5 @@ Remove `triage` when one of them is set. Labels come from
 
 A good comment holds what was checked, what reproduced (the steps, the
 version, the Grist image), the proposed criterion, and what happens next.
-"Didn't reproduce on 1.7.22 with the demo data" is a finding; a guess
+"Didn't reproduce on 1.7.23 with the demo data" is a finding; a guess
 isn't.

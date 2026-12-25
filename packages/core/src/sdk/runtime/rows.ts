@@ -327,7 +327,8 @@ export function createRowReader(declared: GristColumnsToMap = [], schema: Standa
       rows,
       out: {
         record: selected && selected.row,
-        records: keep(last?.out.records, records && records.map((row) => row.row)),
+        // New each time Grist sends the rows: for a column that isn't mapped, nothing else tells of a change.
+        records: keep(last?.rows.records === rows.records ? last.out.records : undefined, records && records.map((row) => row.row)),
         mappedRecord: mappedRecord && mappedRecord.value,
         mappedRecords: keep(last?.out.mappedRecords, mappedRecords && mappedRecords.map((row) => row.value)),
         issues: keep(last?.out.issues as GristCellIssue[] | undefined, read.flatMap((row) => row.issues)),

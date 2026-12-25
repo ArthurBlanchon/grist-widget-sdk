@@ -127,6 +127,11 @@
       "summary": "The widget, shown once it is connected, has its access and its required columns mapped."
     },
     {
+      "name": "GristCell",
+      "kind": "type",
+      "summary": "A cell. `kind` says what it holds, and only a value has a `value`:"
+    },
+    {
       "name": "GristCellCheck",
       "kind": "type",
       "summary": "What `checkGristCell` returns: the cell's value, or why it doesn't match its declared type."
@@ -135,6 +140,14 @@
       "name": "GristCellIssue",
       "kind": "type",
       "summary": "A mapped cell that didn't match its declared type, or a rule of the widget's schema."
+    },
+    {
+      "name": "gristCellText",
+      "kind": "function",
+      "summary": "A cell as Grist's grid writes it, for a card, a list, a search, a letter.",
+      "signatures": [
+        "gristCellText(cell: GristCell, column?: GristTextColumn, settings?: GristDocumentSettings | null): string"
+      ]
     },
     {
       "name": "GristChoiceListEntry",
@@ -350,6 +363,11 @@
       "summary": "Record for `upsert`: `require` is the match key set, `fields` is what to write."
     },
     {
+      "name": "GristTextColumn",
+      "kind": "type",
+      "summary": "How a column writes its cells, as `listColumns()` gives it: its type and settings and, for a reference, those of the column it shows."
+    },
+    {
       "name": "GristTheme",
       "kind": "type",
       "summary": "The widget's connection to Grist: one store, one `connect()`."
@@ -495,6 +513,14 @@
       "summary": "Text a person typed for a column, read as Grist's own cell would read it: the value to write, or why it isn't one. In an English document `\"1,234\"` is 1234, in a French one 1.234; `\"$1,234\"`, `\"26%\"` and `\"(12)\"` are numbers; a date is read in the column's format and is its day (`\"2026-03-16\"`), a date and time on its time zone's clock and is a `Date`.",
       "signatures": [
         "parseGristInput(column: GristInputColumn, text: string, settings?: GristDocumentSettings | null): GristInputResult"
+      ]
+    },
+    {
+      "name": "readGristCell",
+      "kind": "function",
+      "summary": "The cell that a raw value is, in a column of this type.",
+      "signatures": [
+        "readGristCell(raw: unknown, type?: string): GristCell"
       ]
     },
     {

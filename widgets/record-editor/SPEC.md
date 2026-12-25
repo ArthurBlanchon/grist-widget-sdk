@@ -116,7 +116,8 @@ set by the SDK, about 1 KB.
   added to a row stays that row's when another row is shown before its
   upload ends, and none is offered to add before the row's files are read.
   An upload Grist refuses names its file. A document open read-only shows
-  the files, with nothing to add or remove.
+  the files, with nothing to add or remove. In a widget saved in the
+  document, whose frame shows no PDF, a PDF is offered to download.
 - **AC-16** Given a cell the document's access rules hide from the person,
   the form says so in place of its field, whatever its column's type; there
   is nothing to edit, and Save never writes it.

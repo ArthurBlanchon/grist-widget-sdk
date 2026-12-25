@@ -88,10 +88,17 @@ function inFormat(format: string, t: number, shift: number, timezone: string): s
   const [year, month, day, hour] = [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours()]
   const pad = (n: number, length = 2) => String(n).padStart(length, "0")
   const ordinal = (n: number) => `${n}${(n % 100 > 10 && n % 100 < 14 ? "" : ["", "st", "nd", "rd"][n % 10]) || "th"}`
+  // An ISO week is its Thursday's: the year it counts in, and its number there.
+  const weekday = d.getUTCDay() || 7
+  const thursday = new Date(d.getTime() + (4 - weekday) * 86_400_000)
+  const dayOfYear = (date: Date) => (date.getTime() - new Date(date).setUTCMonth(0, 1)) / 86_400_000 + 1
+  const week = () => Math.ceil(dayOfYear(thursday) / 7)
   const offset = (separator: string) => `${shift < 0 ? "-" : "+"}${pad(Math.trunc(Math.abs(shift) / 3_600_000))}${separator}${pad(Math.trunc(Math.abs(shift) / 60_000) % 60)}`
   const parts: Record<string, () => string | number> = {
     YYYY: () => pad(year, 4),
     YY: () => pad(year % 100),
+    Y: () => pad(year, 4),
+    Q: () => Math.floor(month / 3) + 1,
     MMMM: () => capital(MONTHS[month]!),
     MMM: () => capital(MONTHS[month]!).slice(0, 3),
     MM: () => pad(month + 1),
@@ -99,8 +106,18 @@ function inFormat(format: string, t: number, shift: number, timezone: string): s
     DD: () => pad(day),
     Do: () => ordinal(day),
     D: () => day,
+    DDDD: () => pad(dayOfYear(d), 3),
+    DDD: () => dayOfYear(d),
+    GGGG: () => pad(thursday.getUTCFullYear(), 4),
+    GG: () => pad(thursday.getUTCFullYear() % 100),
+    WW: () => pad(week()),
+    W: week,
+    E: () => weekday,
     dddd: () => DAYS[d.getUTCDay()]!,
     ddd: () => DAYS[d.getUTCDay()]!.slice(0, 3),
+    dd: () => DAYS[d.getUTCDay()]!.slice(0, 2),
+    d: () => d.getUTCDay(),
+    e: () => d.getUTCDay(),
     HH: () => pad(hour),
     H: () => hour,
     hh: () => pad(hour % 12 || 12),
@@ -116,7 +133,8 @@ function inFormat(format: string, t: number, shift: number, timezone: string): s
     Z: () => offset(":"),
     z: () => zoneName(t, timezone),
   }
-  return format.replace(/\[([^[\]]*)\]|Do|dddd?|MMMM?|YYYY|SSS|([a-zA-Z])\2?/g, (part, literal?: string) => literal ?? String(parts[part]?.() ?? part))
+  // A token that isn't here, "wo" or "LL", is left as it is typed.
+  return format.replace(/\[([^[\]]*)\]|[DMQWdw]o|DDDo|([a-zA-Z])\2*/g, (part, literal?: string) => literal ?? String(parts[part]?.() ?? part))
 }
 
 /** Grist's `buildNumberFormat()`: how a column's settings write a number, in the document's locale. */
@@ -176,14 +194,15 @@ const orBlank = (text: string) => (text.trim() ? text : "[Blank]")
  * gristCellText(cell, { type: "Date", widgetOptions: { dateFormat: "DD/MM/YYYY" } }) // "05/01/2026"
  * ```
  */
-export function gristCellText(cell: GristCell, column: GristTextColumn = {}, settings: GristDocumentSettings | null = documentSettings()): string {
+export function gristCellText(cell: GristCell, column: GristTextColumn = {}, settings?: GristDocumentSettings | null): string {
   const { dateFormat, timeFormat } = column.widgetOptions ?? {}
   const day = typeof dateFormat === "string" && dateFormat ? dateFormat : "YYYY-MM-DD"
   // In an Any column Grist writes a value as it comes.
   const any = column.type === "Any"
   switch (cell.kind) {
     case "number":
-      return any ? plainText(cell) : numberText(cell.value, column, settings)
+      // Only a number needs the settings, and to look for them has a cost.
+      return any ? plainText(cell) : numberText(cell.value, column, settings === undefined ? documentSettings() : settings)
     case "date":
       return any ? plainText(cell) : inFormat(day, Date.parse(`${cell.value}T00:00:00Z`), 0, "UTC")
     case "datetime": {

@@ -117,6 +117,8 @@ describe("a value written", () => {
     expect([sent("Text", null), sent("Bool", null), sent("Ref:People", null), sent("Date", null), sent("ChoiceList", [])]).toEqual(["", false, 0, null, null])
     // In an Any column a value has to say what it is.
     expect(sent("Any", [new Date(0), { kind: "date", value: "1970-01-02" }, "x"])).toEqual(["L", ["D", 0, "UTC"], ["d", 86400], "x"])
+    // A dict of the document's own that looks like a cell is a dict.
+    expect(sent("Any", { kind: "number", value: 5, unit: "kg" })).toEqual(["O", { kind: "number", value: 5, unit: "kg" }])
   })
 })
 
@@ -130,6 +132,8 @@ describe("a cell's text, as Grist's grid writes it", () => {
     [-1234.5, { type: "Numeric", widgetOptions: { numMode: "currency", numSign: "parens" } }, EN, "($1,234.50)"],
     [0.256, { type: "Numeric", widgetOptions: { numMode: "percent", maxDecimals: 1 } }, EN, "25.6%"],
     [1794441600, { type: "Date", widgetOptions: { dateFormat: "dddd Do MMM YY" } }, FR, "Thursday 12th Nov 26"],
+    // The first day of 2027, in the last ISO week of 2026.
+    [1798761600, { type: "Date", widgetOptions: { dateFormat: "[W]WW GGGG, [Q]Q, dd DDDD" } }, EN, "W53 2026, Q1, Fr 001"],
     [1794533400, { type: paris }, EN, "2026-11-13 2:30am"],
     [1794533400, { type: paris, widgetOptions: { dateFormat: "DD/MM/YYYY", timeFormat: "HH[h]mm Z" } }, EN, "13/11/2026 02h30 +01:00"],
     [["D", 1794533400, "Europe/Paris"], { type: "Any" }, EN, "2026-11-13 02:30:00+01:00"],

@@ -62,7 +62,25 @@ const HOLDS = new Map<string, Kind>([
   ["Attachments", "refs"],
 ])
 
-const KINDS = new Set<Kind>([...HOLDS.values(), "dict", "empty", "hidden", "misfit", "error", "pending"])
+/** What each kind of cell has beside its `kind`. */
+const FIELDS = new Map<unknown, string[]>(
+  Object.entries({
+    text: ["value"],
+    number: ["value"],
+    bool: ["value"],
+    date: ["value"],
+    datetime: ["value", "timezone"],
+    list: ["value"],
+    dict: ["value"],
+    ref: ["value", "table", "shown"],
+    refs: ["value", "table", "shown"],
+    empty: [],
+    hidden: [],
+    misfit: ["text"],
+    error: ["name", "message"],
+    pending: [],
+  } satisfies Record<Kind, string[]>)
+)
 
 type ColumnType = {
   /** The kinds its cells are, null for a column that holds anything. */
@@ -160,10 +178,14 @@ function selfDescribed(raw: unknown): GristCell {
  *
  * `raw` is what Grist sends for a cell, whichever way it was asked: as it is
  * stored (the REST API, `docApi.fetchTable`) or with its kind (`cellFormat:
- * "typed"`). `type` is its column's, as Grist writes it
- * (`"DateTime:Europe/Paris"`) or as a widget declares it (`"Date,DateTime"`):
- * it says what a stored number or list is, and what doesn't belong there. In
- * an `Any` column, or without a type, a cell is what it says of itself.
+ * "typed"`). `type` says what a stored number or list is, and what doesn't
+ * belong in the column. In an `Any` column, or without a type, a cell is what
+ * it says of itself.
+ *
+ * A stored cell needs its column's own type, from `listColumns()`:
+ * `"DateTime:Europe/Paris"`. A type as a widget declares it (`"Date,DateTime"`,
+ * or `"DateTime"`) doesn't say which of the two a stored number is, nor in
+ * which time zone: it is only for a cell that comes with its kind.
  *
  * ```ts
  * readGristCell(1767571200, "Date") // { kind: "date", value: "2026-01-05" }
@@ -205,7 +227,12 @@ function secondsOf(day: unknown): number | null {
 /** Grist's formulas read a date and time on its column's clock: both have to be a date they know. */
 const isInstant = (date: Date, timezone: string): boolean => isGristDate(date.getTime()) && isGristDate(date.getTime() + offsetAt(date.getTime(), timezone))
 
-const isCell = (value: unknown): value is GristCell => typeof value === "object" && value !== null && KINDS.has((value as GristCell).kind)
+/** Whether a value is a cell, and not a dict of the document's own with a "kind": that one has keys no cell has. */
+function isCell(value: unknown): value is GristCell {
+  if (typeof value !== "object" || value === null) return false
+  const fields = FIELDS.get((value as GristCell).kind)
+  return !!fields && Object.keys(value).every((key) => key === "kind" || fields.includes(key))
+}
 
 /** A value as it is encoded where nothing else says what it is: an Any column, a list's items. Undefined for what Grist doesn't store. */
 function selfDescribing(value: unknown): unknown {

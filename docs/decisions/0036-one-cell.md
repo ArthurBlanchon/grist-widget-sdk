@@ -34,6 +34,9 @@ each form can be judged.
   `shown`. No declaration changes what a reference reads as.
 - **One text,** `gristCellText(cell, column)`, as Grist's grid writes it.
 - **One inverse,** which only the SDK's writes call.
+- **The reader and the text are exported before a widget uses them,** unlike
+  what design rule 6 asks: the catalog's widgets each have their own today,
+  and move to these one pull request at a time.
 - **Rows stay plain:** `mappedRecord.Due` is a day or `null`, and
   `mappedRecord.cells.Due` is the cell behind it.
 

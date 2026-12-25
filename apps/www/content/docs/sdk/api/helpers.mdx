@@ -44,7 +44,10 @@ console.log(late)
 ```
 
 Give it what Grist sends, not `w.records`' values, which the plugin API has
-already decoded: there `["C"]` is a list of one choice, C.
+already decoded: there `["C"]` is a list of one choice, C. A cell as it is
+stored needs its column's own type, from `listColumns()`: a type as a widget
+declares it, `"Date,DateTime"` or `"DateTime"`, doesn't say whether
+`1767571200` is a day or an instant, nor in which time zone.
 
 ### `gristCellText(cell, column?, settings?)`
 
@@ -64,6 +67,13 @@ gristCellText(readGristCell(1767571200, column.type), column) // "05/01/2026"
 ```
 
 The document's locale and currency come from Grist; `settings` replaces them.
+
+A custom date format is written as Grist writes it, but for these tokens,
+which are left as they are typed: a locale's formats and weeks (`L`, `LT`,
+`w`, `gg`; the ISO weeks `W` and `GG` are written), ordinals other than `Do`,
+fractions of a second other than `SSS`, `k`, `X`, `x`, `zz`, eras (`N`, `y`),
+`YYYYY`, and a `\` escape. Some time zones have another short name than in
+Grist: `GMT+9` for `JST`.
 
 ### `tableDataToRows(columnar)`
 

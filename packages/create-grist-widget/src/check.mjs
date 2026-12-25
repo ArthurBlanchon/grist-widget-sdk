@@ -388,6 +388,7 @@ async function keyboardPath(page, frame) {
   // Each element focused is marked: the walk stops when focus comes back to
   // one already reached (round, or a trap), whatever its label.
   const reached = []
+  const owner = await frame.frameElement()
   let trapped = false
   for (let i = 0; i < 40; i++) {
     await page.keyboard.press("Tab")
@@ -400,7 +401,12 @@ async function keyboardPath(page, frame) {
       const name = el.getAttribute("aria-label") || el.textContent?.trim().slice(0, 40) || el.getAttribute("name") || ""
       return { label: `${el.tagName.toLowerCase()}${name ? ` "${name}"` : ""}` }
     }, reached.length)
-    if (!here) continue
+    if (!here) {
+      // It left the widget. Grist's page, when busy, takes the focus a moment
+      // later, and a Tab pressed before that goes back into the widget.
+      await page.waitForFunction((el) => document.activeElement !== el, owner, { timeout: 2000 }).catch(() => {})
+      continue
+    }
     if ("again" in here) {
       // The same element again: Tab moves within it (a date field's parts).
       if (here.again === reached.length - 1) continue

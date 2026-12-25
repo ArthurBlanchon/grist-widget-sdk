@@ -1,0 +1,101 @@
+name: Grist nightly
+
+# Each night, Grist's latest image is asked what the recording's Grist was
+# asked (packages/core/tests/recording/). When it answers otherwise, one
+# issue says what changed, and is kept up to date until the pin moves. The
+# only scheduled run (ADR 0034): it opens that issue and does nothing else.
+# It stays green whatever it finds, so nobody gets an e-mail a night.
+#
+# Two jobs, so that neither Grist nor the repository's dependencies run next
+# to the token that writes issues (ADR 0028, decision 2).
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: grist-nightly
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    # main's own recording only, a manual run from another branch included.
+    if: github.ref == 'refs/heads/main'
+    # 24.04: see real-grist.yml.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # A night that can't compare says so in the issue, not in a red run.
+    continue-on-error: true
+    permissions:
+      contents: read
+    outputs:
+      verdict: ${{ steps.record.outputs.verdict }}
+      report: ${{ steps.record.outputs.report }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          # The runner's Microsoft apt source (PowerShell, Azure CLI) is none of ours, and its
+          # 403s fail the apt-get update that --with-deps runs: it goes first.
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d/ || true; } | xargs -r sudo rm -f
+          pnpm exec playwright install --with-deps chromium
+      - id: record
+        env:
+          GRIST_IMAGE: gristlabs/grist:latest
+        run: |
+          # What differs goes to stdout; a recorder that can't finish leaves it empty, and gets a second try.
+          for attempt in 1 2; do
+            if node scripts/real-grist/record.mjs --check > report.txt; then verdict=same; break; fi
+            if [ -s report.txt ]; then verdict=different; break; fi
+            verdict=
+          done
+          cat report.txt
+          # An issue's body holds 65,536 characters; the log has it all.
+          { echo "verdict=$verdict"; echo "report<<END_OF_REPORT"; head -c 60000 report.txt | iconv -c -t utf-8; echo; echo "END_OF_REPORT"; } >> "$GITHUB_OUTPUT"
+
+  issue:
+    needs: compare
+    # No verdict: the comparison didn't finish.
+    if: ${{ !cancelled() && needs.compare.result != 'skipped' && needs.compare.outputs.verdict != 'same' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: Grist's latest version doesn't answer as recorded
+          VERDICT: ${{ needs.compare.outputs.verdict }}
+          REPORT: ${{ needs.compare.outputs.report }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # Found by its author too: anyone can open an issue with this title.
+          number=$(gh api "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq '[.[] | select(.title == env.TITLE)][0].number // empty')
+          if [ "$VERDICT" != different ]; then
+            # Never over what a night before found.
+            if [ -n "$number" ]; then exit 0; fi
+            REPORT="The recorder couldn't finish on gristlabs/grist:latest: the run's log says why."
+          fi
+          {
+            echo "What to do: docs/operations/testing.md, \"Real Grist\". This text is rewritten each night the answers differ; closed too early, the issue is opened again."
+            echo
+            echo '~~~diff'
+            printf '%s\n' "$REPORT"
+            echo '~~~'
+            echo
+            echo "Last run: $RUN"
+          } > body.md
+          if [ -n "$number" ]; then
+            gh api -X PATCH "repos/$GH_REPO/issues/$number" -F body=@body.md --silent
+          else
+            gh api "repos/$GH_REPO/issues" -f title="$TITLE" -F body=@body.md --silent
+          fi

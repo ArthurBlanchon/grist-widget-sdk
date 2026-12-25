@@ -4,7 +4,8 @@
   for the target operating model
 - **Amended by:** the maintainer's briefs of 2026-12-13 (below): pull
   requests run fast checks and `main` everything; the work left is issues;
-  the agent launches a release, the maintainer approves it
+  the agent launches a release, the maintainer approves it;
+  then one scheduled run (decision 5)
 - **Date:** 2026-12-13
 - **Supersedes:** the process records [0004](../history/decisions/0004-release-train.md),
   [0012](../history/decisions/0012-merge-authority.md), [0020](../history/decisions/0020-agents-on-issues.md),
@@ -72,9 +73,13 @@ request, one required check, a release launched by a human.
    no freeze after a merge. Until the CI batch makes the release a launch
    at a commit, no release is prepared.
 5. **Nothing waits on the maintainer unless they launched it.** No
-   scheduled run; no Dependabot version or security update pull requests
-   (its alerts stay, they launch nothing); dependency updates are a batch
-   the maintainer asks for.
+   Dependabot version or security update pull requests (its alerts stay,
+   they launch nothing); dependency updates are a batch the maintainer
+   asks for. No scheduled run but one: each night `grist-nightly.yml` asks
+   the latest Grist what the SDK's tests are judged on, and keeps one issue
+   up to date while it answers otherwise. A run nobody reads was the
+   trouble with the others: this one stays green and waits on nobody, and
+   what it finds is an issue, where the work left already is.
 6. **What breaks on `main` is seen by the session:** it waits for
    `main`'s run after a series of merges, and each session starts from the
    repository's state (`pnpm status`).
@@ -95,8 +100,9 @@ request, one required check, a release launched by a human.
   it: the price of merging without a review per warning.
 - An agent may misjudge a path as ordinary and skip a review; the release
   review reads everything before it reaches anyone.
-- A new Grist that breaks a widget, or a dependency fix, is seen at the
-  next batch that runs the check, not within a week by a cron.
+- A new Grist that changes a cell a widget reads or writes is seen the
+  next night. One that breaks a widget otherwise, or a dependency fix, is
+  seen at the next batch that runs the check.
 - The migration ran in batches: these rules first, the site, CI without
   crons or waiting runs, `pnpm status`, the docs' diet, then a first
   release on the new cycle. Until each lands, the older mechanics it

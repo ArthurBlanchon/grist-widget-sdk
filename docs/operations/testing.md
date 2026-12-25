@@ -77,8 +77,10 @@ The emulator is not Grist ([ADR 0002](../decisions/0002-real-grist-only.md)).
   lists what differs, by reason: one more, or one gone but still listed,
   fails. A new case goes in `scripts/real-grist/record/document.mjs`, and
   `node scripts/real-grist/record.mjs` (Docker, Chromium) records again.
-  When the pin moves, run it with `--check` to see what changes, then
-  record again.
+- **Each night:** `grist-nightly.yml` runs it with `--check` on Grist's
+  latest image, and keeps one issue with what differs. What a widget or
+  the SDK meets is fixed first; moving the pin then records again and
+  closes the issue.
 - **On demand:** `real-grist.yml` runs every catalog widget with the
   standard criteria and in Firefox, the template, and Grist's gallery
   serving the catalog's ids (`scripts/widgets/gallery-check.mjs`), on its

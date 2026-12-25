@@ -359,11 +359,11 @@ if (!process.argv.includes("--check")) {
   try {
     for (const [name, text] of [["committed", readFileSync(RECORDING, "utf8")], ["real-grist", recorded]]) writeFileSync(path.join(dir, name), unversioned(text))
     // Each hunk names the column it is in.
-    execFileSync("diff", ["--unified=0", "--show-function-line=[[{]$", "committed", "real-grist"], { cwd: dir, encoding: "utf8" })
+    execFileSync("diff", ["--unified=0", "--show-function-line=[[{]$", "--label=committed", "--label=real-grist", "committed", "real-grist"], { cwd: dir, encoding: "utf8" })
     console.log(`Grist ${JSON.parse(recorded).grist} answers as the recording says`)
   } catch (error) {
     if (error.status !== 1) throw error
-    console.log(error.stdout.trim())
+    console.log(`Grist ${JSON.parse(recorded).grist} answers otherwise than the recording (Grist ${JSON.parse(readFileSync(RECORDING, "utf8")).grist}):\n${error.stdout.trim()}`)
     process.exitCode = 1
   } finally {
     rmSync(dir, { recursive: true, force: true })

@@ -1,20 +1,46 @@
-import { fromStored } from "@shared/stored"
+import { gristCellText, type GristCell, type GristRow } from "grist-widget-sdk"
 
 /** Grouping rows that are the same on their keys, exactly or approximately. */
 
 export type Mode = "exact" | "close"
 
-/** A value as it is compared: no case, accents, punctuation or extra spaces. */
-export function normalize(value: unknown): string {
-  if (value === null || value === undefined) return ""
-  // Stored form (fetchRows(tableId)): only the leading tag goes, a choice "L" stays (#133).
-  const text = Array.isArray(value) ? (fromStored(value) as unknown[]).join(" ") : value instanceof Date ? value.toISOString() : String(value)
-  return text
+/** A text as it is compared: no case, accents, punctuation or extra spaces. */
+const normalize = (text: string): string =>
+  text
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
+
+/**
+ * What a cell is compared by: its words loosely, any other value exactly
+ * (-50 isn't 50), and a reference by what it shows. Null for one that says
+ * nothing, hidden or an error: it is the same as no other.
+ */
+function keyOf(cell: GristCell | undefined): string | null {
+  if (!cell) return null
+  switch (cell.kind) {
+    case "empty":
+      return ""
+    case "text":
+      return normalize(cell.value)
+    case "misfit":
+      return normalize(cell.text)
+    case "list": {
+      const items = cell.value.map(keyOf)
+      return items.includes(null) ? null : items.join(" ")
+    }
+    case "ref":
+      return keyOf(cell.shown) || `#${cell.value}`
+    case "refs":
+      return cell.value.map((id, i) => keyOf(cell.shown?.[i]) || `#${id}`).join(" ")
+    case "hidden":
+    case "error":
+    case "pending":
+      return null
+  }
+  return gristCellText(cell, { type: "Any" })
 }
 
 /** Jaro-Winkler similarity, 0 (nothing alike) to 1 (the same). */
@@ -53,16 +79,17 @@ export const CLOSE = 0.92
 /** In approximate mode, each key is compared with this many neighbours in sorted order. */
 const WINDOW = 8
 
-export type Row = { id: number } & Record<string, unknown>
-
 /**
  * The groups of two or more rows that are the same on `keys`, each in the
  * rows' order. Exact mode groups equal normalised keys; approximate mode
  * also joins keys alike enough, comparing each with its neighbours in
  * sorted order, and in the order of the reversed key (a typo at the start).
  */
-export function findGroups(rows: readonly Row[], keys: readonly string[], mode: Mode): Row[][] {
-  const keyed = rows.map((row) => ({ row, key: keys.map((k) => normalize(row[k])).join(" | ") })).filter((x) => x.key.replace(/[ |]/g, ""))
+export function findGroups(rows: readonly GristRow[], keys: readonly string[], mode: Mode): GristRow[][] {
+  const keyed = rows.flatMap((row) => {
+    const parts = keys.map((k) => keyOf(row.cells[k]))
+    return parts.includes(null) || !parts.some(Boolean) ? [] : [{ row, key: parts.join(" | ") }]
+  })
   const parent = keyed.map((_, i) => i)
   const root = (i: number): number => (parent[i] === i ? i : (parent[i] = root(parent[i]!)))
   const join = (i: number, j: number) => {
@@ -90,7 +117,7 @@ export function findGroups(rows: readonly Row[], keys: readonly string[], mode: 
     }
   }
 
-  const groups = new Map<number, Row[]>()
+  const groups = new Map<number, GristRow[]>()
   keyed.forEach((x, i) => {
     const r = root(i)
     const list = groups.get(r)
@@ -100,24 +127,8 @@ export function findGroups(rows: readonly Row[], keys: readonly string[], mode: 
   return [...groups.values()].filter((g) => g.length > 1)
 }
 
-/** A cell with nothing in it: blank text, no reference (Grist's row 0, in a Ref column only), an empty list. */
-export function isBlank(value: unknown, type = ""): boolean {
-  if (value === null || value === undefined || value === "") return true
-  if (value === 0) return type.startsWith("Ref:")
-  if (Array.isArray(value)) return (fromStored(value) as unknown[]).length === 0
-  return false
-}
-
-/** The row to keep by default: the most filled cells, then the first. `types`: each column's, by its id. */
-export function defaultKeep(group: readonly Row[], types: ReadonlyMap<string, string | undefined>): number {
-  let best = group[0]!
-  let bestCount = -1
-  for (const row of group) {
-    const count = Object.entries(row).filter(([k, v]) => k !== "id" && !isBlank(v, types.get(k))).length
-    if (count > bestCount) {
-      best = row
-      bestCount = count
-    }
-  }
-  return best.id
+/** The row to keep by default: the most filled cells, then the first. */
+export function defaultKeep(group: readonly GristRow[]): number {
+  const filled = (row: GristRow) => Object.values(row.cells).filter((cell) => cell.kind !== "empty").length
+  return group.map((row) => ({ id: row.id, n: filled(row) })).reduce((best, row) => (row.n > best.n ? row : best)).id
 }

@@ -56,9 +56,10 @@ is about 1 KB; budget 127 KB.
 
 ## Acceptance criteria
 
-- **AC-1** Given rows equal on the keys once case, accents, spaces and
-  punctuation are set aside, they are grouped as duplicates; rows whose
-  keys are all blank never are.
+- **AC-1** Given rows equal on the keys once a text's case, accents, spaces
+  and punctuation are set aside, they are grouped as duplicates; rows whose
+  keys are all blank never are, nor a row with a key that is hidden from the
+  person or an error, which is the same as no other.
 - **AC-2** Given approximate matching, rows whose keys differ by a typo or
   two are grouped too.
 - **AC-3** Given a group, the row kept is the one with the most filled
@@ -72,7 +73,8 @@ is about 1 KB; budget 127 KB.
 - **AC-6** Given references to a deleted row (Ref or RefList, in any
   table, this one included), they point to the kept row afterwards.
 - **AC-7** Given the report, each column shows its number of blank cells,
-  of cells that don't fit its type, and of formula errors.
+  of cells that don't fit its type, and of formula errors. A cell hidden from
+  the person counts as none of them.
 - **AC-8** Given a reference column, the report counts the references to
   rows that don't exist.
 - **AC-9** Given a write that Grist refuses, the widget shows the error.
@@ -106,10 +108,9 @@ is about 1 KB; budget 127 KB.
 
 The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-criteria.md)).
 
-- **AC-13** Given a group, each of its rows shows its keys as the person
-  reads them: a date in their language, a toggle as Yes or No, a number
-  with their decimal mark, a list's items with commas, and "(blank)" for
-  an empty one.
+- **AC-13** Given a group, each of its rows shows its keys as the table
+  shows them: a date and an amount in their column's format, a list's items
+  with commas; a toggle as Yes or No, and "(blank)" for an empty one.
 - **AC-volume** Given 5,000 rows, the widget renders them with at most 3,000 DOM nodes.
 - **AC-keyboard** Tab reaches the widget's controls without getting stuck, and the page passes axe after it.
 - **AC-narrow** The widget fits a 320 px side panel and a 1,280 px page, without scrolling sideways.

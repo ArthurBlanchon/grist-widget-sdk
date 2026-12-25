@@ -75,8 +75,7 @@ the SDK's alerts, in Grist's theme.
 
 - **`grist-widget-sdk`**: `defineGristWidget`, `useGrist`, `useGristOptional`,
   `GristWidgetProvider`, `GristBoundary`, `useGristSchema`,
-  `checkGristCell`, `encodeGristCell`, the value codec, the attachment
-  helpers, and Grist's types.
+  `checkGristCell`, `encodeGristCell`, the value codec, and Grist's types.
   [API reference](https://gristwidgets.com/docs/sdk/api).
 - **`grist-widget-sdk/actions`**: the user-action builders for `applyActions`.
 - **`grist-widget-sdk/app`**: `mountGristWidget`, `GristWidgetApp`,

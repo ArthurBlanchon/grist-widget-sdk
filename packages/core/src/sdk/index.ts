@@ -92,15 +92,8 @@ export { httpUrl } from "./helpers/http-url"
 export { cellText } from "./helpers/cell-text"
 
 // Attachments
-export { extractGristAttachmentId, extractGristAttachmentIdsFromCell } from "./helpers/grist-attachment-download"
 export type { GristFetchedAttachmentBlob } from "./helpers/grist-attachment-download"
-export {
-  gristAttachmentCellValue,
-  gristAttachmentCellValues,
-  mergeGristAttachmentCellValue,
-  type GristAttachmentUploadResult,
-  type GristEncodedAttachmentList,
-} from "./helpers/grist-attachment-upload"
+export type { GristAttachmentUploadResult } from "./helpers/grist-attachment-upload"
 
 // User actions for `applyActions` are in `grist-widget-sdk/actions`
 export type { GristUserActionTuple } from "./helpers/grist-user-actions"

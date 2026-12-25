@@ -239,7 +239,7 @@ What it can't rewrite safely it lists by file and line, to change by hand:
 (declare the options with `defineGristWidget()` and call `widget.useGrist()`),
 `useGristSchema()` given connection options, and `renderWithGrist(ui)`
 without `widget` (in any file importing the SDK, test files included).
-It also lists the names 0.8 took out of the public API, with what to do:
+It also lists the names taken out of the public API since, with what to do:
 
 | Name | Instead |
 | --- | --- |
@@ -247,6 +247,7 @@ It also lists the names 0.8 took out of the public API, with what to do:
 | `entryProps` (`grist-widget-sdk/app`) | Pass the entry module to `mountGristWidget(entry)` or `smokeTestWidget(entry)` |
 | `resolveMappings` (`grist-widget-sdk/emulator`) | Read the widget's mappings with `w.mappings` |
 | `enrichEmulatorColumnMetadata` (`grist-widget-sdk/emulator`) | Nothing: `createGristEmulator()` completes each column's metadata |
+| `extractGristAttachmentId`, `extractGristAttachmentIdsFromCell`, `gristAttachmentCellValue`, `gristAttachmentCellValues`, `mergeGristAttachmentCellValue` | An Attachments column's value is the list of its files' ids, in `w.mappedRecord`, and is written as it is: `[...Photos, firstId]` |
 
 `pnpm typecheck` afterwards checks the result.
 

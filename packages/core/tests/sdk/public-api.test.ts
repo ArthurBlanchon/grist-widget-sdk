@@ -32,11 +32,6 @@ const ROOT = [
   "resolveGristFormulaKind",
   "tableDataToRows",
   // Attachments
-  "extractGristAttachmentId",
-  "extractGristAttachmentIdsFromCell",
-  "gristAttachmentCellValue",
-  "gristAttachmentCellValues",
-  "mergeGristAttachmentCellValue",
   // Links and sources from data
   "httpUrl",
   // A cell read as text

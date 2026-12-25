@@ -106,8 +106,8 @@ export type GristApi = {
   closeConfiguration: () => void
   setCursorPosition: (pos: GristCursorPos) => Promise<void>
   setLinkedRowSelection: (rowIds: number[] | null) => Promise<void>
-  getAttachmentUrl: (attachmentId: string, options?: { readOnly?: boolean }) => Promise<string>
-  fetchAttachmentBlob: (attachmentId: string, options?: { readOnly?: boolean }) => Promise<GristFetchedAttachmentBlob>
+  getAttachmentUrl: (attachmentId: number | string, options?: { readOnly?: boolean }) => Promise<string>
+  fetchAttachmentBlob: (attachmentId: number | string, options?: { readOnly?: boolean }) => Promise<GristFetchedAttachmentBlob>
   uploadAttachment: (file: Blob | File, options?: { fileName?: string } & Pick<GristTableOpOptions, "alert">) => Promise<GristAttachmentUploadResult>
   fetchWithAuth: (path: string, init?: RequestInit & { readOnly?: boolean }) => Promise<Response>
 }

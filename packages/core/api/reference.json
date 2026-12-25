@@ -57,22 +57,6 @@
       ]
     },
     {
-      "name": "extractGristAttachmentId",
-      "kind": "function",
-      "summary": "First attachment id in the cell, if any (see `extractGristAttachmentIdsFromCell`).",
-      "signatures": [
-        "extractGristAttachmentId(value: unknown): string | undefined"
-      ]
-    },
-    {
-      "name": "extractGristAttachmentIdsFromCell",
-      "kind": "function",
-      "summary": "All attachment ids found in a Grist attachment cell value (ordered, deduped). Attachment columns are usually an **array** of file refs; a single id or one JSON object is also supported.",
-      "signatures": [
-        "extractGristAttachmentIdsFromCell(value: unknown): string[]"
-      ]
-    },
-    {
       "name": "FetchRows",
       "kind": "type",
       "summary": "A table's rows, each `{ id, ...cells }` under real column ids. Without a table id, the widget's own table as its section shows it (filters and sort applied); with one, any table (full access), in Grist's row order. `{ columnar: true }` gives Grist's columns instead."
@@ -93,25 +77,9 @@
       "summary": "Optional second argument to `docApi.applyUserActions`."
     },
     {
-      "name": "gristAttachmentCellValue",
-      "kind": "function",
-      "summary": "Wire value for a single-file Attachments cell.",
-      "signatures": [
-        "gristAttachmentCellValue(attachmentId: string | number): GristEncodedAttachmentList"
-      ]
-    },
-    {
-      "name": "gristAttachmentCellValues",
-      "kind": "function",
-      "summary": "Wire value for an Attachments cell (Grist list encoding).",
-      "signatures": [
-        "gristAttachmentCellValues(attachmentIds: (string | number)[]): GristEncodedAttachmentList"
-      ]
-    },
-    {
       "name": "GristAttachmentUploadResult",
       "kind": "type",
-      "summary": "The attachment ids an upload created."
+      "summary": "The attachments an upload created, by id: what an Attachments cell holds."
     },
     {
       "name": "GristBoundary",
@@ -206,11 +174,6 @@
       "name": "GristDocumentSettings",
       "kind": "type",
       "summary": "How the document writes numbers: its locale (`\"fr-FR\"`), and its currency when it names one."
-    },
-    {
-      "name": "GristEncodedAttachmentList",
-      "kind": "type",
-      "summary": "An Attachments cell as Grist writes it: `[\"L\", ...ids]`."
     },
     {
       "name": "GristEncodedError",
@@ -518,14 +481,6 @@
       "name": "ListTablesOptions",
       "kind": "type",
       "summary": "`useGrist()`'s methods, created once per runtime: every one is referentially stable for the widget's lifetime, and reads `grist` when called (the emulator installs and removes it in tests)."
-    },
-    {
-      "name": "mergeGristAttachmentCellValue",
-      "kind": "function",
-      "summary": "Merge new attachment ids into an existing Attachments cell value (deduped, order preserved).",
-      "signatures": [
-        "mergeGristAttachmentCellValue(existingCell: unknown, newIds: (string | number)[]): GristEncodedAttachmentList"
-      ]
     },
     {
       "name": "MigrateWidgetOptions",

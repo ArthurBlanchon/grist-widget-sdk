@@ -220,37 +220,6 @@ httpUrl(" https://example.com/a b ") // "https://example.com/a%20b"
 httpUrl("javascript:alert(1)")       // undefined
 ```
 
-## Attachments
-
-| Symbol | Purpose |
-| --- | --- |
-| `extractGristAttachmentIdsFromCell(cell)` | Every attachment id in an Attachments cell. |
-| `extractGristAttachmentId(cell)` | The first one. |
-| `gristAttachmentCellValue(id)` | The cell value for one file, `["L", id]`. |
-| `gristAttachmentCellValues(ids)` | The cell value for several, `["L", ...ids]`. |
-| `mergeGristAttachmentCellValue(cell, newIds)` | The cell with `newIds` added, without duplicates. |
-
-```tsx
-import {
-  extractGristAttachmentId,
-  extractGristAttachmentIdsFromCell,
-  gristAttachmentCellValue,
-  gristAttachmentCellValues,
-  mergeGristAttachmentCellValue,
-} from "grist-widget-sdk"
-
-const cell = ["L", 12, 13]
-const ids = extractGristAttachmentIdsFromCell(cell)  // ["12", "13"]
-const cover = extractGristAttachmentId(cell)          // "12": the first file
-const one = gristAttachmentCellValue(14)              // ["L", 14]
-const both = gristAttachmentCellValues([12, 13])      // ["L", 12, 13], ready to write
-const more = mergeGristAttachmentCellValue(cell, [13, 14]) // ["L", 12, 13, 14]
-console.log(ids, cover, one, both, more)
-```
-
-Downloading and uploading need the document's REST API: `useGrist()`'s
-`getAttachmentUrl`, `fetchAttachmentBlob` and `uploadAttachment`.
-
 ## User actions
 
 Builders for `useGrist().applyActions([...])`, which applies them together,

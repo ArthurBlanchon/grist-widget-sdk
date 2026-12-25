@@ -16,7 +16,7 @@ describe("getAttachmentDownloadUrl", () => {
     await expect(getAttachmentDownloadUrl(docApi(), "12")).resolves.toBe(
       "https://grist.example/api/docs/doc1/attachments/12/download?auth=tok"
     )
-    await expect(getAttachmentDownloadUrl(docApi(), 7 as unknown as string)).resolves.toBe(
+    await expect(getAttachmentDownloadUrl(docApi(), 7)).resolves.toBe(
       "https://grist.example/api/docs/doc1/attachments/7/download?auth=tok"
     )
   })

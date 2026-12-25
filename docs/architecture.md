@@ -184,11 +184,10 @@ record.
   - hooks are `useGrist…`, components `Grist…`, types `Grist…`, and hook
     results `UseGrist…Result`;
   - action builders are `grist<Verb>…Action`;
-  - helpers are verbs naming their domain (`decodeGristValue`,
-    `extractGristAttachmentIdsFromCell`).
+  - helpers are verbs naming their domain (`readGristCell`).
 - **Defaults are the safe value.** `requiredAccess` defaults to
   `"read table"`, and `options.readOnly` asks for a read-only token on the
-  REST and attachment helpers.
+  REST and attachment methods.
 - **No value has three meanings.**
   - `null` means not known yet;
   - `[]` means an empty result;

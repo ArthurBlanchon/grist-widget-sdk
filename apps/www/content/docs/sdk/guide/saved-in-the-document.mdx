@@ -31,7 +31,7 @@ An attachment's address comes with its bytes:
 import { useState } from "react"
 import { useGrist } from "grist-widget-sdk"
 
-export function Download({ id, name }: { id: string; name: string }) {
+export function Download({ id, name }: { id: number; name: string }) {
   const w = useGrist()
   const [file, setFile] = useState<{ url: string; address: string } | null>(null)
 

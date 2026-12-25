@@ -5,7 +5,7 @@ category: data-entry
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
-bundle-kb: 146
+bundle-kb: 147
 ---
 
 # Record editor
@@ -57,7 +57,7 @@ access: the widget's only network calls.
 
 ## Size
 
-About 144.9 KB of JavaScript (gzip); budget 146 KB. The files field is about
+About 145.9 KB of JavaScript (gzip); budget 147 KB. The files field is about
 19 KB of it: a file opens large in shadcn's Dialog (Base UI), which the form
 didn't carry before. Reading what is typed as Grist does is about 3 KB,
 the settings' view, the same in every widget, about 3 KB, and Grist's theme,

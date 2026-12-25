@@ -61,8 +61,8 @@ everything merge.
   deletes, how many blank cells it fills and how many references it
   moves; Cancel changes nothing.
 - **AC-5** Given the confirmation, the other rows are deleted and the
-  kept row's blank cells are filled from them, formula columns aside, in
-  one action (one undo in Grist).
+  kept row's blank cells (a reference to no row is one) are filled from
+  them, formula columns aside, in one action (one undo in Grist).
 - **AC-6** Given references to a deleted row (Ref or RefList, in any
   table, this one included), they point to the kept row afterwards.
 - **AC-7** Given the report, each column shows its number of blank cells,
@@ -88,6 +88,13 @@ everything merge.
   row's cell is hidden, so maybe blank, and a row to delete has a value for
   it; or a reference to this table, in any table, is hidden, so maybe to a
   row to delete.
+- **AC-15** Given a row to delete with an error in a data column (a trigger
+  formula's), the widget refuses the merge and names the column: Grist
+  keeps the value behind the error. A formula column's error stops nothing.
+- **AC-16** Given a row of the merge or a reference to move that changed
+  since the confirmation opened, "Yes, merge" writes nothing: the widget
+  says so and shows the merge as it is now. Given a row of the merge that
+  is gone, it refuses.
 
 ## Standard criteria
 
@@ -104,6 +111,9 @@ The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-
 
 ## Out of scope
 
+- Locking the rows: the widget reads the document again right before it
+  writes, but a change made in the fraction of a second between the two
+  isn't seen.
 - Remembering that a group is not a duplicate: change a key, or filter
   the rows out.
 - Merging cell by cell (choosing which row's value wins for each column):

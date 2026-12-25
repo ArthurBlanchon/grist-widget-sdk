@@ -21,6 +21,7 @@
     "release": "changeset publish",
     "e2e:grist": "node scripts/real-grist/e2e-grist.mjs",
     "typecheck:widgets": "tsc -b widgets/*/tsconfig.json",
+    "test:widgets": "pnpm --filter @grist-widgets/shared exec vitest run --root ../..",
     "lint": "oxlint",
     "check:widgets": "node scripts/widgets/check-widgets.mjs",
     "new-widget": "node scripts/widgets/new-widget.mjs",

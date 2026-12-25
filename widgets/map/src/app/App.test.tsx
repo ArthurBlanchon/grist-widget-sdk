@@ -101,7 +101,7 @@ describe("Map", () => {
 
   it("AC-6 finds France, Norway, Taiwan and Kosovo in the shipped file, by either code", () => {
     // Natural Earth keeps their codes apart from the other countries' (countries-geojson.ts).
-    const file = JSON.parse(readFileSync("public/ne_110m_admin_0_countries.geojson", "utf8")) as GeoJSON.FeatureCollection
+    const file = JSON.parse(readFileSync(`${import.meta.dirname}/../../public/ne_110m_admin_0_countries.geojson`, "utf8")) as GeoJSON.FeatureCollection
     const found = (code: string) =>
       file.features.filter((f) => countryCountEntry(f.properties, new Map([[code, 1]])).hasValue).map((f) => f.properties?.NAME as string)
     expect(["FR", "FRA", "NO", "NOR", "TW", "TWN", "XK", "DE", "DEU"].map(found)).toEqual(

@@ -1189,7 +1189,7 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
 
     setStartAt(newStartDate);
     setEndAt(newEndDate);
-  }, [gantt, mousePosition.x, previousMouseX, previousStartAt, previousEndAt]);
+  }, [gantt, mousePosition.x, previousMouseX, previousStartAt, previousEndAt, setStartAt, setEndAt]);
 
   const onDragEnd = useCallback(
     () => onMove?.(feature.id, startAt, endAt),
@@ -1203,7 +1203,7 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
     const newStartAt = getDateByMousePosition(gantt, x);
 
     setStartAt(newStartAt);
-  }, [gantt, mousePosition.x, scrollX]);
+  }, [gantt, mousePosition.x, scrollX, setStartAt]);
 
   const handleRightDragMove = useCallback(() => {
     const ganttRect = gantt.ref?.current?.getBoundingClientRect();
@@ -1212,7 +1212,7 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
     const newEndAt = getDateByMousePosition(gantt, x);
 
     setEndAt(newEndAt);
-  }, [gantt, mousePosition.x, scrollX]);
+  }, [gantt, mousePosition.x, scrollX, setEndAt]);
 
   return (
     <div

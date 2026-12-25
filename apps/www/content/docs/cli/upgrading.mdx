@@ -247,7 +247,7 @@ It also lists the names taken out of the public API since, with what to do:
 | `entryProps` (`grist-widget-sdk/app`) | Pass the entry module to `mountGristWidget(entry)` or `smokeTestWidget(entry)` |
 | `resolveMappings` (`grist-widget-sdk/emulator`) | Read the widget's mappings with `w.mappings` |
 | `enrichEmulatorColumnMetadata` (`grist-widget-sdk/emulator`) | Nothing: `createGristEmulator()` completes each column's metadata |
-| `extractGristAttachmentId`, `extractGristAttachmentIdsFromCell`, `gristAttachmentCellValue`, `gristAttachmentCellValues`, `mergeGristAttachmentCellValue` | An Attachments column's value is the list of its files' ids, in `w.mappedRecord`, and is written as it is: `[...Photos, firstId]` |
+| `extractGristAttachmentId`, `extractGristAttachmentIdsFromCell`, `gristAttachmentCellValue`, `gristAttachmentCellValues`, `mergeGristAttachmentCellValue`, `GristEncodedAttachmentList` | A column declared `Attachments` is the list of its files' ids in `w.mappedRecord`, and `w.updateRecord` and `w.addRecord` take one: `[...Photos, firstId]`. Anywhere else, read it with `checkGristCell("Attachments", value)` and write `encodeGristCell("Attachments", ids)`: a bare list would be stored as an error |
 
 `pnpm typecheck` afterwards checks the result.
 

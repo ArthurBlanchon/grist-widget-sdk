@@ -73,15 +73,21 @@ const widget = defineGristWidget({
 
 export function AddPhoto() {
   const w = widget.useGrist()
+  const row = w.mappedRecord
+  if (!row) return <p>Select a row.</p>
 
-  async function add(file: File) {
+  const add = async (file: File) => {
     const { firstId } = await w.uploadAttachment(file)
-    await w.updateRecord({ Photos: [...(w.mappedRecord?.Photos ?? []), firstId] })
+    await w.updateRecord(row.id, { Photos: [...(row.Photos ?? []), firstId] })
   }
 
-  return <input type="file" onChange={(e) => e.target.files?.[0] && add(e.target.files[0])} />
+  return <input type="file" disabled={w.actionStatus === "running"} onChange={(e) => e.target.files?.[0] && add(e.target.files[0])} />
 }
 ```
+
+Name the row, `row.id`: by the time the file is uploaded, the person may have
+selected another. Take no other file meanwhile: it would be added to the list
+as it was before the first.
 
 #### Cross-origin widgets (CORS)
 

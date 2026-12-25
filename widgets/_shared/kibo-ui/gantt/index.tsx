@@ -1033,7 +1033,7 @@ export const GanttFeatureDragHelper: FC<GanttFeatureDragHelperProps> = ({
             isPressed && "block"
           )}
         >
-          {format(date, "MMM dd, yyyy", { locale: gantt.locale })}
+          {format(date, "PP", { locale: gantt.locale })}
         </div>
       )}
     </div>

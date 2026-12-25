@@ -70,8 +70,9 @@ carry before; budget 135 KB.
   picker, or a list of the referenced rows by the column they show.
 - **AC-3** Given a formula column or a RefList column, its value is shown
   and cannot be edited. It reads as the column shows it: a date as the
-  language writes it (a date and time on the column's clock), a reference
-  as the row it points to.
+  language writes it (a date and time on the column's clock), a number as
+  the column's format in Grist gives it, a reference as the row it points
+  to.
 - **AC-4** Given edited fields, Save writes only the changed ones to the
   row, each encoded for its column's type, in one action (one undo in
   Grist).
@@ -114,6 +115,9 @@ carry before; budget 135 KB.
   offered to add before the row's files are read. An upload Grist refuses
   names its file. A document open read-only
   shows the files, with nothing to add or remove.
+- **AC-16** Given a cell the document's access rules hide from the person,
+  its field shows `CENSORED`, as Grist's cell does, whatever its column's
+  type; it cannot be edited and Save never writes it.
 
 ## Standard criteria
 

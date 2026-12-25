@@ -238,6 +238,20 @@ describe("Kanban board", () => {
     expect(values).toEqual(["Owner", "Estimate", "Tags", "Blocked", "Helper"])
   })
 
+  it("AC-17 writes a number as its column's format in Grist does: a currency, decimals, a negative in parentheses", async () => {
+    setupFields({ Fields: ["Estimate", "Margin"] }, false, (doc) => {
+      const t = doc.tables.Table1!
+      Object.assign(t.columns!, {
+        Estimate: { type: "Numeric", label: "Estimate", widgetOptions: { numMode: "currency", currency: "EUR" } },
+        Margin: { type: "Numeric", label: "Margin", widgetOptions: { numMode: "decimal", decimals: 1, numSign: "parens" } },
+      })
+      Object.assign(t.rows![0]!, { Estimate: 1234.5, Margin: -1200 })
+    })
+    const room = within(await card(/Book the room/))
+    expect(room.getByTitle("Estimate")).toHaveTextContent("€1,234.50")
+    expect(room.getByTitle("Margin")).toHaveTextContent("(1,200.0)")
+  })
+
   it("AC-18 marks a card due before today as overdue, but not in the last column (#167)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     vi.setSystemTime(new Date("2026-12-01T10:00:00Z"))
@@ -254,6 +268,19 @@ describe("Kanban board", () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it("AC-18 shows a date and time on its column's clock, as Grist does, not the browser's", async () => {
+    // 20:00 UTC is 05:00 the next day in Tokyo; the tests run on UTC.
+    const at = Date.UTC(2026, 11, 15, 20, 0) / 1000
+    setupFields({ Due: "Due", Fields: ["Seen"] }, false, (doc) => {
+      const t = doc.tables.Table1!
+      Object.assign(t.columns!, { Due: { type: "DateTime:Asia/Tokyo", label: "Due" }, Seen: { type: "DateTime:Asia/Tokyo", label: "Seen" } })
+      for (const r of t.rows!) Object.assign(r, { Due: at, Seen: at })
+    })
+    const room = within(await card(/Book the room/))
+    expect(room.getByTitle("Due")).toHaveTextContent("Dec 16, 2026, 5:00 AM")
+    expect(room.getByText("Dec 16, 2026, 5:00 AM", { selector: "span:not([title])" })).toBeInTheDocument()
   })
 
   it("AC-20 opens a card's row in a side panel with Enter, every column edited by its type (#167)", async () => {
@@ -285,6 +312,22 @@ describe("Kanban board", () => {
     const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
     await waitFor(() => expect(panel.getByLabelText("Team")).toHaveValue("Ana"))
     expect(panel.getByLabelText("Ends")).toHaveValue("Nov 20, 2026")
+  })
+
+  it("AC-20 shows a cell the access rules hide as Grist does, not to edit, and Save leaves it alone", async () => {
+    // ["C"] is how Grist stores a cell it hides from this person, whatever its column's type.
+    const { emulator } = setupFields({}, false, (doc) => Object.assign(doc.tables.Table1!.rows![0]!, { Owner: ["C"], Estimate: ["C"], Blocked: ["C"], Due: ["C"] }))
+    fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })
+    const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
+    for (const label of ["Owner", "Estimate", "Blocked", "Due"]) {
+      expect(panel.getByLabelText(label), label).toHaveValue("CENSORED")
+      expect(panel.getByLabelText(label), label).toHaveAttribute("readonly")
+      expect(panel.getByLabelText(label), label).toHaveAttribute("title", "Hidden from you by the document's access rules.")
+    }
+    fireEvent.change(panel.getByLabelText("Notes"), { target: { value: "Room 4" } })
+    fireEvent.click(panel.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(row(emulator, 1).Notes).toBe("Room 4"))
+    expect(row(emulator, 1)).toMatchObject({ Owner: ["C"], Estimate: ["C"], Blocked: ["C"], Due: ["C"] })
   })
 
   it("AC-20 saves the cells changed, and only them (#167)", async () => {

@@ -205,7 +205,9 @@ What `upgrade` changes:
   the `types` yours listed. Once they extend the SDK's, they're left alone.
 - **`package.json`**: the template's scripts replace yours of the same name.
   Each template dependency is added if missing, or raised to the template's
-  version if your range allows older ones; none is lowered or removed.
+  version if your range allows older ones; none is lowered or removed. What
+  only the template's shadcn components import (`@base-ui/react`) is added
+  only when `components.json` has a Base UI style: yours stay as they are.
   `createGristWidgetVersion` records the version you upgraded to.
 - **`pnpm-workspace.yaml`**: `minimumReleaseAgeExclude` entries for versions
   now old enough for pnpm's age check are removed. `upgrade` asks the npm

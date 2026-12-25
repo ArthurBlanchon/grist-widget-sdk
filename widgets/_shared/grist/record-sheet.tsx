@@ -2,8 +2,8 @@ import { useMemo, useState, type FormEvent } from "react"
 
 import { httpUrl, useMessages, useWidgetLanguage, type GristColumnInfo, type GristRowRecord } from "grist-widget-sdk"
 
-import { fieldOf, type FormValue } from "@shared/grist/fields"
-import { GristForm, formState, formValues, useBusyFields, useRefOptions, useStoredRows } from "@shared/grist/form"
+import { fieldOf, type Field, type FormValue } from "@shared/grist/fields"
+import { GristForm, formState, formValues, hiddenFields, useBusyFields, useRefOptions, useStoredRows } from "@shared/grist/form"
 import { Button } from "@shared/ui/button"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@shared/ui/sheet"
 import { CheckIcon, ExternalLinkIcon, Trash2Icon, XIcon } from "lucide-react"
@@ -74,8 +74,11 @@ export function RecordSheet({
   )
   const row = stored?.rows.get(rowId) ?? null
 
-  const original = useMemo(() => formValues(fields, (f) => ({ cell: row ? row[f.colId] : null, stored: true }), options, locale), [fields, row, options, locale])
-  const form = formState(fields, original, draft)
+  const [original, hidden] = useMemo(() => {
+    const read = (f: Field) => ({ cell: row ? row[f.colId] : null, stored: true })
+    return [formValues(fields, read, options, locale), hiddenFields(fields, read)] as const
+  }, [fields, row, options, locale])
+  const form = formState(fields, original, draft, false, hidden)
   const { invalid } = form
 
   async function act(write: () => Promise<void>) {

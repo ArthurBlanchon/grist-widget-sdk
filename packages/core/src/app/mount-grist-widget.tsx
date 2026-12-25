@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, type ComponentType, type ReactNode } from "react"
+import { StrictMode, Suspense, useEffect, type ComponentType, type ReactNode } from "react"
 import { createRoot } from "react-dom/client"
 
 import { GristBoundary, GristWidgetProvider } from "../sdk"
@@ -12,6 +12,7 @@ import { GristChromeLocaleProvider } from "../sdk/chrome-messages"
 import { WidgetAlerts } from "./chrome/widget-alerts"
 import { WithSettingsView } from "./chrome/settings-view"
 import { parseDeployPath, type DeployChannel } from "./deploy-path"
+import { submitFormsInBlockedFrame } from "./form-submission"
 import { EmbeddedThemeProvider, StandaloneThemeProvider } from "./widget-theme"
 
 /** What renders a widget: the component, what it asks Grist for, and the pages and alerts around it. */
@@ -182,6 +183,7 @@ export function GristWidgetApp({
   ReleasePage = DefaultReleasePage,
 }: GristWidgetAppProps) {
   const Wrap = Alerts ?? PassThrough
+  useEffect(submitFormsInBlockedFrame, [])
   if (isEmbedded()) {
     // A widget with Settings gets Grist's "Open configuration" unless it says otherwise.
     const ready = Settings && options.hasCustomOptions === undefined ? { ...options, hasCustomOptions: true } : options

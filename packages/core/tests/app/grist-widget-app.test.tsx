@@ -647,3 +647,46 @@ describe("mountGristWidget()", () => {
     }
   })
 })
+
+describe("in a frame that can't submit forms (a widget saved in the document, Grist 1.7.22)", () => {
+  // jsdom has no sandbox. As the browser does there: requestSubmit() does nothing, nor does a
+  // submit button's click once its listeners have run.
+  const block = () => window.addEventListener("click", (e) => e.preventDefault(), { once: true })
+  beforeEach(() => {
+    vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(() => undefined)
+    document.addEventListener("click", block, true)
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    document.removeEventListener("click", block, true)
+  })
+
+  it("a button's click and requestSubmit() submit the form once, valid, and with its button", async () => {
+    const saves: (string | undefined)[] = []
+    function Form() {
+      return (
+        <form
+          aria-label="card"
+          onSubmit={(e) => {
+            e.preventDefault()
+            saves.push((e.nativeEvent as SubmitEvent).submitter?.textContent ?? undefined)
+          }}
+        >
+          <input aria-label="title" required />
+          <button>Save</button>
+          <button formNoValidate>Draft</button>
+        </form>
+      )
+    }
+    renderWithGrist(<GristWidgetApp App={Form} options={{ requiredAccess: "full" }} />, { emulator: { document: presets.blank() } })
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }))
+    expect(saves).toEqual([])
+    fireEvent.click(screen.getByRole("button", { name: "Draft" }))
+    expect(saves).toEqual(["Draft"])
+    fireEvent.change(screen.getByLabelText("title"), { target: { value: "Fix the gate" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(saves).toEqual(["Draft", "Save"])
+    screen.getByRole<HTMLFormElement>("form", { name: "card" }).requestSubmit()
+    expect(saves).toEqual(["Draft", "Save", undefined])
+  })
+})

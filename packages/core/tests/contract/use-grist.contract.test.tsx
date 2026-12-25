@@ -792,6 +792,38 @@ describe("uploadAttachment", () => {
       fetchMock.mockRestore()
     }
   })
+
+  // Grist refuses an upload with the same words to a viewer, and to a visitor trying a copy who hasn't written yet.
+  const refusal = () => new Response('{"error":"No write access"}', { status: 403 })
+
+  it("refused to a viewer, says the document is read-only, as a refused write does", async () => {
+    const { w, emulator } = renderProbe({ requiredAccess: "full" }, withToken())
+    await untilReady(w)
+    emulator.state.readOnly = true
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => refusal())
+    try {
+      await settle(() => expect(w().uploadAttachment(new Blob(["x"]))).rejects.toThrow(/^No write access$/))
+      expect([w().readOnly, w().actionError, fetchMock.mock.calls.length]).toEqual([true, null, 1])
+    } finally {
+      fetchMock.mockRestore()
+    }
+  })
+
+  it("refused to a visitor trying a copy, goes to the copy, with its own token", async () => {
+    const { w, emulator } = renderProbe({ requiredAccess: "full" }, withToken())
+    await untilReady(w)
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      if (String(url).endsWith("auth=copy")) return new Response("[12]")
+      emulator.state.accessToken = { ...emulator.state.accessToken!, token: "copy" }
+      return refusal()
+    })
+    try {
+      await settle(async () => expect((await w().uploadAttachment(new Blob(["x"]))).ids).toEqual(["12"]))
+      expect([w().readOnly, w().actionStatus, fetchMock.mock.calls.length]).toEqual([false, "idle", 2])
+    } finally {
+      fetchMock.mockRestore()
+    }
+  })
 })
 
 describe("GristBoundary", () => {

@@ -30,6 +30,9 @@ each form can be judged.
   `expandRefs: false` beside it: a Grist before 1.7.12 ignores `cellFormat`
   and would send what a reference shows. There the column's type says what a
   list is. No option of the SDK names the form a cell travels in.
+  It takes a cell too, read before its column's type was known, as a widget
+  that declares no column gets them: the type then says what doesn't belong
+  in the column.
 - **A reference is its row's id, always,** and carries what its column shows in
   `shown`. No declaration changes what a reference reads as.
 - **One text,** `gristCellText(cell, column)`, as Grist's grid writes it.

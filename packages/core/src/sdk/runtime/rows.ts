@@ -32,10 +32,11 @@ export const CELLS: GristFetchSelectedOptions = { format: "columns", keepEncoded
 /** @internal A reference as what its column shows: a second read, there is no way to have both in one. */
 export const SHOWN: GristFetchSelectedOptions = { format: "columns", keepEncoded: true, cellFormat: "normal", expandRefs: true }
 
-/** Whether two values Grist sent are the same, lists and dicts by their items. */
-function same(a: unknown, b: unknown): boolean {
+/** @internal Whether two values are the same, lists and dicts by their items. */
+export function same(a: unknown, b: unknown): boolean {
   if (a === b) return true
   if (typeof a !== "object" || typeof b !== "object" || !a || !b) return false
+  if (a instanceof Date || b instanceof Date) return a instanceof Date && b instanceof Date && a.getTime() === b.getTime()
   if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((item, i) => same(item, b[i]))
   const keys = Object.keys(a)
   return keys.length === Object.keys(b).length && keys.every((key) => same((a as Raw)[key], (b as Raw)[key]))
@@ -168,8 +169,8 @@ export function checkColumnNames({ columns, cells }: { columns?: GristColumnsToM
   if (name) throw new Error(`grist-widget-sdk: a column can't be declared as "${name}", which mappedRecord keeps for the row's own. Give it another name; its title is what Grist shows.`)
 }
 
-/** The value a declared column gives a widget: what the cell holds, or its type's empty value; null for what isn't a value. */
-function plain(cell: GristCell, type?: string): unknown {
+/** @internal The value a declared column gives a widget: what the cell holds, or its type's empty value; null for what isn't a value. */
+export function plain(cell: GristCell, type?: string): unknown {
   switch (cell.kind) {
     case "list":
       return cell.value.map((item) => plain(item))

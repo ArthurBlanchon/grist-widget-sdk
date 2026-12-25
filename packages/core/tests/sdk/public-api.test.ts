@@ -22,6 +22,8 @@ const ROOT = [
   "useGristOptional",
   "useGristSchema",
   "useWidgetMetadata",
+  // A write that failed
+  "GristWriteError",
   // Cells
   "decodeGristValue",
   "encodeGristValue",

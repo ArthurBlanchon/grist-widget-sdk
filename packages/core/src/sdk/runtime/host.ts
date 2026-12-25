@@ -13,7 +13,7 @@
 
 import { basesOf } from "../helpers/column-types"
 import { normalizeWidgetInteraction } from "../helpers/grist-widget-interaction"
-import type { GristColumnsToMap, GristFetchSelectedOptions, GristWidgetColumnMap, GristWidgetInteraction } from "../types"
+import type { GristColumnsToMap, GristDocApi, GristFetchSelectedOptions, GristWidgetColumnMap, GristWidgetInteraction } from "../types"
 
 type Listener<T> = (value: T) => void
 
@@ -115,6 +115,9 @@ export const sectionReadOptions = (): GristFetchSelectedOptions => sectionRead
 export function setSectionRead(options: GristFetchSelectedOptions = DECODED): void {
   if (!recordStream.isBound() && !recordsStream.isBound()) sectionRead = options
 }
+
+/** @internal The section, as the browser holds it. */
+export const sectionView = () => (grist.docApi?.fetchSelectedTable ? grist.docApi : grist) as Required<Pick<GristDocApi, "fetchSelectedTable" | "fetchSelectedRecord">>
 
 export const recordStream = new HostStream<RecordPayload>((emit) => {
   grist.onRecord((record, mappings) => emit({ record, mappings: asMappings(mappings) }), sectionRead)

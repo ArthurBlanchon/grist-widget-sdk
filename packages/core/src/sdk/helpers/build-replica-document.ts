@@ -71,8 +71,10 @@ function pickColumnMeta(meta: ReplicaTableColumnMetaLite | undefined): GristRepl
   return out
 }
 
+/** Without `orThrow`, nothing where Grist refuses: a document's rows are still read without their columns' types. */
 export async function loadColumnMetadataByTable(
-  docApi: GristDocApi
+  docApi: GristDocApi,
+  orThrow = false
 ): Promise<Map<string, Map<string, ReplicaTableColumnMetaLite>>> {
   const byTable = new Map<string, Map<string, ReplicaTableColumnMetaLite>>()
   try {
@@ -144,8 +146,8 @@ export async function loadColumnMetadataByTable(
         visibleColRef,
       })
     }
-  } catch {
-    // Metadata is best-effort; document build still works from cell data alone.
+  } catch (err) {
+    if (orThrow) throw err
   }
   return byTable
 }

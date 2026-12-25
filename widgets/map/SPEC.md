@@ -94,6 +94,10 @@ countries without a base map. The countries' shapes are Natural Earth's
 - **AC-12** Given a base map that can't be fetched (its host is blocked, or
   doesn't answer within ten seconds), the points or the countries are drawn
   without it, and the header says so.
+- **AC-13** Given a cell that isn't a value (hidden by the access rules, an
+  error, a text in the Value column), a label or a category is shown as
+  Grist shows it (`CENSORED`, `#DIV/0!`), and a country's total leaves the
+  value out, the header saying how many are.
 
 ## Standard criteria
 

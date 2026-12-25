@@ -4,6 +4,8 @@ import { act } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, renderWithGrist, screen, waitFor, within } from "grist-widget-sdk/emulator/testing"
 
+import { readGristCell } from "grist-widget-sdk"
+
 import App, { widget } from "./App"
 import { readPalette } from "./palette"
 import { countryCountEntry } from "./countries-geojson"
@@ -85,6 +87,27 @@ describe("Map", () => {
     expect(within(counted).getByText("FR: Rows: 1")).toBeInTheDocument()
   })
 
+  it("AC-13 shows a label or a category in error or hidden as what it is, and counts no country by a value that isn't a number", async () => {
+    setup(POINTS, [
+      { Latitude: 1, Longitude: 1, Label: ["C"], Category: ["E", "ZeroDivisionError"] },
+      { Latitude: 2, Longitude: 2, Label: "Lyon", Category: null },
+    ])
+    await screen.findByText("2 points")
+    expect(within(screen.getByRole("list", { name: "Legend" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["#DIV/0!", "(no category)"])
+    fireEvent.click(screen.getByRole("button", { name: "point 1" }))
+    expect(within(await screen.findByRole("dialog")).getByText("CENSORED")).toBeInTheDocument()
+    cleanup()
+    setup(COUNTRIES, [
+      { Country: "FR", Value: 120 },
+      { Country: "FR", Value: ["C"] },
+      { Country: "GB", Value: ["C"] },
+    ])
+    expect(within(await screen.findByTestId("countries")).getByText("FR: Value: 120")).toBeInTheDocument()
+    expect(screen.queryByText(/^GB/)).not.toBeInTheDocument()
+    expect(screen.getByText("1 country · 120 in all")).toBeInTheDocument()
+    expect(screen.getByText("Not counted, 2 cells without a number: CENSORED")).toBeInTheDocument()
+  })
+
   it("AC-6 reads two- and three-letter country codes in any case", async () => {
     setup(COUNTRIES, [
       { Country: "fr", Value: 1 },
@@ -161,8 +184,8 @@ describe("Map", () => {
 
 describe('a choice "L" (#133)', () => {
   it("AC-1 labels a point with a list, its first \"L\" included", () => {
-    // Mapped records come decoded: ["L", "XL"] is the choices L and XL.
-    const { points } = pointsOf([{ id: 1, Latitude: 45.76, Longitude: 4.84, Label: ["L", "XL"], Category: ["L"] }])
+    const cells = { Latitude: readGristCell(45.76), Longitude: readGristCell(4.84), Label: readGristCell(["L", "L", "XL"], "ChoiceList"), Category: readGristCell(["L", "L"], "ChoiceList") }
+    const { points } = pointsOf([{ id: 1, cells }])
     expect(points[0]).toMatchObject({ label: "L, XL", category: "L" })
   })
 })

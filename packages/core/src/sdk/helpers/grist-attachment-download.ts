@@ -5,10 +5,16 @@ export type GristFetchedAttachment = {
   contentType: string
 }
 
-/** An attachment's bytes, and their content type. */
+/** An attachment's bytes, their content type, and its address. */
 export type GristFetchedAttachmentBlob = {
   blob: Blob
   contentType: string
+  /**
+   * The file's address, without a token: it downloads in the browser of a
+   * person signed in to Grist who may read the document. For a link's
+   * `data-address`, copied where the frame saves no file.
+   */
+  address: string
 }
 
 function attachmentIdFromObjectRecord(record: Record<string, unknown>): string | undefined {
@@ -150,7 +156,7 @@ export async function fetchAttachmentBlob(
 ): Promise<GristFetchedAttachmentBlob> {
   const url = await getAttachmentDownloadUrl(docApi, attachmentId, options)
   const { buffer, contentType } = await fetchBytesFromSignedAttachmentUrl(url)
-  return { blob: new Blob([buffer], { type: contentType }), contentType }
+  return { blob: new Blob([buffer], { type: contentType }), contentType, address: url.split("?")[0]! }
 }
 
 /** Download the `index`’th attachment in a cell (0-based). */

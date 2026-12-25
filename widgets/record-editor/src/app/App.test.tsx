@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest"
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, describe, expect, it, vi, onTestFinished } from "vitest"
 import { act, actionsOf, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument } from "grist-widget-sdk"
 
@@ -160,11 +160,23 @@ describe("Record editor", () => {
     expect(screen.getByText("Enter a number.")).toBeInTheDocument()
     expect(screen.getByLabelText("Hours")).toHaveAttribute("aria-invalid", "true")
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
-    type("Hours", "3,5")
+    type("Hours", "3.5")
     type("Visits", "1.5")
     expect(screen.queryByText("Enter a number.")).not.toBeInTheDocument()
     expect(screen.getByText("Enter a whole number.")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
+  })
+
+  it("AC-6 reads a number in the document's locale, which Grist writes in the widget's address", async () => {
+    window.history.replaceState(null, "", "/?culture=en-US")
+    onTestFinished(() => window.history.replaceState(null, "", "/"))
+    const { emulator } = setup()
+    await screen.findByLabelText("Hours")
+    type("Hours", "3,5")
+    expect(screen.getByText("Enter a number.")).toBeInTheDocument()
+    type("Hours", "1,234")
+    save()
+    await waitFor(() => expect(row(emulator, 1)?.Hours).toBe(1234))
   })
 
   it("AC-6 saves a row whose number field, left as it was, holds text", async () => {

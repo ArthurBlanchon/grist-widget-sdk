@@ -78,18 +78,24 @@ function noticeText(dir) {
  * Shipped means what the output holds: the modules the chunks render, the
  * assets' source files (a font), and the packages the widget's CSS
  * `@import`s (Tailwind, tw-animate-css, shadcn's CSS), which Tailwind
- * inlines. A build tool's licence is not the widget's. Not listed: the
- * workspace's own packages (grist-widget-sdk, _shared, MIT, this
+ * inlines. A build tool's licence is not the widget's. grist-widget-sdk is
+ * always listed, from npm or from this workspace: its NOTICE says whose
+ * code it adapts. Not listed: the workspace's other packages (MIT, this
  * repository's), and code a package vendors in its own files, which is
  * that package's to declare.
  */
 /** @param {() => ThirdParty[]} [added] */
 export function licencesPlugin(added = () => []) {
+  let root = ""
   return {
     name: "grist-widgets:licences",
     apply: "build",
+    configResolved(config) {
+      root = config.root
+    },
     generateBundle(_options, bundle) {
-      const dirs = new Set()
+      const sdk = packageDir("grist-widget-sdk", root)
+      const dirs = new Set(sdk ? [sdk] : [])
       const addFile = (id) => {
         const file = id.replace(/\\/g, "/").replace(/\?.*$/, "")
         const at = file.lastIndexOf("/node_modules/")

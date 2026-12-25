@@ -93,6 +93,18 @@ describe("create-grist-widget/oxlint, the rules a widget's oxlint.config.ts re-e
     expect(lint(code)).toEqual([])
   })
 
+  it("accepts a cell used as it was read, and conversions of what isn't one", () => {
+    const code = `
+      export const total = (rows: { Price: number | null }[]) => rows.reduce((sum, row) => sum + (row.Price ?? 0), 0)
+      export const midnight = (row: { Due: string }) => new Date(\`\${row.Due}T00:00\`)
+      export const typed = (input: { value: string }) => Number(input.value)
+      export const copy = (date: Date) => new Date(date)
+      export const largest = () => Number(Number.MAX_SAFE_INTEGER)
+      export const first = (items: string[]) => items[0] === "Low"
+    `
+    expect(lint(code)).toEqual([])
+  })
+
   it.each([
     ["the grist global", "export const n = () => grist.docApi", "never the grist global"],
     ["data rendered as HTML", "export const A = ({ h }: { h: string }) => <p dangerouslySetInnerHTML={{ __html: h }} />", "grist(no-html)"],
@@ -101,6 +113,12 @@ describe("create-grist-widget/oxlint, the rules a widget's oxlint.config.ts re-e
     ["a link straight from data", "export const A = ({ u }: { u: string }) => <a href={u}>a</a>", "goes through httpUrl()"],
     ["an image source built from data", "export const A = ({ u }: { u: string }) => <img src={`${u}?w=1`} alt='' />", "goes through httpUrl()"],
     ["a local httpUrl", "export const httpUrl = (u: string) => u", "import it, don't declare one"],
+    ["an amount converted by hand", "export const n = (row: { Price: unknown }) => Number(row.Price)", "grist(no-hand-parsing)"],
+    ["a cell converted by hand", "export const n = (row: { cells: { price: { value: string } } }) => parseFloat(row.cells.price as never)", "grist(no-hand-parsing)"],
+    ["an amount that may be missing", "export const n = (w: { mappedRecord?: { price: unknown } }) => Number(w.mappedRecord?.price ?? 0)", "grist(no-hand-parsing)"],
+    ["a day read as UTC's", "export const d = (row: { Due: string | null }) => new Date(row.Due!)", "grist(no-hand-parsing)"],
+    ["Grist's seconds", "export const d = (seconds: number) => new Date(seconds * 1000)", "grist(no-hand-parsing)"],
+    ["Grist's lists", "export const l = (cell: unknown[]) => (cell[0] === 'L' ? cell.slice(1) : cell)", "grist(no-hand-parsing)"],
     [
       "a hook called conditionally",
       "import { useState } from 'react'\nexport function A({ on }: { on: boolean }) { if (on) { const [a] = useState(1); return a } return null }",

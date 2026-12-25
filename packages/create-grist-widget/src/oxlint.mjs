@@ -44,5 +44,6 @@ export default {
     "grist/no-html": "error",
     "grist/http-url": "error",
     "grist/own-http-url": "error",
+    "grist/no-hand-parsing": "error",
   },
 }

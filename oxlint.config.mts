@@ -40,9 +40,14 @@ export default {
     },
     {
       // The SDK is what the widget rules send to: it reads the grist global
-      // and defines httpUrl().
+      // and Grist's cells, and defines httpUrl().
       files: ["packages/core/**"],
-      rules: { "no-restricted-globals": "off", "grist/http-url": "off", "grist/own-http-url": "off" },
+      rules: { "no-restricted-globals": "off", "grist/http-url": "off", "grist/own-http-url": "off", "grist/no-hand-parsing": "off" },
+    },
+    {
+      // The old reading of a cell. It goes with the last widget that uses it.
+      files: ["widgets/_shared/stored.ts", "widgets/_shared/read-only-cell.test.ts", "widgets/_shared/grist/{cell,fields}.{ts,tsx}"],
+      rules: { "grist/no-hand-parsing": "off" },
     },
     {
       // Plain JavaScript, which no type check reads. check.mjs passes

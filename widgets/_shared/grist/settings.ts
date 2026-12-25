@@ -1,0 +1,142 @@
+/**
+ * A widget's settings, declared: for each, the option it is saved in, its
+ * words and its default.
+ *
+ *   export const settings = defineSettings(messages, {
+ *     defaultScale: choice({ label: "defaultScale", of: ["daily", "weekly"], default: "weekly" }),
+ *     form: formFields({ label: "formTitle", hint: "formHint" }),
+ *   })
+ *   export const Settings = settingsView(settings)
+ *
+ * The widget reads them with `settings.read(w.widgetOptions)`: always a value
+ * the setting takes, its default when what is saved isn't one.
+ * `settingsView()` (settings-view.tsx) draws them, in Grist's "Open
+ * configuration", and saves them.
+ *
+ * A key is the option's name, in people's documents for good. Every word is a
+ * key of the widget's messages, a choice's values too.
+ */
+import type { CSSProperties } from "react"
+
+import type { GristMessages } from "grist-widget-sdk"
+
+/** `label` names the setting and `hint` says what it does. Settings of one `group`, one after another, are drawn under its title. */
+type Words<K> = { label: K; hint?: K; group?: K }
+
+export type ChoiceSetting<K, V> = Words<K> & { kind: "choice"; of: readonly V[]; default: V }
+export type SwitchSetting<K> = Words<K> & { kind: "switch"; default: boolean }
+export type NumberSetting<K, D> = Words<K> & { kind: "number"; whole?: boolean; min?: number; max?: number; default: D }
+export type TextSetting<K> = Words<K> & { kind: "text"; default: string }
+export type ColourSetting<K> = Words<K> & { kind: "colour"; default: null }
+
+/** The theme's categories, by their names, and "none" for no colour. */
+export const COLOURS = { "category-1": "blue", "category-2": "amber", "category-3": "green", "category-4": "rose", "category-5": "violet", "category-6": "cyan", none: "noColour" } as const
+export type Colour = keyof typeof COLOURS
+
+/** An item of a list: its id, as it is saved, its name, and the dot its colour is. */
+export type ListItem = { id: string; name: string; dot?: { className?: string; style?: CSSProperties } }
+type EachSetting<K> = NumberSetting<K, null> | ColourSetting<K>
+/**
+ * A list of items: their order, which are shown, and values for each. `order`
+ * and `hidden` name the options that hold a list of ids; a key of `each`, the
+ * option that holds a value by id. An id in none is shown, last.
+ */
+export type ListSetting<K, E> = Words<K> & {
+  kind: "list"
+  items: FormItems<K> | (() => readonly ListItem[])
+  order: string
+  hidden: string
+  each: E
+}
+/** The table's columns, but where the widget maps some to the column `mapped`: there, the mapping decides, and the settings say so (`hint`). */
+type FormItems<K> = { mapped?: string; hint?: K }
+
+export const choice = <const K extends string, const V extends string>(s: Words<K> & { of: readonly V[]; default: NoInfer<V> }): ChoiceSetting<K, V> => ({ kind: "choice", ...s })
+export const onOff = <const K extends string>(s: Words<K> & { default: boolean }): SwitchSetting<K> => ({ kind: "switch", ...s })
+/** A number, typed as in a cell of the document; one with a `max` has a `min`. Without a default, it may be left empty: null. */
+export const number = <const K extends string, D extends number | null = null>(
+  s: Words<K> & { whole?: boolean; default?: D } & ({ min?: number; max?: undefined } | { min: number; max: number }),
+): NumberSetting<K, D> => ({
+  kind: "number",
+  ...s,
+  default: (s.default ?? null) as D,
+})
+/** A line of text. */
+export const text = <const K extends string>(s: Words<K> & { default?: string }): TextSetting<K> => ({ kind: "text", ...s, default: s.default ?? "" })
+/** One of the theme's colours, or none; null, its default, is the widget's own choice. */
+export const colour = <const K extends string>(s: Words<K>): ColourSetting<K> => ({ kind: "colour", ...s, default: null })
+/** Items to put in order, to show or hide, each with values of its own. `items` is a hook. */
+export const list = <const K extends string, const E extends Readonly<Record<string, EachSetting<string>>>>(
+  s: Words<K> & { items: () => readonly ListItem[]; order: string; hidden: string; each: E },
+): ListSetting<K, E> => ({ kind: "list", ...s })
+/** The fields of a row's form (form-settings.tsx): the table's columns, or those mapped to `mapped`. */
+export const formFields = <const K extends string>(s: Words<K> & { mapped?: string; mappedHint?: K }): ListSetting<K, Record<never, never>> => {
+  const { mapped, mappedHint, ...words } = s
+  return {
+    kind: "list",
+    ...words,
+    items: { mapped, hint: mappedHint },
+    order: "formOrder",
+    hidden: "formHidden",
+    each: {},
+  }
+}
+
+export type LineSetting<K> = ChoiceSetting<K, K> | SwitchSetting<K> | NumberSetting<K, number | null> | TextSetting<K> | ColourSetting<K>
+export type AnySetting<K> = LineSetting<K> | ListSetting<K, Readonly<Record<string, EachSetting<K>>>>
+
+type ValueOf<S> =
+  S extends ChoiceSetting<string, infer V> ? V
+  : S extends SwitchSetting<string> ? boolean
+  : S extends NumberSetting<string, infer D> ? (D extends number ? number : number | null)
+  : S extends TextSetting<string> ? string
+  : S extends ColourSetting<string> ? Colour | null
+  : S extends ListSetting<string, infer E> ? { order: string[]; hidden: string[] } & { [P in keyof E]: Record<string, NonNullable<ValueOf<E[P]>>> }
+  : never
+export type SettingsValues<S> = { [P in keyof S]: ValueOf<S[P]> }
+
+export type Settings<S> = {
+  all: S
+  messages: Readonly<Record<string, GristMessages>>
+  read: (options: Readonly<Record<string, unknown>> | null | undefined) => SettingsValues<S>
+}
+
+/** A saved value, when the setting takes it; undefined otherwise. */
+export function taken(setting: LineSetting<string>, saved: unknown): string | number | boolean | undefined {
+  switch (setting.kind) {
+    case "choice":
+      return setting.of.find((v) => v === saved)
+    case "switch":
+      return typeof saved === "boolean" ? saved : undefined
+    case "number":
+      return typeof saved === "number" && saved >= (setting.min ?? -Infinity) && saved <= (setting.max ?? Infinity) && (!setting.whole || Number.isInteger(saved)) ? saved : undefined
+    case "text":
+      return typeof saved === "string" ? saved : undefined
+    case "colour":
+      return typeof saved === "string" && Object.hasOwn(COLOURS, saved) ? saved : undefined
+  }
+}
+
+/** The ids an option holds, each once. */
+export const idsIn = (saved: unknown): string[] => (Array.isArray(saved) ? [...new Set(saved.filter((id) => typeof id === "string"))] : [])
+/** The values an option holds, by id. */
+export const valuesIn = (saved: unknown): Readonly<Record<string, unknown>> => (saved && typeof saved === "object" && !Array.isArray(saved) ? (saved as Record<string, unknown>) : {})
+
+/** Declares a widget's settings, in the order they are drawn. */
+export function defineSettings<K extends string, const S extends Readonly<Record<string, AnySetting<K>>>>(messages: Readonly<Record<string, GristMessages<K>>>, settings: S): Settings<S> {
+  return {
+    all: settings,
+    messages: messages as Settings<S>["messages"],
+    read: (options) => {
+      const value = (key: string, setting: AnySetting<string>) => {
+        if (setting.kind !== "list") return taken(setting, options?.[key]) ?? setting.default
+        const each = Object.entries(setting.each).map(([option, one]) => [
+          option,
+          Object.fromEntries(Object.entries(valuesIn(options?.[option])).filter(([, saved]) => taken(one, saved) !== undefined)),
+        ])
+        return { order: idsIn(options?.[setting.order]), hidden: idsIn(options?.[setting.hidden]), ...Object.fromEntries(each) }
+      }
+      return Object.fromEntries(Object.entries(settings).map(([key, setting]) => [key, value(key, setting)])) as SettingsValues<S>
+    },
+  }
+}

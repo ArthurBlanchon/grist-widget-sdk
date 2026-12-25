@@ -386,6 +386,8 @@ export function createGristApi(runtime: GristRuntime): GristApi {
           runtime.update({ optionsWritten: null })
           throw err
         })
+        // Grist sends them back a moment later: until then, the widget would still read the old ones.
+        runtime.update({ widgetOptions: readWidgetOptions(next, runtime.options).options })
       })
       patching = run.catch(() => undefined)
       return run

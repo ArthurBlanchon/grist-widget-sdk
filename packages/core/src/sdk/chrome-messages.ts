@@ -75,8 +75,10 @@ const en = {
 
   settingsTitle: "Settings",
   settingsBack: "Back to widget",
+  settingsForAll: "For everyone who uses this section.",
   settingsDraft: "Settings changed. If you haven't yet, click Save at the top of this section to keep them for everyone.",
   settingsReadOnly: "The document is open read-only: settings can't be saved.",
+  aboutWidget: "About this widget",
 }
 
 export type GristChromeMessages = Readonly<Record<keyof typeof en, string>>
@@ -141,8 +143,10 @@ const fr: GristChromeMessages = {
   settingsTitle: "Paramètres",
   // Not « Retour »: Grist's French interface uses it for Revert, next to Enregistrer.
   settingsBack: "Revenir au widget",
+  settingsForAll: "Pour tous ceux qui utilisent cette section.",
   settingsDraft: "Paramètres modifiés. Si ce n'est pas encore fait, cliquez sur Enregistrer en haut de cette section pour les garder pour tous.",
   settingsReadOnly: "Le document est ouvert en lecture seule : les paramètres ne peuvent pas être enregistrés.",
+  aboutWidget: "À propos de ce widget",
 }
 
 /** Each language's chrome. */

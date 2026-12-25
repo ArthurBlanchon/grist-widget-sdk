@@ -1,15 +1,15 @@
 import { Suspense, useEffect, useId, useRef, type ComponentType, type CSSProperties, type KeyboardEvent } from "react"
 
 import { useChromeMessages } from "../../sdk/chrome-messages"
-import { WidgetCrashBoundary } from "./report-problem"
+import { AboutWidget, WidgetCrashBoundary } from "./report-problem"
 import { tokens } from "./tokens"
 
 /**
  * The Settings view's panel (settings-view.tsx), while the configuration is
  * open: a header (an outlined "Back to widget" on the left, "Settings" in
- * the middle), the reminders, then the widget's `Settings`, scrolling. The
- * first field takes the focus; Escape closes, unless a popover inside
- * took it.
+ * the middle), the reminders, then the widget's `Settings` and "About this
+ * widget", scrolling. The first field takes the focus; Escape closes, unless
+ * a popover inside took it.
  */
 export default function SettingsPanel({
   Settings,
@@ -63,8 +63,9 @@ export default function SettingsPanel({
             <WarningIcon />
             <span>{t.settingsDraft}</span>
           </p>
-        ) : null}
-        {readOnly ? <p style={NOTE}>{t.settingsReadOnly}</p> : null}
+        ) : (
+          <p style={NOTE}>{readOnly ? t.settingsReadOnly : t.settingsForAll}</p>
+        )}
         {/* ADR 0017: options from a newer version, or not migrated, are never written over. */}
         {issue ? (
           <p role="alert" style={ISSUE}>
@@ -72,12 +73,15 @@ export default function SettingsPanel({
           </p>
         ) : null}
       </div>
-      <div ref={body} style={BODY}>
-        <WidgetCrashBoundary>
-          <Suspense fallback={null}>
-            <Settings />
-          </Suspense>
-        </WidgetCrashBoundary>
+      <div style={BODY}>
+        <div ref={body}>
+          <WidgetCrashBoundary>
+            <Suspense fallback={null}>
+              <Settings />
+            </Suspense>
+          </WidgetCrashBoundary>
+        </div>
+        <AboutWidget />
       </div>
     </div>
   )
@@ -96,7 +100,7 @@ const PANEL: CSSProperties = {
   flexDirection: "column",
   background: tokens.background,
   color: tokens.foreground,
-  fontSize: "0.875rem",
+  fontSize: "var(--text-sm, 0.875rem)",
   lineHeight: 1.5,
 }
 
@@ -104,7 +108,7 @@ const HEADER: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   gap: "0.75rem",
-  padding: "0.75rem 1rem",
+  padding: "0.75rem",
   borderBottom: `1px solid ${tokens.border}`,
 }
 
@@ -116,7 +120,7 @@ const HEADER: CSSProperties = {
  * the theme's accent. Class names are the SDK's own (gws-).
  */
 const HEADER_CSS = `
-.gws-settings-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.5rem; }
+.gws-settings-bar { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.5rem; }
 .gws-settings-back {
   justify-self: start; white-space: nowrap; padding: 0.375rem 0.75rem;
   border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: ${tokens.radius};
@@ -124,7 +128,7 @@ const HEADER_CSS = `
 }
 .gws-settings-back:hover { background: var(--accent, rgb(0 0 0 / 0.05)); }
 .gws-settings-back:focus-visible { outline: 2px solid var(--ring, ${tokens.foreground}); outline-offset: 2px; }
-.gws-settings-title { margin: 0; min-width: 0; font-size: 1rem; font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }
+.gws-settings-title { margin: 0; min-width: 0; font-size: var(--text-base, 1rem); font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }
 @container gws-settings (max-width: 22rem) {
   .gws-settings-bar { grid-template-columns: auto minmax(0, 1fr); }
   .gws-settings-balance { display: none; }
@@ -145,7 +149,7 @@ const NOTE: CSSProperties = { margin: 0, color: tokens.mutedForeground }
 
 const ISSUE: CSSProperties = { margin: 0, color: tokens.destructive }
 
-const BODY: CSSProperties = { flex: 1, minHeight: 0, overflowY: "auto", padding: "1rem" }
+const BODY: CSSProperties = { flex: 1, minHeight: 0, overflowY: "auto", padding: "0.75rem" }
 
 function WarningIcon() {
   return (

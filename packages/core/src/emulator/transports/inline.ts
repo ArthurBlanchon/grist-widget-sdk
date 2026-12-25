@@ -58,7 +58,10 @@ export type InlineGristGlobal = {
   clearOptions: () => Promise<void>
   setCursorPos: (pos: GristCursorPos) => Promise<void>
   setSelectedRows: (rowIds: number[] | null) => Promise<void>
-  fetchSelectedTable: (options?: GristFetchSelectedOptions) => Promise<Record<string, unknown[]>>
+  fetchSelectedTable: {
+    (options: GristFetchSelectedOptions & { format: "rows" }): Promise<Record<string, unknown>[]>
+    (options?: GristFetchSelectedOptions): Promise<Record<string, unknown[]>>
+  }
   fetchSelectedRecord: (rowId: number, options?: GristFetchSelectedOptions) => Promise<Record<string, unknown>>
   docApi: {
     getDocName: () => Promise<string>
@@ -66,7 +69,7 @@ export type InlineGristGlobal = {
     fetchTable: (tableId: string) => Promise<Record<string, unknown[]>>
     applyUserActions: (actions: unknown[][], options?: { desc?: string }) => Promise<{ retValues: unknown[] }>
     getAccessToken?: (options?: { readOnly?: boolean }) => Promise<{ token: string; baseUrl: string }>
-    fetchSelectedTable: (options?: GristFetchSelectedOptions) => Promise<Record<string, unknown[]>>
+    fetchSelectedTable: InlineGristGlobal["fetchSelectedTable"]
     fetchSelectedRecord: (rowId: number, options?: GristFetchSelectedOptions) => Promise<Record<string, unknown>>
   }
   selectedTable: GristTableOperations
@@ -431,8 +434,7 @@ export function createInlineTransport(
 
     setCursorPos: (pos) => api.GristView.setCursorPos(pos),
     setSelectedRows: (rowIds) => api.GristView.setSelectedRows(rowIds),
-    fetchSelectedTable: (opts) =>
-      fetchSelectedTableShaped(opts) as Promise<Record<string, unknown[]>>,
+    fetchSelectedTable: fetchSelectedTableShaped as InlineGristGlobal["fetchSelectedTable"],
     fetchSelectedRecord: (rowId, opts) => api.GristView.fetchSelectedRecord(rowId, coerceFetchOptions(opts)),
 
     docApi: {
@@ -441,8 +443,7 @@ export function createInlineTransport(
       fetchTable: (id) => api.GristDocAPI.fetchTable(id),
       applyUserActions: (actions, options) => api.GristDocAPI.applyUserActions(actions, options),
       getAccessToken: (opts) => api.GristDocAPI.getAccessToken(opts),
-      fetchSelectedTable: (opts) =>
-        fetchSelectedTableShaped(opts) as Promise<Record<string, unknown[]>>,
+      fetchSelectedTable: fetchSelectedTableShaped as InlineGristGlobal["fetchSelectedTable"],
       fetchSelectedRecord: (rowId, opts) =>
         api.GristView.fetchSelectedRecord(rowId, coerceFetchOptions(opts)),
     },

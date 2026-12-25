@@ -33,7 +33,7 @@ link it from where the decision is applied.
 | [0020](../history/decisions/0020-agents-on-issues.md) | What agents do to issues on their own (superseded by 0034) |
 | [0021](./0021-chrome-language.md) | The SDK's chrome speaks the languages the widget declares |
 | [0022](./0022-declared-references-read-ids.md) | A declared reference column reads as row ids |
-| [0023](./0023-template-is-the-only-start.md) | The template is the only starting point; examples/ is retired |
+| [0023](./0023-template-is-the-only-start.md) | The template is the only starting point; examples/ is retired (amended: the shared components are served as a shadcn registry item) |
 | [0024](../history/decisions/0024-release-0.8-before-m5-m7.md) | 0.8.0 ships once the refactoring is done; M5 and M7 follow it (superseded by 0034) |
 | [0025](./0025-widget-hosting-growth.md) | Hosting that holds at 100 widgets: each major's newest version only |
 | [0026](../history/decisions/0026-one-maintenance-model.md) | One way to maintain a widget, in the catalog or in its own repository (amended 2026-12-12: no scheduled "Unreleased widget changes" pull request) (superseded by 0034) |

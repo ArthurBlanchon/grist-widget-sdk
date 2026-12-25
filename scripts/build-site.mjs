@@ -45,6 +45,7 @@ import { projectFunctions, routingFiles } from "./site/routing.mjs"
 import { devPointerPage, siteTarget } from "./site/targets.mjs"
 import { assess, measure } from "./site/budget.mjs"
 import { writeSiteCatalog } from "./widgets/catalog.mjs"
+import { writeRegistry } from "./widgets/registry.mjs"
 import { declaredVersions, latestVersion, majorChannels, RELEASE_BRANCH, releasedVersions, supersededVersions, unreleased } from "./widgets/dist.mjs"
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..")
@@ -336,6 +337,16 @@ for (const file of ["catalog.json", "grist-widgets.json"]) {
   }
 }
 writeSiteCatalog(join(outDir, "widgets"), siteUrl, { channels: catalogChannels })
+
+// The catalog's component library as a shadcn registry item, from
+// widgets/_shared/ at this commit (scripts/widgets/registry.mjs):
+// `shadcn add <origin>/r/grist.json` writes it into a widget made from the
+// template. The item names no origin, so each origin's copy is whole.
+if (existsSync(join(outDir, "r"))) {
+  console.error("::error::r/ collides with a page of apps/www. Refusing to publish.")
+  process.exit(1)
+}
+console.log(`\nRegistry: ${writeRegistry(join(outDir, "r"))}`)
 
 // Every routing file in ./site is written below, by this script. One in what
 // the docs, the widgets, grist-static or the template preview built would

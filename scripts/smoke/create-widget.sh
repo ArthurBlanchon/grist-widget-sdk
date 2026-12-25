@@ -193,6 +193,17 @@ PLAN="$( cd "$PROJECT" && node_modules/.bin/grist-widget-deploy plan --site "$WO
 echo "   deploy plan for dev: $PLAN"
 echo "$PLAN" | grep -q '"context":"dev"' || { echo "::error::the scaffold's grist-widget-deploy didn't plan a dev deploy: $PLAN"; exit 1; }
 
+echo "   checking the catalog's components install into the scaffold (the registry item the site serves)"
+# The item is what widgets/_shared/grist/ imports (scripts/widgets/registry.mjs).
+# A component that came to need something a widget made from the template
+# lacks (an alias, a theme token, a package) fails here, not at a builder's.
+node "$REPO_ROOT/scripts/widgets/registry.mjs" "$WORK/registry/grist.json"
+( cd "$PROJECT" && pnpm exec shadcn add "$WORK/registry/grist.json" --yes --overwrite )
+test -f "$PROJECT/src/components/grist/field.tsx" || { echo "::error::shadcn add did not write the Grist components into src/components/grist/"; exit 1; }
+grep -q -- "--category-1" "$PROJECT/src/index.css" || { echo "::error::shadcn add did not add the catalog's theme tokens to src/index.css"; exit 1; }
+! grep -rnE "@shared/|@/registry/" "$PROJECT/src" || { echo "::error::an installed file still imports through the catalog's alias or the registry's"; exit 1; }
+( cd "$PROJECT" && pnpm run typecheck && pnpm run lint && pnpm run build )
+
 echo "== 6/6 exercise upgrade/init, and the retired list/use/--example, against the packed CLI tarball"
 
 echo "   list, use and --example are retired, pointing to the catalog"

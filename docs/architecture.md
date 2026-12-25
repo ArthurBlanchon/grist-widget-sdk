@@ -108,6 +108,11 @@ break the docs deploy.
   [ADR 0008](./decisions/0008-shared-design-system.md)). The site's lists,
   `/widgets/catalog.json` and Grist's `/widgets/grist-widgets.json`, are
   generated from the specs ([ADR 0014](./decisions/0014-catalog-lists.md)).
+- **The shared library**, `widgets/_shared/grist/` (a field and a cell per
+  Grist column type, the form, the settings, the page frame), is also served
+  as one shadcn registry item, `/r/grist.json`, for a widget made from the
+  template: what `grist/` imports, written by the site's build
+  (`scripts/widgets/registry.mjs`).
 - **A release is built once** into the `widgets-dist` branch, which keeps
   every one. A document installs the major's channel, `/v<major>/`; `/dev/`
   serves `main` ([ADR 0013](./decisions/0013-widget-channels.md)). The site

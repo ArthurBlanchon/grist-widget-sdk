@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react"
+import { useRef, useState, type DragEvent, type FormEvent } from "react"
 
-import { defineGristWidget, gristInputText, parseGristInput, useMessages, type GristTranslate } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, gristInputText, parseGristInput, useMessages, type GristCell, type GristTranslate } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
 import { reportUrl } from "@shared/report-url"
+import { useFileNames } from "@shared/grist/files"
+import { messages as shared } from "@shared/grist/messages"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { readLimits, refusal, type Limits } from "./limits"
@@ -20,45 +22,47 @@ export const widget = defineGristWidget({
   requiredAccess: "full",
   // It shows the row selected in another section: unlinked, it would show one row for good.
   requiredLinking: "target",
+  cells: true,
   columns: [{ name: "Files", type: "Attachments", title: "Attachments column" }],
 })
 
-type Named = { id: number; name: string }
+/** The files a cell holds, or null when it holds something else: it is hidden, an error, a text. */
+const filesIn = (cell: GristCell): readonly number[] | null => (cell.kind === "refs" ? cell.value : cell.kind === "empty" ? [] : null)
 
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
+  const s = useMessages(shared)
   const limits = readLimits(w.widgetOptions)
   const row = w.record
-  const current = w.mappedRecord?.Files ?? []
-  const currentKey = current.join(",")
-
-  const [names, setNames] = useState<ReadonlyMap<number, string>>(new Map())
+  const cell = w.mappedRecord?.cells.Files ?? { kind: "empty" }
+  const files = filesIn(cell)
+  const name = useFileNames(w.fetchRows, files ?? [])
   const [uploading, setUploading] = useState(0)
   const [problems, setProblems] = useState<string[]>([])
   const [over, setOver] = useState(false)
   const [settings, setSettings] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
 
-  // The files' names, from Grist's attachments table, whenever the row's files change.
-  const { fetchRows } = w
-  useEffect(() => {
-    if (!currentKey) return
-    let live = true
-    fetchRows("_grist_Attachments").then(
-      (rows) => live && setNames(new Map(rows.map((r) => [r.id, typeof r.fileName === "string" ? r.fileName : `#${r.id}`]))),
-      () => undefined,
-    )
-    return () => {
-      live = false
-    }
-  }, [fetchRows, currentKey])
-
   // The columns bring the document's locale, which the size is typed in, to a widget saved in the document.
-  const toggleSettings = () => w.listColumns(w.currentTableId ?? "").catch(() => []).then(() => setSettings((s) => !s))
+  const toggleSettings = () => w.listColumns(w.currentTableId ?? "").catch(() => []).then(() => setSettings((shown) => !shown))
 
-  const files: Named[] = current.map((id) => ({ id, name: names.get(id) ?? `#${id}` }))
   const busy = uploading > 0
+  const notFiles = (held: GristCell) => (held.kind === "hidden" ? s("hiddenField") : t("notFiles", { value: gristCellText(held) }))
+
+  const writing = useRef<Promise<void>>(Promise.resolve())
+  /** Changes the row's files as they are when they are written, one change after another: someone may have added one since. */
+  function change(to: (files: readonly number[]) => number[]) {
+    const write = async () => {
+      if (!row) return
+      const seen = (await w.fetchRows()).find((r) => r.id === row.id) ?? row
+      const held = seen.cells[String(w.mappings.Files)] ?? { kind: "empty" }
+      const now = filesIn(held)
+      if (!now) throw new Error(notFiles(held))
+      await w.updateRecord(row.id, { Files: to(now) }, { seen, alert: false })
+    }
+    return (writing.current = writing.current.then(write, write))
+  }
 
   async function add(list: FileList | File[]) {
     if (!row || busy) return
@@ -72,11 +76,10 @@ export default function App() {
     try {
       const ids: number[] = []
       for (const file of accepted) {
-        const up = await w.uploadAttachment(file, { fileName: file.name })
+        const up = await w.uploadAttachment(file, { fileName: file.name, alert: false })
         ids.push(...up.ids.map(Number))
       }
-      const next = [...current, ...ids.filter((id) => !current.includes(id))]
-      await w.updateRecord(row.id, { Files: next })
+      await change((now) => [...now, ...ids.filter((id) => !now.includes(id))])
     } catch (err) {
       setProblems([...said, t("failed", { error: err instanceof Error ? err.message : String(err) })])
     } finally {
@@ -85,10 +88,9 @@ export default function App() {
   }
 
   async function remove(id: number) {
-    if (!row) return
-    const next = current.filter((x) => x !== id)
+    setProblems([])
     try {
-      await w.updateRecord(row.id, { Files: next.length ? next : null })
+      await change((now) => now.filter((x) => x !== id))
     } catch (err) {
       setProblems([t("failed", { error: err instanceof Error ? err.message : String(err) })])
     }
@@ -103,6 +105,7 @@ export default function App() {
   if (!row) {
     return <WidgetShell><WidgetNote>{t("noRow")}</WidgetNote></WidgetShell>
   }
+  if (!files) return <WidgetShell><WidgetNote>{notFiles(cell)}</WidgetNote></WidgetShell>
 
   return (
     <WidgetShell>
@@ -157,10 +160,10 @@ export default function App() {
       <section aria-label={t("files")} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
         {files.length === 0 ? <p className="text-sm text-muted-foreground">{t("none")}</p> : null}
         <ul className="flex flex-col gap-1">
-          {files.map((f) => (
-            <li key={f.id} className="flex items-center gap-2 rounded-md border px-3 py-1">
-              <span className="min-w-0 flex-1 truncate text-sm">{f.name}</span>
-              <Button type="button" size="sm" variant="ghost" aria-label={t("remove", { name: f.name })} onClick={() => void remove(f.id)}>
+          {files.map((id) => (
+            <li key={id} className="flex items-center gap-2 rounded-md border px-3 py-1">
+              <span className="min-w-0 flex-1 truncate text-sm">{name(id)}</span>
+              <Button type="button" size="sm" variant="ghost" aria-label={t("remove", { name: name(id) })} onClick={() => void remove(id)}>
                 {t("removeShort")}
               </Button>
             </li>

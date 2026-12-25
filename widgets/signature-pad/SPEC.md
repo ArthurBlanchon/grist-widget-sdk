@@ -43,14 +43,16 @@ its panel, Data): while its section follows none, it says so.
   on a white page whatever the theme, and put in the row's Signature cell
   in place of a previous one.
 - **AC-3** Given SignedBy and SignedAt columns, Save writes the typed name
-  and the time of signing in the same write.
+  and the time of signing in the same write; a Date column gets the
+  signer's own day.
 - **AC-4** Given Clear, the pad is empty again.
 - **AC-5** Given the keyboard, a signature can be typed instead of drawn:
   the typed name becomes the signature.
 - **AC-6** Given a signed row, the widget shows its signature with who
-  signed it and when; Sign again starts a new one.
-- **AC-7** Given an upload that fails, the widget shows the error and the
-  row is unchanged.
+  signed it and when, in the column's own format; Sign again starts a new
+  one.
+- **AC-7** Given an upload that fails, the widget shows the error once and
+  the row is unchanged.
 - **AC-8** Given no selected row, the widget says so.
 - **AC-9** Given a browser that prefers French, the widget's text is in
   French.
@@ -59,6 +61,12 @@ its panel, Data): while its section follows none, it says so.
   `packages/core/tests/app/messages.test.tsx` and
   `widgets/_shared/i18n.test.ts`)
 - **AC-10** Given a signer's name that is HTML, it is shown as text.
+- **AC-11** Given a row that someone else signs or changes while the pad is
+  in use, the pad stays, and Save says so and writes nothing; Save again
+  replaces it.
+- **AC-12** Given a Signature cell that the document's access rules hide
+  from the person, or that holds something else than files, the widget says
+  so and takes no signature: it would replace what the cell holds.
 
 ## Standard criteria
 

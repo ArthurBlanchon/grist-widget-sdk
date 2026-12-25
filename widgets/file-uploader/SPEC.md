@@ -51,8 +51,8 @@ names from Grist's attachments table.
   saved in its options, and apply at once.
 - **AC-6** Given a file in the row's list, Remove takes it out of the
   row's cell.
-- **AC-7** Given an upload that fails, the widget shows the error and the
-  row's cell is unchanged.
+- **AC-7** Given an upload that fails, the widget shows the error, once, and
+  the row's cell is unchanged.
 - **AC-8** Given no selected row, the widget says so and takes no files.
 - **AC-9** Given a browser that prefers French, the widget's text is in
   French.
@@ -63,6 +63,11 @@ names from Grist's attachments table.
 - **AC-10** Given a file name that is HTML, it is shown as text.
 - **AC-11** Given files being uploaded, the widget says how many, and takes
   no other files until they are done.
+- **AC-12** Given a file that someone else adds to the row or takes out of it
+  meanwhile, or two changes made at once, each change is kept.
+- **AC-13** Given a cell that the document's access rules hide from the
+  person, or that holds something else than files, the widget says so and
+  takes no files: it would replace what the cell holds.
 
 ## Standard criteria
 

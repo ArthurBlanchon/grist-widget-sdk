@@ -97,6 +97,10 @@ function looksLikeDateTimeColumn(column?: GristReplicaColumn): boolean {
  * for type-aware decoding (e.g. `Date` columns return `Date` even when stored as a number).
  * A DateTime's `Date` carries its column's `timezone`. A cell the document's
  * access rules hide is `{ __censored: true }`, whatever its column's type.
+ *
+ * It takes a cell as Grist stores it (`docApi.fetchTable`, a read with
+ * `keepEncoded`), not one the plugin API already decoded: a decoded list of
+ * one choice, `["C"]`, would read as a hidden cell.
  */
 export function decodeGristValue(value: unknown, column?: GristReplicaColumn): GristDecodedValue {
   if (value === null || value === undefined) return null

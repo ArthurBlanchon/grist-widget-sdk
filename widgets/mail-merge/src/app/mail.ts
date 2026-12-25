@@ -14,13 +14,11 @@ export function fill(template: string, cell: (name: string) => string | null): {
 }
 
 /**
- * The cell's addresses, separated by commas, semicolons or line breaks.
+ * The addresses in a cell's text, separated by commas, semicolons or line breaks.
  * Only plain addresses are kept: no spaces, and none of the characters
  * that would end an address in a link (`?`, `&`, `#`, `%`, `,`, `;`).
  */
-export function recipients(value: unknown): string[] {
-  // The section's cell, decoded: an "L" is a value (#133).
-  const text = Array.isArray(value) ? value.join(",") : value === null || value === undefined ? "" : String(value)
+export function recipients(text: string): string[] {
   return text
     .split(/[,;\n]/)
     .map((s) => s.trim())

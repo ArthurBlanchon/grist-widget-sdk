@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, GristWriteError, useMessages, useWidgetLanguage, type GristCell, type GristColumnInfo, type GristRow } from "grist-widget-sdk"
 
+import { cellLine, useCellLabels } from "@shared/grist/cell"
+import { messages as shared } from "@shared/grist/messages"
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
@@ -14,7 +16,6 @@ import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { DEFAULTS, fill, link, LONG_LINK, recipients, type Client } from "./mail"
 import { messages } from "./messages"
-import { readCells, readColumns, textOf, type TableCells, type TableColumns } from "./table"
 
 export const widget = defineGristWidget({
   title: "Mail merge",
@@ -22,6 +23,7 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "full",
+  cells: true,
   // Options carry their version (ADR 0017): version 1, read as before.
   optionsVersion: 1,
   columns: [
@@ -34,9 +36,15 @@ const CLIENTS: Client[] = ["mailto", "gmail", "outlook"]
 /** The rows the list shows at a time: Open the next one goes through all of them. */
 const PAGE = 100
 
+/** Whether a row's e-mail was sent; null when the access rules hide the log. */
+const sentOf = (cell: GristCell | undefined): boolean | null =>
+  !cell || cell.kind === "empty" ? false : cell.kind === "hidden" ? null : cell.kind === "bool" ? cell.value : true
+
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
+  const common = useMessages(shared)
+  const yesNo = useCellLabels()
   const locale = useWidgetLanguage()
   const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
   const opts = w.widgetOptions ?? {}
@@ -62,46 +70,37 @@ export default function App() {
 
   // Grist sends a mapped widget only its mapped columns: the others, which the
   // placeholders name, come from the table itself (full access, its access
-  // rules applied): its columns once, its cells again on each change.
-  const { listColumns, fetchRows, records, currentTableId: tableId } = w
-  const [readTable, setReadTable] = useState<TableColumns | null>(null)
-  const [cells, setCells] = useState<TableCells | null>(null)
+  // rules applied), again on each change.
+  const { listColumns, fetchRows, mappedRecords, currentTableId: tableId } = w
+  const [read, setRead] = useState<{ tableId: string; columns: ReadonlyMap<string, GristColumnInfo>; rows: ReadonlyMap<number, GristRow> } | null>(null)
   useEffect(() => {
     if (!tableId) return
     let live = true
-    readColumns(tableId, listColumns).then((read) => live && setReadTable(read), (err: unknown) => live && failed(err))
-    return () => {
-      live = false
-    }
-    // failed only writes the message.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [listColumns, tableId])
-  const table = readTable?.tableId === tableId ? readTable : null
-  useEffect(() => {
-    if (!table) return
-    let live = true
-    readCells(table, fetchRows).then((read) => live && setCells(read), (err: unknown) => live && failed(err))
+    Promise.all([listColumns(tableId), fetchRows(tableId)]).then(
+      ([columns, rows]) => live && setRead({ tableId, columns: new Map(columns.map((c) => [c.colId, c])), rows: new Map(rows.map((r) => [r.id, r])) }),
+      (err: unknown) => live && failed(err),
+    )
     return () => {
       live = false
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- failed only writes the message
-  }, [fetchRows, table, records])
-  const read = useMemo(() => (table && cells?.tableId === table.tableId ? { ...cells, columns: table.columns } : null), [table, cells])
-  const sentType = sentCol ? (read?.columns.get(sentCol)?.type?.split(":")[0] ?? null) : null
+  }, [listColumns, fetchRows, tableId, mappedRecords])
+  const table = read?.tableId === tableId ? read : null
 
   const mails = useMemo(
     () =>
       // Nothing to open before the table is read: the e-mail would miss its cells.
-      (records ?? [])
-        .filter((r) => read?.rows.has(r.id))
-        .map((r) => ({ id: r.id, to: emailCol ? recipients(r[emailCol]) : [], sent: sentCol ? Boolean(r[sentCol]) : false })),
-    [records, read, emailCol, sentCol],
+      (mappedRecords ?? [])
+        .filter((r) => table?.rows.has(r.id))
+        .map((row) => ({ id: row.id, row, to: recipients(gristCellText(row.cells.Email)), sent: sentOf(row.cells.Sent) })),
+    [mappedRecords, table],
   )
   /** A row's e-mail, written only for the ones on screen: a table is thousands of rows, and each key typed changes them all. */
   const compose = ({ id, to }: (typeof mails)[number]) => {
     const cell = (name: string) => {
-      const column = read?.columns.get(name)
-      return read && column ? textOf(read.rows.get(id) ?? {}, name, column, read, locale) : null
+      const column = table?.columns.get(name)
+      const held = column && table?.rows.get(id)?.cells[name]
+      return held ? cellLine(held, column, yesNo) : null
     }
     const subj = fill(s, cell)
     const text = fill(b, cell)
@@ -110,7 +109,7 @@ export default function App() {
   const shown = mails.find((m) => m.id === w.record?.id) ?? mails[0]
   const selected = shown && compose(shown)
   const unknown = selected?.unknown ?? []
-  const next = mails.find((m) => m.to.length && !m.sent && !opened.has(m.id))
+  const next = mails.find((m) => m.to.length && m.sent === false && !opened.has(m.id))
 
   async function save() {
     setError(null)
@@ -124,11 +123,17 @@ export default function App() {
     }
   }
 
-  function onOpen(id: number) {
+  function onOpen({ id, row, to, sent }: (typeof mails)[number]) {
+    // Logged once: opened again, it may not yet show as sent.
+    if (opened.has(id)) return
     setOpened((o) => new Set(o).add(id))
-    if (!sentCol) return
-    const value = sentType === "Bool" ? true : sentType === "Date" ? new Date(new Date().toISOString().slice(0, 10)) : new Date()
-    w.updateRecord(id, { Sent: value } as never).catch(failed)
+    if (!sentCol || sent === null) return
+    const type = table?.columns.get(sentCol)?.type
+    // A Date column takes the person's own day: "sv" writes it 2026-01-31.
+    const value = type === "Bool" ? true : type === "Date" ? new Date().toLocaleDateString("sv") : new Date()
+    w.updateRecord(id, { Sent: value }, { seen: row, alert: false }).catch((err: unknown) =>
+      err instanceof GristWriteError && err.reason === "conflict" ? setError(t("openedMeanwhile", { to: to.join(", ") })) : failed(err),
+    )
   }
 
   if (!emailCol) return <WidgetShell><WidgetNote>{t("howTo")}</WidgetNote></WidgetShell>
@@ -212,11 +217,11 @@ export default function App() {
               target="_blank"
               rel="noopener noreferrer"
               // Once the browser has followed the link: marked during the click, it becomes the next person's, and their e-mail opens.
-              onClick={() => setTimeout(onOpen, 0, next.id)}
+              onClick={() => setTimeout(onOpen, 0, next)}
             >
               {t("openNext", { to: next.to.join(", ") })}
             </a>
-          ) : mails.length ? (
+          ) : mails.length && !mails.some((m) => m.to.length && m.sent === null) ? (
             <span role="status" className="text-xs text-muted-foreground">
               {t("allOpened")}
             </span>
@@ -225,8 +230,8 @@ export default function App() {
         <ul className="flex flex-col divide-y rounded-lg border">
           {mails.slice(0, listed).map((m) => (
             <li key={m.id} className="flex items-center gap-2 px-3 py-2 text-sm" data-row={m.id}>
-              <span className="min-w-0 flex-1 truncate">{m.to.join(", ") || <span className="text-muted-foreground">{t("noAddress")}</span>}</span>
-              {m.sent ? <Badge variant="secondary">{t("sent")}</Badge> : opened.has(m.id) ? <Badge variant="outline">{t("opened")}</Badge> : null}
+              <span className="min-w-0 flex-1 truncate">{m.to.join(", ") || <span className="text-muted-foreground">{m.row.cells.Email.kind === "hidden" ? common("hiddenField") : t("noAddress")}</span>}</span>
+              {m.sent ? <Badge variant="secondary">{t("sent")}</Badge> : opened.has(m.id) ? <Badge variant="outline">{t("opened")}</Badge> : m.sent === null ? <Badge variant="outline">{t("sentHidden")}</Badge> : null}
               {m.to.length ? (
                 <a
                   className={buttonVariants({ size: "xs", variant: "outline" })}
@@ -235,7 +240,7 @@ export default function App() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={t("openFor", { to: m.to.join(", ") })}
-                  onClick={() => onOpen(m.id)}
+                  onClick={() => onOpen(m)}
                 >
                   {t("open")}
                 </a>

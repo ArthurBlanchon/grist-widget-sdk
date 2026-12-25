@@ -26,6 +26,8 @@ export const messages = defineMessages({
     openFor: "Open the e-mail to {to}",
     opened: "opened",
     sent: "sent",
+    sentHidden: "you can't see if it was sent",
+    openedMeanwhile: "Someone else opened the e-mail to {to} meanwhile. Check with them before you send it.",
   },
   fr: {
     howTo: "Associez la colonne qui contient l'adresse e-mail de chaque ligne.",
@@ -52,5 +54,7 @@ export const messages = defineMessages({
     openFor: "Ouvrir l'e-mail à {to}",
     opened: "ouvert",
     sent: "envoyé",
+    sentHidden: "vous ne pouvez pas voir s'il est envoyé",
+    openedMeanwhile: "Quelqu'un d'autre a ouvert l'e-mail à {to} entre-temps. Vérifiez avec cette personne avant de l'envoyer.",
   },
 })

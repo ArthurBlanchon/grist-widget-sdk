@@ -35,11 +35,11 @@ the table. A reference shows the text of its column, as in the table.
 
 ## Template
 
-`{{Name}}` is the cell of column `Name`, as text: a number or a date the
-way the person's language writes it (a date and time with its time, on the
-column's own time zone), a list as its items separated by commas, a
-formula's error as Grist shows it. Everything else is sent as written, as
-plain text.
+`{{Name}}` is the cell of column `Name`, as the table shows it: a number
+or a date in its column's format (€1,200.50, 01/03/2027), a toggle as Yes
+or No, a list as its items separated by commas, `CENSORED` for a cell the
+access rules hide, a formula's error as Grist shows it. Everything else is
+sent as written, as plain text.
 
 ## Access
 
@@ -49,7 +49,7 @@ aren't mapped are read from the table itself, which both need full access.
 ## Acceptance criteria
 
 - **AC-1** Given a subject and a message with `{{Column}}` placeholders,
-  each row's e-mail has that row's cells in them, as text.
+  each row's e-mail has that row's cells in them, as the table shows them.
 - **AC-2** Given a placeholder that names no column, the widget says so,
   and it is sent as written.
 - **AC-3** Given a row, Open opens its e-mail in the chosen client: a
@@ -62,7 +62,8 @@ aren't mapped are read from the table itself, which both need full access.
 - **AC-6** Given Save, the subject, message and client are saved in the
   widget's options and used from then on.
 - **AC-7** Given a mapped Sent column, opening a row's e-mail sets it:
-  the time for a DateTime, the day for a Date, true for a Bool.
+  the time for a DateTime, the person's own day for a Date, true for a
+  Bool. Opened again while the page stays open, it is not logged again.
 - **AC-8** Given Open the next one, the e-mail of the person it names is
   opened: the next row with an address and not yet opened or sent.
 - **AC-9** Given an e-mail whose link is longer than some mail apps take,
@@ -75,6 +76,11 @@ aren't mapped are read from the table itself, which both need full access.
   `widgets/_shared/i18n.test.ts`)
 - **AC-11** Given more than 100 rows, the list shows 100 at a time, with a
   button that shows the next ones; Open the next one goes through all of them.
+- **AC-12** Given an address or a Sent cell that the access rules hide from
+  the person, its row says so; a row whose Sent is hidden is never the next
+  one, and opening it writes nothing.
+- **AC-13** Given an e-mail that someone else opened a moment before, their
+  log stays, and the widget says so.
 
 ## Standard criteria
 

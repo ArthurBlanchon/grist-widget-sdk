@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
-import App, { GALLERY_MAX, widget } from "./App"
+import App, { GALLERY_MAX, Settings, widget } from "./App"
 import { demo } from "./demo"
 
 /** Each attachment's type, as Grist's download endpoint answers; a missing id fails. */
@@ -53,7 +53,7 @@ const ROWS: GristReplicaRow[] = [
 ]
 
 function setup(rows = ROWS, options?: Record<string, unknown>) {
-  const result = renderWithGrist(<App />, { widget, emulator: { document: doc(rows, options), widgetInteraction: { access_level: "full" } } })
+  const result = renderWithGrist(<><App /><Settings /></>, { widget, emulator: { document: doc(rows, options), widgetInteraction: { access_level: "full" } } })
   result.emulator.setColumnMappings({ Files: "Files", Caption: "Caption" })
   result.emulator.selectRow(1)
   return result
@@ -121,12 +121,17 @@ describe("Attachment viewer", () => {
     expect(await screen.findByText("2 of 3: report.pdf")).toBeInTheDocument()
   })
 
-  it("AC-7 saves the mode in the widget's options", async () => {
-    const { emulator } = setup()
+  it("AC-7 opens on the mode its settings say; its buttons change the view for now, and save nothing", async () => {
+    const { emulator } = setup(ROWS, { mode: "gallery" })
+    await screen.findByText("4 files")
+    fireEvent.click(screen.getByRole("button", { name: "Viewer" }))
     await screen.findByRole("img", { name: "front.jpg" })
-    fireEvent.click(screen.getByRole("button", { name: "Gallery" }))
-    await waitFor(() => expect(emulator.state.widgetOptions).toMatchObject({ mode: "gallery" }))
-    expect(screen.getByRole("button", { name: "Gallery" })).toHaveAttribute("aria-pressed", "true")
+    expect(emulator.state.widgetOptions).toEqual({ mode: "gallery" })
+    const opensOn = (value: string) => fireEvent.change(screen.getByLabelText("Opens on"), { target: { value } })
+    opensOn("viewer")
+    await waitFor(() => expect(emulator.state.widgetOptions?.mode).toBeUndefined())
+    opensOn("gallery")
+    expect(await screen.findByText("4 files")).toBeInTheDocument()
   })
 
   it("AC-8 says when a file can't be fetched, and still shows the others", async () => {

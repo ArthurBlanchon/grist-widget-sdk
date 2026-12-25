@@ -91,9 +91,3 @@ export function buildData(
     return d
   })
 }
-
-export function readSettings(options: Record<string, unknown> | null | undefined): { kind: ChartKind; fn: Aggregate } {
-  const kind = KINDS.includes(options?.chart as ChartKind) ? (options!.chart as ChartKind) : "bar"
-  const fn = AGGREGATES.includes(options?.aggregate as Aggregate) ? (options!.aggregate as Aggregate) : "sum"
-  return { kind, fn }
-}

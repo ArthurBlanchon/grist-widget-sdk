@@ -3,8 +3,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import { readGristCell, type GristReplicaDocument, type GristReplicaRow } from "grist-widget-sdk"
 
-import App, { widget } from "./App"
-import { buildData, MAX_CATEGORIES, MAX_POINTS } from "./series"
+import App, { Settings, widget } from "./App"
+import { buildData, KINDS, MAX_CATEGORIES, MAX_POINTS } from "./series"
 import { demo } from "./demo"
 
 beforeAll(installJsdomStubs)
@@ -35,7 +35,7 @@ const doc = (rows: GristReplicaRow[] = SALES, options: Record<string, unknown> =
 })
 
 function setup({ rows, options, values = ["Revenue", "Costs"], access = "read table" }: { rows?: GristReplicaRow[]; options?: Record<string, unknown>; values?: string[]; access?: string } = {}) {
-  const result = renderWithGrist(<App />, { widget, emulator: { document: doc(rows, options), widgetInteraction: { access_level: access } } })
+  const result = renderWithGrist(<><App /><Settings /></>, { widget, emulator: { document: doc(rows, options), widgetInteraction: { access_level: access } } })
   result.emulator.setColumnMappings({ Label: "Month", Values: values })
   return result
 }
@@ -54,6 +54,8 @@ async function table() {
   )
 }
 
+const choose = (setting: string, value: string) => fireEvent.change(screen.getByLabelText(setting), { target: { value } })
+
 describe("Chart builder", () => {
   it("AC-1 groups rows by label in order, each series summed", async () => {
     setup()
@@ -63,9 +65,9 @@ describe("Chart builder", () => {
   it("AC-2 totals by average or count instead", async () => {
     const { emulator } = setup()
     await table()
-    fireEvent.click(screen.getByRole("button", { name: "Average" }))
+    choose("Total", "average")
     await waitFor(async () => expect((await table()).Jan).toEqual(["75", "60"]))
-    fireEvent.click(screen.getByRole("button", { name: "Count" }))
+    choose("Total", "count")
     await waitFor(async () => expect((await table()).Jan).toEqual(["2", "1"]))
     expect(emulator.state.widgetOptions).toMatchObject({ aggregate: "count" })
   })
@@ -102,20 +104,29 @@ describe("Chart builder", () => {
     // widget asks Recharts for; CI's real-Grist check draws it in Chromium.
     const { container } = setup()
     await table()
-    const kinds: Record<string, string> = { Bars: "bar", Stacked: "stacked", Lines: "line", Areas: "area", "Bars and lines": "combined", Pie: "pie", Radar: "radar" }
-    for (const [name, kind] of Object.entries(kinds)) {
-      fireEvent.click(screen.getByRole("button", { name }))
+    for (const kind of KINDS) {
+      choose("Chart", kind)
       await waitFor(() => expect(container.querySelector("[data-slot=chart]")).toHaveAttribute("data-kind", kind))
-      expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true")
     }
   })
 
   it("AC-5 saves the chart and the total in the widget's options", async () => {
     const { emulator } = setup()
     await table()
-    fireEvent.click(screen.getByRole("button", { name: "Lines" }))
-    fireEvent.click(screen.getByRole("button", { name: "Average" }))
+    choose("Chart", "line")
+    choose("Total", "average")
     await waitFor(() => expect(emulator.state.widgetOptions).toMatchObject({ chart: "line", aggregate: "average" }))
+  })
+
+  it("AC-13 says where the figures are that they are averages or counts, and nothing for sums", async () => {
+    const { container } = setup()
+    // The table's, which the legend shares: jsdom gives the chart no size, so it isn't drawn.
+    const names = async () => within(await screen.findByRole("table", { name: "The chart's data" })).getAllByRole("columnheader").slice(1).map((h) => h.textContent)
+    await waitFor(async () => expect(await names()).toEqual(["Revenue", "Costs"]))
+    choose("Total", "average")
+    await waitFor(async () => expect(await names()).toEqual(["Revenue, average", "Costs, average"]))
+    choose("Chart", "pie")
+    await waitFor(() => expect(container.querySelector("[data-slot=chart] ~ p")).toHaveTextContent("Revenue, average"))
   })
 
   it("AC-6 gives the chart's data as a table for screen readers", async () => {

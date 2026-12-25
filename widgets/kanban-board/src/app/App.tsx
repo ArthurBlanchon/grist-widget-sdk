@@ -19,9 +19,9 @@ import { reportUrl } from "@shared/report-url"
 import { formColumns, readFormFields, useTableColumns } from "@shared/grist/form-settings"
 import { RecordSheet } from "@shared/grist/record-sheet"
 import { colour, defineSettings, formFields, list, number, type ListItem } from "@shared/grist/settings"
-import { settingsView } from "@shared/grist/settings-view"
+import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
-import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, SettingsIcon, XIcon } from "lucide-react"
+import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, XIcon } from "lucide-react"
 
 import { CardList } from "./card-list"
 import { columnPaint } from "./colours"
@@ -840,12 +840,7 @@ export default function App() {
             <span className="max-sm:sr-only">{t("addColumn")}</span>
           </Button>
         )}
-        {w.readOnly ? null : (
-          <Button variant="ghost" size="icon-sm" title={t("settings")} aria-expanded={w.configurationOpen} onClick={w.openConfiguration}>
-            <SettingsIcon aria-hidden="true" />
-            <span className="sr-only">{t("settings")}</span>
-          </Button>
-        )}
+        <SettingsButton />
       </header>
 
       {filterField || filtering ? (

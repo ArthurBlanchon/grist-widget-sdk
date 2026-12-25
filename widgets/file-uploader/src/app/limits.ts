@@ -1,13 +1,5 @@
-/** The files the widget takes: types (as an `accept` list) and a size limit, from its options. */
+/** The files the widget takes, as its settings say: types (as an `accept` list) and a size limit. */
 export type Limits = { accept: string; maxSizeMB: number }
-
-export const DEFAULT_MAX_MB = 25
-
-export function readLimits(options: Record<string, unknown> | null | undefined): Limits {
-  const accept = typeof options?.accept === "string" ? options.accept : ""
-  const max = typeof options?.maxSizeMB === "number" && options.maxSizeMB > 0 ? options.maxSizeMB : DEFAULT_MAX_MB
-  return { accept, maxSizeMB: max }
-}
 
 /** Whether `file` matches an `accept` list such as `image/*, .pdf, application/zip`. */
 export function accepts(file: { name: string; type: string }, accept: string): boolean {

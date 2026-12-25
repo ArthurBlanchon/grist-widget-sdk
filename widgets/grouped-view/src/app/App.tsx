@@ -9,9 +9,11 @@ import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 import { RowButton } from "@shared/ui/row-button"
 import { reportUrl } from "@shared/report-url"
+import { choice, defineSettings } from "@shared/grist/settings"
+import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
-import { AGGREGATES, BLANK, aggregate, groupItems, itemsOf, pivotItems, readAggregate, type Item, type Numbers } from "./group"
+import { AGGREGATES, BLANK, aggregate, groupItems, itemsOf, pivotItems, type Item, type Numbers } from "./group"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -40,11 +42,17 @@ const COLUMNS_SHOWN = 20
 /** A date and time is grouped by its day, on its column's clock. */
 const DAY = { widgetOptions: { timeFormat: "" } }
 
+export const settings = defineSettings(messages, {
+  aggregate: choice({ label: "total", hint: "totalHint", of: AGGREGATES, default: "sum" }),
+})
+
+export const Settings = settingsView(settings)
+
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const locale = useWidgetLanguage()
-  const fn = readAggregate(w.widgetOptions)
+  const { aggregate: fn } = settings.read(w.widgetOptions)
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   const [listed, setListed] = useState(GROUPS_SHOWN)
   const [itemsListed, setItemsListed] = useState<Readonly<Record<string, number>>>({})
@@ -102,16 +110,12 @@ export default function App() {
   return (
     <WidgetShell>
       <header className="flex flex-wrap items-center gap-2">
-        <p className="flex-1 text-xs text-muted-foreground">{t("count", { n: items.length })}</p>
-        {hasValue ? (
-          <div role="group" aria-label={t("total")} className="flex gap-1">
-            {AGGREGATES.map((a) => (
-              <Button key={a} size="sm" variant={fn === a ? "secondary" : "ghost"} aria-pressed={fn === a} onClick={() => void w.patchWidgetOptions({ aggregate: a })}>
-                {t(a)}
-              </Button>
-            ))}
-          </div>
-        ) : null}
+        <p className="flex-1 text-xs text-muted-foreground">
+          {t("count", { n: items.length })}
+          {/* Nobody should read an average as a total. */}
+          {hasValue && fn !== "sum" ? ` · ${t(fn)}` : null}
+        </p>
+        <SettingsButton />
       </header>
       <NotCounted cells={items.flatMap((item) => item.value ?? [])} />
 

@@ -259,12 +259,16 @@ parseGristInput({ type: "DateTime:Europe/Paris" }, "2026-03-16 14:30") // a Date
 ```
 
 - **A number** has the document's separators, digits, percent sign and
-  parentheses, and the currency of the column or the document.
+  parentheses, and the currency of the column or the document. Grist gives a
+  widget US dollars both for a document set to them and for one that names no
+  currency: the locale's currency is read then. To read dollars in another
+  country's locale, set them on the column.
 - **A date** is read as the browser's date box gives it (`2026-03-16`), then in
   the column's format, then with its month in English words. `3/4/2026` in a
   column with no format of its own isn't guessed: `notDate`. Its value is the
   day, `"2026-03-16"`. A date and time is read on its column's time zone's clock
-  (UTC when it names none), and is a `Date`.
+  (UTC when it names none), and is a `Date`. A time followed by its zone's
+  abbreviation (`14:30 CET`) and a column format with a weekday are `notDate`.
 - **Nothing typed** is `null`, an empty cell (`false` in a Bool column). A
   Text, Choice or Any column takes the text as it is. A reference, a list or
   an attachment isn't typed: `unsupported`.
@@ -286,8 +290,12 @@ The reverse: a cell's value as the text to put in the box, which
 `parseGristInput` reads back as the same value. A number is written with the
 document's decimal sign and nothing else (`1234,5` in French), as Grist's own
 cell opens it. A date is written as the browser's date boxes take it:
-`2026-03-16`, or `2026-03-16T14:30` on its column's clock. To show a
-value rather than edit it, use `cellText`.
+`2026-03-16`, or `2026-03-16T14:30` on its column's clock. The hour a clock
+repeats when it goes back is read as its first: write only the boxes a person
+changed.
+
+A cell the access rules hide, an error and a list aren't for a box: their text
+here means nothing. To show any value rather than edit it, use `cellText`.
 
 ```tsx
 import { gristInputText } from "grist-widget-sdk"

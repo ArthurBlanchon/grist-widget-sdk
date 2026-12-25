@@ -295,7 +295,8 @@ export function parseGristInput(column: GristInputColumn, text: string, settings
  * opens it; a date as the browser's date boxes take it (`2026-03-16`,
  * `2026-03-16T14:30` on the column's clock). `value` is a cell as
  * `useGrist()` or `fetchRows()` gives it, or a value `parseGristInput` read;
- * text held in a number or date column stays that text.
+ * text held in a number or date column stays that text. A cell the access
+ * rules hide, an error and a list aren't for a box: don't pass them.
  */
 export function gristInputText(column: GristInputColumn, value: unknown, settings: GristDocumentSettings | null = documentSettings()): string {
   if (value === null || value === undefined) return ""

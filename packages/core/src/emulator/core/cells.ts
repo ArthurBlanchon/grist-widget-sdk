@@ -267,7 +267,7 @@ function toRow(value: unknown): number | undefined {
   if (isFalsy(value)) return 0
   if (value === true) return 1
   if (!isInt(value)) return undefined
-  if (value < 0) throw new Error(`[Sandbox] ValueError Reference to unknown temporary row id ${value}`)
+  if (value < 0) throw new Error(`[Sandbox] ValueError Reference to temporary row id ${value} before it was added; add that row earlier in the bundle, or set this reference in a later action`)
   return value
 }
 

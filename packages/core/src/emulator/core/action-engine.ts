@@ -163,7 +163,8 @@ function toStore(table: EmulatorTable, columns: Columnar): Columnar {
           try {
             return storeCell(value, type)
           } catch (err) {
-            throw new Error(`${(err as Error).message} in column ${table.tableId}.${colId}`, { cause: err })
+            const message = (err as Error).message.replace(/(?= before it was added|$)/, ` in column ${table.tableId}.${colId}`)
+            throw new Error(message, { cause: err })
           }
         }),
       ]

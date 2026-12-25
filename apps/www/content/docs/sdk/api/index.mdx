@@ -4,8 +4,8 @@ description: "Every name grist-widget-sdk exports, by entry point."
 ---
 
 The complete public surface. Anything not listed here is internal. The list
-is pinned by `packages/core/tests/sdk/public-api.test.ts`: a name can't be
-added or removed without changing it.
+is pinned by the reports in `packages/core/api/`: a name can't be added or
+removed without changing them.
 
 ## Entry points
 
@@ -14,6 +14,7 @@ added or removed without changing it.
 | `grist-widget-sdk` | The hooks, the provider and boundary, cell and attachment helpers, types. |
 | `grist-widget-sdk/actions` | [User actions](/docs/sdk/api/helpers#user-actions) for `applyActions()`: schema changes and batches. |
 | `grist-widget-sdk/app` | [`mountGristWidget()`](/docs/sdk/api/app): what `src/main.tsx` wires (inside- and outside-Grist pages, theme), plus `useTheme()` and the deploy channel helpers. |
+| `grist-widget-sdk/kit` | [The kit](/docs/sdk/guide/kit): the parts a widget is made of. `grist-widget-sdk/kit/ui/<name>` are the shadcn components they are drawn with, and `grist-widget-sdk/kit.css` goes in the widget's CSS. |
 | `grist-widget-sdk/emulator` | The emulator, the engine of the testing helpers. |
 | `grist-widget-sdk/emulator/testing` | `renderWithGrist`, `smokeTestWidget`, `presets` and Testing Library. |
 | `grist-widget-sdk/tsconfig/app.json`, `grist-widget-sdk/tsconfig/node.json` | TypeScript settings for a widget's `tsconfig.app.json` and `tsconfig.node.json` to `extends` (TypeScript 5.8 or later). A stricter check only ships in a minor release. |
@@ -46,6 +47,12 @@ the deploy channels.
 [User actions](/docs/sdk/api/helpers#user-actions) for `applyActions()`.
 
 <ApiReference entry="grist-widget-sdk/actions" />
+
+### `grist-widget-sdk/kit`
+
+[The kit](/docs/sdk/guide/kit): the parts a widget is made of.
+
+<ApiReference entry="grist-widget-sdk/kit" />
 
 ### `grist-widget-sdk/emulator`
 

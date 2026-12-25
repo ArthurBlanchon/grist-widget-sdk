@@ -406,6 +406,9 @@ It writes into the widget, where its `components.json` says:
     back.
   - `cell.tsx`: `GristCell`, a cell drawn as its column's type reads, and
     `valueShown()`, the same as text.
+  - `table.ts`, `value.tsx`, `page.tsx`, `row-actions.tsx`: the parts of
+    [the kit](/docs/sdk/guide/kit), for a widget that changes them. One that
+    doesn't imports them from `grist-widget-sdk/kit` instead.
   - `files.tsx`, `files-field.tsx`: an attachment's preview and thumbnail,
     and `FilesField`, which lists a cell's files, adds one by a button or a
     drop, and removes one.

@@ -184,6 +184,9 @@ export type GristCellIssue = {
 export function gristCellText(cell: GristCell, column?: GristTextColumn, settings?: GristDocumentSettings | null): string;
 
 // @public
+export function gristCellValue(cell: GristCell, type?: string): unknown;
+
+// @public
 export type GristChoiceListEntry = {
     value: string;
     label: string;

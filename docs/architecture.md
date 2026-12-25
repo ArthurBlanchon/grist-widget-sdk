@@ -9,7 +9,7 @@ moving code between packages. The decisions behind it are in
 ## The pieces
 
 ```text
-packages/core/                  grist-widget-sdk (npm): the SDK, the app chrome, the emulator
+packages/core/                  grist-widget-sdk (npm): the SDK, the app chrome, the kit, the emulator
 packages/create-grist-widget/   create-grist-widget (npm): scaffold, upgrade, demo, release, protect, deploy
 templates/grist-widget-template-vite/   the template the CLI embeds and scaffolds
 widgets/                        the catalog widgets (SPEC.md, code, tests), released to widgets-dist
@@ -117,6 +117,9 @@ break the docs deploy.
   as one shadcn registry item, `/r/grist.json`, for a widget made from the
   template: what `grist/` imports, written by the site's build
   (`scripts/widgets/registry.mjs`).
+- **The kit**, `grist-widget-sdk/kit`, is the part of it a widget imports
+  (`widgets/_shared/kit.ts`), built into the npm package from the same files
+  (`packages/core/tsup.kit.config.ts`).
 - **A release is built once** into the `widgets-dist` branch, which keeps
   every one. A document installs the major's channel, `/v<major>/`; `/dev/`
   serves `main` ([ADR 0013](./decisions/0013-widget-channels.md)). The site

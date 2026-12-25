@@ -13,6 +13,8 @@ export const messages = defineMessages({
     integerOutOfRange: "Enter a whole number between −2,147,483,648 and 2,147,483,647.",
     notDate: "Enter a date.",
     dateOutOfRange: "Enter a date between the years 1 and 9999.",
+    notSaved: "Grist did not save it: {error}",
+    changedAbove: "Someone else changed it meanwhile. This row now shows their value.",
     save: "Save",
     saving: "Saving…",
     cancel: "Cancel",
@@ -42,6 +44,10 @@ export const messages = defineMessages({
     filesDrop: "or drop them here",
     filesAll: "Show all {n} files",
     filesUploading: { one: "Adding {n} file…", other: "Adding {n} files…" },
+    // A value shown, and the list of rows.
+    files: { one: "{n} file", other: "{n} files" },
+    noRows: "No rows.",
+    showMore: "Show {n} more ({left} not shown)",
   },
   fr: {
     loading: "Chargement…",
@@ -53,6 +59,8 @@ export const messages = defineMessages({
     integerOutOfRange: "Saisissez un nombre entier entre −2 147 483 648 et 2 147 483 647.",
     notDate: "Saisissez une date.",
     dateOutOfRange: "Saisissez une date entre les années 1 et 9999.",
+    notSaved: "Grist ne l'a pas enregistré : {error}",
+    changedAbove: "Quelqu'un d'autre l'a modifié entre-temps. La ligne montre maintenant sa valeur.",
     save: "Enregistrer",
     saving: "Enregistrement…",
     cancel: "Annuler",
@@ -82,5 +90,8 @@ export const messages = defineMessages({
     filesDrop: "ou déposez-les ici",
     filesAll: "Afficher les {n} fichiers",
     filesUploading: { one: "Ajout de {n} fichier…", other: "Ajout de {n} fichiers…" },
+    files: { one: "{n} fichier", other: "{n} fichiers" },
+    noRows: "Aucune ligne.",
+    showMore: "En montrer {n} de plus ({left} non montrées)",
   },
 })

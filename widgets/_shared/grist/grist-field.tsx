@@ -3,6 +3,8 @@
  * one of its columns, `GristSave` its Save button. Neither takes a value, an
  * error or a disabled state: the form knows them, so none can be forgotten.
  */
+import type { ReactNode } from "react"
+
 import { gristCellText, useGrist, useMessages, type GristCell, type GristColumnInfo } from "grist-widget-sdk"
 import { LockIcon } from "lucide-react"
 
@@ -107,8 +109,8 @@ function Value({ name, cell, state: { field, options } }: { name: "mine" | "thei
   return <p>{t(name, { value: text || t("none") })}</p>
 }
 
-/** Saves the form: off while there is nothing to save, or something to put right first. When Grist refuses, it says why. */
-export function GristSave({ form, onSaved }: { form: GristForm; onSaved?: (rowId: number) => void }) {
+/** Saves the form: off while there is nothing to save, or something to put right first. When Grist refuses, it says why. `children` is its name, "Save" without. */
+export function GristSave({ form, onSaved, children }: { form: GristForm; onSaved?: (rowId: number) => void; children?: ReactNode }) {
   const t = useMessages(messages)
   return (
     <>
@@ -126,7 +128,7 @@ export function GristSave({ form, onSaved }: { form: GristForm; onSaved?: (rowId
           void form.save().then((rowId) => rowId !== null && onSaved?.(rowId))
         }}
       >
-        {t(form.saving ? "saving" : "save")}
+        {form.saving ? t("saving") : (children ?? t("save"))}
       </Button>
     </>
   )

@@ -867,6 +867,14 @@
       ]
     },
     {
+      "name": "GristForm",
+      "kind": "function",
+      "summary": "A field per id of `columns`, each what its column takes, and a button that saves: without a `row`, it adds one, to the widget's table or to `table`; with one, it changes it. All the columns that aren't formulas when there are no `columns`. Each field says what is wrong with it, what Grist refuses, and shows both values when someone else changed the cell meanwhile.",
+      "signatures": [
+        "GristForm(input: { row?: GristTableRow; table?: string; columns?: readonly string[]; required?: readonly string[]; submit?: string; className?: string; onSaved?: (rowId: number) => void; }): React.JSX.Element"
+      ]
+    },
+    {
       "name": "GristList",
       "kind": "function",
       "summary": "One block per row, its content laid out in a line that wraps.",

@@ -1,11 +1,11 @@
 ---
 title: "The kit"
-description: "grist-widget-sdk/kit, the parts a widget is made of: rows as plain values, a table, cards, a side panel, a chart, a button that writes, a filter."
+description: "grist-widget-sdk/kit, the parts a widget is made of: rows as plain values, a table, cards, a side panel, a chart, a form, a button that writes, a filter."
 ---
 
 `grist-widget-sdk/kit` is what most widgets would otherwise write again: a
-page, a table, a chart, a cell in its column's format, a button that writes
-to a row.
+page, a table, a chart, a form, a cell in its column's format, a button that
+writes to a row.
 They are React components on shadcn's, in the theme's colours, in English and
 French.
 
@@ -172,6 +172,7 @@ export default function App() {
 | `<GristChart rows type by sum>` | A `bar`, `line`, `area`, `pie`, `stacked`, `combined` or `radar` chart: the rows grouped `by` a column, and the total of `sum` for each group, or their number without it. `by={(r) => r.Due?.slice(0, 7)}` groups by month. It says which cells have no number to add. `className` gives its height. |
 | `<GristValue row column label strong>` | A cell as Grist shows it: a choice in its colours, a toggle, a link, a hidden cell or an error. `label` alone is the column's own label. |
 | `<GristButton row set>` | Writes `set` to the row. `add("Urgent")` and `remove("Urgent")` keep a list's other items. It is off in a read-only document, never writes over what someone else changed since, and says why a write failed. Takes `Button`'s `variant` and `size`. |
+| `<GristForm row table columns required submit onSaved>` | A field per id of `columns`, each what its column takes, and a button that saves. Without `row` it adds one, to the widget's table or to `table`. A field says what is wrong with it, and shows both values when someone else changed the cell meanwhile. A formula and a list of references are shown, not edited. Inside a `GristPanel`, give it the panel's row: `{(r) => <GristForm row={r} />}`. |
 | `<GristFilter column table value onChange>` | A button for each choice of a Choice or ChoiceList column. `null` when none is on. |
 
 Without `columns`, a table, a card and a panel show every column of the
@@ -179,7 +180,7 @@ section. Sales by month, over a table whose rows open in a panel:
 
 ```tsx
 import { useState } from "react"
-import { GristChart, GristPage, GristPanel, GristTable, useTable, type GristTableRow } from "grist-widget-sdk/kit"
+import { GristChart, GristForm, GristPage, GristPanel, GristTable, useTable, type GristTableRow } from "grist-widget-sdk/kit"
 
 export default function App() {
   const { rows } = useTable()
@@ -188,7 +189,9 @@ export default function App() {
     <GristPage title="Orders">
       <GristChart rows={rows} by={(r) => r.Due?.slice(0, 7)} sum="Price" className="h-48" />
       <GristTable rows={rows} columns={["Client", "Price"]} onOpen={setOpen} />
-      <GristPanel row={open} title="Client" onClose={() => setOpen(null)} />
+      <GristPanel row={open} title="Client" columns={["Price"]} onClose={() => setOpen(null)}>
+        {(r) => <GristForm row={r} columns={["Status", "Due"]} onSaved={() => setOpen(null)} />}
+      </GristPanel>
     </GristPage>
   )
 }
@@ -201,6 +204,16 @@ Tailwind has to see the kit's classes. In `src/index.css`, after
 
 ```css
 @import "grist-widget-sdk/kit.css";
+```
+
+**A form with an Attachments column** reads and adds files on the document's
+Grist server, which the built widget may only do once its `SPEC.md` says so
+([The build](/docs/cli#the-build)). `pnpm dev` works without it:
+
+```md title="SPEC.md"
+---
+csp: connect-src grist; object-src blob:
+---
 ```
 
 **shadcn's components** keep their usual path, `@/components/ui/<name>`. The

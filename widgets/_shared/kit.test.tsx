@@ -1,6 +1,6 @@
 // The kit's parts (kit.ts) on a table as a widget meets it: a cell hidden, an
 // error, a colleague at work, a document in French that no address says.
-import { useRef, useState, type ReactNode } from "react"
+import { Component, useRef, useState, type ReactNode } from "react"
 
 import { act, cleanup, fireEvent, renderWithGrist, screen, waitFor } from "grist-widget-sdk/emulator/testing"
 import { defineGristWidget, type GristReplicaDocument } from "grist-widget-sdk"
@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 // GristChart loads it on demand: read here, its first load isn't in a test's wait.
 import "./grist/chart-view"
-import { add, GristButton, GristChart, GristFilter, GristList, GristPage, GristPanel, GristTable, GristValue, remove, shown, useTable, type GristTableRow } from "./kit"
+import { add, GristButton, GristChart, GristFilter, GristForm, GristList, GristPage, GristPanel, GristTable, GristValue, remove, shown, useTable, type GristTableRow } from "./kit"
 
 afterEach(() => {
   cleanup()
@@ -272,6 +272,76 @@ it("GristPanel follows the row a line opened, and a button in that line isn't a 
     fireEvent.click(button)
   }
   await waitFor(() => expect(stored(1)).toMatchObject({ Cost: 3 }))
+})
+
+it("GristForm adds a row to another table, which is read again, and asks for what it needs", async () => {
+  const { emulator } = open(() => (
+    <>
+      <p>{useTable("Shown").rows.map((row) => row.Column).join()}</p>
+      <GristForm table="Shown" columns={["Column", "On"]} required={["Column"]} submit="Add" />
+    </>
+  ))
+  await screen.findByText("Cost,Title")
+  fireEvent.click(screen.getByRole("switch", { name: "On" }))
+  fireEvent.click(screen.getByRole("button", { name: "Add" }))
+  expect(emulator.state.tables.get("Shown")!.rows).toHaveLength(2)
+
+  fireEvent.change(screen.getByRole("textbox", { name: /Column/ }), { target: { value: "Due" } })
+  fireEvent.click(screen.getByRole("button", { name: "Add" }))
+  expect(await screen.findByText("Cost,Title,Due")).toBeTruthy()
+  expect(emulator.state.tables.get("Shown")!.rows[2]).toMatchObject({ Column: "Due", On: true })
+})
+
+describe("GristForm keeps what a person typed", () => {
+  it("when Grist doesn't answer for the columns, once", async () => {
+    const { emulator } = open(() => {
+      const row = useTable().rows[0]
+      return row ? <GristForm row={row} columns={["Title"]} /> : null
+    })
+    fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), { target: { value: "typed" } })
+    const cut = vi.spyOn(emulator.grist!.docApi, "fetchTable").mockRejectedValue(new Error("interrupted by reconnect"))
+    await act(async () => void fireEvent(document.documentElement, new Event("pointerenter")))
+    expect(cut).toHaveBeenCalled()
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveProperty("value", "typed")
+  })
+
+  it("for the next row, while one is being added", async () => {
+    const { emulator } = open(() => <GristForm table="Shown" columns={["Column"]} submit="Add" />)
+    const box = await screen.findByRole("textbox", { name: "Column" })
+    const { grist } = emulator
+    const getTable = grist!.getTable!.bind(grist)
+    let answer: (() => void) | undefined
+    vi.spyOn(grist!, "getTable").mockImplementation((id) => {
+      const table = getTable(id)
+      return { ...table, create: (async (...asked) => (await new Promise<void>((resolve) => (answer = resolve)), table.create(...asked))) as typeof table.create }
+    })
+    box.focus()
+    fireEvent.change(box, { target: { value: "Due" } })
+    fireEvent.click(screen.getByRole("button", { name: "Add" }))
+    await waitFor(() => expect(answer).toBeTruthy())
+    fireEvent.change(box, { target: { value: "Tags" } })
+    await act(async () => answer!())
+    await screen.findByRole("button", { name: "Add" })
+    expect(emulator.state.tables.get("Shown")!.rows.map((row) => row.Column)).toEqual(["Cost", "Title", "Due"])
+    expect(box).toHaveProperty("value", "Tags")
+    expect(document.activeElement).toBe(box)
+  })
+})
+
+it("GristForm refuses to require what a person can't fill in there", async () => {
+  class Said extends Component<{ children: ReactNode }, { error?: Error }> {
+    override state: { error?: Error } = {}
+    static getDerivedStateFromError = (error: Error) => ({ error })
+    override render = () => (this.state.error ? <p role="alert">{this.state.error.message}</p> : this.props.children)
+  }
+  vi.spyOn(console, "error").mockImplementation(() => {})
+  const lists = structuredClone(tasks)
+  lists.tables.Tasks!.columns!.Many = { type: "RefList:Shown" }
+  for (const columns of [["Cost"], undefined]) {
+    open(() => <Said><GristForm columns={columns} required={[columns ? "Title" : "Many"]} /></Said>, lists)
+    expect((await screen.findByRole("alert")).textContent).toContain(columns ? '"Title"' : '"Many"')
+    cleanup()
+  }
 })
 
 describe("GristChart", () => {

@@ -4,19 +4,24 @@ run-name: Publish at ${{ inputs.sha }}
 # The publication (ADR 0031, decision 1; ADR 0034): launched by the agent
 # (vars.RELEASE_AGENT) or the maintainer, from main, at the commit that
 # raises the site's version (apps/www/package.json), which the
-# publication's review read, once main's ci is green there. It releases
-# the catalog widget versions that commit raises and the site, at both
-# origins, on the maintainer's approval of the `publication` environment.
+# publication's review read, once main's ci is green there, whatever merged
+# since. It releases the catalog widget versions that commit raises and the
+# site, at both origins, on the maintainer's approval of the `publication`
+# environment.
 # Nothing else reaches the people using the site: `main` is dev, built by
 # its own Cloudflare project (dev.gristwidgets.com, SITE_TARGET=dev), never
 # by this workflow.
 #
-#   - `plan`: fails in seconds unless the maintainer or the release agent
-#     launched it, from main, at main's tip, and main's ci run for that
-#     push concluded success (scripts/release/main-ci.mjs); then whether
-#     that commit raises the site's version. One that doesn't publishes
-#     nothing: the run ends green with a warning, and never names the
-#     environment.
+# The run's own commit (GITHUB_SHA) is main's tip at launch: this file and
+# `plan`'s scripts are its. Every other job checks out `sha`, and names it.
+#
+#   - `plan`: fails unless the maintainer or the release agent launched it,
+#     from main; main still publishes as it did at `sha`, took back no
+#     version `sha` declares and published no newer site
+#     (scripts/release/launch.mjs); and main's ci run for the push of `sha`
+#     concluded success (scripts/release/main-ci.mjs). Then whether that
+#     commit raises the site's version. One that doesn't publishes nothing:
+#     the run ends green with a warning, and never names the environment.
 #   - `build`: with read-only tokens and no secret, from the commit's
 #     tree: each widget version widgets-dist doesn't have and its demo
 #     (scripts/widgets/release.mjs, demos.mjs), then the production site
@@ -62,14 +67,11 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
     steps:
       # Fails in seconds unless the maintainer or the release agent launched
-      # this run, and this attempt, from main, at main's tip (ADR 0034).
-      # RELEASE_AGENT is the agents' account, set by the maintainer alone;
-      # unset or empty, it matches no one and only the maintainer launches.
-      # The environment's reviewer stays the lock. Only the tip: a
-      # dispatched run runs this file as main's tip has it, so it must be
-      # the commit the publication's review read. Every job then checks out
-      # the run's own commit, which is `sha`.
-      - name: The maintainer or the release agent, from main, at main's tip
+      # this run, and this attempt, from main (ADR 0034). RELEASE_AGENT is
+      # the agents' account, set by the maintainer alone; unset or empty, it
+      # matches no one and only the maintainer launches. The environment's
+      # reviewer stays the lock.
+      - name: The maintainer or the release agent, from main
         env:
           MAINTAINER: ${{ vars.MAINTAINER }}
           RELEASE_AGENT: ${{ vars.RELEASE_AGENT }}
@@ -83,16 +85,24 @@ jobs:
           done
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::run from $GITHUB_REF: run it from main"; exit 1; }
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a whole commit id, 40 lowercase hex characters"; exit 1; }
-          [ "$SHA" = "$GITHUB_SHA" ] || { echo "::error::$SHA is not main's tip ($GITHUB_SHA): a publication runs at its pull request's merge, before anything else merges. Raise the site's version again in a new publication pull request"; exit 1; }
-          echo "Launched by $GITHUB_ACTOR at $SHA, main's tip." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Launched by $GITHUB_ACTOR." | tee -a "$GITHUB_STEP_SUMMARY"
+      # The run's own commit, with main's whole history.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
           sparse-checkout: |
-            apps/www/package.json
-            scripts/release/main-ci.mjs
+            scripts/release
+            scripts/site
+
+      # What merged since `sha` stays out of this publication, and must not
+      # change how it is published.
+      - name: This commit may still be published
+        env:
+          SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/launch.mjs site "$SHA" "$GITHUB_SHA"
 
       # A publication only from a green main: main runs every check, the
       # widgets in a real Grist included. Still running: launch again after.
@@ -104,10 +114,12 @@ jobs:
 
       - name: Does this commit raise the site's version?
         id: plan
+        env:
+          SHA: ${{ inputs.sha }}
         run: |
           set -euo pipefail
-          now=$(jq -r .version apps/www/package.json)
-          before=$(git show HEAD^1:apps/www/package.json 2>/dev/null | jq -r .version || echo none)
+          now=$(git show "$SHA:apps/www/package.json" | jq -r .version)
+          before=$(git show "$SHA^1:apps/www/package.json" 2>/dev/null | jq -r .version || echo none)
           if [ "$now" = "$before" ]; then
             echo "::warning::this commit leaves the site's version at $now: nothing to publish. Launch this workflow at the commit that raises it."
             echo "The site's version stays $now: nothing to publish." >> "$GITHUB_STEP_SUMMARY"
@@ -140,6 +152,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.sha }}
           persist-credentials: false
 
       - name: Setup pnpm
@@ -313,7 +326,7 @@ jobs:
       WIDGETS_CHANGED: ${{ needs.build.outputs.widgets-changed }}
       SITE_DIGEST: ${{ needs.build.outputs.site-digest }}
       VERSION: ${{ needs.plan.outputs.version }}
-      # Checked by plan: the run's own commit, main's tip at launch.
+      # Checked by plan: on main, which publishes as it did there.
       SHA: ${{ inputs.sha }}
     steps:
       # "Re-run failed jobs" runs this job without plan: the guard again.
@@ -354,6 +367,7 @@ jobs:
       - name: The commit and its history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.sha }}
           path: src
           fetch-depth: 0
           persist-credentials: false
@@ -371,6 +385,13 @@ jobs:
           path: widgets-dist
           persist-credentials: false
 
+      # The site was built from it too: even with no widget to release, one
+      # built before another publication would take that one's widgets back.
+      - name: widgets-dist is the one build read
+        run: |
+          set -euo pipefail
+          [ "$(git -C widgets-dist rev-parse HEAD)" = "$BASE" ] || { echo "::error::widgets-dist moved since build read it ($BASE): re-run all this run's jobs"; exit 1; }
+
       - name: Add the new widget releases
         id: widgets
         run: |
@@ -379,7 +400,6 @@ jobs:
           accepted=$(node src/scripts/widgets/release-check.mjs "$RUNNER_TEMP/new" widgets-dist src/widgets "$SHA")
           [ -n "$accepted" ] || { echo "The archive adds nothing to widgets-dist."; exit 0; }
           cd widgets-dist
-          [ "$(git rev-parse HEAD)" = "$BASE" ] || { echo "::error::widgets-dist moved since build read it ($BASE): run this workflow again"; exit 1; }
           cp -R "$RUNNER_TEMP/new"/. .
           git add -A
           git -c user.name="github-actions[bot]" \

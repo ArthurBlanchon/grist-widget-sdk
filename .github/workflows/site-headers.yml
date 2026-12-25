@@ -28,11 +28,20 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      # main's latest commit (a workflow_run's default), not the event's
-      # head_sha: the check reads only scripts/site, and the live site is
-      # main's latest anyway.
+      # The headers promised are those of the commit the live site was built
+      # from, which publish.yml names in the `site` branch's last commit:
+      # main may have moved past it.
+      - id: live
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/site" --jq .commit.message | sed -n 's/^From \([0-9a-f]\{40\}\)\.$/\1/p')
+          [ -n "$sha" ] || { echo "::error::the site branch's last commit names no commit"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ steps.live.outputs.sha }}
           sparse-checkout: |
             scripts/site
             packages/create-grist-widget/src/demo-page.mjs

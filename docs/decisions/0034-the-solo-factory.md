@@ -137,6 +137,15 @@ approves, as well informed as possible before they do.
   account, which only the maintainer sets; unset, only the maintainer
   launches. `plan` also refuses a commit whose `ci` run on `main` isn't a
   success.
+- **Merging goes on while a release waits** (2026-12-25): a launch takes
+  the release's commit even once `main` moved past it. A dispatched run is
+  `main`'s tip's, so the launch is refused when `main` changed how it
+  releases since, or, for npm, what the packages are made of: npm's
+  provenance names the run's commit, so that is the one built and tagged.
+  A publication builds the release's commit itself
+  ([releasing.md](../operations/releasing.md#merging-meanwhile)).
+  Launching from a tag instead would need the environments to take more
+  than `main`.
 - **The maintainer approves the `npm` or `publication` environment,**
   after the run's approval brief (`scripts/release/approval-brief.mjs`):
   the versions and channels, the pull request and its release review,

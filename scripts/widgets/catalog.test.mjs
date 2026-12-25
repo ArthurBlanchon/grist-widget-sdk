@@ -108,6 +108,10 @@ test("Grist's list points at the origin serving it", () => {
     { name: "Status", type: "Choice,Text", optional: false, allowMultiple: false, description: "the card's column" },
     { name: "Value", type: "Numeric,Int", optional: true, allowMultiple: true, description: "summed, a series each" },
   ])
+  // The spec may be ahead of the release its URL serves: the release's own win.
+  const released = [{ name: "Title", type: "Text", optional: false, allowMultiple: false, description: "" }]
+  const [served] = gristWidgetList(readCatalog(dir), "https://gristwidgets.com", { board: { v1: "1.2.0" } }, { board: released })
+  assert.deepEqual(served.columns, released)
 
   const out = mkdtempSync(join(tmpdir(), "site-"))
   writeSiteCatalog(out, "https://gristwidgets.com", { widgets: readWidgets(dir) })

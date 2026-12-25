@@ -44,8 +44,8 @@ flowchart, the entry chunk (about 140 KB) and its own chunks.
 
 ## Acceptance criteria
 
-- **AC-1** Given cell mode, the selected row's Mermaid code is drawn, its
-  links (`click A href "…"`) opening in a new tab.
+- **AC-1** Given cell mode, the selected row's Mermaid code is drawn; a
+  flowchart's links (`click A href "…"`) open in a new tab.
 - **AC-2** Given rows mode, a flowchart is drawn with a node per value of
   From and To, and an arrow per row, labelled with its Label, each written
   as Grist shows it (`2026-01-05 2:30pm`, `CENSORED`, `#DIV/0!`).

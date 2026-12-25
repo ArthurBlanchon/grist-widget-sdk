@@ -3,6 +3,7 @@ import { useMemo, useState, type KeyboardEvent } from "react"
 import { defineGristWidget, gristCellText, useGrist, useMessages, type GristCell } from "grist-widget-sdk"
 
 import { FilePreview, FileThumb, useFileNames, useFiles } from "@shared/grist/files"
+import { textsOf } from "@shared/grist/not-counted"
 import { LOCALES } from "@shared/i18n"
 import { Button } from "@shared/ui/button"
 import { RowButton } from "@shared/ui/row-button"
@@ -45,7 +46,7 @@ export default function App() {
     [w.mappedRecords],
   )
   const notRead = (mode === "viewer" ? [w.mappedRecord?.cells.Files] : (w.mappedRecords ?? []).map((r) => r.cells.Files)).filter(unread) as GristCell[]
-  const notReadText = t("unread", { n: notRead.length, cells: [...new Set(notRead.map((cell) => gristCellText(cell)))].join(", ") })
+  const notReadText = t("unread", { n: notRead.length, cells: textsOf(notRead) })
   const shownGallery = gallery.slice(0, GALLERY_MAX)
 
   const { fetchRows } = useGrist()

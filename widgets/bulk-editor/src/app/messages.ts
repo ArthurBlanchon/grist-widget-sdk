@@ -12,6 +12,10 @@ export const messages = defineMessages({
     cancel: "Cancel",
     apply: { one: "Set it on {n} row…", other: "Set it on {n} rows…" },
     nothing: "Every row has this value already",
+    hidden: {
+      one: "{n} row is left out: the document's access rules hide its cell from you.",
+      other: "{n} rows are left out: the document's access rules hide their cell from you.",
+    },
     confirm: { one: "Set {column} to “{value}” on the only row this section shows?", other: "Set {column} to “{value}” on {count} of the {n} rows?" },
     applying: "Setting…",
     done: { one: "{n} row updated.", other: "{n} rows updated." },
@@ -33,6 +37,10 @@ export const messages = defineMessages({
     cancel: "Annuler",
     apply: { one: "L'appliquer à {n} ligne…", other: "L'appliquer à {n} lignes…" },
     nothing: "Toutes les lignes ont déjà cette valeur",
+    hidden: {
+      one: "{n} ligne est laissée de côté : les règles d'accès du document vous masquent sa cellule.",
+      other: "{n} lignes sont laissées de côté : les règles d'accès du document vous masquent leur cellule.",
+    },
     confirm: { one: "Mettre {column} à « {value} » sur la seule ligne que montre cette section ?", other: "Mettre {column} à « {value} » sur {count} des {n} lignes ?" },
     applying: "Application…",
     done: { one: "{n} ligne modifiée.", other: "{n} lignes modifiées." },

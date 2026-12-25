@@ -4,7 +4,7 @@ import { defineGristWidget, type GristColumnInfo, useMessages, useWidgetLanguage
 import { gristBulkUpdateRecordAction } from "grist-widget-sdk/actions"
 
 import { GristField } from "@shared/grist/field"
-import { fieldOf, fromForm, sameValue, toForm, type FormValue } from "@shared/grist/fields"
+import { fieldOf, fromForm, isHidden, sameValue, toForm, type FormValue } from "@shared/grist/fields"
 import { LOCALES } from "@shared/i18n"
 import { refKey, useRefOptions, useStoredRows } from "@shared/grist/form"
 import { Alert, AlertDescription } from "@shared/ui/alert"
@@ -102,18 +102,23 @@ export default function App() {
 
   const current = value ?? (field ? toForm(field, null) : "")
   const parsed = field && field.kind !== "readonly" ? fromForm(field, current) : null
-  /** The rows whose cell would change, with what to write and what each holds. */
+  /** The rows whose cell would change, with what to write and what each holds, and how many are left out for a hidden cell. */
   const changes = useMemo(() => {
     const apply: Change[] = []
     const undo: Change[] = []
-    if (!field || !colId || !parsed?.ok || !stored) return { apply, undo }
+    let hidden = 0
+    if (!field || !colId || !stored) return { apply, undo, hidden }
     for (const id of ids) {
       const row = stored.rows.get(id)
-      if (!row || sameValue(toForm(field, row[colId], { stored: true }), current)) continue
-      apply.push({ id, cell: parsed.value })
-      undo.push({ id, cell: row[colId] })
+      if (!row) continue
+      // A cell the access rules hide is never written: what it holds can't be read, so Undo couldn't put it back.
+      if (isHidden(row[colId], true)) hidden += 1
+      else if (parsed?.ok && !sameValue(toForm(field, row[colId], { stored: true }), current)) {
+        apply.push({ id, cell: parsed.value })
+        undo.push({ id, cell: row[colId] })
+      }
     }
-    return { apply, undo }
+    return { apply, undo, hidden }
   }, [field, colId, parsed, stored, ids, current])
 
   /** One BulkUpdateRecord: one action in Grist, so one undo there too. */
@@ -202,6 +207,7 @@ export default function App() {
         readError
       )}
 
+      {changes.hidden > 0 && field.kind !== "readonly" ? <p className="text-sm text-muted-foreground">{t("hidden", { n: changes.hidden })}</p> : null}
       {made ? (
         <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
           <span className="flex-1">{t("done", { n: made.count })}</span>

@@ -42,7 +42,8 @@ from Grist's metadata.
   it would change; rows that already have it are left out. It counts on
   what the table's cells hold now: after a change, nothing is applied until
   they are read again, and the widget says when they can't be, with a way
-  to try again.
+  to try again. A row whose cell the document's access rules hide from the
+  person is never written, and the widget says how many are left out.
 - **AC-3** Given Apply, the widget asks to confirm, naming the column, the
   value and the number of rows; Cancel changes nothing.
 - **AC-4** Given the confirmation, the rows are written in one action (one

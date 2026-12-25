@@ -19,7 +19,7 @@
  */
 
 import { emptyCell, notModelled, storeCell } from "./cells"
-import { evaluateRowFormulas, findRow, findRowIndex, getTable, nextRowId } from "./document"
+import { evaluateFormulas, findRow, findRowIndex, getTable, nextRowId } from "./document"
 import type { EventBus } from "./event-bus"
 import type { GristRowRecord } from "../../sdk/types"
 import type { EmulatorColumn, EmulatorDocumentState, EmulatorTable } from "./types"
@@ -50,12 +50,14 @@ export function applyUserActions(
 ): ApplyUserActionResult {
   const retValues: unknown[] = []
   const changed = new Set<string>()
+  const undo = checkpoint(state)
 
   for (const action of actions) {
     bus.emit({ type: "user-action", action })
     try {
       retValues.push(applySingle(state, action, changed))
     } catch (err) {
+      undo()
       throw new EmulatorActionError(action, err instanceof Error ? err.message : String(err))
     }
   }
@@ -65,6 +67,21 @@ export function applyUserActions(
   }
 
   return { retValues, changedTableIds: [...changed] }
+}
+
+/** The document as it is now, to come back to: Grist applies none of the actions when it refuses one. */
+function checkpoint(state: EmulatorDocumentState): () => void {
+  const selection = { ...state.selection }
+  const tables = [...state.tables].map(([id, table]) => ({
+    id,
+    table,
+    was: { ...table, columns: { ...table.columns }, rows: table.rows.map((row) => ({ ...row })) },
+  }))
+  return () => {
+    Object.assign(state.selection, selection)
+    state.tables.clear()
+    for (const { id, table, was } of tables) state.tables.set(id, Object.assign(table, was))
+  }
 }
 
 function applySingle(
@@ -131,7 +148,7 @@ function columnsOfOne(values: unknown): Columnar {
   )
 }
 
-/** The values as the table stores them (cells.ts), or why Grist refuses them: nothing is written yet. */
+/** The values as the table stores them (cells.ts), or why Grist refuses them. */
 function toStore(table: EmulatorTable, columns: Columnar): Columnar {
   ensureColumns(table, columns)
   return Object.fromEntries(
@@ -163,18 +180,18 @@ function bulkAddRecord(
   const cols = toStore(table, (columnar as Columnar) ?? {})
   const ids = Array.isArray(rowIds) ? rowIds : []
   const length = ids.length || lengthOf(cols)
-  const out: number[] = []
+  const rows: GristRowRecord[] = []
   for (let i = 0; i < length; i++) {
     const id = typeof ids[i] === "number" ? (ids[i] as number) : nextRowId(table)
     if (id < 0) throw notModelled("a temporary row id")
     const row: GristRowRecord = { id }
     for (const [colId, { type }] of Object.entries(table.columns)) row[colId] = cols[colId] ? cols[colId][i] : emptyCell(type)
-    evaluateRowFormulas(state, table, row)
     table.rows.push(row)
-    out.push(id)
+    rows.push(row)
   }
+  evaluateFormulas(state, table, rows)
   changed.add(table.tableId)
-  return out
+  return rows.map((row) => row.id)
 }
 
 function bulkUpdateRecord(
@@ -191,8 +208,8 @@ function bulkUpdateRecord(
   })
   rows.forEach((row, i) => {
     for (const colId of Object.keys(cols)) row[colId] = cols[colId]![i]
-    evaluateRowFormulas(state, table, row)
   })
+  evaluateFormulas(state, table, rows)
   changed.add(table.tableId)
   return null
 }
@@ -213,7 +230,7 @@ function bulkAddOrUpdateRecord(
     throw new Error("[Sandbox] ValueError require is empty but allow_empty_require isn't set")
   }
   if ("id" in require) throw notModelled("an upsert by row id")
-  ensureColumns(table, require)
+  ensureColumns(table, { ...require, ...values })
   const key = (cells: unknown[]) => JSON.stringify(cells)
   const sought = Array.from({ length: lengthOf({ ...require, ...values }) }, (_, i) =>
     key(Object.entries(require).map(([col, cells]) => storeCell(cells[i], table.columns[col]!.type)))
@@ -328,8 +345,11 @@ function modifyColumn(
 ): null {
   const table = getTable(state, requireString(tableId, "ModifyColumn.tableId"))
   const col = requireString(colId, "ModifyColumn.colId")
-  if (!table.columns[col]) throw new Error(`Column ${col} not found`)
-  table.columns[col] = { ...table.columns[col], ...(info as EmulatorColumn) }
+  const column = table.columns[col]
+  if (!column) throw new Error(`Column ${col} not found`)
+  const modified = { ...column, ...(info as EmulatorColumn) }
+  if ((modified.type ?? "Any") !== (column.type ?? "Any")) throw notModelled("a change of a column's type")
+  table.columns[col] = modified
   changed.add(table.tableId)
   return null
 }

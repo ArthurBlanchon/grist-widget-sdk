@@ -211,14 +211,19 @@ describe("inline transport", () => {
         tables: {
           Visits: {
             columns: { Seen: { type: "Any" }, Met: { type: "Any" }, Tags: { type: "ChoiceList" } },
-            rows: [{ id: 1, Seen: ["d", day], Met: ["D", day + 3600, "Europe/Paris"], Tags: ["L", "d", "D"] }],
+            rows: [
+              { id: 1, Seen: ["d", day], Met: ["D", day + 3600, "Europe/Paris"], Tags: ["L", "d", "D"] },
+              { id: 2, Tags: ["C", "D"] },
+              { id: 3, Tags: ["R", "G", "B"] },
+              { id: 4, Tags: ["O"] },
+            ],
           },
         },
       },
     })
     const g = emu.grist!
     await g.ready({ requiredAccess: "full" })
-    const [row] = (await g.fetchSelectedTable({ format: "rows", keepEncoded: false })) as Record<string, unknown>[]
+    const [row, ...others] = (await g.fetchSelectedTable({ format: "rows", keepEncoded: false })) as Record<string, unknown>[]
     expect(row.Seen).toEqual(new Date(day * 1000))
     expect(row.Seen).not.toHaveProperty("timezone")
     expect(row.Met).toBeInstanceOf(Date)
@@ -226,9 +231,12 @@ describe("inline transport", () => {
     expect((row.Met as Date).getTime()).toBe((day + 3600) * 1000)
     // A list of choices that starts with the same letter is a list.
     expect(row.Tags).toEqual(["d", "D"])
+    expect(others.map(({ Tags }) => Tags)).toEqual([["C", "D"], ["R", "G", "B"], ["O"]])
+    await expect(g.docApi.applyUserActions([["UpdateRecord", "Visits", 1, { Tags: ["D", "C"] }]])).rejects.toThrow("Not modelled by the emulator")
     const stored = { Seen: ["d", day], Met: ["D", day + 3600, "Europe/Paris"] }
     expect(await g.fetchSelectedRecord(1, { keepEncoded: true })).toMatchObject(stored)
-    expect(await g.docApi.fetchTable("Visits")).toMatchObject({ Seen: [stored.Seen], Met: [stored.Met] })
+    const visits = await g.docApi.fetchTable("Visits")
+    expect([visits.Seen![0], visits.Met![0]]).toEqual([stored.Seen, stored.Met])
     emu.dispose()
   })
 

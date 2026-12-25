@@ -1102,6 +1102,7 @@
     {"as":"editor, on Open","call":["selectedTable.upsert",{"require":{"Name":""},"fields":{"Count":4}},{"onMany":"all"}],"gives":{"recordIds":[[5]],"addRecordIds":[5],"updateRecordIds":[]}},
     {"as":"editor, on Open","call":["selectedTable.upsert",{"require":{"Name":"c"},"fields":{"Count":5}},{"add":false}],"gives":{"recordIds":[[]],"addRecordIds":[],"updateRecordIds":[]}},
     {"as":"editor, on Open","call":["selectedTable.upsert",{"require":{},"fields":{"Count":6}}],"refused":"Error manipulating data: [Sandbox] ValueError require is empty but allow_empty_require isn't set"},
+    {"as":"editor, on Open","call":["docApi.applyUserActions",[["AddRecord","Open",null,{"Name":"beside a refused action"}],["UpdateRecord","Open",9999,{"Count":7}]]],"refused":"[Sandbox] AssertionError docactions.[Bulk]UpdateRecord for non-existent record #9999"},
     {"as":"editor, on Open","call":["docApi.fetchTable","Open"],"gives":{"id":[1,2,3,4,5],"manualSort":[1,2,3,4,5],"Name":["a",null,null,"b",""],"Count":[1,2,null,3,4]}},
     {"as":"editor","call":["selectedTable.destroy",9999],"gives":{"$undefined":true}},
     {"as":"editor","call":["docApi.fetchTable","Nowhere"],"refused":"[Sandbox] KeyError 'Nowhere'"},

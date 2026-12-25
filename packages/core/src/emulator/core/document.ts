@@ -170,27 +170,25 @@ export function findRowIndex(table: EmulatorTable, rowId: number): number {
 }
 
 /**
- * Re-evaluate every formula column for a given row in-place: `formulaFn`, and
- * the helper columns Grist makes for what a reference shows
+ * Re-evaluate every formula column of the given rows in-place: `formulaFn`,
+ * and the helper columns Grist makes for what a reference shows
  * (`gristHelper_Display`, `$Owner.Name`). Called by the action engine after
  * Add/Update operations.
  */
-export function evaluateRowFormulas(
-  state: EmulatorDocumentState,
-  table: EmulatorTable,
-  row: GristRowRecord
-): void {
+export function evaluateFormulas(state: EmulatorDocumentState, table: EmulatorTable, rows: readonly GristRowRecord[]): void {
   for (const [colId, col] of Object.entries(table.columns)) {
     if (col.formulaFn) {
-      try {
-        row[colId] = givenCell(col.formulaFn(row, { table, document: state }), col.type)
-      } catch (err) {
-        row[colId] = formulaError(err)
+      for (const row of rows) {
+        try {
+          row[colId] = givenCell(col.formulaFn(row, { table, document: state }), col.type)
+        } catch (err) {
+          row[colId] = formulaError(err)
+        }
       }
     } else if (colId.startsWith("gristHelper_")) {
       const [, ref, shown] = /^\$(\w+)\.(\w+)$/.exec(col.formula ?? "") ?? []
       const cell = ref && shown && table.columns[ref] && followReference(state, table, ref, shown)
-      if (cell) row[colId] = cell(row)
+      if (cell) for (const row of rows) row[colId] = cell(row)
     }
   }
 }

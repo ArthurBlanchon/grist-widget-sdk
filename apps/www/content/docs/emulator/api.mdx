@@ -62,7 +62,8 @@ answers recorded from a real Grist, at every change.
 
 What it doesn't model, it refuses with an error that starts with `Not modelled by the
 emulator`: `parseStrings` on a text for a number, a date, a list or a
-reference, and the user actions it doesn't know. It has no access rules, so
+reference, a change of a column's type, and the user actions it doesn't
+know. A write that is refused changes nothing, as in Grist. It has no access rules, so
 every row and column is there, and it computes no formula but `formulaFn`
 and what a reference shows. Check these in a real Grist (`pnpm e2e:grist`).
 

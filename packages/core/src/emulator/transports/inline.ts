@@ -529,7 +529,7 @@ function columnsToRows(columnar: Record<string, unknown[]>): Record<string, unkn
 function readOptionsOf(
   opts: ReadOptions | undefined
 ): ReadOptions | undefined {
-  if (!opts || !(opts.keepEncoded || opts.expandRefs === false || opts.cellFormat === "typed")) return undefined
+  if (!opts || !(opts.keepEncoded || opts.expandRefs === false || opts.cellFormat)) return undefined
   return { keepEncoded: opts.keepEncoded, expandRefs: opts.expandRefs, cellFormat: opts.cellFormat }
 }
 

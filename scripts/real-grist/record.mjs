@@ -273,6 +273,7 @@ async function record(gristUrl) {
       ["editor, on Open", free, "selectedTable.upsert", { require: { Name: "" }, fields: { Count: 4 } }, { onMany: "all" }],
       ["editor, on Open", free, "selectedTable.upsert", { require: { Name: "c" }, fields: { Count: 5 } }, { add: false }],
       ["editor, on Open", free, "selectedTable.upsert", { require: {}, fields: { Count: 6 } }],
+      ["editor, on Open", free, "docApi.applyUserActions", [["AddRecord", OPEN_TABLE, null, { Name: "beside a refused action" }], update(9999, { Count: 7 }, OPEN_TABLE)]],
       ["editor, on Open", free, "docApi.fetchTable", OPEN_TABLE],
       ["editor", writer, "selectedTable.destroy", 9999],
       ["editor", writer, "docApi.fetchTable", "Nowhere"],

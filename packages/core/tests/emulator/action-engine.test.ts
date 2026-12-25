@@ -4,7 +4,7 @@ import {
   applyUserActions,
   createDocument,
   createEventBus,
-  evaluateRowFormulas,
+  evaluateFormulas,
   getTable,
 } from "../../src/emulator/core"
 
@@ -126,6 +126,19 @@ describe("action engine", () => {
     expect(() => applyUserActions(state, bus, [["UnknownAction"] as unknown[]])).toThrow(
       "Not modelled by the emulator (try it in a real Grist): the user action UnknownAction"
     )
+    // Grist converts every cell of the column.
+    expect(() => applyUserActions(state, bus, [["ModifyColumn", "Tasks", "title", { type: "Int" }]])).toThrow("a change of a column's type")
+  })
+
+  it("adds a table's first columns with an upsert, and nothing of one that is refused", () => {
+    const bus = createEventBus()
+    const state = createDocument({ generatedAt: "", tables: { People: { rows: [] } } })
+    const upsert = (...rows: [email: string, name: unknown][]) => () =>
+      applyUserActions(state, bus, [["BulkAddOrUpdateRecord", "People", { Email: rows.map(([email]) => email) }, { Name: rows.map(([, name]) => name) }, {}]])
+    expect(upsert(["a", "Ada"], ["b", ["l", "Ada"]])).toThrow("Not modelled by the emulator")
+    expect(state.tables.get("People")).toEqual({ tableId: "People", rows: [], columns: {} })
+    upsert(["a", "Ada"])()
+    expect(state.tables.get("People")!.rows).toEqual([{ id: 1, Email: "a", Name: "Ada" }])
   })
 
   it("evaluates formula columns on insert and update", () => {
@@ -182,7 +195,7 @@ describe("action engine", () => {
     expect(y.formula).toBeUndefined()
     expect(y.inferredFormula).toBe("(emulator JavaScript formula)")
     const table = getTable(state, "T")
-    evaluateRowFormulas(state, table, table.rows[0])
+    evaluateFormulas(state, table, table.rows)
     expect(table.rows[0].y).toBe(8)
   })
 

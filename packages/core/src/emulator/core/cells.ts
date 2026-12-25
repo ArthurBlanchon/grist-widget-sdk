@@ -31,6 +31,33 @@ const mapValues = (object: Record<string, unknown>, map: (value: unknown) => unk
       .map((key) => [key, map(object[key])])
   )
 
+/** Whether a list is a tag with what follows it, not a list that only starts with the same letter (`["C", "D"]`, two choices). */
+function isTagged([code, ...rest]: unknown[]): boolean {
+  const [first, second] = rest
+  switch (code) {
+    case "L":
+      return true
+    case "E":
+      return typeof first === "string"
+    case "O":
+      return rest.length === 1 && isPlainObject(first)
+    case "d":
+      return rest.length === 1 && typeof first === "number"
+    case "D":
+      return rest.length === 2 && typeof first === "number" && typeof second === "string"
+    case "R":
+      return rest.length === 2 && typeof second === "number"
+    case "r":
+      return rest.length === 2 && Array.isArray(second)
+    case "C":
+    case "P":
+      return rest.length === 0
+    case "U":
+      return rest.length === 1
+  }
+  return false
+}
+
 // ---------- written --> stored ----------
 
 /** The value as the data engine reads it (objtypes.py, `decode_object`): a list whose first item Grist doesn't know is an error. */
@@ -38,26 +65,21 @@ function understood(value: unknown): unknown {
   if (isPlainObject(value)) return asItIs(value)
   if (!Array.isArray(value)) return value
   const [code, first] = value
+  if (!isTagged(value)) {
+    if (/^[lOdDRrECPU]$/.test(code)) throw notModelled(`a value written as ${JSON.stringify(value)}`)
+    return ["E", value.length > 0 ? "KeyError" : "IndexError"]
+  }
   switch (code) {
     case "L":
       return ["L", ...value.slice(1).map(understood)]
     case "O":
-      return ["O", mapValues(first as Record<string, unknown>, understood)]
-    case "l":
-      throw notModelled("a reference written as a lookup")
+      return ["O", mapValues(first, understood)]
     case "d":
       return ["d", dayOf(first)]
     case "D":
       return clockOf(value[2]) ? value : ["E", "KeyError"]
-    case "R":
-    case "r":
-    case "E":
-    case "C":
-    case "P":
-    case "U":
-      return value
   }
-  return ["E", value.length > 0 ? "KeyError" : "IndexError"]
+  return value
 }
 
 /** An object written without its tag: what it holds isn't read as tagged. */
@@ -323,7 +345,7 @@ export function storeCell(value: unknown, type: string | undefined): unknown {
 /** A cell of a test's own rows: as Grist stores it, but a date may be a `Date`, and a list an array. */
 export function givenCell(value: unknown, type: string | undefined): unknown {
   if (value === undefined) return emptyCell(type)
-  if (Array.isArray(value) && !/^[LOdDRrECPU]$/.test(value[0])) return ["L", ...value.map((item) => givenCell(item, "Any"))]
+  if (Array.isArray(value) && !isTagged(value)) return ["L", ...value.map((item) => givenCell(item, "Any"))]
   if (!(value instanceof Date)) return value
   const seconds = value.getTime() / 1000
   if (/^Date(Time)?$/.test(splitType(type)[0])) return seconds

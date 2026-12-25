@@ -9,7 +9,7 @@ export type { CreateDocumentInput, CreateDocumentTableInput } from "./document"
 export {
   createDocument,
   enrichEmulatorColumnMetadata,
-  evaluateRowFormulas,
+  evaluateFormulas,
   findRow,
   findRowIndex,
   getSelectedTable,

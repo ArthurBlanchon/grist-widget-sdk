@@ -56,8 +56,9 @@ await tasks.destroy([1, 2, 3])
 
 `w.table` is the same for the section's table. Each method takes one
 record or a list. `create` resolves to the new id (or ids); `upsert`
-updates the rows matching `require`, or adds one (its options: `add`,
-`update`, `onMany`).
+updates the first row matching `require` (every one with
+`onMany: "all"`, none of several with `"none"`), or adds one. Its other
+options, `add: false` and `update: false`, leave out either.
 
 These write values as given, as Grist's plugin API does: a bare list
 written to a ChoiceList, RefList or Attachments column is stored as an

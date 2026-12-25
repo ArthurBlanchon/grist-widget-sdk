@@ -14,17 +14,18 @@ import { FileTextIcon } from "lucide-react"
 import { messages } from "./messages"
 
 /** A file as a widget shows it: its object URL and type once fetched, or why not. */
-export type Loaded = { state: "loading" } | { state: "ready"; url: string; type: string } | { state: "error" }
+export type Loaded = { state: "loading" } | { state: "ready"; url: string; type: string; address: string } | { state: "error" }
 
 export type Kind = "image" | "pdf" | "other"
 
 export function kindOf(type: string): Kind {
   if (type.startsWith("image/")) return "image"
-  if (type === "application/pdf") return "pdf"
+  // A frame without an origin (a widget saved in the document) shows no PDF: the browser runs no plugin there.
+  if (type === "application/pdf" && window.origin !== "null") return "pdf"
   return "other"
 }
 
-type Fetch = (id: string) => Promise<{ blob: Blob; contentType: string }>
+type Fetch = (id: string) => Promise<{ blob: Blob; contentType: string; address: string }>
 
 /**
  * The files `ids` name, fetched once each and kept as object URLs for the
@@ -42,10 +43,10 @@ export function useFiles(fetchBlob: Fetch, ids: readonly number[]): ReadonlyMap<
       started.current.add(id)
       setFiles((m) => new Map(m).set(id, { state: "loading" }))
       fetchBlob(String(id)).then(
-        ({ blob, contentType }) => {
+        ({ blob, contentType, address }) => {
           const url = URL.createObjectURL(blob)
           urls.current.push(url)
-          setFiles((m) => new Map(m).set(id, { state: "ready", url, type: contentType }))
+          setFiles((m) => new Map(m).set(id, { state: "ready", url, type: contentType, address }))
         },
         () => setFiles((m) => new Map(m).set(id, { state: "error" })),
       )
@@ -96,6 +97,7 @@ export function FilePreview({ file, name }: { file: Loaded | undefined; name: st
         // oxlint-disable-next-line grist/http-url -- a blob: URL of the attachment the widget fetched
         href={file.url}
         download={name}
+        data-address={file.address}
       >
         {t("fileDownload", { name })}
       </a>

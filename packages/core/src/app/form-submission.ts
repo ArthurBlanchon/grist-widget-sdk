@@ -11,13 +11,16 @@
 
 type SubmitButton = HTMLButtonElement | HTMLInputElement
 
+let blocked = false
+
 /**
  * Makes this page's forms submit when its frame can't: a submit button's
  * click, Enter in a field, and `requestSubmit()`. Does nothing in a frame
- * that can, nor when called again.
+ * that can, nor when called again. Returns whether the frame can't.
  */
-export function submitFormsInBlockedFrame(): void {
-  if (canSubmitForms()) return
+export function submitFormsInBlockedFrame(): boolean {
+  if (canSubmitForms()) return blocked
+  blocked = true
 
   window.addEventListener(
     "click",
@@ -25,7 +28,8 @@ export function submitFormsInBlockedFrame(): void {
       const button = clickedSubmitButton(event)
       if (!button) return
       afterListeners(event, () => {
-        if (button.form && !button.matches(":disabled")) submit(button.form, button)
+        // As it is now: its own click may have disabled it, or made it a plain button.
+        if (isSubmitButton(button) && button.form && !button.matches(":disabled")) submit(button.form, button)
       })
     },
     true
@@ -51,6 +55,7 @@ export function submitFormsInBlockedFrame(): void {
     if (submitter && !(isSubmitButton(submitter) && submitter.form === this)) return native.call(this, submitter)
     submit(this, submitter ?? null)
   }
+  return true
 }
 
 /** Asked of the browser, with a form of our own: the page can't read its frame's `sandbox`. */
@@ -115,12 +120,12 @@ function submitsOnEnter(field: HTMLInputElement, form: HTMLFormElement): boolean
 }
 
 /** `act` when the browser would act: once the event's last listener ran, and unless one prevented it. */
-function afterListeners(event: Event, act: () => void): void {
+export function afterListeners(event: Event, act: () => void): void {
   const end = () => {
     clearTimeout(stopped)
     window.removeEventListener(event.type, last)
     if (event.defaultPrevented) return
-    // Nothing is left to the browser but to log that it blocked the form.
+    // Nothing is left to the browser but to log what it blocked.
     event.preventDefault()
     act()
   }
@@ -129,6 +134,6 @@ function afterListeners(event: Event, act: () => void): void {
     if (heard === event) end()
   }
   window.addEventListener(event.type, last)
-  // A listener may stop the event before the window: the browser submits all the same.
+  // A listener may stop the event before the window: the browser acts all the same.
   const stopped = setTimeout(end)
 }

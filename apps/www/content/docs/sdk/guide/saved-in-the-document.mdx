@@ -12,13 +12,44 @@ line in the console only.
 | In that frame | |
 | --- | --- |
 | A form | Works: `mountGristWidget()` submits it as the browser would. Only the CSS `:user-invalid` ignores a refused submit. |
-| A link to a new tab, `window.open()` | Nothing opens. Show the address, to copy, as "Report a problem" does. |
-| A download, a PDF in a frame | Nothing is saved, nor shown. |
+| A link to a new tab, `window.open()` | Nothing opens. `mountGristWidget()` copies the address, and says to paste it in a new tab. |
+| A download | Nothing is saved: the link's address is copied, without its token. A `blob:` link has none that works elsewhere: give the link the file's, in `data-address`. Without one, the widget says it can't. |
+| A PDF in a frame | Not shown. Offer it as a download. |
 | `alert()`, `confirm()`, `prompt()`, `print()` | Nothing shows, and `confirm()` returns `false`. Draw the dialog in the widget. |
 | `localStorage`, `sessionStorage`, cookies, IndexedDB | Throws. Catch it, or use the [widget's options](/docs/sdk/guide/widget-options). |
 | A link to `#part` | Leaves the widget. Use `element.scrollIntoView()`. |
 | `new URL(path, location.href)` | Throws: the page's address is `about:srcdoc`. |
 | `w.readOnly` | `false`, even in a document open read-only: a write fails with Grist's error. |
+
+Grist 1.7.23 gives forms, downloads and dialogs back, not new tabs nor a
+PDF in a frame.
+
+An attachment's address comes with its bytes:
+
+```tsx
+import { useState } from "react"
+import { useGrist } from "grist-widget-sdk"
+
+export function Download({ id, name }: { id: string; name: string }) {
+  const w = useGrist()
+  const [file, setFile] = useState<{ url: string; address: string } | null>(null)
+
+  async function load() {
+    const { blob, address } = await w.fetchAttachmentBlob(id)
+    setFile({ url: URL.createObjectURL(blob), address })
+  }
+
+  if (!file) return <button onClick={load}>Get {name}</button>
+  return (
+    <a href={file.url} download={name} data-address={file.address}>
+      Download {name}
+    </a>
+  )
+}
+```
+
+It holds no token: it works in the browser of a person signed in to Grist
+who may read the document.
 
 File inputs, drag and drop, `navigator.clipboard.writeText()`,
 `crypto.subtle`, attachments and `fetchWithAuth()` work as they do from an

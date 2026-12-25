@@ -219,6 +219,7 @@ export type GristEncodedError = ["E", string, string?, string?];
 export type GristFetchedAttachmentBlob = {
     blob: Blob;
     contentType: string;
+    address: string;
 };
 
 // @public

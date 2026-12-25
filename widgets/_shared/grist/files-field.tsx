@@ -46,15 +46,17 @@ export function FilesField({
   arriving?: boolean
 }) {
   const t = useMessages(messages)
-  const { fetchAttachmentBlob, uploadAttachment, fetchRows } = useGrist()
+  const { fetchAttachmentBlob, getAttachmentUrl, uploadAttachment, fetchRows } = useGrist()
   // A file added here is shown from the file itself: nothing to download back.
   const added = useRef(new Map<number, File>())
   const fetchBlob = useCallback(
     async (file: string) => {
       const own = added.current.get(Number(file))
-      return own ? { blob: own, contentType: own.type } : fetchAttachmentBlob(file)
+      if (!own) return fetchAttachmentBlob(file)
+      const url = await getAttachmentUrl(file)
+      return { blob: own, contentType: own.type, address: url.split("?")[0]! }
     },
-    [fetchAttachmentBlob],
+    [fetchAttachmentBlob, getAttachmentUrl],
   )
   const ids = Array.isArray(value) ? value.map(Number).filter((n) => Number.isInteger(n) && n > 0) : []
   // The cell as the last upload left it: several files land one after the other.
@@ -260,6 +262,7 @@ export function FilesField({
                 // oxlint-disable-next-line grist/http-url -- a blob: URL of the attachment the widget fetched
                 href={large.url}
                 download={open === null ? undefined : name(open)}
+                data-address={large.address}
               >
                 <DownloadIcon />
                 {t("fileSave")}

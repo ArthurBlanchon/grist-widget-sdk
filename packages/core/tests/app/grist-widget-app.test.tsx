@@ -690,3 +690,42 @@ describe("in a frame that can't submit forms (a widget saved in the document, Gr
     expect(saves).toEqual(["Draft", "Save", undefined])
   })
 })
+
+describe("in a frame that opens no tab and saves no file (a widget saved in the document, Grist 1.7.22)", () => {
+  // jsdom has no sandbox. As the browser does there: no origin, and window.open() returns null.
+  beforeEach(() => {
+    vi.stubGlobal("origin", "null")
+    vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(() => undefined)
+    vi.stubGlobal("open", () => null)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it("a link or a download copies its address and says so, never with the access token", async () => {
+    const copied: string[] = []
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: async (text: string) => void copied.push(text) } })
+    const file = "https://docs.example/api/docs/d/attachments/7/download"
+    const draw = () => Object.assign(document.createElement("a"), { href: "blob:null/2", download: "drawing.svg" }).click()
+    const Links = () => (
+      <>
+        <a href="https://example.com/plan" target="_blank">Plan</a>
+        <button onClick={() => window.open("https://example.com/map", "_blank", "noopener")}>Map</button>
+        <a href="blob:null/1" download data-address={file}>Report</a>
+        <a href={`${file}?auth=secret`} download>Signed</a>
+        <button onClick={draw}>Drawing</button>
+      </>
+    )
+    renderWithGrist(<GristWidgetApp App={Links} options={{ requiredAccess: "full" }} />, { emulator: { document: presets.blank() } })
+    for (const name of ["Plan", "Map", "Report", "Signed"]) {
+      fireEvent.click(await screen.findByText(name))
+      expect(await screen.findByRole("alert")).toHaveTextContent("Link copied: paste it in a new tab.")
+    }
+    expect(copied).toEqual(["https://example.com/plan", "https://example.com/map", file, file])
+    // Made in the frame, it has no address of its own.
+    fireEvent.click(screen.getByText("Drawing"))
+    expect(await screen.findByText("A widget saved in the document can't open or download this.")).toBeInTheDocument()
+    expect(copied).toHaveLength(4)
+  })
+})

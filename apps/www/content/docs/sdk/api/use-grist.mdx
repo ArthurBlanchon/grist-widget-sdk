@@ -117,7 +117,7 @@ widget says what to change in Grist.
 | Member | Notes |
 | --- | --- |
 | `getAttachmentUrl(id, options?)` | A download URL carrying an access token. |
-| `fetchAttachmentBlob(id, options?)` | `{ blob, contentType }`. |
+| `fetchAttachmentBlob(id, options?)` | `{ blob, contentType, address }`: the address is the file's own, without a token. |
 | `uploadAttachment(file, options?)` | `{ ids, firstId }`: put them in an Attachments cell with `gristAttachmentCellValue()`. |
 | `fetchWithAuth(path, init?)` | `fetch()` against the document's REST API (`/records`, `/sql`, …) with an access token. Only the document's own Grist instance gets the token: another origin throws. |
 

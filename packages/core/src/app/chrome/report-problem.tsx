@@ -1,4 +1,4 @@
-import { Component, createContext, useContext, useState, type CSSProperties, type ReactNode } from "react"
+import { Component, createContext, useContext, type CSSProperties, type ReactNode } from "react"
 
 import { useChromeMessages } from "../../sdk/chrome-messages"
 import { httpUrl } from "../../sdk/helpers/http-url"
@@ -14,35 +14,15 @@ export function ReportUrlProvider({ url, children }: { url: string | undefined; 
   return <ReportUrlContext.Provider value={httpUrl(url)}>{children}</ReportUrlContext.Provider>
 }
 
-/**
- * "Report a problem", to the widget's `reportUrl` in a new tab; nothing when
- * it has none. A widget saved in the document can open no tab (its frame has
- * no `allow-popups`, and the browser says so in the console only): there, a
- * click also shows the address, to copy.
- */
+/** "Report a problem", to the widget's `reportUrl` in a new tab; nothing when it has none. */
 export function ReportProblemLink({ style }: { style?: CSSProperties }) {
   const url = useContext(ReportUrlContext)
   const { locale, t } = useChromeMessages()
-  const [address, setAddress] = useState(false)
   if (!url) return null
   return (
-    <>
-      <a
-        lang={locale}
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={() => setAddress(window.origin === "null")}
-        style={{ color: "inherit", textDecoration: "underline", ...style }}
-      >
-        {t.reportProblem}
-      </a>
-      {address ? (
-        <span role="status" lang={locale} style={{ display: "block", overflowWrap: "anywhere" }}>
-          {t.reportAddress} <span style={{ userSelect: "all" }}>{url}</span>
-        </span>
-      ) : null}
-    </>
+    <a lang={locale} href={url} target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "underline", ...style }}>
+      {t.reportProblem}
+    </a>
   )
 }
 

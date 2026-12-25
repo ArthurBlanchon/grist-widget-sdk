@@ -11,7 +11,7 @@
 // names with their kind and TSDoc summary (api-reference.mjs).
 
 import { Extractor, ExtractorConfig } from "@microsoft/api-extractor"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -35,8 +35,14 @@ const tempFolder = path.join(root, "node_modules", ".api-report")
 mkdirSync(reportFolder, { recursive: true })
 mkdirSync(tempFolder, { recursive: true })
 
+/** shadcn's components, one entry each (tsup.kit.config.ts lists them): one report for all, and shadcn's own docs for reference. */
+const ui = readdirSync(path.join(root, "dist/kit/ui"), { withFileTypes: true }).filter((file) => file.name.endsWith(".d.ts"))
+// Not in node_modules, where it would be another package's. Removed below.
+const uiEntry = path.join(reportFolder, "kit-ui.d.ts")
+writeFileSync(uiEntry, ui.map((file) => `export * from "../dist/kit/ui/${file.name.slice(0, -5)}"\n`).join(""))
+
 let failed = false
-for (const { entry, dts, report } of ENTRIES) {
+for (const { entry, dts, report } of [...ENTRIES, { entry: "./kit/ui/*", dts: path.relative(root, uiEntry), report: "kit-ui" }]) {
   const mainEntryPointFilePath = path.join(root, dts)
   if (!existsSync(mainEntryPointFilePath)) {
     console.error(`${dts} is missing: run \`pnpm build\` first.`)
@@ -97,6 +103,7 @@ for (const { entry, dts, report } of ENTRIES) {
     console.log(`api/${report}.api.md ${result.apiReportChanged ? "updated" : "unchanged"}`)
   }
 }
+rmSync(uiEntry)
 // The docs' reference, from the doc models just written (and the reports,
 // for re-exports). Not after a failed entry: its doc model may be stale.
 if (failed) process.exit(1)

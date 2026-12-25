@@ -9,7 +9,7 @@ import { kitMessages } from "@shared/grist/kit-messages"
 import { NotCounted } from "@shared/grist/not-counted"
 import { AGGREGATES, KINDS, ORDERED_KINDS, buildData } from "@shared/grist/series"
 import { choice, defineSettings } from "@shared/grist/settings"
-import { settingsView } from "@shared/grist/settings-view"
+import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { messages } from "./messages"
@@ -80,7 +80,12 @@ export default function App() {
       ) : (
         <>
           <NotCounted cells={rows.flatMap((r) => r.values)} />
-          <ChartView kind={kind} data={data} series={series} text={number.format} className="min-h-0 w-full flex-1" />
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <ChartView kind={kind} data={data} series={series} text={number.format} className="min-h-0 w-full flex-1" />
+            <div className="absolute right-0 -bottom-1">
+              <SettingsButton />
+            </div>
+          </div>
           {/* A pie's legend would be its slices: nothing else names its series. */}
           {kind === "pie" && computed ? <p className="text-center text-xs">{series[0]!.name}</p> : null}
         </>

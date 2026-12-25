@@ -127,7 +127,7 @@ describe("Chart builder", () => {
     choose("Total", "average")
     await waitFor(async () => expect(await names()).toEqual(["Revenue, average", "Costs, average"]))
     choose("Chart", "pie")
-    await waitFor(() => expect(container.querySelector("[data-slot=chart] ~ p")).toHaveTextContent("Revenue, average"))
+    await waitFor(() => expect(container.querySelector("main > p")).toHaveTextContent("Revenue, average"))
   })
 
   it("AC-6 gives the chart's data as a table for screen readers", async () => {

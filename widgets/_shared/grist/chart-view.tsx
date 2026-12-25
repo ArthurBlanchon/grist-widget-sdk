@@ -1,8 +1,8 @@
 /** A chart as it is drawn, for whoever has its data (series.ts): the picture, and its numbers in a table for a screen reader. */
-import type { ReactNode } from "react"
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react"
 
 import { useMessages } from "grist-widget-sdk"
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart, Pie, PieChart, PolarAngleAxis, PolarGrid, Radar, RadarChart, XAxis, YAxis } from "recharts"
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart, Pie, PieChart, PolarAngleAxis, PolarGrid, Radar, RadarChart, useOffset, XAxis, YAxis } from "recharts"
 
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@shared/ui/chart"
 
@@ -12,7 +12,7 @@ import { chartColour, type ChartKind, type Datum } from "./series"
 /** A series: its key in the data (`s0`, `s1`…), and its name. */
 export type Series = { key: string; name: string }
 
-/** `text` writes a number of the table; `values` those of the axis and the tooltip, when they have a format of their own. */
+/** `text` writes a number of the table; `values` those of the axis and the tooltip, when they have a format of their own. The chart's bottom corners are free, for a button. */
 export function ChartView({ kind, data, series, text, values, className }: { kind: ChartKind; data: Datum[]; series: Series[]; text: (value: number) => string; values?: (value: number) => string; className?: string }) {
   const t = useMessages(kitMessages)
   const config: ChartConfig = Object.fromEntries(series.map((s, i) => [s.key, { label: s.name, color: chartColour(i) }]))
@@ -57,7 +57,7 @@ const MARGIN = { top: 12 }
 /** A series is drawn through a total it doesn't have (`connectNulls`): a number alone between two of those would not be seen. */
 function chart(kind: ChartKind, data: Datum[], series: Series[], values?: (value: number) => string) {
   const tooltip = <ChartTooltip content={<ChartTooltipContent formatter={values && ((value, name, item) => <TooltipRow name={name} colour={item.payload?.fill ?? item.color} value={values(Number(value))} />)} />} />
-  const legend = <ChartLegend content={<ChartLegendContent />} />
+  const legend = <ChartLegend content={<ChartLegendContent className="flex-wrap gap-y-1 px-8" />} />
   const axes = (
     <>
       <CartesianGrid vertical={false} />
@@ -127,7 +127,7 @@ function chart(kind: ChartKind, data: Datum[], series: Series[], values?: (value
       )
     case "radar":
       return (
-        <RadarChart data={data}>
+        <CentredRadar data={data}>
           {tooltip}
           {legend}
           <PolarGrid />
@@ -135,9 +135,25 @@ function chart(kind: ChartKind, data: Datum[], series: Series[], values?: (value
           {series.map((s) => (
             <Radar connectNulls key={s.key} dataKey={s.key} name={s.name} stroke={fill(s)} fill={fill(s)} fillOpacity={0.25} />
           ))}
-        </RadarChart>
+        </CentredRadar>
       )
   }
+}
+
+/** Recharts draws a radar around the middle of the chart, whatever its legend takes at the bottom: as much is left at the top, or a legend of several lines would cover it. */
+function CentredRadar({ children, ...props }: ComponentProps<typeof RadarChart>) {
+  const [top, setTop] = useState(0)
+  return (
+    <RadarChart {...props} margin={{ top }}>
+      <TellLegend height={setTop} />
+      {children}
+    </RadarChart>
+  )
+}
+function TellLegend({ height }: { height: (px: number) => void }) {
+  const px = useOffset()?.bottom ?? 0
+  useEffect(() => height(px), [height, px])
+  return null
 }
 
 /** A line of the tooltip, as ChartTooltipContent draws one, its value in its column's format. */

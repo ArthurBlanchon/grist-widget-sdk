@@ -104,9 +104,10 @@ set by the SDK, about 1 KB.
   of the table, read from the table itself, in the order set in the
   settings and without the fields hidden there; Save writes the cells
   changed, and only them.
-- **AC-14** Given no column mapped to Fields, the Settings view (Grist's
-  "Open configuration") shows or hides each field and moves it up or down,
-  for everyone; with Fields mapped, it says the mapping decides.
+- **AC-14** Given no column mapped to Fields, the Settings view (the
+  widget's settings icon, or Grist's "Open configuration") shows or hides
+  each field and moves it up or down, for everyone; with Fields mapped, it
+  says the mapping decides.
 
 - **AC-15** Given an Attachments column, its field shows the row's files,
   each with its name, an image as its thumbnail (the first twelve, the rest

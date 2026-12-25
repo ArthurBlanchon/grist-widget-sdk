@@ -47,6 +47,12 @@ decodeGristValue(["C"], { type: "Text" })
 
 If `column` is omitted, the codec applies type-inference based on the tag.
 
+Give it a cell as Grist stores it (from `docApi.fetchTable`, or a read with
+`keepEncoded`), not one the plugin API already decoded: a decoded list of one
+choice, `["C"]`, would read as a hidden cell. Tell a marker by what it has
+(`"__ref" in value`), not by what it lacks: an object can also be a formula's
+dict.
+
 ### `encodeGristValue(value, column)`
 
 Inverse — turn a JS value into the wire format Grist expects.

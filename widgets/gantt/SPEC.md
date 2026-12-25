@@ -5,7 +5,7 @@ category: planning
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
-bundle-kb: 174
+bundle-kb: 178
 ---
 
 # Gantt chart
@@ -54,8 +54,9 @@ widget's only network calls.
 
 ## Size
 
-About 172.6 KB of JavaScript (gzip), of which Grist's theme, set by the SDK,
-is about 1 KB; budget 174 KB.
+About 176.2 KB of JavaScript (gzip), of which the settings' view, the
+same in every widget, is about 3 KB, and Grist's theme, set by the SDK,
+about 1 KB; budget 178 KB.
 
 ## Acceptance criteria
 

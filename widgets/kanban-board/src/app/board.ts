@@ -10,31 +10,10 @@ export function boardColumns(order: readonly string[], statuses: readonly string
   return columns
 }
 
-/** The column order saved in the widget's options, or none. */
-export function readOrder(options: Record<string, unknown> | null): string[] {
-  const saved = options?.columns
-  return Array.isArray(saved) ? saved.filter((c): c is string => typeof c === "string") : []
-}
-
 /** The columns collapsed to their name and count, saved in the widget's options (#169). */
 export function readCollapsed(options: Record<string, unknown> | null): string[] {
   const saved = options?.collapsed
   return Array.isArray(saved) ? saved.filter((c): c is string => typeof c === "string") : []
-}
-
-/** The columns hidden from the board, saved in the widget's options. */
-export function readHidden(options: Record<string, unknown> | null): string[] {
-  const saved = options?.hidden
-  return Array.isArray(saved) ? saved.filter((c): c is string => typeof c === "string") : []
-}
-
-/** Each column's limit of cards (WIP), saved in the widget's options: a whole number above 0 (#169). */
-export function readLimits(options: Record<string, unknown> | null): Record<string, number> {
-  const saved = options?.limits
-  const limits: Record<string, number> = {}
-  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return limits
-  for (const [status, limit] of Object.entries(saved)) if (Number.isInteger(limit) && (limit as number) > 0) limits[status] = limit as number
-  return limits
 }
 
 /**

@@ -1,4 +1,4 @@
-import { Component, createContext, useContext, useState, type CSSProperties, type ReactNode } from "react"
+import { Component, createContext, useContext, useId, useState, type CSSProperties, type ReactNode } from "react"
 
 import { useChromeMessages } from "../../sdk/chrome-messages"
 import { httpUrl } from "../../sdk/helpers/http-url"
@@ -45,6 +45,24 @@ export function ReportProblemLink({ style }: { style?: CSSProperties }) {
     </>
   )
 }
+
+/** "About this widget", last in its Settings view: today, where to report a problem. Nothing without a `reportUrl`. */
+export function AboutWidget() {
+  const { t } = useChromeMessages()
+  const titleId = useId()
+  if (!useContext(ReportUrlContext)) return null
+  return (
+    <section aria-labelledby={titleId} style={ABOUT}>
+      <h2 id={titleId} style={ABOUT_TITLE}>
+        {t.aboutWidget}
+      </h2>
+      <ReportProblemLink />
+    </section>
+  )
+}
+
+const ABOUT: CSSProperties = { marginTop: "1rem", paddingTop: "0.75rem", borderTop: `1px solid ${tokens.border}` }
+const ABOUT_TITLE: CSSProperties = { margin: "0 0 0.25rem", fontSize: "0.75rem", fontWeight: 500, letterSpacing: "0.025em", textTransform: "uppercase", color: tokens.mutedForeground }
 
 type CrashState = { crashed: boolean }
 

@@ -9,8 +9,9 @@ import { Button } from "@shared/ui/button"
 
 import { fieldOf, type Field, type FormValue } from "@shared/grist/fields"
 import { GristForm, formState, formValues, hiddenFields, useFormDraft, useRefOptions } from "@shared/grist/form"
-import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/grist/form-settings"
-import { SettingsPanel, useSettings } from "@shared/grist/settings"
+import { formColumns, readFormFields } from "@shared/grist/form-settings"
+import { defineSettings, formFields } from "@shared/grist/settings"
+import { settingsView } from "@shared/grist/settings-view"
 import { reportUrl } from "@shared/report-url"
 import { WidgetShell } from "@shared/grist/shell"
 import { messages } from "./messages"
@@ -225,26 +226,8 @@ export default function App() {
   )
 }
 
-/**
- * The Record editor's settings, in the SDK's Settings view (Grist's "Open
- * configuration"): with no column mapped to Fields, the form's fields, each
- * shown or hidden, in their order; with Fields mapped, the mapping decides.
- */
-export function Settings() {
-  const w = widget.useGrist()
-  const t = useMessages(messages)
-  const columns = useTableColumns(w.listColumns, w.currentTableId)
-  const { locked, error, save } = useSettings(w)
-  const mapped = w.mappings.Fields
-  const anyMapped = Array.isArray(mapped) ? mapped.length > 0 : Boolean(mapped)
+export const settings = defineSettings(messages, {
+  form: formFields({ label: "formTitle", hint: "formHint", mapped: "Fields", mappedHint: "formMapped" }),
+})
 
-  return (
-    <SettingsPanel error={error}>
-      {anyMapped ? (
-        <p className="text-muted-foreground">{t("formMapped")}</p>
-      ) : (
-        <FormFieldsSettings columns={columns} fields={readFormFields(w.widgetOptions)} disabled={locked} save={(patch) => void save(patch)} t={t} />
-      )}
-    </SettingsPanel>
-  )
-}
+export const Settings = settingsView(settings)

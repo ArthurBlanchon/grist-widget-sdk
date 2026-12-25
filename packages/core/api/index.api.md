@@ -204,6 +204,12 @@ export type GristDecodedValue = null | string | number | boolean | (Date & {
 export type GristDocumentMode = "schema-only" | "schema+samples" | "schema+data";
 
 // @public
+export type GristDocumentSettings = {
+    locale: string;
+    currency?: string;
+};
+
+// @public
 export type GristEncodedAttachmentList = ["L", ...(number | string)[]];
 
 // @public
@@ -225,6 +231,30 @@ export type GristFetchSelectedOptions = {
 
 // @public
 export type GristFormulaKind = "computed" | "trigger" | "none" | "empty_slot";
+
+// @public
+export type GristInputColumn = {
+    type?: string;
+    widgetOptions?: {
+        currency?: unknown;
+        dateFormat?: unknown;
+    };
+};
+
+// @public
+export type GristInputIssue = "notNumber" | "notInteger" | "integerOutOfRange" | "notDate" | "dateOutOfRange" | "notBool" | "unsupported";
+
+// @public
+export type GristInputResult = {
+    ok: true;
+    value: string | number | boolean | null;
+} | {
+    ok: false;
+    issue: GristInputIssue;
+};
+
+// @public
+export function gristInputText(column: GristInputColumn, value: unknown, settings?: GristDocumentSettings | null): string;
 
 // @public
 export type GristMappedRow<O extends {
@@ -507,6 +537,9 @@ export type MigrateWidgetOptions = (options: Record<string, unknown>, fromVersio
 
 // @public
 export function normalizeGristChoiceListEntries(widgetOptions: Record<string, unknown> | undefined): GristChoiceListEntry[];
+
+// @public
+export function parseGristInput(column: GristInputColumn, text: string, settings?: GristDocumentSettings | null): GristInputResult;
 
 // @public
 export type ReplicaDocumentJsonOptions = {

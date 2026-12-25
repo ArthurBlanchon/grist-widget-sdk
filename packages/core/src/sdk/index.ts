@@ -116,6 +116,16 @@ export {
 } from "./runtime/cells"
 export type { GristApi } from "./runtime/api"
 
+// What a person types for a cell, read as Grist reads it
+export {
+  gristInputText,
+  parseGristInput,
+  type GristDocumentSettings,
+  type GristInputColumn,
+  type GristInputIssue,
+  type GristInputResult,
+} from "./helpers/grist-input"
+
 // Grist's data shapes
 export type {
   GristApplyUserActionsOptions,

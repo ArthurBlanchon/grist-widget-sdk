@@ -1,6 +1,6 @@
 ---
 title: "Helpers"
-description: "The SDK's pure functions: cells, links, attachments, user actions, typed reads, page metadata."
+description: "The SDK's pure functions: cells, links, attachments, user actions, typed reads, typed text, page metadata."
 ---
 
 Pure functions, exported from `grist-widget-sdk` (the user actions from
@@ -237,6 +237,61 @@ async function reorganise(w: UseGristResult) {
 
 For other actions, write the tuple: `applyActions` takes any
 `GristUserActionTuple`.
+
+## Text typed for a cell
+
+### `parseGristInput(column, text, settings?)`
+
+What a person typed in a box, read as Grist's own cell would read it:
+`{ ok: true, value }`, the value to write, or `{ ok: false, issue }`. `column`
+is one `listColumns()` gives; only its type, and the currency and date format
+of its settings, are read.
+
+```tsx
+import { parseGristInput } from "grist-widget-sdk"
+
+const amount = { type: "Numeric" }
+parseGristInput(amount, "1,234") // { ok: true, value: 1234 } in an English document, 1.234 in a French one
+parseGristInput(amount, "26%") // { ok: true, value: 0.26 }
+parseGristInput({ type: "Int" }, "1.5") // { ok: false, issue: "notInteger" }
+parseGristInput({ type: "DateTime:Europe/Paris" }, "2026-03-16 14:30") // seconds since 1970, on Paris's clock
+```
+
+- **A number** has the document's separators, digits, percent sign and
+  parentheses, and the currency of the column or the document.
+- **A date** is read as the browser's date box gives it (`2026-03-16`), then in
+  the column's format, then with its month in English words. `3/4/2026` in a
+  column with no format of its own isn't guessed: `notDate`. A date and time is
+  read on its column's time zone's clock (UTC when it names none).
+- **Nothing typed** is `null`, an empty cell (`false` in a Bool column). A
+  Text, Choice or Any column takes the text as it is. A reference, a list or
+  an attachment isn't typed: `unsupported`.
+
+`issue` is `notNumber`, `notInteger`, `notDate`, `notBool` or `unsupported`, or
+says that Grist would store the value but not as one its formulas can use:
+`integerOutOfRange` past 32 bits, `dateOutOfRange` before the year 1 or after 9999.
+
+Grist writes the document's locale and currency in the widget's address, so
+they are known at once, at any access level. Give `settings`
+(`{ locale: "fr-FR", currency: "EUR" }`) to read text for another document.
+Where they aren't known (outside Grist, or `settings` is `null`), only a
+number as code writes it is read, `1234.5`: a separator is refused, never
+guessed.
+
+### `gristInputText(column, value, settings?)`
+
+The reverse: a cell's value as the text to put in the box, which
+`parseGristInput` reads back as the same value. A number is written with the
+document's decimal sign and nothing else (`1234,5` in French), as Grist's own
+cell opens it. A date is written as the browser's date boxes take it:
+`2026-03-16`, or `2026-03-16T14:30` on its column's clock. To show a
+value rather than edit it, use `cellText`.
+
+```tsx
+import { gristInputText } from "grist-widget-sdk"
+
+gristInputText({ type: "Date" }, new Date("2026-03-16")) // "2026-03-16"
+```
 
 ## Typed reads
 

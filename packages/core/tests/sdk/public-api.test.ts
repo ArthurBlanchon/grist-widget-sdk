@@ -46,6 +46,9 @@ const ROOT = [
   // Typed reads
   "checkGristCell",
   "encodeGristCell",
+  // Text typed for a cell
+  "gristInputText",
+  "parseGristInput",
 ]
 
 const ACTIONS = [

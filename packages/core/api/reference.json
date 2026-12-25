@@ -182,6 +182,11 @@
       "summary": "How row bodies were populated when the replica document was built (hint only). Loaders should still treat omitted `rows` like `[]` via `normalizeReplicaTableInput`."
     },
     {
+      "name": "GristDocumentSettings",
+      "kind": "type",
+      "summary": "How the document writes numbers: its locale (`\"fr-FR\"`), and its currency when it names one."
+    },
+    {
       "name": "GristEncodedAttachmentList",
       "kind": "type",
       "summary": "An Attachments cell as Grist writes it: `[\"L\", ...ids]`."
@@ -205,6 +210,29 @@
       "name": "GristFormulaKind",
       "kind": "type",
       "summary": "How Grist treats the column (from `_grist_Tables_column` `isFormula` + `formula`). `empty_slot` is Grist's \"empty column\" state: `isFormula` true with no formula text."
+    },
+    {
+      "name": "GristInputColumn",
+      "kind": "type",
+      "summary": "The column text is typed for, as `listColumns()` gives it: its type, and the currency and date format of its settings."
+    },
+    {
+      "name": "GristInputIssue",
+      "kind": "type",
+      "summary": "Why typed text isn't a value of its column. `unsupported`: a reference or a list, which isn't typed."
+    },
+    {
+      "name": "GristInputResult",
+      "kind": "type",
+      "summary": "What `parseGristInput` returns: the value, as Grist stores it (a date is its seconds), or why there is none."
+    },
+    {
+      "name": "gristInputText",
+      "kind": "function",
+      "summary": "A cell's value as the text to put in a box, which `parseGristInput` reads back as the same value: a number in the document's locale, without thousands separators, a percentage or a currency, as Grist's own cell opens it; a date as the browser's date boxes take it (`2026-03-16`, `2026-03-16T14:30` on the column's clock). `value` is a cell as `useGrist()` or `fetchRows()` gives it; text held in a number or date column stays that text.",
+      "signatures": [
+        "gristInputText(column: GristInputColumn, value: unknown, settings?: GristDocumentSettings | null): string"
+      ]
     },
     {
       "name": "GristMappedRow",
@@ -459,6 +487,14 @@
       "summary": "Normalizes Grist Choice / ChoiceList widgetOptions into a flat list for dropdowns. `choices` entries are string labels (the stored cell value). Per-choice styling lives in `choiceOptions[label]`.",
       "signatures": [
         "normalizeGristChoiceListEntries(widgetOptions: Record<string, unknown> | undefined): GristChoiceListEntry[]"
+      ]
+    },
+    {
+      "name": "parseGristInput",
+      "kind": "function",
+      "summary": "Text a person typed for a column, read as Grist's own cell would read it: the value to write, or why it isn't one. In an English document `\"1,234\"` is 1234, in a French one 1.234; `\"$1,234\"`, `\"26%\"` and `\"(12)\"` are numbers; a date is read in the column's format, a date and time on its time zone's clock.",
+      "signatures": [
+        "parseGristInput(column: GristInputColumn, text: string, settings?: GristDocumentSettings | null): GristInputResult"
       ]
     },
     {

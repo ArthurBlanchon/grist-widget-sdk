@@ -1,6 +1,6 @@
 /* For a widget that uses grist-widget-sdk/kit: Tailwind makes the classes its parts use.
    After `@import "tailwindcss"` in the widget's CSS:  @import "grist-widget-sdk/kit.css"; */
-@source "./dist/kit.js";
+@source "./dist/*.js";
 @source "./dist/kit";
 
 /* The amber of an alert's warning, which shadcn's theme doesn't have: the widget's --warning when it sets one. */

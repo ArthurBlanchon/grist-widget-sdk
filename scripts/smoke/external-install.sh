@@ -108,7 +108,9 @@ APP
   edit("tsconfig.app.json", own, `"@/components/ui/*": ["./src/components/ui/*", "./node_modules/grist-widget-sdk/dist/kit/ui/*"], ${own}`);
 ' )
 ( cd "$PROJECT" && pnpm run build )
-# A class only the kit's parts have.
-grep -q "wrap-anywhere" "$PROJECT"/dist/assets/*.css || { echo "::error::the kit's classes are missing from the build"; exit 1; }
+# A class only the kit's parts have, and one only its badge has: they are in different files of the package.
+for class in wrap-anywhere rounded-4xl; do
+  grep -q "$class" "$PROJECT"/dist/assets/*.css || { echo "::error::the kit's class $class is missing from the build"; exit 1; }
+done
 
 echo "== OK: template, and a widget made of the kit, build against the packed SDK and CLI tarballs"

@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 
 import { defineConfig } from "tsup"
@@ -11,8 +10,8 @@ const shared = "../../widgets/_shared"
 /** shadcn's components that need nothing more than the kit's own parts do: `grist-widget-sdk/kit/ui/<name>`. */
 const ui = ["alert", "badge", "button", "card", "dialog", "input", "native-select", "radio-group", "sheet", "switch", "tabs", "textarea"]
 
-const { dependencies, peerDependencies } = JSON.parse(readFileSync("package.json", "utf8")) as Record<string, Record<string, string>>
-const installed = ["grist-widget-sdk", ...Object.keys({ ...dependencies, ...peerDependencies })]
+/** Built into the kit: the few icons the parts draw, not the 44 MB they come in (NOTICE). */
+const builtIn = ["lucide-react"]
 
 export default defineConfig({
   entry: { kit: `${shared}/kit.ts`, ...Object.fromEntries(ui.map((name) => [`kit/ui/${name}`, `${shared}/ui/${name}.tsx`])) },
@@ -23,17 +22,16 @@ export default defineConfig({
   sourcemap: true,
   // The widget's own copy of the SDK, not a second one: they share its state.
   external: ["grist-widget-sdk"],
-  // The few icons the parts draw, not the 44 MB they come in (NOTICE).
-  noExternal: ["lucide-react"],
+  noExternal: builtIn,
   esbuildPlugins: [
     {
-      name: "only-what-is-installed",
+      // tsup imports what package.json lists, and copies anything else into the kit, without its licence.
+      name: "nothing-else-built-in",
       setup(build) {
         build.onEnd(({ metafile }) => {
-          for (const { imports } of Object.values(metafile?.outputs ?? {})) {
-            for (const { path, external } of imports) {
-              if (external && !installed.some((name) => path === name || path.startsWith(`${name}/`))) throw new Error(`The kit imports ${path}, which package.json doesn't list.`)
-            }
+          for (const file of Object.keys(metafile!.inputs)) {
+            const [, name] = /.*node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(file) ?? []
+            if (name && !builtIn.includes(name)) throw new Error(`The kit imports ${name}, which package.json doesn't list.`)
           }
         })
       },

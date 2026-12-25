@@ -603,7 +603,7 @@ function PopupCloseButton({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       aria-label="Close popup"
-      className="focus-visible:ring-ring hover:bg-muted text-foreground absolute top-0.5 right-0.5 z-10 inline-flex size-5 cursor-pointer items-center justify-center rounded-sm transition-colors focus:outline-none focus-visible:ring-2"
+      className="focus-visible:ring-ring hover:bg-muted text-foreground absolute top-0.5 right-0.5 z-10 inline-flex size-[24px] cursor-pointer items-center justify-center rounded-sm transition-colors focus:outline-none focus-visible:ring-2"
     >
       <X className="size-3.5" />
     </button>
@@ -674,6 +674,7 @@ function MarkerPopup({
       className={cn(
         "bg-popover text-popover-foreground relative max-w-62 rounded-md border p-3 shadow-md",
         "animate-in fade-in-0 zoom-in-95 duration-200 ease-out",
+        closeButton && "pr-8",
         className,
       )}
     >
@@ -1099,6 +1100,7 @@ function MapPopup({
       className={cn(
         "bg-popover text-popover-foreground relative max-w-62 rounded-md border p-3 shadow-md",
         "animate-in fade-in-0 zoom-in-95 duration-200 ease-out",
+        closeButton && "pr-8",
         className,
       )}
     >

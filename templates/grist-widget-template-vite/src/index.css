@@ -139,6 +139,13 @@
   }
   html {
     @apply font-sans;
+    /* With a mouse, the density of Grist's own panels: a field 28 px high, its text 13 px.
+       On a touch screen, shadcn's sizes stay. */
+    @media (pointer: fine) {
+      --spacing: 0.21875rem;
+      --text-sm: 0.8125rem;
+      --text-base: 0.875rem;
+    }
   }
   :is(.light, .dark),
   :is(.light, .dark) body {

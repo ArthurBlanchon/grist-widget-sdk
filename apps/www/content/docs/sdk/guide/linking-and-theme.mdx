@@ -121,6 +121,30 @@ stylesheet. To keep a colour of your own inside Grist, say so in
 A choice's colours come from the document, not from the theme: read them
 with the column's options.
 
+### Sizes
+
+Grist's own panels are compact: text of 13 px, fields 28 px high. A widget
+made from the template has the same sizes with a mouse, and shadcn's larger
+ones on a touch screen. They are three variables in `src/index.css`, and
+the margins, heights and text follow them:
+
+```css
+@layer base {
+  html {
+    @media (pointer: fine) {
+      --spacing: 0.21875rem;
+      --text-sm: 0.8125rem;
+      --text-base: 0.875rem;
+    }
+  }
+}
+```
+
+Remove them for a roomier widget. Two things to keep in a field or a button
+of your own: 16 px of text in a field on a touch screen
+(`text-sm pointer-coarse:text-base`), or iOS zooms in on it, and at least
+24 by 24 px for a button (`min-h-[24px] min-w-[24px]`).
+
 ### Until Grist has sent it
 
 Grist sends its theme as soon as the widget is ready. Until then the widget

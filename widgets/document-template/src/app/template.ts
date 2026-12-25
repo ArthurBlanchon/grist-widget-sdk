@@ -4,11 +4,10 @@
  * cell can never add markup; the template's own HTML is kept as written.
  */
 
-import { cellText } from "grist-widget-sdk"
+import type { GristRow } from "grist-widget-sdk"
 
-export { cellText }
-
-export type Row = Record<string, unknown> & { id: number }
+/** A row's cell as text; null for no such column. */
+export type Said = (row: GristRow, name: string) => string | null
 
 const PLACEHOLDER = /\{\{\s*([A-Za-z_][\w]*)\s*\}\}/g
 const SECTION = /\{\{#rows\}\}([\s\S]*?)\{\{\/rows\}\}/g
@@ -17,16 +16,20 @@ export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
 }
 
-function fill(part: string, row: Row | null, columns: ReadonlySet<string>, locale: string): string {
-  return part.replace(PLACEHOLDER, (whole, name: string) =>
-    row && columns.has(name) ? escapeHtml(cellText(row[name], locale)) : `<mark title="unknown column">${escapeHtml(whole)}</mark>`,
-  )
+function fill(part: string, row: GristRow | null, said: Said): string {
+  return part.replace(PLACEHOLDER, (whole, name: string) => {
+    const text = row && said(row, name)
+    return text === null ? `<mark title="unknown column">${escapeHtml(whole)}</mark>` : escapeHtml(text)
+  })
 }
 
 /** The document's HTML: `row`'s cells in the placeholders, each of `rows` in the sections. */
-export function render(template: string, row: Row | null, rows: readonly Row[], columns: ReadonlySet<string>, locale: string): string {
-  const withSections = template.replace(SECTION, (_, inner: string) => rows.map((r) => fill(inner, r, columns, locale)).join(""))
-  return fill(withSections, row, columns, locale)
+export function render(template: string, row: GristRow | null, rows: readonly GristRow[], said: Said): string {
+  // Split on its one group, every other part is a section's content. Each is filled once: a cell's own braces are text.
+  return template
+    .split(SECTION)
+    .map((part, i) => (i % 2 ? rows.map((r) => fill(part, r, said)).join("") : fill(part, row, said)))
+    .join("")
 }
 
 export const hasSection = (template: string) => /\{\{#rows\}\}/.test(template)

@@ -1,0 +1,9 @@
+/**
+ * `grist-widget-sdk/kit`: the Grist parts a widget is made of, on the shadcn
+ * components of ./ui. The package builds them from these files, and the
+ * shadcn registry serves the same ones as source (scripts/widgets/registry.mjs).
+ */
+export { add, remove, shown, today, useTable, type GristTableRow } from "./grist/table"
+export { GristList, GristPage } from "./grist/page"
+export { GristValue } from "./grist/value"
+export { GristButton, GristFilter } from "./grist/row-actions"

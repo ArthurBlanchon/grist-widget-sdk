@@ -197,7 +197,8 @@ export function fromForm(field: Field, value: FormValue): Parsed {
       const read = parseGristInput(field, text)
       // The other issues are of a Bool, and of columns nobody types in.
       if (!read.ok) return { ok: false, error: read.issue as InputError }
-      cell = read.value
+      // A Date's day, encoded as the seconds its cell stores.
+      cell = field.kind === "date" && typeof read.value === "string" ? new Date(read.value) : read.value
       break
     }
     case "bool":

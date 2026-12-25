@@ -32,6 +32,13 @@ export const own = defineGristWidget({ columns: [{ name: "Title" }, { name: "cel
 expectTypeOf<Parameters<ReturnType<typeof own.useGrist>["addRecord"]>[0]>().toHaveProperty("cells")
 export const wrapped = <D extends GristWidgetDefinition>(definition: D) => defineGristWidget(definition)
 
+/** Each row a widget holds can be what `seen` takes. */
+export const save = (w: ReturnType<typeof widget.useGrist>, row: Task) => [
+  w.updateRecord({ Due: null }, { seen: row }),
+  w.updateRecord(row.id, { Due: "2026-01-05" }, { seen: row }),
+  w.table.update([{ id: row.id, fields: { Due: row.cells.Due } }], { seen: w.records ?? [] }),
+]
+
 export function Names({ of }: { of: Task[] | null }) {
   return <p>{of?.map((task) => gristCellText(task.cells.Owner)).join(", ")}</p>
 }

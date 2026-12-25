@@ -191,6 +191,9 @@ function selfDescribed(raw: unknown): GristCell {
  * belong in the column. In an `Any` column, or without a type, a cell is what
  * it says of itself.
  *
+ * It is also a cell already read without its column's type, as those of a
+ * widget that declares no column are: it then says what doesn't belong.
+ *
  * A stored cell needs its column's own type, from `listColumns()`:
  * `"DateTime:Europe/Paris"`. A type as a widget declares it (`"Date,DateTime"`,
  * or `"DateTime"`) doesn't say which of the two a stored number is, nor in
@@ -213,7 +216,7 @@ export function readGristCell(raw: unknown, type?: string): GristCell {
   } else if (holds?.has("refs") && Array.isArray(raw) && raw[0] === "L" && isIds(raw.slice(1))) {
     value = ["r", table, raw.slice(1)]
   }
-  const cell = selfDescribed(value)
+  const cell = isCell(raw) ? raw : selfDescribed(value)
   if (cell.kind === "ref" && cell.value <= 0) return EMPTY
   if ((cell.kind === "text" || cell.kind === "list" || cell.kind === "refs") && cell.value.length === 0) return EMPTY
   return holds && "value" in cell && !holds.has(cell.kind) ? misfit(plainText(cell)) : cell
@@ -236,8 +239,8 @@ function secondsOf(day: unknown): number | null {
 /** Grist's formulas read a date and time on its column's clock: both have to be a date they know. */
 const isInstant = (date: Date, timezone: string): boolean => isGristDate(date.getTime()) && isGristDate(date.getTime() + offsetAt(date.getTime(), timezone))
 
-/** Whether a value is a cell, and not a dict of the document's own with a "kind": that one has keys no cell has. */
-function isCell(value: unknown): value is GristCell {
+/** @internal Whether a value is a cell, and not a dict of the document's own with a "kind": that one has keys no cell has. */
+export function isCell(value: unknown): value is GristCell {
   if (typeof value !== "object" || value === null) return false
   const fields = FIELDS.get((value as GristCell).kind)
   return !!fields && Object.keys(value).every((key) => key === "kind" || fields.includes(key))

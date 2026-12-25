@@ -76,11 +76,47 @@ encodeGristCell("Date", new Date("2026-03-16")) // 1773619200
 The emulator stores a bare list the way Grist does, so `pnpm test` shows
 the mistake: an error cell, listed in `w.cellIssues`.
 
+A widget that reads its rows as cells never encodes: it writes `["a", "b"]`
+or `"2026-03-16"`, and the SDK encodes for the column. An encoded list would
+be stored with one more choice, "L".
+
+## Without writing over someone else's change
+
+By default, the last to write wins. Pass the row as the person had it on
+screen, and a cell that changed since is not written over:
+
+```ts no-check
+try {
+  await w.updateRecord(row.id, { Title: title }, { seen: row, alert: false })
+} catch (err) {
+  if (!(err instanceof GristWriteError) || err.reason !== "conflict") throw err
+  setTheirs(err.cells[0].now) // what the cell holds now, to show beside the person's own
+}
+```
+
+- `row` is the record, kept from when the person began to edit. Only the
+  columns written are compared. `w.table.update` and `w.getTable(id).update`
+  take `seen` too: a row, or a list matched by id.
+- **A row written whole,** `{ ...row, Title: title }`, writes the title alone:
+  what is left as it was seen stays as it is. Without `seen`, what someone
+  changed since goes back to what `row` says, as an undo would have it. In a new
+  row, or another, everything is written. A hidden cell or an error is
+  `null` in `row`: it stays as it is, or the write is refused where it would be
+  lost.
+- **Take theirs:** write nothing. **Keep mine:** the same call, with what the
+  person has now seen: `seen: { id: row.id, cells: { ...row.cells, Title: now } }`.
+- The SDK compares just before it writes; Grist doesn't. A change that lands
+  in between, about a tenth of a second, is still written over.
+- Await a write before another that depends on it: two at once can land in
+  either order.
+
 ## The schema, and several actions as one
 
 `w.applyActions(actions, { desc })` applies Grist user actions as one step
-of the document's undo. The builders in `grist-widget-sdk/actions` write
-them for you:
+of the document's undo. They go to Grist as they are: no value is checked
+and nothing is compared, so write records with the methods above. Only an
+update of a column that the access rules hide whole needs them. The builders in
+`grist-widget-sdk/actions` write them for you:
 
 ```ts no-check
 import { gristAddColumnAction, gristAddTableAction } from "grist-widget-sdk/actions"
@@ -114,7 +150,7 @@ in `w.actionError`:
 A failed write also shows as an alert above the widget, with Grist's
 message, or as an access alert when the widget wasn't granted full access
 ([Errors and alerts](/docs/sdk/guide/error-handling)). A write's promise
-rejects for whoever awaits it; one nobody awaits (`onClick={() =>
+rejects with a `GristWriteError` for whoever awaits it; one nobody awaits (`onClick={() =>
 w.updateRecord(…)}`) logs nothing more: the alert is enough.
 
 On a document open read-only, `w.readOnly` is `true` and writes fail: a

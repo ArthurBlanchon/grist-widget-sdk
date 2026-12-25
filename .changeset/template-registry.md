@@ -2,4 +2,6 @@
 "create-grist-widget": patch
 ---
 
-The template's `AGENTS.md` names the catalog's Grist components (a field and a cell per column type, the form, the settings, the page frame) and the command that writes them into a widget: `pnpm exec shadcn add https://gristwidgets.com/r/grist.json`. Existing widgets get the line with `upgrade`; the command itself needs a widget on the template's Base UI components.
+The template's `AGENTS.md` has a rule for the interface: a widget is drawn with the catalog's Grist components (a field and a cell per column type, a row's files, the form, the settings, the page frame), installed by `pnpm exec shadcn add https://gristwidgets.com/r/grist.json`, never with a second field, form or settings panel of its own; a component that is missing is built in the widget and reported in an issue, so it can join the library.
+
+Existing widgets get the rule with `upgrade`. It applies to what they build from then on: nothing has to be rewritten. The command needs a widget on the template's Base UI components, so one made on Radix moves first (the Upgrading page says how).

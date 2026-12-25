@@ -35,7 +35,10 @@ and patterns to read rather than copies to prune.
   The item is generated at each publication from what `grist/` imports
   (`scripts/widgets/registry.mjs`): nothing is embedded in the CLI or listed
   by hand, and the scaffold smoke installs it into a new widget and builds
-  it. That is what keeps it from the drift `examples/` had.
+  it. That is what keeps it from the drift `examples/` had. The template's
+  guide makes them the rule for a widget's interface, and has an agent
+  report a missing component in an issue, which is how the library learns
+  what outside widgets need.
 - **No CLI path copies a catalog widget.** A widget's own code is read and
   adapted: a copy couldn't be upgraded like the template.
 - **What examples proved, docs snippets prove now.** Every public runtime

@@ -382,8 +382,11 @@ forwards `href` or `src` to one (`<BreadcrumbLink href={…}>`) has to be given
 ## The catalog's components
 
 The [catalog's widgets](/widgets/) are drawn with one small library of Grist
-components, built on shadcn's. A widget made from the template can take it,
-as source, from this site's shadcn registry:
+components, built on shadcn's. A widget made from the template takes it, as
+source, from this site's shadcn registry, and uses it wherever a component
+fits, in place of a field, a cell, a form or a settings panel of its own: that
+is what keeps a column's type, a hidden cell, the keyboard and both themes
+right in every widget. The template's `AGENTS.md` tells an agent the same.
 
 ```bash
 pnpm exec shadcn add https://gristwidgets.com/r/grist.json
@@ -453,6 +456,12 @@ used is in the catalog:
 [`widgets/_shared/grist/`](https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/_shared/grist)
 is its source, and the Record editor, the Kanban board and the Gantt chart
 use most of it.
+
+When a component is missing, or one can't do what your widget needs, build it
+in `src/app/` on the same components and
+[open an issue](https://github.com/ArthurBlanchon/grist-widget-sdk/issues/new?template=improvement.yml)
+titled `Component: <what it is>`, saying what was missing and what you built:
+that is how it joins the library. Report a fault in a component the same way.
 
 ## The bundled deploy pipeline
 

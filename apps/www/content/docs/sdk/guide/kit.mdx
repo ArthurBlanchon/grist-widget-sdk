@@ -28,7 +28,7 @@ export default function App() {
           <>
             <GristValue row={r} column="Client" strong />
             <GristValue row={r} column="Price" label />
-            <GristButton row={r} set={{ Tags: r.Tags.includes("Urgent") ? remove("Urgent") : add("Urgent") }}>
+            <GristButton row={r} set={{ Tags: r.Tags?.includes("Urgent") ? remove("Urgent") : add("Urgent") }}>
               Urgent
             </GristButton>
           </>
@@ -51,7 +51,8 @@ and with its filters. A row has its columns under their ids in Grist:
 - **It is `null` when there is no value:** an empty cell, one the access rules
   hide, an error, or something the column doesn't take ("soon" in a Date
   column). To show a cell, use `GristValue`, which says which it is, not
-  `{r.Price}`. In code, `r.cells.Price` is [the cell itself](/docs/sdk/api/types).
+  `{r.Price}`. In code, write `r.Tags?.includes("Urgent")`: a list can be
+  hidden too. `r.cells.Price` is [the cell itself](/docs/sdk/api/types).
 - **A column that isn't there throws,** and the message lists those that are.
   A column has to be one the section shows.
 - **`shown(r, "Client")`** is the text Grist shows: a reference's name, a price
@@ -60,9 +61,14 @@ and with its filters. A row has its columns under their ids in Grist:
   too.
 - **`today()`** is today as a day.
 
+A column changed in Grist while the widget is open, its type, a choice or a
+format, is read again with the next rows, or when the pointer comes back to
+the widget.
+
 The widget declares `cells: true`, and `requiredAccess: "full"` to know its
-columns: with less, the values are the same, without the columns' labels,
-choices and formats.
+columns. With less, it has neither their labels, choices and formats nor
+their types: an empty text or list is `null`, and "soon" in a Date column is
+the text `"soon"`.
 
 `loading` is true until the rows and their columns are read; `GristPage` says
 so by itself.

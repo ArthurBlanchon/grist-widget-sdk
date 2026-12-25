@@ -80,23 +80,21 @@ function tableRow(row: GristRow, columns: Columns): GristTableRow {
 }
 
 type ListColumns = (tableId: string) => Promise<GristColumnInfo[]>
-/** Each table's columns are read once for all the components of a page. */
-const reads = new WeakMap<ListColumns, Map<string, Promise<Columns>>>()
+/** Each table's columns as they were last read, for all the components of a page. */
+const known = new WeakMap<ListColumns, Map<string, { columns: Columns; json: string }>>()
 
-function readColumns(listColumns: ListColumns, tableId: string, shown: string): Promise<Columns> {
-  let tables = reads.get(listColumns)
-  if (!tables) reads.set(listColumns, (tables = new Map()))
-  const key = `${tableId}|${shown}`
-  let read = tables.get(key)
-  if (!read) {
-    read = listColumns(tableId).then(
-      (columns) => new Map(columns.map((column) => [column.colId, column])),
-      // Below full access: a value is read by its cell alone.
-      () => new Map(),
-    )
-    tables.set(key, read)
-  }
-  return read
+/** The table's columns: the same Map while nothing in them changed, so that its rows stay the same too. */
+async function readColumns(listColumns: ListColumns, tableId: string): Promise<Columns> {
+  // Below full access there are none: a value is read by its cell alone.
+  const list = await listColumns(tableId).catch(() => null)
+  let tables = known.get(listColumns)
+  if (!tables) known.set(listColumns, (tables = new Map()))
+  const was = tables.get(tableId)
+  const json = list ? JSON.stringify(list) : (was?.json ?? "")
+  if (was?.json === json) return was.columns
+  const columns = new Map(list?.map((column) => [column.colId, column]))
+  tables.set(tableId, { columns, json })
+  return columns
 }
 
 /** What the table uses of `useGrist()`, whose rows are cells here. */
@@ -113,19 +111,22 @@ const NO_COLUMNS: Columns = new Map()
 export function useTable(): { rows: readonly GristTableRow[]; columns: Columns; loading: boolean } {
   const { records, currentTableId, listColumns } = useGrist() as unknown as Grist
   if (records?.[0] && !("cells" in records[0])) throw new Error("useTable() reads cells: declare the widget with `cells: true`.")
-  const shown = records?.[0] ? Object.keys(records[0].cells).join() : ""
-  const [read, setRead] = useState<{ tableId: string; columns: Columns } | null>(null)
+  const [, setRead] = useState<Columns | null>(null)
   useEffect(() => {
     if (!currentTableId || !records) return
     let live = true
-    void readColumns(listColumns, currentTableId, shown).then((columns) => live && setRead({ tableId: currentTableId, columns }))
+    const read = () => void readColumns(listColumns, currentTableId).then((columns) => live && setRead(columns))
+    read()
+    // Grist sends the rows again when a column's type changes, and nothing for a choice added or a
+    // format changed: they are read when the person comes back from the column's panel.
+    const page = document.documentElement
+    page.addEventListener("pointerenter", read)
     return () => {
       live = false
+      page.removeEventListener("pointerenter", read)
     }
-    // Read again for a column added, not for each change of a row.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [listColumns, currentTableId, records === null, shown])
-  const columns = read && read.tableId === currentTableId ? read.columns : null
+  }, [listColumns, currentTableId, records])
+  const columns = (currentTableId && known.get(listColumns)?.get(currentTableId)?.columns) || null
   const rows = useMemo(() => (columns && records ? records.map((row) => tableRow(row, columns)) : null), [columns, records])
   return { rows: rows ?? NO_ROWS, columns: columns ?? NO_COLUMNS, loading: !rows }
 }

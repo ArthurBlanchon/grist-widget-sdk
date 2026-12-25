@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, renderWithGrist, screen, waitFor } from "grist
 import { defineGristWidget, type GristReplicaDocument } from "grist-widget-sdk"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { add, GristButton, GristList, GristPage, GristValue, remove, shown, useTable, type GristTableRow } from "./kit"
+import { add, GristButton, GristFilter, GristList, GristPage, GristValue, remove, shown, useTable, type GristTableRow } from "./kit"
 
 afterEach(() => {
   cleanup()
@@ -83,6 +83,27 @@ describe("a row of useTable()", () => {
     expect(() => ship!.Price).toThrow('There is no column "Price" in this widget\'s table. It has: Cost, Due, Tags, Title.')
     expect(() => shown({ ...ship! }, "Price")).toThrow("Price")
   })
+
+  it("follows its column changed in Grist: a type with the rows sent again, a choice when the pointer comes back", async () => {
+    const { emulator } = open(() => (
+      <>
+        <GristFilter column="Tags" value={null} onChange={() => {}} />
+        {useTable().rows.map((row) => (
+          <p key={row.id}>{String(row.Title)}</p>
+        ))}
+      </>
+    ))
+    await screen.findByText("Ship")
+    // The emulator changes no column: this is what Grist would then say of them.
+    const { columns } = emulator.state.tables.get("Tasks")!
+    columns.Title = { ...columns.Title!, type: "Date" }
+    await act(async () => void (await emulator.grist!.docApi.applyUserActions([["UpdateRecord", "Tasks", 1, { Title: 1767571200 }]])))
+    expect(await screen.findByText("2026-01-05")).toBeTruthy()
+
+    columns.Tags = { ...columns.Tags!, widgetOptions: { choices: ["Blocked"] } }
+    fireEvent(document.documentElement, new Event("pointerenter"))
+    expect(await screen.findByRole("button", { name: "Blocked" })).toBeTruthy()
+  })
 })
 
 describe("GristButton", () => {
@@ -107,6 +128,9 @@ describe("GristButton", () => {
           <GristButton row={rows[1]!} set={{ Due: "2026-01-09" }}>
             Plan
           </GristButton>
+          <GristButton row={rows[1]!} set={{ Title: add("Late") }}>
+            Name
+          </GristButton>
         </>
       ) : null
     })
@@ -123,5 +147,9 @@ describe("GristButton", () => {
     fireEvent.click(screen.getByRole("button", { name: "Free" }))
     expect((await screen.findByRole("alert")).textContent).toContain("Someone else changed it meanwhile.")
     expect(stored(1)).toMatchObject({ Cost: 99 })
+
+    // Nothing to add to, and that is what it says: not how add() is used.
+    fireEvent.click(screen.getByRole("button", { name: "Name" }))
+    expect(await screen.findByText(/the access rules hide it/)).toBeTruthy()
   })
 })

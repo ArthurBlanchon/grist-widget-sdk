@@ -26,7 +26,12 @@ export function GristButton({ row, set, disabled, children, ...props }: { row: G
     setBusy(true)
     setFailed(null)
     try {
-      const fields = Object.fromEntries(Object.entries(set).map(([column, change]) => [column, typeof change === "function" ? change(row[column]) : change]))
+      const valueOf = (column: string, change: unknown) => {
+        if (typeof change !== "function") return change
+        // Nothing can be made of a hidden value: the write is refused, and says why.
+        return cellOf(row, column).kind === "hidden" ? null : change(row[column])
+      }
+      const fields = Object.fromEntries(Object.entries(set).map(([column, change]) => [column, valueOf(column, change)]))
       await w.table.update({ id: row.id, fields }, { seen: row, alert: false })
     } catch (error) {
       setFailed(error instanceof GristWriteError && error.reason === "conflict" ? t("changedAbove") : t("notSaved", { error: error instanceof Error ? error.message : String(error) }))

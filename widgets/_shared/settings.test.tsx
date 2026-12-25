@@ -60,9 +60,12 @@ describe("a widget's settings", () => {
 
   it("refuse what they don't take, and say what they expect", async () => {
     const { type, options } = open()
+    // Said while typing: closing the settings leaves no time to.
+    fireEvent.change(await screen.findByLabelText("Size"), { target: { value: "2.5" } })
+    expect(screen.getByRole("alert").textContent).toBe("Enter a whole number from 1 to 500.")
     await type("Size", "2.5")
     await type("Ana: Limit", "0")
-    expect((await screen.findAllByRole("alert")).map((el) => el.textContent)).toEqual(["Enter a whole number from 1 to 500.", "Enter a whole number, 1 or more."])
+    expect((await screen.findAllByRole("alert")).map((el) => el.textContent)).toEqual(["Enter a whole number from 1 to 500.", "Ana: Enter a whole number, 1 or more."])
     expect(options()).toEqual(SAVED)
     // Back to its default, what was typed goes too.
     fireEvent.click(screen.getByRole("button", { name: "Size: back to the default" }))
@@ -73,6 +76,13 @@ describe("a widget's settings", () => {
     await type("Subject", "Hello")
     expect(await screen.findByText("Grist did not save the settings: Access denied")).toBeTruthy()
     expect(screen.getByLabelText("Subject")).toHaveProperty("value", "")
+  })
+
+  it("offer no way back to the defaults before a list's items are there: the view would open on it", async () => {
+    const Early = settingsView(defineSettings(messages, { board: list({ label: "columns", items: () => [], order: "order", hidden: "hidden", each: {} }) }))
+    renderWithGrist(<Early />, { widget, emulator: { widgetInteraction: { access_level: "full" }, widgetOptions: SAVED } })
+    await screen.findByText("Columns")
+    expect(screen.queryByRole("button")).toBeNull()
   })
 
   it("can't be changed in a document open read-only", async () => {

@@ -209,7 +209,7 @@ function Typed({
       value={draft ?? (setting.kind === "text" ? String(value) : gristInputText(type, value))}
       onChange={(e) => {
         setDraft(e.target.value)
-        tell(null)
+        tell(setting.kind === "number" && lost(setting, e.target.value) ? expected(setting, g) : null)
       }}
       onBlur={leave}
       onKeyDown={(e) => {
@@ -223,6 +223,14 @@ function Typed({
       }}
     />
   )
+}
+
+/** Whether what is typed can't become a number the setting takes: said at once, since closing the settings leaves no time to. */
+function lost({ whole, min = -Infinity, max = Infinity }: NumberSetting<string, number | null>, typed: string): boolean {
+  const read = parseGristInput({ type: "Numeric" }, typed.trim())
+  if (!read.ok) return /\p{L}/u.test(typed)
+  const n = Number(read.value ?? min)
+  return n > max || n < Math.min(min, whole ? 1 : 0) || (whole === true && Number.isFinite(n) && !Number.isInteger(n))
 }
 
 /** What a number has to be, in words: whatever was wrong with the one typed. */
@@ -354,7 +362,7 @@ function Items({ setting, items, locked, options, save, refused, t, g }: ListPro
                     disabled={locked}
                     setting={one}
                     value={value as number | null}
-                    aria-describedby={issues[id] ? `${uid}-${index}` : undefined}
+                    aria-describedby={issues[id] ? uid : undefined}
                     onIssue={(why) => setIssues((before) => ({ ...before, [id]: why }))}
                     onChange={(next) => put(option, id, next)}
                     g={g}
@@ -389,11 +397,6 @@ function Items({ setting, items, locked, options, save, refused, t, g }: ListPro
                   </div>
                 ) : null,
               )}
-              {issues[id] ? (
-                <div className="col-span-full pb-1">
-                  <Wrong id={`${uid}-${index}`}>{issues[id]}</Wrong>
-                </div>
-              ) : null}
             </li>
           )
         })}
@@ -403,8 +406,13 @@ function Items({ setting, items, locked, options, save, refused, t, g }: ListPro
           {g("listAll", { n: listed.length })}
         </Button>
       ) : null}
+      {/* Under the list, not in its row: the rows would move away from the click that leaves the field. */}
+      <div id={uid} className="empty:hidden">
+        {listed.map(({ id, name }) => (issues[id] ? <Wrong key={id}>{g("itemSetting", { name, setting: issues[id] })}</Wrong> : null))}
+      </div>
       {refused ? <Wrong>{refused}</Wrong> : null}
-      {written.some((option) => options[option] !== undefined) && !locked ? (
+      {/* Not before the items are there: the view would open with the focus on it. */}
+      {listed.length > 0 && written.some((option) => options[option] !== undefined) && !locked ? (
         <Button
           size="xs"
           variant="ghost"

@@ -455,7 +455,9 @@ The files are the widget's own from then on, linted and built with it. The
 library has no version of its own: it is what the catalog uses at the site's
 last publication. Run the command again with `--overwrite` to take the
 current files, and read the difference in `git diff`; a theme token already
-in `src/index.css` keeps its value. How each component is
+in `src/index.css` keeps its value. A widget that has
+`src/components/grist/settings.tsx`, from before `defineSettings()`, deletes
+that file and [declares its settings](#a-widgets-settings) instead. How each component is
 used is in the catalog:
 [`widgets/_shared/grist/`](https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/_shared/grist)
 is its source, and the Record editor, the Kanban board and the Gantt chart

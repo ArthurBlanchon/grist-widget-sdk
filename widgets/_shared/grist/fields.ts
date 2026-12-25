@@ -1,4 +1,4 @@
-import { checkGristCell, encodeGristCell, type GristColumnInfo } from "grist-widget-sdk"
+import { checkGristCell, encodeGristCell, gristInputText, parseGristInput, type GristColumnInfo, type GristInputIssue } from "grist-widget-sdk"
 
 import { fromStored } from "../stored"
 import { numberStyle, numberText, type NumberStyle } from "./number"
@@ -10,6 +10,8 @@ export type Field = {
   colId: string
   label: string
   type: string
+  /** The column's settings: typed text is read with its currency and date format (`parseGristInput`). */
+  widgetOptions?: GristColumnInfo["widgetOptions"]
   kind: FieldKind
   choices: string[]
   /** Ref, RefList: the referenced table, and the column its cells show. Attachments: the files' table, and their names. */
@@ -51,6 +53,7 @@ export function fieldOf(col: GristColumnInfo): Field {
     colId: col.colId,
     label: col.label?.trim() || col.colId,
     type,
+    widgetOptions: col.widgetOptions,
     kind,
     choices,
     refTable: base === "Ref" || base === "RefList" ? arg : base === "Attachments" ? "_grist_Attachments" : undefined,
@@ -102,10 +105,11 @@ export function toForm(field: Field, raw: unknown, shown?: Shown): FormValue {
     case "choiceList":
     case "files":
       return Array.isArray(v) ? v.map(String) : []
+    case "number":
+    case "int":
     case "date":
-      return v instanceof Date ? v.toISOString().slice(0, 10) : ""
     case "datetime":
-      return v instanceof Date ? wallClock(v, field.timeZone) : ""
+      return gristInputText(field, v)
     case "ref":
       return typeof v === "number" && v > 0 ? String(v) : ""
     default:
@@ -177,7 +181,9 @@ function dateText(date: Date, timeZone: string | null, locale?: string): string 
   }
 }
 
-export type Parsed = { ok: true; value: unknown } | { ok: false; error: "notNumber" | "notInteger" }
+/** Why a value can't be written: a key of the form's messages. */
+export type InputError = Exclude<GristInputIssue, "notBool" | "unsupported">
+export type Parsed = { ok: true; value: unknown } | { ok: false; error: InputError }
 
 /** The form's value as the cell to write, encoded for the column's type. */
 export function fromForm(field: Field, value: FormValue): Parsed {
@@ -185,27 +191,19 @@ export function fromForm(field: Field, value: FormValue): Parsed {
   let cell: unknown
   switch (field.kind) {
     case "number":
-    case "int": {
-      if (text === "") {
-        cell = null
-        break
-      }
-      const n = Number(text.replace(",", "."))
-      if (!Number.isFinite(n)) return { ok: false, error: "notNumber" }
-      if (field.kind === "int" && !Number.isInteger(n)) return { ok: false, error: "notInteger" }
-      cell = n
+    case "int":
+    case "date":
+    case "datetime": {
+      const read = parseGristInput(field, text)
+      // The other issues are of a Bool, and of columns nobody types in.
+      if (!read.ok) return { ok: false, error: read.issue as InputError }
+      // A Date's day, encoded as the seconds its cell stores.
+      cell = field.kind === "date" && typeof read.value === "string" ? new Date(read.value) : read.value
       break
     }
     case "bool":
       cell = value === true
       break
-    case "date":
-    case "datetime": {
-      // A date column can hold text ("soon"): not a time, it stays the text it is.
-      const time = field.kind === "date" ? Date.UTC(+text.slice(0, 4), +text.slice(5, 7) - 1, +text.slice(8, 10)) : fromWallClock(text, field.timeZone)
-      cell = text ? (Number.isFinite(time) ? time / 1000 : text) : null
-      break
-    }
     case "choiceList":
       cell = Array.isArray(value) && value.length ? value : null
       break
@@ -234,49 +232,3 @@ export function display(value: unknown): string {
 
 const same = (a: FormValue, b: FormValue) => JSON.stringify(a) === JSON.stringify(b)
 export { same as sameValue }
-
-// Time zones. A DateTime is shown and entered as the clock reads in the column's zone.
-
-function clockParts(t: number, timeZone: string): number[] {
-  let fmt: Intl.DateTimeFormat
-  try {
-    fmt = new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    })
-  } catch {
-    return clockParts(t, "UTC")
-  }
-  const part = (type: string) => Number(fmt.formatToParts(t).find((p) => p.type === type)?.value)
-  return [part("year"), part("month"), part("day"), part("hour"), part("minute")]
-}
-
-const pad = (n: number, width = 2) => String(n).padStart(width, "0")
-
-/** `2026-03-29T14:30` as the clock reads in `timeZone` at `date`. */
-export function wallClock(date: Date, timeZone: string): string {
-  const [y, mo, d, h, mi] = clockParts(date.getTime(), timeZone)
-  return `${pad(y!, 4)}-${pad(mo!)}-${pad(d!)}T${pad(h!)}:${pad(mi!)}`
-}
-
-/** Milliseconds since the epoch of the moment the clock in `timeZone` reads `text` (`2026-03-29T14:30`). */
-export function fromWallClock(text: string, timeZone: string): number {
-  const [date = "", time = "00:00"] = text.split("T")
-  const [y, mo, d] = date.split("-").map(Number)
-  const [h, mi] = time.split(":").map(Number)
-  const asUtc = Date.UTC(y!, mo! - 1, d!, h ?? 0, mi ?? 0)
-  // Not a date and time: no moment, and no clock to read it on.
-  if (!Number.isFinite(asUtc)) return NaN
-  const offset = (t: number) => {
-    const [py, pmo, pd, ph, pmi] = clockParts(t, timeZone)
-    return Date.UTC(py!, pmo! - 1, pd!, ph!, pmi!) - Math.floor(t / 60_000) * 60_000
-  }
-  const first = asUtc - offset(asUtc)
-  // Across a change of offset (summer time), the offset at the result is the one that holds.
-  return asUtc - offset(first)
-}

@@ -7,6 +7,7 @@ import { GristField } from "@shared/grist/field"
 import { fieldOf, fromForm, isHidden, sameValue, toForm, type FormValue } from "@shared/grist/fields"
 import { LOCALES } from "@shared/i18n"
 import { refKey, useRefOptions, useStoredRows } from "@shared/grist/form"
+import { messages as formMessages } from "@shared/grist/messages"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
@@ -31,6 +32,7 @@ type Done = { tableId: string; colId: string; count: number; undo: Change[] }
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
+  const tForm = useMessages(formMessages)
   const locale = useWidgetLanguage()
   const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
   const colId = typeof w.mappings.Target === "string" ? w.mappings.Target : null
@@ -102,6 +104,8 @@ export default function App() {
 
   const current = value ?? (field ? toForm(field, null) : "")
   const parsed = field && field.kind !== "readonly" ? fromForm(field, current) : null
+  // What the cells will hold, as the form shows it: "1,234" typed is their 1234, and what the confirmation names.
+  const set = field && parsed?.ok ? toForm(field, parsed.value, { stored: true }) : current
   /** The rows whose cell would change, with what to write and what each holds, and how many are left out for a hidden cell. */
   const changes = useMemo(() => {
     const apply: Change[] = []
@@ -113,13 +117,13 @@ export default function App() {
       if (!row) continue
       // A cell the access rules hide is never written: what it holds can't be read, so Undo couldn't put it back.
       if (isHidden(row[colId], true)) hidden += 1
-      else if (parsed?.ok && !sameValue(toForm(field, row[colId], { stored: true }), current)) {
+      else if (parsed?.ok && !sameValue(toForm(field, row[colId], { stored: true }), set)) {
         apply.push({ id, cell: parsed.value })
         undo.push({ id, cell: row[colId] })
       }
     }
     return { apply, undo, hidden }
-  }, [field, colId, parsed, stored, ids, current])
+  }, [field, colId, parsed, stored, ids, set])
 
   /** One BulkUpdateRecord: one action in Grist, so one undo there too. */
   async function write(tableId: string, colId: string, list: Change[]) {
@@ -162,7 +166,7 @@ export default function App() {
 
   const label = field.label
   // A reference is named by the row it points to, as its list offers it.
-  const named = field.kind === "ref" && typeof current === "string" && current ? (options[refKey(field)]?.find((o) => String(o.id) === current)?.label ?? `#${current}`) : current
+  const named = field.kind === "ref" && typeof set === "string" && set ? (options[refKey(field)]?.find((o) => String(o.id) === set)?.label ?? `#${set}`) : set
   const shown = typeof named === "string" ? named || t("blank") : Array.isArray(named) ? named.join(", ") || t("blank") : named ? t("yes") : t("no")
 
   return (
@@ -193,7 +197,7 @@ export default function App() {
           />
           {parsed && !parsed.ok ? (
             <p id="value-error" className="text-xs text-destructive">
-              {t(parsed.error)}
+              {tForm(parsed.error)}
             </p>
           ) : null}
         </div>

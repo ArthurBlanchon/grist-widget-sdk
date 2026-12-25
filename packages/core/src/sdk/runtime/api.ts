@@ -158,7 +158,9 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       try {
         return await fn()
       } catch (err) {
-        failure = message(err)
+        // A widget saved in the document has no address to say it is read-only: Grist's refusal does.
+        if (message(err).startsWith("No write access")) runtime.update({ readOnly: true, readOnlyRefused: true })
+        else failure = message(err)
         throw err
       } finally {
         if (--running === 0) runtime.update(failure ? { actionStatus: "error", actionError: failure } : { actionStatus: "idle" })

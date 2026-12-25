@@ -15,7 +15,7 @@ import { screen, waitFor } from "@testing-library/react"
 import { presets } from "../../src/emulator"
 import { actionsOf, eventsOf } from "../../src/emulator/testing"
 import { renderProbe, settle, untilReady } from "./harness"
-import type { UseGristOptions } from "../../src/sdk"
+import { parseGristInput, type UseGristOptions } from "../../src/sdk"
 
 /** todoList with a REST access token, for the attachment and REST members. */
 const withToken = () => ({
@@ -439,6 +439,20 @@ describe("listColumns", () => {
     expect(cols.find((c) => c.colId === "owner")).toMatchObject({ type: "Ref:People", visibleCol: "name" })
     expect(cols.find((c) => c.colId === "title")?.visibleCol).toBeUndefined()
   })
+
+  it("also reads the document's locale and currency, which a widget saved in the document has no address to learn", async () => {
+    const amount = { type: "Numeric" }
+    const doc = presets.todoList()
+    doc.tables._grist_DocInfo = {
+      columns: { documentSettings: { type: "Text" } },
+      rows: [{ id: 1, documentSettings: JSON.stringify({ locale: "fr-FR", currency: "USD" }) }],
+    }
+    const { w } = renderProbe({ requiredAccess: "full" }, { emulator: { document: doc } })
+    await untilReady(w)
+    expect(parseGristInput(amount, "1 234,5")).toEqual({ ok: false, issue: "notNumber" })
+    await w().listColumns("Tasks")
+    expect(["1 234,5", "1,234", "5 $"].map((text) => parseGristInput(amount, text))).toEqual([1234.5, 1.234, 5].map((value) => ({ ok: true, value })))
+  })
 })
 
 describe("table", () => {
@@ -489,6 +503,14 @@ describe("readOnly", () => {
     await untilReady(w)
     expect(new URLSearchParams(location.search).get("readonly")).toBe("true")
     await expect(emulator.grist!.docApi.applyUserActions([["UpdateRecord", "Tasks", 1, { title: "x" }]])).rejects.toThrow("No write access")
+  })
+
+  it("is learnt from the first write Grist refuses where no address says it, in a widget saved in the document", async () => {
+    const { w, emulator } = renderProbe({ requiredAccess: "full" })
+    await untilReady(w)
+    emulator.state.readOnly = true
+    await settle(() => w().table.update({ id: 1, fields: { title: "Changed" } }).catch((err: Error) => expect(err.message).toBe("No write access")))
+    expect([w().readOnly, w().actionStatus, w().actionError]).toEqual([true, "idle", null])
   })
 })
 

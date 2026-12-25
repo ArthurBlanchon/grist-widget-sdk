@@ -78,7 +78,9 @@ The default pages and alerts name the widget after the page's `<title>`, and
 style themselves with shadcn's CSS variables (`--background`, `--foreground`,
 `--border`, `--radius`, …) with neutral fallbacks, so they follow the widget's
 theme without depending on its Tailwind config. They only surround the
-widget: nothing inside `App` is styled by the SDK.
+widget: inside `App`, the SDK sets those variables from
+[Grist's theme](/docs/sdk/guide/linking-and-theme#theme) and styles nothing
+else.
 
 ## When something goes wrong
 
@@ -209,8 +211,10 @@ await screen.findByText("Hello from Grist")
 The page keeps `light` or `dark` on `<html class>`, which Tailwind's `dark:`
 variant (and shadcn's tokens) read.
 
-- **Inside Grist**, the widget follows Grist's theme. Until Grist has sent
-  it, the OS setting applies.
+- **Inside Grist**, the widget follows Grist's theme, its colours included,
+  set as shadcn's variables on `<html style>`: see
+  [Theme](/docs/sdk/guide/linking-and-theme#theme). Nothing is drawn until
+  Grist has sent it; a host that sends none gets the OS setting.
 - **Outside Grist**, the OS setting applies by default. A choice made with
   `setTheme()` is saved in `localStorage`, and the `d` key switches between
   light and dark (except while typing in a field).

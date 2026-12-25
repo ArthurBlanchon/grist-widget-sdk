@@ -105,6 +105,21 @@ describe("Bulk editor", () => {
     expect(updates(emulator)).toHaveLength(1)
   })
 
+  it("AC-2 never writes a cell the access rules hide, and says how many rows are left out", async () => {
+    const { emulator } = setup("Status", [
+      { id: 1, Title: "Plan", Status: ["C"] },
+      { id: 2, Title: "Build", Status: "To do" },
+    ])
+    fireEvent.change(await screen.findByLabelText("New value for Status"), { target: { value: "Done" } })
+    expect(await screen.findByText("1 row is left out: the document's access rules hide its cell from you.")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Set it on 1 row…" }))
+    fireEvent.click(screen.getByRole("button", { name: "Yes, set it" }))
+    await screen.findByText("1 row updated.")
+    expect(cells(emulator, "Status")).toEqual([["C"], "Done"])
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }))
+    await waitFor(() => expect(cells(emulator, "Status")).toEqual([["C"], "To do"]))
+  })
+
   it("AC-5 puts every previous value back with Undo, in one action", async () => {
     const { emulator } = setup("Status")
     fireEvent.change(await screen.findByLabelText("New value for Status"), { target: { value: "Done" } })

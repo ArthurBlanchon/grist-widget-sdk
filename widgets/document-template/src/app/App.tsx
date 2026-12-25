@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 
-import { checkGristCell, defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, useMessages, type GristColumnInfo, type GristRow } from "grist-widget-sdk"
 
+import { cellLine, useCellLabels } from "@shared/grist/cell"
+import { messages as shared } from "@shared/grist/messages"
 import { LOCALES } from "@shared/i18n"
 import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
@@ -10,7 +12,7 @@ import { reportUrl } from "@shared/report-url"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { messages } from "./messages"
-import { defaultTemplate, hasSection, hasWebFile, imageTag, MAX_IMAGE_KB, page, placeholders, render, type Row } from "./template"
+import { defaultTemplate, hasSection, hasWebFile, imageTag, MAX_IMAGE_KB, page, placeholders, render, type Said } from "./template"
 
 export const widget = defineGristWidget({
   title: "Document template",
@@ -18,66 +20,60 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "full",
+  cells: true,
   // Options carry their version (ADR 0017): version 1, read as before.
   optionsVersion: 1,
   columns: [],
 })
 
-/** Columns Grist sends that are its own bookkeeping, not the person's data. */
-const isHelper = (key: string) => key === "id" || key === "manualSort" || key.startsWith("gristHelper_")
-
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
-  const locale = useWidgetLanguage()
+  const s = useMessages(shared)
+  const yesNo = useCellLabels()
   const frame = useRef<HTMLIFrameElement>(null)
   const editor = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState<string | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
+  const [notRead, setNotRead] = useState<string | null>(null)
 
-  // The table's columns and their types: a Date cell arrives as seconds, and only its type says so.
-  const [types, setTypes] = useState<ReadonlyMap<string, string | undefined> | null>(null)
-  const { listColumns } = w
-  const tableId = w.currentTableId
+  // The table itself, read again on each change: the section leaves out a
+  // column that it doesn't show, and the columns say how to write a cell.
+  const [read, setRead] = useState<{ tableId: string; columns: ReadonlyMap<string, GristColumnInfo>; rows: ReadonlyMap<number, GristRow> } | null>(null)
+  const { listColumns, fetchRows, record: row, records, currentTableId: tableId } = w
   useEffect(() => {
     if (!tableId) return
     let live = true
-    listColumns(tableId).then(
-      (cols) => live && setTypes(new Map(cols.filter((c) => !isHelper(c.colId)).map((c) => [c.colId, c.type]))),
-      () => undefined,
+    Promise.all([listColumns(tableId), fetchRows(tableId)]).then(
+      ([columns, rows]) => {
+        if (!live) return
+        setRead({ tableId, columns: new Map(columns.map((c) => [c.colId, c])), rows: new Map(rows.map((r) => [r.id, r])) })
+        setNotRead(null)
+      },
+      // The last document read stays.
+      (err: unknown) => live && setNotRead(err instanceof Error ? err.message : String(err)),
     )
     return () => {
       live = false
     }
-  }, [listColumns, tableId])
-
-  const typed = useMemo(() => {
-    const read = (r: Record<string, unknown> | null | undefined): Row | null => {
-      if (!r) return null
-      const out: Row = { id: r.id as number }
-      for (const [k, v] of Object.entries(r)) {
-        // The section's rows come decoded: a first choice "L" is a choice (#133).
-        const check = checkGristCell(types?.get(k), v, { encoded: false })
-        out[k] = check.ok ? check.value : v
-      }
-      return out
-    }
-    return { row: read(w.record), rows: (w.records ?? []).map((r) => read(r)!) }
-  }, [w.record, w.records, types])
-  const { row, rows } = typed
-  const columns = useMemo(() => {
-    if (types) return new Set(types.keys())
-    const keys = new Set<string>()
-    for (const r of [row, ...rows]) if (r) for (const k of Object.keys(r)) if (!isHelper(k)) keys.add(k)
-    return keys
-  }, [types, row, rows])
+  }, [listColumns, fetchRows, tableId, records])
+  const table = read?.tableId === tableId ? read : null
+  const columns = table?.columns
 
   const saved = typeof w.widgetOptions?.template === "string" && w.widgetOptions.template.trim() ? w.widgetOptions.template : null
-  const template = draft ?? saved ?? defaultTemplate([...columns])
+  const template = draft ?? saved ?? defaultTemplate([...(columns?.keys() ?? [])])
   const editing = draft !== null
-  const unknown = placeholders(template).filter((p) => !columns.has(p))
-  const html = useMemo(() => render(template, row, rows, columns, locale), [template, row, rows, columns, locale])
+  const unknown = columns ? placeholders(template).filter((p) => !columns.has(p)) : []
+  // Null before the row is read: a document says all of it, or isn't shown.
+  const html = useMemo(() => {
+    if (!table || (row && !table.rows.has(row.id))) return null
+    const said: Said = ({ cells }, name) => {
+      const cell = table.columns.has(name) && cells[name]
+      return cell ? cellLine(cell, table.columns.get(name), yesNo) : null
+    }
+    return render(template, table.rows.get(row?.id ?? 0) ?? null, (records ?? []).flatMap((r) => table.rows.get(r.id) ?? []), said)
+  }, [template, row, records, table, yesNo])
 
   async function save() {
     if (draft === null) return
@@ -121,7 +117,7 @@ export default function App() {
             <Button size="sm" variant="outline" onClick={() => setDraft(template)}>
               {t("edit")}
             </Button>
-            <Button size="sm" onClick={() => frame.current?.contentWindow?.print()} disabled={needsRow}>
+            <Button size="sm" onClick={() => frame.current?.contentWindow?.print()} disabled={needsRow || html === null}>
               {t("print")}
             </Button>
           </>
@@ -135,7 +131,7 @@ export default function App() {
           </label>
           <Textarea ref={editor} id="template" value={draft} onChange={(e) => setDraft(e.target.value)} className="max-h-64 font-mono text-xs" spellCheck={false} />
           <p className="text-xs text-muted-foreground">{t("help")}</p>
-          <p className="text-xs text-muted-foreground">{t("columns", { list: [...columns].join(", ") || "—" })}</p>
+          <p className="text-xs text-muted-foreground">{t("columns", { list: [...(columns?.keys() ?? [])].join(", ") || "—" })}</p>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => picker.current?.click()}>
               {t("addImage")}
@@ -162,13 +158,19 @@ export default function App() {
         </section>
       ) : null}
 
+      {notRead ? (
+        <p role="alert" className="text-xs text-destructive">
+          {t("notRead", { error: notRead })}
+        </p>
+      ) : null}
+
       {unknown.length ? (
         <p role="status" className="text-xs text-destructive">
           {t("unknown", { list: unknown.join(", ") })}
         </p>
       ) : null}
 
-      {!needsRow && hasWebFile(html) ? (
+      {!needsRow && html !== null && hasWebFile(html) ? (
         <p role="status" className="text-xs text-muted-foreground">
           {t("webFiles")}
         </p>
@@ -176,6 +178,8 @@ export default function App() {
 
       {needsRow ? (
         <WidgetNote>{t("noRow")}</WidgetNote>
+      ) : html === null ? (
+        notRead ? null : <WidgetNote>{s("loading")}</WidgetNote>
       ) : (
         <iframe
           ref={frame}

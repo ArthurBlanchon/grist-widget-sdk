@@ -10,6 +10,7 @@ import { MAX_IMAGE_KB } from "./template"
 
 afterEach(() => {
   cleanup()
+  window.history.replaceState(null, "", "/")
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -28,8 +29,8 @@ const doc = (options: Record<string, unknown> = {}): GristReplicaDocument => ({
     Quotes: {
       columns: {
         Client: { type: "Text" },
-        Amount: { type: "Numeric" },
-        Issued: { type: "Date" },
+        Amount: { type: "Numeric", widgetOptions: { numMode: "currency", currency: "EUR" } },
+        Issued: { type: "Date", widgetOptions: { dateFormat: "DD/MM/YYYY" } },
         Items: { type: "ChoiceList" },
         Note: { type: "Text" },
       },
@@ -51,9 +52,9 @@ const frame = () => screen.getByTitle("The document") as HTMLIFrameElement
 const shown = async (text: string) => waitFor(() => expect(frame().getAttribute("srcdoc")).toContain(text))
 
 describe("Document template", () => {
-  it("AC-1 fills each placeholder with the row's cell, numbers, dates and lists as text", async () => {
+  it("AC-1 fills each placeholder with the row's cell, as the table shows it", async () => {
     setup("<p>{{Client}} owes {{Amount}} since {{Issued}} for {{Items}}.</p>")
-    await shown("<p>Acme owes 1,234.5 since 3/2/2026 for Paint, Labour.</p>")
+    await shown("<p>Acme owes €1,234.50 since 02/03/2026 for Paint, Labour.</p>")
   })
 
   it("AC-1 keeps a list's first choice \"L\" (#133)", async () => {
@@ -114,13 +115,19 @@ describe("Document template", () => {
 
   it("AC-7 repeats a {{#rows}} section for each row, in order", async () => {
     setup("<ul>{{#rows}}<li>{{Client}}: {{Amount}}</li>{{/rows}}</ul>", null)
-    await shown("<ul><li>Acme: 1,234.5</li><li>Brindille: 80</li></ul>")
+    await shown("<ul><li>Acme: €1,234.50</li><li>Brindille: €80.00</li></ul>")
+  })
+
+  it("AC-7 fills a placeholder once: a cell's own braces are its text", async () => {
+    const { emulator } = setup("{{#rows}}<p>{{Note}}</p>{{/rows}}<p>{{Client}}</p>")
+    emulator.mutate.updateRow("Quotes", 2, { Note: "see {{Client}}" })
+    await shown("<p>see {{Client}}</p><p>Acme</p>")
   })
 
   it("AC-8 starts from a template that shows every column as a table", async () => {
     setup()
     await shown("<tr><th>Client</th><td>Acme</td></tr>")
-    expect(frame().getAttribute("srcdoc")).toContain("<tr><th>Amount</th><td>1,234.5</td></tr>")
+    expect(frame().getAttribute("srcdoc")).toContain("<tr><th>Amount</th><td>€1,234.50</td></tr>")
   })
 
   it("AC-9 says when no row is selected and the template has no {{#rows}} section", async () => {
@@ -129,12 +136,13 @@ describe("Document template", () => {
     expect(screen.queryByTitle("The document")).not.toBeInTheDocument()
   })
 
-  it("AC-10 speaks French, and writes numbers the French way", async () => {
+  it("AC-10 speaks French, and writes numbers as a French document does", async () => {
+    window.history.replaceState(null, "", "/?culture=fr-FR")
     vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
     setup("<p>{{Amount}}</p>")
     expect(await screen.findByRole("button", { name: "Imprimer" })).toBeInTheDocument()
     const doc = screen.getByTitle("Le document")
-    await waitFor(() => expect(doc.getAttribute("srcdoc")).toMatch(/<p>1\s234,5<\/p>/))
+    await waitFor(() => expect(doc.getAttribute("srcdoc")).toMatch(/<p>1\s234,50\s€<\/p>/))
   })
 
   it("AC-11 lets the document load images it holds itself, and nothing from the web", async () => {
@@ -210,6 +218,28 @@ describe("Document template", () => {
       expect(screen.queryByText(/points to images or fonts on the web/)).not.toBeInTheDocument()
     },
   )
+
+  it("AC-14 says that the table can't be read, and keeps the last document it read", async () => {
+    const { emulator } = setup("<p>{{Client}}</p>")
+    let down = true
+    const { docApi } = emulator.grist!
+    const fetchTable = docApi.fetchTable.bind(docApi)
+    vi.spyOn(docApi, "fetchTable").mockImplementation((id) => (down && id === "Quotes" ? Promise.reject(new Error("Connection lost")) : fetchTable(id)))
+    const alert = await screen.findByRole("alert")
+    expect(alert).toHaveTextContent("Connection lost")
+    expect(screen.queryByText("Loading…")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Print" })).toBeDisabled()
+
+    down = false
+    emulator.mutate.updateRow("Quotes", 1, { Client: "Acme 2" })
+    await shown("<p>Acme 2</p>")
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+
+    down = true
+    emulator.mutate.updateRow("Quotes", 1, { Client: "Acme 3" })
+    expect(await screen.findByRole("alert")).toHaveTextContent("Connection lost")
+    await shown("<p>Acme 2</p>")
+  })
 })
 
 it("AC-volume renders 5,000 rows within the DOM budget", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)

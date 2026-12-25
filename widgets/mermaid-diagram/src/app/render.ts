@@ -41,11 +41,11 @@ export function themeVariables(): Record<string, string> {
 let count = 0
 
 /**
- * The diagram's SVG, rendered in Mermaid's strict security mode: labels are
+ * The diagram, rendered in Mermaid's strict security mode: labels are
  * sanitised and click handlers are off. A syntax error rejects, with
  * Mermaid's message.
  */
-export async function renderDiagram(source: string): Promise<string> {
+export async function renderDiagram(source: string): Promise<SVGSVGElement> {
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: "strict",
@@ -61,12 +61,12 @@ export async function renderDiagram(source: string): Promise<string> {
   })
   await mermaid.parse(source)
   const { svg } = await mermaid.render(`diagram-${++count}`, source)
-  return svg
-}
-
-/** The SVG as a node, parsed as SVG (never as HTML), for the widget to show. */
-export function svgNode(svg: string): Element | null {
-  const doc = new DOMParser().parseFromString(svg, "image/svg+xml")
-  const root = doc.documentElement
-  return root.nodeName.toLowerCase() === "svg" ? document.importNode(root, true) : null
+  // Mermaid writes its SVG as HTML and sanitises it as such (`<br>`, `&nbsp;`, no `xmlns:xlink`): not XML, so read as HTML, in a document that runs nothing.
+  const drawn = document.importNode(new DOMParser().parseFromString(svg, "text/html").querySelector("svg")!, true)
+  // Mermaid takes the target off: a link would replace the widget.
+  for (const link of drawn.querySelectorAll("a")) {
+    link.setAttribute("target", "_blank")
+    link.setAttribute("rel", "noopener")
+  }
+  return drawn
 }

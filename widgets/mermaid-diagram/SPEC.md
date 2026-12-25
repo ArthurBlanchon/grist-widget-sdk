@@ -44,9 +44,11 @@ flowchart, the entry chunk (about 140 KB) and its own chunks.
 
 ## Acceptance criteria
 
-- **AC-1** Given cell mode, the selected row's Mermaid code is drawn.
+- **AC-1** Given cell mode, the selected row's Mermaid code is drawn; a
+  flowchart's links (`click A href "…"`) open in a new tab.
 - **AC-2** Given rows mode, a flowchart is drawn with a node per value of
-  From and To, and an arrow per row, labelled with its Label.
+  From and To, and an arrow per row, labelled with its Label, each written
+  as Grist shows it (`2026-01-05 2:30pm`, `CENSORED`, `#DIV/0!`).
 - **AC-3** Given a value in From, To or Label with Mermaid syntax in it,
   it is drawn as text, never read as Mermaid.
 - **AC-4** Given Mermaid code with an error, the widget says what Mermaid
@@ -58,7 +60,8 @@ flowchart, the entry chunk (about 140 KB) and its own chunks.
   again when Grist switches between light and dark.
 - **AC-7** Given a drawn diagram, Download saves it as an SVG file.
 - **AC-8** Given nothing to draw (nothing mapped, no row selected, an
-  empty cell), the widget says what to do.
+  empty cell), the widget says what to do; given a hidden cell or an error,
+  it says so.
 - **AC-9** Given a browser that prefers French, the widget's text is in
   French.
   (no test: copy, and the language is picked once for every widget, a

@@ -1,8 +1,8 @@
 /** Mermaid sources: a cell's, or a flowchart built from rows. */
 
-export type Edge = { from: string; to: string; label: string }
+import { gristCellText, type GristCell } from "grist-widget-sdk"
 
-const text = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim())
+const text = (cell: GristCell | undefined) => (cell ? gristCellText(cell).trim() : "")
 
 /** A label as Mermaid reads it inside quotes: its own quotes and line breaks escaped. */
 export function quote(label: string): string {
@@ -20,7 +20,7 @@ export const MAX_SOURCE = 50_000
  * the arrows and the text Mermaid can draw; `rows` counts every row with an
  * arrow, `edges` the ones drawn.
  */
-export function flowchart(rows: readonly { From?: unknown; To?: unknown; Label?: unknown }[]): { source: string; edges: number; rows: number } {
+export function flowchart(rows: readonly { cells: { From?: GristCell; To?: GristCell; Label?: GristCell } }[]): { source: string; edges: number; rows: number } {
   const ids = new Map<string, string>()
   const id = (name: string) => {
     let v = ids.get(name)
@@ -31,7 +31,7 @@ export function flowchart(rows: readonly { From?: unknown; To?: unknown; Label?:
   let edges = 0
   let total = 0
   let size = "flowchart LR".length
-  for (const r of rows) {
+  for (const { cells: r } of rows) {
     const from = text(r.From)
     const to = text(r.To)
     if (!from) continue

@@ -1138,6 +1138,14 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
   );
   const [startAt, setStartAt] = useState<Date>(feature.startAt);
   const [endAt, setEndAt] = useState<Date | null>(feature.endAt);
+  // The bar's own dates are a drag's: when the row's change, it takes them.
+  const dates = `${feature.startAt.getTime()} ${feature.endAt?.getTime()}`;
+  const [taken, setTaken] = useState(dates);
+  if (taken !== dates) {
+    setTaken(dates);
+    setStartAt(feature.startAt);
+    setEndAt(feature.endAt);
+  }
 
   // Memoize expensive calculations
   const width = useMemo(
@@ -1180,7 +1188,7 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
 
     setStartAt(newStartDate);
     setEndAt(newEndDate);
-  }, [gantt, mousePosition.x, previousMouseX, previousStartAt, previousEndAt]);
+  }, [gantt, mousePosition.x, previousMouseX, previousStartAt, previousEndAt, setStartAt, setEndAt]);
 
   const onDragEnd = useCallback(
     () => onMove?.(feature.id, startAt, endAt),
@@ -1194,7 +1202,7 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
     const newStartAt = getDateByMousePosition(gantt, x);
 
     setStartAt(newStartAt);
-  }, [gantt, mousePosition.x, scrollX]);
+  }, [gantt, mousePosition.x, scrollX, setStartAt]);
 
   const handleRightDragMove = useCallback(() => {
     const ganttRect = gantt.ref?.current?.getBoundingClientRect();
@@ -1203,7 +1211,7 @@ export const GanttFeatureItem: FC<GanttFeatureItemProps> = ({
     const newEndAt = getDateByMousePosition(gantt, x);
 
     setEndAt(newEndAt);
-  }, [gantt, mousePosition.x, scrollX]);
+  }, [gantt, mousePosition.x, scrollX, setEndAt]);
 
   return (
     <div

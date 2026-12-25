@@ -1,0 +1,25 @@
+---
+title: "A widget saved in the document"
+description: "What the browser refuses a widget whose HTML Grist keeps in the document, and what to do instead."
+---
+
+Grist 1.7.22 can keep a widget's whole HTML in the document, rather than an
+address to load it from. It then runs in a closed frame
+(`sandbox="allow-scripts"`), without an origin: it can't read Grist's page,
+nor another widget. The browser also refuses it what is below, often with a
+line in the console only.
+
+| In that frame | |
+| --- | --- |
+| A form | Works: `mountGristWidget()` submits it as the browser would. Only the CSS `:user-invalid` ignores a refused submit. |
+| A link to a new tab, `window.open()` | Nothing opens. Show the address, to copy, as "Report a problem" does. |
+| A download, a PDF in a frame | Nothing is saved, nor shown. |
+| `alert()`, `confirm()`, `prompt()`, `print()` | Nothing shows, and `confirm()` returns `false`. Draw the dialog in the widget. |
+| `localStorage`, `sessionStorage`, cookies, IndexedDB | Throws. Catch it, or use the [widget's options](/docs/sdk/guide/widget-options). |
+| A link to `#part` | Leaves the widget. Use `element.scrollIntoView()`. |
+| `new URL(path, location.href)` | Throws: the page's address is `about:srcdoc`. |
+| `w.readOnly` | `false`, even in a document open read-only: a write fails with Grist's error. |
+
+File inputs, drag and drop, `navigator.clipboard.writeText()`,
+`crypto.subtle`, attachments and `fetchWithAuth()` work as they do from an
+address.

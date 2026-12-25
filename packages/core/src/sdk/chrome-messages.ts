@@ -68,6 +68,7 @@ const en = {
     "In Grist, open this widget's creator panel, Data, and set SELECT BY to another section of the page.",
 
   reportProblem: "Report a problem",
+  reportAddress: "Open this address in a new tab:",
   crashTitle: "The widget stopped working",
   crashMessage: "Reload it to try again. If it happens again, report the problem: say what you did just before.",
   crashReload: "Reload the widget",
@@ -132,6 +133,7 @@ const fr: GristChromeMessages = {
     "Dans Grist, ouvrez le panneau de création de ce widget, onglet Données source, et choisissez sous SÉLECTIONNER PAR une autre section de la page.",
 
   reportProblem: "Signaler un problème",
+  reportAddress: "Ouvrez cette adresse dans un nouvel onglet :",
   crashTitle: "Le widget ne fonctionne plus",
   crashMessage: "Rechargez-le pour réessayer. Si cela se reproduit, signalez le problème : dites ce que vous veniez de faire.",
   crashReload: "Recharger le widget",

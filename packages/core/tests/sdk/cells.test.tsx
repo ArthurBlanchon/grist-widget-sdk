@@ -143,6 +143,13 @@ describe("a widget that reads cells", () => {
     await waitFor(() => expect(w().record?.id).toBe(2))
     expect(w().records).toBe(records)
     expect(w().mappedRecords).toBe(mappedRecords)
+    // A column that isn't mapped: Grist sends the same rows again, and the new array is what tells.
+    await act(async () => {
+      await grist.getTable!("Tasks").update({ id: 1, fields: { constructor: "z" } })
+    })
+    await waitFor(() => expect(w().records).not.toBe(records))
+    expect(w().records![0]).toBe(records![0])
+    expect(w().mappedRecords).toBe(mappedRecords)
   })
 
   it("forgets a column that Grist no longer sends", () => {

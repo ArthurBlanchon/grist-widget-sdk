@@ -55,7 +55,7 @@ export default function App() {
       for (const value of Array.isArray(cell) ? cell : [cell]) {
         const key = keyOf(value)
         // A date groups by its day, so it is named by its day, a time aside.
-        if (!names.has(key)) names.set(key, (value instanceof Date ? dateText(value, "Date", locale) : valueShown(value, locale, yesNo).trim()) || key)
+        if (!names.has(key)) names.set(key, (value instanceof Date ? dateText(new Date(`${key}T00:00:00Z`), "Date", locale) : valueShown(value, locale, yesNo).trim()) || key)
       }
       return keysOf(cell)
     }

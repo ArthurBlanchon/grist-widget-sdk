@@ -45,7 +45,8 @@ The chosen total is saved in the widget's options, which needs no more.
   value, in order (numbers by value, text alphabetically, dates by day),
   each with its count. A group is named as the person reads its value: a
   date by its day in their language (a date and time too: it groups by its
-  day), a toggle as Yes or No, a number with their decimal mark.
+  day on its column's time zone, where its label reads it), a toggle as Yes
+  or No, a number with their decimal mark.
 - **AC-2** Given rows with a blank Group value, they are in a "(blank)"
   group, listed last.
 - **AC-3** Given a mapped Value, each group shows its sum; average, minimum

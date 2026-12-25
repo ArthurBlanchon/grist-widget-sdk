@@ -8,7 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { lazy, useEffect, useState } from "react"
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 
 import { GristWidgetApp, mountGristWidget, useTheme, type DeployChannel } from "../../src/app"
 import { WidgetAlerts } from "../../src/app/chrome/widget-alerts"
@@ -174,7 +174,7 @@ describe("the Settings view", () => {
     )
   }
   const renderApp = (widgetOptions: Record<string, unknown> = {}, readOnly = false) =>
-    renderWithGrist(<GristWidgetApp App={Counter} options={{ requiredAccess: "full" }} Settings={Settings} />, {
+    renderWithGrist(<GristWidgetApp App={Counter} options={{ requiredAccess: "full" }} metadata={{ reportUrl: "https://example.com/report" }} Settings={Settings} />, {
       readOnly,
       emulator: { document: presets.blank(), widgetOptions },
     })
@@ -197,6 +197,8 @@ describe("the Settings view", () => {
     expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument()
     // The first field has the focus.
     expect(screen.getByLabelText("Compact")).toHaveFocus()
+    // The SDK's own part, under the widget's settings.
+    expect(within(screen.getByRole("region", { name: "About this widget" })).getByRole("link", { name: "Report a problem" })).toHaveAttribute("href", "https://example.com/report")
     fireEvent.click(screen.getByRole("button", { name: /Back to widget/ }))
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     expect(screen.getByTestId("widget")).toHaveTextContent("count 1")
@@ -215,6 +217,7 @@ describe("the Settings view", () => {
     await screen.findByTestId("widget")
     fireEvent.click(screen.getByRole("button", { name: "open settings" }))
     expect(screen.queryByText(/click Save at the top of this section/)).not.toBeInTheDocument()
+    expect(screen.getByText(/For everyone who uses this section/)).toBeInTheDocument()
     fireEvent.click(await screen.findByLabelText("Compact"))
     expect(await screen.findByText(/click Save at the top of this section/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: /Back to widget/ }))
@@ -688,5 +691,62 @@ describe("in a frame that can't submit forms (a widget saved in the document, Gr
     expect(saves).toEqual(["Draft", "Save"])
     screen.getByRole<HTMLFormElement>("form", { name: "card" }).requestSubmit()
     expect(saves).toEqual(["Draft", "Save", undefined])
+  })
+})
+
+describe("in a frame that opens no tab and saves no file (a widget saved in the document, Grist 1.7.22)", () => {
+  // jsdom has no sandbox. As the browser does there: no origin, and window.open() returns null, or throws in Firefox.
+  beforeEach(() => {
+    vi.stubGlobal("origin", "null")
+    vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(() => undefined)
+    vi.stubGlobal("open", (url: string) => {
+      if (url.includes("example.com/map")) throw new DOMException("The operation is not allowed.", "InvalidAccessError")
+      return null
+    })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it("a link or a download copies its address and says so, never with the access token", async () => {
+    const copied: string[] = []
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: async (text: string) => void copied.push(text) } })
+    const docs = "https://docs.example/api/docs/d"
+    const file = `${docs}/attachments/7/download`
+    const draw = () => Object.assign(document.createElement("a"), { href: "blob:null/2", download: "drawing.svg" }).click()
+    const save = () => Object.assign(document.createElement("a"), { href: file, download: "" }).dispatchEvent(new MouseEvent("click"))
+    const Links = () => (
+      <>
+        <a href="https://example.com/plan" target="_blank">Plan</a>
+        <button onClick={() => window.open("//example.com/map", "_blank", "noopener")}>Map</button>
+        <a href="blob:null/1" download data-address={file}>Report</a>
+        <a href={`${file}?auth=secret`} download>Signed</a>
+        <a href={`${docs}/download/xlsx?tableId=T&auth=secret`} download>Export</a>
+        <button onClick={save}>Save</button>
+        <svg><a href="https://example.com/node" target="_blank"><text>Node</text></a></svg>
+        <button onClick={() => window.open("https://example.com/top", "_top")}>Top</button>
+        <a href={`https://viewer.example/?url=${encodeURIComponent(`${file}?auth=se-c.ret`)}&page=2`} target="_blank">Viewer</a>
+        <a href={`mailto:lea@example.com?body=${file}?auth=se-c.ret%20and%20${file}?auth=se-c.ret`}>Mail</a>
+        <a href="https://example.com/preview" target="preview">Preview</a>
+        <iframe name="preview" title="preview" />
+        <button onClick={draw}>Drawing</button>
+      </>
+    )
+    renderWithGrist(<GristWidgetApp App={Links} options={{ requiredAccess: "full" }} />, { emulator: { document: presets.blank() } })
+    for (const name of ["Plan", "Map", "Report", "Signed", "Export", "Save", "Node", "Top", "Viewer", "Mail"]) {
+      fireEvent.click(await screen.findByText(name))
+      expect(await screen.findByRole("alert")).toHaveTextContent("Link copied: paste it in a new tab.")
+    }
+    const viewer = `https://viewer.example/?url=${encodeURIComponent(file)}&page=2`
+    const mail = `mailto:lea@example.com?body=${file}%20and%20${file}`
+    const links = ["https://example.com/plan", "http://example.com/map", file, file, `${docs}/download/xlsx?tableId=T`, file, "https://example.com/node", "https://example.com/top", viewer, mail]
+    expect(copied).toEqual(links)
+    // A frame of the widget's own opens there: left to the browser.
+    fireEvent.click(screen.getByText("Preview"))
+    // Made in the frame, it has no address of its own.
+    fireEvent.click(screen.getByText("Drawing"))
+    expect(await screen.findByText("A widget saved in the document can't open or download this.")).toBeInTheDocument()
+    expect(copied).toEqual(links)
   })
 })

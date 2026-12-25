@@ -37,7 +37,8 @@ writes nothing to the document.
 - **AC-1** Given a selected row with files, its first file is shown large;
   an image with its file name as its text alternative.
 - **AC-2** Given a PDF, it is shown in a frame; given another type of file,
-  the widget offers to download it.
+  or a widget saved in the document, whose frame shows no PDF, the widget
+  offers to download it.
 - **AC-3** Given several files, the previous and next buttons and the arrow
   keys move through them, and the widget says which one of how many is
   shown.

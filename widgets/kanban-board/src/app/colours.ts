@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react"
 
 import { tint, type ChoiceStyle } from "@shared/choice-colors"
+import type { Colour } from "@shared/grist/settings"
 
 /**
  * A column's colour (#182): a tint behind its cards and a dot by its name.
@@ -12,26 +13,13 @@ import { tint, type ChoiceStyle } from "@shared/choice-colors"
 
 /** The theme's categories (widgets/_shared/theme.css), whole for a dot and faint for a tint. */
 export const CATEGORIES = [
-  { id: "category-1", name: "blue", tint: "bg-category-1/10 dark:bg-category-1/15", dot: "bg-category-1" },
-  { id: "category-2", name: "amber", tint: "bg-category-2/10 dark:bg-category-2/15", dot: "bg-category-2" },
-  { id: "category-3", name: "green", tint: "bg-category-3/10 dark:bg-category-3/15", dot: "bg-category-3" },
-  { id: "category-4", name: "rose", tint: "bg-category-4/10 dark:bg-category-4/15", dot: "bg-category-4" },
-  { id: "category-5", name: "violet", tint: "bg-category-5/10 dark:bg-category-5/15", dot: "bg-category-5" },
-  { id: "category-6", name: "cyan", tint: "bg-category-6/10 dark:bg-category-6/15", dot: "bg-category-6" },
+  { id: "category-1", tint: "bg-category-1/10 dark:bg-category-1/15", dot: "bg-category-1" },
+  { id: "category-2", tint: "bg-category-2/10 dark:bg-category-2/15", dot: "bg-category-2" },
+  { id: "category-3", tint: "bg-category-3/10 dark:bg-category-3/15", dot: "bg-category-3" },
+  { id: "category-4", tint: "bg-category-4/10 dark:bg-category-4/15", dot: "bg-category-4" },
+  { id: "category-5", tint: "bg-category-5/10 dark:bg-category-5/15", dot: "bg-category-5" },
+  { id: "category-6", tint: "bg-category-6/10 dark:bg-category-6/15", dot: "bg-category-6" },
 ] as const
-
-/** A colour set in the settings: a category, or none. A column left out is Auto. */
-export type ColumnColour = (typeof CATEGORIES)[number]["id"] | "none"
-
-/** The colours saved in the widget's options, those it knows only. */
-export function readColours(options: Record<string, unknown> | null): Record<string, ColumnColour> {
-  const saved = options?.colours
-  const colours: Record<string, ColumnColour> = {}
-  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return colours
-  for (const [status, colour] of Object.entries(saved))
-    if (colour === "none" || CATEGORIES.some((c) => c.id === colour)) colours[status] = colour as ColumnColour
-  return colours
-}
 
 type Paint = { className?: string; style?: CSSProperties }
 
@@ -45,7 +33,7 @@ export function columnPaint(
     styles: ReadonlyMap<string, ChoiceStyle>
     /** Every column, in order: a category by place stays put when one is hidden. */
     columns: readonly string[]
-    colours: Readonly<Record<string, ColumnColour>>
+    colours: Readonly<Record<string, Colour>>
   },
 ): { tint: Paint; dot: Paint } {
   const chosen = board.colours[status]

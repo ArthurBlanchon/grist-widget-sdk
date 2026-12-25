@@ -1,4 +1,4 @@
-import { Component, createContext, useContext, useState, type CSSProperties, type ReactNode } from "react"
+import { Component, createContext, useContext, useId, type CSSProperties, type ReactNode } from "react"
 
 import { useChromeMessages } from "../../sdk/chrome-messages"
 import { httpUrl } from "../../sdk/helpers/http-url"
@@ -14,37 +14,35 @@ export function ReportUrlProvider({ url, children }: { url: string | undefined; 
   return <ReportUrlContext.Provider value={httpUrl(url)}>{children}</ReportUrlContext.Provider>
 }
 
-/**
- * "Report a problem", to the widget's `reportUrl` in a new tab; nothing when
- * it has none. A widget saved in the document can open no tab (its frame has
- * no `allow-popups`, and the browser says so in the console only): there, a
- * click also shows the address, to copy.
- */
+/** "Report a problem", to the widget's `reportUrl` in a new tab; nothing when it has none. */
 export function ReportProblemLink({ style }: { style?: CSSProperties }) {
   const url = useContext(ReportUrlContext)
   const { locale, t } = useChromeMessages()
-  const [address, setAddress] = useState(false)
   if (!url) return null
   return (
-    <>
-      <a
-        lang={locale}
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={() => setAddress(window.origin === "null")}
-        style={{ color: "inherit", textDecoration: "underline", ...style }}
-      >
-        {t.reportProblem}
-      </a>
-      {address ? (
-        <span role="status" lang={locale} style={{ display: "block", overflowWrap: "anywhere" }}>
-          {t.reportAddress} <span style={{ userSelect: "all" }}>{url}</span>
-        </span>
-      ) : null}
-    </>
+    <a lang={locale} href={url} target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "underline", ...style }}>
+      {t.reportProblem}
+    </a>
   )
 }
+
+/** "About this widget", last in its Settings view: today, where to report a problem. Nothing without a `reportUrl`. */
+export function AboutWidget() {
+  const { t } = useChromeMessages()
+  const titleId = useId()
+  if (!useContext(ReportUrlContext)) return null
+  return (
+    <section aria-labelledby={titleId} style={ABOUT}>
+      <h2 id={titleId} style={ABOUT_TITLE}>
+        {t.aboutWidget}
+      </h2>
+      <ReportProblemLink style={{ display: "inline-block", lineHeight: "24px" }} />
+    </section>
+  )
+}
+
+const ABOUT: CSSProperties = { marginTop: "1rem", paddingTop: "0.75rem", borderTop: `1px solid ${tokens.border}` }
+const ABOUT_TITLE: CSSProperties = { margin: "0 0 0.25rem", fontSize: "0.75rem", fontWeight: 500, letterSpacing: "0.025em", textTransform: "uppercase", color: tokens.mutedForeground }
 
 type CrashState = { crashed: boolean }
 

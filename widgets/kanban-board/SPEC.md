@@ -5,7 +5,7 @@ category: visualisation
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
-bundle-kb: 166
+bundle-kb: 170
 ---
 
 # Kanban board
@@ -42,11 +42,12 @@ with full access: the widget's only network calls.
 
 ## Size
 
-About 164.4 KB of JavaScript (gzip). The virtualized columns (TanStack
+About 168.3 KB of JavaScript (gzip). The virtualized columns (TanStack
 Virtual, MIT) are about 11 KB of it, the card's side panel (shadcn's
 Sheet, a Base UI Dialog) about 16 KB, the panel's files field about 3 KB,
-reading what is typed in the panel as Grist does about 3 KB, and Grist's
-theme, set by the SDK, about 1 KB; budget 166 KB.
+reading what is typed in the panel as Grist does about 3 KB, the settings'
+view, the same in every widget, about 3 KB, and Grist's theme, set by the
+SDK, about 1 KB; budget 170 KB.
 
 ## Acceptance criteria
 
@@ -195,8 +196,8 @@ theme, set by the SDK, about 1 KB; budget 166 KB.
   neither them nor their cards, and the header says how many cards it shows
   of how many. "Move to…" and the keyboard's moves skip them, and moving a
   column left or right steps over them. The settings list every column with
-  a switch; the hidden ones are saved in the widget's options, the same for
-  everyone.
+  its limit, its colour, a switch and its place in the order; all are saved in
+  the widget's options, the same for everyone.
 - **AC-34** Given a Reference Status, the columns are the referenced
   table's rows, in its order, each named by the text the reference shows,
   "No status" first when a card has none. A move writes the row's
@@ -206,7 +207,9 @@ theme, set by the SDK, about 1 KB; budget 166 KB.
   a switch and arrows to move it up or down, the panel shows the fields
   switched on, in that order: the saved order first, then the table's other
   columns in its order. The order and the hidden fields are saved in the
-  widget's options, the same for everyone.
+  widget's options, the same for everyone. Every setting saves only what was
+  changed, refuses what it doesn't take and says what it expects, and can be
+  put back to its default.
 - **AC-36** Given a Text column Grist shows as a link (its text, then its
   URL), or a text that is one http(s) URL, the card shows it as a link: a
   click opens it in a new tab, without the page reaching back to the

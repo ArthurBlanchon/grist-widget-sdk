@@ -5,7 +5,7 @@ category: data-entry
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
-bundle-kb: 141
+bundle-kb: 146
 ---
 
 # Record editor
@@ -57,10 +57,11 @@ access: the widget's only network calls.
 
 ## Size
 
-About 139.6 KB of JavaScript (gzip); budget 141 KB. The files field is about
+About 144.1 KB of JavaScript (gzip); budget 146 KB. The files field is about
 19 KB of it: a file opens large in shadcn's Dialog (Base UI), which the form
 didn't carry before. Reading what is typed as Grist does is about 3 KB,
-and Grist's theme, set by the SDK, about 1 KB.
+the settings' view, the same in every widget, about 3 KB, and Grist's theme,
+set by the SDK, about 1 KB.
 
 ## Acceptance criteria
 
@@ -116,7 +117,8 @@ and Grist's theme, set by the SDK, about 1 KB.
   added to a row stays that row's when another row is shown before its
   upload ends, and none is offered to add before the row's files are read.
   An upload Grist refuses names its file. A document open read-only shows
-  the files, with nothing to add or remove.
+  the files, with nothing to add or remove. In a widget saved in the
+  document, whose frame shows no PDF, a PDF is offered to download.
 - **AC-16** Given a cell the document's access rules hide from the person,
   its field shows `CENSORED`, as Grist's cell does, whatever its column's
   type; it cannot be edited and Save never writes it.

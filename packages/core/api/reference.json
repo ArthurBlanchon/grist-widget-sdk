@@ -838,7 +838,7 @@
     {
       "name": "EmulatorActionError",
       "kind": "class",
-      "summary": "A user action the emulator could not apply (a missing row, an action it does not support): the action, and why."
+      "summary": "A user action the emulator refused: as Grist does, in its words, or because it doesn't model it."
     },
     {
       "name": "EmulatorApiBundle",

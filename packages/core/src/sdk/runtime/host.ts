@@ -76,9 +76,8 @@ const asMappings = (m: unknown) => (m && typeof m === "object" ? (m as GristWidg
  * Grist sends a reference as the value its column shows (`expandRefs`, its
  * default): a name, or a number that looks like a row id and isn't one. A
  * widget that declares a column as a reference (`Ref:<table>`, `RefList:…`,
- * with no `Text` alternative) asks for references, so the records come with
- * row ids (`expandRefs: false`), `w.record` included. Any other widget gets
- * what its columns show, as before. The page's first provider decides: the
+ * with no `Text` alternative) asks for references (`expandRefs: false`), in
+ * `w.record` too. Any other widget gets what its columns show, as before. The page's first provider decides: the
  * streams are bound once.
  */
 let referenceIds = false
@@ -116,7 +115,7 @@ export function resetReferenceIds(): void {
   referenceIds = false
 }
 
-/** @internal Before the streams bind: records with row ids for references. */
+/** @internal Before the streams bind: records with references, not what their columns show. */
 export function setReferenceIds(on: boolean): void {
   if (!recordStream.isBound() && !recordsStream.isBound()) referenceIds = on
 }

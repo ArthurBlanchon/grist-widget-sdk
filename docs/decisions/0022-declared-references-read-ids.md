@@ -18,8 +18,8 @@ checked in grist-static 0.1.6, built from grist-core).
 
 - **A widget that declares a column accepting a reference and not text**
   (`Ref:People`, `RefList:Tags`; not `"Text,Ref"`) reads its records with
-  `expandRefs: false`: every reference in `w.record`, `w.records` and the
-  mapped records is a row id.
+  `expandRefs: false`: a reference is a row id in the mapped records, and
+  Grist's `{ tableId, rowId }` in `w.record` and `w.records`.
 - **Every other widget reads as before**, the references as their columns
   show them: one that declares no reference, or declares `"Text,Ref"` to read
   the name.

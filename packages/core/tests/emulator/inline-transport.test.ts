@@ -40,7 +40,7 @@ describe("inline transport", () => {
   })
 
   it("selectedTable.create routes through applyUserActions", async () => {
-    const emu = createGristEmulator({ document: presets.todoList() })
+    const emu = createGristEmulator({ document: presets.todoList(), widgetInteraction: { access_level: "full" } })
     const g = emu.grist!
     const result = await g.selectedTable.create({ fields: { title: "New", done: false, priority: "low" } })
     expect(result).toMatchObject({ id: 4 })
@@ -49,7 +49,7 @@ describe("inline transport", () => {
   })
 
   it("selectedTable.update mutates and emits onRecord", async () => {
-    const emu = createGristEmulator({ document: presets.todoList() })
+    const emu = createGristEmulator({ document: presets.todoList(), widgetInteraction: { access_level: "full" } })
     const g = emu.grist!
     const onRecord = vi.fn()
     g.onRecord(onRecord)
@@ -167,7 +167,7 @@ describe("inline transport", () => {
     emu.dispose()
   })
 
-  it("sends a Date a row holds as it sends one stored in seconds: a Date decoded, tagged with keepEncoded, from docApi seconds in a date column and the tag in another", async () => {
+  it("sends a Date a row holds as it sends one stored in seconds (a Date decoded, tagged with keepEncoded, from docApi seconds in a date column and the tag in another), and an array as a list", async () => {
     const day = Date.UTC(2026, 10, 4) / 1000
     const emu = createGristEmulator({
       document: {
@@ -176,8 +176,8 @@ describe("inline transport", () => {
         mode: "schema+data",
         tables: {
           Visits: {
-            columns: { On: { type: "Date" }, At: { type: "DateTime:Europe/Paris" }, Seen: { type: "Any" } },
-            rows: [{ id: 1, On: new Date(day * 1000), At: new Date((day + 3600) * 1000), Seen: new Date(day * 1000) }],
+            columns: { On: { type: "Date" }, At: { type: "DateTime:Europe/Paris" }, Seen: { type: "Any" }, Tags: { type: "Any" } },
+            rows: [{ id: 1, On: new Date(day * 1000), At: new Date((day + 3600) * 1000), Seen: new Date(day * 1000), Tags: ["red", "blue"] }],
           },
         },
       },
@@ -194,7 +194,7 @@ describe("inline transport", () => {
     expect(row.Seen).toEqual(new Date(day * 1000))
     expect(await g.fetchSelectedRecord(1, { keepEncoded: false })).toMatchObject({ On: new Date(day * 1000) })
     expect(await g.fetchSelectedRecord(1, { keepEncoded: true })).toMatchObject({ On: ["d", day], At: ["D", day + 3600, "Europe/Paris"], Seen: ["d", day] })
-    expect(await g.docApi.fetchTable("Visits")).toMatchObject({ On: [day], At: [day + 3600], Seen: [["d", day]] })
+    expect(await g.docApi.fetchTable("Visits")).toMatchObject({ On: [day], At: [day + 3600], Seen: [["d", day]], Tags: [["L", "red", "blue"]] })
     // The row's own Date is not the one sent: a widget that changes what it reads changes no stored cell.
     ;(row.On as Date).setTime(0)
     expect(await g.fetchSelectedRecord(1, { keepEncoded: false })).toMatchObject({ On: new Date(day * 1000) })
@@ -329,12 +329,12 @@ describe("inline transport", () => {
     g.onRecord(onRecord)
     await g.ready()
     await flush()
-    // A Ref without a visible column shows, and so sends, its row id.
-    expect(onRecord.mock.calls.at(-1)![0]).toEqual({ id: 1, Title: "Boiler", Tech: "Marc", Team: ["Léa", "Marc"], Raw: 1 })
+    // A Ref without a visible column shows its row id: Grist sends the reference itself.
+    expect(onRecord.mock.calls.at(-1)![0]).toEqual({ id: 1, Title: "Boiler", Tech: "Marc", Team: ["Léa", "Marc"], Raw: { tableId: "People", rowId: 1 } })
     expect((await g.docApi.fetchTable("Jobs")).Tech).toEqual([2])
-    // Grist sends the ids when asked (expandRefs: false), and for cellFormat "typed".
-    expect((await g.fetchSelectedRecord(1, { expandRefs: false } as never)).Tech).toBe(2)
-    expect((await g.fetchSelectedRecord(1, { cellFormat: "typed" } as never)).Tech).toBe(2)
+    // Grist sends the reference when asked (expandRefs: false), and for cellFormat "typed".
+    expect((await g.fetchSelectedRecord(1, { expandRefs: false } as never)).Tech).toEqual({ tableId: "People", rowId: 2 })
+    expect((await g.fetchSelectedRecord(1, { cellFormat: "typed" } as never)).Tech).toEqual({ tableId: "People", rowId: 2 })
     // A write shows its new target's text at once.
     await g.selectedTable.update({ id: 1, fields: { Tech: 1 } })
     await flush()
@@ -363,7 +363,7 @@ describe("inline transport", () => {
     })
     const g = emu.grist!
     await g.ready()
-    expect((await g.fetchSelectedRecord(1)).Raw).toBe(2)
+    expect((await g.fetchSelectedRecord(1)).Raw).toEqual({ tableId: "People", rowId: 2 })
     emu.dispose()
   })
 

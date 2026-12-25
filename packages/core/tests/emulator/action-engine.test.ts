@@ -6,7 +6,6 @@ import {
   createEventBus,
   evaluateRowFormulas,
   getTable,
-  rowsToColumnar,
 } from "../../src/emulator/core"
 
 function makeFixture() {
@@ -49,7 +48,7 @@ describe("action engine", () => {
       ["BulkUpdateRecord", "Tasks", [1], { ghost: ["boo"] }],
       ["BulkAddRecord", "Tasks", [null], { ghost: ["boo"] }],
     ]) {
-      expect(() => applyUserActions(state, bus, [action])).toThrow('Invalid column "ghost" in table Tasks')
+      expect(() => applyUserActions(state, bus, [action])).toThrow("[Sandbox] KeyError 'ghost'")
     }
     const tasks = state.tables.get("Tasks")!
     expect(tasks.columns.ghost).toBeUndefined()
@@ -125,7 +124,7 @@ describe("action engine", () => {
   it("rejects unknown actions clearly", () => {
     const { bus, state } = makeFixture()
     expect(() => applyUserActions(state, bus, [["UnknownAction"] as unknown[]])).toThrow(
-      /Unsupported user action/
+      "Not modelled by the emulator (try it in a real Grist): the user action UnknownAction"
     )
   })
 
@@ -250,8 +249,7 @@ describe("action engine", () => {
     applyUserActions(state, bus, [["UpdateRecord", "People", 10, { tags: ["L", 1, 2] }]])
     const row = getTable(state, "People").rows[0]
     expect(row.tags).toEqual(["L", 1, 2])
-    // Stored as Grist stores a list (#135); section reads give the labels.
+    // Stored as Grist stores a list (#135).
     expect(row.gristHelper_tags).toEqual(["L", "Alpha", "Beta"])
-    expect(rowsToColumnar(getTable(state, "People"), getTable(state, "People").rows).gristHelper_tags).toEqual([["Alpha", "Beta"]])
   })
 })

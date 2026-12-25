@@ -11,29 +11,23 @@
  *   - AddRecord, BulkAddRecord
  *   - UpdateRecord, BulkUpdateRecord
  *   - RemoveRecord, BulkRemoveRecord
+ *   - BulkAddOrUpdateRecord
  *   - AddColumn, RemoveColumn, RenameColumn, ModifyColumn
  *   - AddTable, RemoveTable, RenameTable
  *
- * Unknown actions throw a structured error instead of silently succeeding,
- * which surfaces protocol gaps loudly during widget development.
+ * An action it doesn't know is refused as not modelled, never silently done.
  */
 
-import { coerceGristDocApiRefRowId } from "../../sdk/helpers/grist-value-codec"
-import {
-  evaluateRowFormulas,
-  findRow,
-  findRowIndex,
-  getTable,
-  nextRowId,
-  syncRefListDisplayHelpers,
-} from "./document"
+import { emptyCell, notModelled, storeCell } from "./cells"
+import { evaluateRowFormulas, findRow, findRowIndex, getTable, nextRowId } from "./document"
 import type { EventBus } from "./event-bus"
+import type { GristRowRecord } from "../../sdk/types"
 import type { EmulatorColumn, EmulatorDocumentState, EmulatorTable } from "./types"
 
-/** A user action the emulator could not apply (a missing row, an action it does not support): the action, and why. */
+/** A user action the emulator refused: as Grist does, in its words, or because it doesn't model it. */
 export class EmulatorActionError extends Error {
   constructor(
-    /** The failing user action, or the part of it naming what failed; `null` for an unknown column. */
+    /** The user action. */
     public readonly action: unknown,
     message: string
   ) {
@@ -59,8 +53,11 @@ export function applyUserActions(
 
   for (const action of actions) {
     bus.emit({ type: "user-action", action })
-    const ret = applySingle(state, action, changed)
-    retValues.push(ret)
+    try {
+      retValues.push(applySingle(state, action, changed))
+    } catch (err) {
+      throw new EmulatorActionError(action, err instanceof Error ? err.message : String(err))
+    }
   }
 
   for (const tableId of changed) {
@@ -77,14 +74,20 @@ function applySingle(
 ): unknown {
   const [name, ...args] = action
   switch (name) {
-    case "AddRecord":
-      return addRecord(state, args, changed)
+    case "AddRecord": {
+      const [tableId, rowId, values] = args
+      return bulkAddRecord(state, [tableId, [rowId], columnsOfOne(values)], changed)[0]
+    }
     case "BulkAddRecord":
       return bulkAddRecord(state, args, changed)
-    case "UpdateRecord":
-      return updateRecord(state, args, changed)
+    case "UpdateRecord": {
+      const [tableId, rowId, values] = args
+      return bulkUpdateRecord(state, [tableId, [rowId], columnsOfOne(values)], changed)
+    }
     case "BulkUpdateRecord":
       return bulkUpdateRecord(state, args, changed)
+    case "BulkAddOrUpdateRecord":
+      return bulkAddOrUpdateRecord(state, args, changed)
     case "RemoveRecord":
       return removeRecord(state, args, changed)
     case "BulkRemoveRecord":
@@ -111,30 +114,44 @@ function applySingle(
     case "RenameTable":
       return renameTable(state, args)
     default:
-      throw new EmulatorActionError(action, `Unsupported user action: ${String(name)}`)
+      throw notModelled(`the user action ${String(name)}`)
   }
 }
 
 // ---------- row ops ----------
 
-function addRecord(
-  state: EmulatorDocumentState,
-  [tableId, rowId, values]: unknown[],
-  changed: Set<string>
-): number {
-  const table = getTable(state, requireString(tableId, "AddRecord.tableId"))
-  const id = typeof rowId === "number" ? rowId : nextRowId(table)
-  const normalizedValues = normalizeValuesForTable(
-    table,
-    (values as Record<string, unknown>) ?? {}
+type Columnar = Record<string, unknown[]>
+
+/** One row's values as a bulk action has them. A key with no value is left out, as Grist never gets it. */
+function columnsOfOne(values: unknown): Columnar {
+  return Object.fromEntries(
+    Object.entries((values as Record<string, unknown> | undefined) ?? {})
+      .filter(([, value]) => value !== undefined)
+      .map(([col, value]) => [col, [value]])
   )
-  const row = { id, ...normalizedValues }
-  ensureColumns(table, normalizedValues)
-  evaluateRowFormulas(state, table, row)
-  syncRefListDisplayHelpers(state, table, row)
-  table.rows.push(row)
-  changed.add(table.tableId)
-  return id
+}
+
+/** The values as the table stores them (cells.ts), or why Grist refuses them: nothing is written yet. */
+function toStore(table: EmulatorTable, columns: Columnar): Columnar {
+  ensureColumns(table, columns)
+  return Object.fromEntries(
+    Object.entries(columns).map(([colId, values]) => {
+      const { type, isFormula, formula, formulaFn } = table.columns[colId]!
+      if (formulaFn || (isFormula && formula !== "")) {
+        throw new Error(`[Sandbox] ValueError Can't save value to formula column ${colId}`)
+      }
+      return [
+        colId,
+        values.map((value) => {
+          try {
+            return storeCell(value, type)
+          } catch (err) {
+            throw new Error(`${(err as Error).message} in column ${table.tableId}.${colId}`, { cause: err })
+          }
+        }),
+      ]
+    })
+  )
 }
 
 function bulkAddRecord(
@@ -143,46 +160,21 @@ function bulkAddRecord(
   changed: Set<string>
 ): number[] {
   const table = getTable(state, requireString(tableId, "BulkAddRecord.tableId"))
-  const cols = normalizeColumnarForTable(
-    table,
-    (columnar as Record<string, unknown[]>) ?? {}
-  )
+  const cols = toStore(table, (columnar as Columnar) ?? {})
   const ids = Array.isArray(rowIds) ? rowIds : []
   const length = ids.length || lengthOf(cols)
   const out: number[] = []
-  ensureColumns(table, cols, true)
   for (let i = 0; i < length; i++) {
     const id = typeof ids[i] === "number" ? (ids[i] as number) : nextRowId(table)
-    const row: Record<string, unknown> & { id: number } = { id }
-    for (const colId of Object.keys(cols)) row[colId] = cols[colId][i]
+    if (id < 0) throw notModelled("a temporary row id")
+    const row: GristRowRecord = { id }
+    for (const [colId, { type }] of Object.entries(table.columns)) row[colId] = cols[colId] ? cols[colId][i] : emptyCell(type)
     evaluateRowFormulas(state, table, row)
-    syncRefListDisplayHelpers(state, table, row)
     table.rows.push(row)
     out.push(id)
   }
   changed.add(table.tableId)
   return out
-}
-
-function updateRecord(
-  state: EmulatorDocumentState,
-  [tableId, rowId, values]: unknown[],
-  changed: Set<string>
-): null {
-  const table = getTable(state, requireString(tableId, "UpdateRecord.tableId"))
-  const id = requireNumber(rowId, "UpdateRecord.rowId")
-  const row = findRow(table, id)
-  if (!row) throw new EmulatorActionError(["UpdateRecord", tableId, rowId, values], `Row ${id} not found in ${table.tableId}`)
-  const normalizedValues = normalizeValuesForTable(
-    table,
-    (values as Record<string, unknown>) ?? {}
-  )
-  ensureColumns(table, normalizedValues)
-  Object.assign(row, normalizedValues)
-  evaluateRowFormulas(state, table, row)
-  syncRefListDisplayHelpers(state, table, row)
-  changed.add(table.tableId)
-  return null
 }
 
 function bulkUpdateRecord(
@@ -191,21 +183,60 @@ function bulkUpdateRecord(
   changed: Set<string>
 ): null {
   const table = getTable(state, requireString(tableId, "BulkUpdateRecord.tableId"))
-  const ids = rowIds as number[]
-  const cols = normalizeColumnarForTable(
-    table,
-    (columnar as Record<string, unknown[]>) ?? {}
-  )
-  ensureColumns(table, cols, true)
-  ids.forEach((id, idx) => {
+  const cols = toStore(table, (columnar as Columnar) ?? {})
+  const rows = (rowIds as number[]).map((id) => {
     const row = findRow(table, id)
-    if (!row) throw new EmulatorActionError(["BulkUpdateRecord", tableId, ids, cols], `Row ${id} not found in ${table.tableId}`)
-    for (const colId of Object.keys(cols)) row[colId] = cols[colId][idx]
+    if (!row) throw new Error(`[Sandbox] AssertionError docactions.[Bulk]UpdateRecord for non-existent record #${id}`)
+    return row
+  })
+  rows.forEach((row, i) => {
+    for (const colId of Object.keys(cols)) row[colId] = cols[colId]![i]
     evaluateRowFormulas(state, table, row)
-    syncRefListDisplayHelpers(state, table, row)
   })
   changed.add(table.tableId)
   return null
+}
+
+type Upserted = { recordIds: number[][]; addRecordIds: number[]; updateRecordIds: number[][] }
+
+/** Updates the rows that hold the required values, or adds one that does (useractions.py, `BulkAddOrUpdateRecord`). */
+function bulkAddOrUpdateRecord(
+  state: EmulatorDocumentState,
+  [tableId, required, columnar, options]: unknown[],
+  changed: Set<string>
+): Upserted {
+  const table = getTable(state, requireString(tableId, "BulkAddOrUpdateRecord.tableId"))
+  const require = (required as Columnar) ?? {}
+  const values = (columnar as Columnar) ?? {}
+  const { add = true, update = true, on_many = "first", allow_empty_require = false } = (options ?? {}) as Record<string, unknown>
+  if (Object.keys(require).length === 0 && !allow_empty_require) {
+    throw new Error("[Sandbox] ValueError require is empty but allow_empty_require isn't set")
+  }
+  if ("id" in require) throw notModelled("an upsert by row id")
+  ensureColumns(table, require)
+  const key = (cells: unknown[]) => JSON.stringify(cells)
+  const sought = Array.from({ length: lengthOf({ ...require, ...values }) }, (_, i) =>
+    key(Object.entries(require).map(([col, cells]) => storeCell(cells[i], table.columns[col]!.type)))
+  )
+  if (Object.keys(require).length > 0 && new Set(sought).size < sought.length) throw new Error("[Sandbox] ValueError require values must be unique")
+  const found = sought.map((cells) => table.rows.filter((row) => key(Object.keys(require).map((col) => row[col])) === cells).map((row) => row.id))
+
+  const out: Upserted = { recordIds: [], addRecordIds: [], updateRecordIds: [] }
+  found.forEach((matches, i) => {
+    /** These columns' values for that row, for as many rows. */
+    const at = (columns: Columnar, rows: unknown[]) => Object.fromEntries(Object.entries(columns).map(([col, cells]) => [col, rows.map(() => cells[i])]))
+    let ids: number[] = []
+    if (matches.length === 0 && add) {
+      ids = bulkAddRecord(state, [tableId, [null], at({ ...require, ...values }, [null])], changed)
+      out.addRecordIds.push(...ids)
+    } else if (matches.length > 0 && update && (matches.length === 1 || on_many !== "none")) {
+      ids = on_many === "all" ? matches : matches.slice(0, 1)
+      bulkUpdateRecord(state, [tableId, ids, at(values, ids)], changed)
+      out.updateRecordIds.push(ids)
+    }
+    out.recordIds.push(ids)
+  })
+  return out
 }
 
 function removeRecord(
@@ -247,10 +278,10 @@ function addColumn(
 ): null {
   const table = getTable(state, requireString(tableId, "AddColumn.tableId"))
   const col = requireString(colId, "AddColumn.colId")
-  if (table.columns[col]) throw new EmulatorActionError(["AddColumn", tableId, colId], `Column ${col} already exists`)
+  if (table.columns[col]) throw new Error(`Column ${col} already exists`)
   table.columns[col] = (info as EmulatorColumn) ?? {}
   for (const row of table.rows) {
-    if (!(col in row)) row[col] = null
+    if (!(col in row)) row[col] = emptyCell(table.columns[col].type)
   }
   return null
 }
@@ -276,7 +307,7 @@ function renameColumn(
   const table = getTable(state, requireString(tableId, "RenameColumn.tableId"))
   const from = requireString(colId, "RenameColumn.colId")
   const to = requireString(newColId, "RenameColumn.newColId")
-  if (!table.columns[from]) throw new EmulatorActionError(["RenameColumn", tableId, from, to], `Column ${from} not found`)
+  if (!table.columns[from]) throw new Error(`Column ${from} not found`)
   if (from === to) return null
   table.columns[to] = table.columns[from]
   delete table.columns[from]
@@ -297,7 +328,7 @@ function modifyColumn(
 ): null {
   const table = getTable(state, requireString(tableId, "ModifyColumn.tableId"))
   const col = requireString(colId, "ModifyColumn.colId")
-  if (!table.columns[col]) throw new EmulatorActionError(["ModifyColumn", tableId, colId], `Column ${col} not found`)
+  if (!table.columns[col]) throw new Error(`Column ${col} not found`)
   table.columns[col] = { ...table.columns[col], ...(info as EmulatorColumn) }
   changed.add(table.tableId)
   return null
@@ -307,7 +338,7 @@ function modifyColumn(
 
 function addTable(state: EmulatorDocumentState, [tableId, columns]: unknown[]): string {
   const id = requireString(tableId, "AddTable.tableId")
-  if (state.tables.has(id)) throw new EmulatorActionError(["AddTable", tableId], `Table ${id} already exists`)
+  if (state.tables.has(id)) throw new Error(`Table ${id} already exists`)
   const cols: Record<string, EmulatorColumn> = {}
   for (const c of (columns as Array<{ id: string } & EmulatorColumn>) ?? []) {
     cols[c.id] = { ...c }
@@ -333,7 +364,7 @@ function renameTable(state: EmulatorDocumentState, [from, to]: unknown[]): null 
   const fromId = requireString(from, "RenameTable.from")
   const toId = requireString(to, "RenameTable.to")
   const table = state.tables.get(fromId)
-  if (!table) throw new EmulatorActionError(["RenameTable", fromId], `Table ${fromId} not found`)
+  if (!table) throw new Error(`Table ${fromId} not found`)
   state.tables.delete(fromId)
   table.tableId = toId
   state.tables.set(toId, table)
@@ -343,20 +374,14 @@ function renameTable(state: EmulatorDocumentState, [from, to]: unknown[]): null 
 
 // ---------- helpers ----------
 
-function ensureColumns(
-  table: EmulatorTable,
-  values: Record<string, unknown> | Record<string, unknown[]>,
-  bulk = false
-): void {
-  // Grist refuses a write to a column the table doesn't have ("Invalid column"). A table
-  // with no columns yet takes the columns of its first rows, as a test document can rely on.
+function ensureColumns(table: EmulatorTable, columns: Columnar): void {
+  // Grist refuses a write to a column the table doesn't have. A table with
+  // no columns yet takes the columns of its first rows, as a test document can rely on.
   const known = Object.keys(table.columns).length > 0
-  for (const col of Object.keys(values)) {
-    if (!table.columns[col]) {
-      if (known) throw new EmulatorActionError(null, `Invalid column "${col}" in table ${table.tableId}`)
-      const sample = bulk ? (values as Record<string, unknown[]>)[col]?.[0] : (values as Record<string, unknown>)[col]
-      table.columns[col] = inferType(sample)
-    }
+  for (const col of Object.keys(columns)) {
+    if (table.columns[col]) continue
+    if (known) throw new Error(`[Sandbox] KeyError '${col}'`)
+    table.columns[col] = inferType(columns[col]![0])
   }
 }
 
@@ -386,101 +411,4 @@ function requireString(value: unknown, name: string): string {
 function requireNumber(value: unknown, name: string): number {
   if (typeof value !== "number" || Number.isNaN(value)) throw new Error(`Expected number for ${name}`)
   return value
-}
-
-function normalizeValuesForTable(
-  table: EmulatorTable,
-  values: Record<string, unknown>
-): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
-  for (const [colId, value] of Object.entries(values)) {
-    out[colId] = normalizeCellValueForType(value, table.columns[colId]?.type)
-  }
-  return out
-}
-
-function normalizeColumnarForTable(
-  table: EmulatorTable,
-  columns: Record<string, unknown[]>
-): Record<string, unknown[]> {
-  const out: Record<string, unknown[]> = {}
-  for (const [colId, values] of Object.entries(columns)) {
-    const type = table.columns[colId]?.type
-    out[colId] = Array.isArray(values)
-      ? values.map((value) => normalizeCellValueForType(value, type))
-      : []
-  }
-  return out
-}
-
-function normalizeCellValueForType(value: unknown, type: string | undefined): unknown {
-  if (value === null || value === undefined || typeof type !== "string") return value
-
-  // As Grist does (checked in 1.7.22): a list column takes `["L", ...]`; a
-  // bare array written to it is stored as an error cell, not as the list.
-  if (isListColumnType(type) && Array.isArray(value) && value[0] !== "L") return ["E", "KeyError"]
-  // A day, "2026-03-16", is a date; any other text stays that text.
-  if (type === "Date" && typeof value === "string" && new Date(value).toJSON()?.slice(0, 10) === value) return Date.parse(value) / 1000
-  if (type.startsWith("Ref:")) return normalizeRefValue(value)
-  if (type.startsWith("RefList:")) return normalizeRefListValue(value)
-  return value
-}
-
-/**
- * Canonical ref row id for emulator storage (`Ref:*` columns).
- * Accepts bare ids, `"12"`, Grist tuples `["r", id]` / `["R", tableId, id]`,
- * and detailed-ref shapes `{ rowId }` (decoded `Reference` values, grid edits).
- */
-function extractRefRowId(value: unknown): number | null {
-  if (value === null || value === undefined) return null
-  if (value && typeof value === "object" && "__ref" in value) {
-    const inner = (value as { rowId?: unknown }).rowId
-    return extractRefRowId(inner)
-  }
-  if (value && typeof value === "object" && "rowId" in value) {
-    return extractRefRowId((value as { rowId: unknown }).rowId)
-  }
-  const fromTuple = coerceGristDocApiRefRowId(value)
-  if (fromTuple !== undefined && fromTuple > 0) return Math.trunc(fromTuple)
-  return toPositiveInt(value)
-}
-
-function isListColumnType(type: string): boolean {
-  return type === "ChoiceList" || type === "Attachments" || type.startsWith("RefList:")
-}
-
-function normalizeRefValue(value: unknown): number | null {
-  return extractRefRowId(value)
-}
-
-function normalizeRefListValue(value: unknown): unknown[] {
-  const toIdList = (items: unknown[]): number[] =>
-    Array.from(
-      new Set(items.map((item) => extractRefRowId(item)).filter((item): item is number => item !== null))
-    )
-
-  // Grist tuple form: ["L", ...ids]
-  if (Array.isArray(value) && value[0] === "L") {
-    return ["L", ...toIdList(value.slice(1))]
-  }
-  if (Array.isArray(value)) {
-    return ["L", ...toIdList(value)]
-  }
-  if (typeof value === "string") {
-    const tokens = value.split(",").map((t) => t.trim()).filter(Boolean)
-    return ["L", ...toIdList(tokens)]
-  }
-  if (value && typeof value === "object" && Array.isArray((value as { rowIds?: unknown }).rowIds)) {
-    return ["L", ...toIdList((value as { rowIds: unknown[] }).rowIds)]
-  }
-  return ["L"]
-}
-
-function toPositiveInt(value: unknown): number | null {
-  if (typeof value === "number" && Number.isFinite(value) && value > 0) return Math.trunc(value)
-  if (typeof value === "string") {
-    const n = Number.parseInt(value.trim(), 10)
-    if (Number.isFinite(n) && n > 0) return n
-  }
-  return null
 }

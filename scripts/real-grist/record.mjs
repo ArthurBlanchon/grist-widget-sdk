@@ -278,6 +278,7 @@ async function record(gristUrl) {
       ["editor", writer, "docApi.fetchTable", "Nowhere"],
       ["editor", writer, "fetchSelectedRecord", 9999],
       ["editor, access to the table only", tableOnly, "docApi.applyUserActions", [update(1, { Text: "x" })]],
+      ["editor, access to the table only", tableOnly, "selectedTable.update", { id: 1, fields: { Text: "x" } }],
       ["editor, access to the table only", tableOnly, "docApi.fetchTable", TABLE],
       ["editor, access to the table only", tableOnly, "docApi.listTables"],
       ["editor, access to the table only", tableOnly, "docApi.getAccessToken", {}],

@@ -134,7 +134,7 @@ describe("Bulk editor", () => {
 
   it("AC-5 puts text held in a date column back as that text", async () => {
     const { emulator } = setup("Due", [
-      { id: 1, Title: "Plan", Due: "2026-03" },
+      { id: 1, Title: "Plan", Due: "March 2026" },
       { id: 2, Title: "Build", Due: "soon" },
     ])
     fireEvent.change(await screen.findByLabelText("New value for Due"), { target: { value: "2026-03-09" } })
@@ -143,7 +143,7 @@ describe("Bulk editor", () => {
     await screen.findByText("2 rows updated.")
     expect(cells(emulator, "Due")).toEqual([day(3, 9), day(3, 9)])
     fireEvent.click(screen.getByRole("button", { name: "Undo" }))
-    await waitFor(() => expect(cells(emulator, "Due")).toEqual(["2026-03", "soon"]))
+    await waitFor(() => expect(cells(emulator, "Due")).toEqual(["March 2026", "soon"]))
   })
 
   it("AC-1 offers nothing typed for one column once another is mapped", async () => {

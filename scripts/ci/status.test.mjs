@@ -24,6 +24,8 @@ test("a release commit waits for the run that releases each thing it raised, lau
   assert.match(releaseWaits(site, [], "main lowered a version.")[0], /never launched, and can't be now\. main lowered a version\./)
   assert.match(releaseWaits(site, [run("publish", null, "waiting")])[0], /waiting for its environment's approval/)
   assert.match(releaseWaits(site, [run("publish", "failure")])[0], /re-run that run/)
+  // Refused by `plan`: judged where that run was, not at the tip; a re-run would be refused again.
+  assert.match(waits(site, SHA, [run("publish", "failure")], (kind, at) => (at === "f".repeat(40) ? "main lowered a version." : ""))[0], /its launch was refused\. main lowered a version\.$/)
   assert.deepEqual(releaseWaits(site, [run("publish", "success")]), [])
   // A run is the one of the commit its title names, not of its own.
   assert.match(releaseWaits(site, [run("publish", "success", "completed", "f".repeat(40))])[0], /the agent launches it/)

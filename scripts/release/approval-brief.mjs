@@ -451,12 +451,12 @@ export function gatherOrigin(io, sha, reviewers = []) {
   return origin
 }
 
-/** `{ run, count, titles }`: what merged into main after `sha`, up to the run's own commit `run`; null when they are the same. */
+/** `{ run, count, titles }`: what merged into main after `sha`, up to the run's own commit `run`; null when they are the same. A title may be an outsider's: made inert. */
 export function gatherMoved(io, sha, run) {
   if (!run || run === sha) return null
   try {
     const { total_commits, commits } = io.api(`repos/${io.repo}/compare/${sha}...${run}`)
-    return { run, count: total_commits, titles: commits.slice(0, 10).map((c) => c.commit.message.split("\n")[0]) }
+    return { run, count: total_commits, titles: commits.slice(0, 10).map((c) => c.commit.message.split("\n")[0].replace(/[\u0000-\u001f`*<>[\]|\\]/g, " ")) }
   } catch (e) {
     return { run, error: reason(e) }
   }

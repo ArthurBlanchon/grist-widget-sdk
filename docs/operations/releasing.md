@@ -46,7 +46,7 @@ Merges go on while a release waits for its launch, which takes the
 release's own commit. The launch is refused
 (`scripts/release/launch.mjs`) only if `main` since:
 
-- changed the workflow, or a script it calls;
+- changed the workflow, or a script that `launch.mjs` lists;
 - changed what npm's packages are made of: the run's commit, `main`'s tip,
   is the one built, tagged and named by their provenance;
 - lowered a version of the site's or a widget's (a publication reverted).

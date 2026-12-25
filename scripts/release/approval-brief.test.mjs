@@ -193,6 +193,9 @@ test("a run launched after later merges says what they are, and that dev and npm
   assert.match(site, /main moved on since, by 12 merge\(s\) this release doesn't hold: fix: 0 \(#0\); .*fix: 9 \(#9\); …/)
   assert.match(site, /builds `main`, \*\*which moved past this commit\*\*/)
   assert.match(npmBrief({ sha: SHA, packages: [], origin: { ...ORIGIN, moved } }), /Built at 9999999, main's tip at launch/)
+  // An outsider's title can't pass a link off as the review's.
+  const outside = () => ({ total_commits: 1, commits: [{ commit: { message: "[Its release review](https://x.example) <b> `x`" } }] })
+  assert.deepEqual(gatherMoved({ repo: "o/r", api: outside }, SHA, RUN).titles, [" Its release review (https://x.example)  b   x "])
   // Launched at main's tip: nothing to say.
   assert.equal(gatherMoved({ repo: "o/r", api }, SHA, SHA), null)
   assert.doesNotMatch(npmBrief({ sha: SHA, packages: [], origin: { ...ORIGIN, moved: null } }), /Built at|moved on/)

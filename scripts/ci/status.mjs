@@ -68,8 +68,9 @@ export const nothingRaised = (what) => !what.site && !what.packages.length && !w
 /**
  * What a release commit still waits for, from the runs of publish.yml and
  * release.yml: `[line]`, empty when released. A run's name ends with the
- * commit it releases, which its own may be later than. `refusal(kind)`: why
- * a "site" or "npm" launch there would be refused, if it would (launch.mjs).
+ * commit it releases, which its own may be later than. `refusal(kind, run)`:
+ * why a "site" or "npm" launch there is refused, if it is, from a run at the
+ * commit `run`, or from main's tip (launch.mjs).
  */
 export function releaseWaits(what, sha, runs, refusal) {
   const waits = []
@@ -77,10 +78,11 @@ export function releaseWaits(what, sha, runs, refusal) {
     const r = runs.filter((x) => x.path === file && x.display_title?.endsWith(` at ${sha}`)).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)))[0]
     if (r?.conclusion === "success") return
     if (r && r.status !== "completed") waits.push(`${label} launched, ${r.status === "waiting" ? "waiting for its environment's approval" : r.status}: ${r.html_url}`)
-    else if (r) waits.push(`${label} launched and ${r.conclusion}: re-run that run, never a new launch (releasing.md): ${r.html_url}`)
     else {
-      const why = refusal(kind)
-      waits.push(why ? `${label}: never launched, and can't be now. ${why}` : `${label}: the agent launches it at this commit once main's ci is green here, the maintainer approves`)
+      const why = refusal(kind, r?.head_sha)
+      if (why) waits.push(`${label}: ${r ? "its launch was refused" : "never launched, and can't be now"}. ${why}`)
+      else if (r) waits.push(`${label} launched and ${r.conclusion}: re-run that run, never a new launch (releasing.md): ${r.html_url}`)
+      else waits.push(`${label}: the agent launches it at this commit once main's ci is green here, the maintainer approves`)
     }
   }
   if (what.site) one(PUBLISH, "the publication (publish.yml)", "site")
@@ -214,21 +216,23 @@ async function main() {
     part(TITLES[1], async () => {
       const candidates = (await git("log", MAIN, "--first-parent", "-n", "30", "--format=%H", '-G"version":', "--", ...VERSION_FILES)).split("\n").filter(Boolean)
       const runs = (await Promise.all([PUBLISH, RELEASE].map((f) => api(`${R}/actions/workflows/${f.split("/").at(-1)}/runs?per_page=30`)))).flatMap((r) => r.workflow_runs)
-      // The last publication and the last npm release: one may merge while the other waits.
+      // Publications and npm releases, each back to the last one released.
       const lines = []
-      const found = { site: false, npm: false }
+      const released = { site: false, npm: false }
       for (const sha of candidates) {
-        const what = raised(await versionsAt(`${sha}^1`), await versionsAt(sha))
-        if (found.site) Object.assign(what, { site: false, widgets: [] })
-        if (found.npm) what.packages = []
-        if (nothingRaised(what)) continue
-        const waits = releaseWaits(what, sha, runs, (kind) => launchProblems(kind, sha, tip, gitIn(root)).join(" "))
-        lines.push(`- ${sha.slice(0, 7)} ${firstLine(await git("log", "-1", "--format=%s", sha))}:${waits.length ? "" : " released"}`, ...waits.map((w) => `  - ${w}`))
-        found.site ||= what.site
-        found.npm ||= what.packages.length > 0
-        if (found.site && found.npm) break
+        if (released.site && released.npm) break
+        const before = await versionsAt(`${sha}^1`).catch((err) => (shallow ? null : Promise.reject(err)))
+        if (!before) break // the clone's oldest commit
+        const { packages, ...site } = raised(before, await versionsAt(sha))
+        for (const [kind, what] of [["site", { ...site, packages: [] }], ["npm", { site: false, widgets: [], packages }]]) {
+          if (released[kind] || nothingRaised(what)) continue
+          const waits = releaseWaits(what, sha, runs, (k, run = tip) => (shallow ? "" : launchProblems(k, sha, run, gitIn(root)).join(" ")))
+          released[kind] = !waits.length
+          lines.push(`- ${kind}: ${sha.slice(0, 7)} ${firstLine(await git("log", "-1", "--format=%s", sha))}:${waits.length ? "" : " released"}`, ...waits.map((w) => `  - ${w}`))
+        }
       }
-      return lines.length ? lines : [`- no version raised in main's last ${candidates.length} version changes${shallow ? " (a shallow clone)" : ""}`]
+      if (shallow) lines.push("- a shallow clone: whether a launch is refused wasn't checked, and older releases may be missing (`git fetch --unshallow`)")
+      return lines.length ? lines : [`- no version raised in main's last ${candidates.length} version changes`]
     }),
     part(TITLES[2], async () => {
       const prs = await api(`${R}/pulls?state=open&per_page=100`)

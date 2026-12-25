@@ -135,6 +135,8 @@ test("a release launches at an older commit of main only while nothing it depend
   assert.match(after({ "scripts/release/launch.mjs": "2" }).site, /changed how it releases/)
   assert.match(after({ ".github/workflows/release.yml": "on: b" }).npm, /changed how it releases/)
   assert.equal(after({ ".github/workflows/release.yml": "on: b" }).site, "")
+  // The scripts that run as the release commit has them stop nothing.
+  assert.deepEqual(after({ "scripts/build-site.mjs": "2", "scripts/widgets/release.mjs": "2", "scripts/release/approval-brief.mjs": "2" }), { site: "", npm: "" })
 
   // What npm would get is built from the run's commit: a package, the lockfile, a file no one listed.
   for (const files of [{ "packages/core/src/a.ts": "1" }, { "pnpm-lock.yaml": "2" }, { "templates/t/a": "1" }, { LICENSE: "1" }, { ".npmrc": "x=1" }, { ".changeset/a.md": "x" }]) {
@@ -185,16 +187,14 @@ test("the site published, from the site branch's last commit", () => {
   assert.throws(() => publishedSite("o/r", () => { throw new Error("HTTP 502") }))
 })
 
-test("launch.mjs watches every script each release workflow runs, and every one its checks import", () => {
-  const root = new URL("../../", import.meta.url)
+test("launch.mjs watches exactly what a run executes from its own commit: the scripts of `sha` were reviewed there", () => {
+  const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8")
   for (const [what, workflow] of [["site", ".github/workflows/publish.yml"], ["npm", ".github/workflows/release.yml"]]) {
-    const run = [...readFileSync(new URL(workflow, root), "utf8").matchAll(/\bnode (?:src\/)?(scripts\/\S+\.mjs)/g)].map((m) => m[1])
-    for (const script of new Set(run)) assert.ok(RUNS[what].includes(script), `${workflow} runs ${script}: add it to RUNS.${what}`)
-    for (const script of RUNS[what]) readFileSync(new URL(script, root)) // each exists: a renamed one would no longer be watched
-  }
-  const check = "scripts/widgets/release-check.mjs"
-  for (const spec of importsOf(readFileSync(new URL(check, root), "utf8")).specs.filter((i) => i.startsWith("."))) {
-    assert.ok(RUNS.site.includes(join(dirname(check), spec)), `${check} imports ${spec}`)
+    const own = splitJobs(read(workflow)).jobs.filter(({ text }) => !text.includes("ref: ${{ inputs.sha }}"))
+    const scripts = new Set(own.flatMap(({ text }) => [...text.matchAll(/\bnode (scripts\/\S+\.mjs)/g)].map((m) => m[1])))
+    // A set grows while it is read: each script's own imports too.
+    for (const script of scripts) for (const spec of importsOf(read(script)).specs.filter((i) => i.startsWith("."))) scripts.add(join(dirname(script), spec))
+    assert.deepEqual([workflow, ...[...scripts].sort()], RUNS[what])
   }
 })
 

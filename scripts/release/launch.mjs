@@ -8,8 +8,9 @@
 // A dispatched run is main's tip's: its workflow file, and the commit npm's
 // provenance names. `sha`, the commit the release review read, may be older
 // than it, on main's first-parent line, only if:
-//   - what the run executes is what the review read: its workflow and the
-//     scripts it calls (RUNS) are the same at both commits;
+//   - what the run's own commit executes is what the review read: the
+//     workflow and the scripts it runs from there (RUNS) are the same at
+//     both. The other scripts run as `sha` has them;
 //   - site: publish.yml builds and publishes `sha` itself. No version `sha`
 //     declares was lowered on main since (a refused publication, or a
 //     widget taken back, is reverted), and the site published isn't newer;
@@ -27,27 +28,21 @@ import { fileURLToPath } from "node:url"
 import { isAbove, SITE_MANIFEST } from "../site/publication-check.mjs"
 import { ghApi } from "./main-ci.mjs"
 
-/** What each run executes of the repository's, besides what it builds (launch.test.mjs reads the workflows for it). */
+/** The workflow, and the scripts run by the jobs that check out the run's own commit (launch.test.mjs reads them there). */
 export const RUNS = {
   site: [
     ".github/workflows/publish.yml",
-    "scripts/build-site.mjs",
-    "scripts/release/approval-brief.mjs",
     "scripts/release/launch.mjs",
     "scripts/release/main-ci.mjs",
     "scripts/site/publication-check.mjs",
-    "scripts/widgets/demos.mjs",
-    "scripts/widgets/dist.mjs",
-    "scripts/widgets/release-check.mjs",
-    "scripts/widgets/release.mjs",
   ],
   npm: [
     ".github/workflows/release.yml",
-    "scripts/release/approval-brief.mjs",
     "scripts/release/launch.mjs",
     "scripts/release/main-ci.mjs",
     "scripts/release/notes.mjs",
     "scripts/release/release-plan.mjs",
+    "scripts/site/publication-check.mjs",
   ],
 }
 

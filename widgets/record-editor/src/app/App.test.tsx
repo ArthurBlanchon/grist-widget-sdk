@@ -144,6 +144,21 @@ describe("Record editor", () => {
     expect(row(emulator, 1)).toMatchObject({ Due: day(2026, 4, 1), Tags: ["L", "urgent", "client"], Done: true, Tech: 1, Status: "Open" })
   })
 
+  it("AC-4 keeps a text's line breaks when it is edited, in a column that doesn't wrap", async () => {
+    const { emulator } = setup()
+    act(() => emulator.mutate.updateRow("Interventions", 1, { Title: "12 rue X\n75001 Paris" }))
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("12 rue X\n75001 Paris"))
+    type("Title", `${(screen.getByLabelText("Title") as HTMLTextAreaElement).value}!`)
+    // Someone else makes it one line meanwhile: the person's own lines stay.
+    act(() => emulator.mutate.updateRow("Interventions", 1, { Title: "Paris", Notes: "Moved" }))
+    await waitFor(() => expect(screen.getByLabelText("Notes")).toHaveValue("Moved"))
+    type("Title", `${(screen.getByLabelText("Title") as HTMLTextAreaElement).value}!`)
+    save()
+    fireEvent.click(await screen.findByRole("button", { name: "Keep mine" }))
+    save()
+    await waitFor(() => expect(row(emulator, 1)).toMatchObject({ Title: "12 rue X\n75001 Paris!!" }))
+  })
+
   it("AC-5 puts the row's values back on Cancel", async () => {
     setup()
     await screen.findByLabelText("Title")
@@ -165,6 +180,35 @@ describe("Record editor", () => {
     expect(screen.queryByText("Enter a number.")).not.toBeInTheDocument()
     expect(screen.getByText("Enter a whole number.")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
+  })
+
+  it("AC-6 never takes a date half typed, or a day that doesn't exist, for an emptied field: it says so and writes nothing", async () => {
+    // A browser's date box then gives the page an empty text, as an empty one does, and says so only here.
+    const holds = (label: string, badInput: boolean) => Object.defineProperty(screen.getByLabelText(label), "validity", { configurable: true, value: { badInput } })
+    const { emulator } = setup()
+    await screen.findByLabelText("Due")
+    const before = actionsOf(emulator).length
+    holds("Due", true)
+    type("Due", "")
+    expect(screen.getByLabelText("Due")).toHaveAccessibleDescription("This date is incomplete, or doesn't exist.")
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
+    // Erased to the end, it is empty: no event says so but the key's.
+    holds("Due", false)
+    fireEvent.keyUp(screen.getByLabelText("Due"), { key: "Backspace" })
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled()
+
+    // An empty box half filled tells the page nothing, and Enter saves without leaving it.
+    act(() => emulator.selectRow(2))
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Paint the hall"))
+    type("Title", "Paint it")
+    holds("Start", true)
+    fireEvent.keyDown(screen.getByLabelText("Start"), { key: "Enter" })
+    expect(screen.getByLabelText("Start")).toHaveAccessibleDescription("This date is incomplete, or doesn't exist.")
+    save()
+    expect(actionsOf(emulator)).toHaveLength(before)
+    // What is half typed is the row's: Cancel, or another row, starts with another box.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    expect((screen.getByLabelText("Start") as HTMLInputElement).validity.badInput).toBe(false)
   })
 
   it("AC-6 reads a number in the document's locale, which Grist writes in the widget's address", async () => {
@@ -270,6 +314,20 @@ describe("Record editor", () => {
     expect(screen.queryByText(said("soon"))).toBeNull()
     save()
     await waitFor(() => expect(row(emulator, 1)).toMatchObject({ Due: day(2026, 3, 9) }))
+  })
+
+  it("AC-19 empties a switch, a reference or a list that holds what its column doesn't take", async () => {
+    const { emulator } = setup()
+    act(() => emulator.mutate.updateRow("Interventions", 1, { Done: "maybe", Tech: "Bob", Tags: "loose" }))
+    expect(await screen.findByText("The cell holds “maybe”, which its column doesn't take.")).toBeInTheDocument()
+    await waitFor(() => expect(within(screen.getByLabelText("Technician")).getAllByRole("option")).toHaveLength(3))
+    for (let i = 0; i < 2; i++) {
+      fireEvent.click(screen.getByRole("switch", { name: "Done" }))
+      fireEvent.click(screen.getByRole("button", { name: "client" }))
+      type("Technician", i ? "" : "1")
+    }
+    save()
+    await waitFor(() => expect(row(emulator, 1)).toMatchObject({ Done: false, Tech: 0, Tags: null }))
   })
 
   it("AC-11 shows and writes a DateTime in the column's time zone", async () => {
@@ -679,12 +737,15 @@ describe("AC-13, AC-14 no field mapped: every column, set in the settings", () =
     expect(tech!.getByText("Their value: —")).toBeInTheDocument()
     expect(actionsOf(emulator)).toHaveLength(before)
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
+    // They change it again before the person chooses.
+    act(() => emulator.mutate.updateRow("Interventions", 1, { Title: "Theirs again" }))
+    expect(await title!.findByText("Their value: Theirs again")).toBeInTheDocument()
     fireEvent.click(title!.getByRole("button", { name: "Take theirs" }))
-    expect(screen.getByLabelText("Title")).toHaveValue("Theirs")
+    expect(screen.getByLabelText("Title")).toHaveValue("Theirs again")
     fireEvent.click(tech!.getByRole("button", { name: "Keep mine" }))
     expect(screen.queryByRole("alert")).toBeNull()
     save()
-    await waitFor(() => expect(row(emulator, 1)).toMatchObject({ Title: "Theirs", Tech: 1, Visits: 7, Notes: "New notes" }))
+    await waitFor(() => expect(row(emulator, 1)).toMatchObject({ Title: "Theirs again", Tech: 1, Visits: 7, Notes: "New notes" }))
     expect(Object.keys(actionsOf(emulator).at(-1)!.at(-1) as Record<string, unknown>).sort()).toEqual(["Tech", "Visits"])
   })
 

@@ -24,6 +24,9 @@ export type Field = {
 /** What a field holds while it is edited: text for boxes and lists, a flag, the chosen choices, or the files' ids. */
 export type FormValue = string | boolean | string[]
 
+/** What a field holds while its date box is half filled, or says a day that doesn't exist (02/31): no date, and not an empty cell. */
+export const UNFINISHED = "…"
+
 const EDITABLE: Record<string, FieldKind> = {
   Text: "text",
   Any: "text",

@@ -36,7 +36,7 @@ Grist column, read with `listColumns`.
 
 | Grist type | Field |
 | --- | --- |
-| Text, Any | a text box |
+| Text, Any | a text box, of several lines when the column wraps or the text has several |
 | Numeric, Int | a box, read as Grist's own cell reads what is typed: in the document's locale, with or without a currency or a percent sign |
 | Bool | a switch |
 | Date | a date picker |
@@ -57,7 +57,7 @@ access: the widget's only network calls.
 
 ## Size
 
-About 144.1 KB of JavaScript (gzip); budget 146 KB. The files field is about
+About 144.9 KB of JavaScript (gzip); budget 146 KB. The files field is about
 19 KB of it: a file opens large in shadcn's Dialog (Base UI), which the form
 didn't carry before. Reading what is typed as Grist does is about 3 KB,
 the settings' view, the same in every widget, about 3 KB, and Grist's theme,
@@ -77,12 +77,14 @@ set by the SDK, about 1 KB.
   reference as what its column shows for the row.
 - **AC-4** Given edited fields, Save writes only the changed ones to the
   row, each encoded for its column's type, in one action (one undo in
-  Grist).
+  Grist). A text keeps its line breaks, in a column that doesn't wrap too.
 - **AC-5** Given edited fields, Cancel puts back the row's values.
 - **AC-6** Given a number field holding something that is not a number in the
   document's locale (or not a whole number for an Int column), or a date
-  outside the years 1 to 9999, the field says so and Save is disabled. A field left as it was never blocks Save, whatever it holds
-  (text in a number or a date column).
+  outside the years 1 to 9999, the field says so and Save is disabled. So
+  does a date or a time half filled, or a day that doesn't exist (02/31):
+  it is never saved as an empty cell. A field left as it was never blocks
+  Save, whatever it holds (text in a number or a date column).
 - **AC-7** Given unsaved edits, when another row is selected and then the
   first one again, the edits are still there, marked as not saved.
 - **AC-8** Given New, the form is empty; Save adds the row and selects it.
@@ -115,8 +117,8 @@ set by the SDK, about 1 KB.
   fields, and Save waits for a file on its way, which Cancel drops. A file
   added to a row stays that row's when another row is shown before its
   upload ends, and none is offered to add before the row's files are read.
-  An upload Grist refuses names its file. A document open read-only shows
-  the files, with nothing to add or remove. In a widget saved in the
+  An upload Grist refuses names its file. A document open read-only, or a
+  formula's files, shows them, with nothing to add or remove. In a widget saved in the
   document, whose frame shows no PDF, a PDF is offered to download.
 - **AC-16** Given a cell the document's access rules hide from the person,
   the form says so in place of its field, whatever its column's type; there
@@ -128,12 +130,13 @@ set by the SDK, about 1 KB.
   form is never asked for, and read-only wins over required. A switch is
   never empty. Both apply with Fields mapped too.
 - **AC-18** Given a field someone else changed in Grist while it was being
-  edited, Save writes nothing and the field shows both values: the person
-  takes theirs or keeps their own, then saves again. A field nobody touched
+  edited, Save writes nothing and the field shows both values, theirs as the
+  cell holds it now: the person takes theirs or keeps their own, then saves
+  again. A field nobody touched
   follows the row.
 - **AC-19** Given a cell that holds what its column doesn't take (a text in a
   date column), its field says what it holds. It stays as it is until the
-  field is changed.
+  field is changed or emptied: a text in a switch isn't "no".
 
 ## Standard criteria
 

@@ -31,7 +31,7 @@ import {
 } from "grist-widget-sdk"
 
 import { fieldOf, sameValue, type Field, type FormValue, type InputError } from "./fields"
-import type { RefOption } from "./field"
+import { LINES, type RefOption } from "./field"
 import { formColumns, readFormFields } from "./form-settings"
 
 /** What the form uses of `useGrist()`, whose rows are cells here. */
@@ -57,8 +57,9 @@ function asColumn({ type, refTable }: Field, cell: GristCell): GristCell {
   return readGristCell(ids ? ["L", ...ids] : cell, type)
 }
 
-/** The cell as its control holds it. */
+/** The cell as its control holds it. One that its column doesn't take is its text: it isn't "no", nor empty. */
 function toValue(field: Field, cell: GristCell): FormValue {
+  if (cell.kind === "misfit" || cell.kind === "error") return gristCellText(cell, field)
   switch (field.kind) {
     case "bool":
       return cell.kind === "bool" && cell.value
@@ -72,7 +73,8 @@ function toValue(field: Field, cell: GristCell): FormValue {
     case "int":
     case "date":
     case "datetime":
-      if ("value" in cell) return gristInputText(field, cell.value)
+      // A date as a Date: the text of a year past 9999 isn't what its box takes.
+      if ("value" in cell) return gristInputText(field, cell.kind === "date" ? new Date(cell.value) : cell.value)
   }
   return gristCellText(cell, field)
 }
@@ -110,6 +112,8 @@ type Draft = { value: FormValue; seen: GristCell }
 type Drafts = Readonly<Record<string, Draft>>
 const NOTHING: Drafts = {}
 
+/** A column may be named "constructor". */
+const own = <T>(of: Readonly<Record<string, T>> | undefined, key: string): T | undefined => (of && Object.hasOwn(of, key) ? of[key] : undefined)
 const without = <T>(of: Readonly<Record<string, T>>, key: string): Record<string, T> => Object.fromEntries(Object.entries(of).filter(([name]) => name !== key))
 
 /** A save that didn't happen: the cells at fault, or none when Grist refused it all. */
@@ -178,7 +182,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
   const options = useRefOptions(w, fields)
 
   const [drafts, setDrafts] = useState<Readonly<Record<string, Drafts>>>({})
-  // The files fields with files on their way, and how many of a row's drafts were dropped with some: they join nothing.
+  // The files fields with files on their way, and how many times a row's changes were cancelled: files still on their way then join nothing.
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
   const [dropped, setDropped] = useState<Readonly<Record<string, number>>>({})
   // What cells hold that `row` doesn't say yet: just saved, or a colleague's, told by a save refused.
@@ -191,17 +195,18 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
   const nameOf = (id: number | string) => `${id}#${dropped[id] ?? 0}`
   const rowKey = row === "new" ? row : (row?.id ?? "")
   const name = nameOf(rowKey)
+  const idOf = (colId: string) => `${formId}-${name}-${colId}`
   const draft = drafts[name] ?? NOTHING
   const failed = failure?.form === name ? failure : null
   const uploading = [...busy].some((key) => key.startsWith(`${name}:`))
 
-  const cellOf = (colId: string): GristCell => (row === "new" || !row ? EMPTY : ((ahead?.row === row ? ahead.cells[colId] : undefined) ?? row.cells[colId] ?? EMPTY))
+  const cellOf = (colId: string): GristCell => (row === "new" || !row ? EMPTY : (own(ahead?.row === row ? ahead.cells : undefined, colId) ?? own(row.cells, colId) ?? EMPTY))
   const learn = (cells: GristRow["cells"]) =>
     row !== "new" && row && setAhead((was) => ({ row, cells: { ...(was?.row === row ? was.cells : {}), ...cells } }))
   const setDraft = (colId: string, next: (now: Draft | undefined) => Draft | undefined) =>
     setDrafts((all) => {
       const now = all[name] ?? NOTHING
-      const then = next(now[colId])
+      const then = next(own(now, colId))
       return { ...all, [name]: then ? { ...now, [colId]: then } : without(now, colId) }
     })
   const settle = (colId: string) =>
@@ -215,44 +220,50 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
   const missing: string[] = []
   let wrong = false
   let choosing = false
-  for (const [colId, { field }] of row ? fields : []) {
-    const cell = asColumn(field, cellOf(colId))
-    const is = cell.kind === "hidden" ? "hidden" : field.kind === "readonly" || settings.readOnly.includes(colId) ? "readOnly" : "edited"
-    const own = is === "edited" ? draft[colId] : undefined
+  for (const [colId, { field: column }] of row ? fields : []) {
+    const cell = asColumn(column, cellOf(colId))
+    const is = cell.kind === "hidden" ? "hidden" : column.kind === "readonly" || settings.readOnly.includes(colId) ? "readOnly" : "edited"
+    const text = gristCellText(cell, column)
+    const typed = is === "edited" ? own(draft, colId) : undefined
+    // The files a formula gives are shown as files; a text of several lines, the cell's or the person's, keeps them.
+    const files = is === "readOnly" && column.refTable === "_grist_Attachments"
+    const lines = column.kind === "text" && [text, typed?.value].some((held) => typeof held === "string" && LINES.test(held))
+    const field: Field = files ? { ...column, kind: "files" } : lines ? { ...column, kind: "longText" } : column
     const held = toValue(field, cell)
-    const value = own?.value ?? held
+    const value = typed?.value ?? held
     // A new row has no value of its own: whatever was drafted is written.
-    const changed = own && (row === "new" || !sameValue(value, held))
+    const changed = typed && (row === "new" || !sameValue(value, held))
     const required = is === "edited" && field.kind !== "bool" && settings.required.includes(colId)
     const written = changed ? toCell(field, value) : null
-    const atFault = failed?.cells[colId]
+    const atFault = own(failed?.cells, colId)
     let issue: GristFieldState["issue"] = null
     if (typeof written === "string") {
       issue = written
       wrong = true
-    } else if (written) changes[colId] = { draft: own!, cell: written }
+    } else if (written) changes[colId] = { draft: typed!, cell: written }
     // A field left as it was never holds back a save.
     if (required && isBlank(value) && (row === "new" || changed)) {
       missing.push(colId)
-      if (own || asked === name) issue = "fillIn"
+      if (typed || asked === name) issue = "fillIn"
     }
-    const theirs = failed?.reason === "conflict" && written && typeof written !== "string" ? atFault?.now : undefined
+    // The cell as it is now: it may have changed again since the save.
+    const theirs = failed?.reason === "conflict" && atFault && written && typeof written !== "string" ? cell : undefined
     if (theirs) choosing = true
     else if (atFault && failed?.reason === "invalid") issue ??= { refused: atFault.message }
-    if (is === "edited" && !own && (cell.kind === "misfit" || cell.kind === "error")) issue ??= { unfit: gristCellText(cell, field) }
+    if (is === "edited" && !typed && (cell.kind === "misfit" || cell.kind === "error")) issue ??= { unfit: text }
     const key = `${name}:${colId}`
     states.set(colId, {
       field,
-      id: `${formId}-${colId}`,
+      id: idOf(colId),
       is,
       value,
-      text: gristCellText(cell, field),
+      text,
       disabled: w.readOnly,
       required,
       options: field.kind === "ref" ? withOwn(options[refKey(field)], cell, field) : undefined,
       issue,
       onChange: (next) => {
-        const seen = own?.seen ?? cell
+        const seen = typed?.seen ?? cell
         const back = row !== "new" && sameValue(next, toValue(field, seen))
         setDraft(colId, () => (back ? undefined : { value: next, seen }))
         // A choice stays while there is one to make.
@@ -267,7 +278,6 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
               settle(colId)
             },
             takeTheirs: () => {
-              learn({ [colId]: theirs })
               setDraft(colId, () => undefined)
               settle(colId)
             },
@@ -296,8 +306,8 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
 
   const dirty = wrong || Object.keys(changes).length > 0
   const canSave = dirty && !wrong && !choosing && !uploading && !saving && !w.readOnly
-  /** The person is taken to the first field that needs them: it may be out of sight. */
-  const goTo = (colId: string | undefined) => document.getElementById(`${formId}-${colId}-field`)?.querySelector<HTMLElement>("input, textarea, select, button")?.focus()
+  /** The person is taken to the first field that needs them: it may be out of sight. Not from another row's form. */
+  const goTo = (colId: string | undefined) => document.getElementById(`${idOf(colId ?? "")}-field`)?.querySelector<HTMLElement>("input, textarea, select, button")?.focus()
 
   async function save(): Promise<number | null> {
     if (!canSave || !row) return null
@@ -331,8 +341,8 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
     } catch (err) {
       const { reason, cells: at } = err instanceof GristWriteError ? err : { reason: "refused" as const, cells: [] }
       setFailure({ form: name, reason, message: err instanceof Error ? err.message : String(err), cells: Object.fromEntries(at.map((cell) => [cell.column, cell])) })
-      // A rule hides the cell now: its field says so, and holds nothing back.
-      if (reason === "hidden") learn(Object.fromEntries(at.map((cell) => [cell.column, cell.now!])))
+      // What the cells hold now: a colleague's value, or that a rule hides it, and its field holds nothing back.
+      learn(Object.fromEntries(at.flatMap(({ column, now }) => (now ? [[column, now]] : []))))
       goTo(at[0]?.column)
       return null
     } finally {
@@ -341,7 +351,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
   }
 
   function cancel() {
-    if (uploading) setDropped((was) => ({ ...was, [rowKey]: (was[rowKey] ?? 0) + 1 }))
+    setDropped((was) => ({ ...was, [rowKey]: (was[rowKey] ?? 0) + 1 }))
     setDrafts((all) => without(all, name))
     setFailure(null)
     setAsked(null)

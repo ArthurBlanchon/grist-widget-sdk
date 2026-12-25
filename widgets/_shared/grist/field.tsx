@@ -7,9 +7,9 @@
  * The value is the form's (`FormValue`, grist-fields.ts): `toForm()` reads
  * it from a cell and `fromForm()` writes it back.
  */
-import type { ReactNode } from "react"
+import { useRef, type ReactNode, type SyntheticEvent } from "react"
 
-import type { Field, FieldKind, FormValue } from "@shared/grist/fields"
+import { UNFINISHED, type Field, type FieldKind, type FormValue } from "@shared/grist/fields"
 import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
@@ -40,6 +40,9 @@ export type GristFieldProps = {
 
 const text = (value: FormValue) => (typeof value === "string" ? value : "")
 
+/** A text of several lines: a browser's one-line box drops its line breaks. */
+export const LINES = /[\r\n]/
+
 /** What every single control takes: its id, its state, and how it says it is wrong. */
 const common = ({ id, disabled, invalid, describedBy }: GristFieldProps) => ({
   id,
@@ -53,7 +56,7 @@ export function TextField(props: GristFieldProps) {
   return <Input {...common(props)} value={text(props.value)} onChange={(e) => props.onChange(e.target.value)} />
 }
 
-/** Text whose column wraps. */
+/** Text whose column wraps, or that has several lines. */
 export function LongTextField(props: GristFieldProps) {
   return <Textarea {...common(props)} value={text(props.value)} onChange={(e) => props.onChange(e.target.value)} />
 }
@@ -75,14 +78,45 @@ export function BoolField({ id, disabled, value, onChange, invalid, describedBy 
   return <Switch id={id} disabled={disabled} aria-describedby={invalid ? describedBy : undefined} checked={value === true} onCheckedChange={(checked) => onChange(checked === true)} />
 }
 
-/** Date: the browser's own date box. */
-export function DateField(props: GristFieldProps) {
-  return <Input {...common(props)} type="date" value={text(props.value)} onChange={(e) => props.onChange(e.target.value)} />
+/**
+ * The browser's own date box. Half filled, or on a day that doesn't exist, it
+ * gives the page an empty text, as an empty box does, and one that was empty
+ * sends no event: it is read again when it is left, and at Enter, which saves.
+ */
+function DateBox({ type, ...props }: GristFieldProps & { type: "date" | "datetime-local" }) {
+  // This box's own: a value half typed on a row left since is in no box.
+  const unfinished = useRef(false)
+  const read = ({ currentTarget: { validity, value } }: SyntheticEvent<HTMLInputElement>) => {
+    unfinished.current = validity.badInput
+    props.onChange(validity.badInput ? UNFINISHED : value)
+  }
+  const readAgain = (e: SyntheticEvent<HTMLInputElement>) => {
+    if (e.currentTarget.validity.badInput !== unfinished.current) read(e)
+  }
+  const day = text(props.value)
+  return (
+    <Input
+      {...common(props)}
+      type={type}
+      // Given a text that is no date, a browser erases what is being typed.
+      value={/^\d+-\d\d-\d\d/.test(day) ? day : ""}
+      onChange={read}
+      onBlur={readAgain}
+      onKeyDown={(e) => e.key === "Enter" && readAgain(e)}
+      // Erased to the end, or finished: nothing is said while a first date is being typed.
+      onKeyUp={(e) => unfinished.current && readAgain(e)}
+    />
+  )
 }
 
-/** DateTime: the browser's own box, on the column's clock (`toForm` and `fromForm` convert). */
+/** Date: a day. */
+export function DateField(props: GristFieldProps) {
+  return <DateBox {...props} type="date" />
+}
+
+/** DateTime: a day and a time, on the column's clock. */
 export function DateTimeField(props: GristFieldProps) {
-  return <Input {...common(props)} type="datetime-local" value={text(props.value)} onChange={(e) => props.onChange(e.target.value)} />
+  return <DateBox {...props} type="datetime-local" />
 }
 
 /** Choice: the column's choices, and the cell's own value when it is none of them. */
@@ -146,7 +180,8 @@ export function RefField(props: GristFieldProps) {
 
 /** A cell that can't be edited (a formula, a list of references, attachments): its text, as its column shows it. */
 export function ReadOnlyField({ id, value, labels }: GristFieldProps) {
-  return <Input id={id} readOnly value={text(value)} title={labels.readOnly} className="bg-muted" />
+  const Box = LINES.test(text(value)) ? Textarea : Input
+  return <Box id={id} readOnly value={text(value)} title={labels.readOnly} className="bg-muted" />
 }
 
 /**

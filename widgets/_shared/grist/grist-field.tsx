@@ -66,7 +66,8 @@ export function GristField({ form, column }: { form: GristForm; column: GristCol
       ) : is === "readOnly" ? (
         <ReadOnlyField {...control} value={state.text} />
       ) : (
-        <Control {...control} />
+        // What a date box holds half typed is known to the browser only: another row, and Cancel, start with another box.
+        <Control key={field.kind === "date" || field.kind === "datetime" ? files.key : undefined} {...control} />
       )}
       {issue ? (
         <p id={noteId} className="text-xs text-destructive">

@@ -318,7 +318,7 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
       setIsStyleLoaded(false);
       setMapInstance(null);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- created once: the effects below update it
   }, []);
 
   // Sync controlled viewport to map
@@ -493,6 +493,7 @@ function MapMarker({
       callbacksRef.current.onDragEnd?.({ lng: lngLat.lng, lat: lngLat.lat });
     });
 
+    // oxlint-disable-next-line react/set-state-in-effect -- the marker exists once its map does
     setMarker(markerInstance);
 
     return () => {
@@ -506,7 +507,7 @@ function MapMarker({
       markerInstance.remove();
       setMarker(null);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- created once: the effects below update it
   }, []);
 
   useEffect(() => {
@@ -638,7 +639,7 @@ function MarkerPopup({
       .setDOMContent(container);
 
     return popupInstance;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- created once: the effects below update it
   }, []);
 
   useEffect(() => {
@@ -650,7 +651,7 @@ function MarkerPopup({
     return () => {
       marker.setPopup(null);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- a map's marker and popup are created once
   }, [map]);
 
   useEffect(() => {
@@ -708,7 +709,7 @@ function MarkerTooltip({
     }).setMaxWidth("none");
 
     return tooltipInstance;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- created once: the effects below update it
   }, []);
 
   useEffect(() => {
@@ -729,7 +730,7 @@ function MarkerTooltip({
       marker.getElement()?.removeEventListener("mouseleave", handleMouseLeave);
       tooltip.remove();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- a map's marker and popup are created once
   }, [map]);
 
   useEffect(() => {
@@ -1046,7 +1047,7 @@ function MapPopup({
       .setLngLat([longitude, latitude]);
 
     return popupInstance;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- created once: the effects below update it
   }, []);
 
   useEffect(() => {
@@ -1065,7 +1066,7 @@ function MapPopup({
         popup.remove();
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- a map's marker and popup are created once
   }, [map]);
 
   useEffect(() => {
@@ -1183,7 +1184,7 @@ function MapRoute({
         // ignore
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- added once: the effects below update its data and its paint
   }, [isLoaded, map]);
 
   // When coordinates change, update the source data
@@ -1494,7 +1495,7 @@ function MapArc<T extends MapArcDatum = MapArcDatum>({
         // ignore
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- added once: the effects below update its data and its paint
   }, [isLoaded, map]);
 
   // Sync features when data / curvature / samples change.
@@ -1749,7 +1750,7 @@ function MapClusterLayer<
         // ignore
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- added once: the effects below update its data and its paint
   }, [isLoaded, map, sourceId]);
 
   // Update source data when data prop changes (only for non-URL data)

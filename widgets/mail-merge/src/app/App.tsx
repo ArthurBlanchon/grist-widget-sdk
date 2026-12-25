@@ -74,7 +74,7 @@ export default function App() {
       live = false
     }
     // failed only writes the message.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [listColumns, tableId])
   const table = readTable?.tableId === tableId ? readTable : null
   useEffect(() => {
@@ -84,7 +84,7 @@ export default function App() {
     return () => {
       live = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- failed only writes the message
   }, [fetchRows, table, records])
   const read = useMemo(() => (table && cells?.tableId === table.tableId ? { ...cells, columns: table.columns } : null), [table, cells])
   const sentType = sentCol ? (read?.columns.get(sentCol)?.type?.split(":")[0] ?? null) : null
@@ -207,7 +207,7 @@ export default function App() {
           {next ? (
             <a
               className={buttonVariants({ size: "sm" })}
-              // eslint-disable-next-line no-restricted-syntax -- mail.ts's link(): a mailto:, Gmail or Outlook URL, its parts encoded
+              // oxlint-disable-next-line grist/http-url -- mail.ts's link(): a mailto:, Gmail or Outlook URL, its parts encoded
               href={compose(next).href}
               target="_blank"
               rel="noopener noreferrer"
@@ -229,7 +229,7 @@ export default function App() {
               {m.to.length ? (
                 <a
                   className={buttonVariants({ size: "xs", variant: "outline" })}
-                  // eslint-disable-next-line no-restricted-syntax -- mail.ts's link(): a mailto:, Gmail or Outlook URL, its parts encoded
+                  // oxlint-disable-next-line grist/http-url -- mail.ts's link(): a mailto:, Gmail or Outlook URL, its parts encoded
                   href={compose(m).href}
                   target="_blank"
                   rel="noopener noreferrer"

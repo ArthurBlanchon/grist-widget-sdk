@@ -102,7 +102,7 @@ export function candidates({ registry, current, minAgeDays, now = new Date() }) 
 }
 
 /** One line of a report's text: control characters (a newline in a file name, say) become spaces. */
-// eslint-disable-next-line no-control-regex -- control characters are what it removes
+// oxlint-disable-next-line no-control-regex -- control characters are what it removes
 const oneLine = (x) => String(x ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, " ")
 
 /**

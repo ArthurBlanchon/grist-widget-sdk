@@ -16,10 +16,11 @@
  * ```
  */
 
-import type { GristMappedRow } from "./runtime/cells"
+import type { GristMappedCells, GristMappedRow } from "./runtime/cells"
 import type { GristRowRecord } from "./types"
 import { checkOptionsVersioning } from "./runtime/options-version"
-import { useGrist, type UseGristOptions, type UseGristResult } from "./use-grist"
+import { checkColumnNames, type GristRow } from "./runtime/rows"
+import { useGrist, type FetchRowsOptions, type UseGristOptions, type UseGristResult } from "./use-grist"
 
 /** What a widget declares: `UseGristOptions`, plus its title, description and where to report a problem. */
 export type GristWidgetDefinition = UseGristOptions & {
@@ -48,7 +49,23 @@ export type GristWidgetDefinition = UseGristOptions & {
 export type GristWidgetMetadata = { title?: string; description?: string; reportUrl?: string; languages?: readonly string[] }
 
 /** The widget's mapped record type, from its declaration. */
-export type GristWidgetRow<W> = W extends GristWidget<infer D> ? GristMappedRow<D> : never
+export type GristWidgetRow<W> = W extends { readonly definition: infer D extends GristWidgetDefinition } ? MappedRow<D> : never
+
+type MappedRow<D extends GristWidgetDefinition> = D extends { cells: true } ? GristMappedCells<D> : GristMappedRow<D>
+
+/** `useGrist()` for a widget that reads cells: every row is `{ id, cells }`. */
+type CellsResult<D extends GristWidgetDefinition> = Omit<UseGristResult<GristRowRecord, GristMappedCells<D>>, "record" | "records" | "fetchRows"> & {
+  record: GristRow | null
+  records: GristRow[] | null
+  fetchRows: (tableId?: string | null, options?: Pick<FetchRowsOptions, "order">) => Promise<GristRow[]>
+}
+
+/** Refuses a column declared as `id` or `cells`, which are the mapped record's own. */
+type OwnNames<D> = D extends { cells: true; columns: readonly (infer C)[] }
+  ? [Extract<C, "id" | "cells" | { name: "id" | "cells" }>] extends [never]
+    ? unknown
+    : { columns: 'A column can\'t be declared as "id" or "cells": the mapped record has its own.' }
+  : unknown
 
 /** A declared widget. Pass it to `mountGristWidget()` (as `widget`, exported from `src/app/App.tsx`). */
 export type GristWidget<D extends GristWidgetDefinition = GristWidgetDefinition> = {
@@ -62,7 +79,7 @@ export type GristWidget<D extends GristWidgetDefinition = GristWidgetDefinition>
    * `mapBack`, `updateRecord` and `addRecord` use the declared names and the
    * value each declared type gives. A hook: call it in a component.
    */
-  useGrist: () => UseGristResult<GristRowRecord, GristMappedRow<D>>
+  useGrist: () => D extends { cells: true } ? CellsResult<D> : UseGristResult<GristRowRecord, GristMappedRow<D>>
 }
 
 /**
@@ -70,9 +87,10 @@ export type GristWidget<D extends GristWidgetDefinition = GristWidgetDefinition>
  * types literal, so the mapped record is typed with no annotation, no
  * `as const` and no generics.
  */
-export function defineGristWidget<const D extends GristWidgetDefinition>(definition: D): GristWidget<D> {
+export function defineGristWidget<const D extends GristWidgetDefinition>(definition: D & OwnNames<D>): GristWidget<D> {
   const { title, description, reportUrl, languages, ...options } = definition
   checkOptionsVersioning(options)
+  checkColumnNames(options)
   const metadata: GristWidgetMetadata = { title, description }
   if (reportUrl !== undefined) metadata.reportUrl = reportUrl
   if (languages !== undefined) metadata.languages = languages
@@ -80,7 +98,8 @@ export function defineGristWidget<const D extends GristWidgetDefinition>(definit
     definition,
     options,
     metadata,
-    useGrist: () => useGrist<GristRowRecord, GristMappedRow<D>>(),
+    // The hook is one; with `cells`, the runtime gives it other rows.
+    useGrist: useGrist as unknown as GristWidget<D>["useGrist"],
   }
 }
 

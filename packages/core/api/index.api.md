@@ -19,7 +19,7 @@ export function checkGristCell(type: string | undefined, value: unknown, options
 export function decodeGristValue(value: unknown, column?: GristReplicaColumn): GristDecodedValue;
 
 // @public
-export function defineGristWidget<const D extends GristWidgetDefinition>(definition: D): GristWidget<D>;
+export function defineGristWidget<const D extends GristWidgetDefinition>(definition: D & OwnNames<D>): GristWidget<D>;
 
 // @public
 export function defineMessages<L extends string, K extends string>(messages: {
@@ -211,6 +211,7 @@ export type GristColumnInfo = {
     description?: string;
     widgetOptions?: Record<string, unknown>;
     visibleCol?: string;
+    shows?: Pick<GristColumnInfo, "type" | "widgetOptions">;
 };
 
 // @public
@@ -310,13 +311,7 @@ export function gristInputText(column: GristInputColumn, value: unknown, setting
 // @public
 export type GristMappedRow<O extends {
     columns?: readonly unknown[];
-}> = O["columns"] extends readonly (infer C)[] ? {
-    id: number;
-} & {
-    [N in RequiredName<C>]: ColumnValue<ByName<C, N>>;
-} & {
-    [N in OptionalName<C>]?: ColumnValue<ByName<C, N>>;
-} : Record<string, unknown>;
+}> = O["columns"] extends readonly (infer C)[] ? Row<C, Date> : Record<string, unknown>;
 
 // @public
 export type GristMessage = string | GristPluralMessage;
@@ -352,7 +347,7 @@ export type GristReadyOptions = {
 };
 
 // @public
-export type GristRecordPatch<TMapped> = Partial<Omit<TMapped, "id">>;
+export type GristRecordPatch<TMapped> = Partial<Omit<TMapped, "id" | "cells">>;
 
 // @public
 export type GristReplicaColumn = {
@@ -487,7 +482,9 @@ export type GristWidget<D extends GristWidgetDefinition = GristWidgetDefinition>
     readonly definition: D;
     readonly options: UseGristOptions;
     readonly metadata: GristWidgetMetadata;
-    useGrist: () => UseGristResult<GristRowRecord, GristMappedRow<D>>;
+    useGrist: () => D extends {
+        cells: true;
+    } ? CellsResult<D> : UseGristResult<GristRowRecord, GristMappedRow<D>>;
 };
 
 // @public
@@ -566,7 +563,9 @@ export type GristWidgetProviderProps = {
 };
 
 // @public
-export type GristWidgetRow<W> = W extends GristWidget<infer D> ? GristMappedRow<D> : never;
+export type GristWidgetRow<W> = W extends {
+    readonly definition: infer D extends GristWidgetDefinition;
+} ? MappedRow<D> : never;
 
 // @public
 export type GristWidgetStatus = "booting" | "ready" | "unavailable" | "error";

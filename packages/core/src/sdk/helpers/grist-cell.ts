@@ -129,9 +129,17 @@ function dateCell(seconds: unknown, timezone?: string): GristCell {
   return timezone === undefined ? { kind: "date", value: date.toISOString().split("T")[0]! } : { kind: "datetime", value: date, timezone }
 }
 
-/** @internal The same keys, each value mapped, with no prototype: a key can be "constructor" or "__proto__", and one that isn't there is undefined. */
+/** An object by keys that a document chose: "constructor" or "__proto__" is a key like another, and one that isn't there is undefined. */
+const Keyed = function () {} as unknown as new () => Record<string, never>
+// Rather than Object.create(null), which browsers keep as a slow hash table: a table makes one per row.
+Keyed.prototype = Object.create(null)
+
+/** @internal An empty object by keys that a document chose. */
+export const keyed = <T>(): Record<string, T> => new Keyed()
+
+/** @internal The same keys, each value mapped. */
 export function mapKeys<T, U>(of: Record<string, T>, map: (value: T, key: string) => U): Record<string, U> {
-  const out = Object.create(null) as Record<string, U>
+  const out = keyed<U>()
   for (const key of Object.keys(of)) out[key] = map(of[key]!, key)
   return out
 }

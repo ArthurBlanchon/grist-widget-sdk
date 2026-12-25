@@ -29,7 +29,7 @@
       "kind": "function",
       "summary": "Declares a widget. The `const` type parameter keeps the column names and types literal, so the mapped record is typed with no annotation, no `as const` and no generics.",
       "signatures": [
-        "defineGristWidget<const D extends GristWidgetDefinition>(definition: D): GristWidget<D>"
+        "defineGristWidget<const D extends GristWidgetDefinition>(definition: D & OwnNames<D>): GristWidget<D>"
       ]
     },
     {
@@ -285,7 +285,7 @@
     {
       "name": "GristRecordPatch",
       "kind": "type",
-      "summary": "A write under declared names: any of the mapped record's fields but its `id`."
+      "summary": "A write under declared names: any of the mapped record's fields, but not the row's own `id` and `cells`."
     },
     {
       "name": "GristReplicaColumn",

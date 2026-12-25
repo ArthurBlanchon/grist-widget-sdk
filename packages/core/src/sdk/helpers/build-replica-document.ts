@@ -75,8 +75,7 @@ export async function loadColumnMetadataByTable(
 ): Promise<Map<string, Map<string, ReplicaTableColumnMetaLite>>> {
   const byTable = new Map<string, Map<string, ReplicaTableColumnMetaLite>>()
   try {
-    const tables = await docApi.fetchTable("_grist_Tables")
-    const columns = await docApi.fetchTable("_grist_Tables_column")
+    const [tables, columns] = await Promise.all([docApi.fetchTable("_grist_Tables"), docApi.fetchTable("_grist_Tables_column")])
     const tableIds = tables.tableId
     const tableInternalIds = tables.id
     if (!Array.isArray(tableIds) || !Array.isArray(tableInternalIds)) return byTable

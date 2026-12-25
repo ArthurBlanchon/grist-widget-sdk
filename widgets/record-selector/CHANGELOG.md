@@ -2,6 +2,12 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.4.0 (2026-12-25)
+
+- A row's title and subtitle are written as you read them: a date in your language, a toggle as Yes or No, a number with your decimal mark and no thousands separator, a list's items with commas.
+- The search looks in what is written: a search for `2026-11-04` or `true` no longer finds a date or a toggle; a search for what the row shows does.
+- Its parts are 4 px further apart, the spacing every widget of the catalog now has.
+
 ## 0.3.3 (2026-12-23)
 
 - Nothing changes on screen.

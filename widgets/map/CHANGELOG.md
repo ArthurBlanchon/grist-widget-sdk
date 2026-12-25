@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.5.2 (2026-12-25)
+
+- Nothing changes on screen: the widget draws in the catalog's common page frame.
+
 ## 0.5.1 (2026-12-23)
 
 - Nothing changes on screen.

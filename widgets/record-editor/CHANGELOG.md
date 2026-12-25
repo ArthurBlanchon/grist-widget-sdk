@@ -2,6 +2,14 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.5.0 (2026-12-25)
+
+- An Attachments column is a files field, where it listed file names: the row's files with their names, an image as its thumbnail (the first twelve, the rest when asked); a file opens large (an image or a PDF, each with its download, another type as a link to download), the next and the previous a key away; files are added by a button, a drop or a paste, and uploaded at once; a file is removed by its button. The cell changes on Save, which waits for a file on its way. A document open read-only shows the files, with nothing to add or remove.
+- To read and add those files, the widget now calls the document's own Grist server, with the short-lived access token Grist gives a widget with full access, which it already asked for. These are its only network calls. Its Content Security Policy now allows calls to web servers, because no build can know your Grist's address; the widget calls only your Grist.
+- A cell the document's access rules hide from you reads `CENSORED`, as in Grist, whatever its column's type; it can't be edited and Save never writes it.
+- In a field that can't be edited (a formula), a number reads as its column's format in Grist gives it: separators, a percentage, a currency the column names, its decimals.
+- About 22 KB more to download when the widget opens (135 KB): the window a file opens in.
+
 ## 0.4.2 (2026-12-23)
 
 - Nothing changes on screen.

@@ -78,26 +78,26 @@ The emulator is not Grist ([ADR 0002](../decisions/0002-real-grist-only.md)).
   fails. A new case goes in `scripts/real-grist/record/document.mjs`, and
   `node scripts/real-grist/record.mjs` (Docker, Chromium) records again.
 - **Each night:** `grist-nightly.yml` runs it with `--check` on Grist's
-  latest image, and keeps one issue with what differs. What a widget or
-  the SDK meets is fixed first; moving the pin then records again and
-  closes the issue.
+  latest release (`gristlabs/grist:stable`), and keeps one issue while the
+  answers differ. What a widget or the SDK meets is fixed first; then the
+  pin moves, with a new recording.
 - **On demand:** `real-grist.yml` runs every catalog widget with the
   standard criteria and in Firefox, the template, and Grist's gallery
   serving the catalog's ids (`scripts/widgets/gallery-check.mjs`), on its
-  `grist` input: `pinned` (default) or `latest`. An agent launches it in a
+  `grist` input: `pinned` (default) or `stable`. An agent launches it in a
   batch that changes the SDK, the CLI or the catalog, before a release,
-  and with `latest` once a Grist release is out:
+  and with `stable` once a Grist release is out:
 
 ```bash
 gh api -X POST repos/ArthurBlanchon/grist-widget-sdk/actions/workflows/real-grist.yml/dispatches \
-  -f ref=<branch> -f 'inputs[grist]=latest'
+  -f ref=<branch> -f 'inputs[grist]=stable'
 ```
 
 Whoever launched it reads it. The gallery step fails until a new widget or
 major is published. A failure on the pinned image is a regression. On
-`latest`: read the run's summary and screenshots, reproduce with
+`stable`: read the run's summary and screenshots, reproduce with
 `pnpm e2e:grist widgets/<slug>` and `node scripts/real-grist/record.mjs
---check` under `GRIST_IMAGE=gristlabs/grist:latest`, and fix before the pin
+--check` under `GRIST_IMAGE=gristlabs/grist:stable`, and fix before the pin
 (`packages/create-grist-widget/src/grist-local.mjs`) moves.
 
 By hand, `pnpm e2e:grist widgets/<slug> --build` (`--keep` leaves Grist

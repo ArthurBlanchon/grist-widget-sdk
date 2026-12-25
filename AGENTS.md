@@ -28,8 +28,8 @@ Where another file contradicts this one, this one wins.
    `Closes #n`.
 2. **Nothing waits on the maintainer unless they asked for it:** no bot
    pull request; one scheduled run, `grist-nightly.yml`, opens an issue
-   when the latest Grist stops answering as recorded; only a release they
-   asked for waits on their approval.
+   when Grist's latest release answers otherwise than recorded; only a
+   release they asked for waits on their approval.
 3. **Public exports only:** `grist-widget-sdk` entry points, never
    `grist-widget-sdk/src/…`. **Widgets use the SDK:** no `window.grist.*`
    in widget code.

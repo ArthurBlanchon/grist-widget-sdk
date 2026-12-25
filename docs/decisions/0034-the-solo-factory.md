@@ -76,8 +76,8 @@ request, one required check, a release launched by a human.
    Dependabot version or security update pull requests (its alerts stay,
    they launch nothing); dependency updates are a batch the maintainer
    asks for. No scheduled run but one: each night `grist-nightly.yml` asks
-   the latest Grist what the SDK's tests are judged on, and keeps one issue
-   up to date while it answers otherwise. A run nobody reads was the
+   Grist's latest release what the SDK's tests are judged on, and keeps one
+   issue open while it answers otherwise. A run nobody reads was the
    trouble with the others: this one stays green and waits on nobody, and
    what it finds is an issue, where the work left already is.
 6. **What breaks on `main` is seen by the session:** it waits for

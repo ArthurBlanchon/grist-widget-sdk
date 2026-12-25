@@ -1,10 +1,11 @@
 name: Grist nightly
 
-# Each night, Grist's latest image is asked what the recording's Grist was
+# Each night, Grist's latest release is asked what the recording's Grist was
 # asked (packages/core/tests/recording/). When it answers otherwise, one
-# issue says what changed, and is kept up to date until the pin moves. The
-# only scheduled run (ADR 0034): it opens that issue and does nothing else.
-# It stays green whatever it finds, so nobody gets an e-mail a night.
+# issue says what changed, up to date each night, and closes once the
+# answers are the same again. The only scheduled run (ADR 0034): it keeps
+# that issue and does nothing else. It stays green whatever it finds, so
+# nobody gets an e-mail a night.
 #
 # Two jobs, so that neither Grist nor the repository's dependencies run next
 # to the token that writes issues (ADR 0028, decision 2).
@@ -32,6 +33,7 @@ jobs:
     permissions:
       contents: read
     outputs:
+      asked: ${{ steps.record.outputs.asked }}
       verdict: ${{ steps.record.outputs.verdict }}
       report: ${{ steps.record.outputs.report }}
     steps:
@@ -50,7 +52,8 @@ jobs:
           pnpm exec playwright install --with-deps chromium
       - id: record
         env:
-          GRIST_IMAGE: gristlabs/grist:latest
+          # The last release. `latest` is a build no release carries, under the last one's number.
+          GRIST_IMAGE: gristlabs/grist:stable
         run: |
           # What differs goes to stdout; a recorder that can't finish leaves it empty, and gets a second try.
           for attempt in 1 2; do
@@ -59,13 +62,24 @@ jobs:
             verdict=
           done
           cat report.txt
+          asked=$GRIST_IMAGE
+          if version=$(docker run --rm --entrypoint node "$GRIST_IMAGE" -p 'require("/grist/package.json").version'); then
+            asked="Grist $version, $(docker image inspect "$GRIST_IMAGE" --format '{{ index .RepoDigests 0 }}')"
+          fi
           # An issue's body holds 65,536 characters; the log has it all.
-          { echo "verdict=$verdict"; echo "report<<END_OF_REPORT"; head -c 60000 report.txt | iconv -c -t utf-8; echo; echo "END_OF_REPORT"; } >> "$GITHUB_OUTPUT"
+          {
+            echo "asked=$asked"
+            echo "verdict=$verdict"
+            echo "report<<END_OF_REPORT"
+            # iconv fails on a character cut in two.
+            head -c 60000 report.txt | iconv -c -t utf-8 || true
+            echo
+            echo "END_OF_REPORT"
+          } >> "$GITHUB_OUTPUT"
 
   issue:
     needs: compare
-    # No verdict: the comparison didn't finish.
-    if: ${{ !cancelled() && needs.compare.result != 'skipped' && needs.compare.outputs.verdict != 'same' }}
+    if: ${{ !cancelled() && needs.compare.result != 'skipped' }}
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -73,20 +87,24 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TITLE: Grist's latest version doesn't answer as recorded
+          TITLE: Grist's latest release doesn't answer as recorded
+          ASKED: ${{ needs.compare.outputs.asked || 'gristlabs/grist:stable' }}
           VERDICT: ${{ needs.compare.outputs.verdict }}
           REPORT: ${{ needs.compare.outputs.report }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           # Found by its author too: anyone can open an issue with this title.
           number=$(gh api "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq '[.[] | select(.title == env.TITLE)][0].number // empty')
-          if [ "$VERDICT" != different ]; then
-            # Never over what a night before found.
-            if [ -n "$number" ]; then exit 0; fi
-            REPORT="The recorder couldn't finish on gristlabs/grist:latest: the run's log says why."
+          if [ "$VERDICT" = same ]; then
+            if [ -n "$number" ]; then gh api -X PATCH "repos/$GH_REPO/issues/$number" -f state=closed --silent; fi
+            exit 0
           fi
+          # No verdict: the comparison didn't finish.
+          if [ "$VERDICT" != different ]; then REPORT="The recorder couldn't finish: the run's log says why."; fi
           {
-            echo "What to do: docs/operations/testing.md, \"Real Grist\". This text is rewritten each night the answers differ; closed too early, the issue is opened again."
+            echo "Asked: $ASKED."
+            echo
+            echo "What to do: docs/operations/testing.md, \"Real Grist\". This text is rewritten each night, and the issue closes itself once the answers are the same; closed by hand too early, it is opened again."
             echo
             echo '~~~diff'
             printf '%s\n' "$REPORT"

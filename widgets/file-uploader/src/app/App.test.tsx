@@ -26,6 +26,8 @@ const doc = (options: Record<string, unknown> = {}): GristReplicaDocument => ({
         { id: 2, Name: "Marc", Files: null },
       ],
     },
+    // A French document, which no address says: the widget as saved in it.
+    _grist_DocInfo: { columns: { documentSettings: { type: "Text" } }, rows: [{ id: 1, documentSettings: '{"locale":"fr-FR"}' }] },
     _grist_Attachments: {
       columns: { fileName: { type: "Text" }, fileSize: { type: "Int" } },
       rows: [
@@ -105,16 +107,16 @@ describe("File uploader", () => {
     expect(cell(emulator)).toEqual(["L", 11])
   })
 
-  it("AC-5 saves the accepted types and the size limit in the widget's options", async () => {
+  it("AC-5 saves the accepted types and the size limit, typed as the document writes it, in the widget's options", async () => {
     const { emulator } = setup()
     await screen.findByText("cv-lea.pdf")
     expect(screen.getByText("Any type, up to 25 MB each.")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Settings" }))
-    fireEvent.change(screen.getByLabelText("Accepted types (blank for any)"), { target: { value: ".pdf" } })
-    fireEvent.change(screen.getByLabelText("Largest file, in MB"), { target: { value: "2" } })
+    fireEvent.change(await screen.findByLabelText("Accepted types (blank for any)"), { target: { value: ".pdf" } })
+    fireEvent.change(screen.getByLabelText("Largest file, in MB"), { target: { value: "1,5" } })
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }))
-    await waitFor(() => expect(emulator.state.widgetOptions).toMatchObject({ accept: ".pdf", maxSizeMB: 2 }))
-    expect(await screen.findByText(".pdf, up to 2 MB each.")).toBeInTheDocument()
+    await waitFor(() => expect(emulator.state.widgetOptions).toMatchObject({ accept: ".pdf", maxSizeMB: 1.5 }))
+    expect(await screen.findByText(".pdf, up to 1.5 MB each.")).toBeInTheDocument()
   })
 
   it("AC-6 takes a file out of the row with Remove", async () => {

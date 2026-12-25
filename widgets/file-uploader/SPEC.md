@@ -47,7 +47,8 @@ names from Grist's attachments table.
 - **AC-4** Given a file whose type the limits don't accept, it is refused
   with a message naming it.
 - **AC-5** Given the widget's settings, the accepted types and the size
-  limit are saved in its options, and apply at once.
+  limit, typed as the document writes numbers ("1,5" in a French one), are
+  saved in its options, and apply at once.
 - **AC-6** Given a file in the row's list, Remove takes it out of the
   row's cell.
 - **AC-7** Given an upload that fails, the widget shows the error and the

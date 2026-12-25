@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react"
 
 import { useMessages, useWidgetLanguage } from "grist-widget-sdk"
 import { Map as MapCanvas, MapClusterLayer, MapControls, MapPopup } from "@shared/ui/map"
+import { NotCounted } from "@shared/grist/not-counted"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { widget } from "./App"
@@ -48,6 +49,7 @@ export default function MapView() {
             {mode === "points" ? t("points", { n: points.length }) : t("countries", { n: counts.size, total: number.format(total) })}
             {mode === "points" && skipped ? ` · ${t("skipped", { n: skipped })}` : ""}
           </p>
+          {mode === "countries" ? <NotCounted cells={rows.flatMap((r) => r.cells.Value ?? [])} /> : null}
           {basemap ? null : (
             <p role="status" className="text-xs text-muted-foreground">
               {t("noBasemap")}

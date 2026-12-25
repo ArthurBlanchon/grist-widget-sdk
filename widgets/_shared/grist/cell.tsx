@@ -11,7 +11,7 @@
  */
 import { useMemo, type ReactNode } from "react"
 
-import { cellText, httpUrl, useMessages, type GristColumnInfo } from "grist-widget-sdk"
+import { cellText, gristCellText, httpUrl, useMessages, type GristCell as Cell, type GristColumnInfo, type GristTextColumn } from "grist-widget-sdk"
 import { SquareCheckIcon, SquareIcon } from "lucide-react"
 
 import { choiceColors, choiceStyles, type ChoiceStyle } from "@shared/choice-colors"
@@ -87,6 +87,11 @@ export type CellLabels = { yes: string; no: string }
 export function useCellLabels(): CellLabels {
   const t = useMessages(messages)
   return useMemo(() => ({ yes: t("yes"), no: t("no") }), [t])
+}
+
+/** A cell in one line, as Grist's grid writes it; a toggle by its two names, where the grid draws a box. */
+export function cellLine(cell: Cell, column: GristTextColumn | undefined, labels: CellLabels): string {
+  return cell.kind === "bool" ? (cell.value ? labels.yes : labels.no) : gristCellText(cell, column)
 }
 
 /** The cell in one line of text: what a screen reader hears after its column's name. */

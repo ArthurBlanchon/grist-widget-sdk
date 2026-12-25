@@ -1,5 +1,16 @@
 # grist-widget-sdk
 
+## 0.13.4
+
+### Patch Changes
+
+- 9d59e62: The emulator sends a `Date` that a row holds as Grist sends a date. A test's `rows: [{ Due: new Date(…) }]`, or a `Date` a widget wrote, reached a widget as seconds since the epoch unless the widget declared the column's type; it now arrives as a `Date` (a DateTime column's with its `timezone`), as a date stored in seconds does. A test that expected the number from an untyped column expects the `Date` now.
+- 26bb1dd: The emulator decodes a date stored with its tag. A cell holding `["d", seconds]` or `["D", seconds, timezone]`, as a column that isn't a Date or DateTime holds a date (an Any column, say), reached a widget as that array; it now arrives as a `Date`, as in Grist, and keeps its tag with `keepEncoded` and from `docApi.fetchTable`.
+- 26056e1: The emulator sends a date as Grist does. A Date or DateTime column's cell reached a widget as seconds since the epoch unless the widget declared the column's type; it now arrives as a `Date` (a DateTime's with its column's `timezone`), and as `["d", seconds]` or `["D", seconds, timezone]` with `keepEncoded`. A test that expected the number from an untyped column expects the `Date` now.
+- 7616fe4: `decodeGristValue()` reads three more of the forms Grist stores, which it took for lists: a formula's dict (`["O", { n: 3 }]`) is that object, where its content was lost; a value Grist has no type for (`["U", "{1, 2}"]`, a set or a duration) is its text; a cell the document's access rules hide (`["C"]`) is `{ __censored: true }`, which `cellText()` writes `CENSORED`, as Grist's cell does. `cellText()` writes a record held in a dict as `People[2]`.
+  
+  The `GristDecodedValue` type gains the hidden cell's marker and a formula's dict. Code that tells a reference by ruling out an error (`!("__error" in value)`, then `value.rowId`) no longer compiles: test `"__ref" in value`.
+
 ## 0.13.3
 
 ### Patch Changes

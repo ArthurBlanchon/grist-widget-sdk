@@ -11,6 +11,7 @@ moving code between packages. The decisions behind it are in
 ```text
 packages/core/                  grist-widget-sdk (npm): the SDK, the app chrome, the kit, the emulator
 packages/create-grist-widget/   create-grist-widget (npm): scaffold, upgrade, demo, release, protect, deploy
+packages/kit/                   the kit for a page without a build: kit.js, its files, the start page
 templates/grist-widget-template-vite/   the template the CLI embeds and scaffolds
 widgets/                        the catalog widgets (SPEC.md, code, tests), released to widgets-dist
 apps/www/                       the docs and landing site (Next.js + fumadocs, static export)
@@ -121,6 +122,12 @@ break the docs deploy.
   (`widgets/_shared/kit.ts`, and `kit-settings.ts` for `/kit/settings`),
   built into the npm package from the same files
   (`packages/core/tsup.kit.config.ts`).
+- **The page without a build** (`packages/kit/start.html`) is one HTML page
+  saved in a document: a script tag for `kit.js`, and the widget's code.
+  `kit.js` closes the page to other servers
+  ([ADR 0016](./decisions/0016-widget-csp.md)), then loads what compiles the
+  code in the browser and the parts it imports: the kit, every shadcn
+  component, Lucide, Recharts, date-fns. Not served yet.
 - **A release is built once** into the `widgets-dist` branch, which keeps
   every one. A document installs the major's channel, `/v<major>/`; `/dev/`
   serves `main` ([ADR 0013](./decisions/0013-widget-channels.md)). The site

@@ -1,0 +1,4 @@
+/* The theme and the classes of the parts. Those the widget's own code writes are made in its page (compile.ts). */
+@import "@shared/theme.css";
+@source "./ui";
+@source "./run.tsx";

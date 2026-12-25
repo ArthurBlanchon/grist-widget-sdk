@@ -6,9 +6,9 @@ name: Real Grist
 # the pin (GRIST_IMAGE in create-grist-widget's grist-local.mjs) moves.
 # docs/operations/testing.md (Real Grist) says when to launch it. Its job,
 # `catalog`: every catalog widget, with axe, both themes and no console
-# error, the template the same way, the widgets again in Firefox (it
-# renders, no console error, axe), then Grist's gallery listing the
-# catalog (ADR 0014).
+# error, the template the same way, the page without a build, the widgets
+# again in Firefox (it renders, no console error, axe), then Grist's gallery
+# listing the catalog (ADR 0014).
 #
 # A result is read on the run, by whoever launched it: nothing waits on it,
 # nothing writes. It runs the branch's own code, never a pull request's: a
@@ -78,6 +78,11 @@ jobs:
         run: |
           pnpm --filter grist-widget-template-vite build
           pnpm e2e:grist templates/grist-widget-template-vite --axe --themes --strict-console --standard --out "$RUNNER_TEMP/screenshots/template"
+      - name: The page without a build in that Grist, what it draws, what it says of a mistake and what it closes
+        if: always() && steps.e2e.outcome != 'skipped'
+        run: |
+          pnpm --filter @grist-widgets/kit build
+          node scripts/real-grist/kit-page.mjs --out "$RUNNER_TEMP/screenshots/kit"
       # The same widgets in Firefox, on the same build and image: each one
       # renders past GristBoundary with no uncaught exception, no console
       # error and axe passing. No themes, standard criteria or comparison

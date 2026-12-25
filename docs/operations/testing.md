@@ -82,8 +82,9 @@ The emulator is not Grist ([ADR 0002](../decisions/0002-real-grist-only.md)).
   answers differ. What a widget or the SDK meets is fixed first; then the
   pin moves, with a new recording.
 - **On demand:** `real-grist.yml` runs every catalog widget with the
-  standard criteria and in Firefox, the template, and Grist's gallery
-  serving the catalog's ids (`scripts/widgets/gallery-check.mjs`), on its
+  standard criteria and in Firefox, the template, the kit's page, and
+  Grist's gallery serving the catalog's ids
+  (`scripts/widgets/gallery-check.mjs`), on its
   `grist` input: `pinned` (default) or `stable`. An agent launches it in a
   batch that changes the SDK, the CLI or the catalog, before a release,
   and with `stable` once a Grist release is out:

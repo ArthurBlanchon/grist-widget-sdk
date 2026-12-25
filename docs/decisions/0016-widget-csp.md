@@ -5,7 +5,8 @@
 - **Amended:** 2026-11-21: scripts from the widget's own files only; each
   build ships a pinned copy of the plugin API (below). 2026-12-21: a widget
   made from the template gets the same build (last point of the decision).
-  2026-12-23: the shipped copy is minified
+  2026-12-23: the shipped copy is minified. 2026-12-25: the page without a
+  build, and what a policy doesn't stop (last two points of the decision)
 
 ## Context
 
@@ -60,6 +61,19 @@ host, `connect-src` the hosts the spec declares".
   shipped with it, its additions declared in the `csp:` of a `SPEC.md` at
   its root. `check-widgets` is the catalog's; `create-grist-widget check`
   prints a template widget's refusals.
+- **The page without a build** (`packages/kit`) gets its policy when it
+  opens: `kit.js` adds it before the widget's code runs, and a page can't
+  take back a policy it was given. Scripts come from the kit's folder, and
+  from `blob:` for the widget's own code, compiled in the page; no eval.
+  Requests and images go to the page's own Grist, whose address is known by
+  then, and to no other server. The page names one file,
+  `kit.js`, with its hash; `kit.js` holds the hash of every other, and the
+  browser refuses one that changed.
+- **A policy limits mistakes and chatty libraries; it doesn't contain a
+  hostile page.** In a built widget as in this one, code can still leave for
+  another address (`location.href`) with data in it: no policy forbids it,
+  nor does Grist's frame. And Chromium ignores the one written for WebRTC.
+  Whoever installs a widget trusts its author.
 
 ## Consequences
 

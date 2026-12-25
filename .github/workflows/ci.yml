@@ -97,6 +97,11 @@ jobs:
       # change to a public name or type fails here until the report is
       # regenerated and committed, so reviewers see it as an API change.
       - run: pnpm --filter grist-widget-sdk api:report --check
+      # The kit for a page without a build, from the SDK built above.
+      - run: pnpm --filter @grist-widgets/kit run typecheck
+      - run: pnpm --filter @grist-widgets/kit run lint
+      - run: pnpm --filter @grist-widgets/kit test
+      - run: pnpm --filter @grist-widgets/kit build
 
   # The catalog widgets (widgets/*), as a matrix: the widgets this change
   # touches (scripts/ci/changes.mjs), in batches of at most 8. A change to one

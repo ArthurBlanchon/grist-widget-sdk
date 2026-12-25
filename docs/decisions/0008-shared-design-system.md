@@ -2,7 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-14
-- **Amended:** 2026-12-25, the npm package's kit is built from the same copy
+- **Amended:** 2026-12-25, the npm package's kit is built from the same copy; the other shadcn components are in `packages/kit`
 
 ## Context
 
@@ -12,6 +12,7 @@ Thirty to a hundred widgets must look like one product, meet a production bar on
 
 - Catalog widgets use shadcn/ui from one shared copy, `widgets/_shared/ui/`, with the factory's only `components.json`.
 - `grist-widget-sdk/kit` is built from that copy and from `widgets/_shared/grist/`, never from a second one: a widget outside the catalog imports what the catalog's are made of.
+- shadcn's components that no catalog widget uses are in `packages/kit/src/ui/`, for the page without a build, which can't add one: in the shared copy, their classes would be in every widget's CSS. One a catalog widget comes to use moves to the shared copy.
 - Every colour, radius and font is one of shadcn's variables (`--primary`, `--border`, `--radius`, `--chart-1`…). Widget code hard-codes no colour, pixel size or arbitrary Tailwind value; lint enforces it. Third-party views take their colours from the same variables.
 - The variables have these sources, each over the one before:
   1. the widget's own theme: the catalog's is `widgets/_shared/theme.css`;

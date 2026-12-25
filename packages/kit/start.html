@@ -1,0 +1,50 @@
+<script type="module" src="https://gristwidgets.com/kit/{{version}}/kit.js" integrity="{{integrity}}" crossorigin onerror="document.body.append('The kit did not load: check the address and the integrity of its script tag, and the network.')"></script>
+<script type="text/grist-widget">
+/* A Grist widget on the gristwidgets.com kit. Keep both script tags and this comment; change the code.
+In Grist, the widget needs "full" access and the columns it uses visible.
+
+React, in JSX or TypeScript. The kit does the theme, language, time zones and hidden cells, and blocks requests to other
+servers: no fixed colour, no fetch. A mistake (a column that isn't there) says what to write.
+
+READ   const { rows, columns } = useTable()   the rows this widget shows in Grist, sorted and filtered; its columns,
+    a Map by id: [...columns.values()] each have colId, label, type
+  useTable("Clients")   another table's, all rows; read again when the pointer comes back: no timer needed
+  r.Price   by column id: number, text, true/false, day as "2026-01-31" (sorts as text), list of choices, a reference's row
+    number. null when empty, hidden, in error or not of the column's type, a list too: r.Tags?.includes("A").
+    Show it with GristValue, which says which, not {r.Price}
+  shown(r, "Client")   its text in Grist (a reference's name, a formatted price): for a title, a search, a sort
+  today()   as a day
+
+SHOW
+  <GristPage title="…" aside={…}>
+  <GristList rows={rows} empty="…">{(r) => …}</GristList>   a block per row
+  <GristTable rows={rows} columns={["A", "B"]} onOpen={setOpen} />   all without columns; {(r) => …} in it ends each line
+  <GristCard row={r} title="A" columns={["B"]}>…</GristCard>   for a grid
+  <GristPanel row={open} title="A" columns={["B"]} onClose={() => setOpen(null)}>{(r) => …}</GristPanel>   closed when row is null
+  <GristChart rows={rows} type="bar" by="Status" sum="Price" />   bar, line, area, pie; counts without sum; by={(r) => r.Due?.slice(0, 7)}: months
+  <GristValue row={r} column="A" label="…" strong />
+
+CHANGE   each says what is wrong, and when a colleague changed it meanwhile
+  <GristButton row={r} set={{ Done: true }}>…</GristButton>   set={{ Tags: add("Urgent") }} or remove(…) keeps the others
+  <GristForm row={r} columns={["A"]} required={["A"]} submit="…" onSaved={…} />   without row, adds one, in table="Clients" if given
+  <GristFilter column="Status" value={v} onChange={setV} />   a button per choice; null: none
+
+ELSE   not grist.*, but const w = useGrist() from "grist-widget-sdk": w.getTable("Clients").create({ fields: { Name: "…" } }),
+  .update({ id: r.id, fields }), .destroy(r.id), then useTable's reload()
+
+LOOK   Tailwind with the theme's colours (bg-card, text-muted-foreground…), shadcn from "@/components/ui/…" (Base UI:
+  render={<Button />}, not asChild), "lucide-react", "recharts", "date-fns". Often narrow (500 px). */
+import { useState } from "react"
+import { useTable, shown, today, add, remove, GristPage, GristList, GristTable, GristCard, GristPanel, GristChart, GristValue, GristButton, GristForm, GristFilter } from "grist-widget-sdk/kit"
+
+export default function App() {
+  const { rows } = useTable()
+  return (
+    <GristPage title="My widget">
+      <GristList rows={rows} empty="No row yet.">
+        {(r) => <GristValue row={r} column="A" strong />}
+      </GristList>
+    </GristPage>
+  )
+}
+</script>

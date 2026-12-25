@@ -15,6 +15,7 @@
   "ignore": [
     "grist-widget-template-vite",
     "@grist-widgets/shared",
+    "@grist-widgets/kit",
     "@grist-widgets/bulk-editor",
     "@grist-widgets/chart-builder",
     "@grist-widgets/attachment-viewer",

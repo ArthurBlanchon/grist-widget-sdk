@@ -1,0 +1,45 @@
+{
+  "name": "@grist-widgets/kit",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "The kit for a page without a build: kit.js and its files, built from grist-widget-sdk/kit, shadcn's components, Lucide, Recharts and date-fns, and the start page a widget is written in.",
+  "scripts": {
+    "build": "vite build",
+    "test": "vitest run",
+    "typecheck": "tsc -b",
+    "lint": "oxlint"
+  },
+  "dependencies": {
+    "@base-ui/react": "catalog:",
+    "@grist-widgets/shared": "workspace:^",
+    "class-variance-authority": "catalog:",
+    "cmdk": "^1.1.1",
+    "date-fns": "catalog:",
+    "embla-carousel-react": "^8.6.0",
+    "grist-widget-sdk": "workspace:^",
+    "input-otp": "^1.5.0",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "react-day-picker": "^10.0.3",
+    "react-dom": "catalog:",
+    "react-resizable-panels": "^4.27.5",
+    "recharts": "catalog:",
+    "shadcn": "catalog:",
+    "sucrase": "^3.35.1",
+    "tailwindcss": "catalog:",
+    "tw-animate-css": "catalog:"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "jsdom": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

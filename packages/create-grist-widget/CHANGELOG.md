@@ -1,5 +1,21 @@
 # create-grist-widget
 
+## 0.13.4
+
+### Patch Changes
+
+- 11083b1: The template's shadcn components are on Base UI, as the catalog's are: `components.json` has the `base-nova` style, `src/components/ui/button.tsx` and `tabs.tsx` are that style's, and `@base-ui/react` replaces `radix-ui` in `package.json`. A new widget's `shadcn add` writes Base UI components, which compose with `render` where Radix's took `asChild`.
+  
+  Existing widgets have nothing to do: `components.json` and `src/components/ui/` are the widget's own, and `upgrade` leaves them and `radix-ui` as they are, and adds `@base-ui/react` to `package.json` only when `components.json` already has a Base UI style. To move one, set `"style": "base-nova"` in `components.json`, run `shadcn add --overwrite` for each component in `src/components/ui/`, and then:
+  
+  - replace each `asChild` with `render`;
+  - give `type="submit"` to each `Button` that submits a form: Base UI's is `type="button"` unless told, where the Radix one was a plain `<button>`, and nothing but the form no longer saving says so;
+  - put `activateOnFocus` back on `TabsList` in `tabs.tsx` if an arrow key should still show the tab it reaches: shadcn's version leaves it out;
+  - pass `orientation={orientation}` to `TabsPrimitive.Root` in `tabs.tsx` if the widget has vertical tabs: shadcn's version only writes it as a data attribute, and the arrow keys then follow the horizontal order.
+- 3c4b2bd: The template's `AGENTS.md` has a rule for the interface: a widget is drawn with the catalog's Grist components (a field and a cell per column type, a row's files, the form, the settings, the page frame), installed by `pnpm exec shadcn add https://gristwidgets.com/r/grist.json`, never with a second field, form or settings panel of its own; a component that is missing is built in the widget and reported in an issue, so it can join the library.
+  
+  Existing widgets get the rule with `upgrade`. It applies to what they build from then on: nothing has to be rewritten. The command needs a widget on the template's Base UI components, so one made on Radix moves first (the Upgrading page says how).
+
 ## 0.13.3
 
 No changes in this release.

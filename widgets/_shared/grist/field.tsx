@@ -58,7 +58,7 @@ export function LongTextField(props: GristFieldProps) {
   return <Textarea {...common(props)} value={text(props.value)} onChange={(e) => props.onChange(e.target.value)} />
 }
 
-/** Numeric and Int: text, checked when it is written (`fromForm`), so a comma or a space can be typed. */
+/** Numeric and Int: text, read when it is written (`fromForm`) as Grist reads what is typed in its cell. */
 export function NumberField(props: GristFieldProps) {
   return (
     <Input

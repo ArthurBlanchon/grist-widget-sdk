@@ -1,4 +1,4 @@
-import { fromForm, sameValue, type Field, type FormValue, type Parsed } from "./fields"
+import { fromForm, sameValue, type Field, type FormValue, type InputError, type Parsed } from "./fields"
 
 /**
  * A row's form, read once for every widget that has one (the side panel,
@@ -13,7 +13,7 @@ export type FormState = {
   /** The cells to write: the changed fields, each as its column stores it. */
   cells: Record<string, unknown>
   /** The changed fields whose value can't be written, each with why. */
-  wrong: ReadonlyMap<string, Extract<Parsed, { ok: false }>["error"]>
+  wrong: ReadonlyMap<string, InputError>
   /** A field was changed. */
   dirty: boolean
   /** A changed field can't be written: the form doesn't save. */
@@ -42,7 +42,7 @@ export function formState(
   const value = (colId: string) => (colId in draft && !hidden.has(colId) ? draft[colId]! : (original[colId] ?? ""))
   const parsed = fields.map((field) => ({ field, parsed: field.kind === "readonly" || hidden.has(field.colId) ? null : fromForm(field, value(field.colId)) }))
   const cells: Record<string, unknown> = {}
-  const wrong = new Map<string, Extract<Parsed, { ok: false }>["error"]>()
+  const wrong = new Map<string, InputError>()
   let dirty = false
   for (const { field, parsed: p } of parsed) {
     if (!p || !(field.colId in draft)) continue

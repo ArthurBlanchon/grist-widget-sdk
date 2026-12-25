@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react"
 
-import { defineGristWidget, normalizeGristChoiceListEntries, type GristColumnInfo, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, normalizeGristChoiceListEntries, parseGristInput, type GristColumnInfo, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 import { gristModifyColumnAction } from "grist-widget-sdk/actions"
 
 import { choiceStyles } from "@shared/choice-colors"
@@ -1071,10 +1071,9 @@ export function Settings() {
 
   async function saveLimit(status: string) {
     if (!(status in drafts)) return
-    const text = drafts[status]!.trim()
-    const n = Number(text)
+    const read = parseGristInput({ type: "Int" }, drafts[status]!)
     const next = { ...limits }
-    if (text && Number.isInteger(n) && n > 0) next[status] = n
+    if (read.ok && typeof read.value === "number" && read.value > 0) next[status] = read.value
     else delete next[status]
     setDrafts((d) => {
       const rest = { ...d }

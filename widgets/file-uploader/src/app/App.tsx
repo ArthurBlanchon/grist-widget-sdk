@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react"
 
-import { defineGristWidget, useMessages, type GristTranslate } from "grist-widget-sdk"
+import { defineGristWidget, gristInputText, parseGristInput, useMessages, type GristTranslate } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
@@ -175,11 +175,15 @@ export default function App() {
   )
 }
 
+/** The size is typed as a number is in a cell of the document. */
+const SIZE = { type: "Numeric" }
+
 function Settings({ limits, save, t }: { limits: Limits; save: (next: Limits) => Promise<unknown>; t: GristTranslate<keyof (typeof messages)["en"]> }) {
   const [accept, setAccept] = useState(limits.accept)
-  const [max, setMax] = useState(String(limits.maxSizeMB))
-  const n = Number(max.replace(",", "."))
-  const valid = Number.isFinite(n) && n > 0
+  const [max, setMax] = useState(gristInputText(SIZE, limits.maxSizeMB))
+  const read = parseGristInput(SIZE, max)
+  const n = read.ok ? Number(read.value) : 0
+  const valid = n > 0
 
   function submit(e: FormEvent) {
     e.preventDefault()

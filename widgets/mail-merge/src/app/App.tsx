@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import { defineGristWidget, gristCellText, GristWriteError, useMessages, useWidgetLanguage, type GristCell, type GristColumnInfo, type GristRow } from "grist-widget-sdk"
 
@@ -57,6 +57,7 @@ export default function App() {
   const [client, setClient] = useState<Client | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [opened, setOpened] = useState<ReadonlySet<number>>(new Set())
+  const logged = useRef(new Set<number>())
   const [listed, setListed] = useState(PAGE)
 
   const s = subject ?? savedSubject
@@ -97,19 +98,25 @@ export default function App() {
   )
   /** A row's e-mail, written only for the ones on screen: a table is thousands of rows, and each key typed changes them all. */
   const compose = ({ id, to }: (typeof mails)[number]) => {
+    const unread = new Set<string>()
     const cell = (name: string) => {
       const column = table?.columns.get(name)
       const held = column && table?.rows.get(id)?.cells[name]
+      if (held && (held.kind === "hidden" || held.kind === "error")) unread.add(name)
       return held ? cellLine(held, column, yesNo) : null
     }
     const subj = fill(s, cell)
     const text = fill(b, cell)
-    return { to, subject: subj.text, body: text.text, href: link(c, to, subj.text, text.text), unknown: [...new Set([...subj.unknown, ...text.unknown])] }
+    return { to, subject: subj.text, body: text.text, href: link(c, to, subj.text, text.text), unknown: [...new Set([...subj.unknown, ...text.unknown])], unread: [...unread].join(", ") }
   }
   const shown = mails.find((m) => m.id === w.record?.id) ?? mails[0]
   const selected = shown && compose(shown)
   const unknown = selected?.unknown ?? []
   const next = mails.find((m) => m.to.length && m.sent === false && !opened.has(m.id))
+  const following = next && compose(next)
+  /** What the person should know of an e-mail before it is opened: `CENSORED` or an error stands in it for a value. */
+  const unreadIn = ({ to, unread }: ReturnType<typeof compose>) =>
+    unread ? <p className="text-xs text-destructive">{t("unread", { to: to.join(", ") || t("noAddress"), names: unread })}</p> : null
 
   async function save() {
     setError(null)
@@ -124,16 +131,19 @@ export default function App() {
   }
 
   function onOpen({ id, row, to, sent }: (typeof mails)[number]) {
-    // Logged once: opened again, it may not yet show as sent.
-    if (opened.has(id)) return
     setOpened((o) => new Set(o).add(id))
-    if (!sentCol || sent === null) return
+    // Logged once: opened again, it may not yet show as sent.
+    if (!sentCol || sent === null || logged.current.has(id)) return
+    logged.current.add(id)
     const type = table?.columns.get(sentCol)?.type
     // A Date column takes the person's own day: "sv" writes it 2026-01-31.
     const value = type === "Bool" ? true : type === "Date" ? new Date().toLocaleDateString("sv") : new Date()
-    w.updateRecord(id, { Sent: value }, { seen: row, alert: false }).catch((err: unknown) =>
-      err instanceof GristWriteError && err.reason === "conflict" ? setError(t("openedMeanwhile", { to: to.join(", ") })) : failed(err),
-    )
+    w.updateRecord(id, { Sent: value }, { seen: row, alert: false }).catch((err: unknown) => {
+      if (err instanceof GristWriteError && err.reason === "conflict") return setError(t("openedMeanwhile", { to: to.join(", ") }))
+      // It was opened, so it isn't the next one; opening it again logs it.
+      logged.current.delete(id)
+      failed(err)
+    })
   }
 
   if (!emailCol) return <WidgetShell><WidgetNote>{t("howTo")}</WidgetNote></WidgetShell>
@@ -200,6 +210,7 @@ export default function App() {
           <p className="whitespace-pre-wrap" data-testid="preview-body">
             {selected.body}
           </p>
+          {unreadIn(selected)}
           {selected.href.length > LONG_LINK ? <p className="text-xs text-destructive">{t("long")}</p> : null}
         </section>
       ) : null}
@@ -209,11 +220,11 @@ export default function App() {
           <h2 id="rows" className="flex-1 text-sm font-medium">
             {t("rows", { n: withAddress, total: number.format(mails.length) })}
           </h2>
-          {next ? (
+          {next && following ? (
             <a
               className={buttonVariants({ size: "sm" })}
               // oxlint-disable-next-line grist/http-url -- mail.ts's link(): a mailto:, Gmail or Outlook URL, its parts encoded
-              href={compose(next).href}
+              href={following.href}
               target="_blank"
               rel="noopener noreferrer"
               // Once the browser has followed the link: marked during the click, it becomes the next person's, and their e-mail opens.
@@ -227,6 +238,7 @@ export default function App() {
             </span>
           ) : null}
         </div>
+        {following && next !== shown ? unreadIn(following) : null}
         <ul className="flex flex-col divide-y rounded-lg border">
           {mails.slice(0, listed).map((m) => (
             <li key={m.id} className="flex items-center gap-2 px-3 py-2 text-sm" data-row={m.id}>

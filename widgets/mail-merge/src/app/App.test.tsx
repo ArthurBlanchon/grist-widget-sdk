@@ -118,6 +118,12 @@ describe("Mail merge", () => {
     expect(params((await openLink("zoe@example.org")).getAttribute("href")!).get("subject")).toBe("Hi {{Nickname}}")
   })
 
+  it("AC-2 names a hidden cell or an error before its e-mail is opened, for the row previewed and the next one", async () => {
+    setup({ ...TEMPLATE, subject: "{{Name}} {{Rate}}" }, "Done", [{ ...MEMBERS[0]!, Done: true, Rate: ["E", "ZeroDivisionError"] }, { ...MEMBERS[1]!, Name: ["C"] }, MEMBERS[2]!])
+    expect(await screen.findByText(/^In the e-mail to zoe@example.org, no value to read in: Rate\./)).toBeInTheDocument()
+    expect(screen.getByText(/^In the e-mail to ana@example.org, bo@example.org, no value to read in: Name\./)).toBeInTheDocument()
+  })
+
   it("AC-3 opens the e-mail in the chosen client", async () => {
     setup()
     expect((await openLink("zoe@example.org")).getAttribute("href")).toMatch(/^mailto:zoe@example\.org\?subject=Renewal%20for%20Zo%C3%A9&body=/)
@@ -196,6 +202,25 @@ describe("Mail merge", () => {
       vi.useRealTimers()
       vi.unstubAllEnvs()
     }
+  })
+
+  it("AC-7 logs an e-mail opened again when Grist refused the first time, once", async () => {
+    const { emulator } = setup(TEMPLATE, "SentAt")
+    const link = await openLink("zoe@example.org")
+    vi.spyOn(emulator.grist!, "selectedTable", "get").mockImplementationOnce(() => {
+      throw new Error("Connection lost")
+    })
+    fireEvent.click(link)
+    expect(await screen.findByText(/Connection lost/)).toBeInTheDocument()
+    expect(cell(emulator, 1, "SentAt")).toBeNull()
+    // It was opened: the next one is someone else.
+    expect(screen.getByRole("link", { name: /^Open the next one/ })).toHaveTextContent("ana@example.org")
+    fireEvent.click(link)
+    await waitFor(() => expect(cell(emulator, 1, "SentAt")).toBeGreaterThan(0))
+    const logged = cell(emulator, 1, "SentAt")
+    fireEvent.click(link)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(cell(emulator, 1, "SentAt")).toBe(logged)
   })
 
   it("AC-8 opens the next row not yet opened or sent", async () => {

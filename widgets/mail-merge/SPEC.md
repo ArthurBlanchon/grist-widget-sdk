@@ -56,7 +56,9 @@ aren't mapped are read from the table itself, which both need full access.
   each row's e-mail has that row's cells in them, as the table shows them,
   and the preview shows what is sent, to the character.
 - **AC-2** Given a placeholder that names no column, the widget says so,
-  and it is sent as written.
+  and it is sent as written. Given one whose cell is hidden or an error, in
+  the row previewed or the next one, the widget names it before the e-mail
+  is opened.
 - **AC-3** Given a row, Open opens its e-mail in the chosen client: a
   `mailto:` link, Gmail's or Outlook's compose page, with the address,
   subject and message encoded in the link.
@@ -68,7 +70,8 @@ aren't mapped are read from the table itself, which both need full access.
   widget's options and used from then on.
 - **AC-7** Given a mapped Sent column, opening a row's e-mail sets it:
   the time for a DateTime, the person's own day for a Date, true for a
-  Bool. Opened again while the page stays open, it is not logged again.
+  Bool. Opened again while the page stays open, it is not logged again,
+  unless Grist refused the first time.
 - **AC-8** Given Open the next one, the e-mail of the person it names is
   opened: the next row with an address and not yet opened or sent.
 - **AC-9** Given an e-mail whose link is longer than some mail apps take,

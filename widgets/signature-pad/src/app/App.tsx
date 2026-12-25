@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react"
 
-import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, GristWriteError, useMessages, type GristCell, type GristColumnInfo } from "grist-widget-sdk"
 
+import { messages as shared } from "@shared/grist/messages"
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
@@ -18,6 +19,7 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "full",
+  cells: true,
   // It shows the row selected in another section: unlinked, it would show one row for good.
   requiredLinking: "target",
   columns: [
@@ -30,33 +32,52 @@ export const widget = defineGristWidget({
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
-  const locale = useWidgetLanguage()
-  const row = w.record
-  const signed = (w.mappedRecord?.Signature ?? []).at(-1)
-  const [again, setAgain] = useState<number | null>(null)
-
-  if (!row) return <WidgetShell><WidgetNote>{t("noRow")}</WidgetNote></WidgetShell>
-
-  const signedAt = w.mappedRecord?.SignedAt
-  if (signed !== undefined && again !== row.id) {
-    return (
-      <WidgetShell>
-        <Signed id={signed} fetchBlob={w.fetchAttachmentBlob} label={t("signature")} />
-        <p className="text-sm">
-          {w.mappedRecord?.SignedBy ? t("signedBy", { name: w.mappedRecord.SignedBy }) : t("signed")}
-          {signedAt instanceof Date ? ` · ${signedAt.toLocaleString(locale)}` : ""}
-        </p>
-        <Button variant="outline" className="self-start" onClick={() => setAgain(row.id)}>
-          {t("again")}
-        </Button>
-      </WidgetShell>
-    )
-  }
-
-  return <Pad key={row.id} onSaved={() => setAgain(null)} />
+  if (!w.record) return <WidgetShell><WidgetNote>{t("noRow")}</WidgetNote></WidgetShell>
+  return <Row key={w.record.id} />
 }
 
-function Pad({ onSaved }: { onSaved: () => void }) {
+/** What a cell says of who signed or when; nothing for a hidden one. */
+const said = (cell: GristCell | undefined, column?: GristColumnInfo) => (!cell || cell.kind === "hidden" ? "" : gristCellText(cell, column))
+
+function Row() {
+  const w = widget.useGrist()
+  const t = useMessages(messages)
+  const s = useMessages(shared)
+  const [signing, setSigning] = useState(false)
+  const [columns, setColumns] = useState<readonly GristColumnInfo[]>([])
+  const { listColumns, currentTableId } = w
+  useEffect(() => {
+    if (currentTableId) listColumns(currentTableId).then(setColumns, () => undefined)
+  }, [listColumns, currentTableId])
+
+  const cells = w.mappedRecord?.cells
+  const signature = cells?.Signature ?? { kind: "empty" }
+  // A signature replaces what the cell holds: not when that is a text, or can't be seen.
+  if (signature.kind !== "refs" && signature.kind !== "empty") {
+    return <WidgetShell><WidgetNote>{signature.kind === "hidden" ? s("hiddenField") : t("notSignature", { value: gristCellText(signature) })}</WidgetNote></WidgetShell>
+  }
+
+  const signed = signature.kind === "refs" ? signature.value.at(-1) : undefined
+  // A pad someone draws on stays, whoever else signs the row meanwhile.
+  if (signed === undefined || signing) return <Pad onDrawn={() => setSigning(true)} onSaved={() => setSigning(false)} />
+
+  const by = said(cells?.SignedBy)
+  const at = said(cells?.SignedAt, columns.find((c) => c.colId === w.mappings.SignedAt))
+  return (
+    <WidgetShell>
+      <Signed id={signed} fetchBlob={w.fetchAttachmentBlob} label={t("signature")} />
+      <p className="text-sm">
+        {by ? t("signedBy", { name: by }) : t("signed")}
+        {at ? ` · ${at}` : ""}
+      </p>
+      <Button variant="outline" className="self-start" onClick={() => setSigning(true)}>
+        {t("again")}
+      </Button>
+    </WidgetShell>
+  )
+}
+
+function Pad({ onDrawn, onSaved }: { onDrawn: () => void; onSaved: () => void }) {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -66,8 +87,15 @@ function Pad({ onSaved }: { onSaved: () => void }) {
   const [name, setName] = useState("")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The row as the signer saw it: as the pad opened, or as it is once told that it changed.
+  const [opened, setOpened] = useState(w.record)
   const drawing = useRef(false)
   const hasSignature = typing ? typed.trim() !== "" : strokes.length > 0
+
+  useEffect(() => {
+    if (hasSignature) onDrawn()
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once there is something to lose
+  }, [hasSignature])
 
   // Redraw on every change, in the theme's text colour (the saved image is always dark on white).
   useEffect(() => {
@@ -93,13 +121,21 @@ function Pad({ onSaved }: { onSaved: () => void }) {
     setError(null)
     try {
       const image = await signatureImage(typing ? { typed: typed.trim() } : { strokes })
-      const up = await w.uploadAttachment(image, { fileName: `signature-${row.id}.png` })
+      const up = await w.uploadAttachment(image, { fileName: `signature-${row.id}.png`, alert: false })
       const patch: Parameters<typeof w.updateRecord>[1] = { Signature: up.ids.map(Number) }
       if (w.mappings.SignedBy) patch.SignedBy = name.trim() || (typing ? typed.trim() : null)
-      if (w.mappings.SignedAt) patch.SignedAt = new Date()
-      await w.updateRecord(row.id, patch)
+      if (w.mappings.SignedAt) {
+        const column = (await w.listColumns(w.currentTableId ?? "")).find((c) => c.colId === w.mappings.SignedAt)
+        // A Date column takes the signer's own day: "sv" writes it 2026-01-31.
+        patch.SignedAt = column?.type === "Date" ? new Date().toLocaleDateString("sv") : new Date()
+      }
+      await w.updateRecord(row.id, patch, { seen: opened ?? row, alert: false })
       onSaved()
     } catch (err) {
+      if (err instanceof GristWriteError && err.reason === "conflict") {
+        setError(t("changed"))
+        return setOpened((await w.fetchRows()).find((r) => r.id === row.id) ?? row)
+      }
       setError(t("failed", { error: err instanceof Error ? err.message : String(err) }))
     } finally {
       setSaving(false)

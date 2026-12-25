@@ -211,7 +211,8 @@ export default function App() {
               href={compose(next).href}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => onOpen(next.id)}
+              // Once the browser has followed the link: marked during the click, it becomes the next person's, and their e-mail opens.
+              onClick={() => setTimeout(onOpen, 0, next.id)}
             >
               {t("openNext", { to: next.to.join(", ") })}
             </a>

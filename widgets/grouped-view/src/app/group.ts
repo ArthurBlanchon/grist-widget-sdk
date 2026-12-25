@@ -25,9 +25,29 @@ export function keysOf(value: unknown): string[] {
 /** One value as its key: what rows are grouped and ordered by, whatever the language; the widget names it (`valueShown`). */
 export function keyOf(value: unknown): string {
   if (value === null || value === undefined) return BLANK
-  if (value instanceof Date) return Number.isNaN(value.getTime()) ? BLANK : value.toISOString().slice(0, 10)
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? BLANK : dayOf(value)
   if (typeof value === "object") return JSON.stringify(value)
   return String(value).trim()
+}
+
+const days = new Map<string, Intl.DateTimeFormat | null>()
+
+/** A date's day, `2026-11-04`: a date and time's on its column's time zone, where its label reads it. */
+function dayOf(date: Date & { timezone?: string }): string {
+  const zone = date.timezone
+  if (zone) {
+    if (!days.has(zone)) {
+      try {
+        days.set(zone, new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }))
+      } catch {
+        days.set(zone, null) // A zone the browser doesn't know: UTC, as the label falls back to.
+      }
+    }
+    const parts = days.get(zone)?.formatToParts(date)
+    const part = (type: string) => parts?.find((p) => p.type === type)?.value
+    if (parts) return `${part("year")}-${part("month")}-${part("day")}`
+  }
+  return date.toISOString().slice(0, 10)
 }
 
 /** A number from a cell, or null when it holds none. */

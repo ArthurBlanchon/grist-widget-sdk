@@ -77,6 +77,26 @@ describe("Grouped view", () => {
     expect(within(screen.getByText("No").closest("li")!).getByText(written(4))).toBeInTheDocument()
   })
 
+  it("AC-1 groups a date and time by its day on its column's time zone, where its label reads it", async () => {
+    // 5 November, 04:30 UTC: 4 November, 11:30 PM in New York.
+    const at = Date.UTC(2026, 10, 5, 4, 30) / 1000
+    const { emulator } = renderWithGrist(<App />, {
+      widget,
+      emulator: {
+        document: {
+          generatedAt: "1970-01-01T00:00:00.000Z",
+          docName: "Visits",
+          mode: "schema+data",
+          tables: { Visits: { columns: { At: { type: "DateTime:America/New_York" }, Cost: { type: "Numeric" } }, rows: [{ id: 1, At: at, Cost: 1 }] } },
+        },
+      },
+    })
+    emulator.setColumnMappings({ Group: "At", Label: "At", Value: "Cost" })
+    const group = new Intl.DateTimeFormat("en", { timeZone: "UTC", dateStyle: "medium" }).format(Date.UTC(2026, 10, 4))
+    await waitFor(() => expect(groupNames()).toEqual([group]))
+    expect(within(screen.getByText(group).closest("li")!).getByText(/Nov 4, 2026, 11:30/)).toBeInTheDocument()
+  })
+
   it("AC-2 puts blank values in a (blank) group, last", async () => {
     grouped()
     await screen.findByText("(blank)")

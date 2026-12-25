@@ -71,8 +71,8 @@ export function NumberField(props: GristFieldProps) {
 }
 
 /** Bool (Toggle). */
-export function BoolField({ id, disabled, value, onChange }: GristFieldProps) {
-  return <Switch id={id} disabled={disabled} checked={value === true} onCheckedChange={(checked) => onChange(checked === true)} />
+export function BoolField({ id, disabled, value, onChange, invalid, describedBy }: GristFieldProps) {
+  return <Switch id={id} disabled={disabled} aria-describedby={invalid ? describedBy : undefined} checked={value === true} onCheckedChange={(checked) => onChange(checked === true)} />
 }
 
 /** Date: the browser's own date box. */
@@ -103,11 +103,11 @@ export function ChoiceField(props: GristFieldProps) {
 }
 
 /** ChoiceList: a button to press per choice, the cell's own values included. */
-export function ChoiceListField({ field, value, onChange, disabled, labelledBy }: GristFieldProps) {
+export function ChoiceListField({ field, value, onChange, disabled, labelledBy, invalid, describedBy }: GristFieldProps) {
   const chosen = Array.isArray(value) ? value : []
   const choices = [...field.choices, ...chosen.filter((choice) => !field.choices.includes(choice))]
   return (
-    <div role="group" aria-labelledby={labelledBy} className="flex flex-wrap gap-1">
+    <div role="group" aria-labelledby={labelledBy} aria-describedby={invalid ? describedBy : undefined} className="flex flex-wrap gap-1">
       {choices.map((choice) => {
         const on = chosen.includes(choice)
         return (

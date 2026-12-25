@@ -1,0 +1,132 @@
+/**
+ * A row's form as it is drawn (use-grist-form.ts holds it): `GristField` is
+ * one of its columns, `GristSave` its Save button. Neither takes a value, an
+ * error or a disabled state: the form knows them, so none can be forgotten.
+ */
+import { gristCellText, useGrist, useMessages, type GristCell, type GristColumnInfo } from "grist-widget-sdk"
+import { LockIcon } from "lucide-react"
+
+import { Button } from "@shared/ui/button"
+
+import { GristField as Control, ReadOnlyField } from "./field"
+import { useFileNames } from "./files"
+import { FilesField } from "./files-field"
+import { messages } from "./messages"
+import type { GristFieldState, GristForm } from "./use-grist-form"
+
+/**
+ * A column of the form: its name, the control its type takes, and under it
+ * why its value can't be written, or, when someone else changed it
+ * meanwhile, both values and the choice between them. A cell the access
+ * rules hide is a line that says so.
+ */
+export function GristField({ form, column }: { form: GristForm; column: GristColumnInfo }) {
+  const t = useMessages(messages)
+  const state = form.field(column.colId)
+  if (!state) return null
+  const { field, id, is, issue, conflict, files } = state
+  const labelId = `${id}-label`
+  const noteId = `${id}-note`
+  const name = (
+    <>
+      {field.label}
+      {state.required ? <span className="font-normal text-muted-foreground"> {t("required")}</span> : null}
+    </>
+  )
+  const control = {
+    field,
+    value: state.value,
+    onChange: state.onChange,
+    id,
+    options: state.options,
+    labels: { none: t("none"), readOnly: t("readOnlyField") },
+    disabled: state.disabled || is === "readOnly",
+    invalid: Boolean(issue ?? conflict),
+    describedBy: noteId,
+    labelledBy: labelId,
+  }
+  return (
+    <div id={`${id}-field`} className="flex flex-col gap-1">
+      {is === "hidden" || field.kind === "choiceList" || field.kind === "files" ? (
+        <span id={labelId} className="text-sm font-medium">
+          {name}
+        </span>
+      ) : (
+        <label htmlFor={id} className="text-sm font-medium">
+          {name}
+        </label>
+      )}
+      {is === "hidden" ? (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <LockIcon className="size-4 shrink-0" aria-hidden />
+          {t("hiddenField")}
+        </p>
+      ) : field.kind === "files" ? (
+        <FilesField key={files.key} {...control} onBusy={files.onBusy} onAdd={files.onAdd} arriving={files.arriving} />
+      ) : is === "readOnly" ? (
+        <ReadOnlyField {...control} value={state.text} />
+      ) : (
+        <Control {...control} />
+      )}
+      {issue ? (
+        <p id={noteId} className="text-xs text-destructive">
+          {typeof issue === "string" ? t(issue) : "unfit" in issue ? t("unfit", { value: issue.unfit }) : t("notSaved", { error: issue.refused })}
+        </p>
+      ) : conflict ? (
+        <div role="alert" className="flex flex-col gap-2 rounded-lg border border-warning/60 bg-warning/15 px-3 py-2 text-sm">
+          <div id={noteId} className="wrap-anywhere whitespace-pre-wrap">
+            <p>{t("changedMeanwhile")}</p>
+            <Value name="theirs" cell={conflict.theirs} state={state} />
+            <Value name="mine" cell={conflict.mine} state={state} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={conflict.takeTheirs}>
+              {t("takeTheirs")}
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={conflict.keepMine}>
+              {t("keepMine")}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/** One of the two values to choose from, in words: a reference by its row's name, files by theirs. */
+function Value({ name, cell, state: { field, options } }: { name: "mine" | "theirs"; cell: GristCell; state: GristFieldState }) {
+  const t = useMessages(messages)
+  const fileName = useFileNames(useGrist().fetchRows, cell.kind === "refs" ? cell.value : [])
+  const text =
+    cell.kind === "bool"
+      ? t(cell.value ? "yes" : "no")
+      : cell.kind === "refs"
+        ? cell.value.map(fileName).join(", ")
+        : ((cell.kind === "ref" && options?.find((row) => row.id === cell.value)?.label) || gristCellText(cell, field))
+  return <p>{t(name, { value: text || t("none") })}</p>
+}
+
+/** Saves the form: off while there is nothing to save, or something to put right first. When Grist refuses, it says why. */
+export function GristSave({ form, onSaved }: { form: GristForm; onSaved?: (rowId: number) => void }) {
+  const t = useMessages(messages)
+  return (
+    <>
+      {form.refused ? (
+        <p role="alert" className="order-first mr-auto text-xs text-destructive">
+          {t("notSaved", { error: form.refused })}
+        </p>
+      ) : null}
+      <Button
+        // Enter in a field presses the form's submit button: here it saves, and the page stays.
+        type="submit"
+        disabled={!form.canSave}
+        onClick={(e) => {
+          e.preventDefault()
+          void form.save().then((rowId) => rowId !== null && onSaved?.(rowId))
+        }}
+      >
+        {t(form.saving ? "saving" : "save")}
+      </Button>
+    </>
+  )
+}

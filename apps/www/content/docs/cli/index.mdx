@@ -409,6 +409,13 @@ It writes into the widget, where its `components.json` says:
   - `files.tsx`, `files-field.tsx`: an attachment's preview and thumbnail,
     and `FilesField`, which lists a cell's files, adds one by a button or a
     drop, and removes one.
+  - `use-grist-form.ts`, `grist-field.tsx`: `useGristForm()`, a record's form,
+    with the `GristField` and `GristSave` that draw it. A field says itself
+    what it holds, why it can't be saved, that it is hidden, or that a
+    colleague changed it meanwhile, with the choice between the two values:
+    it takes no value, no error and no handler. The columns' order, and the
+    ones hidden, required or read-only, come from the widget's options. The
+    widget reads cells (`cells: true` in its declaration).
   - `form.tsx`, `form-state.ts`, `record-sheet.tsx`, `form-settings.tsx`:
     `GristForm`, a record's fields with their validation; `RecordSheet`, the
     side panel that edits one record; `FormFieldsSettings`, where a person

@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState } from "react"
 
-import { defineGristWidget, type GristColumnInfo, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, type GristColumnInfo, useMessages } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 
-import { fieldOf, type Field, type FormValue } from "@shared/grist/fields"
-import { GristForm, formState, formValues, hiddenFields, useFormDraft, useRefOptions } from "@shared/grist/form"
-import { formColumns, FormFieldsSettings, readFormFields, useTableColumns } from "@shared/grist/form-settings"
+import { FormFieldsSettings, readFormFields, useTableColumns } from "@shared/grist/form-settings"
+import { GristField, GristSave } from "@shared/grist/grist-field"
 import { SettingsPanel, useSettings } from "@shared/grist/settings"
+import { useGristForm, useTableRow } from "@shared/grist/use-grist-form"
 import { reportUrl } from "@shared/report-url"
 import { WidgetShell } from "@shared/grist/shell"
 import { messages } from "./messages"
@@ -21,6 +21,7 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "full",
+  cells: true,
   // It shows the row selected in another section: unlinked, it would show one row for good.
   requiredLinking: "target",
   // Grist's "Open configuration" opens the Settings view: the form's fields, when Fields maps none.
@@ -35,17 +36,16 @@ export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const tableId = w.currentTableId
-  // Stable methods (the SDK keeps them across renders), so the effects below run only when their inputs change.
-  const { listColumns, fetchRows } = w
+  // Stable methods (the SDK keeps them across renders), so the effect below runs only when the table changes.
+  const { listColumns } = w
   const mapped = w.mappings.Fields
   const mappedIds = useMemo(() => (Array.isArray(mapped) ? mapped : mapped ? [mapped] : []), [mapped])
   // No field mapped: every column of the table, in the settings' order, without the hidden ones.
   const allColumns = mappedIds.length === 0
 
-  const [columns, setColumns] = useState<Map<string, GristColumnInfo> | null>(null)
+  const [columns, setColumns] = useState<ReadonlyMap<string, GristColumnInfo> | null>(null)
   // New was pressed while this row (or none) was selected; selecting another row leaves the new row's form.
   const [newFrom, setNewFrom] = useState<number | null | undefined>(undefined)
-  const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [savedKey, setSavedKey] = useState<string | null>(null)
 
@@ -54,171 +54,79 @@ export default function App() {
     if (!tableId) return
     let live = true
     listColumns(tableId).then(
-      (cols) => live && setColumns(new Map(cols.map((c) => [c.colId, c]))),
+      (cols) => {
+        if (!live) return
+        setColumns(new Map(cols.map((c) => [c.colId, c])))
+        setError(null)
+      },
       (err: unknown) => live && setError(String(err instanceof Error ? err.message : err)),
     )
     return () => {
       live = false
     }
   }, [listColumns, tableId])
-
-  const formFields = useMemo(() => readFormFields(w.widgetOptions), [w.widgetOptions])
-  const fields = useMemo<Field[]>(() => {
-    if (!columns) return []
-    if (!allColumns) return mappedIds.map((id) => fieldOf(columns.get(id) ?? { colId: id }))
-    return formColumns(columns, formFields).map((c) => fieldOf(c))
-  }, [columns, allColumns, mappedIds, formFields])
-
-  // Grist sends a widget only the mapped columns, a reference as what its
-  // column shows (not the row id), an attachment as its id. So the table's
-  // own rows are read for every column when no field is mapped, and with a
-  // mapping for a reference to edit (its row id) and for attachments (their
-  // names). A mapped reference only shown stays the section's: its text is
-  // there, whatever the person may read of the referenced table.
-  const stored = (f: Field) => allColumns || f.kind === "ref" || f.refTable === "_grist_Attachments"
-  // The rows those fields point to, labelled by the column they show, read
-  // again with the section's rows: a file attached since has its name.
-  const options = useRefOptions(fetchRows, fields.filter(stored), w.records)
-  const locale = useWidgetLanguage()
+  const shown = useMemo(() => (columns ? (allColumns ? [...columns.values()] : mappedIds.map((colId) => columns.get(colId) ?? { colId })) : []), [columns, allColumns, mappedIds])
 
   const record = w.record
-  // The table's own rows, read once and again when its rows change (not on each move of the cursor).
-  const fromTable = allColumns || fields.some(stored)
-  const records = w.records
-  const [refIds, setRefIds] = useState<{ tableId: string; rows: ReadonlyMap<number, Record<string, unknown>> } | null>(null)
-  useEffect(() => {
-    if (!tableId || !fromTable) return
-    let live = true
-    fetchRows(tableId).then(
-      (rows) => live && setRefIds({ tableId, rows: new Map(rows.map((r) => [r.id, r])) }),
-      (err: unknown) => live && setError(t("readFailed", { error: err instanceof Error ? err.message : String(err) })),
-    )
-    return () => {
-      live = false
-    }
-    // t is stable for a locale.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchRows, tableId, fromTable, records])
   const adding = newFrom !== undefined && newFrom === (record?.id ?? null)
   const setAdding = (on: boolean) => setNewFrom(on ? (record?.id ?? null) : undefined)
-
   const key = adding ? NEW : record ? String(record.id) : null
-  const [original, hidden] = useMemo(() => {
-    const ids = refIds && refIds.tableId === tableId && record ? (refIds.rows.get(record.id as number) ?? null) : null
-    const cell = (f: Field) => (stored(f) ? (ids ? ids[f.colId] : null) : (record as Record<string, unknown> | null)?.[f.colId])
-    const read = (f: Field) => ({ cell: adding ? null : cell(f), stored: stored(f) })
-    return [formValues(fields, read, options, locale), hiddenFields(fields, read)] as const
-    // stored() reads allColumns only.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [fields, record, adding, refIds, tableId, allColumns, options, locale])
-  // The row's stored cells are read: what a files field adds to.
-  const read = adding || Boolean(refIds && refIds.tableId === tableId && record && refIds.rows.has(record.id as number))
-  const draft = useFormDraft(key ?? "")
-  const { uploading } = draft
-  const form = formState(fields, original, draft.values, adding, hidden)
-  const { invalid, dirty, cells } = form
 
-  function edit(colId: string, next: FormValue) {
-    setSavedKey(null)
-    draft.edit(colId, next)
-  }
+  // The section says neither the columns that aren't mapped nor, before Grist 1.7.12, the names of a list of references.
+  const table = useTableRow(record?.id)
+  const row = adding ? NEW : table.row
+  const form = useGristForm(row, shown, { mapped: !allColumns })
+  const readError = error ?? (table.error && t("readFailed", { error: table.error }))
 
   function cancel() {
-    setError(null)
-    setSavedKey(null)
-    draft.drop()
+    form.cancel()
     if (adding) setAdding(false)
   }
 
-  async function save(e: FormEvent) {
-    e.preventDefault()
-    if (!key || invalid || !dirty || uploading) return
-    setSaving(true)
-    setError(null)
-    try {
-      if (adding) {
-        const created = await w.table.create({ fields: cells })
-        const id = Array.isArray(created) ? created[0]?.id : created.id
-        draft.drop()
-        setAdding(false)
-        if (id) await w.setCursorPosition({ rowId: id })
-      } else {
-        await w.table.update({ id: record!.id, fields: cells })
-        // The saved references, until the table is read again.
-        setRefIds((r) => {
-          if (!r) return r
-          const rows = new Map(r.rows)
-          rows.set(record!.id as number, { ...rows.get(record!.id as number), ...cells })
-          return { ...r, rows }
-        })
-        draft.drop()
-        setSavedKey(key)
-      }
-    } catch (err) {
-      setError(t("saveFailed", { error: err instanceof Error ? err.message : String(err) }))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  function startNew() {
-    setError(null)
-    setAdding(true)
+  function saved(id: number) {
+    if (!adding) return setSavedKey(String(id))
+    setAdding(false)
+    void w.setCursorPosition({ rowId: id })
   }
 
   if (!key) {
     return (
       <WidgetShell className="items-center justify-center text-center">
         <p className="max-w-sm text-sm text-muted-foreground">{t("noRow")}</p>
-        <Button onClick={startNew}>{t("new")}</Button>
+        <Button onClick={() => setAdding(true)}>{t("new")}</Button>
       </WidgetShell>
     )
   }
 
   return (
     <WidgetShell bare>
-      <form onSubmit={save} className="flex min-h-0 flex-1 flex-col" aria-busy={saving}>
+      <form className="flex min-h-0 flex-1 flex-col" aria-busy={form.saving}>
         <header className="flex items-center gap-2 border-b px-4 py-3">
           <h1 className="flex-1 truncate text-base font-medium">{adding ? t("newTitle") : t("title", { id: record!.id })}</h1>
-          {dirty ? <Badge variant="secondary">{t("unsaved")}</Badge> : savedKey === key ? <Badge variant="outline">{t("saved")}</Badge> : null}
-          <Button type="button" size="sm" variant="ghost" onClick={startNew} disabled={adding}>
+          {form.dirty ? <Badge variant="secondary">{t("unsaved")}</Badge> : savedKey === key ? <Badge variant="outline">{t("saved")}</Badge> : null}
+          <Button type="button" size="sm" variant="ghost" onClick={() => setAdding(true)} disabled={adding}>
             {t("new")}
           </Button>
         </header>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-          {columns === null || (allColumns && !adding && !refIds) ? <p className="text-sm text-muted-foreground">{t("loading")}</p> : null}
-          <GristForm
-            state={form}
-            options={options}
-            onChange={edit}
-            own={(f) =>
-              f.kind === "files"
-                ? {
-                    ...draft.files(f.colId),
-                    // A row not read yet doesn't say it has no file.
-                    none: read ? undefined : t("loading"),
-                    // A file added is uploaded at once and joins the row's files: not to a
-                    // document open read-only, nor before the row's files are read.
-                    disabled: w.readOnly || !read,
-                  }
-                : {}
-            }
-          />
-          {error ? (
+          {readError ? (
             <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription>{readError}</AlertDescription>
             </Alert>
+          ) : !columns || !row ? (
+            <p className="text-sm text-muted-foreground">{t("loading")}</p>
           ) : null}
+          {form.columns.map((column) => (
+            <GristField key={column.colId} form={form} column={column} />
+          ))}
         </div>
 
         <footer className="flex items-center justify-end gap-2 border-t px-4 py-3">
-          <Button type="button" variant="outline" onClick={cancel} disabled={saving || (!dirty && !adding)}>
+          <Button type="button" variant="outline" onClick={cancel} disabled={form.saving || (!form.dirty && !adding)}>
             {t("cancel")}
           </Button>
-          <Button type="submit" disabled={saving || invalid || !dirty || uploading}>
-            {saving ? t("saving") : t("save")}
-          </Button>
+          <GristSave form={form} onSaved={saved} />
         </footer>
       </form>
     </WidgetShell>

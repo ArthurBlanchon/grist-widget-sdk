@@ -167,6 +167,40 @@ describe("inline transport", () => {
     emu.dispose()
   })
 
+  it("sends a Date a row holds as it sends one stored in seconds: a Date decoded, tagged with keepEncoded, seconds from docApi", async () => {
+    const day = Date.UTC(2026, 10, 4) / 1000
+    const emu = createGristEmulator({
+      document: {
+        generatedAt: "1970-01-01T00:00:00.000Z",
+        docName: "Visits",
+        mode: "schema+data",
+        tables: {
+          Visits: {
+            columns: { On: { type: "Date" }, At: { type: "DateTime:Europe/Paris" }, Seen: { type: "Any" } },
+            rows: [{ id: 1, On: new Date(day * 1000), At: new Date((day + 3600) * 1000), Seen: new Date(day * 1000) }],
+          },
+        },
+      },
+    })
+    const g = emu.grist!
+    await g.ready({ requiredAccess: "full" })
+    const [row] = (await g.fetchSelectedTable({ format: "rows", keepEncoded: false })) as Record<string, unknown>[]
+    expect(row.On).toEqual(new Date(day * 1000))
+    expect(row.On).not.toHaveProperty("timezone")
+    expect(row.At).toBeInstanceOf(Date)
+    expect(row.At).toMatchObject({ timezone: "Europe/Paris" })
+    expect((row.At as Date).getTime()).toBe((day + 3600) * 1000)
+    // A date in a column of any type is a date still, as Grist's ["d", …] is.
+    expect(row.Seen).toEqual(new Date(day * 1000))
+    expect(await g.fetchSelectedRecord(1, { keepEncoded: false })).toMatchObject({ On: new Date(day * 1000) })
+    expect(await g.fetchSelectedRecord(1, { keepEncoded: true })).toMatchObject({ On: ["d", day], At: ["D", day + 3600, "Europe/Paris"], Seen: ["d", day] })
+    expect(await g.docApi.fetchTable("Visits")).toMatchObject({ On: [day], At: [day + 3600], Seen: [day] })
+    // The row's own Date is not the one sent: a widget that changes what it reads changes no stored cell.
+    ;(row.On as Date).setTime(0)
+    expect(await g.fetchSelectedRecord(1, { keepEncoded: false })).toMatchObject({ On: new Date(day * 1000) })
+    emu.dispose()
+  })
+
   it("setCursorPos fires onRecord for the new row", async () => {
     const emu = createGristEmulator({ document: presets.todoList() })
     const g = emu.grist!

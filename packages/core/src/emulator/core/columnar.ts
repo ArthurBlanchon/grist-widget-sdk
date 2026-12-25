@@ -86,12 +86,15 @@ export function rowToRecord(
 }
 
 export function encodeForWire(value: unknown, type: string | undefined, keepEncoded: boolean | undefined, raw?: boolean): unknown {
+  // A Date a row holds (a test's `rows`, a write) is sent as one stored in
+  // seconds is, below: the widget reads a Date of its own, never the row's.
   if (value instanceof Date) {
     const epoch = Math.floor(value.getTime() / 1000)
-    if (keepEncoded && !raw) {
+    if (raw) return epoch
+    if (keepEncoded) {
       return type && type.startsWith("DateTime") ? ["D", epoch, type.slice("DateTime:".length) || "UTC"] : ["d", epoch]
     }
-    return epoch
+    return dateOf(epoch, type)
   }
   // A date is stored in seconds. Grist sends it tagged (`reencodeAsAny`), and
   // the plugin API decodes the tag into a Date, a DateTime's with its

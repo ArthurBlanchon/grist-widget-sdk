@@ -42,7 +42,7 @@ with full access: the widget's only network calls.
 
 ## Size
 
-About 156 KB of JavaScript (gzip). The virtualized columns (TanStack
+About 159 KB of JavaScript (gzip). The virtualized columns (TanStack
 Virtual, MIT) are about 11 KB of it, the card's side panel (shadcn's
 Sheet, a Base UI Dialog) about 16 KB, and the panel's files field about
 3 KB; budget 160 KB.

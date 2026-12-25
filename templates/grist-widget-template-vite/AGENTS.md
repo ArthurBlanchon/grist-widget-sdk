@@ -81,6 +81,8 @@ mapping, and rendering all live in `src/app/App.tsx`: that's the file to edit.
   rule (shadcn's `chart` sets a `<style>` through `dangerouslySetInnerHTML`; pass the CSS
   as the element's children instead). Lint sees HTML elements only: a component that
   forwards `href` or `src` (`<BreadcrumbLink href={…}>`) needs `httpUrl(…)` too.
+  It also refuses a cell converted by hand (`Number(row.Price)`, `new Date(row.Due)`):
+  the SDK has read it already, and `Number(null)` turns a hidden amount into 0.
 - **More than one language:** list them in the declaration (`languages: ["en", "fr"]`),
   write the texts with `defineMessages({ en: {…}, fr: {…} })` and read them with
   `const t = useMessages(messages)`, both from `grist-widget-sdk`: the widget then speaks

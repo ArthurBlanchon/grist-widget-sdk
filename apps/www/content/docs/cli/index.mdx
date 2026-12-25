@@ -366,6 +366,10 @@ content attack the person reading it:
   be `javascript:`, and `httpUrl()` keeps `http(s)` only.
 - The `grist` global: a widget reads Grist through the SDK.
 
+They also refuse a cell converted by hand (`grist/no-hand-parsing`), such as
+`Number(row.Price)`, `new Date(row.Due)` or `cell[0] === "L"`: the SDK has
+read it already, and `Number(null)` turns a hidden amount into 0.
+
 A URL the widget made itself (a `blob:` of an attachment it fetched, a
 `mailto:`) says so on the line, for whoever reviews it:
 

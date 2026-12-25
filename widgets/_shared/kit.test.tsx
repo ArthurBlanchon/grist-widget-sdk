@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 // GristChart loads it on demand: read here, its first load isn't in a test's wait.
 import "./grist/chart-view"
-import { add, GristButton, GristChart, GristFilter, GristList, GristPage, GristPanel, GristTable, GristValue, remove, shown, useTable, type GristTableRow } from "./kit"
+import { add, GristButton, GristChart, GristFilter, GristForm, GristList, GristPage, GristPanel, GristTable, GristValue, remove, shown, useTable, type GristTableRow } from "./kit"
 
 afterEach(() => {
   cleanup()
@@ -272,6 +272,24 @@ it("GristPanel follows the row a line opened, and a button in that line isn't a 
     fireEvent.click(button)
   }
   await waitFor(() => expect(stored(1)).toMatchObject({ Cost: 3 }))
+})
+
+it("GristForm adds a row to another table, which is read again, and asks for what it needs", async () => {
+  const { emulator } = open(() => (
+    <>
+      <p>{useTable("Shown").rows.map((row) => row.Column).join()}</p>
+      <GristForm table="Shown" columns={["Column", "On"]} required={["Column"]} submit="Add" />
+    </>
+  ))
+  await screen.findByText("Cost,Title")
+  fireEvent.click(screen.getByRole("switch", { name: "On" }))
+  fireEvent.click(screen.getByRole("button", { name: "Add" }))
+  expect(emulator.state.tables.get("Shown")!.rows).toHaveLength(2)
+
+  fireEvent.change(screen.getByRole("textbox", { name: /Column/ }), { target: { value: "Due" } })
+  fireEvent.click(screen.getByRole("button", { name: "Add" }))
+  expect(await screen.findByText("Cost,Title,Due")).toBeTruthy()
+  expect(emulator.state.tables.get("Shown")!.rows[2]).toMatchObject({ Column: "Due", On: true })
 })
 
 describe("GristChart", () => {

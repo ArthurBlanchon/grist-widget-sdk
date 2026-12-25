@@ -19,6 +19,7 @@ import { promisify } from "node:util"
 
 import { describe, expect, it } from "vitest"
 
+// @ts-expect-error -- a plain JavaScript script, without types
 import { extractDocSnippets, generatedDir } from "../../../../scripts/extract-doc-snippets.mjs"
 
 const execFileAsync = promisify(execFile)
@@ -42,9 +43,8 @@ describe("documented code samples", () => {
         cwd: testsDocsDir,
       })
     } catch (err) {
-      const manifest = JSON.parse(readFileSync(join(generatedDir, "manifest.json"), "utf8"))
-      const stdout = /** @type {{ stdout?: string; stderr?: string }} */ (err).stdout ?? ""
-      const stderr = /** @type {{ stdout?: string; stderr?: string }} */ (err).stderr ?? ""
+      const manifest: { generated: string; source: string; blockIndex: number; skipped?: boolean }[] = JSON.parse(readFileSync(join(generatedDir, "manifest.json"), "utf8"))
+      const { stdout = "", stderr = "" } = err as { stdout?: string; stderr?: string }
       const hint = manifest
         .filter((m) => !m.skipped)
         .map((m) => `  ${m.generated}  <-  ${m.source} (block #${m.blockIndex})`)

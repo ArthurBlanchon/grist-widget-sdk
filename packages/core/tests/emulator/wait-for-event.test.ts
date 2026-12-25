@@ -12,10 +12,7 @@ describe("waitForEvent", () => {
     emu.theme.set("dark")
 
     const event = await pending
-    expect(event.type).toBe("theme-change")
-    expect(event.message).toMatchObject({
-      theme: { appearance: "dark", name: "dark", colors: {} },
-    })
+    expect(event).toMatchObject({ type: "theme-change", message: { theme: { appearance: "dark", name: "dark", colors: {} } } })
     emu.dispose()
   })
 

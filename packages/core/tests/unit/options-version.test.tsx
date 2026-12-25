@@ -7,7 +7,7 @@ import "@testing-library/jest-dom/vitest"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { defineGristWidget } from "../../src/sdk"
-import { OPTIONS_VERSION_KEY, readWidgetOptions, writeWidgetOptions } from "../../src/sdk/runtime/options-version"
+import { OPTIONS_VERSION_KEY, readWidgetOptions, writeWidgetOptions, type OptionsVersioning } from "../../src/sdk/runtime/options-version"
 import { cleanup, renderWithGrist, screen, waitFor } from "../../src/emulator/testing"
 
 afterEach(() => {
@@ -77,7 +77,7 @@ describe("readWidgetOptions", () => {
 })
 
 describe("writeWidgetOptions", () => {
-  const read = (raw: Record<string, unknown> | null, v = v2) => readWidgetOptions(raw, v)
+  const read = (raw: Record<string, unknown> | null, v: OptionsVersioning = v2) => readWidgetOptions(raw, v)
 
   it("writes under the current version; untouched without one", () => {
     expect(writeWidgetOptions({ columns: ["A"] }, read({ columns: "A" }), v2)).toEqual({ columns: ["A"], [OPTIONS_VERSION_KEY]: 2 })

@@ -36,7 +36,7 @@ describe("reading what Grist sends never throws", () => {
 
   it("decodeGristValue, for any cell and column type", () => {
     fc.assert(fc.property(cell, columnType, (value, type) => {
-      decodeGristValue(value, type ? { id: "c", type } : undefined)
+      decodeGristValue(value, type ? { type } : undefined)
     }))
   })
 
@@ -104,7 +104,7 @@ describe("encoding is the inverse of decoding", () => {
       // Safe to call twice on a RefList: an encoded list of ids passes through.
       // Not on a ChoiceList, whose value is always its choices (#133).
       if (type !== "ChoiceList") expect(encodeGristCell(type, encoded)).toEqual(encoded)
-      expect(decodeGristValue(encoded, { id: "c", type })).toEqual(items)
+      expect(decodeGristValue(encoded, { type })).toEqual(items)
       // Read back as useGrist() reads it: Grist sends the list decoded.
       expect(checkGristCell(type, items, { encoded: false })).toEqual({ ok: true, value: items })
     }))

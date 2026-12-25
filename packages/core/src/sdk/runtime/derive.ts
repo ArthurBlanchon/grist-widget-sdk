@@ -6,6 +6,7 @@
 
 import { chromeAccessLabel } from "../chrome-messages"
 import { validateColumnMappings, type ValidateColumnMappingsResult } from "../helpers/grist-mappings"
+import { storeGristValue } from "../helpers/grist-cell"
 import type { GristColumnsToMap, GristRequiredAccess, GristWidgetColumnMap } from "../types"
 import { encodeGristCell, nameOf, typeOf } from "./cells"
 import type { GristRuntimeState } from "./runtime"
@@ -75,19 +76,26 @@ export function deriveColumnMappingStatus(
 export function mapBackPatch(
   patch: Record<string, unknown>,
   mappings: GristWidgetColumnMap,
-  columns?: GristColumnsToMap
+  { columns, cells }: { columns?: GristColumnsToMap; cells?: boolean } = {}
 ): { fields: Record<string, unknown>; skipped: string[] } {
   const fields: Record<string, unknown> = {}
   const skipped: string[] = []
   for (const [name, value] of Object.entries(patch)) {
-    if (value === undefined) continue
+    // `mappedRecord.cells` goes along when a widget writes its record back.
+    if (value === undefined || (cells && name === "cells")) continue
     const real = mappings[name]
     if (Array.isArray(real)) {
       skipped.push(name)
       continue
     }
     const declared = columns?.find((c) => nameOf(c) === name)
-    fields[typeof real === "string" && real ? real : name] = declared ? encodeGristCell(typeOf(declared), value) : value
+    const encode = (type: string | undefined) => {
+      if (!cells) return encodeGristCell(type, value)
+      const store = storeGristValue(value, type)
+      if (!store.ok) throw new Error(`${name}: ${store.message}`)
+      return store.stored
+    }
+    fields[typeof real === "string" && real ? real : name] = declared ? encode(typeOf(declared)) : value
   }
   return { fields, skipped }
 }

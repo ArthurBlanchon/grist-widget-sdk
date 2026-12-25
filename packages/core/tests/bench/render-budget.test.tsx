@@ -75,7 +75,7 @@ function WriteBenchProbe({ onTable }: { onTable: (w: ReturnType<typeof useGrist>
 function SchemaBenchProbe({ onSchema }: { onSchema: (s: ReturnType<typeof useGristSchema>) => void }) {
   const renders = useRenderCount()
   // Reading the document's schema needs full access (the emulator enforces it).
-  const s = useGristSchema({ replicaRowMode: "schema+samples", requiredAccess: "full" })
+  const s = useGristSchema({ replicaRowMode: "schema+samples" })
   onSchema(s)
   return (
     <div data-render-count={renders} data-testid="schema-state">

@@ -220,7 +220,7 @@
     {
       "name": "GristFetchedAttachmentBlob",
       "kind": "type",
-      "summary": "An attachment's bytes, and their content type."
+      "summary": "An attachment's bytes, their content type, and its address."
     },
     {
       "name": "GristFetchSelectedOptions",

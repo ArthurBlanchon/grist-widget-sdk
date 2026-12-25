@@ -69,8 +69,9 @@ columns. With less, it has neither their labels, choices and formats nor
 their types: an empty text or list is `null`, and "soon" in a Date column is
 the text `"soon"`.
 
-`loading` is true until the rows and their columns are read; `GristPage` says
-so by itself.
+`loading` is true until the rows and their columns are read. `GristPage` says
+so by itself; so does a list, a table or a chart that has no row to show while
+a table is being read.
 
 ## Another table of the document
 

@@ -133,7 +133,7 @@ describe("Chart builder", () => {
   it("AC-6 gives the chart's data as a table for screen readers", async () => {
     setup()
     const t = await screen.findByRole("table", { name: "The chart's data" })
-    expect(t).toHaveClass("sr-only")
+    expect(t.parentElement).toHaveClass("sr-only")
     expect(within(t).getAllByRole("rowheader").map((h) => h.textContent)).toEqual(["Jan", "Feb", "(blank)"])
   })
 

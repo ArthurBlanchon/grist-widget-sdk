@@ -1,14 +1,10 @@
 /** Rows as a table, for a widget that reads its own with `useTable()`. */
 import type { ReactNode } from "react"
 
-import { useMessages } from "grist-widget-sdk"
-
 import { cn } from "@shared/lib/utils"
 
-import { kitMessages } from "./kit-messages"
-import { useFirstRows } from "./page"
+import { NoRows, useFirstRows } from "./page"
 import { OpenRow } from "./row-card"
-import { WidgetNote } from "./shell"
 import { columnOf, labelOf, type GristTableRow } from "./table"
 import { GristValue } from "./value"
 
@@ -19,9 +15,8 @@ import { GristValue } from "./value"
  * what else goes there, as a `GristButton`.
  */
 export function GristTable({ rows, columns, empty, onOpen, children }: { rows: readonly GristTableRow[]; columns?: readonly string[]; empty?: ReactNode; onOpen?: (row: GristTableRow) => void; children?: (row: GristTableRow) => ReactNode }) {
-  const t = useMessages(kitMessages)
   const [first, more] = useFirstRows(rows)
-  if (!rows[0]) return <WidgetNote>{empty ?? t("noRows")}</WidgetNote>
+  if (!rows[0]) return <NoRows empty={empty} />
   const model = rows[0]
   const shown = columns ?? Object.keys(model.cells)
   const isNumber = (column: string) => /^(Numeric|Int)$/.test(columnOf(model, column).type ?? "")
@@ -53,7 +48,8 @@ export function GristTable({ rows, columns, empty, onOpen, children }: { rows: r
                   </td>
                 ))}
                 {onOpen || children ? (
-                  <td className="px-3 py-1">
+                  // A press on a button that is off, or in a dialog drawn from here, isn't one on the line.
+                  <td className="px-3 py-1" onClick={(event) => event.stopPropagation()}>
                     <div className="flex items-center justify-end gap-2">
                       {children?.(row)}
                       {onOpen ? <OpenRow row={row} title={shown[0]!} onOpen={onOpen} /> : null}

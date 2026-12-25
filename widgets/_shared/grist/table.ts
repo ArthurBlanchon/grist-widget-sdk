@@ -5,7 +5,7 @@
  * Nothing is decoded here: a value is the SDK's `gristCellValue`, a text its
  * `gristCellText`, and the cell behind them is `row.cells.Price`.
  */
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useSyncExternalStore } from "react"
 
 import { gristCellText, gristCellValue, readGristCell, useGrist, type GristCell, type GristColumnInfo, type GristRow } from "grist-widget-sdk"
 
@@ -89,26 +89,8 @@ function tableRow(row: GristRow, columns: Columns, table?: string): GristTableRo
   return own
 }
 
-type ListColumns = (tableId: string) => Promise<GristColumnInfo[]>
-/** Each table's columns as they were last read, for all the components of a page. */
-const known = new WeakMap<ListColumns, Map<string, { columns: Columns; json: string }>>()
-
-/** The table's columns: the same Map while nothing in them changed, so that its rows stay the same too. */
-async function readColumns(listColumns: ListColumns, tableId: string): Promise<Columns> {
-  // Below full access there are none: a value is read by its cell alone.
-  const list = await listColumns(tableId).catch(() => null)
-  let tables = known.get(listColumns)
-  if (!tables) known.set(listColumns, (tables = new Map()))
-  const was = tables.get(tableId)
-  const json = list ? JSON.stringify(list) : (was?.json ?? "")
-  if (was?.json === json) return was.columns
-  const columns = new Map(list?.map((column) => [column.colId, column]))
-  tables.set(tableId, { columns, json })
-  return columns
-}
-
 /** What the table uses of `useGrist()`, whose rows are cells here. */
-type Grist = { records: GristRow[] | null; currentTableId: string | null; listColumns: ListColumns; listTables: () => Promise<string[]>; fetchRows: (tableId: string) => Promise<GristRow[]> }
+type Grist = { records: GristRow[] | null; currentTableId: string | null; listColumns: (tableId: string) => Promise<GristColumnInfo[]>; listTables: () => Promise<string[]>; fetchRows: (tableId: string) => Promise<GristRow[]> }
 
 /** Another table's rows, all of them, or why there are none. */
 async function readRows({ fetchRows, listTables }: Grist, table: string): Promise<GristRow[]> {
@@ -121,15 +103,106 @@ async function readRows({ fetchRows, listTables }: Grist, table: string): Promis
   }
 }
 
-/** Who shows each table that isn't the widget's own: Grist doesn't say when one changes. */
-const readers = new Map<string, Set<() => void>>()
-/** Reads a table again, for all the components of a page that show it. */
-export const readAgain = (table: string): void => readers.get(table)?.forEach((read) => read())
-
 const NO_ROWS: readonly GristTableRow[] = Object.freeze([])
 const NO_COLUMNS: Columns = new Map()
 
-type Read = { tableId: string; columns: Columns; rows: readonly GristRow[] | null; error?: Error }
+/** What was read of a table: its columns, and its rows unless it is the widget's own, whose rows Grist sends. */
+type Read = { columns: Columns; json: string; rows: readonly GristRow[] | null; error?: Error }
+
+/** A table, read once for all the components that show it. */
+type Reader = {
+  /** Null until it is read. */
+  read: Read | null
+  again: () => void
+  /** Reads it, unless it was with these rows of the widget's own: a change in them may come with one here. */
+  readWith: (records: unknown) => void
+  /** Counts a component that shows it: the last to leave drops it. */
+  use: () => () => void
+}
+
+/** The tables a page shows: another one under its id, the widget's own apart. */
+type Page = { readers: Map<string, Reader>; changed: () => void; subscribe: (show: () => void) => () => void }
+const pages = new WeakMap<Grist["listColumns"], Page>()
+
+function pageOf({ listColumns }: Pick<Grist, "listColumns">): Page {
+  let page = pages.get(listColumns)
+  if (!page) {
+    const shows = new Set<() => void>()
+    const readers: Page["readers"] = new Map()
+    // Grist sends the widget's rows again when a column's type changes, and nothing for a choice added, a format
+    // changed or another table's row: they are read when the person comes back from elsewhere in Grist.
+    const root = document.documentElement
+    const readAll = () => readers.forEach((reader) => reader.again())
+    const subscribe: Page["subscribe"] = (show) => {
+      if (!shows.size) root.addEventListener("pointerenter", readAll)
+      shows.add(show)
+      return () => {
+        shows.delete(show)
+        if (!shows.size) root.removeEventListener("pointerenter", readAll)
+      }
+    }
+    pages.set(listColumns, (page = { readers, subscribe, changed: () => shows.forEach((show) => show()) }))
+  }
+  return page
+}
+
+function readerOf(w: Grist, tableId: string, own: boolean): Reader {
+  const { readers, changed } = pageOf(w)
+  const key = own ? `the widget's ${tableId}` : tableId
+  const known = readers.get(key)
+  if (known) return known
+  let [users, asked, got] = [0, 0, 0]
+  let since: unknown = null
+  const reader: Reader = {
+    read: null,
+    again() {
+      const turn = ++asked
+      const show = (next: Read) => {
+        // One asked for later has answered already.
+        if (turn < got) return
+        got = turn
+        if (next === reader.read) return
+        reader.read = next
+        changed()
+      }
+      // Below full access there are no columns: a value is read by its cell alone.
+      void Promise.all([own ? null : readRows(w, tableId), w.listColumns(tableId).catch(() => null)]).then(
+        ([rows, list]) => {
+          const was = reader.read
+          const json = list ? JSON.stringify(list) : (was?.json ?? "")
+          // The same Map while nothing in them changed, so that the rows made with it stay the same too.
+          const columns = was?.json === json ? was.columns : new Map(list?.map((column) => [column.colId, column]))
+          show(was?.columns === columns && was.rows === rows ? was : { columns, json, rows })
+        },
+        // What was read stays.
+        (error: Error) => show(reader.read?.rows ? reader.read : { columns: NO_COLUMNS, json: "", rows: null, error }),
+      )
+    },
+    readWith(records) {
+      if (records === since) return
+      since = records
+      reader.again()
+    },
+    use() {
+      users++
+      readers.set(key, reader)
+      return () => void (--users || readers.delete(key))
+    },
+  }
+  // From now on: a part drawn below this component already knows that its rows are being read.
+  readers.set(key, reader)
+  return reader
+}
+
+/** Reads another table again, for all the components that show it: Grist doesn't say when it changes. */
+export const readAgain = (w: Pick<Grist, "listColumns">, table: string): void => pageOf(w).readers.get(table)?.again()
+
+/** Whether a table of the page isn't read yet: a part without rows can't say then that there are none, whatever filtered them. */
+export function useReading(): boolean {
+  const w = useGrist() as unknown as Grist
+  const { readers, subscribe } = pageOf(w)
+  return useSyncExternalStore(subscribe, () => [...readers.values()].some(({ read }) => !read)) || !w.records
+}
 
 /**
  * The rows the widget's section shows in Grist, in its order and with its
@@ -142,46 +215,26 @@ type Read = { tableId: string; columns: Columns; rows: readonly GristRow[] | nul
  * part of the kit writes to it; `reload()` does it for any other write.
  */
 export function useTable(table?: string): { rows: readonly GristTableRow[]; columns: Columns; loading: boolean; reload: () => void } {
-  if (table !== undefined && typeof table !== "string") throw new Error("useTable() reads the table this widget shows, and useTable(\"Orders\") the one with that id: it takes nothing else.")
+  if (table !== undefined && (typeof table !== "string" || !table)) throw new Error(`useTable() reads the table this widget shows, and useTable("Orders") the one with that id: it takes nothing else, and was given ${JSON.stringify(table)}.`)
   const w = useGrist() as unknown as Grist
-  const { records, currentTableId, listColumns } = w
+  const { records, currentTableId } = w
   if (records?.[0] && !("cells" in records[0])) throw new Error("useTable() reads cells: declare the widget with `cells: true`.")
   const tableId = table ?? currentTableId
-  const [read, setRead] = useState<Read | null>(null)
+  const reader = tableId ? readerOf(w, tableId, table === undefined) : null
+  const read = useSyncExternalStore(pageOf(w).subscribe, () => reader?.read ?? null)
+  useEffect(() => reader?.use(), [reader])
   useEffect(() => {
     // Before its own rows come, the widget isn't connected.
-    if (!tableId || !records) return
-    let live = true
-    const readIt = () =>
-      void Promise.all([table === undefined ? null : readRows(w, table), readColumns(listColumns, tableId)]).then(
-        ([rows, columns]) => live && setRead((was) => (was?.tableId === tableId && was.columns === columns && was.rows === rows ? was : { tableId, columns, rows })),
-        // What was read stays.
-        (error: Error) => live && setRead((was) => (was?.tableId === tableId && was.rows ? was : { tableId, columns: NO_COLUMNS, rows: null, error })),
-      )
-    readIt()
-    // Grist sends the rows again when a column's type changes, and nothing for a choice added or a
-    // format changed: they are read when the person comes back from the column's panel.
-    const page = document.documentElement
-    page.addEventListener("pointerenter", readIt)
-    const own = readers.get(tableId) ?? new Set()
-    readers.set(tableId, own.add(readIt))
-    return () => {
-      live = false
-      page.removeEventListener("pointerenter", readIt)
-      own.delete(readIt)
-    }
-    // `w` is new at each render: what it reads with stays the same.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [listColumns, tableId, table, records])
-  const here = read?.tableId === tableId ? read : null
-  // Known already when another component of the page read them.
-  const columns = (table === undefined ? tableId && known.get(listColumns)?.get(tableId)?.columns : here?.columns) || null
-  const from = table === undefined ? records : (here?.rows ?? null)
+    if (records) reader?.readWith(records)
+  }, [reader, records])
+  const from = table === undefined ? records : read?.rows
+  const columns = read?.columns
   const rows = useMemo(() => (columns && from ? from.map((row) => tableRow(row, columns, table)) : null), [columns, from, table])
-  const reload = useCallback(() => void (tableId && readAgain(tableId)), [tableId])
-  if (here?.error) throw here.error
-  return { rows: rows ?? NO_ROWS, columns: columns ?? NO_COLUMNS, loading: !rows, reload }
+  if (read?.error) throw read.error
+  return { rows: rows ?? NO_ROWS, columns: columns ?? NO_COLUMNS, loading: !rows, reload: reader?.again ?? nothing }
 }
+
+const nothing = () => {}
 
 /** A cell's text as Grist shows it: a reference's name, a price in its column's format. For a title, a search, a sort. */
 export const shown = (row: GristTableRow, column: string): string => gristCellText(cellOf(row, column), columnOf(row, column))

@@ -21,32 +21,38 @@ export function ChartView({ kind, data, series, text, values, className }: { kin
       <ChartContainer config={config} className={className} data-kind={kind}>
         {chart(kind, data, series, values)}
       </ChartContainer>
-      <table className="sr-only">
-        <caption>{t("chartData")}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{t("chartCategory")}</th>
-            {series.map((s) => (
-              <th key={s.key} scope="col">
-                {s.name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((d) => (
-            <tr key={d.label}>
-              <th scope="row">{d.label}</th>
+      {/* A table keeps its height whatever its class says: hidden by itself, it would make the page scroll. */}
+      <div className="sr-only">
+        <table>
+          <caption>{t("chartData")}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t("chartCategory")}</th>
               {series.map((s) => (
-                <td key={s.key}>{d[s.key] === null ? "—" : text(Number(d[s.key]))}</td>
+                <th key={s.key} scope="col">
+                  {s.name}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.map((d) => (
+              <tr key={d.label}>
+                <th scope="row">{d.label}</th>
+                {series.map((s) => (
+                  <td key={s.key}>{d[s.key] === null ? "—" : text(Number(d[s.key]))}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   )
 }
+
+/** Room for the top label of the value axis: without it, Recharts leaves out the one below. */
+const MARGIN = { top: 12 }
 
 /** A series is drawn through a total it doesn't have (`connectNulls`): a number alone between two of those would not be seen. */
 function chart(kind: ChartKind, data: Datum[], series: Series[], values?: (value: number) => string) {
@@ -64,7 +70,7 @@ function chart(kind: ChartKind, data: Datum[], series: Series[], values?: (value
     case "bar":
     case "stacked":
       return (
-        <BarChart data={data} accessibilityLayer>
+        <BarChart data={data} margin={MARGIN} accessibilityLayer>
           {axes}
           {tooltip}
           {legend}
@@ -75,7 +81,7 @@ function chart(kind: ChartKind, data: Datum[], series: Series[], values?: (value
       )
     case "line":
       return (
-        <LineChart data={data} accessibilityLayer>
+        <LineChart data={data} margin={MARGIN} accessibilityLayer>
           {axes}
           {tooltip}
           {legend}
@@ -86,7 +92,7 @@ function chart(kind: ChartKind, data: Datum[], series: Series[], values?: (value
       )
     case "area":
       return (
-        <AreaChart data={data} accessibilityLayer>
+        <AreaChart data={data} margin={MARGIN} accessibilityLayer>
           {axes}
           {tooltip}
           {legend}
@@ -98,7 +104,7 @@ function chart(kind: ChartKind, data: Datum[], series: Series[], values?: (value
     case "combined":
       // The first series as bars, the others as lines over them.
       return (
-        <ComposedChart data={data} accessibilityLayer>
+        <ComposedChart data={data} margin={MARGIN} accessibilityLayer>
           {axes}
           {tooltip}
           {legend}

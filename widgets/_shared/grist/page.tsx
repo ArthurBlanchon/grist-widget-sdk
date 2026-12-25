@@ -7,7 +7,7 @@ import { Button } from "@shared/ui/button"
 
 import { kitMessages } from "./kit-messages"
 import { WidgetNote, WidgetShell } from "./shell"
-import { useTable } from "./table"
+import { useReading, useTable } from "./table"
 
 /** The page: its title, what goes beside it, and its content, which scrolls. It says so while the table is read. */
 export function GristPage({ title, aside, children }: { title?: ReactNode; aside?: ReactNode; children?: ReactNode }) {
@@ -43,11 +43,16 @@ export function useFirstRows<Row>(rows: readonly Row[]): [readonly Row[], ReactN
   return [rows.slice(0, listed), more]
 }
 
+/** In place of rows, when there are none: that they are being read, or `empty`. */
+export function NoRows({ empty }: { empty?: ReactNode }) {
+  const t = useMessages(kitMessages)
+  return <WidgetNote>{useReading() ? t("loading") : (empty ?? t("noRows"))}</WidgetNote>
+}
+
 /** One block per row, its content laid out in a line that wraps. */
 export function GristList<Row extends { readonly id: number }>({ rows, empty, children }: { rows: readonly Row[]; empty?: ReactNode; children: (row: Row) => ReactNode }) {
-  const t = useMessages(kitMessages)
   const [first, more] = useFirstRows(rows)
-  if (!rows.length) return <WidgetNote>{empty ?? t("noRows")}</WidgetNote>
+  if (!rows.length) return <NoRows empty={empty} />
   return (
     <>
       <ul className="shrink-0 divide-y rounded-lg border bg-card text-card-foreground">

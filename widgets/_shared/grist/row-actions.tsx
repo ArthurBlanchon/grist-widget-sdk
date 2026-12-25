@@ -38,7 +38,7 @@ export function GristButton({ row, set, disabled, children, ...props }: { row: G
       setFailed(error instanceof GristWriteError && error.reason === "conflict" ? t("changedAbove") : t("notSaved", { error: error instanceof Error ? error.message : String(error) }))
     } finally {
       // Written, or changed by someone else: Grist tells the widget of neither.
-      if (table) readAgain(table)
+      if (table) readAgain(w, table)
       setBusy(false)
     }
   }
@@ -49,7 +49,7 @@ export function GristButton({ row, set, disabled, children, ...props }: { row: G
         {children}
       </Button>
       {failed ? (
-        <p role="alert" className="basis-full text-xs text-destructive">
+        <p role="alert" className="basis-full shrink-1000 text-xs text-destructive">
           {failed}
         </p>
       ) : null}

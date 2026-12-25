@@ -2,6 +2,12 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.4.4 (2026-12-25)
+
+- A cell the document's access rules hide from you is written `CENSORED`, as Grist's cell shows it, where it was written `C`.
+- A formula's dictionary, a set and a duration are written as Grist shows them: a letter no longer comes before them (`O, …`, `U, …`), and a record in a dictionary reads `People[2]`.
+- Nothing else changes on screen.
+
 ## 0.4.3 (2026-12-23)
 
 - Fast on a large table: with 5,000 rows, each key typed in the template froze the widget for half a second, and each change in the document for a second and a half. Neither is felt now.

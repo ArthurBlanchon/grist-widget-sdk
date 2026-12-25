@@ -2,6 +2,12 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.6.0 (2026-12-25)
+
+- A group, a pivot heading and a row's label are named as you read the value: a date by its day in your language, a toggle as Yes or No, a number with your decimal mark. A row's label keeps a date and time's time.
+- A date and time groups by its day on its column's time zone, where its label reads it. It grouped by its day in UTC: in a New York column, 11:30 PM on 4 November stood under 5 November.
+- A row that opens on a click has the theme's hover and focus ring.
+
 ## 0.5.1 (2026-12-23)
 
 - Nothing changes on screen.

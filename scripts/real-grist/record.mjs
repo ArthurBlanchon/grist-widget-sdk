@@ -221,8 +221,13 @@ function foldReads(reads, col, rowId) {
   return onlyParticular(cell)
 }
 
-/** Grist reads the text "12" in a date as the 12th of this month: that one would change with the day of the recording. */
-const changesWithTheDay = (col, value, door) => door === "parsed" && col.startsWith("Date") && /^\W*\d/.test(value) && !/\d{4}/.test(value)
+/**
+ * Grist reads a text with a day but no year ("12", "4.5") in a date as one of
+ * the current month or year: the recording says so, not the date, which would
+ * change with the day it is made.
+ */
+const changesWithTheDay = (col, value, door) =>
+  door === "parsed" && col.startsWith("Date") && typeof value === "string" && /^\D*\d{1,2}(\D+\d{1,2})?\D*$/.test(value)
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 /** What Grist tells a widget in its address: the document's language, time zone, currency. */
 const query = (frame) => Object.fromEntries([...new URL(frame.url()).searchParams].sort())
@@ -288,12 +293,12 @@ async function record(gristUrl) {
       WRITTEN.map((col) => [
         col,
         VALUES.map((value, v) => {
-          const [applied, updated, parsed] = doors.map((_, d) => outcomes[doors.length * v + d][col])
+          const [applied, updated, parsed = { changesWithTheDay: true }] = doors.map((_, d) => outcomes[doors.length * v + d][col])
           return {
             write: value,
             ...applied,
             ...(same(updated, applied) ? {} : { update: updated }),
-            ...(!parsed || same(parsed, updated) ? {} : { parsed }),
+            ...(same(parsed, updated) ? {} : { parsed }),
           }
         }),
       ])

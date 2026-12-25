@@ -32,11 +32,11 @@ export function fromNotation(written) {
   if (Array.isArray(written)) return written.map(fromNotation)
   if ("$undefined" in written) return undefined
   if ("$number" in written) return Number(written.$number)
-  if ("$Date" in written) {
-    const date = new Date(written.$Date)
+  const [name] = Object.keys(written)
+  if (/^\$(Grist)?Date(Time)?$/.test(name)) {
+    const date = new Date(written[name] ?? NaN)
     return written.timezone === undefined ? date : Object.assign(date, { timezone: written.timezone })
   }
-  const [name] = Object.keys(written)
   const fields = name?.startsWith("$") ? written[name] : written
   return Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, fromNotation(v)]))
 }
@@ -62,7 +62,10 @@ export const DOORS = {
   applyUserActions: { same: null },
   /** `getTable(tableId).update({ id, fields })`, and `selectedTable`'s. */
   update: { same: "applyUserActions" },
-  /** The same with `{ parseStrings: true }`: Grist reads the text a person types, by the column and the document's locale. */
+  /**
+   * The same with `{ parseStrings: true }`: Grist reads the text a person types, by the column and the document's locale.
+   * `{ "changesWithTheDay": true }`: it reads "12" in a date as the 12th of the current month, so no answer is recorded.
+   */
   parsed: { same: "update" },
 }
 

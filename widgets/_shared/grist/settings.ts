@@ -36,11 +36,12 @@ export type Colour = keyof typeof COLOURS
 
 /** An item of a list: its id, as it is saved, its name, and the dot its colour is. */
 export type ListItem = { id: string; name: string; dot?: { className?: string; style?: CSSProperties } }
-type EachSetting<K> = NumberSetting<K, null> | ColourSetting<K>
+type EachSetting<K> = NumberSetting<K, null> | ColourSetting<K> | SwitchSetting<K>
 /**
  * A list of items: their order, which are shown, and values for each. `order`
  * and `hidden` name the options that hold a list of ids; a key of `each`, the
- * option that holds a value by id. An id in none is shown, last.
+ * option that holds a value by id, or the ids it is on for. An id in none is
+ * shown, last.
  */
 export type ListSetting<K, E> = Words<K> & {
   kind: "list"
@@ -94,7 +95,7 @@ type ValueOf<S> =
   : S extends NumberSetting<string, infer D> ? (D extends number ? number : number | null)
   : S extends TextSetting<string> ? string
   : S extends ColourSetting<string> ? Colour | null
-  : S extends ListSetting<string, infer E> ? { order: string[]; hidden: string[] } & { [P in keyof E]: Record<string, NonNullable<ValueOf<E[P]>>> }
+  : S extends ListSetting<string, infer E> ? { order: string[]; hidden: string[] } & { [P in keyof E]: E[P] extends SwitchSetting<string> ? string[] : Record<string, NonNullable<ValueOf<E[P]>>> }
   : never
 export type SettingsValues<S> = { [P in keyof S]: ValueOf<S[P]> }
 
@@ -139,7 +140,7 @@ export function defineSettings<S extends Readonly<Record<string, AnySetting<stri
         if (setting.kind !== "list") return taken(setting, options?.[key]) ?? setting.default
         const each = Object.entries(setting.each).map(([option, one]) => [
           option,
-          Object.fromEntries(Object.entries(valuesIn(options?.[option])).filter(([, saved]) => taken(one, saved) !== undefined)),
+          one.kind === "switch" ? idsIn(options?.[option]) : Object.fromEntries(Object.entries(valuesIn(options?.[option])).filter(([, saved]) => taken(one, saved) !== undefined)),
         ])
         return { order: idsIn(options?.[setting.order]), hidden: idsIn(options?.[setting.hidden]), ...Object.fromEntries(each) }
       }

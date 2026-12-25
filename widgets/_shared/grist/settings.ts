@@ -14,7 +14,8 @@
  * configuration", and saves them.
  *
  * A key is the option's name, in people's documents for good. Every word is a
- * key of the widget's messages, a choice's values too.
+ * key of the widget's messages, a choice's values too. Without messages, for a
+ * widget in one language, the words are the text itself.
  */
 import type { CSSProperties } from "react"
 
@@ -51,7 +52,9 @@ export type ListSetting<K, E> = Words<K> & {
 /** The table's columns, but where the widget maps some to the column `mapped`: there, the mapping decides, and the settings say so (`hint`). */
 type FormItems<K> = { mapped?: string; hint?: K }
 
+/** One of the values `of`, in a list to pick from. */
 export const choice = <const K extends string, const V extends string>(s: Words<K> & { of: readonly V[]; default: NoInfer<V> }): ChoiceSetting<K, V> => ({ kind: "choice", ...s })
+/** A switch: true or false. */
 export const onOff = <const K extends string>(s: Words<K> & { default: boolean }): SwitchSetting<K> => ({ kind: "switch", ...s })
 /** A number, typed as in a cell of the document; one with a `max` has a `min`. Without a default, it may be left empty: null. */
 export const number = <const K extends string, D extends number | null = null>(
@@ -122,11 +125,15 @@ export const idsIn = (saved: unknown): string[] => (Array.isArray(saved) ? [...n
 /** The values an option holds, by id. */
 export const valuesIn = (saved: unknown): Readonly<Record<string, unknown>> => (saved && typeof saved === "object" && !Array.isArray(saved) ? (saved as Record<string, unknown>) : {})
 
-/** Declares a widget's settings, in the order they are drawn. */
-export function defineSettings<K extends string, const S extends Readonly<Record<string, AnySetting<K>>>>(messages: Readonly<Record<string, GristMessages<K>>>, settings: S): Settings<S> {
+/** Declares a widget's settings, in the order they are drawn: their words are keys of `messages`, or, without any, the text itself. */
+export function defineSettings<const S extends Readonly<Record<string, AnySetting<string>>>>(settings: S): Settings<S>
+export function defineSettings<K extends string, const S extends Readonly<Record<string, AnySetting<K>>>>(messages: Readonly<Record<string, GristMessages<K>>>, settings: S): Settings<S>
+export function defineSettings<S extends Readonly<Record<string, AnySetting<string>>>>(...given: [S] | [Readonly<Record<string, GristMessages>>, S]): Settings<S> {
+  // The SDK says a word it has no message for as it is.
+  const [messages, settings] = given.length === 1 ? [{}, given[0]] : given
   return {
     all: settings,
-    messages: messages as Settings<S>["messages"],
+    messages,
     read: (options) => {
       const value = (key: string, setting: AnySetting<string>) => {
         if (setting.kind !== "list") return taken(setting, options?.[key]) ?? setting.default

@@ -15,7 +15,7 @@ import { isHyperlink, linkOf } from "@shared/links"
 import { Badge } from "@shared/ui/badge"
 
 import { kitMessages } from "./kit-messages"
-import { cellOf, columnOf, type GristTableRow } from "./table"
+import { cellOf, columnOf, labelOf, type GristTableRow } from "./table"
 
 /**
  * One cell of a row that `useTable()` gives. `label` is what to call it
@@ -28,7 +28,7 @@ export function GristValue({ row, column, label, strong = false }: { row: GristT
   if (label === undefined) return body
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5">
-      <span className="text-muted-foreground">{label === true ? info.label?.trim() || column : label}</span>
+      <span className="text-muted-foreground">{label === true ? labelOf(row, column) : label}</span>
       {body}
     </span>
   )
@@ -88,7 +88,8 @@ function Value({ cell, column }: { cell: GristCell; column: GristColumnInfo }): 
       </a>
     )
   }
-  return <span className="wrap-anywhere whitespace-pre-line">{text}</span>
+  // An amount or a date cut in two lines reads as two.
+  return <span className={cell.kind === "number" || cell.kind === "date" ? "whitespace-nowrap" : "wrap-anywhere whitespace-pre-line"}>{text}</span>
 }
 
 function Quiet({ className, children }: { className?: string; children: ReactNode }) {

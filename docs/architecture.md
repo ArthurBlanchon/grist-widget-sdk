@@ -118,7 +118,8 @@ break the docs deploy.
   template: what `grist/` imports, written by the site's build
   (`scripts/widgets/registry.mjs`).
 - **The kit**, `grist-widget-sdk/kit`, is the part of it a widget imports
-  (`widgets/_shared/kit.ts`), built into the npm package from the same files
+  (`widgets/_shared/kit.ts`, and `kit-settings.ts` for `/kit/settings`),
+  built into the npm package from the same files
   (`packages/core/tsup.kit.config.ts`).
 - **A release is built once** into the `widgets-dist` branch, which keeps
   every one. A document installs the major's channel, `/v<major>/`; `/dev/`
@@ -168,7 +169,8 @@ record.
 9. **Types are API.** A type-only change is an API change, versioned like
    behaviour ([versioning policy](https://gristwidgets.com/docs/sdk/api/versioning)).
 10. **One package, a few entry points:** `grist-widget-sdk`, `/app`,
-    `/actions`, `/emulator`, `/emulator/testing`, and the TypeScript
+    `/actions`, `/kit` (with `/kit/settings`, and shadcn's components under
+    `/kit/ui/`), `/emulator`, `/emulator/testing`, and the TypeScript
     configurations `/tsconfig/app.json` and `/tsconfig/node.json`. A
     widget's runtime path has no validation library: extra rules come
     through Standard Schema, from the library the widget already uses.

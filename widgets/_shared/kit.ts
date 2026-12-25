@@ -7,3 +7,7 @@ export { add, remove, shown, today, useTable, type GristTableRow } from "./grist
 export { GristList, GristPage } from "./grist/page"
 export { GristValue } from "./grist/value"
 export { GristButton, GristFilter } from "./grist/row-actions"
+export { GristTable } from "./grist/row-table"
+export { GristCard } from "./grist/row-card"
+export { GristPanel } from "./grist/row-panel"
+export { GristChart } from "./grist/row-chart"

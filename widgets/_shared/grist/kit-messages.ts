@@ -11,6 +11,13 @@ export const kitMessages = defineMessages({
     files: { one: "{n} file", other: "{n} files" },
     noRows: "No rows.",
     showMore: "Show {n} more ({left} not shown)",
+    openRow: "Open {name}",
+    // A chart.
+    blank: "(blank)",
+    other: "Other",
+    chartCategory: "Category",
+    chartData: "The chart's data",
+    chartCount: "Number of rows",
   },
   fr: {
     ...messages.fr,
@@ -19,5 +26,11 @@ export const kitMessages = defineMessages({
     files: { one: "{n} fichier", other: "{n} fichiers" },
     noRows: "Aucune ligne.",
     showMore: "En montrer {n} de plus ({left} non montrées)",
+    openRow: "Ouvrir {name}",
+    blank: "(vide)",
+    other: "Autres",
+    chartCategory: "Catégorie",
+    chartData: "Les données du graphique",
+    chartCount: "Nombre de lignes",
   },
 })

@@ -22,8 +22,8 @@ export type GristInputIssue = "notNumber" | "notInteger" | "integerOutOfRange" |
 /** What `parseGristInput` returns: the value (a Date column's is its day, `"2026-03-16"`; a DateTime's a `Date`), or why there is none. */
 export type GristInputResult = { ok: true; value: string | number | boolean | Date | null } | { ok: false; issue: GristInputIssue }
 
-/** The settings Grist writes in the widget's address, whatever its access; null outside Grist. */
-function documentSettings(): GristDocumentSettings | null {
+/** @internal The settings Grist writes in the widget's address, whatever its access; null outside Grist. */
+export function documentSettings(): GristDocumentSettings | null {
   const locale = gristUrlParam("culture")
   if (!locale) return null
   const currency = gristUrlParam("currency")
@@ -44,7 +44,8 @@ const clocks = new Map<string, Intl.DateTimeFormat>()
 const CURRENCIES =
   " ADEUR AED AFN AGXCD ALL AMD ARS ATEUR AUD AWG AZN BAM BDT BEEUR BGN BHD BOB BRL BTN BWP BYR CAD CDF CHF CLP CNY COP CRC CUP CYEUR CZK DEEUR DJF DKK DOP DZD ECUSD EEEUR EGP ERN ESEUR ETB FIEUR FODKK FREUR GBP GEL GHS GLDKK GREUR GTQ HKD HNL HRK HUF IDR IEEUR ILS INR IQD IRR ISK ITEUR JOD JPY KES KGS KHR KRW KWD KZT LAK LBP LICHF LKR LTL LUEUR LVL LYD MAD MEEUR MGA MKD MMK MNT MTEUR MUR MXN MYR NGN NIO NLEUR NOK NPR NZD OMR PAB PEN PHP PKR PLN PRUSD PTEUR PYG QAR RON RSD RUB RWF SAR SCR SDG SEK SGD SIEUR SKEUR SNXOF SOS SSP SVC SYP THB TJS TMT TND TOP TRY TWD TZS UAH UGX USD UYU UZS VEF VND YER ZAR ZMK ZWL "
 
-function currencyOf(locale: string): string {
+/** @internal The currency of a locale's region. */
+export function currencyOf(locale: string): string {
   const at = CURRENCIES.indexOf(` ${locale.slice(-2).toUpperCase()}`)
   return at < 0 ? "USD" : CURRENCIES.slice(at + 1, CURRENCIES.indexOf(" ", at + 1)).slice(-3)
 }
@@ -115,7 +116,8 @@ function readNumber(text: string, s: Signs | null): number | null {
 
 // Dates: milliseconds since the epoch, a day at midnight UTC.
 
-const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
+/** @internal */
+export const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
 const PARTS: Record<string, RegExp> = { YYYY: /\d{4}/y, YY: /\d\d/y, M: /\d\d?/y, MMM: /[a-zA-Z]+/y, MMMM: /[a-zA-Z]+/y, D: /\d\d?/y, Do: /\d\d?(?:st|nd|rd|th)/y, " ": / /y }
 /** What Grist reads besides the column's format, in words or the year first: nothing that could swap the day and the month. */
 const FORMATS =
@@ -171,8 +173,8 @@ function readDay(text: string, dateFormat: string): number | null {
   return null
 }
 
-/** How far the clock of a time zone is from UTC at an instant; UTC for a zone this browser doesn't know. */
-function offsetAt(t: number, timeZone: string): number {
+/** @internal How far the clock of a time zone is from UTC at an instant; UTC for a zone this browser doesn't know. */
+export function offsetAt(t: number, timeZone: string): number {
   let clock = clocks.get(timeZone)
   if (!clock) {
     const make = (zone: string) =>

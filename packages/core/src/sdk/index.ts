@@ -116,6 +116,10 @@ export {
 } from "./runtime/cells"
 export type { GristApi } from "./runtime/api"
 
+// A cell: what it holds, and its text as Grist writes it
+export { readGristCell, type GristCell } from "./helpers/grist-cell"
+export { gristCellText, type GristTextColumn } from "./helpers/grist-cell-text"
+
 // What a person types for a cell, read as Grist reads it
 export {
   gristInputText,

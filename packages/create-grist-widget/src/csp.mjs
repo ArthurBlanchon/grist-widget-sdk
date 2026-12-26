@@ -99,7 +99,7 @@ export function specValue(specText, key) {
   const front = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? ""
   for (const line of front.split("\n")) {
     const kv = /^([\w-]+):[ \t]*(.*)$/.exec(line.trim())
-    if (kv && kv[1] === key) return kv[2].trim()
+    if (kv && kv[1] === key) return kv[2].trim().replace(/^(["'])(.*)\1$/, "$2")
   }
   return ""
 }

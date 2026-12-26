@@ -89,11 +89,12 @@ function chart(kind: ChartKind, data: Datum[], series: Series[], text: (value: n
     )
   }
   if (kind === "radar") {
+    const names = data.some((d) => d.label.length * LETTER > AROUND.left) ? 8 : 12
     return (
       <RadarChart data={data} margin={AROUND} outerRadius="100%">
         {tooltip}
         <PolarGrid />
-        <PolarAngleAxis dataKey="label" tick={(at) => <NameAround {...at} count={data.length} />} />
+        <PolarAngleAxis dataKey="label" tick={(at) => <NameAround {...at} count={data.length} every={Math.ceil(data.length / names)} />} />
         {series.map((s) => (
           <Radar connectNulls key={s.key} dataKey={s.key} name={s.name} stroke={colour(s)} fill={colour(s)} fillOpacity={0.15} />
         ))}
@@ -115,7 +116,7 @@ function chart(kind: ChartKind, data: Datum[], series: Series[], text: (value: n
         const named = { dataKey: s.key, name: s.name, fill: colour(s) }
         // Combined: the first series as bars, the others as lines over them.
         if (bars || (kind === "combined" && i === 0)) {
-          const shape = kind === "stacked" ? { stackId: "all", stroke: "var(--background)" } : { radius: lying ? END.right : END.top }
+          const shape = kind === "stacked" ? { stackId: "all", stroke: data.length > MAX_CATEGORIES ? undefined : "var(--background)" } : { radius: lying ? END.right : END.top }
           return <Bar key={s.key} {...named} {...shape} maxBarSize={kind === "bar" && series.length > 1 ? undefined : 40} />
         }
         // Drawn through a total it doesn't have (`connectNulls`): a number alone between two of those would not be seen.
@@ -133,8 +134,7 @@ const NAME = 24
 /** A letter's width, and what a slanted name takes of the axis. */
 const LETTER = 6.5
 const SLANTED = 17
-/** The names a radar shows around it at most, and their room. */
-const NAMES_AROUND = 12
+/** The room of the names around a radar: 12 at most, 8 when one takes two lines. */
 const AROUND = { top: 32, right: 80, bottom: 32, left: 80 }
 
 const cut = (name: string, letters: number) => (name.length > letters ? `${name.slice(0, Math.max(1, letters - 1)).trimEnd()}…` : name)
@@ -172,10 +172,9 @@ function NamesBeside({ count }: { count: number }) {
   return <YAxis type="category" dataKey="label" tickLine={false} axisLine={false} width="auto" interval={height / count > 12 ? 0 : "equidistantPreserveStart"} minTickGap={0} tickFormatter={short} />
 }
 
-/** A category around a radar, on two lines at most: one in so many, evenly, the last not beside the first. Recharts measures it in its `style` only. */
-function NameAround({ x, y, index, payload, textAnchor, count }: { x: number | string; y: number | string; index: number; payload: { value: string }; textAnchor?: string; count: number }) {
+/** A category around a radar, on two lines at most: one in `every`, the last not beside the first. Recharts measures it in its `style` only. */
+function NameAround({ x, y, index, payload, textAnchor, count, every }: { x: number | string; y: number | string; index: number; payload: { value: string }; textAnchor?: string; count: number; every: number }) {
   const width = useChartWidth() ?? 0
-  const every = Math.ceil(count / NAMES_AROUND)
   if (index % every || index + every > count) return null
   const at = Number(x)
   return (

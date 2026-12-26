@@ -344,10 +344,16 @@ function Items({ setting, items, locked, options, save, refused, t, g }: ListPro
     const { [id]: _, ...others } = valuesIn(options[option])
     save({ [option]: value === null ? others : { ...others, [id]: value } })
   }
+  /** Adds an id to an option's list, or takes it out. */
+  const mark = (option: string, id: string, on: boolean) => {
+    const others = idsIn(options[option]).filter((other) => other !== id)
+    save({ [option]: on ? [...others, id] : others })
+  }
 
   const heads = [...each.map(([, one]) => t(one.label)), g("itemShown"), g("itemOrder")]
+  // In a narrow panel, sooner with many controls, a name goes above them; they stay under their words.
+  const above = heads.length > 4 ? { row: "@max-xs:[&>:nth-child(2)]:col-start-2", name: "@max-xs:col-span-full" } : { row: "@max-2xs:[&>:nth-child(2)]:col-start-2", name: "@max-2xs:col-span-full" }
   return (
-    // In a very narrow panel, a name goes above its controls, which stay under their words.
     <div className="@container flex flex-col gap-2">
       {setting.hint ? <Hint>{t(setting.hint)}</Hint> : null}
       <ul key={resets} ref={list} className="grid gap-x-1.5" style={{ gridTemplateColumns: `minmax(0, 1fr) repeat(${heads.length}, auto)` }}>
@@ -365,7 +371,7 @@ function Items({ setting, items, locked, options, save, refused, t, g }: ListPro
           return (
             <li
               key={id}
-              className="col-span-full grid min-h-8 grid-cols-subgrid items-center border-b py-0.5 last:border-b-0 @max-2xs:[&>:nth-child(2)]:col-start-2"
+              className={cn("col-span-full grid min-h-8 grid-cols-subgrid items-center border-b py-0.5 last:border-b-0", above.row)}
               onKeyDown={(e) => {
                 // Escape closes the colours; a second one leaves the settings.
                 if (e.key !== "Escape" || open !== id || e.defaultPrevented) return
@@ -374,14 +380,15 @@ function Items({ setting, items, locked, options, save, refused, t, g }: ListPro
                 e.currentTarget.querySelector<HTMLElement>("[aria-expanded]")?.focus()
               }}
             >
-              <span className={cn("min-w-0 wrap-anywhere @max-2xs:col-span-full", !shown && "text-muted-foreground")}>{name}</span>
+              <span className={cn("min-w-0 wrap-anywhere", above.name, !shown && "text-muted-foreground")}>{name}</span>
               {each.map(([option, one]) => {
+                if (one.kind === "switch") return <Switch key={option} {...named(t(one.label))} size="sm" className="justify-self-center" checked={idsIn(options[option]).includes(id)} disabled={locked} onCheckedChange={(on) => mark(option, id, on)} />
                 const value = taken(one, valuesIn(options[option])[id]) ?? null
                 return one.kind === "number" ? (
                   <Typed
                     key={option}
                     {...named(t(one.label))}
-                    className="h-7 w-14"
+                    className="h-7 w-12"
                     disabled={locked}
                     setting={one}
                     value={value as number | null}
@@ -402,7 +409,7 @@ function Items({ setting, items, locked, options, save, refused, t, g }: ListPro
                 className="justify-self-center"
                 checked={shown}
                 disabled={locked}
-                onCheckedChange={() => save({ [setting.hidden]: shown ? [...hidden, id] : hidden.filter((other) => other !== id) })}
+                onCheckedChange={(on) => mark(setting.hidden, id, !on)}
               />
               <span className="flex">
                 {/* Still focused once it is at an end: the other way is one Tab away. */}

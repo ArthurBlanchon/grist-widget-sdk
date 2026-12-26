@@ -17,14 +17,14 @@ import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { reportUrl } from "@shared/report-url"
 import { useTableColumns } from "@shared/grist/form-settings"
 import { RecordSheet } from "@shared/grist/record-sheet"
-import { colour, defineSettings, formFields, list, number, type ListItem } from "@shared/grist/settings"
+import { colour, defineSettings, formFields, list, number, onOff, type ListItem } from "@shared/grist/settings"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, XIcon } from "lucide-react"
 
 import { CardList } from "./card-list"
 import { columnPaint } from "./colours"
-import { fold, NO_VIEW, useRememberedView } from "./view"
+import { fold, foldedIn, NO_VIEW, useRememberedView } from "./view"
 import { CardFields, type CardField } from "./card-fields"
 import {
   boardColumns,
@@ -33,7 +33,6 @@ import {
   moveColumn,
   neighbour,
   positionAt,
-  readCollapsed,
 } from "./board"
 import { messages } from "./messages"
 
@@ -197,7 +196,7 @@ export default function App() {
   const stripe = (card: Card) => (colorStyles ? (card.color ? colorStyles.get(card.color)?.fillColor : undefined) : styles.get(card.status)?.fillColor)
 
   // The columns as the settings set them: their order, those hidden (#179), their limits and their colours.
-  const { order, hidden, limits, colours } = settings.read(w.widgetOptions).board
+  const { order, hidden, limits, colours, collapsed: opensFolded } = settings.read(w.widgetOptions).board
   const columns = columnsOf(order, isChoice || refStatuses ? choices : null, cards.map((c) => c.status))
   // A hidden column isn't shown, nor its cards, nor offered as a move.
   const shownColumns = columns.filter((status) => !hidden.includes(status))
@@ -404,7 +403,7 @@ export default function App() {
   const [grabbed, setGrabbed] = useState<{ id: number; status: string; position: number | null; lane: string } | null>(null)
   // The card last focused: its column's Tab stop (#169).
   const [focusedId, setFocusedId] = useState<number | null>(null)
-  const collapsed = readCollapsed(w.widgetOptions)
+  const collapsed = foldedIn(view, opensFolded)
   const visibleColumns = shownColumns.slice(0, COLUMNS_SHOWN)
   /** The cards a column (in a lane) lists: those the person's view lets through; none in a collapsed column. */
   const listedCards = (status: string, lane: string | null = null) => (collapsed.includes(status) ? [] : shownCards(status, lane))
@@ -516,7 +515,7 @@ export default function App() {
   }
 
   const toggleCollapsed = (status: string) =>
-    void save(() => w.patchWidgetOptions({ collapsed: collapsed.includes(status) ? collapsed.filter((c) => c !== status) : [...collapsed, status] }))
+    setView({ ...view, folded: { from: opensFolded, now: collapsed.includes(status) ? collapsed.filter((c) => c !== status) : [...collapsed, status] } })
 
   /** The dot by a column's name, in its colour. */
   const dotProps = (status: string) => {
@@ -900,7 +899,7 @@ export default function App() {
             </>
           ) : null}
           {filtering ? (
-            <Button size="xs" variant="ghost" className="ml-auto" onClick={() => setView(NO_VIEW)}>
+            <Button size="xs" variant="ghost" className="ml-auto" onClick={() => setView({ ...NO_VIEW, folded: view.folded })}>
               <XIcon />
               {t("showAll")}
             </Button>
@@ -1069,7 +1068,7 @@ export const settings = defineSettings(messages, {
     items: useBoardColumns,
     order: "columns",
     hidden: "hidden",
-    each: { limits: number({ label: "limit", whole: true, min: 1 }), colours: colour({ label: "colour" }) },
+    each: { limits: number({ label: "limit", whole: true, min: 1 }), colours: colour({ label: "colour" }), collapsed: onOff({ label: "folded", default: false }) },
   }),
   form: formFields({ label: "formTitle", hint: "formHint" }),
 })

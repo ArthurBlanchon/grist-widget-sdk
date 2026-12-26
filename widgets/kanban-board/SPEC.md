@@ -178,8 +178,10 @@ SDK, about 1 KB; budget 171 KB.
   when Position is mapped. Space or Enter drops it there; Escape puts it
   back where it was picked up.
 - **AC-29** Given a column, its collapse button narrows it to its name and
-  count, and the button opens it again. The collapsed columns are saved in
-  the widget's options: the board opens the same way for everyone.
+  count, and the button opens it again. This is for that person: kept in
+  their browser, where it has a storage for the widget, and in no option.
+  The widget's settings say which columns are collapsed when the board
+  opens, for everyone; when that changes, each board follows it.
 - **AC-30** Given a limit set for a column in the widget's settings, its
   count shows as "n / limit", flagged once there are more cards than the
   limit. A move into it is never blocked.

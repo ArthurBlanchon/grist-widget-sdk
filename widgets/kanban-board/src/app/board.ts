@@ -10,12 +10,6 @@ export function boardColumns(order: readonly string[], statuses: readonly string
   return columns
 }
 
-/** The columns collapsed to their name and count, saved in the widget's options (#169). */
-export function readCollapsed(options: Record<string, unknown> | null): string[] {
-  const saved = options?.collapsed
-  return Array.isArray(saved) ? saved.filter((c): c is string => typeof c === "string") : []
-}
-
 /**
  * `columns` with `status` moved one place left (-1) or right (1) among those
  * the board shows, over any `hidden` ones on the way, kept within the board.

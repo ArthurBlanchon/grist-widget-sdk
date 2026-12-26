@@ -87,7 +87,7 @@ describe("Document template", () => {
   it("AC-4 leaves an unknown placeholder visible, and lists the columns in the editor", async () => {
     setup("<p>{{Cliant}}</p>")
     await shown("<mark title=\"unknown column\">{{Cliant}}</mark>")
-    expect(screen.getByText("No column is called: Cliant")).toBeInTheDocument()
+    expect(screen.getByText("Not a column of this table, or one hidden from you: Cliant")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Edit template" }))
     const listed = screen.getByText(/^Columns: /).textContent!.replace("Columns: ", "").split(", ")
     expect(listed.sort()).toEqual(["Amount", "Client", "Issued", "Items", "Note"])

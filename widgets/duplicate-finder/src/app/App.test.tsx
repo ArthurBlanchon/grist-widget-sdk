@@ -6,7 +6,7 @@ import { readGristCell, type GristReplicaDocument, type GristReplicaRow } from "
 import App, { widget } from "./App"
 import { findGroups } from "./match"
 import { demo } from "./demo"
-import { planMerge } from "./merge"
+import { columnReport, planMerge } from "./merge"
 
 beforeAll(installJsdomStubs)
 
@@ -241,12 +241,19 @@ describe("Duplicate finder", () => {
     expect(await row("Initial")).toEqual(["1", "0", "1", "—"])
   })
 
-  it("AC-8 counts references to rows that don't exist", async () => {
+  it("AC-8 counts references to rows that don't exist, or that are hidden", async () => {
     setup(["Name"], PEOPLE.map((r) => (r.id === 6 ? { ...r, Manager: 42 } : r)))
     fireEvent.mouseDown(await screen.findByRole("tab", { name: "Column report" }))
     fireEvent.click(screen.getByRole("tab", { name: "Column report" }))
     const table = await screen.findByRole("table")
     await waitFor(() => expect(within(table.querySelector('[data-col="Manager"]') as HTMLElement).getAllByRole("cell").map((c) => c.textContent)).toEqual(["4", "0", "0", "1"]))
+    expect(within(table).getByRole("columnheader", { name: "References to a missing or hidden row" })).toBeInTheDocument()
+  })
+
+  it("AC-8 reports the other columns when the access rules hide the table a reference points to", async () => {
+    const fetchTable = async (id: string) => (id === "People" ? { id: [1], Name: [""], Team: [4] } : Promise.reject(new Error("Blocked by table read access rules")))
+    const report = await columnReport({ listTables: async () => [], listColumns: async () => [{ colId: "Name", type: "Text" }, { colId: "Team", type: "Ref:Teams" }], fetchTable }, "People")
+    expect(report).toMatchObject([{ colId: "Name", blank: 1 }, { colId: "Team", blank: 0, broken: null }])
   })
 
   it("AC-9 shows the error, once, when Grist refuses the merge", async () => {

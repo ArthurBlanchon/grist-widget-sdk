@@ -230,6 +230,35 @@ describe("Duplicate finder", () => {
     expect(await planMerge(reader, "People", 1, [2])).toEqual({ refused: "gone", where: ["1"] })
   })
 
+  it.each([
+    ["with the references it moves", undefined, "3 references in Orders move to row 1."],
+    ["in place of 'no reference to move'", [], null],
+  ])("AC-14 says before the merge what a hidden table or column may lose, %s, and nothing to a person who sees them all", async (_, orders, moved) => {
+    const { emulator } = setup(["Name"], PEOPLE.map((r) => ({ ...r, City: "", Manager: 0 })), orders)
+    const ask = async () => {
+      fireEvent.click(await screen.findByRole("radio", { name: "Keep Row 1" }))
+      fireEvent.click(within(groupOf(1)).getByRole("button", { name: "Merge…" }))
+      return screen.findByRole("alertdialog")
+    }
+    const none = "No blank cell to fill and no reference to move."
+    const hidden = "Part of this document is hidden from you"
+    expect(await ask()).toHaveTextContent(moved ?? none)
+    expect(screen.getByRole("alertdialog")).not.toHaveTextContent(hidden)
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+
+    // As Grist sends a hidden column, and each one of a hidden table: without its name nor its table.
+    const docApi = emulator.grist!.docApi
+    const fetchTable = docApi.fetchTable.bind(docApi)
+    const blank: Record<string, unknown> = { id: 99, parentId: 0, type: "Any" }
+    vi.spyOn(docApi, "fetchTable").mockImplementation(async (id: string) => {
+      const sent = (await fetchTable(id)) as Record<string, unknown[]>
+      return id === "_grist_Tables_column" ? Object.fromEntries(Object.entries(sent).map(([key, values]) => [key, [...values, blank[key] ?? ""]])) : sent
+    })
+    expect(await ask()).toHaveTextContent(hidden)
+    if (moved) expect(screen.getByRole("alertdialog")).toHaveTextContent(moved)
+    expect(screen.getByRole("alertdialog")).not.toHaveTextContent(none)
+  })
+
   it("AC-7 reports each column's blank cells, wrong-typed cells and formula errors, a hidden cell as none of them", async () => {
     const people = PEOPLE.map((r) => (r.id === 4 ? { ...r, Score: "n/a" } : r.id === 5 ? { ...r, Initial: ["E", "IndexError"], Score: ["C"] } : r))
     setup(["Name"], people)

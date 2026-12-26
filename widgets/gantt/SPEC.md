@@ -73,11 +73,13 @@ about 1 KB; budget 179 KB.
 - **AC-5** Given a bar moved or resized, its row's Start and End are written
   as the days it now covers, its last one included on every scale; an end
   dragged past the other stops there. Given the row's dates changed elsewhere (in the
-  table, in the side panel, by an undo), the bar follows.
+  table, in the side panel, by an undo), the bar follows; put back by a
+  formula of the document, it goes back.
 - **AC-6** Given rows without a start or an end date, they are left out and
   the header says how many.
 - **AC-7** Given the scale buttons, the timeline shows days, weeks or months.
-- **AC-8** Given a write that Grist refuses, the widget shows the error.
+- **AC-8** Given a write that Grist refuses, the widget shows the error, and
+  the bar goes back where it was.
 - **AC-9** Given a browser that prefers French, the widget's text and the
   timeline's dates are in French.
 - **AC-10** Given a title that is HTML, it is shown as text.

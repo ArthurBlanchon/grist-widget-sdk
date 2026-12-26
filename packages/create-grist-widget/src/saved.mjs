@@ -59,7 +59,8 @@ export function savedPage(files, extra = {}) {
   if (beside.length) throw new Error(`saved: the widget's page can't fetch a file once it is in a document, and the build has ${beside.join(", ")}`)
   const parts = [files[PLUGIN_API_FILE], (files[css[0]] ?? "").replace(/@font-face\s*\{[^}]*\}/g, ""), files[js[0]], files["THIRD-PARTY-NOTICES.txt"]]
   const data = gzipSync(JSON.stringify(parts), { level: 9 }).toString("base64")
-  let page = files["index.html"]
+  // A frame shows no icon, and the browser asks for it all the same.
+  let page = files["index.html"].replace(/<link [^>]*rel="[^"]*icon"[^>]*>/g, "")
   const swap = (tag, by) => {
     if (!page.includes(tag)) throw new Error(`saved: the built index.html has no ${tag}`)
     page = page.replace(tag, () => by)

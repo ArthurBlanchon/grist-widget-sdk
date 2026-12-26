@@ -5,7 +5,7 @@ category: maps
 status: beta
 access: read table
 csp: connect-src https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com
-bundle-kb: 416
+bundle-kb: 417
 ---
 
 # Map
@@ -46,7 +46,7 @@ mapped, otherwise countries when Country is.
 
 ## Size
 
-About 414 KB of JavaScript (gzip), budget 416 KB: MapLibre GL is most of
+About 416 KB of JavaScript (gzip), budget 417 KB: MapLibre GL is most of
 it (6.19 brought in `zustand`, +3 KB; 6.21 another 4.5 KB). It loads in a chunk of its own once Grist has answered, so the widget
 shows its first state at once. MapLibre's worker (about 150 KB gzip) is a
 file of its own, loaded in its own thread, outside the budget.

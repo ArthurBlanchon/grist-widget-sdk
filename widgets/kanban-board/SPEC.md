@@ -5,7 +5,7 @@ category: visualisation
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
-bundle-kb: 181
+bundle-kb: 182
 ---
 
 # Kanban board
@@ -42,12 +42,12 @@ with full access: the widget's only network calls.
 
 ## Size
 
-About 176 KB of JavaScript (gzip). The virtualized columns (TanStack
+About 181 KB of JavaScript (gzip). The virtualized columns (TanStack
 Virtual, MIT) are about 11 KB of it, the card's side panel (shadcn's
 Sheet, a Base UI Dialog) about 16 KB, the panel's files field about 3 KB,
 reading what is typed in the panel as Grist does about 3 KB, the settings'
 view, the same in every widget, about 3 KB, and Grist's theme, set by the
-SDK, about 1 KB; budget 177 KB.
+SDK, about 1 KB; budget 182 KB.
 
 ## Acceptance criteria
 
@@ -156,7 +156,10 @@ SDK, about 1 KB; budget 177 KB.
   a row with that title and the column's status, at the column's end when
   Position is mapped. The new card is selected, and the box stays open for
   the next one. Escape closes it, as it does "Add column"'s, and the
-  keyboard is back on its button.
+  keyboard is back on its button. A card that the section doesn't show, since
+  it shows those of a client selected beside it, or of a filter, is said to be
+  added, with a button that opens it: Grist fills in the client in its own
+  views only, and doesn't tell a widget which one is selected.
 - **AC-22** Given an open card, "Delete" asks first; once confirmed, the
   card's row is removed from the table, and a screen reader is told.
 - **AC-23** Given a document open read-only, the panel shows the row's

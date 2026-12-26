@@ -424,6 +424,30 @@ describe("Kanban board", () => {
     expect(within(column("Doing")).getByRole("button", { name: "Add a card" })).toHaveFocus()
   })
 
+  it("AC-21 says that a card it added isn't among those of the selection beside it, and opens it to be linked", async () => {
+    const { emulator } = setupFields()
+    // The section shows Ana's cards, as a list of people beside it filters them.
+    const view = emulator.api.GristView
+    const all = view.fetchSelectedTable.bind(view)
+    vi.spyOn(view, "fetchSelectedTable").mockImplementation(async (options) => {
+      const sent = (await all(options)) as Record<string, unknown[]>
+      const kept = sent.id!.map((id) => row(emulator, id as number)?.Tech === 1)
+      return Object.fromEntries(Object.entries(sent).map(([name, values]) => [name, values.filter((_, i) => kept[i])])) as never
+    })
+    await card(/Book the room/)
+    fireEvent.click(within(column("Doing")).getByRole("button", { name: "Add a card" }))
+    const box = within(column("Doing")).getByRole("textbox", { name: "Title of the new card in Doing" })
+    fireEvent.change(box, { target: { value: "Call the printer" } })
+    fireEvent.submit(box)
+    const said = await screen.findByText(/“Call the printer” is added, but isn't among the cards of this page/)
+    fireEvent.click(within(said.closest<HTMLElement>("[role=alert]")!).getByRole("button", { name: "Open the card" }))
+    const panel = within(await screen.findByRole("dialog", { name: "Call the printer" }))
+    fireEvent.change(await panel.findByLabelText("Helper"), { target: { value: "1" } })
+    fireEvent.click(panel.getByRole("button", { name: "Save" }))
+    expect(await card(/Call the printer/)).toBeInTheDocument()
+    expect(screen.queryByText(/is added, but/)).not.toBeInTheDocument()
+  })
+
   it("AC-22 asks before deleting a card, then removes its row (#167)", async () => {
     const { emulator } = setupFields()
     fireEvent.keyDown(await card(/Pay the caterer/), { key: "Enter" })

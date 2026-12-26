@@ -67,6 +67,7 @@ const cellKey = (status: string, lane: string | null) => (lane === null ? status
 const COLUMNS_SHOWN = 20
 /** Lanes a board shows. */
 const LANES_SHOWN = 20
+type Named = Pick<Card, "id" | "title">
 
 export default function App() {
   const w = widget.useGrist()
@@ -74,7 +75,10 @@ export default function App() {
   const g = useMessages(shared)
   const [error, setError] = useState<string | null>(null)
   // The card open in the side panel, wherever Grist's cursor goes meanwhile: what is typed there is this card's.
-  const [openId, setOpenId] = useState<number | null>(null)
+  const [opened, setOpened] = useState<Named | null>(null)
+  // The last card added, when the section doesn't show it: Grist's own views fill in what links a new row to the
+  // selection beside them, a client for example, and don't tell a widget which one that is.
+  const [added, setAdded] = useState<Named | null>(null)
 
   const tableId = w.currentTableId
   const [schemaVersion, setSchemaVersion] = useState(0)
@@ -153,7 +157,6 @@ export default function App() {
   // Each column's colour: Auto (Grist's choice colours, else the theme's categories), or set in the settings.
   const columnColour = (status: string) => columnPaint(status, { styles, columns, colours })
   const outsideChoices = (status: string) => isChoice && status !== "" && !choices?.includes(status)
-  const collisions = mappingCollisions(w.mappings)
   // Past its due date, unless in the last column, where finished work goes. A Date is a day on the document's clock, as in its formulas: due today isn't late.
   // oxlint-disable-next-line react/purity -- read at each render: a card becomes late as time passes
   const [now, day] = [new Date(), today()]
@@ -180,6 +183,7 @@ export default function App() {
   async function save(write: () => Promise<unknown>): Promise<boolean> {
     setError(null)
     setAnnouncement("")
+    setAdded(null)
     try {
       await write()
       return true
@@ -189,8 +193,14 @@ export default function App() {
     }
   }
 
-  /** What went wrong: the last change, or a table without which the board isn't whole. */
-  const said = [error, table.error, refUnread && t("statusesUnread", { error: refUnread })].filter((why) => why !== null)
+  const apart = added && !fromRows.some((c) => c.id === added.id) ? added : null
+  /** What went wrong: the last change, a table without which the board isn't whole, a column mapped twice. */
+  const said = [
+    error,
+    table.error,
+    refUnread && t("statusesUnread", { error: refUnread }),
+    ...mappingCollisions(w.mappings).map(({ column, fields }) => t("mappingCollision", { column, fields: fields.join(", ") })),
+  ].filter((why) => why !== null)
 
   /** A column's cards, in the order the board shows them. */
   const columnCards = (status: string) => {
@@ -258,7 +268,7 @@ export default function App() {
   /** Selects the card and opens its row in the side panel. */
   function openCard(card: Card) {
     void w.setCursorPosition({ rowId: card.id })
-    setOpenId(card.id)
+    setOpened(card)
   }
 
   /** A new row in `status`'s column, at its end, then selected; the box stays open for the next. */
@@ -272,7 +282,8 @@ export default function App() {
         ...(hasPosition ? { Position: positionAt(cell, null) } : {}),
         ...(lane !== null && lane !== "" ? { Lane: written(lane) } : {}),
       }, { alert: false })
-      await w.setCursorPosition({ rowId: id })
+      if ((await w.fetchRows()).some((row) => row.id === id)) await w.setCursorPosition({ rowId: id })
+      else setAdded({ id, title })
     })
     return true
   }
@@ -452,16 +463,21 @@ export default function App() {
 
       <FilterBar filter={filter} view={view} setView={setView} />
 
-      {said.length > 0 || collisions.length > 0 ? (
+      {apart || said.length > 0 ? (
         <div className="flex flex-col gap-2 px-4 pt-3">
+          {apart ? (
+            <Alert>
+              <AlertDescription className="flex flex-wrap items-center gap-2">
+                <span className="flex-1 basis-60">{t("addedApart", { title: apart.title })}</span>
+                <Button size="sm" variant="outline" onClick={() => setOpened(apart)}>
+                  {t("openCard")}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : null}
           {said.map((why) => (
             <Alert key={why} variant="destructive">
               <AlertDescription>{why}</AlertDescription>
-            </Alert>
-          ))}
-          {collisions.map(({ column, fields }) => (
-            <Alert key={column} variant="destructive">
-              <AlertDescription>{t("mappingCollision", { column, fields: fields.join(", ") })}</AlertDescription>
             </Alert>
           ))}
         </div>
@@ -515,15 +531,16 @@ export default function App() {
           {moreColumns}
         </div>
       )}
-      {openId !== null ? (
+      {opened ? (
         <RecordSheet
-          key={openId}
-          title={fromRows.find((c) => c.id === openId)?.title ?? t("untitled")}
-          rowId={openId}
+          key={opened.id}
+          title={opened.title}
+          rowId={opened.id}
           columns={table}
-          onClose={() => setOpenId(null)}
+          onClose={() => setOpened(null)}
           onDelete={async (title) => {
-            await w.table.destroy(openId)
+            await w.table.destroy(opened.id)
+            setAdded(null)
             setAnnouncement(t("deleted", { title }))
           }}
           t={t}

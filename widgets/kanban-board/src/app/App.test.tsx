@@ -374,6 +374,17 @@ describe("Kanban board", () => {
     await waitFor(() => expect(row(emulator, 1).Notes).toBe("Room 4"))
   })
 
+  it("AC-20 says that its card is gone, under the title it had", async () => {
+    const { emulator } = setupFields()
+    fireEvent.doubleClick(await card(/Book the room/))
+    const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
+    await panel.findByLabelText("Notes")
+    act(() => emulator.apply([["RemoveRecord", "Table1", 1]]))
+    expect(await panel.findByText(/This card is gone/)).toBeInTheDocument()
+    expect(screen.getByRole("dialog", { name: "Book the room" })).toBeInTheDocument()
+    expect(panel.queryByRole("button", { name: "Delete" })).toBeNull()
+  })
+
   it("AC-20 opens the selected card from its Open button, and Escape closes it without writing (#167)", async () => {
     const { emulator } = setupFields()
     fireEvent.click(await card(/Book the room/))

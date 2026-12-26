@@ -90,11 +90,12 @@ export const recordStream = new HostStream<RecordPayload>((emit) => {
     const host = msg as { tableId?: string; rowId?: unknown } | null
     if (!host?.tableId || !("rowId" in host) || on?.rowId === host.rowId) return
     const { rowId } = (on = { rowId: host.rowId })
-    const mappings = recordStream.peek()?.mappings ?? null
-    if (!rowId) return emit({ record: null, mappings })
+    // As they are once the row is read: a column may be mapped meanwhile.
+    const mappings = () => recordStream.peek()?.mappings ?? null
+    if (!rowId) return emit({ record: null, mappings: mappings() })
     if (typeof rowId !== "number") return
     try {
-      show(rowId, { record: await fetchSelectedRecord(rowId, CELLS), mappings })
+      show(rowId, { record: await fetchSelectedRecord(rowId, CELLS), mappings: mappings() })
     } catch (err) {
       console.error("[grist-widget-sdk] fetchSelectedRecord on a cursor move failed:", err)
     }

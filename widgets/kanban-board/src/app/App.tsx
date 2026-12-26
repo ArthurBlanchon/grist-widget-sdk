@@ -522,8 +522,7 @@ export default function App() {
           rowId={openId}
           columns={table}
           onClose={() => setOpenId(null)}
-          onDelete={async () => {
-            const title = fromRows.find((c) => c.id === openId)?.title ?? ""
+          onDelete={async (title) => {
             await w.table.destroy(openId)
             setAnnouncement(t("deleted", { title }))
           }}

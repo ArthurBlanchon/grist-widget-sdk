@@ -36,12 +36,15 @@ export default function App() {
   const [drafts, setDrafts] = useState<Readonly<Record<number, Draft | undefined>>>({})
   const row = w.record
   if (!row) return <WidgetShell><WidgetNote>{t("noRow")}</WidgetNote></WidgetShell>
-  return <Row key={row.id} draft={drafts[row.id]} change={(next) => setDrafts((all) => ({ ...all, [row.id]: next(all[row.id] ?? { ...BLANK, opened: row }) }))} />
+  return <Row key={row.id} draft={drafts[row.id]} change={(next) => setDrafts((all) => ({ ...all, [row.id]: next(all[row.id] ?? BLANK) }))} />
 }
 
-/** What a person has put on a row's pad, and the row as they saw it then, or once told that it changed. */
-type Draft = { strokes: Stroke[]; typing: boolean; typed: string; name: string; opened: GristRow | null }
-const BLANK: Draft = { strokes: [], typing: false, typed: "", name: "", opened: null }
+/**
+ * What a person has put on a row's pad, the row as they saw it when it opened,
+ * or once told that it changed, and how its save goes.
+ */
+type Draft = { strokes: Stroke[]; typing: boolean; typed: string; name: string; opened: GristRow | null; saving: boolean; error: string | null }
+const BLANK: Draft = { strokes: [], typing: false, typed: "", name: "", opened: null, saving: false, error: null }
 type DraftProps = { draft: Draft | undefined; change: (next: (was: Draft) => Draft | undefined) => void }
 
 /** What a cell says of who signed or when; nothing for a hidden one. */
@@ -66,8 +69,8 @@ function Row({ draft, change }: DraftProps) {
   }
 
   const signed = signature.kind === "refs" ? signature.value.at(-1) : undefined
-  // A pad someone draws on stays, whoever else signs the row meanwhile.
-  if (signed === undefined || signing || draft) return <Pad draft={draft} change={change} onSaved={() => setSigning(false)} />
+  // A pad with a signature on it stays, whoever else signs the row meanwhile.
+  if (signed === undefined || signing || draft?.strokes.length || draft?.typed.trim()) return <Pad draft={draft} change={change} onSaved={() => setSigning(false)} />
 
   const by = said(cells?.SignedBy)
   const at = said(cells?.SignedAt, columns.find((c) => c.colId === w.mappings.SignedAt))
@@ -78,7 +81,14 @@ function Row({ draft, change }: DraftProps) {
         {by ? t("signedBy", { name: by }) : t("signed")}
         {at ? ` · ${at}` : ""}
       </p>
-      <Button variant="outline" className="self-start" onClick={() => setSigning(true)}>
+      <Button
+        variant="outline"
+        className="self-start"
+        onClick={() => {
+          change(() => undefined)
+          setSigning(true)
+        }}
+      >
         {t("again")}
       </Button>
     </WidgetShell>
@@ -89,11 +99,12 @@ function Pad({ draft = BLANK, change, onSaved }: DraftProps & { onSaved: () => v
   const w = widget.useGrist()
   const t = useMessages(messages)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const { strokes, typing, typed, name, opened } = draft
-  const set = (part: Partial<Draft>) => change((was) => ({ ...was, ...part }))
-  const setStrokes = (next: (was: Stroke[]) => Stroke[]) => change((was) => ({ ...was, strokes: next(was.strokes) }))
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { strokes, typing, typed, name, saving, error } = draft
+  // A signature given between the pad's opening and its first stroke is one the signer didn't see.
+  const [atOpen] = useState(w.record)
+  const opened = draft.opened ?? atOpen
+  const set = (part: Partial<Draft>) => change((was) => ({ ...was, opened: was.opened ?? atOpen, ...part }))
+  const setStrokes = (next: (was: Stroke[]) => Stroke[]) => change((was) => ({ ...was, opened: was.opened ?? atOpen, strokes: next(was.strokes) }))
   const drawing = useRef(false)
   const hasSignature = typing ? typed.trim() !== "" : strokes.length > 0
 
@@ -117,8 +128,7 @@ function Pad({ draft = BLANK, change, onSaved }: DraftProps & { onSaved: () => v
   async function save() {
     const row = w.record
     if (!row || !hasSignature) return
-    setSaving(true)
-    setError(null)
+    set({ saving: true, error: null })
     try {
       const image = await signatureImage(typing ? { typed: typed.trim() } : { strokes })
       const up = await w.uploadAttachment(image, { fileName: `signature-${row.id}.png`, alert: false })
@@ -133,12 +143,10 @@ function Pad({ draft = BLANK, change, onSaved }: DraftProps & { onSaved: () => v
       onSaved()
     } catch (err) {
       if (err instanceof GristWriteError && err.reason === "conflict") {
-        setError(t("changed"))
-        return set({ opened: (await w.fetchRows()).find((r) => r.id === row.id) ?? row })
+        const rows = await w.fetchRows().catch(() => [])
+        return set({ saving: false, error: t("changed"), opened: rows.find((r) => r.id === row.id) ?? row })
       }
-      setError(t("failed", { error: gristErrorText(err) }))
-    } finally {
-      setSaving(false)
+      set({ saving: false, error: t("failed", { error: gristErrorText(err) }) })
     }
   }
 

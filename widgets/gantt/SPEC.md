@@ -107,9 +107,9 @@ about 1 KB; budget 184 KB.
   form, a link offered to open. The panel is the Kanban board's (its AC-20),
   proved there and in the Record editor. Save writes the cells changed and
   only them; Delete asks, then removes the row; Escape and Cancel close it
-  without writing. A drag doesn't open it. A task that leaves the chart
-  closes its panel. On a document open read-only, the panel shows the row
-  without letting it change.
+  without writing. A drag doesn't open it. It stays on its task when that
+  leaves the chart, or another row is selected in Grist. On a document open
+  read-only, the panel shows the row without letting it change.
 - **AC-15** Given the form's fields set in the Settings view (each shown or
   hidden, required, read-only, in an order), the panel shows them in that
   order, without the hidden ones, and takes the others as the Record editor

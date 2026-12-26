@@ -149,7 +149,9 @@ SDK, about 1 KB; budget 177 KB.
   (AC-15), required and read-only fields (AC-17), and the choice between two
   values when a colleague changed the same cell (AC-18). Save writes the
   cells changed, and only them. Escape or Cancel closes it without writing.
-  It stays on its card when another row is selected in Grist, or none.
+  It stays on its card, under the title it opened with, when another row is
+  selected in Grist, or none; once the card is deleted, or hidden from the
+  person, it says so.
 - **AC-21** Given a column, "Add a card" at its foot takes a title and adds
   a row with that title and the column's status, at the column's end when
   Position is mapped. The new card is selected, and the box stays open for

@@ -23,7 +23,8 @@ it("holds the page to the Grist around it, only where its files surely come from
   const any = "connect-src 'self' https: http: https://tiles.example.com"
   expect(await locked(any, "https://grist.example.com", "https://grist.example.com")).toBe("connect-src 'self' https://grist.example.com https://tiles.example.com")
   expect(await locked(any, "https://api.example.com", "https://grist.example.com")).toBeUndefined()
-  expect(await locked(any, "https://team.getgrist.com", "https://team.getgrist.com")).toBeUndefined()
+  // A policy can't name it.
+  expect(await locked(any, "http://grist_app:8484", "http://grist_app:8484")).toBeUndefined()
   // Already held to what its spec names.
   expect(await locked("connect-src 'self'", "https://grist.example.com", "https://grist.example.com")).toBeUndefined()
 })

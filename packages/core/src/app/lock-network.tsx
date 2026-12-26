@@ -6,11 +6,12 @@ import { useGristRuntime, useGristState } from "../sdk/use-grist"
 const ANY_SERVER = "https: http:"
 
 /**
- * Holds the page to the document's Grist, and to what else its policy names:
- * a second policy, which can only narrow the first and stays until the page
- * closes. So only where the files are known to come from the address Grist
- * gives with its token: the origin of the Grist page around the widget, and
- * not getgrist.com, whose hosting isn't public.
+ * Holds the page's requests to the document's Grist, and to what else its
+ * policy names: a second policy, which can only narrow the first and stays
+ * until the page closes. So only where the files are known to come from the
+ * address Grist gives with its token, the origin of the Grist page around the
+ * widget, and where a policy can name it: a browser drops an IPv6 address or a
+ * host with an underscore, and would refuse Grist itself.
  */
 export async function lockNetwork(): Promise<void> {
   const policy = document.querySelector<HTMLMetaElement>('meta[http-equiv="Content-Security-Policy"]')?.content
@@ -24,8 +25,8 @@ export async function lockNetwork(): Promise<void> {
       found(event.origin)
     })
   })
-  const { origin, hostname } = new URL((await grist.docApi.getAccessToken!({ readOnly: true })).baseUrl)
-  if (origin !== (await page) || /(^|\.)getgrist\.com$/.test(hostname)) return
+  const { origin } = new URL((await grist.docApi.getAccessToken!({ readOnly: true })).baseUrl)
+  if (origin !== (await page) || !/^https?:\/\/[a-z0-9.-]+(:\d+)?$/.test(origin)) return
   const lock = document.createElement("meta")
   lock.httpEquiv = "Content-Security-Policy"
   lock.content = connect.replace(ANY_SERVER, origin)

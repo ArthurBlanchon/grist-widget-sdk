@@ -111,7 +111,8 @@ export default function App() {
     let missing = 0
     for (const row of w.mappedRecords ?? []) {
       const { Start, End } = held.get(row.id) ?? row
-      if (!Start || !End) {
+      const [start, end] = [Start && calendarDay(Start), End && calendarDay(End)]
+      if (!start || !end || end < start) {
         missing++
         continue
       }
@@ -119,11 +120,11 @@ export default function App() {
       out.push({
         id: row.id,
         title,
-        start: calendarDay(Start),
-        end: calendarDay(End),
+        start,
+        end,
         group: labeled(row.cells.Group, t("noGroup")),
         sequence: sequenceCol ? labeled(row.cells.Sequence, t("noRow")) : { key: `task:${row.id}`, label: title },
-        status: row.Status || null,
+        status: row.cells.Status ? gristCellText(row.cells.Status) : "",
       })
     }
     return { tasks: out, skipped: missing }

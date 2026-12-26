@@ -13,7 +13,7 @@ export type Task = {
   end: Date
   group: Labeled
   sequence: Labeled
-  status: string | null
+  status: string
 }
 
 /** A grouping value: a stable key, and what the person reads. */
@@ -59,8 +59,8 @@ export function buildGroups(
       id: String(task.id),
       name: task.title,
       startAt: task.start,
-      endAt: task.end < task.start ? task.start : task.end,
-      status: { name: task.status ?? "", ...barStyle(task.status ? styles.status.get(task.status) : undefined) },
+      endAt: task.end,
+      status: { name: task.status, ...barStyle(styles.status.get(task.status)) },
     })
   }
 

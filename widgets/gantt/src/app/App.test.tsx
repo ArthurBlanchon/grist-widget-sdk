@@ -5,7 +5,7 @@ import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
 import { GristWidgetApp } from "grist-widget-sdk/app"
 
-import App, { Settings, settings, widget, writeDates } from "./App"
+import App, { Settings, settings, widget } from "./App"
 import { demo } from "./demo"
 
 beforeAll(installJsdomStubs)
@@ -69,6 +69,21 @@ const bar = (name: string) =>
     .map((el) => el.closest<HTMLElement>("[data-slot=card]"))
     .find((el): el is HTMLElement => Boolean(el))!
 
+const rowOf = (emulator: { state: { tables: Map<string, { rows: Record<string, unknown>[] }> } }, id: number) =>
+  emulator.state.tables.get("Table1")!.rows.find((r) => r.id === id)
+/** Where Survey's bar is on the timeline, in pixels. */
+const left = () => parseInt(screen.getByRole("button", { name: "Move Survey" }).closest<HTMLElement>("[style*=left]")!.style.left)
+/** Drags a bar, or its end, by its name: a week is 100 px on the Weeks scale. */
+function drag(name: string, from: number, to: number) {
+  const move = (clientX: number) => fireEvent.mouseMove(document, { clientX, clientY: 10 })
+  move(from)
+  fireEvent.mouseDown(screen.getByRole("button", { name }), { button: 0, clientX: from, clientY: 10 })
+  move(from + Math.sign(to - from) * 11)
+  move(to)
+  move(to)
+  fireEvent.mouseUp(document, { clientX: to, clientY: 10 })
+}
+
 describe("Gantt chart", () => {
   it("AC-1 shows each dated row as a bar, under its group, on its sequence's row", async () => {
     setup()
@@ -104,18 +119,8 @@ describe("Gantt chart", () => {
 
   it("AC-5 writes the days a moved or resized bar covers to the row's Start and End, and the bar follows its row", async () => {
     const { emulator } = setup()
-    const handle = await screen.findByRole("button", { name: "Move Survey" })
-    const row = () => emulator.state.tables.get("Table1")!.rows.find((r) => r.id === 1)!
-    const left = () => parseInt(handle.closest<HTMLElement>("[style*=left]")!.style.left)
-    const drag = (name: string, from: number, to: number) => {
-      const move = (clientX: number) => fireEvent.mouseMove(document, { clientX, clientY: 10 })
-      move(from)
-      fireEvent.mouseDown(screen.getByRole("button", { name }), { button: 0, clientX: from, clientY: 10 })
-      move(from + Math.sign(to - from) * 11)
-      move(to)
-      move(to)
-      fireEvent.mouseUp(document, { clientX: to, clientY: 10 })
-    }
+    await screen.findByRole("button", { name: "Move Survey" })
+    const row = () => rowOf(emulator, 1)!
     const before = left()
     // Moved a week's width to the right, on the Weeks scale.
     drag("Move Survey", 450, 550)
@@ -148,16 +153,31 @@ describe("Gantt chart", () => {
     expect(screen.getAllByText(/^15 \S$/).length).toBeGreaterThan(0)
   })
 
-  it("AC-8 shows the error when Grist refuses the new dates", async () => {
-    let update: ReturnType<typeof widget.useGrist>["updateRecord"] | null = null
-    function Probe() {
-      update = widget.useGrist().updateRecord
-      return <App />
+  it("AC-8 shows the error when Grist refuses the new dates, and the bar goes back", async () => {
+    const { emulator } = setup()
+    await screen.findByRole("button", { name: "Move Survey" })
+    const before = left()
+    emulator.state.readOnly = true
+    drag("Move Survey", 450, 550)
+    expect(left() - before).toBe(100)
+    expect(await screen.findByRole("alert")).toHaveTextContent(/did not save the new dates/)
+    expect(left()).toBe(before)
+  })
+
+  it("AC-5 puts the bar back when a formula of the document puts its dates back", async () => {
+    const { emulator } = setup()
+    await screen.findByRole("button", { name: "Move Survey" })
+    const before = left()
+    // What a trigger formula on each date does.
+    const written = vi.fn()
+    for (const name of ["Start", "End"]) {
+      const kept = rowOf(emulator, 1)![name]
+      Object.defineProperty(rowOf(emulator, 1)!, name, { enumerable: true, get: () => kept, set: written })
     }
-    const { emulator } = renderWithGrist(<Probe />, { widget, emulator: { document: doc(), widgetInteraction: { access_level: "full" } } })
-    emulator.setColumnMappings(ALL)
-    await screen.findByText("Survey")
-    await expect(writeDates(update!, 999, new Date(2026, 2, 9), new Date(2026, 2, 13))).rejects.toThrow(/999/)
+    drag("Move Survey", 450, 550)
+    expect(left() - before).toBe(100)
+    await waitFor(() => expect(left()).toBe(before))
+    expect(written.mock.calls).toEqual([[day(3, 9)], [day(3, 13)]])
   })
 
   it("AC-9 speaks French, timeline dates included", async () => {
@@ -290,9 +310,6 @@ describe("AC-13 the default scale, set in the Settings view", () => {
 })
 
 describe("AC-14, AC-15 a task's row in the side panel, its fields set in the settings", () => {
-  const rowOf = (emulator: { state: { tables: Map<string, { rows: Record<string, unknown>[] }> } }, id: number) =>
-    emulator.state.tables.get("Table1")!.rows.find((r) => r.id === id)
-
   it("AC-14 opens a task's row from its bar, with a click or Enter, every column edited by its type", async () => {
     setup()
     fireEvent.click(await screen.findByRole("button", { name: "Move Survey" }))

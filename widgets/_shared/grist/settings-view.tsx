@@ -19,9 +19,10 @@ import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { Switch } from "@shared/ui/switch"
 import { ArrowDownIcon, ArrowUpIcon, SettingsIcon, Undo2Icon } from "lucide-react"
 
-import { useTableColumns } from "./form-settings"
+import { fieldOf } from "./fields"
+import { fieldRules, readFormFields, useTableColumns } from "./form-settings"
 import { messages as shared } from "./messages"
-import { COLOURS, idsIn, taken, valuesIn, type AnySetting, type Colour, type LineSetting, type ListItem, type NumberSetting, type Settings, type TextSetting } from "./settings"
+import { COLOURS, idsIn, onOff, taken, valuesIn, type AnySetting, type Colour, type LineSetting, type ListItem, type NumberSetting, type Settings, type TextSetting } from "./settings"
 
 /** Items of a list drawn at first: the rest shows when asked. */
 const LISTED = 50
@@ -307,17 +308,31 @@ function List(props: ListProps) {
   return typeof items === "function" ? <OwnItems {...props} useItems={items} /> : <TableColumns {...props} {...items} />
 }
 
-const OwnItems = ({ useItems, ...props }: ListProps & { useItems: () => readonly ListItem[] }) => <Items {...props} items={useItems()} />
+const OwnItems = ({ useItems, ...props }: ListProps & { useItems: () => readonly ListItem[] }) => <Items {...props} hint={props.setting.hint && props.t(props.setting.hint)} items={useItems()} />
 
-/** The table's columns, for a form; where the widget maps some, the mapping decides, and there is nothing to set. */
-function TableColumns({ mapped, hint, ...props }: ListProps & { mapped?: string; hint?: string }) {
+/** What is set for a field besides its place, in the form's own words. */
+const OF_A_FIELD = { formRequired: onOff({ label: "itemRequired", default: false }), formReadOnly: onOff({ label: "itemReadOnly", default: false }) }
+
+/** The table's columns, for a form; where the widget maps some, those, as the mapping orders them. A switch that would do nothing isn't drawn. */
+function TableColumns({ mapped, hint, setting, ...props }: ListProps & { mapped?: string; hint?: string }) {
   const { mappings } = useGrist()
-  if (mapped !== undefined && [mappings[mapped] ?? []].flat().length > 0) return hint ? <Hint>{props.t(hint)}</Hint> : null
-  return <Items {...props} items={[...props.columns.values()].map((c) => ({ id: c.colId, name: c.label?.trim() || c.colId }))} />
+  const chosen = [(mapped !== undefined && mappings[mapped]) || []].flat()
+  const placed = chosen.length > 0
+  const form = readFormFields(props.options)
+  const items = (placed ? chosen : [...props.columns.keys()]).flatMap((id) => {
+    const column = props.columns.get(id)
+    if (!column) return []
+    const field = fieldOf(column)
+    const { mayRequire } = fieldRules(field, form)
+    const off = !placed && form.hidden.includes(id)
+    return { id, name: field.label, fixed: { formRequired: off || !mayRequire ? false : undefined, formReadOnly: off ? false : field.kind === "readonly" || undefined } }
+  })
+  const said = placed ? hint : setting.hint
+  return <Items {...props} setting={{ ...setting, each: OF_A_FIELD }} t={props.g as GristTranslate} hint={said && props.t(said)} items={items} placed={placed} />
 }
 
-/** The items, under a line that names each column of controls. */
-function Items({ setting, items, locked, options, save, refused, t, g }: ListProps & { items: readonly ListItem[] }) {
+/** The items, under a line that names each column of controls. `placed`: which are shown, and in what order, is set elsewhere. */
+function Items({ setting, hint, items, placed = false, locked, options, save, refused, t, g }: ListProps & { hint?: string; items: readonly ListItem[]; placed?: boolean }) {
   const list = useRef<HTMLUListElement>(null)
   const [resets, reset] = useResets(list)
   const [open, setOpen] = useState<string | null>(null)
@@ -328,9 +343,9 @@ function Items({ setting, items, locked, options, save, refused, t, g }: ListPro
   const each = Object.entries(setting.each)
   const saved = idsIn(options[setting.order])
   const byId = new Map(items.map((item) => [item.id, item]))
-  const listed = [...saved.flatMap((id) => byId.get(id) ?? []), ...items.filter((item) => !saved.includes(item.id))]
+  const listed = placed ? items : [...saved.flatMap((id) => byId.get(id) ?? []), ...items.filter((item) => !saved.includes(item.id))]
   const hidden = idsIn(options[setting.hidden])
-  const written = [setting.order, setting.hidden, ...Object.keys(setting.each)]
+  const written = [...(placed ? [] : [setting.order, setting.hidden]), ...Object.keys(setting.each)]
 
   function move(id: string, by: -1 | 1) {
     const order = listed.map((item) => item.id)
@@ -344,12 +359,17 @@ function Items({ setting, items, locked, options, save, refused, t, g }: ListPro
     const { [id]: _, ...others } = valuesIn(options[option])
     save({ [option]: value === null ? others : { ...others, [id]: value } })
   }
+  /** Adds an id to an option's list, or takes it out. */
+  const mark = (option: string, id: string, on: boolean) => {
+    const others = idsIn(options[option]).filter((other) => other !== id)
+    save({ [option]: on ? [...others, id] : others })
+  }
 
-  const heads = [...each.map(([, one]) => t(one.label)), g("itemShown"), g("itemOrder")]
+  const heads = [...each.map(([, one]) => t(one.label)), ...(placed ? [] : [g("itemShown"), g("itemOrder")])]
   return (
-    // In a very narrow panel, a name goes above its controls, which stay under their words.
+    // In a narrow panel, a name goes above its controls, which stay under their words.
     <div className="@container flex flex-col gap-2">
-      {setting.hint ? <Hint>{t(setting.hint)}</Hint> : null}
+      {hint ? <Hint>{hint}</Hint> : null}
       <ul key={resets} ref={list} className="grid gap-x-1.5" style={{ gridTemplateColumns: `minmax(0, 1fr) repeat(${heads.length}, auto)` }}>
         <li aria-hidden="true" className="col-span-full grid grid-cols-subgrid items-end border-b pb-1 text-xs text-muted-foreground">
           <span />
@@ -359,13 +379,13 @@ function Items({ setting, items, locked, options, save, refused, t, g }: ListPro
             </span>
           ))}
         </li>
-        {(all ? listed : listed.slice(0, LISTED)).map(({ id, name, dot }, index) => {
-          const shown = !hidden.includes(id)
+        {(all ? listed : listed.slice(0, LISTED)).map(({ id, name, dot, fixed }, index) => {
+          const shown = placed || !hidden.includes(id)
           const named = (what: string) => ({ "aria-label": g("itemSetting", { name, setting: what }), title: g("itemSetting", { name, setting: what }) })
           return (
             <li
               key={id}
-              className="col-span-full grid min-h-8 grid-cols-subgrid items-center border-b py-0.5 last:border-b-0 @max-2xs:[&>:nth-child(2)]:col-start-2"
+              className="col-span-full grid min-h-8 grid-cols-subgrid items-center border-b py-0.5 last:border-b-0 @max-xs:[&>:nth-child(2)]:col-start-2"
               onKeyDown={(e) => {
                 // Escape closes the colours; a second one leaves the settings.
                 if (e.key !== "Escape" || open !== id || e.defaultPrevented) return
@@ -374,14 +394,19 @@ function Items({ setting, items, locked, options, save, refused, t, g }: ListPro
                 e.currentTarget.querySelector<HTMLElement>("[aria-expanded]")?.focus()
               }}
             >
-              <span className={cn("min-w-0 wrap-anywhere @max-2xs:col-span-full", !shown && "text-muted-foreground")}>{name}</span>
+              <span className={cn("min-w-0 wrap-anywhere @max-xs:col-span-full", !shown && "text-muted-foreground")}>{name}</span>
               {each.map(([option, one]) => {
+                if (one.kind === "switch") {
+                  const always = fixed?.[option]
+                  if (always === false) return <span key={option} />
+                  return <Switch key={option} {...named(t(one.label))} size="sm" className="justify-self-center" checked={always || idsIn(options[option]).includes(id)} disabled={locked || always} onCheckedChange={(on) => mark(option, id, on)} />
+                }
                 const value = taken(one, valuesIn(options[option])[id]) ?? null
                 return one.kind === "number" ? (
                   <Typed
                     key={option}
                     {...named(t(one.label))}
-                    className="h-7 w-14"
+                    className="h-7 w-12"
                     disabled={locked}
                     setting={one}
                     value={value as number | null}
@@ -396,23 +421,27 @@ function Items({ setting, items, locked, options, save, refused, t, g }: ListPro
                   </Button>
                 )
               })}
-              <Switch
-                {...named(g("itemShown"))}
-                size="sm"
-                className="justify-self-center"
-                checked={shown}
-                disabled={locked}
-                onCheckedChange={() => save({ [setting.hidden]: shown ? [...hidden, id] : hidden.filter((other) => other !== id) })}
-              />
-              <span className="flex">
-                {/* Still focused once it is at an end: the other way is one Tab away. */}
-                <Button size="icon-xs" variant="ghost" className="aria-disabled:opacity-50" aria-label={g("fieldUp", { name })} title={g("fieldUp", { name })} disabled={locked || index === 0} focusableWhenDisabled={!locked} onClick={() => move(id, -1)}>
-                  <ArrowUpIcon aria-hidden="true" />
-                </Button>
-                <Button size="icon-xs" variant="ghost" className="aria-disabled:opacity-50" aria-label={g("fieldDown", { name })} title={g("fieldDown", { name })} disabled={locked || index === listed.length - 1} focusableWhenDisabled={!locked} onClick={() => move(id, 1)}>
-                  <ArrowDownIcon aria-hidden="true" />
-                </Button>
-              </span>
+              {placed ? null : (
+                <>
+                  <Switch
+                    {...named(g("itemShown"))}
+                    size="sm"
+                    className="justify-self-center"
+                    checked={shown}
+                    disabled={locked}
+                    onCheckedChange={(on) => mark(setting.hidden, id, !on)}
+                  />
+                  <span className="flex">
+                    {/* Still focused once it is at an end: the other way is one Tab away. */}
+                    <Button size="icon-xs" variant="ghost" className="aria-disabled:opacity-50" aria-label={g("fieldUp", { name })} title={g("fieldUp", { name })} disabled={locked || index === 0} focusableWhenDisabled={!locked} onClick={() => move(id, -1)}>
+                      <ArrowUpIcon aria-hidden="true" />
+                    </Button>
+                    <Button size="icon-xs" variant="ghost" className="aria-disabled:opacity-50" aria-label={g("fieldDown", { name })} title={g("fieldDown", { name })} disabled={locked || index === listed.length - 1} focusableWhenDisabled={!locked} onClick={() => move(id, 1)}>
+                      <ArrowDownIcon aria-hidden="true" />
+                    </Button>
+                  </span>
+                </>
+              )}
               {each.map(([option, one]) =>
                 one.kind === "colour" && open === id ? (
                   <div key={option} className="col-span-full pb-1">

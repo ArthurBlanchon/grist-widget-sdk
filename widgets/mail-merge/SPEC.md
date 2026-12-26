@@ -4,6 +4,7 @@ title: Mail merge
 category: documents
 status: beta
 access: full
+bundle-kb: 127
 ---
 
 # Mail merge
@@ -49,6 +50,12 @@ the bare number. The preview shows it before anything is sent.
 
 `full`: the Sent column is written, and the placeholders' columns that
 aren't mapped are read from the table itself, which both need full access.
+
+## Size
+
+About 125.2 KB of JavaScript (gzip), budget 127 KB. The settings' view, the
+same in every widget, is about 10 KB: it draws and checks any kind of setting,
+a form's fields among them, and reads a number typed as Grist does.
 
 ## Acceptance criteria
 

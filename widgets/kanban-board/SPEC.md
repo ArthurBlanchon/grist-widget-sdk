@@ -178,8 +178,10 @@ SDK, about 1 KB; budget 171 KB.
   when Position is mapped. Space or Enter drops it there; Escape puts it
   back where it was picked up.
 - **AC-29** Given a column, its collapse button narrows it to its name and
-  count, and the button opens it again. The collapsed columns are saved in
-  the widget's options: the board opens the same way for everyone.
+  count, and the button opens it again. This is for that person: kept in
+  their browser, where it has a storage for the widget, and in no option.
+  The widget's settings say which columns are collapsed when the board
+  opens, for everyone; when that changes, each board follows it.
 - **AC-30** Given a limit set for a column in the widget's settings, its
   count shows as "n / limit", flagged once there are more cards than the
   limit. A move into it is never blocked.
@@ -207,8 +209,9 @@ SDK, about 1 KB; budget 171 KB.
 - **AC-35** Given the card form's fields in the widget's settings, each with
   a switch and arrows to move it up or down, the panel shows the fields
   switched on, in that order: the saved order first, then the table's other
-  columns in its order. The order and the hidden fields are saved in the
-  widget's options, the same for everyone. Every setting saves only what was
+  columns in its order. Each can be set as required or read-only too, as in
+  the Record editor (its AC-17). All of it is saved in the widget's options,
+  the same for everyone. Every setting saves only what was
   changed, refuses what it doesn't take and says what it expects, and can be
   put back to its default.
 - **AC-36** Given a Text column Grist shows as a link (its text, then its

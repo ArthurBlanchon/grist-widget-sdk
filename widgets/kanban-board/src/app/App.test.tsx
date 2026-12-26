@@ -70,10 +70,10 @@ const placedRows: GristReplicaRow[] = [
   { id: 3, Title: "Third", Status: "To do", Notes: null, Position: 3 },
   { id: 4, Title: "Elsewhere", Status: "Doing", Notes: null, Position: 1 },
 ]
-function setupPlaced(rows: GristReplicaRow[] = placedRows, readOnly = false) {
+function setupPlaced(rows: GristReplicaRow[] = placedRows, readOnly = false, widgetOptions?: Record<string, unknown>) {
   const doc = choiceDoc(rows)
   doc.tables.Table1!.columns!.Position = { type: "Numeric" }
-  const result = renderWithGrist(<App />, { widget, readOnly, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+  const result = renderWithGrist(<App />, { widget, readOnly, emulator: { document: doc, widgetOptions, widgetInteraction: { access_level: "full" } } })
   result.emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes", Position: "Position" })
   return result
 }
@@ -541,17 +541,27 @@ describe("Kanban board", () => {
     expect(screen.getByText("Third put back in To do")).toBeInTheDocument()
   })
 
-  it("AC-29 collapses a column to its name and count, saved in the widget's options (#169)", async () => {
-    const { emulator } = setupPlaced()
+  it("AC-29 collapses a column to its name and count, for that person, from what the settings say (#169)", async () => {
+    const { emulator, unmount } = setupPlaced()
     await screen.findByRole("button", { name: /First/ })
-    fireEvent.click(screen.getByRole("button", { name: "Collapse To do" }))
-    await waitFor(() => expect(emulator.state.widgetOptions.collapsed).toEqual(["To do"]))
+    const [collapse, expand] = ["Collapse To do", "Expand To do"].map((name) => () => fireEvent.click(screen.getByRole("button", { name })))
+    collapse!()
     expect(within(column("To do")).queryByRole("button", { name: /First/ })).toBeNull()
     expect(within(column("To do")).getByText("3")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Expand To do" })).toHaveAttribute("aria-expanded", "false")
-    fireEvent.click(screen.getByRole("button", { name: "Expand To do" }))
-    await waitFor(() => expect(emulator.state.widgetOptions.collapsed).toEqual([]))
+    expand!()
     expect(within(column("To do")).getByRole("button", { name: /First/ })).toBeInTheDocument()
+    // What everyone's board opens on changes: this one follows, over what the person did.
+    collapse!()
+    await act(() => emulator.setOptions({ collapsed: ["Doing"] }))
+    expect(await screen.findByRole("button", { name: "Expand Doing" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Collapse To do" })).toBeInTheDocument()
+    // Opened again, the board is as they left it, and nothing was saved for the others.
+    fireEvent.click(screen.getByRole("button", { name: "Expand Doing" }))
+    expect(emulator.state.widgetOptions.collapsed).toEqual(["Doing"])
+    unmount()
+    setupPlaced(placedRows, false, { collapsed: ["Doing"] })
+    expect(await screen.findByRole("button", { name: "Collapse Doing" })).toBeInTheDocument()
   })
 
   it("AC-30 shows a column's count against its limit, flagged once passed, without blocking a move (#169)", async () => {

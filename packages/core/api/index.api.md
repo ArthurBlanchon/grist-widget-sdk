@@ -641,6 +641,7 @@ export type UseGristResult<TMapped = Record<string, unknown>> = GristApi & {
     currentTableId: string | null;
     recordChosen: boolean | null;
     readOnly: boolean;
+    updateAvailable: boolean;
     actionStatus: GristWidgetActionStatus;
     actionError: string | null;
     widgetOptions: Record<string, unknown> | null;

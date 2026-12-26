@@ -150,12 +150,6 @@ function DocumentTheme({ connection }: { connection: GristContextValue }) {
 const CODE_CSS = `
 .gws-settings-code { font: 0.75rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
 @media (pointer: coarse) { .gws-settings-code { font-size: 1rem; } }
-.gws-settings-switch { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0; cursor: pointer; }
-.gws-settings-switch input { appearance: none; flex: none; width: 2rem; margin: 0; padding: 1px; border: 1px solid color-mix(in srgb, currentColor 55%, transparent); border-radius: 1rem; font: inherit; cursor: inherit; }
-.gws-settings-switch input::before { content: ""; display: block; width: 0; border: 0.4375rem solid; border-radius: 50%; }
-.gws-settings-switch input:checked { border-color: ${tokens.primary}; background: var(--primary-surface, ${tokens.primary}); color: var(--primary-surface-foreground, ${tokens.primaryForeground}); }
-.gws-settings-switch input:checked::before { margin-left: auto; }
-.gws-settings-switch input:focus-visible { outline: 2px solid var(--ring, ${tokens.foreground}); outline-offset: 2px; }
 `
 const FIELD: CSSProperties = {
   boxSizing: "border-box",

@@ -118,6 +118,11 @@ export type UseGristResult<TMapped = Record<string, unknown>> = GristApi & {
    * widget saved in the document learns it from the first write Grist refuses.
    */
   readOnly: boolean
+  /**
+   * This widget is saved in the document, and a newer version of it is out:
+   * mark the button that opens its settings, where it is installed.
+   */
+  updateAvailable: boolean
 
   /** The last write's state. */
   actionStatus: GristWidgetActionStatus
@@ -251,6 +256,7 @@ function buildResult<TMapped>(
     currentTableId: state.currentTableId,
     recordChosen: link ? !!state.record && !!link.asTarget?.startsWith("Cursor:") : null,
     readOnly: state.readOnly,
+    updateAvailable: !!state.offers?.length && !state.updatesOff && !state.readOnly,
     actionStatus: state.actionStatus,
     actionError: state.actionError,
     widgetOptions: state.widgetOptions,

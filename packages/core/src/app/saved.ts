@@ -8,6 +8,7 @@
  * address, kept in the options with the access, the mapping and the settings,
  * while they hold a page: going back only takes the page out.
  */
+import type { Offer } from "../sdk/runtime/runtime"
 import type { GristContextValue } from "../sdk/use-grist"
 import { parseDeployPath } from "./deploy-path"
 import { folder, SECTIONS, widgetPlaces } from "./places"
@@ -72,18 +73,17 @@ async function pageAt(at: string, signal?: AbortSignal): Promise<SavedPage> {
 const major = (version: string) => version.split(".")[0]
 const newerFirst = (a: string, b: string) => b.localeCompare(a, "en", { numeric: true })
 
-export type Offer = { version: string; at: string; major: boolean }
-
 /**
  * The final versions newer than this one: the newest of its major, then the
  * newest of all when that is another major. From the site's `versions.json`; a copy
- * hosted without one has what its own address serves.
+ * hosted without one has what its own address serves, a whole page that only
+ * someone who `asks` waits for.
  */
-export async function newerVersions(address = PAGE.address, version = VERSION): Promise<Offer[]> {
+export async function newerVersions(asks: boolean, address = PAGE.address, version = VERSION): Promise<Offer[]> {
   const base = new URL(parseDeployPath(new URL(address).pathname).basePath, address).href
   const served = await read<ReleasedVersion[]>(`${base}versions.json`).then(
     (list) => list.map((v) => ({ version: v.version, at: `${base}${v.path ?? `v${v.version}/`}` })),
-    async () => [{ version: (await pageAt(address)).version, at: address }]
+    async () => (asks ? [{ version: (await pageAt(address)).version, at: address }] : [])
   )
   const [numbers, unfinished] = version.split("-")
   const newer = served.filter((v) => !v.version.includes("-") && newerFirst(v.version, numbers!) < (unfinished ? 1 : 0)).sort((a, b) => newerFirst(a.version, b.version))

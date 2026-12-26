@@ -53,6 +53,7 @@ const MEMBERS = [
   "getTable",
   "write",
   "readOnly",
+  "updateAvailable",
   "actionStatus",
   "actionError",
   "applyActions",
@@ -735,6 +736,15 @@ describe("configurationOpen", () => {
     await untilReady(w)
     await expect(emulator.openConfiguration()).rejects.toThrow(/hasCustomOptions/)
     expect(w().configurationOpen).toBe(false)
+  })
+})
+
+describe("updateAvailable", () => {
+  // A widget saved in the document: tests/app/at-opening.test.tsx.
+  it("is false for a widget at its address", async () => {
+    const { w } = renderProbe()
+    await untilReady(w)
+    expect(w().updateAvailable).toBe(false)
   })
 })
 

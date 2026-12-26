@@ -156,11 +156,11 @@ it("gives a theme to the site's widgets in one write, at their address or saved,
 it("offers the newest version of its major, and another major as such; an exact version's address alone follows", async () => {
   const { newerVersions, save } = await opened("/widgets/board/v0/")
   site({ "versions.json": ["1.0.0", "1.0.0-beta.1", "0.10.0", "0.9.0", "0.2.0"].map((version) => ({ version, path: `${version}/` })), "1.0.0/saved.json": await file("1.0.0") })
-  const [update, next] = await newerVersions()
+  const [update, next] = await newerVersions(true)
   expect(update).toEqual({ version: "0.10.0", at: `${BASE}0.10.0/`, major: false })
   expect(next).toEqual({ version: "1.0.0", at: `${BASE}1.0.0/`, major: true })
-  expect(await newerVersions(ADDRESS, "1.0.0")).toEqual([])
-  expect(await newerVersions(ADDRESS, "1.0.0-beta.1")).toEqual([{ ...next, major: false }])
+  expect(await newerVersions(true, ADDRESS, "1.0.0")).toEqual([])
+  expect(await newerVersions(true, ADDRESS, "1.0.0-beta.1")).toEqual([{ ...next, major: false }])
   const moving = documentWith([["custom", { customView: view(ADDRESS) }]])
   await save(moving.connection, next)
   const { html, customView } = JSON.parse(moving.written()[0]![3].options) as { html: string; customView: string }
@@ -172,8 +172,9 @@ it("offers the newest version of its major, and another major as such; an exact 
   expect(exact.written()[0]![3].options).toContain(`data-saved=\\"${BASE}1.0.0/ `)
   // The catalog's: one address, whatever the number.
   site({ "versions.json": [{ version: "0.3.0", path: "v0/" }] })
-  expect(await newerVersions()).toEqual([{ version: "0.3.0", at: ADDRESS, major: false }])
-  // A folder hosted alone: what it serves now.
+  expect(await newerVersions(true)).toEqual([{ version: "0.3.0", at: ADDRESS, major: false }])
+  // A folder hosted alone: what it serves now, a whole page, that only someone who asks waits for.
   site({ "v0/saved.json": await file("0.3.0") })
-  expect(await newerVersions()).toEqual([{ version: "0.3.0", at: ADDRESS, major: false }])
+  expect(await newerVersions(false)).toEqual([])
+  expect(await newerVersions(true)).toEqual([{ version: "0.3.0", at: ADDRESS, major: false }])
 })

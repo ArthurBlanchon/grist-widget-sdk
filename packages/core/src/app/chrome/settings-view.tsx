@@ -42,7 +42,7 @@ export function WithSettingsView({ Settings, children }: { Settings: ComponentTy
         {children}
       </div>
       {open ? (
-        <SettingsPanel Settings={Settings} close={w.closeConfiguration} draft={w.optionsDraft} readOnly={w.readOnly} issue={w.optionsIssue} />
+        <SettingsPanel Settings={Settings} close={w.closeConfiguration} draft={w.optionsDraft} readOnly={w.readOnly} issue={w.optionsIssue} update={w.updateAvailable} />
       ) : null}
     </>
   )

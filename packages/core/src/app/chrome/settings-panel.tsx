@@ -1,9 +1,11 @@
 import { Suspense, useEffect, useId, useRef, type ComponentType, type CSSProperties, type KeyboardEvent } from "react"
 
 import { useChromeMessages } from "../../sdk/chrome-messages"
+import { SAVED } from "../saved"
+import { UpdateLine } from "./about-saved"
 import { AboutWidget, WidgetCrashBoundary } from "./report-problem"
 import { ThemeSettings } from "./theme-settings"
-import { BUTTON_CSS, NOTE, tokens } from "./tokens"
+import { CONTROLS_CSS, NOTE, tokens } from "./tokens"
 
 // The build's (create-grist-widget/vite): the `access:` of the widget's SPEC.md, "" when it has none.
 declare const __WIDGET_ACCESS__: string | undefined
@@ -23,12 +25,14 @@ export default function SettingsPanel({
   draft,
   readOnly,
   issue,
+  update,
 }: {
   Settings: ComponentType
   close: () => void
   draft: boolean
   readOnly: boolean
   issue: string | null
+  update: boolean
 }) {
   const { locale, t } = useChromeMessages()
   const titleId = useId()
@@ -78,6 +82,7 @@ export default function SettingsPanel({
             {issue}
           </p>
         ) : null}
+        {SAVED && update ? <UpdateLine /> : null}
       </div>
       <div style={BODY}>
         <div ref={body}>
@@ -128,7 +133,7 @@ const HEADER: CSSProperties = {
  */
 const HEADER_CSS = `
 .gws-settings-bar { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.5rem; }
-${BUTTON_CSS}
+${CONTROLS_CSS}
 .gws-settings-title { margin: 0; min-width: 0; font-size: var(--text-base, 1rem); font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }
 @container gws-settings (max-width: 22rem) {
   .gws-settings-bar { grid-template-columns: auto minmax(0, 1fr); }

@@ -236,6 +236,7 @@ async function record(gristUrl) {
     const readRows = Array.from({ length: LAST_READ_ROW }, (_, i) => i + 1)
     const reads = await ask(widget, "readSection", TABLE, readRows)
     const people = await ask(widget, "fetchTable", "People")
+    const token = { "as an editor": await ask(widget, "token") }
     const columnsOf = columnsRecorded(await ask(widget, "fetchTable", "_grist_Tables"), await ask(widget, "fetchTable", "_grist_Tables_column"))
 
     // Declared columns.
@@ -299,6 +300,7 @@ async function record(gristUrl) {
 
     // The same document in French: what `parseStrings` makes of the text a person types.
     const urls = { "en-US, as an editor": query(widget), "en-US, as a viewer": query(viewer) }
+    token["as a viewer"] = await ask(viewer, "token")
     await share("editors")
     await apply([["UpdateRecord", "_grist_DocInfo", 1, { documentSettings: JSON.stringify(FRENCH.settings) }]])
     const french = await widgetOf("writes")
@@ -315,6 +317,7 @@ async function record(gristUrl) {
       about: "What a real Grist answers a widget, recorded by scripts/real-grist/record.mjs: don't edit it. notation.mjs says how it is written.",
       grist: gristVersion(),
       urls,
+      token,
       tables: {
         People: {
           columns: columnsOf("People", Object.keys(PEOPLE.columns)),

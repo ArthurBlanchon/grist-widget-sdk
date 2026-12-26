@@ -151,6 +151,17 @@ export function askingWidget(grist, told) {
       return Object.fromEntries(Object.keys(values).map((col) => [col, values[col].map((_, i) => line(col, i))]))
     },
 
+    /** What Grist's token holds on what this person may do, which it documents nowhere (app/at-opening.tsx reads it): never the token itself. */
+    async token() {
+      const { token } = await grist.docApi.getAccessToken({ readOnly: false })
+      try {
+        const { readOnly } = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")))
+        return { readOnly }
+      } catch {
+        return { unreadable: true }
+      }
+    },
+
     /** `grist.docApi.fetchTable("T")` as `call("docApi.fetchTable", "T")`: what it gives, or why Grist refuses. */
     async call(name, ...args) {
       const [last, ...path] = name.split(".").reverse()

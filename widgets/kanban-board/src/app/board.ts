@@ -1,3 +1,9 @@
+/** The column mapped to one of the widget's fields, if one is. */
+export function colOf(mappings: Record<string, unknown>, field: string): string | null {
+  const id = mappings[field]
+  return typeof id === "string" && id ? id : null
+}
+
 /** The board's columns: the saved order first, then any other status in the order rows use it. */
 export function boardColumns(order: readonly string[], statuses: readonly string[]): string[] {
   const seen = new Set<string>()

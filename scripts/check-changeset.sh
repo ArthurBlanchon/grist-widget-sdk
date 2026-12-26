@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Fails if published-package source (the SDK, the shared components its kit is
-# built from, the CLI, or the template it embeds) changed against $BASE_REF without a .changeset/*.md file. Single
+# Fails if published-package source (the SDK, the CLI, or the template it
+# embeds) changed against $BASE_REF without a .changeset/*.md file. Single
 # source of truth for this check -- run from two places that must never
 # drift apart:
 #   - the `changeset` job of .github/workflows/ci.yml (the actual PR gate)
@@ -23,14 +23,14 @@ changed="$(git diff --name-only "origin/${BASE_REF}...HEAD" | grep -v '/CHANGELO
 echo "Changed files (vs origin/${BASE_REF}):"
 echo "$changed"
 
-if ! echo "$changed" | grep -qE '^(packages/core/src/|packages/core/kit\.css$|widgets/_shared/(kit(-settings)?\.ts$|(links|choice-colors|i18n|lib/utils)\.ts$|ui/|grist/(chart-view|fields?|files[a-z-]*|form-settings|grist-field|use-grist-form|kit-messages|messages|not-counted|page|row-[a-z]+|series|settings|settings-view|shell|table|value)\.)|packages/create-grist-widget/(src|bin|scripts)/|templates/grist-widget-template-vite/)'; then
+if ! echo "$changed" | grep -qE '^(packages/core/src/|packages/create-grist-widget/(src|bin|scripts)/|templates/grist-widget-template-vite/)'; then
   echo "No published-package source changed -- no changeset required."
   exit 0
 fi
 
 new_changesets="$(echo "$changed" | grep -E '^\.changeset/.+\.md$' | grep -v '^\.changeset/README\.md$' || true)"
 if [ -z "$new_changesets" ]; then
-  echo "::error::This change touches source that ships in a published package (packages/core, the parts of widgets/_shared its kit is built from, packages/create-grist-widget, or the template it embeds) but adds no .changeset/*.md file. Run 'pnpm changeset' and commit the result -- otherwise this change publishes nothing (or, if it rides along on an unrelated release, ships without its own changelog entry)."
+  echo "::error::This change touches source that ships in a published package (packages/core, packages/create-grist-widget, or the template it embeds) but adds no .changeset/*.md file. Run 'pnpm changeset' and commit the result -- otherwise this change publishes nothing (or, if it rides along on an unrelated release, ships without its own changelog entry)."
   exit 1
 fi
 

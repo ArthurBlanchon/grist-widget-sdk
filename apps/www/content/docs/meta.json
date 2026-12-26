@@ -9,7 +9,6 @@
     "quickstart/index",
     "---Build: guides---",
     "sdk/index",
-    "sdk/guide/kit",
     "sdk/guide/column-mapping",
     "sdk/guide/typing",
     "sdk/guide/reading-data",

@@ -302,6 +302,9 @@ jobs:
       # lists, the real-Grist harness): their own tests, whichever widgets
       # the change touches.
       - run: node --test scripts/widgets/*.test.mjs scripts/real-grist/*.test.mjs
+      # The catalog's widgets in one build, beside each one's own: nothing is
+      # published from it yet.
+      - run: node scripts/widgets/build.mjs "$RUNNER_TEMP/widgets"
       # Every public runtime name used by a catalog widget or a compiled docs
       # snippet: scripts/ci/api-coverage.mjs.
       - run: node scripts/ci/api-coverage.mjs

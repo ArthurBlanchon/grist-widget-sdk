@@ -277,6 +277,21 @@ describe("Kanban board", () => {
     }
   })
 
+  it("AC-18 takes today from the document's clock, as its formulas do, not the browser's", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    // The 21st in UTC, where the tests run; still the 20th in Chicago.
+    vi.setSystemTime(new Date("2026-11-21T03:00:00Z"))
+    window.history.replaceState(null, "", "/?culture=en-US&timeZone=America/Chicago")
+    try {
+      setupFields({ Due: "Due" })
+      expect(within(await card(/Book the room/)).getByTitle("Due")).toBeInTheDocument()
+      expect(screen.queryByText("Overdue")).toBeNull()
+    } finally {
+      window.history.replaceState(null, "", "/")
+      vi.useRealTimers()
+    }
+  })
+
   it("AC-18 shows a date and time on its column's clock, as Grist does, not the browser's", async () => {
     // 20:00 UTC is 05:00 the next day in Tokyo; the tests run on UTC.
     const at = Date.UTC(2026, 11, 15, 20, 0) / 1000

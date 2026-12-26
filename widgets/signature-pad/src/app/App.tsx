@@ -9,7 +9,7 @@ import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
 import { reportUrl } from "@shared/report-url"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
-import { today } from "@shared/grist/table"
+import { dayOf } from "@shared/grist/days"
 
 import { drawStrokes, signatureImage, type Stroke } from "./ink"
 import { messages } from "./messages"
@@ -126,7 +126,7 @@ function Pad({ onDrawn, onSaved }: { onDrawn: () => void; onSaved: () => void })
       if (w.mappings.SignedBy) patch.SignedBy = name.trim() || (typing ? typed.trim() : null)
       if (w.mappings.SignedAt) {
         const column = (await w.listColumns(w.currentTableId ?? "")).find((c) => c.colId === w.mappings.SignedAt)
-        patch.SignedAt = column?.type === "Date" ? today() : new Date()
+        patch.SignedAt = column?.type === "Date" ? dayOf(new Date()) : new Date()
       }
       await w.updateRecord(row.id, patch, { seen: opened ?? row, alert: false })
       onSaved()

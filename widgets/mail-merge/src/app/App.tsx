@@ -14,7 +14,7 @@ import { reportUrl } from "@shared/report-url"
 import { choice, defineSettings } from "@shared/grist/settings"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
-import { today } from "@shared/grist/table"
+import { dayOf } from "@shared/grist/days"
 
 import { DEFAULTS, fill, link, LONG_LINK, recipients, type Client } from "./mail"
 import { messages } from "./messages"
@@ -139,7 +139,7 @@ export default function App() {
     if (!sentCol || sent === null || logged.current.has(id)) return
     logged.current.add(id)
     const type = table?.columns.get(sentCol)?.type
-    const value = type === "Bool" ? true : type === "Date" ? today() : new Date()
+    const value = type === "Bool" ? true : type === "Date" ? dayOf(new Date()) : new Date()
     w.updateRecord(id, { Sent: value }, { seen: row, alert: false }).catch((err: unknown) => {
       if (err instanceof GristWriteError && err.reason === "conflict") return setError(t("openedMeanwhile", { to: to.join(", ") }))
       // It was opened, so it isn't the next one; opening it again logs it.

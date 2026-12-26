@@ -83,12 +83,12 @@ export function RecordSheet({
                 <OpenLink form={form} column={column} />
               </div>
             ))}
-            {said ? (
-              <p role="alert" className="text-sm text-destructive">
-                {said}
-              </p>
-            ) : null}
           </div>
+          {said ? (
+            <p role="alert" className="p-4 text-sm text-destructive">
+              {said}
+            </p>
+          ) : null}
           {readOnly || gone ? null : (
             <SheetFooter className="flex-row flex-wrap items-center border-t">
               {asking ? (

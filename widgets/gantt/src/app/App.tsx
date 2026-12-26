@@ -80,6 +80,7 @@ export default function App() {
   const openTask = useCallback(
     (id: string) => {
       const rowId = Number(id)
+      setError(null)
       void setCursorPosition({ rowId })
       setOpenId(rowId)
     },
@@ -222,7 +223,7 @@ export default function App() {
           rowId={openId}
           columns={table}
           onClose={() => setOpenId(null)}
-          onDelete={() => w.table.destroy(openId)}
+          onDelete={() => w.table.destroy(openId, { alert: false })}
           t={t}
         />
       ) : null}

@@ -937,6 +937,9 @@ describe("Kanban board", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /Second/ })))
     expect(told.filter(Boolean)).toEqual([])
     expect(row(emulator, 1).Status).toBe("To do")
+    // Said until the person moves on.
+    fireEvent.click(screen.getByRole("button", { name: /First/ }))
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull())
   })
 
   it("AC-16 puts the card back when a formula of the document puts its status back", async () => {

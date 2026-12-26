@@ -183,6 +183,9 @@ describe("Gantt chart", () => {
     expect(left() - before).toBe(100)
     expect(await screen.findByRole("alert")).toHaveTextContent(/did not save the new dates/)
     expect(left()).toBe(before)
+    // Said until the person moves on.
+    fireEvent.click(bar("Plans"))
+    await waitFor(() => expect(screen.queryByRole("alert", { hidden: true })).toBeNull())
   })
 
   it("AC-5 puts the bar back when a formula of the document puts its dates back", async () => {

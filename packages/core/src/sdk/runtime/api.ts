@@ -243,7 +243,7 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       create: ((records: GristTableNewRecord | GristTableNewRecord[], opts = {}) => send(records, opts, (ops, stored, options) => ops.create(stored as GristTableNewRecord, options), "add")) as GristTableOperations["create"],
       update: (records, opts = {}) => send(records, opts, (ops, stored, options) => ops.update(stored, options), "update"),
       upsert: (records, opts = {}) => send(records, opts, (ops, stored, options) => ops.upsert(stored, options), "upsert"),
-      destroy: (ids) => write(() => resolve().destroy(asGiven(ids))),
+      destroy: (ids, { alert } = {}) => write(() => resolve().destroy(asGiven(ids)), alert),
     }
   }
   const tables = new Map<string, GristTableOperations>()

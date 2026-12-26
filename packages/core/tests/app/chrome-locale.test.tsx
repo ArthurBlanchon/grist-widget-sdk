@@ -117,7 +117,7 @@ describe("mountGristWidget's chrome follows the declaration", () => {
     const add = await screen.findByText("2 fichiers")
     grist.docApi.applyUserActions = () => Promise.reject(Object.assign(new Error("Blocked by table create access rules"), { code: "ACL_DENY" }))
     fireEvent.click(add)
-    const said = "Les règles d'accès du document ne le permettent pas (Blocked by table create access rules)."
+    const said = "Les règles d'accès du document ne le permettent pas."
     expect(await screen.findByText(said)).toBeTruthy()
     const [[error]] = failed.mock.calls as [[Error]]
     expect([add.title, error.message, gristErrorText(error)]).toEqual(["Blocked by table create access rules", "Blocked by table create access rules", said])

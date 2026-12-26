@@ -254,7 +254,7 @@ export default function App() {
         // A new choice, so that the cards moved there hold a valid value.
         const options = statusColumn.widgetOptions ?? {}
         const stored = Array.isArray(options.choices) ? options.choices : []
-        await w.applyActions([gristModifyColumnAction(tableId, statusColumn.colId, { widgetOptions: JSON.stringify({ ...options, choices: [...stored, name] }) })])
+        await w.applyActions([gristModifyColumnAction(tableId, statusColumn.colId, { widgetOptions: JSON.stringify({ ...options, choices: [...stored, name] }) })], { alert: false })
       } else if (refRows && statusColumn?.visibleCol) {
         // A new row of the referenced table.
         await w.getTable(fieldOf(statusColumn).refTable!).create({ fields: { [statusColumn.visibleCol]: name } }, { alert: false })
@@ -265,9 +265,15 @@ export default function App() {
     return true
   }
 
+  /** Selects the card: what was refused before is over. */
+  function choose(card: Card) {
+    setError(null)
+    void w.setCursorPosition({ rowId: card.id })
+  }
+
   /** Selects the card and opens its row in the side panel. */
   function openCard(card: Card) {
-    void w.setCursorPosition({ rowId: card.id })
+    choose(card)
     setOpened(card)
   }
 
@@ -410,7 +416,7 @@ export default function App() {
                     due={dueField}
                     late={overdue(card)}
                     aria-pressed={w.record?.id === card.id}
-                    onClick={() => void w.setCursorPosition({ rowId: card.id })}
+                    onClick={() => choose(card)}
                     {...keyProps(card, card.id === stopId)}
                     {...dragProps(card, status, lane, shown)}
                   />
@@ -452,36 +458,18 @@ export default function App() {
         </div>
         <SearchAndFilter filter={filter} view={view} setView={setView} />
         {/* No room for a new name: a reference that shows no column, or one hidden from this person, or whose table is. */}
-        {w.readOnly || refUnread || (refRows && !statusColumn?.visibleCol) ? null : (
-          <AddBox label={t("newColumn")} onAdd={addColumn}>
-            {/* A narrow widget keeps the icon; the name stays for a screen reader. */}
-            <span className="max-sm:sr-only">{t("addColumn")}</span>
-          </AddBox>
-        )}
-        <SettingsButton />
+        <div className="flex items-center gap-2 empty:hidden">
+          {w.readOnly || refUnread || (refRows && !statusColumn?.visibleCol) ? null : (
+            <AddBox label={t("newColumn")} onAdd={addColumn}>
+              {/* A narrow widget keeps the icon; the name stays for a screen reader. */}
+              <span className="max-sm:sr-only">{t("addColumn")}</span>
+            </AddBox>
+          )}
+          <SettingsButton />
+        </div>
       </header>
 
       <FilterBar filter={filter} view={view} setView={setView} />
-
-      {apart || said.length > 0 ? (
-        <div className="flex flex-col gap-2 px-4 pt-3">
-          {apart ? (
-            <Alert>
-              <AlertDescription className="flex flex-wrap items-center gap-2">
-                <span className="flex-1 basis-60">{t("addedApart", { title: apart.title })}</span>
-                <Button size="sm" variant="outline" onClick={() => setOpened(apart)}>
-                  {t("openCard")}
-                </Button>
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          {said.map((why) => (
-            <Alert key={why} variant="destructive">
-              <AlertDescription>{why}</AlertDescription>
-            </Alert>
-          ))}
-        </div>
-      ) : null}
 
       <p id="card-hint" className="sr-only">
         {t("cardHint")}
@@ -531,6 +519,26 @@ export default function App() {
           {moreColumns}
         </div>
       )}
+      {/* Under the board: one that comes or goes moves no card from under the pointer. */}
+      {apart || said.length > 0 ? (
+        <div className="flex flex-col gap-2 px-4 pb-3">
+          {apart ? (
+            <Alert>
+              <AlertDescription className="flex flex-wrap items-center gap-2">
+                <span className="flex-1 basis-60">{t("addedApart", { title: apart.title })}</span>
+                <Button size="sm" variant="outline" onClick={() => setOpened(apart)}>
+                  {t("openCard")}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : null}
+          {said.map((why) => (
+            <Alert key={why} variant="destructive">
+              <AlertDescription>{why}</AlertDescription>
+            </Alert>
+          ))}
+        </div>
+      ) : null}
       {opened ? (
         <RecordSheet
           key={opened.id}
@@ -539,7 +547,7 @@ export default function App() {
           columns={table}
           onClose={() => setOpened(null)}
           onDelete={async (title) => {
-            await w.table.destroy(opened.id)
+            await w.table.destroy(opened.id, { alert: false })
             setAdded(null)
             setAnnouncement(t("deleted", { title }))
           }}

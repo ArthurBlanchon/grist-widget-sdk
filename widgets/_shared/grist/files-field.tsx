@@ -94,7 +94,7 @@ export function FilesField({
       try {
         // Its content, not the file on the disk: deleted or edited there later, the browser refuses it, or gives another.
         const own = new File([await file.arrayBuffer()], name, { type: file.type })
-        const up = await uploadAttachment(own, { fileName: name })
+        const up = await uploadAttachment(own, { fileName: name, alert: false })
         const held = latest.current
         const fresh = up.ids.filter((n) => !held.includes(n))
         for (const n of fresh) sent.set(n, own)

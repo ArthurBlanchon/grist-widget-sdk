@@ -5,9 +5,12 @@
 "@grist-widgets/duplicate-finder": patch
 "@grist-widgets/file-uploader": patch
 "@grist-widgets/gantt": patch
+"@grist-widgets/grouped-view": patch
 "@grist-widgets/kanban-board": patch
 "@grist-widgets/mail-merge": patch
+"@grist-widgets/map": patch
 "@grist-widgets/record-editor": patch
+"@grist-widgets/record-selector": patch
 "@grist-widgets/schema-viewer": patch
 "@grist-widgets/signature-pad": patch
 ---

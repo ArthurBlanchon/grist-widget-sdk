@@ -94,7 +94,8 @@ export function FilesField({
       try {
         // Its content, not the file on the disk: deleted or edited there later, the browser refuses it, or gives another.
         const own = new File([await file.arrayBuffer()], name, { type: file.type })
-        const up = await uploadAttachment(own, { fileName: name, alert: false })
+        // The SDK's alert too: this field may be gone when Grist refuses the file.
+        const up = await uploadAttachment(own, { fileName: name })
         const held = latest.current
         const fresh = up.ids.filter((n) => !held.includes(n))
         for (const n of fresh) sent.set(n, own)
@@ -157,7 +158,7 @@ export function FilesField({
       }}
       onDrop={disabled ? undefined : drop}
       onPaste={disabled ? undefined : paste}
-      className="@container flex flex-col gap-2 rounded-lg outline-dashed outline-2 outline-offset-4 outline-transparent transition-colors data-over:bg-accent data-over:outline-primary"
+      className="@container relative flex flex-col gap-2 rounded-lg outline-dashed outline-2 outline-offset-4 outline-transparent transition-colors data-over:bg-accent data-over:outline-primary"
     >
       {ids.length + coming.length > 0 ? (
         <ul className="grid grid-cols-2 gap-2 @3xs:grid-cols-4 @lg:grid-cols-6">

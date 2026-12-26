@@ -519,7 +519,7 @@ export default function App() {
           {moreColumns}
         </div>
       )}
-      {/* Under the board: one that comes or goes moves no card from under the pointer. */}
+      {/* Under the board: above it, one that goes moves every card between the two clicks of a double click. Here, only those of a column scrolled to its end. */}
       {apart || said.length > 0 ? (
         <div className="flex flex-col gap-2 px-4 pb-3">
           {apart ? (

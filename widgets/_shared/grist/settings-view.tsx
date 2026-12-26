@@ -10,7 +10,7 @@
  */
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react"
 
-import { gristInputText, parseGristInput, useGrist, useMessages, type GristColumnInfo, type GristTranslate } from "grist-widget-sdk"
+import { gristErrorText, gristInputText, parseGristInput, useGrist, useMessages, type GristColumnInfo, type GristTranslate } from "grist-widget-sdk"
 
 import { cn } from "@shared/lib/utils"
 import { Button } from "@shared/ui/button"
@@ -74,7 +74,7 @@ export function settingsView<S extends Readonly<Record<string, AnySetting<string
         setRefused(null)
         setSaving((before) => [...before, patch])
         w.patchWidgetOptions(patch)
-          .catch((err: unknown) => setRefused({ at, why: g("settingsNotSaved", { error: err instanceof Error ? err.message : String(err) }) }))
+          .catch((err: unknown) => setRefused({ at, why: g("settingsNotSaved", { error: gristErrorText(err) }) }))
           .finally(() => setSaving((before) => before.filter((one) => one !== patch)))
       },
       refused: refused?.at === at ? refused.why : null,

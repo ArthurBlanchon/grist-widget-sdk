@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 
-import { defineGristWidget, useMessages } from "grist-widget-sdk"
+import { defineGristWidget, gristErrorText, useMessages } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
@@ -45,7 +45,7 @@ export default function App() {
         setError(null)
         setSchema(s)
       },
-      (err: unknown) => live && setError(err instanceof Error ? err.message : String(err)),
+      (err: unknown) => live && setError(gristErrorText(err)),
     )
     return () => {
       live = false

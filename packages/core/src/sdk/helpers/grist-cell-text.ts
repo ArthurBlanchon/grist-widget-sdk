@@ -7,7 +7,8 @@
  * without moment and lodash.
  */
 
-import type { GristCell } from "./grist-cell"
+import { chromeWords, formatChrome } from "../chrome-messages"
+import { readGristCell, type GristCell } from "./grist-cell"
 import { currencyOf, documentSettings, MONTHS, offsetAt, type GristDocumentSettings } from "./grist-input"
 
 /** How a column writes its cells, as `listColumns()` gives it: its type and settings and, for a reference, those of the column it shows. */
@@ -175,6 +176,14 @@ function numberText(value: number, column: GristTextColumn, settings: GristDocum
   return value >= 0 ? ` ${format.format(value)} ` : `(${format.format(-value)})`
 }
 
+/**
+ * Whether references show nothing but themselves. A Grist from 1.7.12 sends a
+ * row's bare id for a column that shows nothing, and for one that shows a
+ * number which is that id: only the column says which.
+ */
+const showThemselves = (ids: number[], shown: GristCell[], column: GristTextColumn): boolean =>
+  !!column.type && !column.shows && shown.length === ids.length && shown.every((cell, i) => cell.kind === "number" && cell.value === ids[i])
+
 /** A reference whose column shows nothing for its row. */
 const orBlank = (text: string) => (text.trim() ? text : "[Blank]")
 
@@ -184,8 +193,10 @@ const orBlank = (text: string) => (text.trim() ? text : "[Blank]")
  * `column` says how its column writes numbers and dates (`listColumns()` gives
  * it). Without it, as a column with no format chosen does: `1234.5`, or
  * `1234,5` in a French document; `2026-01-05`; `2026-01-05 2:30pm` on its own
- * clock. A reference is what its column shows for the row. A hidden cell is
- * `CENSORED`, an error `#ValueError`, an empty cell nothing.
+ * clock. A reference is what its column shows for the row, `People[2]` when it
+ * shows nothing: without `column`, a widget may read `2`. Attachments, which the grid draws, are
+ * `2 files`, in the widget's language. A hidden cell is `CENSORED`, an error
+ * `#ValueError`, an empty cell nothing.
  *
  * `settings` is the document's own, which Grist gives the widget.
  *
@@ -210,13 +221,25 @@ export function gristCellText(cell: GristCell, column: GristTextColumn = {}, set
       const t = cell.value.getTime()
       return inFormat(`${day} ${typeof timeFormat === "string" ? timeFormat : "h:mma"}`, t, offsetAt(t, cell.timezone), cell.timezone)
     }
-    case "ref":
-      return cell.shown ? orBlank(gristCellText(cell.shown, column.shows, settings)) : plainText(cell)
-    case "refs":
+    case "list": {
+      // A Grist before 1.7.12 sends a list of references that shows nothing, or of files, as one of numbers.
+      const refs = /^(RefList|Attachments)/.test(column.type ?? "") && !column.shows ? readGristCell(cell, column.type) : cell
+      return refs.kind === "refs" ? gristCellText(refs, column, settings) : plainText(cell)
+    }
+    case "ref": {
+      const { shown } = cell
+      return shown && !showThemselves([cell.value], [shown], column) ? orBlank(gristCellText(shown, column.shows, settings)) : plainText(cell)
+    }
+    case "refs": {
+      // Before what it shows, which a widget reads only when something looks at it.
       if (any) return plainText(cell)
-      if (cell.shown && isNested(cell.shown)) return plainText({ kind: "list", value: cell.shown })
-      if (cell.shown) return onOneLine(cell.shown.map((shown) => orBlank(gristCellText(shown, column.shows, settings))))
-      return onOneLine(cell.value.map((id) => (cell.table === "_grist_Attachments" ? String(id) : `${cell.table}[${id}]`)))
+      const { shown, value } = cell
+      if (shown && !showThemselves(value, shown, column)) return isNested(shown) ? plainText({ kind: "list", value: shown }) : onOneLine(shown.map((one) => orBlank(gristCellText(one, column.shows, settings))))
+      if (cell.table === "_grist_Attachments") return formatChrome(chromeWords()[value.length > 1 ? "fileMany" : "fileOne"], { n: value.length })
+      // A type a widget declares, "RefList", doesn't name the table; its column's does.
+      const table = cell.table || (/^RefList:(\w+)/.exec(column.type ?? "")?.[1] ?? "")
+      return onOneLine(value.map((id) => `${table}[${id}]`))
+    }
   }
   return plainText(cell)
 }

@@ -1,7 +1,7 @@
 /** What a person presses: a button that writes to its row, and one button per choice to filter with. */
 import { useState, type ComponentProps } from "react"
 
-import { GristWriteError, normalizeGristChoiceListEntries, useGrist, useMessages } from "grist-widget-sdk"
+import { gristErrorText, GristWriteError, normalizeGristChoiceListEntries, useGrist, useMessages } from "grist-widget-sdk"
 
 import { Button } from "@shared/ui/button"
 
@@ -35,7 +35,7 @@ export function GristButton({ row, set, disabled, children, ...props }: { row: G
       const fields = Object.fromEntries(Object.entries(set).map(([column, change]) => [column, valueOf(column, change)]))
       await (table ? w.getTable(table) : w.table).update({ id: row.id, fields }, { seen: row, alert: false })
     } catch (error) {
-      setFailed(error instanceof GristWriteError && error.reason === "conflict" ? t("changedAbove") : t("notSaved", { error: error instanceof Error ? error.message : String(error) }))
+      setFailed(error instanceof GristWriteError && error.reason === "conflict" ? t("changedAbove") : t("notSaved", { error: gristErrorText(error) }))
     } finally {
       // Written, or changed by someone else: Grist tells the widget of neither.
       if (table) readAgain(w, table)

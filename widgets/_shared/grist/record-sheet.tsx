@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { httpUrl, useGrist, useMessages, type GristColumnInfo } from "grist-widget-sdk"
+import { gristErrorText, httpUrl, useGrist, useMessages, type GristColumnInfo } from "grist-widget-sdk"
 
 import { GristField, GristSave } from "@shared/grist/grist-field"
 import type { TableColumns } from "@shared/grist/form-settings"
@@ -57,7 +57,7 @@ export function RecordSheet({
       await onDelete()
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(gristErrorText(err))
       setDeleting(false)
     }
   }

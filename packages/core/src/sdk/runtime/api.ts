@@ -140,7 +140,7 @@ export function createGristApi(runtime: GristRuntime): GristApi {
    * `alert`, the caller shows the failure.
    */
   let running = 0
-  let failure: string | null = null
+  let failure: { said: string; error: unknown } | null = null
   let patching: Promise<unknown> = Promise.resolve()
   const write = <T>(fn: () => Promise<T>, alert = true): Promise<T> => {
     // A read-only document: refused here, as Grist would ("No write access"),
@@ -152,7 +152,7 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       return refused
     }
     if (running++ === 0) failure = null
-    runtime.update({ actionStatus: "running", actionError: null })
+    runtime.update({ actionStatus: "running", actionError: null, actionFailure: null })
     const done = (async () => {
       try {
         return await fn()
@@ -160,10 +160,10 @@ export function createGristApi(runtime: GristRuntime): GristApi {
         const said = message(err)
         // A widget saved in the document has no address to say it is read-only: Grist's refusal does.
         if (said.startsWith("No write access")) runtime.update({ readOnly: true, readOnlyRefused: true })
-        else if (alert) failure = said
+        else if (alert) failure = { said, error: err }
         throw err instanceof GristWriteError ? err : new GristWriteError("refused", [], said, { cause: err })
       } finally {
-        if (--running === 0) runtime.update(failure ? { actionStatus: "error", actionError: failure } : { actionStatus: "idle" })
+        if (--running === 0) runtime.update(failure ? { actionStatus: "error", actionError: failure.said, actionFailure: failure.error } : { actionStatus: "idle" })
       }
     })()
     done.catch(() => {})
@@ -305,6 +305,9 @@ export function createGristApi(runtime: GristRuntime): GristApi {
             if (visible) {
               const [colId, { type, widgetOptions }] = visible
               Object.assign(info, { visibleCol: colId, shows: widgetOptions ? { type, widgetOptions } : { type } } satisfies Partial<GristColumnInfo>)
+            } else if (m.visibleColRef) {
+              // The access rules hide the column it shows: it isn't one that shows nothing.
+              info.shows = {}
             }
             return info
           })
@@ -378,11 +381,12 @@ export function createGristApi(runtime: GristRuntime): GristApi {
     applyActions: (actions, { alert, ...options } = {}) => write(() => docApi().applyUserActions(actions, options), alert),
 
     // On the same queue as patches: a set between a patch's read and its
-    // write would be lost.
+    // write would be lost. Copied: the caller may change its object before its turn.
     setWidgetOptions: (options) => {
+      const given = structuredClone(options)
       const run = patching.then(async () => {
         const current = (await grist.getOptions()) as Record<string, unknown> | null
-        const next = writeWidgetOptions(options, readWidgetOptions(current, runtime.options), runtime.options)
+        const next = writeWidgetOptions(given, readWidgetOptions(current, runtime.options), runtime.options)
         // Before the write: Grist may send the options back during it.
         runtime.update({ optionsWritten: stableJson(next) })
         await grist.setOptions(next).catch((err: unknown) => {
@@ -397,12 +401,13 @@ export function createGristApi(runtime: GristRuntime): GristApi {
     // made together (a chart's kind, then its total) both land instead of the second
     // overwriting the first with options read before it.
     patchWidgetOptions: (patch) => {
+      const given = structuredClone(patch)
       const run = patching.then(async () => {
         // The patch merges into the options as the widget reads them:
         // migrated, under the current version.
         const current = (await grist.getOptions()) as Record<string, unknown> | null
         const read = readWidgetOptions(current, runtime.options)
-        const next = writeWidgetOptions({ ...read.options, ...patch }, read, runtime.options)
+        const next = writeWidgetOptions({ ...read.options, ...given }, read, runtime.options)
         runtime.update({ optionsWritten: stableJson(next) })
         await grist.setOptions(next).catch((err: unknown) => {
           runtime.update({ optionsWritten: null })

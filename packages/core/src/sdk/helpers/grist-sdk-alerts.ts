@@ -12,6 +12,7 @@ import { isAccessInsufficientError } from "../runtime/api"
 import type { GristCellIssue } from "../runtime/cells"
 import type { GristRuntimeState } from "../runtime/runtime"
 import type { GristColumnsToMap, GristWidgetInteraction } from "../types"
+import { errorText } from "./grist-error-text"
 import { parseGristWidgetLinkingInfo } from "./grist-widget-interaction"
 
 export type GristSdkAlertKind =
@@ -115,7 +116,7 @@ export function getGristSdkAlerts(
   if (failure && isAccessInsufficientError(failure)) {
     out.push(alert("access-insufficient", t.accessInsufficientAlert, "alert"))
   } else if (state.actionError) {
-    out.push(alert("action-error", state.actionError, "alert"))
+    out.push(alert("action-error", errorText(state.actionFailure ?? state.actionError, t), "alert"))
   }
 
   if (state.mapBackSkipped.length) {

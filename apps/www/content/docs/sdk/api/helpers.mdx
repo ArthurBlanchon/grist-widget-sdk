@@ -59,6 +59,10 @@ French document), a date `2026-01-05`, a date and time `2026-01-05 2:30pm` on
 its column's clock. A hidden cell is `CENSORED`, an error `#ValueError`, an
 empty cell `""`.
 
+A reference that shows no column is `People[2]`, which takes `column` too:
+without it, a row of the widget's section may read `2`. Attachments, which the
+grid draws, are `2 files`, in the widget's language.
+
 ```tsx
 import { gristCellText, readGristCell } from "grist-widget-sdk"
 
@@ -105,6 +109,24 @@ import { resolveGristFormulaKind } from "grist-widget-sdk"
 
 resolveGristFormulaKind({ type: "Numeric", isFormula: true, formula: "$Price * $Qty" }) // "computed"
 resolveGristFormulaKind({ type: "Text", isFormula: false })                              // "none"
+```
+
+## A failed call
+
+### `gristErrorText(error)`
+
+Why a call to Grist failed, for a person to read. Grist's words are in
+English; when the document's access rules refuse, a sentence in the widget's
+language comes first: "The document's access rules don't allow it (Blocked by
+table update access rules)."
+
+```tsx
+import { gristErrorText, useGrist } from "grist-widget-sdk"
+
+export function useSave(show: (problem: string) => void) {
+  const w = useGrist()
+  return (id: number) => w.table.update({ id, fields: { Done: true } }, { alert: false }).catch((err) => show(gristErrorText(err)))
+}
 ```
 
 ## Links

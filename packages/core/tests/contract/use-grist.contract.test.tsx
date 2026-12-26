@@ -431,12 +431,15 @@ describe("listColumns", () => {
       rows: [{ id: 1, name: 0 }],
     }
     tasks.columns!.owner = { type: "Ref:People", colRef: 14, visibleColRef: 21 }
+    // The access rules hide the column it shows.
+    tasks.columns!.boss = { type: "Ref:People", colRef: 15, visibleColRef: 22 }
     const { w } = renderProbe({ requiredAccess: "full" }, { emulator: { document: doc } })
     await untilReady(w)
     const cols = await w().listColumns("Tasks")
     expect(cols.find((c) => c.colId === "priority")?.widgetOptions).toEqual({ choices: ["high", "medium", "low"] })
     expect(cols.find((c) => c.colId === "owner")).toMatchObject({ type: "Ref:People", visibleCol: "name", shows: { type: "Date", widgetOptions: { dateFormat: "YYYY" } } })
-    expect(cols.find((c) => c.colId === "title")?.visibleCol).toBeUndefined()
+    expect(cols.find((c) => c.colId === "boss")?.shows).toEqual({})
+    expect(cols.find((c) => c.colId === "title")?.shows).toBeUndefined()
   })
 
   it("also reads the document's locale and currency, which a widget saved in the document has no address to learn", async () => {
@@ -646,6 +649,20 @@ describe("patchWidgetOptions", () => {
     await untilReady(w)
     await settle(() => Promise.all([w().patchWidgetOptions({ b: 2 }), w().patchWidgetOptions({ c: 3 })]))
     expect(emulator.state.widgetOptions).toEqual({ a: 1, b: 2, c: 3 })
+  })
+
+  it("writes what it was given, whatever becomes of the object meanwhile", async () => {
+    const { w, emulator } = renderProbe({ requiredAccess: "full" }, { emulator: { document: presets.todoList() } })
+    await untilReady(w)
+    const patch = { order: ["a"] }
+    await settle(() => {
+      const written = [w().setWidgetOptions(patch)]
+      patch.order.push("b")
+      written.push(w().patchWidgetOptions({ first: patch }))
+      patch.order.push("c")
+      return Promise.all(written)
+    })
+    expect(emulator.state.widgetOptions).toEqual({ order: ["a"], first: { order: ["a", "b"] } })
   })
 
   it("is read by the widget once it is written, before Grist sends the options back", async () => {

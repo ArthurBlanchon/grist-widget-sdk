@@ -64,6 +64,8 @@ export type GristRuntimeState = {
   themeColors: Record<string, string>
   actionStatus: GristWidgetActionStatus
   actionError: string | null
+  /** The error `actionError` has the words of, for the alerts. */
+  actionFailure: unknown
   /** The last read that Grist refused for lack of access, for the alerts. */
   readError: string | null
   /** Logical columns the last `mapBack` couldn't write (allowMultiple), for the alerts. */
@@ -143,6 +145,7 @@ export function initialRuntimeState(options: GristReadyOptions = {}): GristRunti
     themeColors: {},
     actionStatus: "idle",
     actionError: null,
+    actionFailure: null,
     readError: null,
     mapBackSkipped: [],
     readOnly: isReadOnlyUrl(),

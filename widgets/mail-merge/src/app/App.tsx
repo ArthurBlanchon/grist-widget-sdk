@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 
-import { defineGristWidget, gristCellText, GristWriteError, useMessages, useWidgetLanguage, type GristCell, type GristColumnInfo, type GristRow } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, gristErrorText, GristWriteError, useMessages, useWidgetLanguage, type GristCell, type GristColumnInfo, type GristRow } from "grist-widget-sdk"
 
 import { cellLine, useCellLabels } from "@shared/grist/cell"
 import { messages as shared } from "@shared/grist/messages"
@@ -71,7 +71,7 @@ export default function App() {
 
   const emailCol = typeof w.mappings.Email === "string" ? w.mappings.Email : null
   const sentCol = typeof w.mappings.Sent === "string" ? w.mappings.Sent : null
-  const failed = (err: unknown) => setError(t("failed", { error: err instanceof Error ? err.message : String(err) }))
+  const failed = (err: unknown) => setError(t("failed", { error: gristErrorText(err) }))
 
   // Grist sends a mapped widget only its mapped columns: the others, which the
   // placeholders name, come from the table itself (full access, its access

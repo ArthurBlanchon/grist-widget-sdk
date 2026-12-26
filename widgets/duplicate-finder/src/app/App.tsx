@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { defineGristWidget, gristCellText, useMessages, useWidgetLanguage, type GristCell, type GristColumnInfo, type GristRow } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, gristErrorText, useMessages, useWidgetLanguage, type GristCell, type GristColumnInfo, type GristRow } from "grist-widget-sdk"
 
 import { messages as shared } from "@shared/grist/messages"
 import { LOCALES } from "@shared/i18n"
@@ -62,7 +62,7 @@ export default function App() {
     let live = true
     columnReport(reader, tableId).then(
       (r) => live && setReport(r),
-      (err: unknown) => live && setError(String(err instanceof Error ? err.message : err)),
+      (err: unknown) => live && setError(gristErrorText(err)),
     )
     return () => {
       live = false
@@ -77,7 +77,7 @@ export default function App() {
     let live = true
     Promise.all([fetchRows(tableId), listColumns(tableId)]).then(
       ([all, columns]) => live && setFull({ tableId, rows: new Map(all.map((r) => [r.id, r])), columns: new Map(columns.map((c) => [c.colId, c])) }),
-      (err: unknown) => live && setError(String(err instanceof Error ? err.message : err)),
+      (err: unknown) => live && setError(gristErrorText(err)),
     )
     return () => {
       live = false
@@ -113,7 +113,7 @@ export default function App() {
       else setPending({ group: idOf(g), plan })
     } catch (err) {
       setPending(null)
-      setError(t("failed", { error: err instanceof Error ? err.message : String(err) }))
+      setError(t("failed", { error: gristErrorText(err) }))
     }
   }
 
@@ -134,7 +134,7 @@ export default function App() {
       setDone(plan.remove.length)
       setPending(null)
     } catch (err) {
-      setError(t("failed", { error: err instanceof Error ? err.message : String(err) }))
+      setError(t("failed", { error: gristErrorText(err) }))
     } finally {
       setBusy(false)
     }

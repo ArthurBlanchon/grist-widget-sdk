@@ -8,7 +8,7 @@
  */
 import { useCallback, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react"
 
-import { useGrist, useMessages } from "grist-widget-sdk"
+import { gristErrorText, useGrist, useMessages } from "grist-widget-sdk"
 import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, Loader2Icon, PlusIcon, XIcon } from "lucide-react"
 
 import { Button, buttonVariants } from "@shared/ui/button"
@@ -101,7 +101,7 @@ export function FilesField({
         if (onAdd) onAdd(fresh.map(String), held.map(String))
         else onChange(latest.current.map(String))
       } catch (err) {
-        setProblems((p) => [...p, t("fileNotUploaded", { name, error: err instanceof Error ? err.message : String(err) })])
+        setProblems((p) => [...p, t("fileNotUploaded", { name, error: gristErrorText(err) })])
       } finally {
         setPending((p) => p.filter((q) => q.key !== key))
       }

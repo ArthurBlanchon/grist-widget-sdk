@@ -160,5 +160,15 @@ describe("a cell's text, as Grist's grid writes it", () => {
     expect(gristCellText(ref(), people)).toBe("People[5]")
     const refs: GristCell = { kind: "refs", value: [1, 3], table: "People", shown: [{ kind: "text", value: "Ada, Countess" }, { kind: "empty" }] }
     expect(gristCellText(refs)).toBe('"Ada, Countess", [Blank]')
+    // A column that shows nothing: Grist sends the row's bare id, as for a number that is that id.
+    const five: GristCell = { kind: "number", value: 5 }
+    expect(gristCellText(ref(five), { type: "Ref:People" })).toBe("People[5]")
+    expect(gristCellText(ref(five), { type: "Ref:People", shows: { type: "Int" } })).toBe("5")
+    expect(gristCellText({ kind: "refs", value: [5], table: "People", shown: [five] }, { type: "RefList:People" })).toBe("People[5]")
+    expect(gristCellText({ kind: "refs", value: [1], table: "" }, { type: "RefList:People" })).toBe("People[1]")
+    // Before 1.7.12, nothing says that it is a list of references, or of files.
+    expect(gristCellText(readGristCell(["L", 1, 3]), { type: "RefList:People" })).toBe("People[1], People[3]")
+    expect(gristCellText(readGristCell(["L", 1, 3]), { type: "Attachments" })).toBe("2 files")
+    expect(gristCellText(readGristCell(["L", "Red"]), { type: "RefList:People,ChoiceList" })).toBe("Red")
   })
 })

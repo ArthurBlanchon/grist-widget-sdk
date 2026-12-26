@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 
-import { defineGristWidget, GristWriteError, useMessages, useWidgetLanguage, type GristCell } from "grist-widget-sdk"
+import { defineGristWidget, gristErrorText, GristWriteError, useMessages, useWidgetLanguage, type GristCell } from "grist-widget-sdk"
 import { gristBulkUpdateRecordAction } from "grist-widget-sdk/actions"
 
 import { cellLine, useCellLabels } from "@shared/grist/cell"
@@ -98,7 +98,7 @@ export default function App() {
       await write()
     } catch (err) {
       const conflict = err instanceof GristWriteError && err.reason === "conflict"
-      setError(conflict ? t("changed") : t("failed", { error: err instanceof Error ? err.message : String(err) }))
+      setError(conflict ? t("changed") : t("failed", { error: gristErrorText(err) }))
     } finally {
       setBusy(false)
       setConfirming(false)

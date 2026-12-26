@@ -13,7 +13,8 @@ import { GristChromeLocaleProvider } from "../sdk/chrome-messages"
 import { WidgetAlerts } from "./chrome/widget-alerts"
 import { WithSettingsView } from "./chrome/settings-view"
 import { parseDeployPath, type DeployChannel } from "./deploy-path"
-import { SAVED } from "./saved"
+import { SaveAtGrant } from "./save-at-grant"
+import { BY_ITSELF, SAVED } from "./saved"
 import { EmbeddedThemeProvider, StandaloneThemeProvider } from "./widget-theme"
 
 /** What renders a widget: the component, what it asks Grist for, and the pages and alerts around it. */
@@ -193,6 +194,7 @@ export function GristWidgetApp({
         <PageMetadata metadata={metadata} />
         <GristChromeLocaleProvider languages={metadata?.languages}>
           <BlockedFrame />
+          {BY_ITSELF ? <SaveAtGrant /> : null}
           <EmbeddedThemeProvider>
             <GristBoundary>
               <ReportUrlProvider url={metadata?.reportUrl}>

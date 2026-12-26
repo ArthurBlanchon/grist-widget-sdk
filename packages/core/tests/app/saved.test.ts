@@ -105,6 +105,31 @@ it("writes nothing from a damaged file, nor in a Grist that couldn't show it", a
   expect([damaged.applyActions, old.applyActions].flatMap((write) => write.mock.calls)).toEqual([])
 })
 
+it("saves by itself only in the place of a page closed without access, just now, and alone in the document", async () => {
+  const { justGranted, noteClosing, save } = await opened("/widgets/board/v0/")
+  const clock = vi.spyOn(Date, "now").mockReturnValue(0)
+  /** What the page opened that long after one closed without access finds, 300 ms into its life. */
+  const openedAfter = (gap: number) => {
+    noteClosing()
+    clock.mockReturnValue(Date.now() + gap + 300)
+    vi.stubGlobal("performance", { now: () => 300 })
+    return justGranted()
+  }
+  expect(justGranted()).toBe(false)
+  expect(openedAfter(10)).toBe(true)
+  expect(justGranted()).toBe(false)
+  // Another document, opened in the same tab: 200 ms at the least in Grist.
+  expect(openedAfter(200)).toBe(false)
+  // Another person's tab, which nobody is looking at.
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden")
+  expect(openedAfter(10)).toBe(false)
+
+  site({ "v0/saved.json": await file("0.2.0") })
+  const twice = documentWith([["custom", { customView: view(ADDRESS) }], ["custom", { customView: view(ADDRESS) }]])
+  await expect(save(twice.connection, undefined, true)).rejects.toMatchObject({ why: "notFound" })
+  expect(twice.applyActions).not.toHaveBeenCalled()
+})
+
 it("offers the newest version of its major, and another major as such, whose address it then takes", async () => {
   const { newerVersions, save } = await opened("/widgets/board/v0/")
   site({ "versions.json": ["1.0.0", "1.0.0-beta.1", "0.10.0", "0.9.0", "0.2.0"].map((version) => ({ version, path: `${version}/` })), "1.0.0/saved.json": await file("1.0.0") })

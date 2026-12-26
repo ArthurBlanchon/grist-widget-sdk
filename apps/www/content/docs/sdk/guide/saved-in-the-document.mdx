@@ -21,6 +21,14 @@ Saving reaches every copy of the widget at its address, on any page of the
 document; updating or returning, those saved together. The screen a widget
 shows when it stops working offers the update and the return too.
 
+With `saved: by itself`, a widget that needs full access also saves itself the
+moment someone gives it that access. It then says so, once. It never does on
+opening a document, nor when the widget is there twice: the button remains.
+
+With several people on the page, the save can come from another's browser. If
+the person who gave the access then clicks Undo, the widget is left empty. The
+other person's Undo brings it back.
+
 - **It keeps its version** until someone installs a newer one, a security fix
   included. After a new major, its address is that major's: `/v0/` becomes
   `/v1/`.

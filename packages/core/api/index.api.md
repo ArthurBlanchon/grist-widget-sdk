@@ -33,6 +33,7 @@ export type GristApi = {
     listColumns: (tableId: string, options?: ListColumnsOptions) => Promise<GristColumnInfo[]>;
     table: GristTableOperations;
     getTable: (tableId: string) => GristTableOperations;
+    write: (make: (writes: GristWrites) => void, options?: Pick<GristTableOpOptions, "alert">) => Promise<number[]>;
     applyActions: (actions: GristUserActionTuple[], options?: GristApplyUserActionsOptions & Pick<GristTableOpOptions, "alert">) => Promise<unknown>;
     setWidgetOptions: (options: Record<string, unknown>) => Promise<void>;
     patchWidgetOptions: (patch: Record<string, unknown>) => Promise<void>;
@@ -534,6 +535,15 @@ export class GristWriteError extends Error {
     // (undocumented)
     readonly reason: "invalid" | "hidden" | "conflict" | "refused";
 }
+
+// @public
+export type GristWrites = {
+    add: (tableId: string, fields: Fields) => GristNewRow;
+    update: (tableId: string, rowId: number, fields: Fields, options?: {
+        seen?: GristSeenRow;
+    }) => void;
+    remove: (tableId: string, rowId: number) => void;
+};
 
 // @public
 export function httpUrl(value: unknown): string | undefined;

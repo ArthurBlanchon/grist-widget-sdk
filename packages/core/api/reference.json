@@ -392,6 +392,11 @@
       "summary": "A write that didn't happen: nothing was written, not even the part that could be. `reason` says why:"
     },
     {
+      "name": "GristWrites",
+      "kind": "type",
+      "summary": "What `w.write()` gives its function: each names a table by its id, and its columns by theirs."
+    },
+    {
       "name": "httpUrl",
       "kind": "function",
       "summary": "`value` as a URL a widget may link to or load from: an absolute `http:` or `https:` URL, normalised, or `undefined`. Use it on every link or source that comes from a document's data, before it reaches an `href` or a `src`.",

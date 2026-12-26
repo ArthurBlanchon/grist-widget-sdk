@@ -271,7 +271,10 @@ describe("several changes in one", () => {
     expect(await beside(({ add }) => add("Tasks", { Cost: add("People", {}) }))()).toEqual(["invalid", "Cost: a new row, which only a reference to it can hold"])
     expect(await beside(({ add }) => add("Tasks", { Owner: add("Tasks", {}) }))()).toEqual(["invalid", "Owner: a row of Tasks, not of People"])
     // The function's own mistake, and one that would write later, or never.
-    expect((await beside(() => undefined!.toString())())[0]).toBe("refused")
+    const broken = () => {
+      throw new TypeError("a mistake of its own")
+    }
+    expect(await beside(broken)()).toEqual(["refused", "a mistake of its own"])
     expect((await beside((async () => {}) as never)())[1]).toContain("its function is async")
     expect(stored(3, "People")).toBeUndefined()
   })

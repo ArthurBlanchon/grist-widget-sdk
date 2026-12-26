@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 
 import { defineGristWidget, gristCellText, type GristCell, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 import { gristModifyColumnAction } from "grist-widget-sdk/actions"
@@ -72,14 +72,9 @@ export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const g = useMessages(shared)
-  const [newColumn, setNewColumn] = useState("")
   const [error, setError] = useState<string | null>(null)
-  // The selected card's row, open in the side panel; a column's "Add a card" box, and its title.
+  // The selected card's row, open in the side panel.
   const [panelOpen, setPanelOpen] = useState(false)
-  const [addingIn, setAddingIn] = useState<string | null>(null)
-  const [newTitle, setNewTitle] = useState("")
-  // The header's "Add column" box, open.
-  const [addingColumn, setAddingColumn] = useState(false)
 
   const fromRows = useMemo<Card[]>(
     () =>
@@ -241,11 +236,8 @@ export default function App() {
     return done
   }
 
-  function addColumn(e: FormEvent) {
-    e.preventDefault()
-    const name = newColumn.trim()
-    if (!name || refPending || columns.includes(name)) return
-    setNewColumn("")
+  function addColumn(name: string) {
+    if (refPending || columns.includes(name)) return false
     void save(async () => {
       if (isChoice && tableId && statusColumn) {
         // A new choice, so that the cards moved there hold a valid value.
@@ -259,6 +251,7 @@ export default function App() {
       }
       await w.patchWidgetOptions({ columns: [...columns, name] })
     })
+    return true
   }
 
   /** Selects the card and opens its row in the side panel. */
@@ -268,11 +261,8 @@ export default function App() {
   }
 
   /** A new row in `status`'s column, at its end, then selected; the box stays open for the next. */
-  function addCard(e: FormEvent, status: string, lane: string | null) {
-    e.preventDefault()
-    const title = newTitle.trim()
-    if (!title || refPending) return
-    setNewTitle("")
+  function addCard(title: string, status: string, lane: string | null) {
+    if (refPending) return false
     void save(async () => {
       const cell = columnCards(status).filter((c) => lane === null || c.lane === lane)
       const id = await w.addRecord({
@@ -283,6 +273,7 @@ export default function App() {
       }, { alert: false })
       await w.setCursorPosition({ rowId: id })
     })
+    return true
   }
 
   /** What a card's "Move to…" menu offers: the top or bottom of its column (`shown`), another column, another lane. */
@@ -417,29 +408,10 @@ export default function App() {
                 </div>
               )}
             />
-            {w.readOnly ? null : addingIn === key ? (
-              <AddForm
-                inColumn
-                label={t("newCard", { status: label })}
-                placeholder={t("newCardPlaceholder")}
-                name={newTitle}
-                onName={setNewTitle}
-                onAdd={(e) => addCard(e, status, lane)}
-                onClose={() => setAddingIn(null)}
-              />
-            ) : (
-              <Button
-                size="sm"
-                variant="ghost"
-                className="mx-2 mb-2 justify-start text-muted-foreground"
-                onClick={() => {
-                  setNewTitle("")
-                  setAddingIn(key)
-                }}
-              >
-                <PlusIcon />
+            {w.readOnly ? null : (
+              <AddBox inColumn label={t("newCard", { status: label })} placeholder={t("newCardPlaceholder")} onAdd={(title) => addCard(title, status, lane)}>
                 {t("addCard")}
-              </Button>
+              </AddBox>
             )}
           </div>
         )}
@@ -467,14 +439,11 @@ export default function App() {
           </span>
         </div>
         <SearchAndFilter filter={filter} view={view} setView={setView} />
-        {w.readOnly ? null : addingColumn ? (
-          <AddForm label={t("newColumn")} name={newColumn} onName={setNewColumn} onAdd={addColumn} onClose={() => setAddingColumn(false)} />
-        ) : (
-          <Button size="sm" variant="outline" onClick={() => setAddingColumn(true)}>
-            <PlusIcon />
+        {w.readOnly ? null : (
+          <AddBox label={t("newColumn")} onAdd={addColumn}>
             {/* A narrow widget keeps the icon; the name stays for a screen reader. */}
             <span className="max-sm:sr-only">{t("addColumn")}</span>
-          </Button>
+          </AddBox>
         )}
         <SettingsButton />
       </header>
@@ -563,24 +532,50 @@ export default function App() {
   )
 }
 
-type AddFormProps = { label: string; placeholder?: string; name: string; onName: (name: string) => void; onAdd: (e: FormEvent) => void; onClose: () => void; inColumn?: boolean }
+type AddBoxProps = { label: string; placeholder?: string; onAdd: (name: string) => boolean; inColumn?: boolean; children: ReactNode }
 
-/** Names a column to add, or a card (`inColumn`). Escape closes it, as does leaving a card's empty. */
-function AddForm({ label, placeholder = label, name, onName, onAdd, onClose, inColumn = false }: AddFormProps) {
+/** A button, and the box it opens to name a column to add, or a card (`inColumn`). Escape closes the box, as does leaving a card's empty. */
+function AddBox({ label, placeholder = label, onAdd, inColumn = false, children }: AddBoxProps) {
   const t = useMessages(messages)
+  const [name, setName] = useState("")
+  // Left by Escape, the box gives its button the focus.
+  const [box, setBox] = useState<"open" | "left" | null>(null)
+  if (box !== "open") {
+    return (
+      <Button
+        autoFocus={box === "left"}
+        size="sm"
+        variant={inColumn ? "ghost" : "outline"}
+        className={inColumn ? "mx-2 mb-2 justify-start text-muted-foreground" : undefined}
+        onClick={() => {
+          setName("")
+          setBox("open")
+        }}
+      >
+        <PlusIcon />
+        {children}
+      </Button>
+    )
+  }
   return (
-    <form className={`flex gap-2${inColumn ? " px-2 pb-2" : ""}`} onSubmit={onAdd}>
+    <form
+      className={`flex gap-2${inColumn ? " px-2 pb-2" : ""}`}
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (name.trim() && onAdd(name.trim())) setName("")
+      }}
+    >
       <Input
         autoFocus
         aria-label={label}
         placeholder={placeholder}
         value={name}
-        onChange={(e) => onName(e.target.value)}
+        onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Escape") onClose()
+          if (e.key === "Escape") setBox("left")
         }}
         onBlur={(e) => {
-          if (inColumn && !name.trim() && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) onClose()
+          if (inColumn && !name.trim() && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) setBox(null)
         }}
         className={inColumn ? "h-8" : "h-8 w-40"}
       />

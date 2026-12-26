@@ -79,7 +79,7 @@ widget says what to change in Grist.
 | `fetchRows(tableId)` | `"full"` | Any table's rows, the same way, in Grist's order. |
 | `fetchRows(tableId, { columnar: true })` | `"full"` | The table as Grist stores it, a list per column (`{ id: [...], Name: [...] }`): what `applyActions` copies from one row to another. |
 | `listTables(options?)` | `"full"` | Table ids; Grist's own tables only with `{ includeSystem: true }`. |
-| `listColumns(tableId, options?)` | `"full"` | Every column but the row id, `manualSort` and Grist's helper columns: ids, types, labels, formulas; each column's settings (`widgetOptions`, such as a Choice column's `choices`), and for a Ref or RefList column the referenced table's column it shows (`visibleCol`), with that column's type and settings (`shows`). |
+| `listColumns(tableId, options?)` | `"full"` | Every column but the row id, `manualSort` and Grist's helper columns: ids, types, labels, formulas; each column's settings (`widgetOptions`, such as a Choice column's `choices`), and for a Ref or RefList column the referenced table's column it shows (`visibleCol`), with that column's type and settings (`shows`; when the access rules hide that column, `{}` and no `visibleCol`). |
 
 ### Writes (`"full"`)
 

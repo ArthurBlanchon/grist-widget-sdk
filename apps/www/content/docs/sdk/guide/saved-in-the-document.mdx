@@ -71,7 +71,7 @@ line in the console only.
 | --- | --- |
 | A form | Works: `mountGristWidget()` submits it as the browser would. Only the CSS `:user-invalid` ignores a refused submit. |
 | A link to a new tab, `window.open()` | Nothing opens. `mountGristWidget()` copies the address, and says to paste it in a new tab. In Firefox, and on a Grist served over plain `http`, it shows the address, to copy. Ctrl+click (⌘ on a Mac), Shift+click and the middle button open a link, a `mailto:` or `tel:` one too, as anywhere. |
-| A download | A click saves nothing: the link's address is copied, without its token. In WebKit, Safari's engine, nothing says so. Ctrl+click (⌘ on a Mac), Shift+click and the middle button are left to the browser, which asks for the file in a new tab. A `blob:` link has no address that works elsewhere: give the link the file's, in `data-address`, which any of these clicks copies. Without one, the widget says it can't. |
+| A download | A click saves nothing: the link's address is copied, without its token. Ctrl+click (⌘ on a Mac), Shift+click and the middle button are left to the browser, which asks for the file in a new tab. A `blob:` link has no address that works elsewhere: give the link the file's, in `data-address`, which any of these clicks copies. Without one, the widget says it can't. In WebKit (Safari's engine), on Grist 1.7.22, a click on a download says nothing, and a `blob:` link's address is never copied. |
 | A PDF in a frame | Not shown. Offer it as a download. |
 | `alert()`, `confirm()`, `prompt()`, `print()` | Nothing shows, and `confirm()` returns `false`. Draw the dialog in the widget. |
 | `localStorage`, `sessionStorage`, cookies, IndexedDB | Throws. Catch it, or use the [widget's options](/docs/sdk/guide/widget-options). |

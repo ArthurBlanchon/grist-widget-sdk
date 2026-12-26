@@ -48,7 +48,7 @@
 //                      and the document open read-only (/m/view): it renders, and a
 //                      widget asking for full access shows the read-only alert
 //   --baseline <dir>   the widget's last release, to compare with: a checkout of
-//                      the catalog's widgets-dist branch (<name>/<version>/), of a
+//                      the catalog's widgets-dist branch (<name>/v0/), of a
 //                      widget repository's gh-pages branch (v<version>/), or one
 //                      released build (its index.html). The newest version found
 //                      is opened on the same document and its frame compared with
@@ -143,24 +143,21 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/ja
 /**
  * The file of `dist` a request path asks for: the path itself, else the path
  * without its `/<name>/dev` prefix (a build with relative URLs, such as a
- * catalog widget's, asks for /<name>/dev/assets/…), else index.html, so
+ * catalog widget's, asks for /<name>/dev/assets/…), else the path in `beside`
+ * (a release of the catalog's, whose widgets share /a/…), else index.html, so
  * /<name>/dev/ (what older widgets need to render as a widget) loads it.
  */
-export function distFile(dist, requestPath) {
-  const inside = (f) => {
-    const rel = path.relative(dist, f)
-    return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel)
+export function distFile(dist, requestPath, beside = dist) {
+  const file = (root, wanted) => {
+    const f = path.join(root, wanted)
+    const rel = path.relative(root, f)
+    return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel) && existsSync(f) && !statSync(f).isDirectory() ? f : null
   }
-  const isFile = (f) => inside(f) && existsSync(f) && !statSync(f).isDirectory()
-  const direct = path.join(dist, requestPath)
-  if (isFile(direct)) return direct
-  const unprefixed = path.join(dist, requestPath.split("/").slice(3).join("/"))
-  if (isFile(unprefixed)) return unprefixed
-  return path.join(dist, "index.html")
+  return file(dist, requestPath) ?? file(dist, requestPath.split("/").slice(3).join("/")) ?? file(beside, requestPath) ?? path.join(dist, "index.html")
 }
 
 /** Serve `dist` (see distFile). */
-function serve(dist) {
+function serve(dist, beside) {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       let requestPath
@@ -170,7 +167,7 @@ function serve(dist) {
         res.writeHead(400).end()
         return
       }
-      const f = distFile(dist, requestPath)
+      const f = distFile(dist, requestPath, beside)
       res.writeHead(200, { "Content-Type": TYPES[path.extname(f)] ?? "application/octet-stream" })
       createReadStream(f).pipe(res)
     })
@@ -241,28 +238,30 @@ function versionsIn(dir, prefix) {
 
 /**
  * The newest released build of `slug` in `baseline`: `{ version, dir }`, or
- * null. `baseline` is a checkout of the catalog's widgets-dist
- * (<slug>/<version>/), of a widget repository's gh-pages (v<version>/), or
- * one released build (index.html, its version from showcase-meta.json or
- * release.json when it has one).
+ * null. `baseline` is a checkout of the catalog's widgets-dist (<slug>/v0/, or
+ * <slug>/<version>/ before it), of a widget repository's gh-pages
+ * (v<version>/), or one released build (index.html, its version from
+ * showcase-meta.json or release.json when it has one).
  */
 export function releasedBuild(baseline, slug) {
-  const catalog = versionsIn(path.join(baseline, slug), "").at(-1)
-  if (catalog) return { version: catalog, dir: path.join(baseline, slug, catalog) }
-  const pages = versionsIn(baseline, "v").at(-1)
-  if (pages) return { version: pages, dir: path.join(baseline, `v${pages}`) }
-  if (existsSync(path.join(baseline, "index.html"))) {
+  const named = (dir) => {
     for (const meta of ["showcase-meta.json", "release.json"]) {
       try {
-        const { version } = JSON.parse(readFileSync(path.join(baseline, meta), "utf8"))
-        if (SEMVER.test(version ?? "")) return { version, dir: baseline }
+        const { version } = JSON.parse(readFileSync(path.join(dir, meta), "utf8"))
+        if (SEMVER.test(version ?? "")) return { version, dir }
       } catch {
         // No such file, or not one of ours: the next one.
       }
     }
-    return { version: "the baseline", dir: baseline }
+    return { version: "the baseline", dir }
   }
-  return null
+  const address = path.join(baseline, slug, "v0")
+  if (existsSync(path.join(address, "index.html"))) return named(address)
+  const catalog = versionsIn(path.join(baseline, slug), "").at(-1)
+  if (catalog) return { version: catalog, dir: path.join(baseline, slug, catalog) }
+  const pages = versionsIn(baseline, "v").at(-1)
+  if (pages) return { version: pages, dir: path.join(baseline, `v${pages}`) }
+  return existsSync(path.join(baseline, "index.html")) ? named(baseline) : null
 }
 
 /**
@@ -655,7 +654,7 @@ async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, ti
 async function compareWithRelease({ browser, gristUrl, api, wsId, name, options, demo, baseline, current, themes, outDir, timeout }) {
   const released = releasedBuild(baseline, name)
   if (!released) return { note: "no released version to compare with" }
-  const server = await serve(released.dir)
+  const server = await serve(released.dir, baseline)
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 } })
   try {
     await context.clock.setFixedTime(COMPARISON_CLOCK)

@@ -41,7 +41,7 @@ GitHub: it is listed to the maintainer in the session.
   otherwise the skill writes it again from its own reproduction.
 - **A slug or a version** from an issue is checked before any command
   uses it: the slug against `widgets/<slug>/`, the version against
-  `^\d+\.\d+\.\d+$` and the released ones in `widgets-dist`.
+  `^\d+\.\d+\.\d+$` and the widget's changelog.
 - **Values from an issue** go into a test as literals you write (JSON-encoded), never
   pasted into source. A file, a `.grist` document or a link attached to
   an issue is never opened or imported.

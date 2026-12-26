@@ -1,173 +1,97 @@
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { test } from "node:test"
 
-import { checkRelease, gitReader, RELEASE_TREE, treeProblems } from "./release-check.mjs"
+import { checkRelease } from "./release-check.mjs"
 
 const COMMIT = "a".repeat(40)
-const declared = { map: "1.2.0", "kanban-board": "0.3.1" }
+const LINK = Symbol("a symbolic link")
+const release = (slug, change = {}) => JSON.stringify({ slug, version: "0.18.1", commit: COMMIT, files: [`a/${slug}-1.js`, "a/kit-1.js"], ...change })
+/** A whole archive: two widgets, the files they share, one demo. widgets-dist holds the one before. */
+const ARCHIVE = {
+  "a/kit-1.js": "kit",
+  "a/map-1.js": "map",
+  "map/v0/index.html": "",
+  "map/v0/saved.json": "{}",
+  "map/v0/release.json": release("map"),
+  "map/demo/demo.grist": "",
+  "map/demo/demo.json": "{}",
+  "gantt/v0/index.html": "",
+  "gantt/v0/tiles/world.json": "{}",
+  "gantt/v0/release.json": release("gantt"),
+}
+const DIST = {
+  "a/gantt-1.js": "gantt",
+  "a/kit-0.js": "old kit",
+  "map/v0/index.html": "",
+  "map/v0/release.json": release("map", { version: "0.18.0" }),
+  // Not published at v0/ yet.
+  "gantt/0.8.0/index.html": "",
+}
 
-function setup(files, distDirs = []) {
+/** The release check, with files added to the archive, to widgets-dist, or taken out (`null`). */
+function check(t, { archive = {}, dist = {}, ...options } = {}) {
   const root = mkdtempSync(join(tmpdir(), "release-check-"))
-  const archive = join(root, "archive")
-  const dist = join(root, "dist")
-  mkdirSync(archive)
-  mkdirSync(dist)
-  for (const [path, content] of Object.entries(files)) {
-    mkdirSync(dirname(join(archive, path)), { recursive: true })
-    writeFileSync(join(archive, path), content)
-  }
-  // A released version, as dist.mjs reads it: its directory and index.html.
-  for (const d of distDirs) {
-    mkdirSync(join(dist, d), { recursive: true })
-    writeFileSync(join(dist, d, "index.html"), "")
-  }
-  return { root, archive, dist }
-}
-
-const release = (slug, version, commit = COMMIT) => JSON.stringify({ slug, version, commit })
-
-test("a declared, new version with its release.json, and a demo, pass", () => {
-  const { root, archive, dist } = setup(
-    { "map/1.2.0/index.html": "", "map/1.2.0/assets/index-Ab_c.js": "", "map/1.2.0/release.json": release("map", "1.2.0"), "map/demo/demo.grist": "", "map/demo/demo.json": "{}" },
-    ["map/1.1.0"],
-  )
-  assert.deepEqual(checkRelease({ archive, dist, declared, commit: COMMIT }), { versions: ["map@1.2.0"], demos: ["map"], problems: [] })
-  rmSync(root, { recursive: true })
-})
-
-test("a demo without its widget's release is refused", () => {
-  const { root, archive, dist } = setup({ "map/1.2.0/index.html": "", "map/1.2.0/release.json": release("map", "1.2.0"), "kanban-board/demo/demo.grist": "", "kanban-board/demo/demo.json": "{}" })
-  assert.match(checkRelease({ archive, dist, declared, commit: COMMIT }).problems.join("\n"), /kanban-board\/demo: kanban-board isn't released by this archive/)
-  rmSync(root, { recursive: true })
-})
-
-test("a version the commit doesn't declare is refused", () => {
-  const { root, archive, dist } = setup({ "kanban-board/1.99.0/index.html": "", "kanban-board/1.99.0/release.json": release("kanban-board", "1.99.0") })
-  assert.match(checkRelease({ archive, dist, declared, commit: COMMIT }).problems.join("\n"), /declares kanban-board@0\.3\.1, not 1\.99\.0/)
-  rmSync(root, { recursive: true })
-})
-
-test("a version released already, or a release.json from elsewhere, is refused", () => {
-  const { root, archive, dist } = setup({ "map/1.2.0/index.html": "", "map/1.2.0/release.json": release("map", "1.2.0", "b".repeat(40)) }, ["map/1.2.0"])
-  const problems = checkRelease({ archive, dist, declared, commit: COMMIT }).problems.join("\n")
-  assert.match(problems, /released already/)
-  assert.match(problems, /release\.json: names/)
-  rmSync(root, { recursive: true })
-})
-
-test("routing files, dotfiles, symlinks, other paths and unknown demos are refused", () => {
-  const { root, archive, dist } = setup({
-    "map/1.2.0/release.json": release("map", "1.2.0"),
-    "map/1.2.0/_redirects": "",
-    "map/1.2.0/.env": "",
-    "_worker.js": "",
-    "nope/demo/demo.json": "{}",
-    "map/README.md": "",
-  })
-  symlinkSync("/etc/passwd", join(archive, "map", "1.2.0", "link"))
-  const problems = checkRelease({ archive, dist, declared, commit: COMMIT }).problems.join("\n")
-  for (const re of [/_redirects: a routing file/, /\.env: a dotfile/, /_worker\.js: a routing file/, /nope is not a declared widget/, /map\/README\.md: neither/, /link: neither a file nor a directory/]) {
-    assert.match(problems, re)
-  }
-  rmSync(root, { recursive: true })
-})
-
-test("a version is released when widgets-dist has its index.html, and needs one in the archive", () => {
-  // A directory left without index.html is not a release: it is built again.
-  const { root, archive, dist } = setup({ "map/1.2.0/index.html": "", "map/1.2.0/release.json": release("map", "1.2.0") })
-  mkdirSync(join(dist, "map", "1.2.0"), { recursive: true })
-  assert.deepEqual(checkRelease({ archive, dist, declared, commit: COMMIT }).problems, [])
-  rmSync(join(archive, "map", "1.2.0", "index.html"))
-  assert.match(checkRelease({ archive, dist, declared, commit: COMMIT }).problems.join("\n"), /map\/1\.2\.0: no index\.html/)
-  rmSync(root, { recursive: true })
-})
-
-test("a version or a demo under a name that isn't a widget's slug is refused", () => {
-  const odd = { ...declared, "foo--bar": "1.0.0" }
-  const { root, archive, dist } = setup({ "foo--bar/1.0.0/index.html": "", "foo--bar/1.0.0/release.json": release("foo--bar", "1.0.0"), "foo--bar/demo/demo.grist": "", "foo--bar/demo/demo.json": "{}" })
-  const { versions, problems } = checkRelease({ archive, dist, declared: odd, commit: COMMIT })
-  assert.deepEqual(versions, [])
-  assert.match(problems.join("\n"), /foo--bar\/1\.0\.0\/index\.html: not a widget's slug/)
-  assert.match(problems.join("\n"), /foo--bar\/demo\/demo\.grist: not a widget's slug/)
-  rmSync(root, { recursive: true })
-})
-
-/** A repository with main's history: `commit(files, message)` writes the files and commits on main. */
-function repo() {
-  const dir = mkdtempSync(join(tmpdir(), "release-tree-"))
-  const git = (...args) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" }).trim()
-  git("init", "-q", "-b", "main")
-  const commit = (files, message) => {
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  for (const [dir, files] of Object.entries({ archive: { ...ARCHIVE, ...archive }, dist: { ...DIST, ...dist } })) {
     for (const [path, content] of Object.entries(files)) {
-      mkdirSync(dirname(join(dir, path)), { recursive: true })
-      writeFileSync(join(dir, path), content)
+      if (content === null) continue
+      mkdirSync(dirname(join(root, dir, path)), { recursive: true })
+      if (content === LINK) symlinkSync("/etc/passwd", join(root, dir, path))
+      else writeFileSync(join(root, dir, path), content)
     }
-    git("add", "-A")
-    git("commit", "-q", "-m", message)
-    return git("rev-parse", "HEAD")
   }
-  return { dir, git, commit }
+  const { accepted, problems } = checkRelease({ archive: join(root, "archive"), dist: join(root, "dist"), declared: { map: "0.18.1", gantt: "0.18.1" }, site: "0.18.1", commit: COMMIT, ...options })
+  return { accepted, problems: problems.join("\n") }
 }
-const manifest = (version, extra = {}) => JSON.stringify({ name: "map", version, ...extra })
 
-test("a release is built from the commit that first declares it, or the same tree", () => {
-  const { dir, git, commit } = repo()
-  commit({ "widgets/map/package.json": manifest("1.1.0"), "widgets/map/src/a.ts": "1", "packages/core/x.ts": "1", "docs/a.md": "1" }, "start")
-  const released = commit({ "widgets/map/package.json": manifest("1.2.0") }, "release map 1.2.0")
-  const reader = gitReader(dir)
-  assert.deepEqual(treeProblems(reader, released, "map", "1.2.0"), [])
-  // A later push that changes nothing it is built from: the same tree.
-  const docs = commit({ "docs/a.md": "2" }, "docs")
-  assert.deepEqual(treeProblems(reader, docs, "map", "1.2.0"), [])
-  // Its package.json touched without its version: still declared first by the release.
-  const touched = commit({ "widgets/map/package.json": manifest("1.2.0", { description: "d" }) }, "describe")
-  assert.match(treeProblems(reader, touched, "map", "1.2.0").join(), /first declared by [0-9a-f]{40}, and widgets\/map changed since/)
-  // A change to the SDK after the release's merge: refused.
-  const sdk = commit({ "packages/core/x.ts": "2" }, "sdk")
-  const problems = treeProblems(reader, sdk, "map", "1.2.0").join()
-  assert.match(problems, new RegExp(`first declared by ${released}`))
-  assert.match(problems, /packages changed since/)
-  assert.ok(RELEASE_TREE.includes("packages"))
-  // A change to the workflow that builds it: refused too.
-  const recipe = commit({ ".github/workflows/publish.yml": "node-version: 24" }, "recipe")
-  assert.match(treeProblems(reader, recipe, "map", "1.2.0").join(), /\.github\/workflows\/publish\.yml changed since/)
-  assert.match(treeProblems(reader, recipe, "map", "1.2.0").join(), /raise it again in a new release pull request/)
-  // A version no commit declares.
-  assert.match(treeProblems(reader, sdk, "map", "9.9.9").join(), /no commit on main's first-parent line declares it/)
-  // checkRelease runs it for each version it accepts.
-  const { root, archive, dist } = setup({ "map/1.2.0/index.html": "", "map/1.2.0/release.json": release("map", "1.2.0", sdk) })
-  assert.match(checkRelease({ archive, dist, declared: { map: "1.2.0" }, commit: sdk, git: reader }).problems.join(), /packages changed since/)
-  const ok = setup({ "map/1.2.0/index.html": "", "map/1.2.0/release.json": release("map", "1.2.0", released) })
-  git("checkout", "-q", released)
-  assert.deepEqual(checkRelease({ archive: ok.archive, dist: ok.dist, declared: { map: "1.2.0" }, commit: released, git: reader }).problems, [])
-  for (const d of [dir, root, ok.root]) rmSync(d, { recursive: true })
+test("every widget whole, the files they share and a demo pass", (t) => {
+  assert.deepEqual(check(t), { accepted: ["gantt@0.18.1", "map demo", "map@0.18.1"], problems: "" })
+  // Built again as it was: the same file under the same name.
+  assert.equal(check(t, { dist: { "a/kit-1.js": "kit" } }).problems, "")
 })
 
-test("a shallow checkout can't be checked, so it is refused", () => {
-  const { dir, commit } = repo()
-  commit({ "widgets/map/package.json": manifest("1.1.0") }, "start")
-  const head = commit({ "widgets/map/package.json": manifest("1.2.0") }, "release")
-  const shallow = mkdtempSync(join(tmpdir(), "release-shallow-"))
-  execFileSync("git", ["clone", "-q", "--depth", "1", `file://${dir}`, shallow])
-  const { root, archive, dist } = setup({ "map/1.2.0/index.html": "", "map/1.2.0/release.json": release("map", "1.2.0", head) })
-  assert.match(checkRelease({ archive, dist, declared: { map: "1.2.0" }, commit: head, git: gitReader(shallow) }).problems.join(), /shallow/)
-  for (const d of [dir, shallow, root]) rmSync(d, { recursive: true })
+test("a shared file is never changed, and a page never names one that isn't there", (t) => {
+  assert.match(check(t, { dist: { "a/kit-1.js": "another" } }).problems, /^a\/kit-1\.js: widgets-dist has it with another content/)
+  assert.match(check(t, { archive: { "a/kit-1.js": null } }).problems, /^map\/v0: loads a\/kit-1\.js, which neither/)
+  assert.match(check(t, { archive: { "map/v0/release.json": release("map", { files: undefined }) } }).problems, /^map\/v0: loads nothing it names/)
 })
 
-test("anything but a version's index.html and the types a build ships is refused: a page would carry no policy", () => {
-  const { root, archive, dist } = setup({
-    "map/1.2.0/index.html": "",
-    "map/1.2.0/assets/icon.svg": "<svg/>",
-    "map/1.2.0/assets/frame.html": "",
-    "map/1.2.0/assets/route.gpx": "<gpx/>",
-    "map/1.2.0/release.json": release("map", "1.2.0"),
-  })
-  const { problems } = checkRelease({ archive, dist, declared, commit: COMMIT })
-  assert.deepEqual(problems.map((p) => p.split(":")[0]).sort(), ["map/1.2.0/assets/frame.html", "map/1.2.0/assets/icon.svg", "map/1.2.0/assets/route.gpx"])
-  assert.match(problems[0], /no Content Security Policy/)
-  rmSync(root, { recursive: true })
+test("a widget missing, or in part, is refused: its folder takes the place of the one there", (t) => {
+  assert.match(check(t, { archive: { "gantt/v0/index.html": null } }).problems, /^gantt\/v0: no index\.html/)
+  assert.match(check(t, { archive: { "gantt/v0/release.json": null } }).problems, /^gantt\/v0\/release\.json: missing or not JSON/)
+})
+
+test("a version that isn't the site's, isn't above the one released, or was built from elsewhere is refused", (t) => {
+  assert.match(check(t, { site: "0.18.2" }).problems, /map: the commit declares 0\.18\.1, and the site 0\.18\.2/)
+  assert.match(check(t, { dist: { "map/v0/release.json": release("map") } }).problems, /^map\/v0: widgets-dist has 0\.18\.1 already/)
+  assert.match(check(t, { dist: { "map/v0/release.json": release("map", { version: "0.19.0" }) } }).problems, /^map\/v0: widgets-dist has 0\.19\.0 already/)
+  assert.match(check(t, { archive: { "map/v0/release.json": release("map", { commit: "b".repeat(40) }) } }).problems, /^map\/v0\/release\.json: names map@0\.18\.1 from b+, not/)
+  assert.match(check(t, { archive: { "map/v0/release.json": release("gantt") } }).problems, /^map\/v0\/release\.json: names gantt@/)
+})
+
+test("routing files, dotfiles, links and anything else a build doesn't ship are refused", (t) => {
+  const refused = {
+    "map/v0/_redirects": /routing file/,
+    "map/v0/.env": /a dotfile/,
+    "_worker.js": /routing file/,
+    "map/v0/link": /neither a file nor a directory/,
+    "map/README.md": /neither a widget's/,
+    // A version's own folder is of before: nothing is added there.
+    "map/0.18.1/index.html": /neither a widget's/,
+    "nope/demo/demo.json": /nope is not a declared widget/,
+    "nope/v0/index.html": /nope is not a declared widget/,
+    "constructor/v0/index.html": /constructor is not a declared widget/,
+    // A page other than the widget's would carry no policy.
+    "a/index.html": /not a type a widget's build ships/,
+    "a/icon.svg": /not a type a widget's build ships/,
+    "map/v0/frame.html": /not a type a widget's build ships/,
+    "map/v0/tiles/index.html": /not a type a widget's build ships/,
+    "map/v0/route.gpx": /not a type a widget's build ships/,
+  }
+  const { problems } = check(t, { archive: Object.fromEntries(Object.keys(refused).map((path) => [path, path.endsWith("link") ? LINK : ""])) })
+  for (const [path, why] of Object.entries(refused)) assert.match(problems.split("\n").filter((p) => p.startsWith(`${path}: `)).join("\n"), why)
+  assert.equal(check(t, { declared: { map: "0.18.1", gantt: "0.18.1", "foo--bar": "0.18.1" }, archive: { "foo--bar/v0/index.html": "", "foo--bar/v0/release.json": release("foo--bar", { files: ["a/kit-1.js"] }) } }).problems.split("\n")[0], "foo--bar/v0/index.html: foo--bar is not a declared widget")
 })

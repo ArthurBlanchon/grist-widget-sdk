@@ -42,8 +42,8 @@ function readPage(): { address: string; at: number | null; from?: string } {
 
 /**
  * This page: its address, or the one it was saved from, and when. `from`: the
- * page that led to it, an older version's when the site sends that one on to
- * its major's address (ADR 0025). Read before the widget draws anything: a
+ * page that led to it, at an address of before that the site sends on to this
+ * one (ADR 0038). Read before the widget draws anything: a
  * document's text can hold HTML.
  */
 export const PAGE: ReturnType<typeof readPage> = SAVED ? readPage() : { address: "", at: null }
@@ -119,8 +119,7 @@ async function rewrite({ runtime, api }: GristContextValue, html?: string, addre
 
 /**
  * Saves the version offered, or the one at the widget's address, in the
- * document. The address follows it, unless it is what that address now serves:
- * `/v0/` to the new major's, `/v1/`, and an exact version's to the new one's.
+ * document. An exact version's address becomes the new one's; any other stays.
  */
 export async function save(connection: GristContextValue, offer?: Offer, alone?: boolean): Promise<void> {
   // Before 1.7.22, Grist shows nothing in the place of a page it holds.
@@ -128,8 +127,7 @@ export async function save(connection: GristContextValue, offer?: Offer, alone?:
   const at = offer?.at ?? PAGE.address
   // By itself, the save gives up before someone has started typing: it reloads the widget.
   const page = await pageAt(at, alone ? AbortSignal.timeout(5000) : undefined)
-  const exact = parseDeployPath(new URL(PAGE.address).pathname).channel.kind === "version"
-  const address = exact || at === PAGE.address ? at : PAGE.address.replace(/\/v\d+\/$/, `/v${major(page.version)}/`)
+  const address = parseDeployPath(new URL(PAGE.address).pathname).channel.kind === "version" ? at : PAGE.address
   await rewrite(connection, page.html.replace(SITE, new URL(address).origin).replace(MARK, () => mark(address, Date.now())), address, alone)
 }
 

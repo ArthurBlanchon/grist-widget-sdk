@@ -66,7 +66,11 @@ Not taken:
   only misses new widgets and columns.
 - When the newest version is bad, the site has no older one to go back to: the
   next publication corrects it. A document that holds its widget isn't touched.
-- The site grows with the widgets, not with their releases. `widgets-dist` keeps
-  each release, never rebuilt: what CI compares with.
+- The widgets are built together and share their files, in `/widgets/a/`, each
+  named by its content. A file stays there for good, since a page opened before
+  may still load it: about half a megabyte more when the SDK changes.
+- `widgets-dist` holds what the site serves of the widgets, never rebuilt. CI
+  compares with it, an organisation copies it, and its history keeps every
+  release.
 - Everything depends on the domain: it renews by itself for years, is locked at
   the registrar, and its accounts use two-factor authentication.

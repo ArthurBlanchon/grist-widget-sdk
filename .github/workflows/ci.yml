@@ -177,14 +177,10 @@ jobs:
             git worktree add "$RUNNER_TEMP/widgets-dist" FETCH_HEAD
             echo "BASELINE=--baseline $RUNNER_TEMP/widgets-dist" >> "$GITHUB_ENV"
           fi
-      # Which of this batch's widgets build differently from their release of
-      # the same version: merged as they are, no release carries the change
-      # until a widget release raises them (the release skill).
-      # Reported in the summary, never failed on.
-      - name: The widgets whose build differs from their release
-        if: env.BASELINE != ''
-        continue-on-error: true
-        run: set -o pipefail; node scripts/widgets/unreleased.mjs "$RUNNER_TEMP/widgets-dist" --summary $BATCH | tee -a "$GITHUB_STEP_SUMMARY"
+      # What a publication serves, in place of each widget's own build above.
+      - name: The catalog's one build
+        if: needs.changes.outputs.real_grist == 'true'
+        run: node scripts/widgets/build.mjs
       - name: In a real Grist, with axe, both themes and no console error
         if: needs.changes.outputs.real_grist == 'true'
         run: pnpm e2e:grist $DIRS --axe --themes --strict-console --standard $BASELINE --out "$RUNNER_TEMP/screenshots"
@@ -302,8 +298,7 @@ jobs:
       # lists, the real-Grist harness): their own tests, whichever widgets
       # the change touches.
       - run: node --test scripts/widgets/*.test.mjs scripts/real-grist/*.test.mjs
-      # The catalog's widgets in one build, beside each one's own: nothing is
-      # published from it yet.
+      # The catalog's widgets in one build, which a publication serves.
       - run: node scripts/widgets/build.mjs "$RUNNER_TEMP/widgets"
       # Every public runtime name used by a catalog widget or a compiled docs
       # snippet: scripts/ci/api-coverage.mjs.

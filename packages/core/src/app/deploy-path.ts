@@ -4,9 +4,9 @@
  * A widget's deploy pipeline publishes the same build at its root and at
  * `/latest/`, a preview at `/dev/`, and each release at `/v<version>/`, all
  * under one base path (e.g. `/my-widget/` on GitHub Pages). The widget
- * catalog serves each release at `/<version>/` and the newest of each major
- * at `/v<major>/`. Opened outside Grist, the page tells them apart from
- * `window.location.pathname` alone.
+ * catalog serves a widget's newest release at `/v0/`; it served each at
+ * `/<version>/` before, as a copy of it may still. Opened outside Grist, the
+ * page tells them apart from `window.location.pathname` alone.
  */
 export type DeployChannel =
   | { kind: "latest" }

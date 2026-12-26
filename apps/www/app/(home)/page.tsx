@@ -201,8 +201,8 @@ export default function HomePage() {
                 'Every widget is opened in a real Grist and compared with its last release before each release.',
               ],
               [
-                'Versioned URLs',
-                'An install URL follows one major version: fixes and features arrive, breaking changes never do.',
+                'One address, for good',
+                'An install URL always opens the newest version: fixes and features arrive, breaking changes never do.',
               ],
               [
                 'No telemetry',

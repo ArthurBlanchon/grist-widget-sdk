@@ -4,9 +4,9 @@
 // as a plugin, the way the docs tell an administrator to add it
 // (apps/www/content/docs/use/self-hosted.mdx), and asked for its widgets
 // (GET /api/widgets, what its gallery reads). It passes when:
-// - every id the repository's catalog expects (each beta or stable widget's
-//   declared major, scripts/widgets/catalog.mjs) is in the list the site
-//   serves, so a failed deploy or a dropped id shows;
+// - every id the repository's catalog expects (each beta or stable widget,
+//   scripts/widgets/catalog.mjs, once a release gave it a number) is in the list
+//   the site serves, so a failed deploy or a dropped id shows;
 // - every id of that list is in Grist's, at the list's URL and published
 //   flag;
 // - Grist Labs' own widgets are still listed: their list, which Grist reads
@@ -37,9 +37,9 @@ export function pluginFiles(list) {
   }
 }
 
-/** The ids the repository's catalog expects: each listed widget's declared major. */
+/** The ids the repository's catalog expects: each listed widget's, but one no release has carried yet (new-widget.mjs's 0.0.0). */
 export function expectedIds(catalog = readCatalog()) {
-  return catalog.map((w) => gristWidgetId(w.slug, w.channel))
+  return catalog.filter((w) => w.version !== "0.0.0").map((w) => gristWidgetId(w.slug))
 }
 
 /**

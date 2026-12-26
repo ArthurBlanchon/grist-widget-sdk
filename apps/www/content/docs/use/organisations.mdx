@@ -21,30 +21,34 @@ from your own servers, host the widgets yourself.
 
 ## Host the widgets yourself
 
-The newest release of every widget is a folder of static files that
-depends on nothing outside it: its paths are relative, and it holds its own
-copy of Grist's plugin API, its fonts and its Content Security Policy. The
-`widgets-dist` branch of the repository keeps every release, as
-`<slug>/<version>/`. Host the newest version of each widget: some early
-versions load Grist's plugin API from `docs.getgrist.com`, and the first
-ones have no Content Security Policy.
+The `widgets-dist` branch of the repository holds the newest release of every
+widget: static files that depend on nothing outside the branch. Their paths are
+relative, and Grist's plugin API, the fonts and each page's Content Security
+Policy are in them.
 
-1. Copy the releases (about 330 MB on disk, every version of every widget):
+1. Copy the branch:
    ```bash
    git clone --depth 1 --branch widgets-dist https://github.com/ArthurBlanchon/grist-widget-sdk.git grist-widgets
    ```
-   For one widget, keep its folder alone.
 2. Serve the folder with any static web server, over HTTPS when your Grist
    is.
-3. A widget's URL is then `https://widgets.example.org/<slug>/<version>/`.
+3. A widget's URL is then `https://widgets.example.org/<slug>/v0/`.
    Paste it as a custom widget's URL, or put it in the list of
    [your Grist's gallery](/docs/use/self-hosted) in place of each `url`.
 
-Your copy changes only when you change it. To take a fix, run `git pull`,
-try the new version, then point your documents to it. A folder name of
-your own, such as `gantt/current/`, holding a copy of the version you
-approved, moves every document that uses it at once: the same thing the
-catalog's `/v<major>/` URLs do.
+| In the folder | What it is |
+| --- | --- |
+| `<slug>/v0/` | A widget's page: its newest release, which the next one replaces |
+| `a/` | The scripts, styles and fonts the widgets share. Every page loads its own from there, as `../../a/…`: keep it beside the widgets' folders, even to host one widget |
+| `<slug>/<version>/` | The releases before 0.18.0, about 330 MB in all. Only a document that names one needs it |
+
+Your copy changes only when you change it. `git pull` brings the newest
+release, and every document at a `v0/` address opens it from then on. To try it
+first, pull in a second copy. To go back to the release you had:
+
+```bash
+git reset --keep ORIG_HEAD
+```
 
 Some requests still leave your servers, each from the user's browser:
 
@@ -54,6 +58,27 @@ Some requests still leave your servers, each from the user's browser:
 | Mail merge | On a click, the e-mail (recipients, subject, text) opens in the user's mail application, or in Gmail or Outlook on the web when they chose it |
 | Kanban board, Gantt chart | A link held in a cell opens in a new tab, when the user clicks it |
 | Every widget | "Report a problem" opens a prefilled GitHub issue in a new tab, when the user clicks it |
+
+### If your copy is from before 0.18.0
+
+Each release then had a folder of its own, and your documents name one:
+`https://widgets.example.org/gantt/0.8.0/`. That folder stays as it is, and so do
+your documents, without any later fix. The first releases also load Grist's
+plugin API from `docs.getgrist.com`, and have no Content Security Policy.
+
+To have those documents follow the newest release:
+
+1. Run `git pull`, and check that your server gives the files of `a/`.
+2. For each folder a document names, put a link to `v0` in its place:
+   ```bash
+   rm -r gantt/0.8.0 && ln -s v0 gantt/0.8.0
+   ```
+   The documents keep their address, their columns and their settings. Without
+   links on your server, copy `gantt/v0/` there, again after each pull. A
+   folder with a name of your own, such as `gantt/current/`, takes the same.
+
+Pasting the new address in a document works too, but Grist then asks for its
+columns and its settings again.
 
 ## What a widget does with data
 
@@ -75,13 +100,13 @@ Some requests still leave your servers, each from the user's browser:
 
 ## What keeps them available
 
-- **A release never changes.** Each one is built once. The catalog serves the
-  newest of each major version: a fix is a new version; a breaking change is a new major version, at a
-  URL of its own ([Which URL, which version](/docs/use#which-url-which-version)).
-- **Every release is kept** in the `widgets-dist` branch, to host yourself
-  if a document must stay on one. A current one
-  comes with its changelog, the commit it was built from (`release.json`)
-  and the notices of what it ships (`THIRD-PARTY-NOTICES.txt`).
+- **One address per widget, for good.** It serves the newest release: a fix
+  reaches every document, and nothing breaks one unless a security fix requires
+  it ([Which URL, which version](/docs/use#which-url-which-version)).
+- **Every release is kept** in the history of the `widgets-dist` branch, one
+  commit each, to host yourself if a document must stay on one. A widget comes
+  with its changelog, the commit it was built from (`release.json`) and the
+  notices of what it ships (`THIRD-PARTY-NOTICES.txt`).
 - **Two hosts** serve the catalog, Cloudflare Pages and GitHub Pages: a
   widget installed from one works from the other, at the same path there.
 - **MIT, source included.** Every widget is MIT-licensed, and its current

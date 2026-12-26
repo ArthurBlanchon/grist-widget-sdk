@@ -4,14 +4,14 @@
 
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { test } from "node:test"
+import { gzipSync } from "node:zlib"
 
 import {
   bumpLabel,
-  channelMoves,
   declarationChanges,
   dependencyChanges,
   gatherMoved,
@@ -24,7 +24,6 @@ import {
   pagePolicy,
   policyChanges,
   previousVersion,
-  releasedAt,
   tarballStats,
   widgetsBrief,
 } from "./approval-brief.mjs"
@@ -32,8 +31,8 @@ import {
 const SHA = "0123456789abcdef0123456789abcdef01234567"
 
 test("versions: the bump, and the version replaced", () => {
-  assert.equal(bumpLabel("0.9.1", "0.10.0", { zeroMinorBreaks: true }), "minor (0.x: may break)")
-  assert.equal(bumpLabel("1.2.0", "1.3.0", { zeroMinorBreaks: true }), "minor")
+  assert.equal(bumpLabel("0.9.1", "0.10.0"), "minor (0.x: may break)")
+  assert.equal(bumpLabel("1.2.0", "1.3.0"), "minor")
   assert.equal(bumpLabel("0.15.0", "0.15.1"), "patch")
   assert.equal(bumpLabel("0.4.2", "1.0.0"), "major")
   assert.equal(bumpLabel(null, "0.1.0"), "first release")
@@ -107,14 +106,7 @@ test("a widget page's policy, directive by directive", () => {
   assert.deepEqual(policyChanges(before, after), ["`connect-src` adds `https:` `http:`", "`object-src` removed", "`img-src` added: `'self'` `https://tiles.example.com`"])
   assert.deepEqual(policyChanges(before, before), [])
   assert.equal(pagePolicy("<html></html>"), null)
-})
-
-test("the channels a version moves: latest, its major's, a new major in bold", () => {
-  assert.deepEqual(channelMoves(["0.15.0"], "0.15.1"), [{ name: "latest", isNew: false }, { name: "v0", isNew: false }])
-  assert.deepEqual(channelMoves(["0.15.0"], "1.0.0"), [{ name: "latest", isNew: false }, { name: "v1", isNew: true }])
-  // A fix on an older major moves only that major's channel.
-  assert.deepEqual(channelMoves(["1.2.0", "2.0.0"], "1.2.1"), [{ name: "v1", isNew: false }])
-  assert.deepEqual(channelMoves([], "0.1.0"), [{ name: "latest", isNew: true }, { name: "v0", isNew: true }])
+  assert.equal(pagePolicy(page("connect-src `[approve](https://x.example)`")), null)
 })
 
 const HEAD = "abcdef1234567890abcdef1234567890abcdef12"
@@ -155,33 +147,37 @@ test("the npm brief: versions first, then where it comes from, what can't be tak
   assert.match(cliOnly, /Nothing unusual/)
 })
 
-test("the widgets brief: a break in a minor is called out, a new major channel bolded, a long entry folded", () => {
-  const w = (over) => ({ slug: "kanban-board", from: "0.15.0", to: "0.15.1", channels: [{ name: "latest", isNew: false }, { name: "v0", isNew: false }], bundle: { from: 143_000, to: 143_100 }, declaration: { breaking: [], notes: [] }, policy: [], changelog: "- A fix.", ...over })
+test("the widgets brief: a break is called out, a long entry folded", () => {
+  const w = (over) => ({ slug: "kanban-board", from: "0.15.0", to: "0.15.1", bundle: { from: 143_000, to: 143_100 }, declaration: { breaking: [], notes: [] }, policy: [], changelog: "- A fix.", ...over })
   const brief = widgetsBrief({
     sha: SHA,
     site: { from: "0.0.11", to: "0.0.12", fromSource: "the `site` branch", changelog: "- A page." },
     widgets: [
       w(),
       w({ slug: "map", from: "0.3.5", to: "0.4.0", declaration: { breaking: ["column **Lat** removed or renamed: x"], notes: [] }, policy: ["`connect-src` adds `grist`"], changelog: Array.from({ length: 20 }, (_, i) => `- line ${i}`).join("\n") }),
-      w({ slug: "gantt", from: "0.5.3", to: "1.0.0", channels: [{ name: "latest", isNew: false }, { name: "v1", isNew: true }], bundle: { from: 100_000, to: 130_000 } }),
+      w({ slug: "gantt", from: "0.5.3", to: "1.0.0", bundle: { from: 100_000, to: 130_000 } }),
     ],
     origin: { ...ORIGIN, review: { ...ORIGIN.review, namesHead: false } },
     devUrl: "https://dev.example.com",
   })
   assert.match(brief, /^## Approve or reject: publication of the site 0\.0\.12 at 0123456/)
-  assert.match(brief, /\| kanban-board \| 0\.15\.0 → \*\*0\.15\.1\*\* \(patch\) \| `latest`, `v0` \| .* \| \[build\]\(https:\/\/dev\.example\.com\/widgets\/kanban-board\/dev\/\)/)
-  assert.match(brief, /\*\*`v1` \(new\)\*\*/)
-  assert.match(brief, /\*\*map\*\*: ⚠ \*\*breaks documents in a minor\*\*: every document on `v0` gets it/)
+  assert.match(brief, /\| kanban-board \| 0\.15\.0 → \*\*0\.15\.1\*\* \| 143\.1 KB \(\+0\.1 %, was 143\.0 KB\) \| \[build\]\(https:\/\/dev\.example\.com\/widgets\/kanban-board\/dev\/\)/)
+  assert.match(brief, /\*\*map\*\*: ⚠ \*\*breaks documents\*\*: every document that opens it at its address gets it/)
   assert.match(brief, /\*\*map\*\*: column \*\*Lat\*\* removed or renamed/)
   assert.match(brief, /\*\*map\*\* policy \(CSP\): `connect-src` adds `grist`/)
   assert.match(brief, /\*\*gantt\*\* JavaScript 130\.0 KB \(\+30\.0 %/)
-  assert.doesNotMatch(brief, /breaks documents in a major/)
+  assert.equal(brief.match(/breaks documents/g).length, 1)
   assert.match(brief, /<details><summary><b>map 0\.4\.0<\/b> \(20 lines\)<\/summary>/)
   assert.match(brief, /\*\*The site 0\.0\.12\*\*\n\n> - A page\./)
   // One block for the widgets that say the same.
   assert.match(brief, /\*\*kanban-board 0\.15\.1, gantt 1\.0\.0\*\*\n\n> - A fix\./)
   assert.match(brief, new RegExp(`⚠ \\*\\*It doesn't name the head merged \\(${HEAD}\\)\\*\\*`))
   assert.match(brief, /`widgets` \(2 jobs\): passed/)
+  // widgets-dist ahead of the site: a publication stopped between the two.
+  assert.doesNotMatch(brief, /never served/)
+  const after = (from) => widgetsBrief({ sha: SHA, site: { from: "0.18.0", to: "0.18.2" }, widgets: [w({ from, to: "0.18.2", atAddress: true })], origin: ORIGIN, devUrl: "https://dev.example.com" })
+  assert.match(after("0.18.1"), /⚠ \*\*The widgets of 0\.18\.1 were never served\*\*: the site is at 0\.18\.0/)
+  assert.doesNotMatch(after("0.18.0"), /never served/)
 })
 
 test("a run launched after later merges says what they are, and that dev and npm's provenance name main's tip, not the commit released", () => {
@@ -192,6 +188,7 @@ test("a run launched after later merges says what they are, and that dev and npm
   }
   const moved = gatherMoved({ repo: "o/r", api }, SHA, RUN)
   const site = widgetsBrief({ sha: SHA, site: { from: "0.0.11", to: "0.0.12", fromSource: "x" }, widgets: [], origin: { ...ORIGIN, moved }, devUrl: "https://dev.example.com" })
+  assert.match(site, /The widgets are in `widgets-dist` already, at this number/)
   assert.match(site, /main moved on since, by 12 merge\(s\) this release doesn't hold: fix: 0 \(#0\); .*fix: 9 \(#9\); …/)
   assert.match(site, /builds `main`, \*\*which moved past this commit\*\*/)
   assert.match(npmBrief({ sha: SHA, packages: [], origin: { ...ORIGIN, moved } }), /Built at 9999999, main's tip at launch/)
@@ -250,31 +247,43 @@ test("gathering the site: its entry, and the version published", () => {
   assert.deepEqual(gatherSite(io, SHA), { to: "0.18.1", from: "0.18.0", changelog: "- A page.", fromSource: "the `site` branch" })
 })
 
-test("gathering a widget: its last release from widgets-dist, its spec at that release's commit", () => {
-  const dist = mkdtempSync(join(tmpdir(), "dist-"))
-  const version = (v, policy, js, commit) => {
-    mkdirSync(join(dist, "map", v, "assets"), { recursive: true })
-    writeFileSync(join(dist, "map", v, "index.html"), `<meta http-equiv="Content-Security-Policy" content="${policy}" />`)
-    writeFileSync(join(dist, "map", v, "assets", "index.js"), js)
-    writeFileSync(join(dist, "map", v, "grist-plugin-api-0.1.6.js"), "api".repeat(10000))
-    if (commit) writeFileSync(join(dist, "map", v, "release.json"), JSON.stringify({ commit }))
+test("gathering the widgets: the archive's, each next to its release before, whose spec is at that release's commit", () => {
+  const root = mkdtempSync(join(tmpdir(), "brief-"))
+  const write = (path, text) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), text)
   }
-  version("0.3.4", "connect-src 'self'", "a", "old0000")
-  version("0.3.5", "connect-src 'self'", "a", "rel0000")
-  version("0.4.0", "connect-src 'self' grist", "a".repeat(5000))
+  const page = (policy) => `<meta http-equiv="Content-Security-Policy" content="${policy}" />`
+  const api = "api".repeat(10000)
+  // Released in the folder of its number, then at its address.
+  write("dist/map/0.3.4/index.html", page("connect-src 'self'"))
+  write("dist/map/0.3.5/index.html", page("connect-src 'self'"))
+  write("dist/map/0.3.5/assets/index.js", "a")
+  write("dist/map/0.3.5/grist-plugin-api-0.1.6.js", api)
+  write("dist/map/0.3.5/release.json", JSON.stringify({ commit: "rel0000" }))
+  write("new/map/v0/index.html", page("connect-src 'self' grist"))
+  write("new/map/v0/release.json", JSON.stringify({ version: "0.18.0", commit: SHA, files: ["a/grist-plugin-api-0.1.6-x.js", "a/kit-1.js", "a/map-1.js", "a/theme-1.css"] }))
+  write("new/a/map-1.js", "map")
+  write("new/a/grist-plugin-api-0.1.6-x.js", api)
+  write("dist/a/kit-1.js", "kit")
   const specs = { rel0000: spec("read table", ["| Lat | Numeric | yes | l |"]), [SHA]: spec("read table", ["| Latitude | Numeric | yes | l |"]) }
-  const io = { readAt: (ref, path) => (path.endsWith("CHANGELOG.md") ? "## 0.4.0 (2026-12-13)\n\n- Latitude.\n\n## 0.3.5\n\n- Old.\n" : specs[ref]) }
-  writeFileSync(join(dist, "map", "0.4.0", "release.json"), JSON.stringify({ commit: SHA }))
-  // The versions released are those whose release.json names the commit.
-  assert.deepEqual(releasedAt(dist, SHA), ["map@0.4.0"])
-  const [w] = gatherWidgets(io, SHA, dist)
-  assert.equal(w.from, "0.3.5")
-  assert.deepEqual(w.channels, [{ name: "latest", isNew: false }, { name: "v0", isNew: false }])
+  const io = { readAt: (ref, path) => (path.endsWith("CHANGELOG.md") ? "## 0.18.0\n\n- Latitude.\n\n## 0.3.5\n\n- Old.\n" : specs[ref]) }
+  const gather = () => gatherWidgets(io, SHA, join(root, "dist"), join(root, "new"))
+  const [w, ...others] = gather()
+  assert.deepEqual(others, [])
+  assert.deepEqual([w.slug, w.from, w.to, w.atAddress], ["map", "0.3.5", "0.18.0", false])
   assert.deepEqual(w.policy, ["`connect-src` adds `grist`"])
   assert.deepEqual(w.declaration.breaking, ["column **Lat** removed or renamed: a document mapping it loses that mapping", "column **Latitude** added, required: a document must map it"])
   assert.equal(w.changelog, "- Latitude.")
-  // Grist's plugin API, the same in every build, isn't counted.
-  assert.ok(w.bundle.from < 100 && w.bundle.to > w.bundle.from)
+  // What its page loads, a file released before included; Grist's plugin API, the same in every build, isn't counted.
+  const size = (...texts) => texts.reduce((total, text) => total + gzipSync(text, { level: 9 }).length, 0)
+  assert.deepEqual(w.bundle, { from: size("a"), to: size("kit", "map") })
+  // A file nobody holds: the size is unknown, never wrong.
+  rmSync(join(root, "dist/a/kit-1.js"))
+  assert.equal(gather()[0].bundle.to, null)
+  // A publication run again: the archive releases nothing.
+  assert.deepEqual(gatherWidgets(io, SHA, join(root, "dist"), join(root, "empty")), [])
+  rmSync(root, { recursive: true })
 })
 
 test("supply-chain on main since the last release: each red listed with who merged it, even re-run green, and each push it didn't judge", () => {

@@ -8,10 +8,9 @@
 // once their digests are checked: no code the build ran can write it.
 //
 //   node scripts/release/approval-brief.mjs npm --packed <dir of tarballs>
-//   node scripts/release/approval-brief.mjs widgets --dist <widgets-dist checkout, with the build's archive over it> [slug@version ...]
+//   node scripts/release/approval-brief.mjs widgets --dist <widgets-dist checkout> --new <the build's archive>
 //
-// Without slug@version, the widget versions are those whose release.json
-// names the commit. Environment: GITHUB_REPOSITORY, SHA (the commit
+// Environment: GITHUB_REPOSITORY, SHA (the commit
 // released), GITHUB_SHA (the run's own, main's tip at launch, which may be
 // later: launch.mjs), GH_TOKEN for gh, MAINTAINER and
 // RELEASE_AGENT (whose `## Release review` comments count), DEV_URL
@@ -28,12 +27,12 @@
 import { execFileSync } from "node:child_process"
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { gunzipSync } from "node:zlib"
+import { gunzipSync, gzipSync } from "node:zlib"
 import { fileURLToPath } from "node:url"
 
 import { jsGzipBytes } from "../ci/size-budget.mjs"
 import { changelogEntries, columnsSection, columnSpec, parseFrontMatter } from "../widgets/check-widgets.mjs"
-import { compareVersions, latestVersion, majorChannels, releasedVersions, SEMVER } from "../widgets/dist.mjs"
+import { ADDRESS, compareVersions, latestVersion, releasedWidgets, SEMVER } from "../widgets/dist.mjs"
 import { CI_WORKFLOW, ciVerdict, findCiRun, ghApi } from "./main-ci.mjs"
 import { changelogSection } from "./notes.mjs"
 import { PUBLISHED } from "./release-plan.mjs"
@@ -48,22 +47,14 @@ const ACCESS = ["none", "read table", "full"]
 
 // ── The pure parts ──────────────────────────────────────────────────────
 
-/** "major", "minor" or "patch" from one x.y.z to the next; "first" without a previous one. */
-export function bumpKind(from, to) {
-  if (!from) return "first"
-  const a = SEMVER.exec(from)
-  const b = SEMVER.exec(to)
+/** The bump from one x.y.z to the next, as the brief writes it: during 0.x an npm minor may break (releasing.md). */
+export function bumpLabel(from, to) {
+  if (!from) return "first release"
+  const [a, b] = [from, to].map((v) => SEMVER.exec(v))
   if (!a || !b) return "unknown"
   if (a[1] !== b[1]) return "major"
-  if (a[2] !== b[2]) return "minor"
+  if (a[2] !== b[2]) return b[1] === "0" ? "minor (0.x: may break)" : "minor"
   return "patch"
-}
-
-/** The bump as the brief writes it: during 0.x an npm minor may break (releasing.md). */
-export function bumpLabel(from, to, { zeroMinorBreaks = false } = {}) {
-  const kind = bumpKind(from, to)
-  if (kind === "first") return "first release"
-  return zeroMinorBreaks && kind === "minor" && SEMVER.exec(to)?.[1] === "0" ? "minor (0.x: may break)" : kind
 }
 
 /** The highest of `versions` below `version`, or null. */
@@ -113,9 +104,9 @@ export function parsePolicy(text) {
   return out
 }
 
-/** The policy a built widget page declares (its `<meta http-equiv="Content-Security-Policy">`), or null. */
+/** The policy a built widget page declares (its `<meta http-equiv="Content-Security-Policy">`), or null; one with a backtick, which no policy has, would write past its own in the brief. */
 export function pagePolicy(html) {
-  const m = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"/i.exec(String(html ?? ""))
+  const m = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"`]*)"/i.exec(String(html ?? ""))
   return m ? m[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&") : null
 }
 
@@ -177,20 +168,6 @@ export function declarationChanges(beforeSpec, afterSpec) {
     ;(now.required ? breaking : notes).push(`column **${name}** added${now.required ? ", required: a document must map it" : ""}`)
   }
   return { breaking, notes }
-}
-
-/**
- * The channels a version moves, from the versions released before it
- * (ADR 0038): `latest` when it is the newest of all, `v<major>` when the
- * newest of its major; `isNew` for a major channel that didn't exist.
- */
-export function channelMoves(before, version) {
-  const all = [...before.filter((v) => v !== version), version]
-  const moves = []
-  if (latestVersion(all) === version) moves.push({ name: "latest", isNew: before.length === 0 })
-  const major = `v${SEMVER.exec(version)[1]}`
-  if (majorChannels(all)[major] === version) moves.push({ name: major, isNew: !(major in majorChannels(before.filter((v) => v !== version))) })
-  return moves
 }
 
 const kb = (bytes) => `${(bytes / 1000).toFixed(1)} KB`
@@ -280,7 +257,7 @@ export function npmBrief({ sha, packages: all, origin }) {
     const from = p.from ? `${p.from} → ` : ""
     const size = sizeChange(p.size?.from?.unpackedSize, p.size?.to?.unpackedSize, mb)
     const files = p.size?.to ? `, ${p.size.to.files} files${p.size.from && p.size.from.files !== p.size.to.files ? ` (was ${p.size.from.files})` : ""}` : ""
-    return `- **${p.name}** ${from}**${p.to}**: ${bumpLabel(p.from, p.to, { zeroMinorBreaks: true })}. Unpacked ${size.text}${files}`
+    return `- **${p.name}** ${from}**${p.to}**: ${bumpLabel(p.from, p.to)}. Unpacked ${size.text}${files}`
   })
   const sources = [...new Set(packages.map((p) => p.fromSource))]
   const risks = []
@@ -331,22 +308,22 @@ export function sameEntries(site, widgets) {
 export function widgetsBrief({ sha, site, widgets, origin, devUrl }) {
   const head = widgets.length
     ? [
-        "| Widget | Version | Channels it moves | JavaScript (gzip) | Try it on dev |",
-        "| --- | --- | --- | --- | --- |",
+        "| Widget | Version | JavaScript (gzip) | Try it on dev |",
+        "| --- | --- | --- | --- |",
         ...widgets.map((w) => {
-          const channels = w.channels.map((c) => (c.isNew ? `**\`${c.name}\` (new)**` : `\`${c.name}\``)).join(", ") || "none (an older line)"
-          const version = w.from ? `${w.from} → **${w.to}** (${bumpLabel(w.from, w.to)})` : `**${w.to}** (first release)`
+          const version = w.from ? `${w.from} → **${w.to}**` : `**${w.to}** (first release)`
           const tryIt = `[build](${devUrl}/widgets/${w.slug}/dev/) · [page](${devUrl}/widgets/${w.slug}/)`
-          return `| ${w.slug} | ${version} | ${channels} | ${sizeChange(w.bundle?.from, w.bundle?.to).text} | ${tryIt} |`
+          return `| ${w.slug} | ${version} | ${sizeChange(w.bundle?.from, w.bundle?.to).text} | ${tryIt} |`
         }),
       ]
-    : ["No widget version: the site only."]
+    : ["The widgets are in `widgets-dist` already, at this number: an earlier run at this commit put them there and stopped before the site. Its brief lists them; this run serves them."]
   const risks = []
+  // widgets-dist is pushed before the site: a run that stopped between them left there what no one was served.
+  const unseen = [...new Set(widgets.filter((w) => w.atAddress && site.from && w.from !== site.from).map((w) => w.from))]
+  if (unseen.length) risks.push(`⚠ **The widgets of ${unseen.join(", ")} were never served**: the site is at ${site.from}. What they changed reaches people with this one: read that run's brief too`)
   for (const w of widgets) {
     const breaking = w.declaration?.breaking ?? []
-    if (breaking.length && bumpKind(w.from, w.to) !== "major") {
-      risks.push(`**${w.slug}**: ⚠ **breaks documents in a ${bumpKind(w.from, w.to)}**: every document on \`v${SEMVER.exec(w.to)[1]}\` gets it`)
-    }
+    if (breaking.length) risks.push(`**${w.slug}**: ⚠ **breaks documents**: every document that opens it at its address gets it`)
     for (const line of [...breaking, ...(w.declaration?.notes ?? [])]) risks.push(`**${w.slug}**: ${line}`)
     if (w.declaration === null) risks.push(`**${w.slug}**: its last release's SPEC.md couldn't be read: compare its declaration by hand`)
     for (const line of w.policy ?? []) risks.push(`**${w.slug}** policy (CSP): ${line}`)
@@ -359,7 +336,7 @@ export function widgetsBrief({ sha, site, widgets, origin, devUrl }) {
     "",
     ...head,
     "",
-    `The site: ${siteFrom}**${site.to}** (previous from ${site.fromSource}). A widget version is never rebuilt, and every document on its major gets it.`,
+    `The site: ${siteFrom}**${site.to}** (previous from ${site.fromSource}). A version is never built again. Every document that opens a widget at its address gets the new one; a document that holds its widget doesn't.`,
     "",
     originSection(origin),
     irreversibleSection(risks),
@@ -548,25 +525,21 @@ export function gatherNpm(io, sha, packedDir) {
   })
 }
 
-/** A built widget's JavaScript, gzipped, without Grist's plugin API it ships (check-widgets' measure). */
-function bundleBytes(dir) {
-  if (!existsSync(dir)) return null
-  return jsGzipBytes(dir, readdirSync(dir).filter((f) => /^grist-plugin-api-.*\.js$/.test(f)))
-}
-
-/** `slug@version` of each version in a widgets-dist checkout whose release.json names `sha`: the ones this publication releases. */
-export function releasedAt(distDir, sha) {
-  const out = []
-  for (const [slug, list] of Object.entries(releasedVersions(distDir))) {
-    for (const v of list) {
-      try {
-        if (JSON.parse(readFileSync(join(distDir, slug, v, "release.json"), "utf8")).commit === sha) out.push(`${slug}@${v}`)
-      } catch {
-        // No release.json: not a release of this commit.
-      }
-    }
+/**
+ * A released widget's JavaScript, gzipped, without Grist's plugin API it ships
+ * (check-widgets' measure): the files its page loads, each in the first of
+ * `dirs` that has it. One released in the folder of its number holds them all.
+ */
+function bundleBytes(dirs, dir) {
+  try {
+    const { files } = JSON.parse(readFileSync(join(dirs[0], dir, "release.json"), "utf8"))
+    const isApi = (file) => /(^|\/)grist-plugin-api-[^/]*\.js$/.test(file)
+    if (!files) return jsGzipBytes(join(dirs[0], dir), readdirSync(join(dirs[0], dir)).filter(isApi))
+    const scripts = files.filter((file) => file.endsWith(".js") && !isApi(file))
+    return scripts.reduce((total, file) => total + gzipSync(readFileSync(join(dirs.find((d) => existsSync(join(d, file))), file)), { level: 9 }).length, 0)
+  } catch {
+    return null
   }
-  return out.sort()
 }
 
 /** `version`'s entry in `dir`'s CHANGELOG.md at `sha`; null when it has none, or can't be read. */
@@ -578,25 +551,21 @@ function entryAt(io, sha, dir, version) {
   }
 }
 
-/** Each widget version released (`slug@version`), from a widgets-dist checkout with the build's archive over it. */
-export function gatherWidgets(io, sha, distDir, released = releasedAt(distDir, sha)) {
-  const versions = releasedVersions(distDir)
-  return released.map((entry) => {
-    const [slug, to] = entry.split("@")
-    const before = (versions[slug] ?? []).filter((v) => v !== to)
-    const from = previousVersion(before, to)
-    const w = { slug, to, from, channels: channelMoves(before, to), bundle: { from: null, to: bundleBytes(join(distDir, slug, to)) }, declaration: { breaking: [], notes: [] }, policy: [], changelog: null }
-    w.changelog = entryAt(io, sha, `widgets/${slug}`, to)
-    if (!from) return w
-    w.bundle.from = bundleBytes(join(distDir, slug, from))
-    const page = (v) => {
-      const file = join(distDir, slug, v, "index.html")
-      return existsSync(file) ? pagePolicy(readFileSync(file, "utf8")) : null
-    }
-    const [policyBefore, policyAfter] = [page(from), page(to)]
+/** Each widget the build's archive, in `newDir`, releases, next to the one before it in a widgets-dist checkout. */
+export function gatherWidgets(io, sha, distDir, newDir) {
+  const before = releasedWidgets(distDir)
+  return Object.entries(releasedWidgets(newDir)).map(([slug, { version: to, dir }]) => {
+    const w = { slug, to, from: null, bundle: { from: null, to: bundleBytes([newDir, distDir], dir) }, declaration: { breaking: [], notes: [] }, policy: [], changelog: entryAt(io, sha, `widgets/${slug}`, to) }
+    if (!before[slug]) return w
+    const { version, dir: old } = before[slug]
+    w.from = version
+    w.atAddress = old.endsWith(`/${ADDRESS}`)
+    w.bundle.from = bundleBytes([distDir], old)
+    const page = (path) => (existsSync(path) ? pagePolicy(readFileSync(path, "utf8")) : null)
+    const [policyBefore, policyAfter] = [page(join(distDir, old, "index.html")), page(join(newDir, dir, "index.html"))]
     w.policy = policyBefore && policyAfter ? policyChanges(policyBefore, policyAfter) : ["one of the two pages has no policy: compare them by hand"]
     try {
-      const { commit } = JSON.parse(readFileSync(join(distDir, slug, from, "release.json"), "utf8"))
+      const { commit } = JSON.parse(readFileSync(join(distDir, old, "release.json"), "utf8"))
       w.declaration = declarationChanges(io.readAt(commit, `widgets/${slug}/SPEC.md`), io.readAt(sha, `widgets/${slug}/SPEC.md`))
     } catch {
       w.declaration = null
@@ -628,7 +597,7 @@ function main() {
   const repo = process.env.GITHUB_REPOSITORY
   const sha = process.env.SHA || process.env.GITHUB_SHA
   if (!["npm", "widgets"].includes(what) || !repo || !/^[0-9a-f]{40}$/.test(sha ?? "")) {
-    console.error("Usage: GITHUB_REPOSITORY=<owner/repo> SHA=<sha> node scripts/release/approval-brief.mjs npm --packed <dir> | widgets --dist <dir> [slug@version ...]")
+    console.error("Usage: GITHUB_REPOSITORY=<owner/repo> SHA=<sha> node scripts/release/approval-brief.mjs npm --packed <dir> | widgets --dist <dir> --new <dir>")
     process.exit(2)
   }
   let brief
@@ -639,10 +608,8 @@ function main() {
     origin.reds = gatherSupplyChainReds(io, sha, what === "npm" ? "release.yml" : "publish.yml")
     if (what === "npm") brief = npmBrief({ sha, packages: gatherNpm(io, sha, flag("--packed")), origin })
     else {
-      const dist = flag("--dist")
-      const listed = args.filter((a, i) => /^[a-z0-9-]+@\d+\.\d+\.\d+$/.test(a) && args[i - 1] !== "--dist")
       const devUrl = (process.env.DEV_URL || "https://dev.gristwidgets.com").replace(/\/+$/, "")
-      brief = widgetsBrief({ sha, site: gatherSite(io, sha), widgets: gatherWidgets(io, sha, dist, listed.length ? listed : undefined), origin, devUrl })
+      brief = widgetsBrief({ sha, site: gatherSite(io, sha), widgets: gatherWidgets(io, sha, flag("--dist"), flag("--new")), origin, devUrl })
     }
   } catch (e) {
     brief = `## ⚠ The approval brief failed\n\n${reason(e)}\n\nDon't approve on this page alone: ask the agent, or reject.\n`

@@ -8,8 +8,8 @@ export type ReleasedVersion = {
   publishedAt: string
   /**
    * Where the release is served, relative to the channels' base path. The
-   * widget catalog writes it (`"1.2.0/"`); without it, a release is at
-   * `v<version>/`.
+   * widget catalog writes it (`"v0/"`, its newest version); without it, a
+   * release is at `v<version>/`.
    */
   path?: string
 }

@@ -14,7 +14,7 @@ describe("parseDeployPath()", () => {
     ["/my-widget/v0.0.1-rc.1/", { kind: "version", version: "0.0.1-rc.1" }, "/my-widget/"],
     ["/latest/", { kind: "latest" }, "/"],
     ["/v2.0.0/", { kind: "version", version: "2.0.0" }, "/"],
-    // The widget catalog: a release at /<version>/, the newest of a major at /v<major>/.
+    // The widget catalog: the newest release at /v0/, and at /<version>/ before it.
     ["/widgets/map/0.1.1/", { kind: "version", version: "0.1.1" }, "/widgets/map/"],
     ["/widgets/map/v0/", { kind: "major", major: 0 }, "/widgets/map/"],
     ["/widgets/map/v12/", { kind: "major", major: 12 }, "/widgets/map/"],

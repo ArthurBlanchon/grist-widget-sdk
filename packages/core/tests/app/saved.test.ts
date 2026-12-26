@@ -153,7 +153,7 @@ it("gives a theme to the site's widgets in one write, at their address or saved,
   expect(held.setOptions.mock.calls).toEqual([[{ order: [2], __theme: "T" }]])
 })
 
-it("offers the newest version of its major, and another major as such, whose address it then takes", async () => {
+it("offers the newest version of its major, and another major as such; an exact version's address alone follows", async () => {
   const { newerVersions, save } = await opened("/widgets/board/v0/")
   site({ "versions.json": ["1.0.0", "1.0.0-beta.1", "0.10.0", "0.9.0", "0.2.0"].map((version) => ({ version, path: `${version}/` })), "1.0.0/saved.json": await file("1.0.0") })
   const [update, next] = await newerVersions()
@@ -164,12 +164,15 @@ it("offers the newest version of its major, and another major as such, whose add
   const moving = documentWith([["custom", { customView: view(ADDRESS) }]])
   await save(moving.connection, next)
   const { html, customView } = JSON.parse(moving.written()[0]![3].options) as { html: string; customView: string }
-  expect(html).toContain(`data-saved="${BASE}v1/ `)
-  expect(JSON.parse(customView)).toMatchObject({ url: `${BASE}v1/`, columnsMapping: { Title: 3 } })
+  expect(html).toContain(`data-saved="${ADDRESS} `)
+  expect(JSON.parse(customView)).toMatchObject({ url: ADDRESS, columnsMapping: { Title: 3 } })
   // From an exact version's address, to the new one's.
   const exact = documentWith([["custom", { customView: view(`${BASE}0.2.0/`) }]])
   await (await opened("/widgets/board/0.2.0/")).save(exact.connection, next)
   expect(exact.written()[0]![3].options).toContain(`data-saved=\\"${BASE}1.0.0/ `)
+  // The catalog's: one address, whatever the number.
+  site({ "versions.json": [{ version: "0.3.0", path: "v0/" }] })
+  expect(await newerVersions()).toEqual([{ version: "0.3.0", at: ADDRESS, major: false }])
   // A folder hosted alone: what it serves now.
   site({ "v0/saved.json": await file("0.3.0") })
   expect(await newerVersions()).toEqual([{ version: "0.3.0", at: ADDRESS, major: false }])

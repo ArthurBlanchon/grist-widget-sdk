@@ -89,6 +89,7 @@ test("what every widget builds on runs them all; widgets/ files outside a widget
     "package.json",
     "scripts/widgets/check-widgets.mjs",
     "scripts/widgets/dist.mjs",
+    "scripts/widgets/build.mjs",
     "scripts/ci/size-budget.mjs",
     "scripts/real-grist/e2e-grist.mjs",
     "packages/create-grist-widget/src/check.mjs",

@@ -17,11 +17,12 @@ Two independent origins serve the whole site
 
 ## The build
 
-`scripts/build-site.mjs` assembles `./site`: `apps/www`, each widget's newest
-version (`/widgets/<slug>/v0/`, `/<version>/`, `/latest/`, `/dev/`, `/demo/`)
-and the catalog's lists
-([ADR 0038](../decisions/0038-one-number-one-address.md)), the pinned grist-static
-(`scripts/site/grist-static.mjs`), `/template-preview/` and redirects.
+`scripts/build-site.mjs` assembles `./site`: `apps/www`, each widget
+(`/widgets/<slug>/v0/`, `/dev/`, `/demo/`), what they share (`/widgets/a/`), a
+page opening `/v0/` at each old address (`/<version>/`, `/latest/`), the
+catalog's lists ([ADR 0038](../decisions/0038-one-number-one-address.md)), the
+pinned grist-static (`scripts/site/grist-static.mjs`), `/template-preview/`
+and redirects.
 
 - **`SITE_BASE`** is the only base setting; every other is derived from
   it. Next bakes it into its links, so each origin is its own build.
@@ -29,10 +30,10 @@ and the catalog's lists
   the versions `widgets-dist` holds, with a one-line `/dev/` page linking
   to dev; `dev` (or unset) builds every widget from source at `/dev/` and
   adds `X-Robots-Tag: noindex`. Both fail when `widgets-dist` can't be
-  fetched (`WIDGETS_DIST=none` skips it on purpose).
-- **`_headers`** comes from `scripts/site/headers.mjs` only (docs pages
-  framed by the site alone, widgets embeddable anywhere); the build fails
-  on any other routing file (`scripts/site/routing.mjs`).
+  fetched (`WIDGETS_DIST=none` skips it).
+- **`_headers`** comes from `scripts/site/headers.mjs` only (docs framed by
+  the site alone, widgets anywhere); the build fails on any other routing
+  file (`scripts/site/routing.mjs`).
   `site-headers.yml` checks what gristwidgets.com serves.
 - **The budget** (`scripts/site/budget.mjs`) fails past GitHub Pages' 1 GB
   or Cloudflare's 20,000 files.
@@ -51,22 +52,22 @@ launched once the last one ran. `publish.yml` runs:
 - **`plan`**: `release.yml`'s checks ([releasing.md](./releasing.md)); a
   commit that doesn't raise the site's version ends green, publishing
   nothing.
-- **`build`**, read-only: each new widget version into `widgets-dist`
-  (`scripts/widgets/release.mjs`, refused without its changelog entry),
-  with its demo document from a real Grist (`scripts/widgets/demos.mjs`);
-  then both production sites from that copy, archived with their digests.
-- **`brief`**: the approval brief, as in [releasing.md](./releasing.md).
+- **`build`**, read-only: the widgets, in one build, into a copy of
+  `widgets-dist` (`scripts/widgets/release.mjs`): each `v0/` replaced, `a/`
+  only added to; their demo documents, from a real Grist
+  (`scripts/widgets/demos.mjs`); then both production sites from it,
+  archived with their digests.
+- **`brief`**: the approval brief.
 - **`publish`**, holding the deploy key and installing nothing: the
   digests, `scripts/site/publication-check.mjs` (the archive's shape, no
   dev build, the commit raising the site's version) and
-  `scripts/widgets/release-check.mjs` (only the versions the commit
-  declares, each from the tree its review read); then pushes
-  `widgets-dist`, then `site`, never an older site.
+  `scripts/widgets/release-check.mjs` (every widget whole, at the site's
+  version, no file of `a/` changed); then pushes `widgets-dist`, then
+  `site`, never an older site.
 
 A version is never rebuilt. A publication that failed is re-run at the same
-commit; one refused, or bad, is followed by the next
-([releasing.md](./releasing.md#cutting-a-release)). `widgets-dist`
-is recreated from its history if lost, never empty.
+commit; one refused, or bad, is followed by the next. `widgets-dist` is
+recreated from its history if lost, never empty.
 
 ## Another host
 

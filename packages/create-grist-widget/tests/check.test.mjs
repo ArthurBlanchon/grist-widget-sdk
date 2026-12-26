@@ -17,6 +17,9 @@ describe("releasedBuild", () => {
     for (const v of ["0.2.0", "0.10.0", "0.9.1"]) build(path.join(dist, "map", v))
     mkdirSync(path.join(dist, "map", "0.11.0")) // no build in it
     expect(releasedBuild(dist, "map")).toEqual({ version: "0.10.0", dir: path.join(dist, "map", "0.10.0") })
+    // A widget's one address, once it has one.
+    build(path.join(dist, "map", "v0"), { file: "release.json", body: { version: "0.18.0" } })
+    expect(releasedBuild(dist, "map")).toEqual({ version: "0.18.0", dir: path.join(dist, "map", "v0") })
   })
 
   it("finds the newest v<version> in a widget repository's gh-pages checkout", () => {

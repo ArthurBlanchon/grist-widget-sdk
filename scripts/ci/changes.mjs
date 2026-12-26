@@ -57,6 +57,7 @@ export const RULES = {
     // check-widgets.mjs and the scripts it imports.
     "scripts/widgets/check-widgets.mjs",
     "scripts/widgets/dist.mjs",
+    "scripts/widgets/build.mjs",
     "scripts/ci/size-budget.mjs",
     // The real-Grist check every batch runs on main (pnpm e2e:grist is a
     // wrapper over it).

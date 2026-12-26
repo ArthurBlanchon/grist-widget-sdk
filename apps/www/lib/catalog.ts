@@ -35,7 +35,6 @@ export type CatalogWidget = {
   accessNote: string;
   network: string | null;
   version: string;
-  channel: string;
   path: string;
   installUrl: string;
   alternateUrl: string;

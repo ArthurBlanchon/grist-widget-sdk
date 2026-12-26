@@ -520,25 +520,23 @@ describe("outside Grist", () => {
     }
   })
 
-  it("on the widget catalog, links each major's channel and each release where it is served", async () => {
+  it("on the widget catalog, links the newest version at the widget's one address, whatever its number", async () => {
     window.history.replaceState(null, "", "/widgets/map/v0/")
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({
         ok: true,
         json: async () => [
-          { version: "1.0.0", publishedAt: "2026-12-01T00:00:00Z", path: "1.0.0/" },
-          { version: "0.1.1", publishedAt: "2026-11-15T00:00:00Z", path: "0.1.1/" },
+          { version: "1.2.0", publishedAt: "2026-12-01T00:00:00Z", path: "v0/" },
         ],
       })),
     )
     try {
       render(<GristWidgetApp App={Widget} options={{ requiredAccess: "read table" }} />)
-      const current = await screen.findByRole("link", { name: "v0" })
+      const current = await screen.findByRole("link", { name: "v1.2.0" })
       expect(current).toHaveAttribute("href", "/widgets/map/v0/")
       expect(current).toHaveAttribute("aria-current", "page")
-      expect(screen.getByRole("link", { name: "v1" })).toHaveAttribute("href", "/widgets/map/v1/")
-      expect(screen.getByRole("link", { name: "v0.1.1" })).toHaveAttribute("href", "/widgets/map/0.1.1/")
+      expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["dev", "v1.2.0"])
       expect(screen.getByLabelText("Widget URL")).toHaveValue(window.location.href)
       expect(screen.queryByText(/never gets a fix/)).not.toBeInTheDocument()
     } finally {

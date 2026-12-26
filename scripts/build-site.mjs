@@ -40,13 +40,15 @@ import { fileURLToPath } from "node:url"
 import { demoPageHtml, GRIST_STATIC_VERSION } from "../packages/create-grist-widget/src/demo-page.mjs"
 import { copyGristStatic } from "./site/grist-static.mjs"
 import { siteHeaders } from "./site/headers.mjs"
-import { redirectFiles, supersededVersionPage } from "./site/redirects.mjs"
+import { oldAddressPage, redirectFiles } from "./site/redirects.mjs"
 import { projectFunctions, routingFiles } from "./site/routing.mjs"
 import { devPointerPage, siteTarget } from "./site/targets.mjs"
 import { assess, measure } from "./site/budget.mjs"
+import { buildWidgets } from "./widgets/build.mjs"
 import { writeSiteCatalog } from "./widgets/catalog.mjs"
+import { changelogEntries } from "./widgets/check-widgets.mjs"
 import { writeRegistry } from "./widgets/registry.mjs"
-import { declaredVersions, latestVersion, majorChannels, RELEASE_BRANCH, releasedVersions, supersededVersions, unreleased } from "./widgets/dist.mjs"
+import { ADDRESS, declaredVersions, RELEASE_BRANCH, releasedWidgets } from "./widgets/dist.mjs"
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -97,11 +99,10 @@ function run(args, env) {
 }
 
 // The catalog widgets (widgets/<slug>/), from the widgets-dist branch
-// (scripts/widgets/dist.mjs): the newest version of each major at
-// /widgets/<slug>/<version>/ and /widgets/<slug>/v<major>/, the install URL
-// (ADR 0038); the newest of all at /widgets/<slug>/latest/; a page leading to
-// the major's channel at each older version's address (ADR 0038); and the
-// source being built at /widgets/<slug>/dev/: on main, what is merged and not
+// (scripts/widgets/dist.mjs, ADR 0038): each at its one address,
+// /widgets/<slug>/v0/, the files they share in /widgets/a/, and a page at each
+// address of before, /<version>/ and /latest/, that opens it. The source being
+// built is at /widgets/<slug>/dev/: on main, what is merged and not
 // released yet, to check in a real Grist before a release.
 //
 // SITE_TARGET says which: `production` (what a publication releases: only
@@ -131,89 +132,64 @@ async function fetchReleasedWidgets(dest) {
 async function buildCatalogWidgets() {
   const scratch = mkdtempSync(join(tmpdir(), "grist-catalog-"))
   const out = join(scratch, "out")
-  mkdirSync(out)
-  const declared = declaredVersions(join(repoRoot, "widgets"))
+  const widgetsDir = join(repoRoot, "widgets")
+  const declared = declaredVersions(widgetsDir)
+  const copy = (from, to) => cpSync(from, join(out, to), { recursive: true })
+  const write = (path, text) => {
+    mkdirSync(dirname(join(out, path)), { recursive: true })
+    writeFileSync(join(out, path), text)
+  }
 
   const distDir = await fetchReleasedWidgets(join(scratch, "dist"))
-  const missing = unreleased(declared, releasedVersions(distDir))
+  const widgets = releasedWidgets(distDir)
+  const missing = Object.keys(declared).filter((slug) => widgets[slug]?.version !== declared[slug])
   if (missing.length && target.failOnUnreleased) {
     throw new Error(
       `the tree declares widget versions ${RELEASE_BRANCH} doesn't have: ` +
-        `${missing.map((m) => `${m.slug}@${m.version}`).join(", ")} (the release job builds them; a ${target.target} build never does)`,
+        `${missing.map((slug) => `${slug}@${declared[slug]}`).join(", ")} (publish.yml builds them; a ${target.target} build never does)`,
     )
   }
+  // Every shared file since the first publication: a page opened then may still load one.
+  if (distDir && existsSync(join(distDir, "a"))) copy(join(distDir, "a"), "a")
+  for (const [slug, { dir }] of Object.entries(widgets)) copy(join(distDir, dir), `${slug}/${ADDRESS}`)
 
-  const versions = {}
-  for (const [slug, list] of Object.entries(releasedVersions(distDir))) {
-    // On dev, a version not released yet replaces the one it follows too.
-    const next = target.serveUnreleased ? missing.filter((m) => m.slug === slug).map((m) => m.version) : []
-    const superseded = supersededVersions([...list, ...next])
-    for (const [v, channel] of Object.entries(superseded)) {
-      mkdirSync(join(out, slug, v), { recursive: true })
-      writeFileSync(join(out, slug, v, "index.html"), supersededVersionPage(channel))
-    }
-    versions[slug] = list.filter((v) => !(v in superseded))
-    for (const v of versions[slug]) cpSync(join(distDir, slug, v), join(out, slug, v), { recursive: true })
-  }
   // /dev/: every widget built from the source this build has. A version that
   // isn't released yet (a pull request's preview, a local run, dev) is that
   // build. Production builds nothing from source: /dev/ says where dev is.
-  for (const slug of Object.keys(declared)) {
-    if (!target.buildSource) {
-      mkdirSync(join(out, slug, "dev"), { recursive: true })
-      writeFileSync(join(out, slug, "dev", "index.html"), devPointerPage(target.devUrl, slug))
-      continue
+  if (target.buildSource) {
+    const source = join(scratch, "source")
+    await buildWidgets({ outDir: source })
+    copy(join(source, "a"), "a")
+    for (const slug of Object.keys(declared)) copy(join(source, slug, ADDRESS), `${slug}/dev`)
+    for (const slug of target.serveUnreleased ? missing : []) {
+      console.log(`${slug}@${declared[slug]} is not released yet: this build serves its source build`)
+      rmSync(join(out, slug, ADDRESS), { recursive: true, force: true })
+      copy(join(source, slug, ADDRESS), `${slug}/${ADDRESS}`)
+      widgets[slug] = { version: declared[slug] }
     }
-    console.log(`Building ${slug} from source at /widgets/${slug}/dev/`)
-    execFileSync(
-      "pnpm",
-      ["--filter", `@grist-widgets/${slug}`, "exec", "vite", "build", "--outDir", join(out, slug, "dev"), "--emptyOutDir"],
-      { cwd: repoRoot, stdio: "inherit" },
-    )
-  }
-  for (const { slug, version } of target.serveUnreleased ? missing : []) {
-    console.log(`${slug}@${version} is not released yet: this build serves its source build there`)
-    cpSync(join(out, slug, "dev"), join(out, slug, version), { recursive: true })
-    versions[slug] = [...(versions[slug] ?? []), version]
-  }
-  for (const [slug, list] of Object.entries(versions)) {
-    cpSync(join(out, slug, latestVersion(list)), join(out, slug, "latest"), { recursive: true })
-    for (const [channel, version] of Object.entries(majorChannels(list))) {
-      cpSync(join(out, slug, version), join(out, slug, channel), { recursive: true })
-    }
-    // The releases a page opened outside Grist lists (grist-widget-sdk/app's
-    // ReleasePage): newest first, each with where it is served.
-    const releases = [...list].reverse().map((version) => {
-      const meta = join(out, slug, version, "release.json")
-      const released = existsSync(meta) ? JSON.parse(readFileSync(meta, "utf8")).released : null
-      return { version, publishedAt: released ?? new Date().toISOString(), path: `${version}/` }
-    })
-    writeFileSync(join(out, slug, "versions.json"), `${JSON.stringify(releases, null, 2)}\n`)
-  }
-  // Each widget's demo page: the demo document the release job made
-  // (scripts/widgets/demos.mjs), in grist-static.
-  for (const slug of Object.keys(versions)) {
+  } else for (const slug of Object.keys(declared)) write(`${slug}/dev/index.html`, devPointerPage(target.devUrl, slug))
+
+  for (const [slug, widget] of Object.entries(widgets)) {
+    const recorded = join(out, slug, ADDRESS, "release.json")
+    const { released = new Date().toISOString(), columns } = existsSync(recorded) ? JSON.parse(readFileSync(recorded, "utf8")) : {}
+    // Grist's widget list gives the columns its release recorded: none for a widget built here from source.
+    widget.columns = columns
+    // What a widget reads, saved in a document or opened outside Grist, to know the newest version.
+    write(`${slug}/versions.json`, `${JSON.stringify([{ version: widget.version, publishedAt: released, path: `${ADDRESS}/` }], null, 2)}\n`)
+    // Its changelog names every version it had. One that left the repository
+    // has none: writeSiteCatalog refuses it.
+    const changelog = join(widgetsDir, slug, "CHANGELOG.md")
+    const versions = existsSync(changelog) ? changelogEntries(readFileSync(changelog, "utf8")).map(([version]) => version) : []
+    for (const old of ["latest", ...versions]) write(`${slug}/${old}/index.html`, oldAddressPage())
+    // Its demo page: the demo document the publication made
+    // (scripts/widgets/demos.mjs), in grist-static.
     const demo = distDir && join(distDir, slug, "demo")
     if (!demo || !existsSync(join(demo, "demo.grist")) || !existsSync(join(demo, "demo.json"))) continue
     const { title } = JSON.parse(readFileSync(join(demo, "demo.json"), "utf8"))
-    mkdirSync(join(out, slug, "demo"), { recursive: true })
-    cpSync(join(demo, "demo.grist"), join(out, slug, "demo", "demo.grist"))
-    // On the newest major's channel, the install URL (ADR 0038).
-    const channel = Object.keys(majorChannels(versions[slug])).at(-1)
-    writeFileSync(join(out, slug, "demo", "index.html"), demoPageHtml({ title, widget: `../${channel}/`, gristStatic: gristStaticBase }))
+    copy(join(demo, "demo.grist"), `${slug}/demo/demo.grist`)
+    write(`${slug}/demo/index.html`, demoPageHtml({ title, widget: `../${ADDRESS}/`, gristStatic: gristStaticBase }))
   }
-  // Each widget's major channels and the version each serves: Grist's widget
-  // list keeps an id for each (scripts/widgets/catalog.mjs, ADR 0038).
-  const channels = Object.fromEntries(Object.entries(versions).map(([slug, list]) => [slug, majorChannels(list)]))
-  // The columns its newest release recorded, for the same list; none for a
-  // version released before release.json had them, or built here from source.
-  const columns = Object.fromEntries(
-    Object.keys(versions).map((slug) => {
-      const meta = join(out, slug, "latest", "release.json")
-      return [slug, existsSync(meta) ? JSON.parse(readFileSync(meta, "utf8")).columns : undefined]
-    }),
-  )
-  return { out, channels, columns }
+  return { out, widgets }
 }
 
 /**
@@ -294,7 +270,7 @@ run(["--filter", "www", "build"], {
 })
 
 console.log("\nCatalog widgets")
-const { out: catalogOut, channels: catalogChannels, columns: catalogColumns } = await buildCatalogWidgets()
+const { out: catalogOut, widgets: catalogWidgets } = await buildCatalogWidgets()
 
 console.log("\nBuilding template preview")
 const templatePreviewOut = buildTemplatePreview()
@@ -323,8 +299,9 @@ for (const entry of readdirSync(join(repoRoot, "apps/www/out"))) {
 }
 
 // Next's /widgets/ was copied just above, with a page per catalog widget at
-// /widgets/<slug>/ (its index.html): each widget's channels, versions and demo
-// go next to that page. Nothing of Next's may be overwritten.
+// /widgets/<slug>/ (its index.html): each widget's addresses and demo go next to
+// that page, and what they share in /widgets/a/. Nothing of Next's may be
+// overwritten.
 for (const slug of readdirSync(catalogOut)) {
   for (const entry of readdirSync(join(catalogOut, slug))) {
     if (existsSync(join(outDir, "widgets", slug, entry))) {
@@ -337,14 +314,14 @@ for (const slug of readdirSync(catalogOut)) {
 rmSync(dirname(catalogOut), { recursive: true, force: true })
 // The catalog's lists, from the specs (scripts/widgets/catalog.mjs): for
 // agents, and for Grist's widget gallery (GRIST_WIDGET_LIST_URL), with this
-// origin's install URLs and an id per released major (ADR 0038).
+// origin's install URLs (ADR 0038).
 for (const file of ["catalog.json", "grist-widgets.json"]) {
   if (existsSync(join(outDir, "widgets", file))) {
     console.error(`::error::widgets/${file} collides with a page of apps/www. Refusing to publish.`)
     process.exit(1)
   }
 }
-writeSiteCatalog(join(outDir, "widgets"), siteUrl, { channels: catalogChannels, columns: catalogColumns })
+writeSiteCatalog(join(outDir, "widgets"), siteUrl, { released: catalogWidgets })
 
 // The catalog's component library as a shadcn registry item, from
 // widgets/_shared/ at this commit (scripts/widgets/registry.mjs):

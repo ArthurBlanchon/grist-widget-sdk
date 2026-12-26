@@ -107,18 +107,25 @@ function catchBlockedLinks(downloadsBlocked: boolean, tell: (notice: Notice) => 
     const href = hrefOf(link)!
     const target = link.getAttribute("target")
     const download = link.hasAttribute("download")
-    // With Ctrl (⌘ on a Mac) or Shift, the browser opens the link itself, whatever the frame may do. A frame of the page's own opens it as before.
-    const opened = event.shiftKey || (/^Mac|^iP/.test(navigator.platform) ? event.metaKey : event.ctrlKey)
-    const opensTab = target && target !== "_self" && !opened && ![...document.querySelectorAll("iframe")].some((frame) => frame.name === target)
+    // With Ctrl (⌘ on a Mac), Shift or the middle button, the browser opens the link itself, whatever the frame may do. A frame of the page's own opens it as before.
+    const opened = event.button === 1 || event.shiftKey || (/^Mac|^iP/.test(navigator.platform) ? event.metaKey : event.ctrlKey)
+    const elsewhere = target && target !== "_self" && ![...document.querySelectorAll("iframe")].some((frame) => frame.name === target)
+    const opensTab = elsewhere && !opened
     // The browser saves what the page made. It follows any other link to its target, `download` or not: none is of the frame's origin.
     const saved = download && /^(blob|data):/i.test(href)
     if (download && downloadsBlocked && (saved || !opened)) {
       afterListeners(event, () => copy(link.getAttribute("data-address") ?? href))
     } else if (!saved && (opensTab || /^(mailto|tel):/i.test(href))) {
       afterListeners(event, () => window.open(href, "_blank", "noopener"))
+    } else if (elsewhere && opened) {
+      // In WebKit, only a link without a target opens then.
+      link.removeAttribute("target")
+      setTimeout(() => link.setAttribute("target", target))
     }
   }
   window.addEventListener("click", onClick, true)
+  const onMiddle = (event: MouseEvent) => void (event.button === 1 && onClick(event))
+  window.addEventListener("auxclick", onMiddle, true)
   // A link made by code and never put in the page: only the link itself hears its click.
   const hear = (link: HTMLAnchorElement) => {
     if (!link.isConnected) link.addEventListener("click", onClick, { once: true })
@@ -135,6 +142,7 @@ function catchBlockedLinks(downloadsBlocked: boolean, tell: (notice: Notice) => 
 
   return () => {
     window.removeEventListener("click", onClick, true)
+    window.removeEventListener("auxclick", onMiddle, true)
     Object.assign(HTMLAnchorElement.prototype, { click, dispatchEvent })
     window.open = native
   }

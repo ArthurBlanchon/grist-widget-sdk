@@ -110,7 +110,7 @@ describe("a value written", () => {
     ["Text", { kind: "hidden" }, "not a value: CENSORED"],
     ["Any", { a: { kind: "error", name: "TypeError", message: "" } }, "not a value a cell can hold"],
     ["Any", { kind: "misfit", text: "5" }, "not a value a cell can hold"],
-    ["Date", { kind: "misfit", text: "Invalid date" }, "not a value: Invalid date"],
+    ["Date", readGristCell(1e14, "Date"), "not a value: Invalid date"],
   ])("in %s, %j is refused: %s", (type, value, refused) => {
     expect(sent(type, value)).toBe(refused)
   })

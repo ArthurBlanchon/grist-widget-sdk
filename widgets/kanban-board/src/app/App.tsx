@@ -16,6 +16,8 @@ import { messages } from "./messages"
 
 import type { ChoiceStyle } from "@shared/choice-colors"
 import { stylesOf } from "@shared/grist/cell"
+import { firstScreen } from "@shared/grist/first-screen"
+import { guess } from "./guess"
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
@@ -672,3 +674,5 @@ export const settings = defineSettings(messages, {
 })
 
 export const Settings = settingsView(settings)
+
+export const FirstScreen = firstScreen(widget, messages, { Title: "pickTitle", Status: "pickStatus" }, guess)

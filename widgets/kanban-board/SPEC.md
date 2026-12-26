@@ -5,7 +5,7 @@ category: visualisation
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
-bundle-kb: 182
+bundle-kb: 188
 ---
 
 # Kanban board
@@ -42,12 +42,13 @@ with full access: the widget's only network calls.
 
 ## Size
 
-About 181 KB of JavaScript (gzip). The virtualized columns (TanStack
+About 187 KB of JavaScript (gzip). The virtualized columns (TanStack
 Virtual, MIT) are about 11 KB of it, the card's side panel (shadcn's
 Sheet, a Base UI Dialog) about 16 KB, the panel's files field about 3 KB,
 reading what is typed in the panel as Grist does about 3 KB, the settings'
-view, the same in every widget, about 3 KB, and Grist's theme, set by the
-SDK, about 1 KB; budget 182 KB.
+view, the same in every widget, about 3 KB, the screen that proposes its
+columns about 5 KB, and Grist's theme, set by the SDK, about 1 KB; budget
+188 KB.
 
 ## Acceptance criteria
 
@@ -240,6 +241,15 @@ SDK, about 1 KB; budget 182 KB.
   (`CENSORED`, an error). No other card can be moved or added there, nor to
   a referenced row that is gone or hidden, and a hidden status is never
   written over: the widget says so, and the card stays where it was.
+- **AC-38** Given a table whose columns aren't chosen yet, the widget proposes
+  a title and a status, found by the columns' names and by what their cells
+  hold: each in a list where another can be picked, above the board itself,
+  drawn with them on the table's rows. Nothing moves in it, and nothing is
+  written before "Use these columns", which keeps them in one change. When it
+  recognises none, the lists are empty. A column chosen in Grist's panel always
+  wins: from the first one, the widget asks for the others there, and the lists
+  don't come back for one that is gone or hidden from the person. Someone who
+  can only read is told that a person who can edit has to choose.
 
 ## Standard criteria
 

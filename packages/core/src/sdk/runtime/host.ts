@@ -7,13 +7,12 @@
  * page's lifetime. Each stream here binds at its first subscriber and fans out
  * to the current ones; a late subscriber gets the last value at once.
  *
- * Records are bound with the plugin API's decoded rows (`keepEncoded: false`,
- * rows for `onRecords`), the shape widget code reads.
+ * Records come as cells to read (rows.ts), the section's as a list per column.
  */
 
-import { basesOf } from "../helpers/column-types"
 import { normalizeWidgetInteraction } from "../helpers/grist-widget-interaction"
-import type { GristColumnsToMap, GristDocApi, GristFetchSelectedOptions, GristWidgetColumnMap, GristWidgetInteraction } from "../types"
+import type { GristDocApi, GristWidgetColumnMap, GristWidgetInteraction } from "../types"
+import { CELLS } from "./rows"
 
 type Listener<T> = (value: T) => void
 
@@ -45,10 +44,6 @@ export class HostStream<T> {
     return this.last
   }
 
-  isBound(): boolean {
-    return this.bound
-  }
-
   /** Tests: deliver a value as if Grist had sent it. */
   emit(value: T): void {
     this.has = true
@@ -66,61 +61,17 @@ export class HostStream<T> {
 }
 
 export type RecordPayload = { record: Record<string, unknown> | null; mappings: GristWidgetColumnMap | null }
-/** `records`: rows or, for a widget that reads cells, Grist's columns. */
-export type RecordsPayload = { records: Record<string, unknown>[] | Record<string, unknown[]>; mappings: GristWidgetColumnMap | null }
+export type RecordsPayload = { records: Record<string, unknown[]>; mappings: GristWidgetColumnMap | null }
 export type OptionsPayload = { options: Record<string, unknown> | null; interaction: GristWidgetInteraction | null }
 export type NewRecordPayload = { mappings: GristWidgetColumnMap | null }
 
 const asMappings = (m: unknown) => (m && typeof m === "object" ? (m as GristWidgetColumnMap) : null)
 
-/**
- * How the section is read. Grist sends a reference as the value its column
- * shows (`expandRefs`, its default): a name, or a number that looks like a
- * row id and isn't one. A widget that declares a column as a reference
- * (`Ref:<table>`, `RefList:…`, with no `Text` alternative) asks for row ids
- * (`expandRefs: false`), `w.record` included; one that reads cells asks for
- * them encoded (rows.ts). Any other widget gets what its columns show, as
- * before. The page's first provider decides: the streams are bound once.
- */
-const DECODED: GristFetchSelectedOptions = { keepEncoded: false }
-let sectionRead = DECODED
-
-/** @internal Whether a declaration asks for row ids: a column that accepts a reference and not text. */
-export function declaresReferences(columns: GristColumnsToMap | undefined): boolean {
-  return (columns ?? []).some((c) => {
-    if (typeof c === "string" || !c.type) return false
-    const bases = basesOf(c.type)
-    return bases.some((b) => b === "Ref" || b === "RefList") && !bases.includes("Text")
-  })
-}
-
-/**
- * @internal A declaration that mixes a reference column with a `Text,Ref`
- * one: the ids apply to the whole read, so the `Text,Ref` column reads the
- * id, not the name.
- */
-export function mixesReferenceKinds(columns: GristColumnsToMap | undefined): boolean {
-  const textRef = (columns ?? []).some((c) => {
-    if (typeof c === "string" || !c.type) return false
-    const bases = basesOf(c.type)
-    return bases.some((b) => b === "Ref" || b === "RefList") && bases.includes("Text")
-  })
-  return textRef && declaresReferences(columns)
-}
-
-/** @internal The read options every section read uses, so fetchRows() agrees with w.records. */
-export const sectionReadOptions = (): GristFetchSelectedOptions => sectionRead
-
-/** @internal Before the streams bind: how the section is read. By default, Grist's own way. */
-export function setSectionRead(options: GristFetchSelectedOptions = DECODED): void {
-  if (!recordStream.isBound() && !recordsStream.isBound()) sectionRead = options
-}
-
 /** @internal The section, as the browser holds it. */
 export const sectionView = () => (grist.docApi?.fetchSelectedTable ? grist.docApi : grist) as Required<Pick<GristDocApi, "fetchSelectedTable" | "fetchSelectedRecord">>
 
 export const recordStream = new HostStream<RecordPayload>((emit) => {
-  grist.onRecord((record, mappings) => emit({ record, mappings: asMappings(mappings) }), sectionRead)
+  grist.onRecord((record, mappings) => emit({ record, mappings: asMappings(mappings) }), CELLS)
 
   // Grist's RecordNotifier posts `{ tableId, rowId }` on a cursor move. The
   // plugin API's onRecord handles it, but refetching here when the row
@@ -134,7 +85,7 @@ export const recordStream = new HostStream<RecordPayload>((emit) => {
     if (!host?.tableId || typeof host.rowId !== "number" || host.rowId === lastRowId) return
     lastRowId = host.rowId
     try {
-      const record = await fetchSelectedRecord(host.rowId, sectionRead)
+      const record = await fetchSelectedRecord(host.rowId, CELLS)
       emit({ record, mappings: recordStream.peek()?.mappings ?? null })
     } catch (err) {
       console.error("[grist-widget-sdk] fetchSelectedRecord on a cursor move failed:", err)
@@ -143,7 +94,7 @@ export const recordStream = new HostStream<RecordPayload>((emit) => {
 })
 
 export const recordsStream = new HostStream<RecordsPayload>((emit) => {
-  grist.onRecords((records, mappings) => emit({ records, mappings: asMappings(mappings) }), { format: "rows", ...sectionRead })
+  grist.onRecords((records, mappings) => emit({ records, mappings: asMappings(mappings) }), CELLS)
 })
 
 export const optionsStream = new HostStream<OptionsPayload>((emit) => {

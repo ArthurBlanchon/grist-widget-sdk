@@ -108,10 +108,9 @@ export default function App() {
 ```
 
 `w.updateRecord` writes the selected row, and `w.addRecord` a new one,
-under your names: the SDK writes each into the column mapped to it, and
-encodes the value for its declared type. A name mapped to several columns
-(`allowMultiple`) isn't written, since nothing says which of them should
-change; the "Write skipped" alert names it. See
+under your names: the SDK writes each value into the column mapped to it, and
+stores it as Grist does there. A name mapped to several columns
+(`allowMultiple`) takes a list, a value for each. See
 [Write data](/docs/sdk/guide/writing-data).
 
 ## Several columns under one name

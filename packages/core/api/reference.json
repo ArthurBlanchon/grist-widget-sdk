@@ -1,30 +1,6 @@
 {
   "grist-widget-sdk": [
     {
-      "name": "cellText",
-      "kind": "function",
-      "summary": "A decoded cell as text in `locale`: numbers and dates as the language writes them, a list joined with commas, a boolean as a check mark or nothing, an empty cell as \"\", a formula's error or a cell the access rules hide as Grist shows it, a formula's dict as JSON. A date that carries a `timezone` (a DateTime) is written with its time, on that clock. For a card's line, a merged letter, a search: wherever a cell is read rather than edited.",
-      "signatures": [
-        "cellText(value: unknown, locale: string): string"
-      ]
-    },
-    {
-      "name": "checkGristCell",
-      "kind": "function",
-      "summary": "Checks one value against a Grist column type (`\"Numeric\"`, `\"Ref:People\"`, `\"Text,Ref\"`), as typed reads do: the value the type promises, or why it doesn't fit.",
-      "signatures": [
-        "checkGristCell(type: string | undefined, value: unknown, options?: { encoded?: boolean; }): GristCellCheck"
-      ]
-    },
-    {
-      "name": "decodeGristValue",
-      "kind": "function",
-      "summary": "Decodes a Grist cell value into an idiomatic JS value.",
-      "signatures": [
-        "decodeGristValue(value: unknown, column?: GristReplicaColumn): GristDecodedValue"
-      ]
-    },
-    {
       "name": "defineGristWidget",
       "kind": "function",
       "summary": "Declares a widget. The `const` type parameter keeps the column names and types literal, so the mapped record is typed with no annotation, no `as const` and no generics.",
@@ -41,30 +17,9 @@
       ]
     },
     {
-      "name": "encodeGristCell",
-      "kind": "function",
-      "summary": "A value as Grist stores it in a column of the declared `type`: the reverse of what typed reads give. Lists become `[\"L\", ...]` (a RefList's `Reference` items become their row ids), a `Date` for a Date or DateTime column becomes seconds since the epoch, a `Reference` for a Ref column its row id. A RefList or Attachments list already encoded (`[\"L\", ...]`) and every other value pass through, so it is safe to call twice on those. A ChoiceList value is always a list of choices: a first choice `\"L\"` is kept, so give it as the choices (`[\"L\", \"M\"]` writes the sizes L and M), never encoded.",
-      "signatures": [
-        "encodeGristCell(type: string | undefined, value: unknown): unknown"
-      ]
-    },
-    {
-      "name": "encodeGristValue",
-      "kind": "function",
-      "summary": "Encodes a JS value into Grist's expected wire form for a given column type.",
-      "signatures": [
-        "encodeGristValue(value: unknown, column?: GristReplicaColumn): unknown"
-      ]
-    },
-    {
       "name": "FetchRows",
       "kind": "type",
-      "summary": "A table's rows, each `{ id, ...cells }` under real column ids. Without a table id, the widget's own table as its section shows it (filters and sort applied); with one, any table (full access), in Grist's row order. `{ columnar: true }` gives Grist's columns instead."
-    },
-    {
-      "name": "FetchRowsOptions",
-      "kind": "type",
-      "summary": "`fetchRows()` options: rows (the default) or Grist's columns."
+      "summary": "A table's rows, `{ id, cells }`, its cells under their real column ids. Without a table id, the widget's own table as its section shows it (its filters and sort applied); with one, any table (full access), in Grist's row order."
     },
     {
       "name": "GristApi",
@@ -100,14 +55,9 @@
       "summary": "A cell. `kind` says what it holds, and only a value has a `value`:"
     },
     {
-      "name": "GristCellCheck",
-      "kind": "type",
-      "summary": "What `checkGristCell` returns: the cell's value, or why it doesn't match its declared type."
-    },
-    {
       "name": "GristCellIssue",
       "kind": "type",
-      "summary": "A mapped cell that didn't match its declared type, or a rule of the widget's schema."
+      "summary": "A mapped cell that holds no value of its declared type, or breaks a rule of the widget's schema."
     },
     {
       "name": "gristCellText",
@@ -133,7 +83,7 @@
     {
       "name": "GristColumnarTable",
       "kind": "type",
-      "summary": "Column-oriented table payload, as Grist's `grist.docApi.fetchTable` and `grist.fetchSelectedTable` send it: `{ id: [...], Name: [...] }`."
+      "summary": "A table as a list per column, `{ id: [...], Name: [...] }`: what `fetchRows(tableId, { columnar: true })` gives."
     },
     {
       "name": "GristColumnExcludeContext",
@@ -161,11 +111,6 @@
       "summary": "Argument to `grist.setCursorPos` (subset of Grist `CursorPos`)."
     },
     {
-      "name": "GristDecodedValue",
-      "kind": "type",
-      "summary": "A cell as `decodeGristValue` returns it: plain values, `Date`s, lists and a formula's dict, or the marker of an error, a reference or a cell the access rules hide."
-    },
-    {
       "name": "GristDocumentMode",
       "kind": "type",
       "summary": "How row bodies were populated when the replica document was built (hint only). Loaders should still treat omitted `rows` like `[]` via `normalizeReplicaTableInput`."
@@ -174,11 +119,6 @@
       "name": "GristDocumentSettings",
       "kind": "type",
       "summary": "How the document writes numbers: its locale (`\"fr-FR\"`), and its currency when it names one."
-    },
-    {
-      "name": "GristEncodedError",
-      "kind": "type",
-      "summary": "`[\"E\", \"ErrorClass\", \"message\", traceback?]` — Grist error sentinel."
     },
     {
       "name": "GristFetchedAttachmentBlob",
@@ -213,7 +153,7 @@
     {
       "name": "gristInputText",
       "kind": "function",
-      "summary": "A cell's value as the text to put in a box, which `parseGristInput` reads back as the same value: a number in the document's locale, without thousands separators, a percentage or a currency, as Grist's own cell opens it; a date as the browser's date boxes take it (`2026-03-16`, `2026-03-16T14:30` on the column's clock). `value` is a cell as `useGrist()` or `fetchRows()` gives it, or a value `parseGristInput` read; text held in a number or date column stays that text. A cell the access rules hide, an error and a list aren't for a box: don't pass them.",
+      "summary": "A cell's value as the text to put in a box, which `parseGristInput` reads back as the same value: a number in the document's locale, without thousands separators, a percentage or a currency, as Grist's own cell opens it; a date as the browser's date boxes take it (`2026-03-16`, `2026-03-16T14:30` on the column's clock). `value` is a cell's `value`, or one `parseGristInput` read. A list isn't for a box. For a cell without a value, `gristCellText` says what it shows.",
       "signatures": [
         "gristInputText(column: GristInputColumn, value: unknown, settings?: GristDocumentSettings | null): string"
       ]
@@ -221,7 +161,7 @@
     {
       "name": "GristMappedRow",
       "kind": "type",
-      "summary": "The mapped record a declaration's columns give: `{ id }` and each declared column, typed from its Grist type. `widget.useGrist()` uses it, and `GristWidgetRow<typeof widget>` names it for a component's props."
+      "summary": "The mapped record a declaration's columns give: `{ id }`, each declared column's plain value, typed from its Grist type, and the `cells` behind them. `widget.useGrist()` uses it, and `GristWidgetRow<typeof widget>` names it for a component's props."
     },
     {
       "name": "GristMessage",
@@ -256,7 +196,7 @@
     {
       "name": "GristRecordPatch",
       "kind": "type",
-      "summary": "A write under declared names: any of the mapped record's fields, but not the row's own `id`, nor its `cells` when the widget reads them."
+      "summary": "A write under declared names: any of the mapped record's fields, but not the row's own `id` and `cells`."
     },
     {
       "name": "GristReplicaColumn",
@@ -271,7 +211,7 @@
     {
       "name": "GristReplicaRow",
       "kind": "type",
-      "summary": "Decoded row in replica JSON (`id` + fields). Same as wire `fetchTable` row objects, but **not** columnar `Record<colId, unknown[]>` — that shape is only on `docApi.fetchTable`."
+      "summary": "A row of a replica document: its id, and its cells' plain values (`gristCellValue`)."
     },
     {
       "name": "GristReplicaSelection",
@@ -292,11 +232,6 @@
       "name": "GristRow",
       "kind": "type",
       "summary": "A row: its id, and its cells under their real column ids."
-    },
-    {
-      "name": "GristRowRecord",
-      "kind": "type",
-      "summary": "A row from `grist.onRecord` or `fetchTable`. Always carries a numeric `id`."
     },
     {
       "name": "GristSchemaTableView",
@@ -465,14 +400,6 @@
       ]
     },
     {
-      "name": "isGristCellError",
-      "kind": "function",
-      "summary": "Convenience: true when the cell is a Grist error sentinel.",
-      "signatures": [
-        "isGristCellError(value: unknown): value is GristEncodedError"
-      ]
-    },
-    {
       "name": "ListColumnsOptions",
       "kind": "type",
       "summary": "`listColumns()`'s options: which columns to leave out. By default the row id, `manualSort` and Grist's helper columns."
@@ -530,19 +457,11 @@
       "summary": "Minimal Standard Schema (https://standardschema.dev): zod 4, valibot, arktype implement it."
     },
     {
-      "name": "tableDataToRows",
-      "kind": "function",
-      "summary": "Turn `fetchTable` output into row objects (order follows the `id` column).",
-      "signatures": [
-        "tableDataToRows<T = Record<string, unknown>>(data: GristColumnarTable): GristRowRecord<T>[]"
-      ]
-    },
-    {
       "name": "useGrist",
       "kind": "function",
       "summary": "The widget's Grist state and API, from the nearest `<GristWidgetProvider>`: `mountGristWidget()` renders one inside Grist, and `renderWithGrist(<App />, { widget })` in a test. Throws outside one; a component that also runs outside Grist calls `useGristOptional()`.",
       "signatures": [
-        "useGrist<TRow = Record<string, unknown>, TMapped = Record<string, unknown>>(): UseGristResult<TRow, TMapped>"
+        "useGrist<TMapped = Record<string, unknown>>(): UseGristResult<TMapped>"
       ]
     },
     {
@@ -550,7 +469,7 @@
       "kind": "function",
       "summary": "`useGrist()` inside a provider, or null outside one: for components that also work without Grist.",
       "signatures": [
-        "useGristOptional<TRow = Record<string, unknown>, TMapped = Record<string, unknown>>(): UseGristResult<TRow, TMapped> | null"
+        "useGristOptional<TMapped = Record<string, unknown>>(): UseGristResult<TMapped> | null"
       ]
     },
     {

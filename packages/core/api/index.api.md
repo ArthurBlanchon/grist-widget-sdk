@@ -8,17 +8,6 @@ import * as react from 'react';
 import { ReactNode } from 'react';
 
 // @public
-export function cellText(value: unknown, locale: string): string;
-
-// @public
-export function checkGristCell(type: string | undefined, value: unknown, options?: {
-    encoded?: boolean;
-}): GristCellCheck;
-
-// @public
-export function decodeGristValue(value: unknown, column?: GristReplicaColumn): GristDecodedValue;
-
-// @public
 export function defineGristWidget<const D extends GristWidgetDefinition>(definition: D): GristWidget<D>;
 
 // @public
@@ -29,30 +18,11 @@ export function defineMessages<L extends string, K extends string>(messages: {
 }): Readonly<Record<L, GristMessages<K>>>;
 
 // @public
-export function encodeGristCell(type: string | undefined, value: unknown): unknown;
-
-// @public
-export function encodeGristValue(value: unknown, column?: GristReplicaColumn): unknown;
-
-// @public
 export type FetchRows = {
-    <T extends Record<string, unknown> = Record<string, unknown>>(tableId?: string | null, options?: FetchRowsOptions & {
-        columnar?: false;
-    }): Promise<GristRowRecord<T>[]>;
-    <T extends Record<string, unknown> = Record<string, unknown>>(options: FetchRowsOptions & {
-        columnar?: false;
-    }): Promise<GristRowRecord<T>[]>;
-    (tableId: string | null | undefined, options: FetchRowsOptions & {
+    (tableId?: string | null): Promise<GristRow[]>;
+    (tableId: string, options: {
         columnar: true;
     }): Promise<GristColumnarTable>;
-    (options: FetchRowsOptions & {
-        columnar: true;
-    }): Promise<GristColumnarTable>;
-};
-
-// @public
-export type FetchRowsOptions = FetchGristTableRowsOptions & {
-    columnar?: boolean;
 };
 
 // @public
@@ -152,15 +122,6 @@ export type GristCell = {
 };
 
 // @public
-export type GristCellCheck = {
-    ok: true;
-    value: unknown;
-} | {
-    ok: false;
-    message: string;
-};
-
-// @public
 export type GristCellIssue = {
     rowId: number;
     column: string;
@@ -228,22 +189,6 @@ export type GristCursorPos = {
 };
 
 // @public
-export type GristDecodedValue = null | string | number | boolean | (Date & {
-    timezone?: string;
-}) | GristDecodedValue[] | {
-    __error: true;
-    type: string;
-    message?: string;
-    traceback?: string;
-} | {
-    __ref: true;
-    tableId?: string;
-    rowId: number;
-} | {
-    __censored: true;
-} | object;
-
-// @public
 export type GristDocumentMode = "schema-only" | "schema+samples" | "schema+data";
 
 // @public
@@ -251,9 +196,6 @@ export type GristDocumentSettings = {
     locale: string;
     currency?: string;
 };
-
-// @public
-export type GristEncodedError = ["E", string, string?, string?];
 
 // @public
 export type GristFetchedAttachmentBlob = {
@@ -301,7 +243,7 @@ export function gristInputText(column: GristInputColumn, value: unknown, setting
 // @public
 export type GristMappedRow<O extends {
     columns?: readonly unknown[];
-}> = O["columns"] extends readonly (infer C)[] ? Row<C, Date> : Record<string, unknown>;
+}> = O["columns"] extends readonly (infer C)[] ? Row<C> : GristRow;
 
 // @public
 export type GristMessage = string | GristPluralMessage;
@@ -337,9 +279,7 @@ export type GristReadyOptions = {
 };
 
 // @public
-export type GristRecordPatch<TMapped> = Partial<Omit<TMapped, "id" | (TMapped extends {
-    cells: Record<string, GristCell | GristCell[] | undefined>;
-} ? "cells" : never)>>;
+export type GristRecordPatch<TMapped> = Partial<Omit<TMapped, "id" | "cells">>;
 
 // @public
 export type GristReplicaColumn = {
@@ -377,7 +317,9 @@ export type GristReplicaDocument = {
 };
 
 // @public
-export type GristReplicaRow = GristRowRecord;
+export type GristReplicaRow = Record<string, unknown> & {
+    id: number;
+};
 
 // @public
 export type GristReplicaSelection = {
@@ -405,11 +347,6 @@ export type GristRequiredAccess = "none" | "read table" | "full";
 export type GristRow = {
     id: number;
     cells: Record<string, GristCell>;
-};
-
-// @public
-export type GristRowRecord<T = Record<string, unknown>> = T & {
-    id: number;
 };
 
 // @public
@@ -492,9 +429,7 @@ export type GristWidget<D extends GristWidgetDefinition = GristWidgetDefinition>
     readonly definition: D;
     readonly options: UseGristOptions;
     readonly metadata: GristWidgetMetadata;
-    useGrist: () => D extends {
-        cells: true;
-    } ? CellsResult<D> : UseGristResult<GristRowRecord, GristMappedRow<D>>;
+    useGrist: () => UseGristResult<GristMappedRow<D>>;
 };
 
 // @public
@@ -576,7 +511,7 @@ export type GristWidgetProviderProps = {
 // @public
 export type GristWidgetRow<W> = W extends {
     readonly definition: infer D extends GristWidgetDefinition;
-} ? MappedRow<D> : never;
+} ? GristMappedRow<D> : never;
 
 // @public
 export type GristWidgetStatus = "booting" | "ready" | "unavailable" | "error";
@@ -602,9 +537,6 @@ export class GristWriteError extends Error {
 
 // @public
 export function httpUrl(value: unknown): string | undefined;
-
-// @public
-export function isGristCellError(value: unknown): value is GristEncodedError;
 
 // @public
 export type ListColumnsOptions = GristNoiseColumnsOptions & {
@@ -658,24 +590,21 @@ export type StandardSchema<T = unknown> = {
 };
 
 // @public
-export function tableDataToRows<T = Record<string, unknown>>(data: GristColumnarTable): GristRowRecord<T>[];
+export function useGrist<TMapped = Record<string, unknown>>(): UseGristResult<TMapped>;
 
 // @public
-export function useGrist<TRow = Record<string, unknown>, TMapped = Record<string, unknown>>(): UseGristResult<TRow, TMapped>;
-
-// @public
-export function useGristOptional<TRow = Record<string, unknown>, TMapped = Record<string, unknown>>(): UseGristResult<TRow, TMapped> | null;
+export function useGristOptional<TMapped = Record<string, unknown>>(): UseGristResult<TMapped> | null;
 
 // @public
 export type UseGristOptions = GristRuntimeOptions;
 
 // @public
-export type UseGristResult<TRow = Record<string, unknown>, TMapped = Record<string, unknown>> = GristApi & {
+export type UseGristResult<TMapped = Record<string, unknown>> = GristApi & {
     status: GristWidgetStatus;
     error: string | null;
     theme: GristTheme | null;
-    record: GristRowRecord<TRow> | null;
-    records: GristRowRecord<TRow>[] | null;
+    record: GristRow | null;
+    records: GristRow[] | null;
     mappedRecord: TMapped | null;
     mappedRecords: TMapped[] | null;
     cellIssues: readonly GristCellIssue[];

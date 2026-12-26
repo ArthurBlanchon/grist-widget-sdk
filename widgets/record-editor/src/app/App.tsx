@@ -22,7 +22,6 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "full",
-  cells: true,
   // It shows the row selected in another section: unlinked, it would show one row for good.
   requiredLinking: "target",
   // Grist's "Open configuration" opens the Settings view: the form's fields, when Fields maps none.

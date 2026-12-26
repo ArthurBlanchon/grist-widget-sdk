@@ -49,8 +49,8 @@ if (!w.columnMappingStatus.ok) {
 ```
 
 If `columnMappingStatus.ok === true` and a write leaves a field
-unchanged, check the `map-back-skip` alert: `mapBack` can't write an
-`allowMultiple` column (it maps to several real columns) and skips it.
+unchanged, check the `map-back-skip` alert: an `allowMultiple` name takes a
+value for each column mapped to it, and is skipped otherwise.
 
 ## `table.update` silently does nothing
 

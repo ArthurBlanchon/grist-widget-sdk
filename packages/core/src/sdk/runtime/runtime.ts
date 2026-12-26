@@ -18,27 +18,23 @@ import type { StandardSchema } from "./cells"
 import type {
   GristReadyOptions,
   GristRequiredAccess,
-  GristRowRecord,
   GristWidgetColumnMap,
   GristWidgetInteraction,
 } from "../types"
 import { parseAccess } from "./derive"
 import {
-  declaresReferences,
   messageStream,
-  mixesReferenceKinds,
   newRecordStream,
   optionsStream,
   recordsStream,
   recordStream,
   sectionView,
-  setSectionRead,
   type RecordPayload,
   type RecordsPayload,
 } from "./host"
 import { checkOptionsVersioning, readWidgetOptions, type OptionsVersioning } from "./options-version"
 import { ensureGristReady, resetGristReady } from "./ready"
-import { CELLS, checkColumnNames, createRowReader, inOrder, oneRow, SHOWN, type RowsRead, type SentRows } from "./rows"
+import { checkColumnNames, createRowReader, inOrder, oneRow, SHOWN, type RowsRead, type SentRows } from "./rows"
 
 export type GristConnection = "connecting" | "ready" | "not-embedded" | "unavailable" | "error"
 export type GristTheme = "light" | "dark"
@@ -52,11 +48,9 @@ export type GristRuntimeState = {
   declaredAccess: GristRequiredAccess
   /** The access Grist reports with the widget options; null before it does. */
   grantedAccess: GristRequiredAccess | null
-  record: GristRowRecord | null
-  records: GristRowRecord[] | null
-  /** @internal What Grist sent a widget that reads cells (rows.ts). `record` has its id only, and `records` nothing. */
-  sentRecord: SentRows | null
-  sentRecords: SentRows | null
+  /** The selected row and the section's, as Grist sent them (`rows` reads them). */
+  record: SentRows | null
+  records: SentRows | null
   isNewRecord: boolean
   /** Logical → real column ids; null until Grist reports them. */
   mappings: GristWidgetColumnMap | null
@@ -109,18 +103,12 @@ export type GristRuntimeOptions = GristReadyOptions & OptionsVersioning & {
    * that fails keeps its typed values; its issues go to `cellIssues`.
    */
   schema?: StandardSchema
-  /**
-   * @internal For this repository's widgets only, while they move to cells
-   * (ADR 0036): rows as `{ id, cells }`, and `mappedRecord.cells`. It will be
-   * how every widget reads, and this option goes then: don't use it.
-   */
-  cells?: boolean
 }
 
 export type GristRuntime = {
   readonly options: GristRuntimeOptions
-  /** The rows as cells, for a widget that reads them (`cells: true`). */
-  readonly rows?: (state: GristRuntimeState) => RowsRead
+  /** The rows of a state as cells, read once for every component. */
+  readonly rows: (state: GristRuntimeState) => RowsRead
   getState(): GristRuntimeState
   subscribe(listener: () => void): () => void
   /** Connects (idempotent). Returns a function that stops listening. */
@@ -145,8 +133,6 @@ export function initialRuntimeState(options: GristReadyOptions = {}): GristRunti
     grantedAccess: null,
     record: null,
     records: null,
-    sentRecord: null,
-    sentRecords: null,
     isNewRecord: false,
     mappings: null,
     widgetOptions: null,
@@ -256,9 +242,9 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
   }
 
   /**
-   * What references show, for a widget that reads cells: a second read of the
-   * section, from the browser's memory, beside each one Grist sends. Only once
-   * a component has looked at a reference's `shown`.
+   * What references show: a second read of the section, from the browser's
+   * memory, beside each one Grist sends. Only once a component has looked at a
+   * reference's `shown`.
    */
   let showing = false
   /** The turn of the last rows sent, and of the last given: a second read may end after a newer one, which wins. */
@@ -279,27 +265,25 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
   }
   const receiveRecord = ({ record, mappings }: RecordPayload, patch: Partial<GristRuntimeState> = { isNewRecord: false }) => {
     const mapped = mappings ? { mappings } : {}
-    if (!record || !options.cells) {
+    if (!record) {
       given.record = ++reads.record
-      // Copies: a host may reuse one record object and mutate it in place.
-      return update({ record: record ? ({ ...record } as GristRowRecord) : null, sentRecord: null, ...patch, ...mapped })
+      return update({ record: null, ...patch, ...mapped })
     }
     const id = record.id as number
     receive(
       "record",
       oneRow(record),
       async () => oneRow({ ...(await sectionView().fetchSelectedRecord(id, SHOWN)), id }),
-      (sentRecord) => update({ record: { id }, sentRecord, ...patch, ...mapped })
+      (record) => update({ record, ...patch, ...mapped })
     )
   }
   const receiveRecords = ({ records, mappings }: RecordsPayload) => {
     const mapped = mappings ? { mappings } : {}
-    if (Array.isArray(records)) return update({ records: records.map((r) => ({ ...r }) as GristRowRecord), ...mapped })
     receive(
       "records",
       records,
       () => sectionView().fetchSelectedTable(SHOWN),
-      (sentRecords) => update({ sentRecords, ...mapped })
+      (records) => update({ records, ...mapped })
     )
   }
   const ask = () => {
@@ -309,8 +293,6 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
     if (record?.record) receiveRecord(record, {})
     if (records) receiveRecords(records)
   }
-
-  const read = options.cells ? createRowReader(options.columns, options.schema, ask) : undefined
 
   const listen = () => {
     const offs = [
@@ -359,9 +341,6 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
       }
       return update({ connection: "unavailable" })
     }
-    // Bound before ready(): Grist may push the first record during it. A
-    // declared reference column asks for row ids (host.ts).
-    setSectionRead(options.cells ? CELLS : declaresReferences(options.columns) ? { keepEncoded: false, expandRefs: false } : undefined)
     if (options.requiredLinking !== undefined && options.requiredLinking !== "target" && options.requiredLinking !== "source") {
       console.warn(`grist-widget-sdk: requiredLinking is "target", "source" or unset, not ${JSON.stringify(options.requiredLinking)}: no linking alert will show.`)
     }
@@ -370,18 +349,14 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
         'grist-widget-sdk: requiredLinking: "source" needs allowSelectBy: true, or Grist offers no section this widget to follow.'
       )
     }
-    if (!options.cells && mixesReferenceKinds(options.columns)) {
-      console.warn(
-        "grist-widget-sdk: this widget declares a Ref column and a Text,Ref one. Grist then sends row ids for every reference, so the Text,Ref column reads the id, not the name."
-      )
-    }
+    // Bound before ready(): Grist may push the first record during it.
     stopStreams ??= listen()
     void connect()
   }
 
   return {
     options,
-    rows: read && (({ sentRecord, sentRecords, mappings }) => read({ record: sentRecord, records: sentRecords, mappings })),
+    rows: createRowReader(options.columns, options.schema, ask),
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener)

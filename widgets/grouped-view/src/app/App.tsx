@@ -22,7 +22,6 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "read table",
-  cells: true,
   // Options carry their version (ADR 0017).
   optionsVersion: 1,
   allowSelectBy: true,

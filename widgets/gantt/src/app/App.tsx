@@ -39,7 +39,6 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "full",
-  cells: true,
   // Grist's "Open configuration" opens the widget's configuration view, as its settings icon does.
   hasCustomOptions: true,
   optionsVersion: 1,

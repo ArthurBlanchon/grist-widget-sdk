@@ -15,7 +15,7 @@ import { screen, waitFor } from "@testing-library/react"
 import { presets } from "../../src/emulator"
 import { actionsOf, eventsOf } from "../../src/emulator/testing"
 import { renderProbe, settle, untilReady } from "./harness"
-import { gristCellText, parseGristInput, type UseGristOptions } from "../../src/sdk"
+import { gristCellText, parseGristInput, type GristRow, type UseGristOptions } from "../../src/sdk"
 
 /** todoList with a REST access token, for the attachment and REST members. */
 const withToken = () => ({
@@ -77,6 +77,9 @@ const MAPPED = {
     { name: "Flag", type: "Bool", optional: true },
   ],
 } as const
+
+/** The text of a row's `title` cell. */
+const titleOf = (row: GristRow | null | undefined) => row && gristCellText(row.cells.title!)
 
 describe("the contract covers every member", () => {
   it("each listed member exists on useGrist() and has a describe block", async () => {
@@ -140,9 +143,9 @@ describe("record", () => {
   it("is the selected row, and follows the cursor", async () => {
     const { w, emulator } = renderProbe()
     await untilReady(w)
-    await waitFor(() => expect(w().record?.title).toBe("Buy milk"))
+    await waitFor(() => expect(titleOf(w().record)).toBe("Buy milk"))
     await settle(() => emulator.selectRow(3))
-    await waitFor(() => expect(w().record?.title).toBe("Ship it"))
+    await waitFor(() => expect(titleOf(w().record)).toBe("Ship it"))
   })
 })
 
@@ -188,14 +191,14 @@ describe("mappedRecord", () => {
 })
 
 describe("mappedRecords", () => {
-  it("is every row under the declared names, typed, with read-table access", async () => {
+  it("is every row under the declared names, its cells beside them, with read-table access", async () => {
     const { w, emulator } = renderProbe(MAPPED)
     await untilReady(w)
     await settle(() => emulator.setColumnMappings({ Label: "title", Flag: "done" }))
     await waitFor(() =>
-      expect(w().mappedRecords).toEqual([
+      expect(w().mappedRecords).toMatchObject([
         { id: 1, Label: "Buy milk", Flag: false },
-        { id: 2, Label: "Write the SOTA emulator", Flag: true },
+        { id: 2, Label: "Write the SOTA emulator", Flag: true, cells: { Label: { kind: "text" }, Flag: { kind: "bool", value: true } } },
         { id: 3, Label: "Ship it", Flag: false },
       ])
     )
@@ -203,7 +206,7 @@ describe("mappedRecords", () => {
 })
 
 describe("cellIssues", () => {
-  it("names the mapped cells that don't match their declared type, and nulls them", async () => {
+  it("names the mapped cells that hold no value of their declared type, and nulls them", async () => {
     const { w, emulator } = renderProbe({
       requiredAccess: "read table",
       columns: [{ name: "Label", type: "Text" }, { name: "Count", type: "Numeric" }],
@@ -218,7 +221,7 @@ describe("cellIssues", () => {
     )
     await settle(() => emulator.setColumnMappings({ Label: "title", Count: "count" }))
     await waitFor(() => expect(w().cellIssues).toHaveLength(1))
-    expect(w().cellIssues[0]).toEqual({ rowId: 1, column: "Count", message: "not a number", value: "Buy milk" })
+    expect(w().cellIssues[0]).toEqual({ rowId: 1, column: "Count", message: '"Buy milk" doesn\'t fit a Numeric column', value: { kind: "misfit", text: "Buy milk" } })
     expect(w().mappedRecord).toMatchObject({ Label: "Buy milk", Count: null })
     await settle(() => emulator.setColumnMappings({ Label: "title", Count: undefined as never }))
   })
@@ -276,17 +279,17 @@ const TYPED: UseGristOptions = {
   ],
 }
 
-describe("mapBack encodes each value for its declared type", () => {
+describe("a record written back", () => {
   it("writes back what mappedRecord gives, stored as Grist stores it", async () => {
     const { w, emulator } = renderProbe(TYPED, withTypedColumns())
     await untilReady(w)
     await settle(() => emulator.setColumnMappings({ Tags: "tags", Links: "links", Due: "due" }))
     await waitFor(() => expect(w().mappedRecord).toMatchObject({ Tags: ["home"], Links: [2] }))
-    const read = w().mappedRecord as { Tags: string[]; Links: number[]; Due: Date }
-    expect(read.Due).toBeInstanceOf(Date)
+    const read = w().mappedRecord as { Tags: string[]; Links: number[]; Due: string }
+    expect(read.Due).toBe("2026-11-12")
 
-    const fields = w().mapBack({ Tags: [...read.Tags, "work"], Links: [...read.Links, 3], Due: new Date(Date.UTC(2026, 11, 1)) })
-    expect(fields).toEqual({ tags: ["L", "home", "work"], links: ["L", 2, 3], due: 1_796_083_200 })
+    const fields = w().mapBack({ Tags: [...read.Tags, "work"], Links: [...read.Links, 3], Due: "2026-12-01" })
+    expect(fields).toEqual({ tags: ["home", "work"], links: [2, 3], due: "2026-12-01" })
     await settle(() => w().table.update({ id: 1, fields }))
 
     const stored = emulator.state.tables.get("Tasks")!.rows.find((r) => r.id === 1)!
@@ -294,38 +297,15 @@ describe("mapBack encodes each value for its declared type", () => {
     await waitFor(() => expect(w().mappedRecord).toMatchObject({ Tags: ["home", "work"], Links: [2, 3] }))
     expect(w().cellIssues).toEqual([])
   })
-
-  it("leaves a value already encoded as it is", async () => {
-    const { w, emulator } = renderProbe(TYPED, withTypedColumns())
-    await untilReady(w)
-    await settle(() => emulator.setColumnMappings({ Tags: "tags", Links: "links", Due: "due" }))
-    await waitFor(() => expect(w().columnMappingStatus.ok).toBe(true))
-    expect(w().mapBack({ Links: ["L", 2] })).toEqual({ links: ["L", 2] })
-  })
-})
-
-describe("the emulator stores a bare list the way Grist does", () => {
-  it("is an error cell, reported in cellIssues, when a write skips mapBack", async () => {
-    const { w, emulator } = renderProbe(TYPED, withTypedColumns())
-    await untilReady(w)
-    await settle(() => emulator.setColumnMappings({ Tags: "tags", Links: "links", Due: "due" }))
-    await settle(() => w().table.update({ id: 1, fields: { tags: ["home", "work"] } }))
-    expect(emulator.state.tables.get("Tasks")!.rows.find((r) => r.id === 1)!.tags).toEqual(["E", "KeyError"])
-    await waitFor(() => expect(w().cellIssues).toEqual([expect.objectContaining({ rowId: 1, column: "Tags", message: "formula error (KeyError)" })]))
-    // As Grist's plugin API decodes it: a RaisedException, not an array (#135).
-    const raw = w().record!.tags as { constructor: { name: string }; name: string }
-    expect(raw.constructor.name).toBe("RaisedException")
-    expect(String(raw)).toBe("#KeyError")
-  })
 })
 
 describe("updateRecord", () => {
-  it("writes a patch under declared names to the selected row, encoded for each declared type", async () => {
+  it("writes a patch under declared names to the selected row, stored as Grist stores it", async () => {
     const { w, emulator } = renderProbe(TYPED, withTypedColumns())
     await untilReady(w)
     await settle(() => emulator.setColumnMappings({ Tags: "tags", Links: "links", Due: "due" }))
     await waitFor(() => expect(w().mappedRecord).toMatchObject({ Tags: ["home"] }))
-    await settle(() => w().updateRecord({ Tags: ["home", "work"], Due: new Date(Date.UTC(2026, 11, 1)) }))
+    await settle(() => w().updateRecord({ Tags: ["home", "work"], Due: "2026-12-01" }))
     const stored = emulator.state.tables.get("Tasks")!.rows.find((r) => r.id === 1)!
     expect(stored).toMatchObject({ tags: ["L", "home", "work"], due: 1_796_083_200 })
   })
@@ -380,7 +360,7 @@ describe("fetchRows", () => {
     const { w } = renderProbe()
     await untilReady(w)
     const rows = await w().fetchRows()
-    expect(rows.map((r) => [r.id, r.title])).toEqual([
+    expect(rows.map((r) => [r.id, titleOf(r)])).toEqual([
       [1, "Buy milk"],
       [2, "Write the SOTA emulator"],
       [3, "Ship it"],
@@ -391,14 +371,13 @@ describe("fetchRows", () => {
     const { w } = renderProbe({ requiredAccess: "full" })
     await untilReady(w)
     const rows = await w().fetchRows("Tasks")
-    expect(rows.map((r) => r.title)).toEqual(["Buy milk", "Write the SOTA emulator", "Ship it"])
+    expect(rows.map(titleOf)).toEqual(["Buy milk", "Write the SOTA emulator", "Ship it"])
   })
 
   it("gives Grist's columns with { columnar: true }", async () => {
     const { w } = renderProbe({ requiredAccess: "full" })
     await untilReady(w)
-    expect((await w().fetchRows({ columnar: true })).title).toEqual(["Buy milk", "Write the SOTA emulator", "Ship it"])
-    expect((await w().fetchRows("Tasks", { columnar: true })).id).toEqual([1, 2, 3])
+    expect(await w().fetchRows("Tasks", { columnar: true })).toMatchObject({ id: [1, 2, 3], title: ["Buy milk", "Write the SOTA emulator", "Ship it"] })
   })
 })
 
@@ -475,7 +454,7 @@ describe("table", () => {
     await settle(() => w().table.destroy(2))
     const kinds = actionsOf(emulator).map((a) => a[0])
     expect(kinds).toEqual(expect.arrayContaining(["AddRecord", "UpdateRecord", "RemoveRecord"]))
-    await waitFor(() => expect(w().records?.map((r) => r.title)).toEqual(["Renamed", "Ship it", "New"]))
+    await waitFor(() => expect(w().records?.map(titleOf)).toEqual(["Renamed", "Ship it", "New"]))
   })
 })
 

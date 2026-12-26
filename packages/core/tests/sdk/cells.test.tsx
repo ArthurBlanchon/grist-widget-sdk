@@ -1,9 +1,9 @@
-// A widget that reads cells (`cells: true`): plain values under the declared
-// names, the cell behind each, and rows as `{ id, cells }`.
+// What a widget reads: plain values under the declared names, the cell behind
+// each, and rows as `{ id, cells }`.
 import { act, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
-import { defineGristWidget, gristCellText, type GristRow, type GristWidget } from "../../src/sdk"
+import { defineGristWidget, gristCellText, type GristRow, type GristWidget, type StandardSchema } from "../../src/sdk"
 import { storeGristValue } from "../../src/sdk/helpers/grist-cell"
 import { createRowReader, sectionRows, tableRows } from "../../src/sdk/runtime/rows"
 import { renderWithGrist } from "../../src/emulator/testing"
@@ -28,7 +28,7 @@ async function open(App: (props: { w: W }) => React.ReactNode = () => null) {
 
 const reads = () => vi.spyOn(grist.docApi, "fetchSelectedTable" as never) as unknown as ReturnType<typeof vi.fn>
 
-describe("a widget that reads cells", () => {
+describe("a widget's rows", () => {
   it("gives each declared column its plain value, null where there is none, and the cell that says why", async () => {
     const { w } = await open()
     const [first, second] = w().mappedRecords!
@@ -58,6 +58,26 @@ describe("a widget that reads cells", () => {
     expect(read!.cells.Owner).toEqual(stored!.cells.Owner)
     expect(w().records![0]!.cells.Due).toEqual(stored!.cells.Due)
     expect(w().record).toBe(w().records![0])
+  })
+
+  it("gives a table's rows in Grist's order: as people moved them, then by id", () => {
+    const rows = tableRows({ id: [3, 1, 2, 4], manualSort: [1, 3, 2, 2], Name: ["c", "a", "b", "d"] }, new Map())
+    expect(rows.map((row) => gristCellText(row.cells.Name!))).toEqual(["c", "b", "d", "a"])
+  })
+
+  it("checks the record with the widget's schema, and takes what it makes of it", () => {
+    const schema: StandardSchema = {
+      "~standard": {
+        version: 1,
+        vendor: "test",
+        validate: (record) =>
+          (record as { Cost: number }).Cost < 0 ? { issues: [{ message: "must be positive", path: ["Cost"] }] } : { value: { ...(record as object), checked: true } },
+      },
+    }
+    const read = createRowReader([{ name: "Cost", type: "Numeric" }], schema, () => {})
+    const { mappedRecords, issues } = read({ record: null, records: { cells: { id: [1, 2], Cost: [2, -2] } }, mappings: { Cost: "Cost" } })
+    expect(mappedRecords).toMatchObject([{ Cost: 2, checked: true }, { Cost: -2 }])
+    expect(issues).toEqual([{ rowId: 2, column: "Cost", message: "must be positive", value: -2 }])
   })
 
   it("reads what a reference shows once something writes it, and not before", async () => {
@@ -206,6 +226,6 @@ describe("a widget that reads cells", () => {
   })
 
   it("refuses a column declared under the record's own names", () => {
-    for (const name of ["id", "cells"]) expect(() => defineGristWidget({ cells: true, columns: [{ name }] })).toThrow(`a column can't be declared as "${name}"`)
+    for (const name of ["id", "cells"]) expect(() => defineGristWidget({ columns: [{ name }] })).toThrow(`a column can't be declared as "${name}"`)
   })
 })

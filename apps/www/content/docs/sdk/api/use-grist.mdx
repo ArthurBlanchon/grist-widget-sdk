@@ -38,7 +38,7 @@ type UseGristOptions = GristReadyOptions & {
 `hasCustomOptions`, `onEditOptions`. See
 [Provider & boundary](/docs/sdk/api/provider-boundary).
 
-## `UseGristResult<TRow, TMapped>`
+## `UseGristResult<TMapped>`
 
 The access column is the least access a member needs. A member that needs
 `"full"` fails in a widget that asked for less, and the alert above the
@@ -57,17 +57,17 @@ widget says what to change in Grist.
 
 | Member | Type | Notes |
 | --- | --- | --- |
-| `record` | `GristRowRecord<TRow> \| null` | The selected row, raw column ids. |
-| `records` | `GristRowRecord<TRow>[] \| null` | The section's rows (what its filters show). A new array each time Grist sends them again, even for a column that isn't mapped: an effect on it can read the table again. |
+| `record` | `GristRow \| null` | The selected row, `{ id, cells }`: its [cells](/docs/sdk/api/helpers#readgristcellraw-type) under their real column ids. |
+| `records` | `GristRow[] \| null` | The section's rows (what its filters show). A new array each time Grist sends them again, even for a column that isn't mapped: an effect on it can read the table again. |
 | `mode` | `"empty" \| "row" \| "new-row"` | No row, a row, or the add-row placeholder. |
 | `currentTableId` | `string \| null` | The section's table. |
 | `mappings` | `GristWidgetColumnMap` | Declared name → the Grist column id(s) mapped to it. |
 | `columnMappingStatus` | `{ ok, pending?, missing, emptyMultiples }` | `pending` until Grist reports mappings; `ok` once every required column is mapped. |
-| `mappedRecord` | `TMapped \| null` | The selected row under declared names, as Grist's `mapColumnNames` builds it (`id`, each mapped column, a list for `allowMultiple`), each cell the value its declared type promises; `null` while a required column isn't mapped. See [Typed reads](/docs/sdk/guide/typing). |
+| `mappedRecord` | `TMapped \| null` | The selected row under declared names: `id`, each mapped column's plain value (a list of them for `allowMultiple`), and the `cells` behind them; `null` while a required column isn't mapped. See [Typed reads](/docs/sdk/guide/typing). |
 | `mappedRecords` | `TMapped[] \| null` | Every row of the section, like `mappedRecord`. |
-| `cellIssues` | `readonly GristCellIssue[]` | The mapped cells that don't match their declared type (or `schema`): `{ rowId, column, message, value }`. Such a cell is `null` in the mapped records. |
+| `cellIssues` | `readonly GristCellIssue[]` | The mapped cells in error, or that don't fit their declared type (or `schema`): `{ rowId, column, message, value }`. Such a cell is `null` in the mapped records. |
 | `resolveMappedColumnId(name)` | `(name: string) => string` | The Grist column id mapped to `name`, or `name`. |
-| `mapBack(patch)` | `(patch: Partial<TMapped>) => Record<string, unknown>` | A patch under declared names as real column ids, each value encoded for its declared type (a list to `["L", ...]`, a `Date` to seconds); `allowMultiple` columns can't be written back and are skipped (an alert names them). In a widget that reads cells it only renames: pass its result to `w.table`, which encodes, not to `applyActions`. |
+| `mapBack(patch)` | `(patch: Partial<TMapped>) => Record<string, unknown>` | A patch under declared names as real column ids, for `w.table`, which stores each value for its column. It only renames: `applyActions` would store a list as an error. An `allowMultiple` name takes a value for each of its columns; another list is skipped, and an alert names it. |
 | `updateRecord(patch)`, `updateRecord(rowId, patch)` | `Promise<void>` | Writes a patch under declared names to the selected row (or to `rowId`): `mapBack` and `table.update` in one call. Rejects when no row is selected and none is given. A last argument, `{ seen: row }`, [refuses to write over a change](/docs/sdk/guide/writing-data#without-writing-over-someone-elses-change). |
 | `addRecord(patch)` | `Promise<number>` | Adds a row to the section's table from a patch under declared names; resolves to its row id. |
 
@@ -75,9 +75,9 @@ widget says what to change in Grist.
 
 | Member | Access | Notes |
 | --- | --- | --- |
-| `fetchRows(options?)` | `"read table"` | The section's rows (what its filters show, in its order), each `{ id, ...cells }` under real column ids. |
-| `fetchRows(tableId, options?)` | `"full"` | Any table's rows, in Grist's order (`order: "id"` or `"none"` to change it; `columns` to decode with the [replica's column metadata](/docs/sdk/design/replica-document)). |
-| `fetchRows(…, { columnar: true })` | as above | Grist's column-oriented payload (`{ id: [...], Name: [...] }`) instead. |
+| `fetchRows()` | `"read table"` | The section's rows (what its filters show, in its order), each `{ id, cells }` under real column ids. |
+| `fetchRows(tableId)` | `"full"` | Any table's rows, the same way, in Grist's order. |
+| `fetchRows(tableId, { columnar: true })` | `"full"` | The table as Grist stores it, a list per column (`{ id: [...], Name: [...] }`): what `applyActions` copies from one row to another. |
 | `listTables(options?)` | `"full"` | Table ids; Grist's own tables only with `{ includeSystem: true }`. |
 | `listColumns(tableId, options?)` | `"full"` | Every column but the row id, `manualSort` and Grist's helper columns: ids, types, labels, formulas; each column's settings (`widgetOptions`, such as a Choice column's `choices`), and for a Ref or RefList column the referenced table's column it shows (`visibleCol`), with that column's type and settings (`shows`). |
 

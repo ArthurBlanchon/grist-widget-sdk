@@ -34,9 +34,6 @@ export type GristColumnsToMap = ReadonlyArray<string | GristColumnToMap>
  */
 export type GristWidgetColumnMap = Record<string, string | string[] | null | undefined>
 
-/** A row from `grist.onRecord` or `fetchTable`. Always carries a numeric `id`. */
-export type GristRowRecord<T = Record<string, unknown>> = T & { id: number }
-
 /** Arguments accepted by `grist.ready` for custom widgets. */
 export type GristReadyOptions = {
   requiredAccess?: GristRequiredAccess
@@ -134,7 +131,7 @@ export type GristTableUpsertRecord = {
 
 /** Options accepted by `TableOperations.create / update`. */
 export type GristTableOpOptions = {
-  /** Grist reads a text by its column's type. Of no use where rows are read as cells: a text a column doesn't take is refused before. */
+  /** Grist reads a text by its column's type. `w.table` has no use for it: it refuses a text its column doesn't take before. */
   parseStrings?: boolean
   /**
    * False when the caller shows a failure itself: the SDK then shows no alert,

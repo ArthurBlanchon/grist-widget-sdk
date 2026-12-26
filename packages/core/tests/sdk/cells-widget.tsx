@@ -1,12 +1,10 @@
-// A widget that reads cells, for cells.test.tsx, and what its types say.
-// Not a .test file: tsconfig leaves those out of the type check.
+// A widget for cells.test.tsx and write-door.test.tsx, and what its types say.
 import { expectTypeOf } from "vitest"
 
-import { defineGristWidget, gristCellText, type GristCell, type GristReplicaDocument, type GristWidgetDefinition, type GristWidgetRow } from "../../src/sdk"
+import { defineGristWidget, gristCellText, type GristCell, type GristColumnarTable, type GristReplicaDocument, type GristRow, type GristWidgetDefinition, type GristWidgetRow } from "../../src/sdk"
 
 export const widget = defineGristWidget({
   requiredAccess: "full",
-  cells: true,
   columns: [
     { name: "Title", type: "Text" },
     { name: "Due", type: "Date" },
@@ -24,16 +22,20 @@ expectTypeOf<Task["Owner"]>().toEqualTypeOf<number | null>()
 expectTypeOf<Task["cells"]["Due"]>().toEqualTypeOf<GristCell>()
 expectTypeOf<Task["cells"]["Team"]>().toEqualTypeOf<GristCell | undefined>()
 expectTypeOf<Task["cells"]["Extra"]>().toEqualTypeOf<GristCell[] | undefined>()
-expectTypeOf<ReturnType<typeof widget.useGrist>["records"]>().toEqualTypeOf<{ id: number; cells: Record<string, GristCell> }[] | null>()
-expectTypeOf<Parameters<ReturnType<typeof widget.useGrist>["addRecord"]>[0]["Due"]>().toEqualTypeOf<string | null | undefined>()
-expectTypeOf<Parameters<ReturnType<typeof widget.useGrist>["addRecord"]>[0]>().not.toHaveProperty("cells")
-// A widget that doesn't read cells may have a column named so.
-export const own = defineGristWidget({ columns: [{ name: "Title" }, { name: "cells", type: "ChoiceList" }] })
-expectTypeOf<Parameters<ReturnType<typeof own.useGrist>["addRecord"]>[0]>().toHaveProperty("cells")
+type W = ReturnType<typeof widget.useGrist>
+expectTypeOf<W["records"]>().toEqualTypeOf<{ id: number; cells: Record<string, GristCell> }[] | null>()
+expectTypeOf((w: W) => w.fetchRows("People")).returns.resolves.toEqualTypeOf<GristRow[]>()
+expectTypeOf((w: W) => w.fetchRows("People", { columnar: true })).returns.resolves.toEqualTypeOf<GristColumnarTable>()
+expectTypeOf<Parameters<W["addRecord"]>[0]["Due"]>().toEqualTypeOf<string | null | undefined>()
+expectTypeOf<Parameters<W["addRecord"]>[0]>().not.toHaveProperty("cells")
+const mixed = defineGristWidget({ columns: [{ name: "Any of", type: "Text,Ref" }, { name: "Lists", type: "ChoiceList", allowMultiple: true }, "Plain"] })
+expectTypeOf<GristWidgetRow<typeof mixed>["Any of"]>().toEqualTypeOf<string | number | null>()
+expectTypeOf<GristWidgetRow<typeof mixed>["Lists"]>().toEqualTypeOf<(string[] | null)[]>()
+expectTypeOf<GristWidgetRow<typeof mixed>["Plain"]>().toEqualTypeOf<unknown>()
 export const wrapped = <D extends GristWidgetDefinition>(definition: D) => defineGristWidget(definition)
 
 /** Each row a widget holds can be what `seen` takes. */
-export const save = (w: ReturnType<typeof widget.useGrist>, row: Task) => [
+export const save = (w: W, row: Task) => [
   w.updateRecord({ Due: null }, { seen: row }),
   w.updateRecord(row.id, { Due: "2026-01-05" }, { seen: row }),
   w.table.update([{ id: row.id, fields: { Due: row.cells.Due } }], { seen: w.records ?? [] }),

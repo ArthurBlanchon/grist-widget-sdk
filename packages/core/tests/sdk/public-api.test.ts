@@ -24,18 +24,11 @@ const ROOT = [
   "useWidgetMetadata",
   // A write that failed
   "GristWriteError",
-  // Cells
-  "decodeGristValue",
-  "encodeGristValue",
-  "isGristCellError",
+  // Columns
   "normalizeGristChoiceListEntries",
   "resolveGristFormulaKind",
-  "tableDataToRows",
-  // Attachments
   // Links and sources from data
   "httpUrl",
-  // A cell read as text
-  "cellText",
   // The widget's own words
   "defineMessages",
   "useMessages",
@@ -44,9 +37,6 @@ const ROOT = [
   "gristCellText",
   "gristCellValue",
   "readGristCell",
-  // Typed reads
-  "checkGristCell",
-  "encodeGristCell",
   // Text typed for a cell
   "gristInputText",
   "parseGristInput",

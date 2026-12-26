@@ -319,6 +319,6 @@ const TAKES: Partial<Record<Kind, string>> = {
   date: 'a day between the years 1 and 9999, written "2026-01-05"',
   datetime: "a Date between the years 1 and 9999",
   list: "a list of choices",
-  ref: "a row id",
+  ref: "a row id: `null` empties it",
   refs: "a list of row ids",
 }

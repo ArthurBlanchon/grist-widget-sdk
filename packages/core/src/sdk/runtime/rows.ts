@@ -1,6 +1,6 @@
 /**
- * A section's rows as cells (`cells: true`): `{ id, cells }`, and the mapped
- * record beside them, plain values with their cells one step away.
+ * A section's rows as cells: `{ id, cells }`, and the mapped record beside
+ * them, plain values with their cells one step away.
  *
  * Grist sends every row again after each change. A row, a mapped row and a
  * cell stay the same objects while nothing in them changed, so a component
@@ -17,10 +17,11 @@ import { checkSchema, nameOf, typeOf, type GristCellIssue, type StandardSchema }
 export type GristRow = { id: number; cells: Record<string, GristCell> }
 
 type Raw = Record<string, unknown>
-type Columns = Record<string, unknown[]>
+/** A table as a list per column, `{ id: [...], Name: [...] }`: what `fetchRows(tableId, { columnar: true })` gives. */
+export type GristColumnarTable = Record<string, unknown[]>
 
 /** @internal Rows as Grist sent them, a list per column; `shown`: the same rows, references as what their columns show. */
-export type SentRows = { cells: Columns; shown?: Columns }
+export type SentRows = { cells: GristColumnarTable; shown?: GristColumnarTable }
 
 /**
  * @internal Each cell with its kind, and a reference as its row's id. A Grist
@@ -46,13 +47,20 @@ export function same(a: unknown, b: unknown): boolean {
 const keep = <T extends unknown[] | null>(before: T | undefined, now: T): T => (before && now && before.length === now.length && now.every((item, i) => item === before[i]) ? before : now)
 
 /** @internal One row, as a list per column. */
-export const oneRow = (row: Raw): Columns => mapKeys(row, (cell) => [cell])
+export const oneRow = (row: Raw): GristColumnarTable => mapKeys(row, (cell) => [cell])
 
 /** @internal The columns of `of`, their rows in the order of `ids`: two reads may not find the same rows. */
-export function inOrder(of: Columns, ids: unknown[]): Columns {
+export function inOrder(of: GristColumnarTable, ids: unknown[]): GristColumnarTable {
   if (same(of.id, ids)) return of
   const at = new Map(of.id!.map((id, i) => [id, i]))
   return mapKeys(of, (column) => ids.map((id) => column[at.get(id)!]))
+}
+
+/** A table's row ids in Grist's order: as people moved the rows, then by id. */
+function gristOrder({ id, manualSort = [] }: GristColumnarTable): number[] {
+  const ids = id as number[]
+  const place = new Map(ids.map((row, i) => [row, (manualSort[i] as number | undefined) ?? Infinity]))
+  return [...ids].sort((a, b) => place.get(a)! - place.get(b)! || a - b)
 }
 
 /** Asks for what references show. `ref`, `refs`: what stands in for a reference's `shown` until then, by the cell's kind, and asks at the first look. */
@@ -157,8 +165,9 @@ export function sectionRows(from: SentRows, columns: GristColumnsToMap = [], map
   return rowsOf(from, (column, raw, shown) => sectionCell(raw, types.get(column), shown)).map(({ row }) => row)
 }
 
-/** @internal A table's rows as Grist stores them (`fetchRows(tableId)`): its columns' types say what each cell is. */
-export function tableRows(table: Columns, columns: ReadonlyMap<string, ReplicaTableColumnMetaLite>): GristRow[] {
+/** @internal A table's rows as Grist stores them (`fetchRows(tableId)`), in its order: its columns' types say what each cell is. */
+export function tableRows(stored: GristColumnarTable, columns: ReadonlyMap<string, ReplicaTableColumnMetaLite>): GristRow[] {
+  const table = inOrder(stored, gristOrder(stored))
   const names = Object.keys(table).filter((name) => name !== "manualSort" && !name.startsWith("gristHelper_"))
   // Grist keeps what a reference shows in a column of its own, which comes with the rows.
   const helpers = new Map([...columns].map(([name, column]) => [column.colRef, name]))
@@ -171,8 +180,8 @@ export function tableRows(table: Columns, columns: ReadonlyMap<string, ReplicaTa
 }
 
 /** @internal `mappedRecord.id` and `.cells` are the row's: no column can be declared under these names. */
-export function checkColumnNames({ columns, cells }: { columns?: GristColumnsToMap; cells?: boolean }): void {
-  const name = cells && columns?.map(nameOf).find((name) => name === "id" || name === "cells")
+export function checkColumnNames({ columns }: { columns?: GristColumnsToMap }): void {
+  const name = columns?.map(nameOf).find((name) => name === "id" || name === "cells")
   if (name) throw new Error(`grist-widget-sdk: a column can't be declared as "${name}", which mappedRecord keeps for the row's own. Give it another name; its title is what Grist shows.`)
 }
 

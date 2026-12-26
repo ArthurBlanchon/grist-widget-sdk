@@ -1,7 +1,6 @@
 # 0036. One closed type for a cell
 
-- **Status:** accepted; replaces [0022](./0022-declared-references-read-ids.md),
-  which holds for a widget until it reads cells
+- **Status:** accepted; replaces [0022](./0022-declared-references-read-ids.md)
 - **Date:** 2026-12-25
 
 ## Context
@@ -37,11 +36,9 @@ each form can be judged.
   `shown`. No declaration changes what a reference reads as.
 - **One text,** `gristCellText(cell, column)`, as Grist's grid writes it.
 - **One inverse,** which only the SDK's writes call.
-- **The reader and the text are exported before a widget uses them,** unlike
-  what design rule 6 asks: the catalog's widgets each have their own today,
-  and move to these one pull request at a time.
-- **Rows stay plain:** `mappedRecord.Due` is a day or `null`, and
-  `mappedRecord.cells.Due` is the cell behind it.
+- **The mapped records stay plain:** `mappedRecord.Due` is a day or `null`, and
+  `mappedRecord.cells.Due` is the cell behind it. A row whose columns the
+  widget didn't declare, in `records` and `fetchRows()`, is `{ id, cells }`.
 
 ## Consequences
 
@@ -49,8 +46,6 @@ each form can be judged.
   column's type, a cell is the same however it was read, and written back
   untouched it stays as it was.
 - Reading a cell wrong is a type error rather than a wrong value.
-- `checkGristCell`, `encodeGristCell`, `decodeGristValue`, `encodeGristValue`,
-  `isGristCellError` and `cellText` go once the catalog's widgets read cells.
 - What a reference shows can't be asked with its row's id: it is a second read
   of the section, from the browser's memory. A change between the two gives a
   row the name of the one before or after it, until the next read corrects it.

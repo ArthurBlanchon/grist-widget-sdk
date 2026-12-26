@@ -29,10 +29,10 @@ describe("deriveColumnMappingStatus", () => {
 })
 
 describe("mapBackPatch", () => {
-  it("writes mapped names to their columns, passes unmapped ones through, skips multi-column ones", () => {
-    expect(mapBackPatch({ Title: "y", Other: 1, Tags: ["z"], Gone: undefined }, { Title: "title", Tags: ["t1"] })).toEqual({
-      fields: { title: "y", Other: 1 },
-      skipped: ["Tags"],
-    })
+  it("writes mapped names to their columns, a value for each of several, and passes unmapped names through", () => {
+    const patch = { Title: "y", Other: 1, Tags: ["a", "b"], Gone: undefined }
+    const mappings = { Title: "title", Tags: ["t1", "t2"] }
+    expect(mapBackPatch(patch, mappings)).toEqual({ fields: { title: "y", Other: 1, t1: "a", t2: "b" }, skipped: [] })
+    expect(mapBackPatch({ ...patch, Tags: ["a"] }, mappings)).toEqual({ fields: { title: "y", Other: 1 }, skipped: ["Tags"] })
   })
 })

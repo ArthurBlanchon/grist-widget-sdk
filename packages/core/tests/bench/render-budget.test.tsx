@@ -18,7 +18,7 @@ import { act, screen, waitFor } from "@testing-library/react"
 
 import { presets } from "../../src/emulator"
 import { renderWithGrist } from "../../src/emulator/testing"
-import { GristWidgetProvider, useGrist, useGristSchema } from "../../src/sdk"
+import { GristWidgetProvider, gristCellText, useGrist, useGristSchema } from "../../src/sdk"
 import { settle, useRenderCount } from "./helpers"
 
 const benchDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../bench")
@@ -52,11 +52,11 @@ function record(name: string, renders: number, notes: string) {
 
 function FullGristProbe() {
   const renders = useRenderCount()
-  const w = useGrist<{ id: number; title?: string }>()
+  const w = useGrist()
   return (
     <div data-render-count={renders} data-testid="full-ready">
       {w.status === "ready" ? "ready" : w.status}
-      <span data-testid="title">{(w.record?.title as string) ?? ""}</span>
+      <span data-testid="title">{gristCellText(w.record?.cells.title ?? { kind: "empty" })}</span>
     </div>
   )
 }

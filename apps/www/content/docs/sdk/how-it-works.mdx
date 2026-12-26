@@ -105,19 +105,19 @@ Grist's theme. See [Errors and alerts](/docs/sdk/guide/error-handling).
 
 ## Values, in and out
 
-Grist sends some cells in a wire format: a date as a tagged tuple, an error
-as another. The SDK decodes them, so a read gives JavaScript values. The
-mapped records go one step further: each cell is checked against its
-declared type, and a cell that doesn't fit is `null`, with its reason in
-`w.cellIssues` ([Typed reads](/docs/sdk/guide/typing)).
+Grist sends cells in its own form: a day as a number of seconds, an error as
+a tagged list. The SDK reads each into a cell that says what it holds, and
+the mapped records into plain values: one that has none, hidden, in error or
+not of its declared type, is `null`, and `cells` says why
+([Typed reads](/docs/sdk/guide/typing)).
 
 Writes take the reverse path, and there are only two:
 - `updateRecord` and `addRecord`, under your column names, or `w.table` for
   any table;
 - `applyActions`, for the schema.
 
-Before a value reaches Grist, the SDK encodes it for its declared type and
-maps your names back to the real columns
+Before a value reaches Grist, the SDK maps your names back to the real
+columns, and refuses what a column doesn't take, or stores it as Grist does
 ([Write data](/docs/sdk/guide/writing-data)).
 
 ## Tests run the same code

@@ -104,17 +104,14 @@ as in `w.updateRecord(patch, { alert: false })`: no alert shows, and
 
 ## A cell that doesn't fit
 
-In the mapped records, a cell that doesn't match its declared type, a
-formula error included, is `null`, and `w.cellIssues` lists which and why:
-the row, the column, the value and a message. The `cell-issues` alert
-shows the count. See [Typed reads](/docs/sdk/guide/typing).
+In the mapped records, a cell in error, or that doesn't fit its declared type,
+is `null`, and `w.cellIssues` lists which and why: the row, the column, a
+message and the cell. The `cell-issues` alert shows the count.
 
-Outside the mapped records, a formula error comes in the form of what was
-read. In `w.record` and `w.records`, Grist sends it decoded, a
-`RaisedException`: check the cell with
-`checkGristCell(type, value, { encoded: false })`. In `fetchRows(tableId)`,
-Grist's stored form, it is `["E", name, …]`: `isGristCellError(value)`
-tests for that form only.
+`row.cells.Amount` says what a `null` was, in any row: `kind` is `"error"`,
+`"misfit"`, `"hidden"` or `"empty"`. To show a cell, write
+`gristCellText(cell)`: `#DIV/0!`, `CENSORED`. See
+[Typed reads](/docs/sdk/guide/typing).
 
 ## A widget that stops working
 

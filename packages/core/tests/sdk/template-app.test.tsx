@@ -7,17 +7,17 @@ import React from "react"
 import { describe, expect, it } from "vitest"
 import { act, screen, waitFor } from "@testing-library/react"
 
-import { GristBoundary, GristWidgetProvider, useGrist } from "../../src/sdk"
+import { GristBoundary, GristWidgetProvider, gristCellText, useGrist } from "../../src/sdk"
 import { renderWithGrist } from "../../src/emulator/testing"
 import { presets } from "../../src/emulator"
 
 function TemplateApp() {
-  const w = useGrist<{ id: number; title?: string }>()
+  const w = useGrist()
   return (
     <div>
       <span data-testid="mode">{w.mode}</span>
       <span data-testid="record-id">{String(w.record?.id ?? "")}</span>
-      <span data-testid="record-title">{(w.record?.title as string) ?? ""}</span>
+      <span data-testid="record-title">{gristCellText(w.record?.cells.title ?? { kind: "empty" })}</span>
     </div>
   )
 }

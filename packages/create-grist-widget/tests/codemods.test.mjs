@@ -112,25 +112,35 @@ describe("migrateSource", () => {
     ])
   })
 
-  it("rewrites the three readers to fetchRows, columns where they gave columns", () => {
+  it("rewrites fetchTable() to fetchRows(), and reports the readers whose rows changed", () => {
     const { text, manual } = migrate(
       [
         'import { tableDataToRows, useGrist } from "grist-widget-sdk"',
-        "const { fetchSelectedTable, fetchTableRows, fetchTable } = w",
-        "const rows = tableDataToRows(await fetchSelectedTable())",
-        'const t = await fetchTableRows<Row>("T", { order: "id" })',
+        "const { fetchRows, fetchTable, fetchTableRows } = w",
         "const c = await w.fetchTable(tableId)",
-        "useEffect(() => {}, [fetchSelectedTable, fetchTableRows, fetchTable])",
+        "const rows = tableDataToRows(await w.fetchSelectedTable())",
+        "useEffect(() => {}, [fetchRows, fetchTable])",
       ].join("\n")
     )
     expect(text.split("\n").slice(1)).toEqual([
-      "const { fetchRows } = w",
-      "const rows = tableDataToRows(await fetchRows({ columnar: true }))",
-      'const t = await fetchRows<Row>("T", { order: "id" })',
+      "const { fetchRows, fetchTableRows } = w",
       "const c = await w.fetchRows(tableId, { columnar: true })",
+      "const rows = tableDataToRows(await w.fetchSelectedTable())",
       "useEffect(() => {}, [fetchRows])",
     ])
-    expect(manual).toEqual([])
+    expect(manual.map((m) => [m.line, m.name])).toEqual([
+      [1, "tableDataToRows"],
+      [2, "fetchTableRows"],
+      [4, "fetchSelectedTable"],
+      [4, "tableDataToRows"],
+    ])
+  })
+
+  it("reports what the cells replace, and mapBack() where applyActions() would store it", () => {
+    const use = 'import { decodeGristValue, encodeGristCell } from "grist-widget-sdk"\nw.table.update({ id: 1, fields: w.mapBack(patch) })\n'
+    expect(migrate(use).manual.map((m) => m.name)).toEqual(["decodeGristValue", "encodeGristCell"])
+    const { manual } = migrate(`${use}w.applyActions([["UpdateRecord", table, 1, w.mapBack(patch)]])\n`)
+    expect(manual.filter((m) => m.name === "mapBack").map((m) => m.line)).toEqual([2, 3])
   })
 
   it("leaves comments as they are", () => {
@@ -140,13 +150,13 @@ describe("migrateSource", () => {
 
   it("leaves a reader called with options as it is, and reports it", () => {
     const { text, manual } = migrate(
-      ['import { useGrist } from "grist-widget-sdk"', "const { fetchSelectedTable } = w", "await fetchSelectedTable({ keepEncoded: true })"].join("\n")
+      ['import { useGrist } from "grist-widget-sdk"', "const { fetchTable } = w", "await fetchTable(id, { keepEncoded: true })"].join("\n")
     )
-    expect(text).toContain("fetchSelectedTable({ keepEncoded: true })")
-    expect(text).toContain("const { fetchSelectedTable } = w")
+    expect(text).toContain("fetchTable(id, { keepEncoded: true })")
+    expect(text).toContain("const { fetchTable } = w")
     expect(manual.map((m) => [m.line, m.name])).toEqual([
-      [2, "fetchSelectedTable"],
-      [3, "fetchSelectedTable"],
+      [2, "fetchTable"],
+      [3, "fetchTable"],
     ])
   })
 

@@ -1,6 +1,6 @@
 /**
- * A row's form, for a widget that reads cells (`cells: true`): what each
- * field holds, what may be written and what it was when the person began.
+ * A row's form: what each field holds, what may be written and what it was
+ * when the person began.
  * `GristField` and `GristSave` (grist-field.tsx) draw it. A builder gives the
  * row and its columns, and nothing else:
  *
@@ -26,25 +26,12 @@ import {
   type GristCell,
   type GristColumnInfo,
   type GristRow,
-  type GristTableOperations,
   type GristWriteCell,
 } from "grist-widget-sdk"
 
 import { fieldOf, sameValue, UNFINISHED, type Field, type FormValue, type InputError } from "./fields"
 import { LINES, type RefOption } from "./field"
 import { fieldRules, formColumns, readFormFields } from "./form-settings"
-
-/** What the form uses of `useGrist()`, whose rows are cells here. */
-type Grist = {
-  readOnly: boolean
-  widgetOptions: Record<string, unknown> | null
-  currentTableId: string | null
-  records: GristRow[] | null
-  fetchRows: (tableId: string) => Promise<GristRow[]>
-  table: GristTableOperations
-  getTable: (tableId: string) => GristTableOperations
-}
-const useCells = () => useGrist() as unknown as Grist
 
 export const EMPTY: GristCell = { kind: "empty" }
 
@@ -176,7 +163,7 @@ export type GristForm = {
  * nobody touched follows the row.
  */
 export function useGristForm(row: GristRow | "new" | null, columns: readonly GristColumnInfo[], { mapped = false, required: asks, table, another = false }: { mapped?: boolean; required?: readonly string[]; table?: string; another?: boolean } = {}): GristForm {
-  const w = useCells()
+  const w = useGrist()
   const formId = useId()
   const settings = useMemo(() => readFormFields(w.widgetOptions), [w.widgetOptions])
   const fields = useMemo(() => {
@@ -398,7 +385,7 @@ export function useRefOptions(
   asked = 0,
   onError?: (message: string) => void,
 ): Readonly<Record<string, RefOption[]>> {
-  const { fetchRows, records } = useCells()
+  const { fetchRows, records } = useGrist()
   const [options, setOptions] = useState<Readonly<Record<string, RefOption[]>>>({})
   const refs = new Map([...fields.values()].filter(({ field }) => field.kind === "ref").map(({ column, field }) => [refKey(field), column] as const))
   const keys = [...refs.keys()].join("|")
@@ -429,7 +416,7 @@ export function useRefOptions(
  * move of the cursor, and again when the section's rows change.
  */
 export function useTableRow(rowId: number | null | undefined): { row: GristRow | null; error: string | null } {
-  const { fetchRows, currentTableId: tableId, records } = useCells()
+  const { fetchRows, currentTableId: tableId, records } = useGrist()
   const [read, setRead] = useState<{ tableId: string; rows: ReadonlyMap<number, GristRow>; error: string | null } | null>(null)
   const wanted = typeof rowId === "number"
   useEffect(() => {

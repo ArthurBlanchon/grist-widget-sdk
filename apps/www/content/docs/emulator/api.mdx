@@ -124,7 +124,7 @@ A thin wrapper over `@testing-library/react`'s `render`. Adds:
 type RenderWithGristOptions = RenderOptions & {
   /** The widget's declaration: rendered as mountGristWidget() does, every declared column mapped. */
   widget?: GristWidget
-  /** With widget: the rows, under the declared names, as typed reads give them. The first is selected. */
+  /** With widget: the rows, under the declared names, as mappedRecord gives them. The first is selected. */
   rows?: ReadonlyArray<Record<string, unknown>>
   /** The document open read-only, as for a viewer: writes fail as in Grist. */
   readOnly?: boolean

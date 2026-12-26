@@ -9,6 +9,7 @@ import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
 import { reportUrl } from "@shared/report-url"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
+import { today } from "@shared/grist/table"
 
 import { drawStrokes, signatureImage, type Stroke } from "./ink"
 import { messages } from "./messages"
@@ -19,7 +20,6 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "full",
-  cells: true,
   // It shows the row selected in another section: unlinked, it would show one row for good.
   requiredLinking: "target",
   columns: [
@@ -122,12 +122,11 @@ function Pad({ onDrawn, onSaved }: { onDrawn: () => void; onSaved: () => void })
     try {
       const image = await signatureImage(typing ? { typed: typed.trim() } : { strokes })
       const up = await w.uploadAttachment(image, { fileName: `signature-${row.id}.png`, alert: false })
-      const patch: Parameters<typeof w.updateRecord>[1] = { Signature: up.ids.map(Number) }
+      const patch: Parameters<typeof w.updateRecord>[1] = { Signature: up.ids }
       if (w.mappings.SignedBy) patch.SignedBy = name.trim() || (typing ? typed.trim() : null)
       if (w.mappings.SignedAt) {
         const column = (await w.listColumns(w.currentTableId ?? "")).find((c) => c.colId === w.mappings.SignedAt)
-        // A Date column takes the signer's own day: "sv" writes it 2026-01-31.
-        patch.SignedAt = column?.type === "Date" ? new Date().toLocaleDateString("sv") : new Date()
+        patch.SignedAt = column?.type === "Date" ? today() : new Date()
       }
       await w.updateRecord(row.id, patch, { seen: opened ?? row, alert: false })
       onSaved()
@@ -198,12 +197,12 @@ function Pad({ onDrawn, onSaved }: { onDrawn: () => void; onSaved: () => void })
   )
 }
 
-function Signed({ id, fetchBlob, label }: { id: number; fetchBlob: (id: string) => Promise<{ blob: Blob }>; label: string }) {
+function Signed({ id, fetchBlob, label }: { id: number; fetchBlob: (id: number) => Promise<{ blob: Blob }>; label: string }) {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     let live = true
     let made: string | null = null
-    fetchBlob(String(id)).then(
+    fetchBlob(id).then(
       ({ blob }) => {
         if (!live) return
         made = URL.createObjectURL(blob)

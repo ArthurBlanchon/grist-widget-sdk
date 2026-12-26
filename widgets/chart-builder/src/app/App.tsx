@@ -20,7 +20,6 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "read table",
-  cells: true,
   // Reading the columns' labels is refused below full access, as expected: nothing to tell the person.
   suppressAlerts: ["access-insufficient"],
   // Options carry their version (ADR 0017): version 1, read as before.

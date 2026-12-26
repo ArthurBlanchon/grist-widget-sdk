@@ -1,6 +1,6 @@
 import { normalizeReplicaDocumentInput } from "../../sdk/helpers/replica-normalize"
 import type { GristReplicaDocument, GristReplicaTable } from "../../sdk/replica-document"
-import type { GristRowRecord } from "../../sdk/types"
+import type { GristReplicaRow } from "../../sdk/types"
 import { givenCell } from "./cells"
 import { followReference } from "./columnar"
 import type { EmulatorColumn, EmulatorDocumentState, EmulatorTable } from "./types"
@@ -60,7 +60,7 @@ export function sortEmulatorColumnsByParentPos(columns: Record<string, EmulatorC
   return Object.fromEntries(entries)
 }
 
-function inferColumnsFromRows(rows: GristRowRecord[]): Record<string, EmulatorColumn> {
+function inferColumnsFromRows(rows: GristReplicaRow[]): Record<string, EmulatorColumn> {
   const columns: Record<string, EmulatorColumn> = {}
   for (const row of rows) {
     for (const key of Object.keys(row)) {
@@ -161,7 +161,7 @@ export function nextRowId(table: EmulatorTable): number {
   return max + 1
 }
 
-export function findRow(table: EmulatorTable, rowId: number): GristRowRecord | undefined {
+export function findRow(table: EmulatorTable, rowId: number): GristReplicaRow | undefined {
   return table.rows.find((r) => r.id === rowId)
 }
 
@@ -175,7 +175,7 @@ export function findRowIndex(table: EmulatorTable, rowId: number): number {
  * (`gristHelper_Display`, `$Owner.Name`). Called by the action engine after
  * Add/Update operations.
  */
-export function evaluateFormulas(state: EmulatorDocumentState, table: EmulatorTable, rows: readonly GristRowRecord[]): void {
+export function evaluateFormulas(state: EmulatorDocumentState, table: EmulatorTable, rows: readonly GristReplicaRow[]): void {
   for (const [colId, col] of Object.entries(table.columns)) {
     if (col.formulaFn) {
       for (const row of rows) {

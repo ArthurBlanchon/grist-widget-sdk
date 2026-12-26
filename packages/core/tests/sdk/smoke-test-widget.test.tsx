@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, it } from "vitest"
 import { useEffect, useRef } from "react"
 
-import { useGrist } from "../../src/sdk"
+import { gristCellText, useGrist } from "../../src/sdk"
 import { installJsdomStubs, smokeTestWidget } from "../../src/emulator/testing"
 
 afterEach(() => {
@@ -17,7 +17,7 @@ afterEach(() => {
 
 function Titled() {
   const w = useGrist()
-  return <p>{String(w.record?.Title ?? "no row")}</p>
+  return <p>{w.record ? gristCellText(w.record.cells.Title!) : "no row"}</p>
 }
 
 describe("smokeTestWidget()", () => {

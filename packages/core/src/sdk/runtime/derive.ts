@@ -8,7 +8,7 @@ import { chromeAccessLabel } from "../chrome-messages"
 import { validateColumnMappings, type ValidateColumnMappingsResult } from "../helpers/grist-mappings"
 import type { GristCell } from "../helpers/grist-cell"
 import type { GristColumnsToMap, GristRequiredAccess, GristWidgetColumnMap } from "../types"
-import { encodeGristCell, nameOf, typeOf } from "./cells"
+import { nameOf, typeOf } from "./cells"
 import { gristCellValue, same } from "./rows"
 import type { GristRuntimeState } from "./runtime"
 
@@ -74,42 +74,37 @@ function realOf(mappings: GristWidgetColumnMap | null, name: string): string | s
 }
 
 /**
- * A logical-name patch as real column ids, for a write, each value encoded
- * for its declared type (`encodeGristCell`: lists, dates, references), so
- * what `mappedRecord` gave can be written back as is. A column mapped to
- * several Grist columns (`allowMultiple`) can't be written back and is
- * reported in `skipped`; a name with no mapping passes through unchanged.
+ * A patch under declared names, by real column ids: what the write door
+ * takes (write-door.ts), which encodes. A name with no mapping passes through
+ * unchanged. A column mapped to several (`allowMultiple`) takes back the list
+ * it gave, a value for each; anything else is reported in `skipped`.
  *
- * With `cells`, the write door encodes (write-door.ts), and such a column
- * takes back the list it gave. A record brings its `cells`: a value left as it
- * was stands for its cell, which says what a null was, hidden or an error.
+ * A record brings its `cells`: a value left as it was stands for its cell,
+ * which says what a null was, hidden or an error.
  */
 export function mapBackPatch(
   patch: Record<string, unknown>,
   mappings: GristWidgetColumnMap,
-  { columns, cells }: { columns?: GristColumnsToMap; cells?: boolean } = {}
+  columns: GristColumnsToMap = []
 ): { fields: Record<string, unknown>; skipped: string[] } {
+  const { id: _id, cells: read, ...values } = patch as Record<string, unknown> & { cells?: Record<string, GristCell | GristCell[]> }
   const fields: Record<string, unknown> = {}
   const skipped: string[] = []
-  const read = cells ? (patch.cells as Record<string, GristCell | GristCell[]> | undefined) : undefined
-  for (const [name, value] of Object.entries(patch)) {
-    // The row's own, in a record that was read.
-    if (value === undefined || (cells && (name === "id" || name === "cells"))) continue
+  for (const [name, value] of Object.entries(values)) {
+    if (value === undefined) continue
     const real = realOf(mappings, name)
-    const values = Array.isArray(real) ? value : [value]
-    if (Array.isArray(real) && !(cells && Array.isArray(value) && value.length === real.length)) {
+    if (Array.isArray(real) && !(Array.isArray(value) && value.length === real.length)) {
       skipped.push(name)
       continue
     }
-    const declared = columns?.find((c) => nameOf(c) === name)
-    const type = declared && typeOf(declared)
+    const declared = columns.find((c) => nameOf(c) === name)
     for (const [i, id] of [real].flat().entries()) {
-      const given = (values as unknown[])[i]
+      const given = Array.isArray(real) ? (value as unknown[])[i] : value
       const was = [read?.[name] ?? []].flat()[i]
-      const left = was && same(given, gristCellValue(was, type))
+      const left = was && same(given, gristCellValue(was, declared && typeOf(declared)))
       // The column may be under a second name, which was changed.
       if (left && Object.keys(fields).includes(id)) continue
-      fields[id] = left ? was : declared && !cells ? encodeGristCell(type, given) : given
+      fields[id] = left ? was : given
     }
   }
   return { fields, skipped }

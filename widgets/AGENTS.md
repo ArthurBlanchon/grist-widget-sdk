@@ -60,7 +60,7 @@ Start with `pnpm new-widget <slug>`; write `SPEC.md` before code.
 - **Dependencies:** `catalog:` versions, or the widget's own
   `package.json` when only it needs one; licences on the allow list
   ([ADR 0015](../docs/decisions/0015-widget-licences.md)).
-- **Size:** `bundle-kb` (125 KB gzipped by default); draw an SVG as a
+- **Size:** `bundle-kb` (130 KB gzipped by default); draw an SVG as a
   component, never a file.
 
 ## Checking

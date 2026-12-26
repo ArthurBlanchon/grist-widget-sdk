@@ -4,7 +4,7 @@ title: Duplicate finder
 category: data-entry
 status: beta
 access: full
-bundle-kb: 129
+bundle-kb: 134
 ---
 
 # Duplicate finder
@@ -51,8 +51,8 @@ everything merge.
 
 ## Size
 
-About 127 KB of JavaScript (gzip), of which Grist's theme, set by the SDK,
-is about 1 KB; budget 129 KB.
+About 132 KB of JavaScript (gzip), of which Grist's theme, set by the SDK,
+is about 1 KB; budget 134 KB.
 
 ## Acceptance criteria
 

@@ -4,26 +4,19 @@
  * called (the emulator installs and removes it in tests).
  */
 
-import { sectionReadOptions, sectionView } from "./host"
+import { sectionView } from "./host"
 import { loadColumnMetadataByTable, type ReplicaTableColumnMetaLite } from "../helpers/build-replica-document"
 import { isGristNoiseColumn, type GristNoiseColumnsOptions } from "../helpers/grist-columns-filters"
 import { isCell } from "../helpers/grist-cell"
 import { fetchAttachmentBlob, getAttachmentDownloadUrl, type GristFetchedAttachmentBlob } from "../helpers/grist-attachment-download"
 import { uploadGristAttachment, type GristAttachmentUploadResult } from "../helpers/grist-attachment-upload"
 import { clearGristAccessTokenCache, fetchWithGristAuth } from "../helpers/grist-fetch-with-auth"
-import {
-  fetchGristTableRows,
-  materializeGristRowsFromColumnar,
-  type FetchGristTableRowsOptions,
-  type GristColumnarTable,
-} from "../helpers/grist-table-data"
 import type { GristUserActionTuple } from "../helpers/grist-user-actions"
 import type {
   GristApplyUserActionsOptions,
   GristCursorPos,
   GristDocApi,
   GristFetchSelectedOptions,
-  GristRowRecord,
   GristSeenRow,
   GristTableNewRecord,
   GristTableOperations,
@@ -33,7 +26,7 @@ import type {
 } from "../types"
 import { byRealId } from "./derive"
 import { readWidgetOptions, writeWidgetOptions } from "./options-version"
-import { CELLS, inOrder, oneRow, sectionRows, SHOWN, tableRows, type GristRow } from "./rows"
+import { CELLS, inOrder, oneRow, sectionRows, SHOWN, tableRows, type GristColumnarTable, type GristRow } from "./rows"
 import { stableJson, type GristRuntime } from "./runtime"
 import { GristWriteError, storeRecords, storeUpdates } from "./write-door"
 
@@ -65,28 +58,16 @@ export type GristColumnInfo = {
   shows?: Pick<GristColumnInfo, "type" | "widgetOptions">
 }
 
-/** `fetchRows()` options: rows (the default) or Grist's columns. */
-export type FetchRowsOptions = FetchGristTableRowsOptions & {
-  /** Grist's column-oriented payload (`{ id: [...], Name: [...] }`) instead of rows. */
-  columnar?: boolean
-}
-
 /**
- * A table's rows, each `{ id, ...cells }` under real column ids. Without a
- * table id, the widget's own table as its section shows it (filters and
- * sort applied); with one, any table (full access), in Grist's row order.
- * `{ columnar: true }` gives Grist's columns instead.
+ * A table's rows, `{ id, cells }`, its cells under their real column ids.
+ * Without a table id, the widget's own table as its section shows it (its
+ * filters and sort applied); with one, any table (full access), in Grist's
+ * row order.
  */
 export type FetchRows = {
-  <T extends Record<string, unknown> = Record<string, unknown>>(
-    tableId?: string | null,
-    options?: FetchRowsOptions & { columnar?: false }
-  ): Promise<GristRowRecord<T>[]>
-  <T extends Record<string, unknown> = Record<string, unknown>>(options: FetchRowsOptions & { columnar?: false }): Promise<
-    GristRowRecord<T>[]
-  >
-  (tableId: string | null | undefined, options: FetchRowsOptions & { columnar: true }): Promise<GristColumnarTable>
-  (options: FetchRowsOptions & { columnar: true }): Promise<GristColumnarTable>
+  (tableId?: string | null): Promise<GristRow[]>
+  /** The table as Grist stores it, a list per column: what `applyActions` copies from one row to another. */
+  (tableId: string, options: { columnar: true }): Promise<GristColumnarTable>
 }
 
 /** The methods `useGrist()` returns next to its state: reads, writes, attachments and the cursor. */
@@ -213,36 +194,30 @@ export function createGristApi(runtime: GristRuntime): GristApi {
   }
 
   const tableOps = (resolve: () => GristTableOperations): GristTableOperations => {
-    /** Through the door, for a widget that reads cells; the others still encode their values. `to` gets the options that are Grist's. */
+    /** Through the door. `to` gets the options that are Grist's. */
     const send = <T extends object, O extends object, R>(
       records: T | T[],
       { seen, alert, ...options }: O & GristUpdateOptions<GristSeenRow | readonly GristSeenRow[]>,
       to: (ops: GristTableOperations, records: T | T[], options: object) => Promise<R>,
       does: "add" | "update" | "upsert"
     ) =>
-      write(() => {
+      write(async () => {
         const ops = resolve()
         const oneOrAll = (list: T[]) => (Array.isArray(records) ? list : list[0]!)
-        if (!runtime.options.cells) {
-          if (seen) throw new GristWriteError("invalid", [], "`seen` compares cells, and this widget doesn't read its rows as cells.")
-          return to(ops, records, options)
-        }
-        return (async () => {
-          const tableId = await ops.getTableId()
-          const columns = await columnsOf(tableId, does === "add")
-          const given = [records].flat() as T[]
-          if (does !== "update") return to(ops, oneOrAll(storeRecords(given, columns, does === "add")), options)
+        const tableId = await ops.getTableId()
+        const columns = await columnsOf(tableId, does === "add")
+        const given = [records].flat() as T[]
+        if (does !== "update") return to(ops, oneOrAll(storeRecords(given, columns, does === "add")), options)
 
-          const rows = given as unknown as GristTableUpdateRecord[]
-          const now = await rowsNow(ops, tableId, rows, Boolean(seen) || rows.some(({ fields }) => Object.values(fields).some(isCell)))
-          const { currentTableId, mappings } = runtime.getState()
-          // A mapped record too says what the section's cells were, under the widget's own names.
-          const were = seen && [seen].flat().map(({ id, cells }) => ({ id, cells: tableId === currentTableId ? { ...byRealId(cells, mappings), ...cells } : cells }))
-          const stored = storeUpdates(rows, columns, now, were)
-          // Nothing changed: Grist has nothing to do.
-          if (!stored.some(({ fields }) => Object.keys(fields).length)) return undefined as R
-          return to(ops, oneOrAll(stored as unknown as T[]), options)
-        })()
+        const rows = given as unknown as GristTableUpdateRecord[]
+        const now = await rowsNow(ops, tableId, rows, Boolean(seen) || rows.some(({ fields }) => Object.values(fields).some(isCell)))
+        const { currentTableId, mappings } = runtime.getState()
+        // A mapped record too says what the section's cells were, under the widget's own names.
+        const were = seen && [seen].flat().map(({ id, cells }) => ({ id, cells: tableId === currentTableId ? { ...byRealId(cells, mappings), ...cells } : cells }))
+        const stored = storeUpdates(rows, columns, now, were)
+        // Nothing changed: Grist has nothing to do.
+        if (!stored.some(({ fields }) => Object.keys(fields).length)) return undefined as R
+        return to(ops, oneOrAll(stored as unknown as T[]), options)
       }, alert)
     return {
       getTableId: () => resolve().getTableId(),
@@ -254,12 +229,11 @@ export function createGristApi(runtime: GristRuntime): GristApi {
   }
   const tables = new Map<string, GristTableOperations>()
 
-  const selectedColumns = (options?: GristFetchSelectedOptions): Promise<GristColumnarTable> =>
+  const selectedColumns = (options: GristFetchSelectedOptions): Promise<GristColumnarTable> =>
     read(async () => {
       const impl = docApi().fetchSelectedTable ?? grist.fetchSelectedTable
       if (!impl) throw new Error("fetchSelectedTable is not available in this Grist version")
-      // The same references as w.records: ids when the widget declares one (host.ts).
-      return (await impl({ keepEncoded: false, ...sectionReadOptions(), ...options })) as GristColumnarTable
+      return (await impl(options)) as GristColumnarTable
     })
   const tableColumns = (tableId: string): Promise<GristColumnarTable> =>
     read(async () => (await docApi().fetchTable(tableId)) as GristColumnarTable)
@@ -271,32 +245,17 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       asked = null
     }))
 
-  /** `fetchRows()` for a widget that reads cells. */
-  const fetchCells = async (tableId: string | null, { order }: Pick<FetchRowsOptions, "order">): Promise<GristRow[]> => {
-    const sorted = (rows: GristColumnarTable) => inOrder(rows, materializeGristRowsFromColumnar(rows, { order }).map((row) => row.id))
-    if (tableId === null) {
-      const [rows, shown] = await Promise.all([selectedColumns(), selectedColumns(SHOWN)])
-      const cells = order ? sorted(rows) : rows
+  const fetchRows = (async (tableId?: string | null, options?: { columnar: true }) => {
+    if (!tableId) {
+      const [cells, shown] = await Promise.all([selectedColumns(CELLS), selectedColumns(SHOWN)])
       return sectionRows({ cells, shown: inOrder(shown, cells.id!) }, runtime.options.columns, runtime.getState().mappings)
     }
+    if (options?.columnar) return tableColumns(tableId)
     const [table, all] = await Promise.all([tableColumns(tableId), allColumns()])
     const columns = all.get(tableId)
     // Without its type, a date would read as a number. Grist lists no column of its own tables.
     if (!columns && !tableId.startsWith("_grist_")) throw new Error(`Grist gave no column for the table ${tableId}.`)
-    return tableRows(sorted(table), columns ?? new Map())
-  }
-
-  const fetchRows = (async (a?: string | null | FetchRowsOptions, b?: FetchRowsOptions) => {
-    const tableId = typeof a === "string" ? a : null
-    const { columnar, ...rowOptions } = (typeof a === "object" && a !== null ? a : b) ?? {}
-    if (runtime.options.cells && !columnar) return fetchCells(tableId, rowOptions)
-    if (tableId === null) {
-      // The section's rows: Grist decodes them unless `columns` asks for the SDK's decoding.
-      const data = await selectedColumns(rowOptions.columns ? { keepEncoded: true } : undefined)
-      return columnar ? data : materializeGristRowsFromColumnar(data, { order: "none", ...rowOptions })
-    }
-    if (columnar) return tableColumns(tableId)
-    return read(() => fetchGristTableRows(docApi(), tableId, rowOptions))
+    return tableRows(table, columns ?? new Map())
   }) as FetchRows
 
   return {

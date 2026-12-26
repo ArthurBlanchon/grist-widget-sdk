@@ -48,8 +48,7 @@ From that, the SDK:
 - **shows the waiting screens** (connecting, access, columns to map)
   until the widget can render, and an alert when a write fails;
 - **gives typed records:** `w.mappedRecord` has `Title: string | null` and
-  `Done: boolean | null`, decoded from Grist's wire format and checked
-  against the declared types;
+  `Done: boolean | null`, plain values of the declared types;
 - **writes back** under the declared names (`w.updateRecord`,
   `w.addRecord`), in the column the person mapped;
 - **runs the same code in tests:** `renderWithGrist(<App />, { widget,

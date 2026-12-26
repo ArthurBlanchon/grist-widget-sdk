@@ -45,6 +45,7 @@ export const OLD_FORMS = [
   [/(?<!grist\.)\bfetchSelectedTable\b/, "fetchSelectedTable (use fetchRows)"],
   [/\bisReady\b/, "isReady (removed: GristBoundary waits for Grist)"],
   [/\bisAvailable\b/, "isAvailable (removed)"],
+  [/\b(checkGristCell|encodeGristCell|decodeGristValue|encodeGristValue|isGristCellError|tableDataToRows|cellText|GristRowRecord)\b/, "a cell's old names (readGristCell reads one, w.table stores a value)"],
 ]
 
 /**

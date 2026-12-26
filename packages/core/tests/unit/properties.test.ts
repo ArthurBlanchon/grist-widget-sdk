@@ -1,8 +1,7 @@
 /**
  * Property-based tests (fast-check) of the SDK's pure functions that read
  * what Grist sends: whatever value a cell, an option or a message holds,
- * they return a result and never throw, and the encoders are the inverse
- * of the decoders where the SDK promises it.
+ * they return a result and never throw, and what is written reads back.
  *
  * OpenSSF Scorecard counts these as fuzzing (its Fuzzing check).
  */
@@ -10,13 +9,12 @@ import fc from "fast-check"
 import { describe, expect, it } from "vitest"
 
 import { contrast, shadcnTheme, type ReadColor, type Rgb } from "../../src/app/grist-theme"
-import { coerceGristDocApiRefRowId, decodeGristValue, encodeGristValue } from "../../src/sdk/helpers/grist-value-codec"
 import { gristInputText, parseGristInput } from "../../src/sdk/helpers/grist-input"
-import { readGristCell } from "../../src/sdk/helpers/grist-cell"
+import { readGristCell, storeGristValue } from "../../src/sdk/helpers/grist-cell"
 import { gristCellText } from "../../src/sdk/helpers/grist-cell-text"
 import { parseGristWidgetOptionsCell } from "../../src/sdk/helpers/grist-widget-options"
 import { parseGristThemePayload } from "../../src/sdk/helpers/grist-theme-payload"
-import { checkGristCell, encodeGristCell } from "../../src/sdk/runtime/cells"
+import { gristCellValue } from "../../src/sdk/runtime/rows"
 import { stableJson } from "../../src/sdk/runtime/runtime"
 
 const COLUMN_TYPES = ["Text", "Numeric", "Int", "Bool", "Date", "DateTime:Europe/Paris", "Ref:People", "RefList:People", "ChoiceList", "Attachments", "Any"]
@@ -35,19 +33,6 @@ describe("reading what Grist sends never throws", () => {
     }))
   })
 
-  it("decodeGristValue, for any cell and column type", () => {
-    fc.assert(fc.property(cell, columnType, (value, type) => {
-      decodeGristValue(value, type ? { type } : undefined)
-    }))
-  })
-
-  it("coerceGristDocApiRefRowId returns a finite number or undefined", () => {
-    fc.assert(fc.property(cell, (value) => {
-      const id = coerceGristDocApiRefRowId(value)
-      expect(id === undefined || Number.isFinite(id)).toBe(true)
-    }))
-  })
-
   it("parseGristWidgetOptionsCell returns a plain object or undefined, for any value or string", () => {
     fc.assert(fc.property(fc.oneof(fc.anything(), fc.string(), fc.json()), (raw) => {
       const parsed = parseGristWidgetOptionsCell(raw)
@@ -63,7 +48,7 @@ describe("reading what Grist sends never throws", () => {
   })
 })
 
-describe("encoding is the inverse of decoding", () => {
+describe("what is written reads back", () => {
   it("the text put in a box reads back as the cell's number, in any locale, and as its time, on any clock", () => {
     // en-DK writes amounts in euros with the signs it writes numbers with, swapped.
     const locale = fc.constantFrom("en-US", "fr-FR", "de-DE", "de-CH", "de-AT", "en-IN", "ja-JP", "sv-SE", "ar-EG", "fa-IR", "en-DK")
@@ -78,36 +63,25 @@ describe("encoding is the inverse of decoding", () => {
     }))
   })
 
-  it("a Date written to a Date or DateTime column reads back as the same instant", () => {
-    fc.assert(fc.property(date, fc.constantFrom("Date", "DateTime:UTC"), (d, type) => {
-      const column = { id: "c", type }
-      expect(decodeGristValue(encodeGristValue(d, column), column)).toEqual(d)
-      expect(decodeGristValue(encodeGristCell(type, d), column)).toEqual(d)
-    }))
-  })
-
-  it("a row id written to a Ref column reads back as that row", () => {
-    fc.assert(fc.property(rowId, (id) => {
-      const column = { id: "c", type: "Ref:People" }
-      expect(decodeGristValue(encodeGristValue({ rowId: id }, column), column)).toEqual({ __ref: true, rowId: id })
-    }))
-  })
-
-  it("a list written to a ChoiceList or RefList column is one `[\"L\", ...]` that reads back as the list", () => {
-    const list = fc.oneof(
-      // A first choice "L" (#133) or "E" (#135) included.
-      fc.tuple(fc.constant("ChoiceList"), fc.array(fc.oneof(fc.constant("L"), fc.constant("E"), fc.string()), { maxLength: 8 })),
-      fc.tuple(fc.constant("RefList:People"), fc.array(rowId, { maxLength: 8 }))
+  it("a value written to a column is the value read there", () => {
+    const text = fc.string({ minLength: 1 })
+    const day = date.map((d) => d.toISOString().slice(0, 10))
+    // A first choice "L" (#133) or "E" (#135) included.
+    const choices = fc.array(fc.oneof(fc.constant("L"), fc.constant("E"), text), { minLength: 1, maxLength: 8 })
+    const written = fc.oneof(
+      fc.tuple(fc.constantFrom("Text", "Choice"), text),
+      fc.tuple(fc.constant("Date"), day),
+      fc.tuple(fc.constantFrom("DateTime:UTC", "DateTime:Asia/Kolkata"), date),
+      fc.tuple(fc.constant("Ref:People"), rowId),
+      fc.tuple(fc.constantFrom("RefList:People", "Attachments"), fc.array(rowId, { minLength: 1, maxLength: 8 })),
+      fc.tuple(fc.constant("ChoiceList"), choices)
     )
-    fc.assert(fc.property(list, ([type, items]) => {
-      const encoded = encodeGristCell(type, items)
-      expect(encoded).toEqual(["L", ...items])
-      // Safe to call twice on a RefList: an encoded list of ids passes through.
-      // Not on a ChoiceList, whose value is always its choices (#133).
-      if (type !== "ChoiceList") expect(encodeGristCell(type, encoded)).toEqual(encoded)
-      expect(decodeGristValue(encoded, { type })).toEqual(items)
-      // Read back as useGrist() reads it: Grist sends the list decoded.
-      expect(checkGristCell(type, items, { encoded: false })).toEqual({ ok: true, value: items })
+    fc.assert(fc.property(written, ([type, value]) => {
+      const stored = storeGristValue(value, type)
+      if (!stored.ok) throw new Error(`${type} refused ${JSON.stringify(value)}`)
+      const read = readGristCell(stored.stored, type)
+      expect(gristCellValue(read, type)).toEqual(value)
+      expect(storeGristValue(read, type)).toEqual(stored)
     }))
   })
 })

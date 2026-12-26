@@ -7,16 +7,16 @@ import { describe, expect, it } from "vitest"
 import React from "react"
 import { act, screen, waitFor } from "@testing-library/react"
 
-import { GristWidgetProvider, useGrist } from "../../src/sdk"
+import { GristWidgetProvider, gristCellText, useGrist } from "../../src/sdk"
 import { recordStream } from "../../src/sdk/runtime/host"
 import { renderWithGrist } from "../../src/emulator/testing"
 import { presets } from "../../src/emulator"
 
 function Probe() {
-  const s = useGrist<{ id: number; title?: string }>()
+  const s = useGrist()
   return (
     <span data-testid="record-id">
-      {s.record?.id ?? ""}:{(s.record?.title as string) ?? ""}
+      {s.record?.id ?? ""}:{gristCellText(s.record?.cells.title ?? { kind: "empty" })}
     </span>
   )
 }

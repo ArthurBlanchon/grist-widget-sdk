@@ -20,7 +20,6 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "full",
-  cells: true,
   allowSelectBy: true,
   columns: [
     { name: "Files", type: "Attachments", title: "Attachments column" },

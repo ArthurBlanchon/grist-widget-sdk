@@ -227,15 +227,13 @@ same:
 | --- | --- |
 | `useGristContext()` | `useGrist()` |
 | `w.isReady`, `!w.isReady` | `w.status === "ready"`, `w.status !== "ready"` |
-| `fetchTableRows(tableId, options)` | `fetchRows(tableId, options)` |
-| `fetchSelectedTable()` | `fetchRows({ columnar: true })` |
 | `fetchTable(tableId)` | `fetchRows(tableId, { columnar: true })` |
 | `import { gristAddColumnAction, … } from "grist-widget-sdk"` | `… from "grist-widget-sdk/actions"` |
 
 It only rewrites files that import `grist-widget-sdk`, and not comments.
 What it can't rewrite safely it lists by file and line, to change by hand:
 `isAvailable` (read `status`), a flag taken out by destructuring
-(`const { isReady } = w`), a reader called with options, `useGrist(options)`
+(`const { isReady } = w`), `fetchTable()` called with options, `useGrist(options)`
 (declare the options with `defineGristWidget()` and call `widget.useGrist()`),
 `useGristSchema()` given connection options, and `renderWithGrist(ui)`
 without `widget` (in any file importing the SDK, test files included).
@@ -247,7 +245,11 @@ It also lists the names taken out of the public API since, with what to do:
 | `entryProps` (`grist-widget-sdk/app`) | Pass the entry module to `mountGristWidget(entry)` or `smokeTestWidget(entry)` |
 | `resolveMappings` (`grist-widget-sdk/emulator`) | Read the widget's mappings with `w.mappings` |
 | `enrichEmulatorColumnMetadata` (`grist-widget-sdk/emulator`) | Nothing: `createGristEmulator()` completes each column's metadata |
-| `extractGristAttachmentId`, `extractGristAttachmentIdsFromCell`, `gristAttachmentCellValue`, `gristAttachmentCellValues`, `mergeGristAttachmentCellValue`, `GristEncodedAttachmentList` | A column declared `Attachments` is the list of its files' ids in `w.mappedRecord`, and `w.updateRecord` and `w.addRecord` take one: `[...Photos, firstId]`. Anywhere else, read it with `checkGristCell("Attachments", value)` and write `encodeGristCell("Attachments", ids)`: a bare list would be stored as an error |
+| `extractGristAttachmentId`, `extractGristAttachmentIdsFromCell`, `gristAttachmentCellValue`, `gristAttachmentCellValues`, `mergeGristAttachmentCellValue`, `GristEncodedAttachmentList` | An Attachments cell holds the list of its files' ids: read it in `w.mappedRecord` or a row's `cells`, and give the list, `[...Photos, firstId]`, to `w.updateRecord` or `w.table`. In `applyActions` alone, write `["L", ...ids]`: a bare list would be stored as an error |
+| `fetchTableRows(tableId)`, `fetchSelectedTable()`, `tableDataToRows(…)`, `GristRowRecord`, `FetchRowsOptions` | `fetchRows(tableId)`, `fetchRows()`: each row is a `GristRow`, `{ id, cells }` |
+| `checkGristCell`, `decodeGristValue`, `isGristCellError`, `cellText`, and the types `GristCellCheck`, `GristDecodedValue`, `GristEncodedError` | [`readGristCell`](/docs/sdk/api/helpers#cells) says what a cell holds, `gristCellValue` its value, `gristCellText` its text |
+| `encodeGristCell`, `encodeGristValue` | Give the value to `w.updateRecord` or `w.table`, which store it for its column's type |
+| `mapBack(…)`, in a file that calls `applyActions` | Give what it returns to `w.table`: `applyActions` would store a list as an error |
 
 `pnpm typecheck` afterwards checks the result.
 
@@ -263,7 +265,7 @@ with one declaration, when convenient:
 export const widget = defineGristWidget({ ...GRIST_OPTIONS, ...WIDGET_METADATA })
 ```
 
-then use `widget.useGrist()` where the widget called `useGrist<TRow, TMapped>()`.
+then use `widget.useGrist()` where the widget called `useGrist<…>()`.
 
 ### Widgets without `create-grist-widget` in their dependencies
 

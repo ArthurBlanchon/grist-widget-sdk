@@ -9,7 +9,6 @@
  *   hook can upgrade a previously read-only handshake).
  */
 
-import { basesOf } from "../helpers/column-types"
 import type { GristColumnsToMap, GristReadyOptions, GristRequiredAccess } from "../types"
 
 const ACCESS_RANK: Record<GristRequiredAccess, number> = {
@@ -38,7 +37,11 @@ export function gristColumnsToMap(columns: GristColumnsToMap | undefined): Grist
       ? c
       : {
           ...c,
-          type: basesOf(c.type).join(","),
+          type: c.type
+            .split(",")
+            .map((type) => type.trim().split(":")[0]!)
+            .filter(Boolean)
+            .join(","),
         }
   )
 }

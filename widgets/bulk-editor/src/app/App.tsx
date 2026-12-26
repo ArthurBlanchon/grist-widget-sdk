@@ -23,7 +23,6 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "full",
-  cells: true,
   columns: [{ name: "Target", title: "Column to set" }],
 })
 

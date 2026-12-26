@@ -1,0 +1,75 @@
+import { useState, type DragEvent } from "react"
+
+import type { Card } from "./card"
+
+/** Where a dragged card would land: its column, and the card it goes before (null: the end). */
+type DropAt = { status: string; lane: string | null; beforeId: number | null }
+
+/** Cards dragged to another column, or before another card when the board keeps an order (`hasPosition`). */
+export function useDrag(cards: readonly Card[], hasPosition: boolean, moveCard: (card: Card, status: string, beforeId: number | null, lane: string | null) => unknown) {
+  const [dragged, setDragged] = useState<number | null>(null)
+  const [dropAt, setDropAt] = useState<DropAt | null>(null)
+  const endDrag = () => {
+    setDragged(null)
+    setDropAt(null)
+  }
+  /** Where in this column, in this lane, the dragged card would land. */
+  const landing = (status: string, lane: string | null) => (dropAt?.status === status && dropAt.lane === lane ? dropAt : null)
+
+  /** A column, in a lane: a drop target. */
+  const dropProps = (status: string, lane: string | null) => ({
+    // The mouse doesn't move in the page during a drag: one whose end was lost, its card gone from the page, is over.
+    onMouseMove: endDrag,
+    onDragOver: (e: DragEvent) => {
+      e.preventDefault()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "move"
+      // Over the column but no card: its end.
+      const at = landing(status, lane)
+      if (!at || (e.target === e.currentTarget && at.beforeId !== null)) setDropAt({ status, lane, beforeId: null })
+    },
+    onDragLeave: (e: DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null)
+    },
+    onDrop: (e: DragEvent) => {
+      e.preventDefault()
+      const card = cards.find((c) => c.id === dragged)
+      const beforeId = landing(status, lane)?.beforeId ?? null
+      endDrag()
+      if (card) void moveCard(card, status, beforeId, lane)
+    },
+  })
+
+  /** A card, among those its column shows: it is dragged, and with a Position column, another is dropped before or after it. */
+  const dragProps = (card: Card, status: string, lane: string | null, shown: readonly Card[]) => ({
+    draggable: true,
+    onDragStart: (e: DragEvent) => {
+      setDragged(card.id)
+      // A drag carries data, or Chrome on Android doesn't start it.
+      e.dataTransfer?.setData("text/plain", card.title)
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = "move"
+    },
+    onDragEnd: endDrag,
+    onDragOver: (e: DragEvent) => {
+      if (!hasPosition) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (card.id === dragged) return
+      // The upper half puts the dragged card before this one; the lower, after it
+      // (before the next card that isn't the dragged one).
+      const box = e.currentTarget.getBoundingClientRect()
+      const before = e.clientY < box.top + box.height / 2
+      const rest = shown.filter((c) => c.id !== dragged)
+      const beforeId = before ? card.id : (rest[rest.findIndex((c) => c.id === card.id) + 1]?.id ?? null)
+      const at = landing(status, lane)
+      if (!at || at.beforeId !== beforeId) setDropAt({ status, lane, beforeId })
+    },
+  })
+
+  /** The card the drop line goes before, null at the column's end, undefined for no line: without an order, a card stays where it is in its column. */
+  const dropLine = (status: string, lane: string | null, shown: readonly Card[]) => {
+    const at = dragged === null ? null : landing(status, lane)
+    return at && (hasPosition || shown.every((c) => c.id !== dragged)) ? at.beforeId : undefined
+  }
+
+  return { dragged, dropProps, dragProps, dropLine }
+}

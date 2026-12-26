@@ -34,7 +34,8 @@ export function cellLine(cell: Cell, column: GristTextColumn | undefined, labels
 
 // Read once per column: a board draws the same choices on every card.
 const readStyles = new WeakMap<GristColumnInfo, Map<string, ChoiceStyle>>()
-function stylesOf(column: GristColumnInfo): Map<string, ChoiceStyle> {
+/** A Choice or Choice List column's choices, in their order, each with its colours. */
+export function stylesOf(column: GristColumnInfo): Map<string, ChoiceStyle> {
   let styles = readStyles.get(column)
   if (!styles) readStyles.set(column, (styles = choiceStyles(column.widgetOptions)))
   return styles

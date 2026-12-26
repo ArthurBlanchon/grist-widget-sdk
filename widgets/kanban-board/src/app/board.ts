@@ -1,19 +1,7 @@
-/** The board's columns: the saved order first, then any other status in the order rows use it. */
-export function boardColumns(order: readonly string[], statuses: readonly string[]): string[] {
-  const seen = new Set<string>()
-  const columns: string[] = []
-  for (const status of [...order, ...statuses]) {
-    if (seen.has(status)) continue
-    seen.add(status)
-    columns.push(status)
-  }
-  return columns
-}
-
-/** The column next to `status` in direction `delta`, or null at the edge. */
-export function neighbour(columns: readonly string[], status: string, delta: -1 | 1): string | null {
-  const i = columns.indexOf(status) + delta
-  return i >= 0 && i < columns.length ? columns[i] : null
+/** The column mapped to one of the widget's fields, if one is. */
+export function colOf(mappings: Record<string, unknown>, field: string): string | null {
+  const id = mappings[field]
+  return typeof id === "string" && id ? id : null
 }
 
 /**
@@ -34,12 +22,7 @@ export function mappingCollisions(mappings: Record<string, unknown> | null | und
 export type Placed = { id: number; position: number | null }
 
 /** A column's cards in their order: by Position (cards without one last), then as the rows come. */
-export function inOrder<T extends Placed>(cards: readonly T[]): T[] {
-  return cards
-    .map((card, i) => ({ card, i }))
-    .sort((a, b) => (a.card.position ?? Number.POSITIVE_INFINITY) - (b.card.position ?? Number.POSITIVE_INFINITY) || a.i - b.i)
-    .map(({ card }) => card)
-}
+export const inOrder = <T extends Placed>(cards: readonly T[]): T[] => [...cards].sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || 0)
 
 /**
  * The Position for a card put before `beforeId` in `column` (its cards in

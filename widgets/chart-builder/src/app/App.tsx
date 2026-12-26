@@ -80,11 +80,11 @@ export default function App() {
     return (value: number) => (Math.abs(value) < 1 ? small : number).format(value)
   }, [locale])
 
-  // The category whose rows alone the linked views show. It follows its label through an edit, and falls with it.
+  // The category whose rows alone the linked views show, by what stays its own through an edit. It falls with it.
   const [chosen, setChosen] = useState<string | null>(null)
-  const chosenRows = groups.find(([label]) => label === chosen)?.[1]
+  const [chosenLabel = null, chosenRows] = groups.find(([label, , key = label]) => key === chosen) ?? []
   if (chosen !== null && !chosenRows) setChosen(null)
-  const choose = (label: string) => setChosen(label === chosen ? null : label)
+  const choose = (label: string) => setChosen(label === chosenLabel ? null : (groups.find((group) => group[0] === label)?.[2] ?? label))
   // As text: the same rows, read again, aren't sent again. Sent at load too: Grist keeps the last ones while the page changes.
   const ids = JSON.stringify(chosenRows?.map((r) => r.id) ?? null)
   const { setLinkedRowSelection } = w
@@ -105,7 +105,7 @@ export default function App() {
         </p>
       ) : null}
       <div className="relative flex min-h-0 flex-1 flex-col">
-        {data.length === 0 || series.length === 0 ? <WidgetNote>{t("empty")}</WidgetNote> : <ChartView kind={kind} data={data} series={series} text={text} choice={tableId === null || isSummaryTable(tableId) ? undefined : { chosen, choose }} className="min-h-0 w-full flex-1" />}
+        {data.length === 0 || series.length === 0 ? <WidgetNote>{t("empty")}</WidgetNote> : <ChartView kind={kind} data={data} series={series} text={text} choice={tableId === null || isSummaryTable(tableId) ? undefined : { chosen: chosenLabel, choose }} className="min-h-0 w-full flex-1" />}
         <div className="absolute right-0 -bottom-1">
           <SettingsButton />
         </div>

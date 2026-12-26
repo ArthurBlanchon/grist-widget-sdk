@@ -52,7 +52,8 @@ reads a number typed as Grist does.
 - **AC-1** Given rows, they are grouped by label, in order of first
   appearance, and each series is the sum of its numbers in the group. A
   label is its cell as Grist writes it, a reference by what its column
-  shows, a date and time by its day on its column's clock.
+  shows, a date and time by its day on its column's clock. Two rows of the
+  other table under one name stay two: "Dupont" and "Dupont (2)".
 - **AC-2** Given a total chosen in the settings, a series is the average or
   the count of its numbers instead of their sum.
 - **AC-3** Given several Values columns, each is a series named after its
@@ -94,8 +95,9 @@ reads a number typed as Grist does.
   average stays an average of the rows).
 - **AC-12** Given a Values cell that isn't a number (hidden by the access
   rules, an error, a text), the widget says how many it leaves out of the
-  totals and what they show; a group with no number beside them has no
-  total, rather than a zero, and a line joins the totals it has. A label
+  totals and what they show; a group without a number, empty cells
+  included, has no total, rather than a zero, and a line joins the totals
+  it has. A label
   that is hidden or an error is a category named as Grist shows it
   (`CENSORED`, `#DIV/0!`), and the widget says how many rows have one.
 - **AC-13** Given an average or a count, each series says so after its name
@@ -117,8 +119,8 @@ reads a number typed as Grist does.
   alone there: all of them, those of "Other" and of neighbours put together
   included. What is drawn of it stands out, the rest fades. The same click
   again, or Escape, gives every row back; a chart opens with every row.
-- **AC-17** Given an edit, the choice follows its label: the linked views
-  show the rows it has now. Once no row has it, every row is back.
+- **AC-17** Given an edit, the choice follows its label, or the row of the
+  other table it is: the linked views show the rows it has now. Once no row has it, every row is back.
 - **AC-18** Each category is a button, with its name, its numbers and
   whether it is chosen for a screen reader. Tab reaches one, the arrows,
   Home and End the others, Enter or Space chooses. The one with the focus

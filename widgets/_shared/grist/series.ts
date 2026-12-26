@@ -17,11 +17,26 @@ const nameOf = (cell: GristCell) => gristCellText(cell, { widgetOptions: { timeF
 /** Whether a label leaves categories in the order of dates or numbers: one that isn't a value (blank, hidden, an error) doesn't say. */
 const hasOrder = (cell: GristCell) => !("value" in cell) || cell.kind === "date" || cell.kind === "datetime" || cell.kind === "number"
 
-/** A group's total. What isn't a number (hidden, an error, a text) isn't a zero: without a number beside it, there is no total. */
+/** What tells two categories apart: two rows of another table are two, even under one name. Files have no name here, only their number. */
+const keyOf = (cell: GristCell) => ("table" in cell && cell.table !== "_grist_Attachments" ? `${cell.table} ${cell.value}` : nameOf(cell))
+
+/** The names, each once: the second Dupont is "Dupont (2)". */
+function apart(names: readonly string[]): string[] {
+  const taken = new Set(names)
+  const seen = new Set<string>()
+  return names.map((name) => {
+    let own = name
+    for (let n = 2; seen.has(own) || (own !== name && taken.has(own)); n++) own = `${name} (${n})`
+    seen.add(own)
+    return own
+  })
+}
+
+/** A group's total. A cell without a number (empty, hidden, an error, a text) isn't a zero: without a number beside it, there is no total. */
 function totalOf(cells: readonly GristCell[], fn: Aggregate): number | null {
   const numbers = cells.flatMap((cell) => (cell.kind === "number" ? cell.value : []))
   if (fn === "count") return numbers.length
-  if (!numbers.length && (cells.length || fn === "average")) return null
+  if (!numbers.length) return null
   const sum = numbers.reduce((a, b) => a + b, 0)
   return fn === "average" ? sum / numbers.length : sum
 }
@@ -34,11 +49,11 @@ export const MAX_SLICES = 6
 export const MAX_POINTS = 120
 
 type Row = { label: GristCell; values: readonly GristCell[] }
-/** A category: its name, and its rows. */
-type Group<R> = readonly [label: string, rows: readonly R[]]
+/** A category: its name, its rows, and what stays its own when its name changes ("Dupont (2)", left alone, is "Dupont"), if anything does. */
+type Group<R> = readonly [label: string, rows: readonly R[], key?: string]
 
 /** What the rows hold in the column of series `i`. */
-const cellsOf = (rows: readonly Row[], i: number) => rows.flatMap(({ values }) => (values[i] && values[i].kind !== "empty" ? values[i] : []))
+const cellsOf = (rows: readonly Row[], i: number) => rows.flatMap(({ values }) => values[i] ?? [])
 
 /**
  * Rows grouped by label, in order of first appearance. Every row is in one
@@ -57,18 +72,19 @@ export function groupRows<R extends Row>(rows: readonly R[], fn: Aggregate, name
   const pie = kind === "pie"
   const max = pie ? MAX_SLICES : MAX_CATEGORIES
   const other = name("other")
-  const byLabel = new Map<string, R[]>()
+  const byKey = new Map<string, R[]>()
   let datesOrNumbers = true
   for (const r of rows) {
-    const key = nameOf(r.label) || name("blank")
+    const key = keyOf(r.label)
     if (!hasOrder(r.label)) datesOrNumbers = false
-    const group = byLabel.get(key)
+    const group = byKey.get(key)
     if (group) group.push(r)
-    else byLabel.set(key, [r])
+    else byKey.set(key, [r])
   }
   const merged = (list: Group<R>[]) => list.flatMap(([, group]) => group)
   const first = ([, group]: Group<R>) => totalOf(cellsOf(group, 0), fn) ?? 0
-  let groups: Group<R>[] = [...byLabel]
+  const names = apart([...byKey.values()].map(([row]) => nameOf(row!.label) || name("blank")))
+  let groups: Group<R>[] = [...byKey].map(([key, group], i) => [names[i]!, group, key])
   const negative = pie ? groups.filter((group) => first(group) < 0) : []
   if (negative.length) groups = groups.filter((group) => first(group) >= 0)
   const inOrder = !pie && (ordered || datesOrNumbers || kind === "line" || kind === "area" || kind === "combined")

@@ -39,7 +39,8 @@ other person's Undo brings it back.
   included.
 - **Give the widget its own button** to its settings, calling
   [`w.openConfiguration()`](/docs/sdk/guide/widget-options): in the document,
-  Grist's **Open configuration** does nothing.
+  Grist's **Open configuration** does nothing. Mark it while
+  `w.updateAvailable` is `true` ([below](#a-newer-version)).
 - **An older Grist shows nothing in its place.** Before opening the document
   in a Grist older than 1.7.22, return the widget to its address.
 - **It weighs in the document:** a few hundred kilobytes, sent at each
@@ -65,6 +66,23 @@ const { html } = await (await fetch(`${address}saved.json`)).json()
 const page = html.replace("https://site.invalid", new URL(address).origin).replace('data-saved="', `$&${address} ${Date.now()}`)
 await api("apply", [["UpdateRecord", "_grist_Views_section", Number(section), { parentKey: "creator", options: JSON.stringify({ ...options, html: page }) }]])
 ```
+
+## A newer version
+
+Two seconds after it opens, a saved widget asks its site whether a newer
+version is out. If one is, `w.updateAvailable` turns `true`, and the first line
+of its settings leads to the update. Nothing shows over the data. Without an
+answer, nothing is said.
+
+- **Only someone who can install it is told.** Grist's access token says who
+  that is, and the SDK keeps nothing of it. A widget that needs no full access
+  can't know: it tells everyone, and says that someone who can edit the document
+  can install it.
+- **Nothing of the document leaves it.** The request is for the widget's
+  `versions.json`, without a cookie or the page it comes from. The site sees the
+  person's IP address and which widget it is, as when it serves the widget.
+- **Its settings turn it off** for everyone, once kept with Grist's **Save**. The
+  widget then asks its site nothing until someone looks for an update.
 
 ## What the browser refuses it there
 

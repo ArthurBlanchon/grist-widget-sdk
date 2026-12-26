@@ -26,6 +26,9 @@ from grist-core shaped the design:
 - **A second one, `__theme`,** holds the document's theme
   ([ADR 0008](./0008-shared-design-system.md)), in every widget. The SDK
   hides it too, and every write of the widget keeps it, a reset included.
+- **A third, `__updates`,** is `false` once someone asks that a widget saved in
+  the document doesn't say when a newer version is out. Hidden and kept in the
+  same way.
 - **Migrated on read, never written on load.** Options under an older
   version reach `widgetOptions` through `migrate`, in memory, on every read.
   The widget's own writes carry the current version; a patch merges into

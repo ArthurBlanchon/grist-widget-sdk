@@ -6,7 +6,7 @@
  * widget changes. A widget that declares `optionsVersion` keeps the version
  * it wrote them under with them, under OPTIONS_VERSION_KEY, which it never
  * sees. A widget that declares none reads and writes its options untouched,
- * the document's theme aside (THEME_KEY).
+ * the SDK's own aside (THEME_KEY, UPDATES_KEY).
  *
  * Reading: options written under an older version reach the widget
  * migrated, every time, in memory. Nothing is written on load: in Grist, a
@@ -31,6 +31,9 @@ export const OPTIONS_VERSION_KEY = "__version"
  * it, and its writes keep it.
  */
 export const THEME_KEY = "__theme"
+
+/** The options' key that is `false` where nobody wants to be told of a newer version (app/at-opening.tsx): reserved in the same way. */
+export const UPDATES_KEY = "__updates"
 
 /**
  * Brings options written under `fromVersion` (lower than the widget's
@@ -67,6 +70,8 @@ export type ReadOptions = {
   issue: string | null
   /** The document's theme, as it is kept there. */
   theme?: unknown
+  /** Whether to tell of a newer version, as it is kept there. */
+  updates?: unknown
 }
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
@@ -82,11 +87,11 @@ function warnOnce(message: string, error: unknown) {
   console.warn(`grist-widget-sdk: ${message}`, error)
 }
 
-/** Options as the widget reads them: migrated in memory, the version and the theme hidden. */
+/** Options as the widget reads them: migrated in memory, the version and the SDK's own hidden. */
 export function readWidgetOptions(raw: Record<string, unknown> | null, versioning: OptionsVersioning): ReadOptions {
-  if (!raw || !(THEME_KEY in raw)) return readVersion(raw, versioning)
-  const { [THEME_KEY]: theme, ...own } = raw
-  return { ...readVersion(own, versioning), theme }
+  if (!raw) return readVersion(raw, versioning)
+  const { [THEME_KEY]: theme, [UPDATES_KEY]: updates, ...own } = raw
+  return { ...readVersion(own, versioning), theme, updates }
 }
 
 function readVersion(raw: Record<string, unknown> | null, { optionsVersion, migrate }: OptionsVersioning): ReadOptions {
@@ -121,6 +126,7 @@ function readVersion(raw: Record<string, unknown> | null, { optionsVersion, migr
 export function writeWidgetOptions(next: Record<string, unknown>, read: ReadOptions, { optionsVersion }: OptionsVersioning): Record<string, unknown> {
   if (optionsVersion && read.issue && Object.keys(next).length > 0) throw new Error(`grist-widget-sdk: ${read.issue}`)
   return {
+    ...(read.updates === undefined ? {} : { [UPDATES_KEY]: read.updates }),
     ...next,
     ...(optionsVersion ? { [OPTIONS_VERSION_KEY]: optionsVersion } : {}),
     ...(read.theme === undefined ? {} : { [THEME_KEY]: read.theme }),

@@ -1,8 +1,9 @@
-import { useState } from "react"
+import { useId } from "react"
 
 import { useGristRuntime, useGristState } from "../../sdk/use-grist"
 import { chromeAccessLabel, formatChrome, useChromeMessages, type GristChromeLocale } from "../../sdk/chrome-messages"
-import { leave, newerVersions, PAGE, save, SavedError, VERSION, type Offer } from "../saved"
+import { UPDATES_KEY } from "../../sdk/runtime/options-version"
+import { leave, newerVersions, PAGE, save, SavedError, VERSION } from "../saved"
 import { COLUMN, NOTE, tokens } from "./tokens"
 import { reason, useWork } from "./use-work"
 
@@ -17,6 +18,10 @@ const en = {
   update: "Version {version} is out.",
   major: "Version {version} is out. It is a new major version: its columns, its settings or the access it needs may change.",
   install: "Install {version}",
+  installer: "Someone who can edit the document can install it.",
+  see: "See the update",
+  tell: "Say when a newer version is out",
+  tellHow: "To do so, the widget asks {site} for its newest version at each opening, and sends it nothing from the document.",
   leave: "Return to its address",
   changeReloads: "Installing or returning applies to all the copies saved with this one, wherever they are in the document, and reloads them for everyone.",
   saveAccess: 'To save it, set the Access level to "{level}" in Grist, then come back here.',
@@ -41,6 +46,10 @@ const fr: typeof en = {
   update: "La version {version} est sortie.",
   major: "La version {version} est sortie. C'est une nouvelle version majeure : ses colonnes, ses paramètres ou l'accès demandé peuvent changer.",
   install: "Installer {version}",
+  installer: "Une personne qui peut modifier le document peut l'installer.",
+  see: "Voir la mise à jour",
+  tell: "Signaler une version plus récente",
+  tellHow: "Pour cela, le widget demande à {site} sa version la plus récente à chaque ouverture, et ne lui envoie rien du document.",
   leave: "Revenir à son adresse",
   changeReloads: "Installer ou revenir vaut pour toutes les copies enregistrées avec celle-ci, où qu'elles soient dans le document, et les recharge pour tout le monde.",
   saveAccess: "Pour l'enregistrer, choisissez « {level} » comme niveau d'accès dans Grist, puis revenez ici.",
@@ -63,12 +72,29 @@ const say = (locale: GristChromeLocale, key: keyof typeof en, vars: Record<strin
 /** What the widget says once, right after it was saved. */
 export const savedNow = (locale: GristChromeLocale) => say(locale, "now")
 
+/** What a newer version is said in: the line at the top of the settings leads there. A widget that crashed under them has another. */
+const OFFERS = "gws-settings-offers"
+
+/** At the top of the settings, whose button bears the mark: what it is about is at their end. */
+export function UpdateLine() {
+  const { offers } = useGristState(useGristRuntime()!)
+  const { locale } = useChromeMessages()
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }}>
+      {say(locale, "update", { version: offers![0]!.version })}
+      <button type="button" className="gws-settings-button" onClick={(e) => e.currentTarget.closest("[role=dialog]")!.querySelector<HTMLElement>(`.${OFFERS}`)!.focus()}>
+        {say(locale, "see")}
+      </button>
+    </div>
+  )
+}
+
 /** In "About this widget": its version, and where it lives, the address or the document, with the way from one to the other. */
 export function SavedInDocument() {
   const connection = useGristRuntime()!
-  const { grantedAccess, readOnly } = useGristState(connection)
+  const { grantedAccess, readOnly, offers, updatesOff } = useGristState(connection)
   const { locale } = useChromeMessages()
-  const [offers, setOffers] = useState<Offer[] | null>(null)
+  const tellId = useId()
   const { button, failure } = useWork()
   const access = connection.runtime.options.requiredAccess ?? "read table"
   const saved = PAGE.at !== null
@@ -89,10 +115,10 @@ export function SavedInDocument() {
           )}
           <p style={NOTE}>{t(saved ? "changeReloads" : "saveReloads")}</p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-            {saved ? button(t("look"), async () => setOffers(await newerVersions())) : button(t("save"), () => save(connection), full)}
+            {saved ? button(t("look"), async () => connection.runtime.update({ offers: await newerVersions(true) })) : button(t("save"), () => save(connection), full)}
             {saved ? button(t("leave"), () => leave(connection), full) : null}
           </div>
-          <div role="status" style={COLUMN}>
+          <div className={OFFERS} role="status" tabIndex={-1} style={COLUMN}>
             {offers?.length === 0 ? t("newest") : null}
             {offers?.map((offer) => (
               <div key={offer.version}>
@@ -100,11 +126,30 @@ export function SavedInDocument() {
                 {button(t("install", { version: offer.version }), () => save(connection, offer), full)}
               </div>
             ))}
+            {offers?.length && !full ? t("installer") : null}
           </div>
           {failure ? (
             <p role="alert" style={{ margin: 0, color: tokens.destructive }}>
               {t("failed", { why: failure instanceof SavedError ? t(failure.why) : reason(failure) })}
             </p>
+          ) : null}
+          {saved ? (
+            <div>
+              <label className="gws-settings-switch">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-describedby={tellId}
+                  checked={!updatesOff}
+                  // Refused only where no setting can be written, and the panel says why.
+                  onChange={(e) => void connection.api.patchWidgetOptions({ [UPDATES_KEY]: e.target.checked }).catch(() => {})}
+                />
+                {t("tell")}
+              </label>
+              <p id={tellId} style={NOTE}>
+                {t("tellHow")}
+              </p>
+            </div>
           ) : null}
           {full && access !== "full" ? <p style={NOTE}>{t("accessStill", { full: chromeAccessLabel("full", locale), level: chromeAccessLabel(access, locale) })}</p> : null}
         </>

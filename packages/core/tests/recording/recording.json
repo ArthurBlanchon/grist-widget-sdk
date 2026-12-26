@@ -27,6 +27,14 @@
       "timeZone": "UTC"
     }
   },
+  "token": {
+    "as an editor": {
+      "readOnly": false
+    },
+    "as a viewer": {
+      "readOnly": true
+    }
+  },
   "tables": {
     "People": {
       "columns": {"Name":{"type":"Text"},"Rank":{"type":"Numeric"},"Born":{"type":"Date"}},

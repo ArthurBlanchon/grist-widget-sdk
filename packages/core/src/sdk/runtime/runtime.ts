@@ -41,6 +41,9 @@ export type GristTheme = "light" | "dark"
 /** A write's status: none running, one running, or the last one failed (`actionError` says why). */
 export type GristWidgetActionStatus = "idle" | "running" | "error"
 
+/** A newer version of a widget, and the address that serves it. `major`: another major than the widget's. */
+export type Offer = { version: string; at: string; major: boolean }
+
 export type GristRuntimeState = {
   connection: GristConnection
   /** Why the connection failed (`connection === "error"`). */
@@ -78,6 +81,10 @@ export type GristRuntimeState = {
   readOnly: boolean
   /** A write was refused because the document is read-only, for the alerts. */
   readOnlyRefused: boolean
+  /** The newer versions found, for a widget saved in the document (app/saved.ts); null before a look. */
+  offers: readonly Offer[] | null
+  /** Someone asked that this widget doesn't tell of a newer version. */
+  updatesOff: boolean
   /** The widget's configuration view is open: Grist's "Open configuration", or `openConfiguration()`. */
   configurationOpen: boolean
   /**
@@ -160,6 +167,8 @@ export function initialRuntimeState(options: GristReadyOptions = {}): GristRunti
     mapBackSkipped: [],
     readOnly: isReadOnlyUrl(),
     readOnlyRefused: false,
+    offers: null,
+    updatesOff: false,
     configurationOpen: false,
     optionsDraft: false,
     optionsWritten: null,
@@ -328,6 +337,7 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
           widgetOptions: read.options,
           optionsIssue: read.issue,
           ownTheme: typeof read.theme === "string" ? read.theme : null,
+          updatesOff: read.updates === false,
           interaction,
           grantedAccess: parseAccess(interaction?.access_level) ?? state.grantedAccess,
         })

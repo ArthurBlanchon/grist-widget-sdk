@@ -73,7 +73,7 @@ export default function App() {
     <header>
       Board
       {/* The widget's own way in; hidden on a read-only document. */}
-      {w.readOnly ? null : <button onClick={w.openConfiguration}>Settings</button>}
+      {w.readOnly ? null : <button onClick={w.openConfiguration}>Settings{w.updateAvailable ? " (update available)" : null}</button>}
     </header>
   )
 }
@@ -164,9 +164,11 @@ export const widget = defineGristWidget({
 ```
 
 - The SDK keeps the version with the options, under `__version`, a
-  reserved key the widget never sees. So is `__theme`, the
+  reserved key the widget never sees. So are `__theme`, the
   [document's theme](/docs/sdk/guide/linking-and-theme#a-theme-for-one-document),
-  in every widget.
+  and `__updates`, whether to say when
+  [a newer version](/docs/sdk/guide/saved-in-the-document#a-newer-version) is
+  out, in every widget.
 - Options written under an older version reach `widgetOptions` migrated,
   each time they are read. Nothing is written on load.
 - The widget's writes (`setWidgetOptions`, `patchWidgetOptions`) carry the

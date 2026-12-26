@@ -13,10 +13,11 @@ import { GristChromeLocaleProvider } from "../sdk/chrome-messages"
 import { WidgetAlerts } from "./chrome/widget-alerts"
 import { WithSettingsView } from "./chrome/settings-view"
 import { parseDeployPath, type DeployChannel } from "./deploy-path"
+import { AtOpening } from "./at-opening"
 import type { GristFirstScreen } from "./first-screen"
 import { LockNetwork } from "./lock-network"
 import { SaveAtGrant } from "./save-at-grant"
-import { BY_ITSELF, SAVED } from "./saved"
+import { BY_ITSELF, PAGE, SAVED } from "./saved"
 import { EmbeddedThemeProvider, StandaloneThemeProvider } from "./widget-theme"
 
 /** What renders a widget: the component, what it asks Grist for, and the pages and alerts around it. */
@@ -208,6 +209,7 @@ export function GristWidgetApp({
           <BlockedFrame />
           <LockNetwork />
           {BY_ITSELF ? <SaveAtGrant waits={FirstScreen !== undefined} /> : null}
+          {SAVED && PAGE.at ? <AtOpening /> : null}
           <EmbeddedThemeProvider>
             <ReportUrlProvider url={metadata?.reportUrl}>
               <Before App={App}>

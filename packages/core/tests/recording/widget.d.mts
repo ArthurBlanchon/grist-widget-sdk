@@ -12,5 +12,6 @@ export function askingWidget(
   readSection(tableId: string, rowIds: number[]): Promise<Record<string, Record<number, Record<string, unknown>>>>
   newRow(tableId: string, cols: string[]): Promise<Record<string, unknown>>
   write(tableId: string, values: Record<string, unknown[]>, doors?: string[]): Promise<Record<string, Written[]>>
+  token(): Promise<{ readOnly?: unknown; unreadable?: true }>
   call(name: string, ...args: unknown[]): Promise<{ gives?: unknown; refused?: string }>
 }

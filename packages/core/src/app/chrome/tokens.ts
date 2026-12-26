@@ -20,8 +20,8 @@ export const tokens = {
   radius: token("radius", "0.625rem"),
 } as const
 
-/** The settings view's buttons, and those of "About this widget" on the crash screen. */
-export const BUTTON_CSS = `.gws-settings-button {
+/** The settings view's buttons and switches, and those of "About this widget" on the crash screen. */
+export const CONTROLS_CSS = `.gws-settings-button {
   justify-self: start; white-space: nowrap; padding: 0.375rem 0.75rem;
   border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: ${tokens.radius};
   background: transparent; color: ${tokens.foreground}; font: inherit; font-weight: 500; cursor: pointer;
@@ -29,6 +29,12 @@ export const BUTTON_CSS = `.gws-settings-button {
 .gws-settings-button:disabled { opacity: 0.5; cursor: default; }
 .gws-settings-button:enabled:hover { background: var(--accent, rgb(0 0 0 / 0.05)); }
 .gws-settings-button:focus-visible { outline: 2px solid var(--ring, ${tokens.foreground}); outline-offset: 2px; }
+.gws-settings-switch { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0; cursor: pointer; }
+.gws-settings-switch input { appearance: none; flex: none; width: 2rem; margin: 0; padding: 1px; border: 1px solid color-mix(in srgb, currentColor 55%, transparent); border-radius: 1rem; font: inherit; cursor: inherit; }
+.gws-settings-switch input::before { content: ""; display: block; width: 0; border: 0.4375rem solid; border-radius: 50%; }
+.gws-settings-switch input:checked { border-color: ${tokens.primary}; background: var(--primary-surface, ${tokens.primary}); color: var(--primary-surface-foreground, ${tokens.primaryForeground}); }
+.gws-settings-switch input:checked::before { margin-left: auto; }
+.gws-settings-switch input:focus-visible { outline: 2px solid var(--ring, ${tokens.foreground}); outline-offset: 2px; }
 `
 
 /** What the settings view shows after the widget's own settings: the theme, "About this widget". */

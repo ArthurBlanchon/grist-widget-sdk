@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react"
 
-import { defineGristWidget, gristCellText, gristErrorText, GristWriteError, useMessages, type GristCell, type GristColumnInfo } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, gristErrorText, GristWriteError, useMessages, type GristCell, type GristColumnInfo, type GristRow } from "grist-widget-sdk"
 
 import { messages as shared } from "@shared/grist/messages"
 import { LOCALES } from "@shared/i18n"
@@ -32,14 +32,22 @@ export const widget = defineGristWidget({
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
-  if (!w.record) return <WidgetShell><WidgetNote>{t("noRow")}</WidgetNote></WidgetShell>
-  return <Row key={w.record.id} />
+  // Until it is saved, a signature stays with its row: Grist may show another one, or none, before.
+  const [drafts, setDrafts] = useState<Readonly<Record<number, Draft | undefined>>>({})
+  const row = w.record
+  if (!row) return <WidgetShell><WidgetNote>{t("noRow")}</WidgetNote></WidgetShell>
+  return <Row key={row.id} draft={drafts[row.id]} change={(next) => setDrafts((all) => ({ ...all, [row.id]: next(all[row.id] ?? { ...BLANK, opened: row }) }))} />
 }
+
+/** What a person has put on a row's pad, and the row as they saw it then, or once told that it changed. */
+type Draft = { strokes: Stroke[]; typing: boolean; typed: string; name: string; opened: GristRow | null }
+const BLANK: Draft = { strokes: [], typing: false, typed: "", name: "", opened: null }
+type DraftProps = { draft: Draft | undefined; change: (next: (was: Draft) => Draft | undefined) => void }
 
 /** What a cell says of who signed or when; nothing for a hidden one. */
 const said = (cell: GristCell | undefined, column?: GristColumnInfo) => (!cell || cell.kind === "hidden" ? "" : gristCellText(cell, column))
 
-function Row() {
+function Row({ draft, change }: DraftProps) {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const s = useMessages(shared)
@@ -59,7 +67,7 @@ function Row() {
 
   const signed = signature.kind === "refs" ? signature.value.at(-1) : undefined
   // A pad someone draws on stays, whoever else signs the row meanwhile.
-  if (signed === undefined || signing) return <Pad onDrawn={() => setSigning(true)} onSaved={() => setSigning(false)} />
+  if (signed === undefined || signing || draft) return <Pad draft={draft} change={change} onSaved={() => setSigning(false)} />
 
   const by = said(cells?.SignedBy)
   const at = said(cells?.SignedAt, columns.find((c) => c.colId === w.mappings.SignedAt))
@@ -77,25 +85,17 @@ function Row() {
   )
 }
 
-function Pad({ onDrawn, onSaved }: { onDrawn: () => void; onSaved: () => void }) {
+function Pad({ draft = BLANK, change, onSaved }: DraftProps & { onSaved: () => void }) {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [strokes, setStrokes] = useState<Stroke[]>([])
-  const [typing, setTyping] = useState(false)
-  const [typed, setTyped] = useState("")
-  const [name, setName] = useState("")
+  const { strokes, typing, typed, name, opened } = draft
+  const set = (part: Partial<Draft>) => change((was) => ({ ...was, ...part }))
+  const setStrokes = (next: (was: Stroke[]) => Stroke[]) => change((was) => ({ ...was, strokes: next(was.strokes) }))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // The row as the signer saw it: as the pad opened, or as it is once told that it changed.
-  const [opened, setOpened] = useState(w.record)
   const drawing = useRef(false)
   const hasSignature = typing ? typed.trim() !== "" : strokes.length > 0
-
-  useEffect(() => {
-    if (hasSignature) onDrawn()
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once there is something to lose
-  }, [hasSignature])
 
   // Redraw on every change, in the theme's text colour (the saved image is always dark on white).
   useEffect(() => {
@@ -129,11 +129,12 @@ function Pad({ onDrawn, onSaved }: { onDrawn: () => void; onSaved: () => void })
         patch.SignedAt = column?.type === "Date" ? dayOf(new Date()) : new Date()
       }
       await w.updateRecord(row.id, patch, { seen: opened ?? row, alert: false })
+      change(() => undefined)
       onSaved()
     } catch (err) {
       if (err instanceof GristWriteError && err.reason === "conflict") {
         setError(t("changed"))
-        return setOpened((await w.fetchRows()).find((r) => r.id === row.id) ?? row)
+        return set({ opened: (await w.fetchRows()).find((r) => r.id === row.id) ?? row })
       }
       setError(t("failed", { error: gristErrorText(err) }))
     } finally {
@@ -145,13 +146,13 @@ function Pad({ onDrawn, onSaved }: { onDrawn: () => void; onSaved: () => void })
     <WidgetShell>
       <label className="flex flex-col gap-1 text-sm">
         <span className="font-medium">{t("name")}</span>
-        <Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+        <Input value={name} onChange={(e) => set({ name: e.target.value })} autoComplete="name" />
       </label>
 
       {typing ? (
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium">{t("typeLabel")}</span>
-          <Input value={typed} onChange={(e) => setTyped(e.target.value)} className="font-serif text-2xl italic" />
+          <Input value={typed} onChange={(e) => set({ typed: e.target.value })} className="font-serif text-2xl italic" />
         </label>
       ) : (
         <canvas
@@ -183,10 +184,10 @@ function Pad({ onDrawn, onSaved }: { onDrawn: () => void; onSaved: () => void })
       ) : null}
 
       <footer className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" onClick={() => setTyping((v) => !v)}>
+        <Button variant="ghost" onClick={() => set({ typing: !typing })}>
           {typing ? t("drawInstead") : t("typeInstead")}
         </Button>
-        <Button variant="outline" className="ml-auto" disabled={!hasSignature || saving} onClick={() => (typing ? setTyped("") : setStrokes([]))}>
+        <Button variant="outline" className="ml-auto" disabled={!hasSignature || saving} onClick={() => set(typing ? { typed: "" } : { strokes: [] })}>
           {t("clear")}
         </Button>
         <Button disabled={!hasSignature || saving} onClick={() => void save()}>

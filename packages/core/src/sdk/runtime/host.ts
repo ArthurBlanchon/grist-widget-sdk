@@ -60,10 +60,10 @@ export class HostStream<T> {
   }
 }
 
-export type RecordPayload = { record: Record<string, unknown> | null; mappings: GristWidgetColumnMap | null }
+/** `isNew`: Grist's cursor is on the empty line, there is no record then. */
+export type RecordPayload = { record: Record<string, unknown> | null; mappings: GristWidgetColumnMap | null; isNew?: boolean }
 export type RecordsPayload = { records: Record<string, unknown[]>; mappings: GristWidgetColumnMap | null }
 export type OptionsPayload = { options: Record<string, unknown> | null; interaction: GristWidgetInteraction | null }
-export type NewRecordPayload = { mappings: GristWidgetColumnMap | null }
 
 const asMappings = (m: unknown) => (m && typeof m === "object" ? (m as GristWidgetColumnMap) : null)
 
@@ -71,22 +71,30 @@ const asMappings = (m: unknown) => (m && typeof m === "object" ? (m as GristWidg
 export const sectionView = () => (grist.docApi?.fetchSelectedTable ? grist.docApi : grist) as Required<Pick<GristDocApi, "fetchSelectedTable" | "fetchSelectedRecord">>
 
 export const recordStream = new HostStream<RecordPayload>((emit) => {
-  grist.onRecord((record, mappings) => emit({ record, mappings: asMappings(mappings) }), CELLS)
+  // The row Grist's cursor is on, once it has said it: "new" on the empty line, nothing where there is no line at all
+  // (a summary table without a row to show). A row's cells are asked for, and may come once the cursor has left it.
+  let on: { rowId: unknown } | undefined
+  const show = (rowId: unknown, payload: RecordPayload) => {
+    if (!on || on.rowId === rowId) emit(payload)
+  }
+  grist.onRecord((record, mappings) => show(record?.id, { record, mappings: asMappings(mappings) }), CELLS)
+  if (typeof grist.onNewRecord === "function") grist.onNewRecord((mappings) => show("new", { record: null, isNew: true, mappings: asMappings(mappings) }))
 
   // Grist's RecordNotifier posts `{ tableId, rowId }` on a cursor move. The
   // plugin API's onRecord handles it, but refetching here when the row
   // changes keeps a widget from sticking on its first row if that path is
-  // skipped (seen in production iframes).
+  // skipped (seen in production iframes). It says nothing of no row at all.
   const fetchSelectedRecord = grist.fetchSelectedRecord ?? grist.docApi?.fetchSelectedRecord
   if (typeof grist.on !== "function" || typeof fetchSelectedRecord !== "function") return
-  let lastRowId: number | undefined
   grist.on("message", async (msg: unknown) => {
     const host = msg as { tableId?: string; rowId?: unknown } | null
-    if (!host?.tableId || typeof host.rowId !== "number" || host.rowId === lastRowId) return
-    lastRowId = host.rowId
+    if (!host?.tableId || !("rowId" in host) || on?.rowId === host.rowId) return
+    const { rowId } = (on = { rowId: host.rowId })
+    const mappings = recordStream.peek()?.mappings ?? null
+    if (!rowId) return emit({ record: null, mappings })
+    if (typeof rowId !== "number") return
     try {
-      const record = await fetchSelectedRecord(host.rowId, CELLS)
-      emit({ record, mappings: recordStream.peek()?.mappings ?? null })
+      show(rowId, { record: await fetchSelectedRecord(rowId, CELLS), mappings })
     } catch (err) {
       console.error("[grist-widget-sdk] fetchSelectedRecord on a cursor move failed:", err)
     }
@@ -106,15 +114,10 @@ export const optionsStream = new HostStream<OptionsPayload>((emit) => {
   )
 })
 
-export const newRecordStream = new HostStream<NewRecordPayload>((emit) => {
-  if (typeof grist.onNewRecord !== "function") return
-  grist.onNewRecord((mappings) => emit({ mappings: asMappings(mappings) }))
-})
-
 /** Grist's host messages (`grist.on("message")`): the theme travels here. */
 export const messageStream = new HostStream<unknown>((emit) => {
   if (typeof grist.on !== "function") return
   grist.on("message", (msg: unknown) => emit(msg))
 })
 
-export const ALL_STREAMS = [recordStream, recordsStream, optionsStream, newRecordStream, messageStream] as const
+export const ALL_STREAMS = [recordStream, recordsStream, optionsStream, messageStream] as const

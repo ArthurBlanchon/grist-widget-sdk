@@ -207,6 +207,22 @@ describe("Signature pad", () => {
     await waitFor(() => expect(row(emulator).Signature).toEqual(["L", 21]))
   })
 
+  it("AC-13 keeps a signature that isn't saved with its row, and saves it there", async () => {
+    const { emulator } = setup({ rows: [ROWS[0]!, { ...ROWS[0]!, id: 2 }] })
+    await screen.findByRole("img", { name: /Signature pad/ })
+    grist([21])
+    draw()
+    act(() => emulator.selectRow("new"))
+    expect(await screen.findByText(/No row is selected/)).toBeInTheDocument()
+    act(() => emulator.selectRow(2))
+    expect(await screen.findByRole("img", { name: /Signature pad, empty/ })).toBeInTheDocument()
+    act(() => emulator.selectRow(1))
+    expect(await screen.findByRole("img", { name: /with a signature drawn/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Save signature" }))
+    await waitFor(() => expect(row(emulator).Signature).toEqual(["L", 21]))
+    expect(row(emulator, 2).Signature).toEqual(ROWS[0]!.Signature)
+  })
+
   it("AC-12 takes no signature for a cell that is hidden or holds something else, and says so", async () => {
     const { emulator } = setup({ select: 3 })
     expect(await screen.findByText("Hidden from you by the document's access rules.")).toBeInTheDocument()

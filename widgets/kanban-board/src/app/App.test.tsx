@@ -363,6 +363,17 @@ describe("Kanban board", () => {
     expect(row(emulator, 1)).toMatchObject({ Owner: "Léa", Tech: 1, Tags: ["L", "venue", "urgent"], Due: day(2026, 11, 20), Blocked: true, Status: "To do" })
   })
 
+  it("AC-20 stays on its card, and keeps what is typed, wherever Grist's cursor goes", async () => {
+    const { emulator } = setupFields()
+    fireEvent.doubleClick(await card(/Book the room/))
+    const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
+    fireEvent.change(await panel.findByLabelText("Notes"), { target: { value: "Room 4" } })
+    await act(async () => emulator.selectRow(2))
+    await act(async () => emulator.selectRow("new"))
+    fireEvent.click(panel.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(row(emulator, 1).Notes).toBe("Room 4"))
+  })
+
   it("AC-20 opens the selected card from its Open button, and Escape closes it without writing (#167)", async () => {
     const { emulator } = setupFields()
     fireEvent.click(await card(/Book the room/))

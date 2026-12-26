@@ -42,7 +42,7 @@ type GristWidgetMode = "empty" | "row" | "new-row"
 | --- | --- |
 | `empty` | No row selected (or section is empty). |
 | `row` | A real row is selected. `w.record` is non-null. |
-| `new-row` | The user is on the blank "create" row. |
+| `new-row` | The user is on the blank "create" row, or the section has no row to show. `w.record` is null. |
 
 Render branches against `mode` instead of combining `record == null` with other flags yourself.
 

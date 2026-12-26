@@ -24,7 +24,6 @@ import type {
 import { parseAccess } from "./derive"
 import {
   messageStream,
-  newRecordStream,
   optionsStream,
   recordsStream,
   recordStream,
@@ -272,18 +271,18 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
       () => give({ cells })
     )
   }
-  const receiveRecord = ({ record, mappings }: RecordPayload, patch: Partial<GristRuntimeState> = { isNewRecord: false }) => {
+  const receiveRecord = ({ record, mappings, isNew = false }: RecordPayload) => {
     const mapped = mappings ? { mappings } : {}
     if (!record) {
       given.record = ++reads.record
-      return update({ record: null, ...patch, ...mapped })
+      return update({ record: null, isNewRecord: isNew, ...mapped })
     }
     const id = record.id as number
     receive(
       "record",
       oneRow(record),
       async () => oneRow({ ...(await sectionView().fetchSelectedRecord(id, SHOWN)), id }),
-      (record) => update({ record, ...patch, ...mapped })
+      (record) => update({ record, isNewRecord: false, ...mapped })
     )
   }
   const receiveRecords = ({ records, mappings }: RecordsPayload) => {
@@ -299,7 +298,7 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
     if (showing) return
     showing = true
     const [record, records] = [recordStream.peek(), recordsStream.peek()]
-    if (record?.record) receiveRecord(record, {})
+    if (record?.record) receiveRecord(record)
     if (records) receiveRecords(records)
   }
 
@@ -327,10 +326,6 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
           interaction,
           grantedAccess: parseAccess(interaction?.access_level) ?? state.grantedAccess,
         })
-      }),
-      newRecordStream.subscribe(({ mappings }) => {
-        given.record = ++reads.record
-        update({ isNewRecord: true, ...(mappings ? { mappings } : {}) })
       }),
       messageStream.subscribe((msg) => {
         const theme = parseGristThemePayload(msg)

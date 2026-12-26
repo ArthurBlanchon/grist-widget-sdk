@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 
-import { defineGristWidget, GristWriteError, readGristCell, useMessages, useWidgetLanguage, type GristCell } from "grist-widget-sdk"
+import { defineGristWidget, GristWriteError, useMessages, useWidgetLanguage, type GristCell } from "grist-widget-sdk"
 import { gristBulkUpdateRecordAction } from "grist-widget-sdk/actions"
 
 import { cellLine, useCellLabels } from "@shared/grist/cell"
@@ -27,8 +27,8 @@ export const widget = defineGristWidget({
   columns: [{ name: "Target", title: "Column to set" }],
 })
 
-/** A change made: where, what was set, and what each row's cell held before, as Grist stores it. Once undone, how many cells were left. */
-type Done = { tableId: string; colId: string; set: GristCell; was: { id: number; held: unknown }[]; left?: number }
+/** A change made: where, and what each row's cell held before (`held`) and after (`kept`), as Grist stores it. Once undone, how many cells were left. */
+type Done = { tableId: string; colId: string; was: { id: number; held: unknown; kept: unknown }[]; left?: number }
 
 /** The cell already has the value to set. As the form reads it: "1,234" typed is a cell's 1234. */
 const has = (field: Field, cell: GristCell, set: GristCell) => (cell.kind === "empty" || "value" in cell) && sameValue(toValue(field, cell), toValue(field, set))
@@ -43,8 +43,9 @@ export default function App() {
   const colId = typeof w.mappings.Target === "string" ? w.mappings.Target : null
   const tableId = w.currentTableId
 
-  // The column read is the mapped one: never another's field for this column's cells.
-  const column = useTableColumns(w.listColumns, tableId, colId).get(colId ?? "")
+  const [done, setDone] = useState<Done | null>(null)
+  // The column read is the mapped one: never another's field for this column's cells. Read again after a change: Grist gives a new column its type with its first value.
+  const column = useTableColumns(w.listColumns, tableId, done ?? colId).get(colId ?? "")
   const field = useMemo(() => {
     const f = column && { ...fieldOf(column), shows: column.shows }
     // Files are a row's own: they are not set in bulk.
@@ -54,7 +55,6 @@ export default function App() {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [done, setDone] = useState<Done | null>(null)
   // A value typed for one column, its confirmation, its Undo and its error are not the next column's.
   const [typedFor, setTypedFor] = useState(colId)
   if (typedFor !== colId) {
@@ -110,16 +110,18 @@ export default function App() {
       // One action in Grist, so one undo there too. A cell that isn't what the count was made on refuses it all.
       const seen = change.map(({ id, cell }) => ({ id, cells: { [colId]: cell } }))
       await w.getTable(tableId).update(change.map(({ id }) => ({ id, fields: { [colId]: next } })), { seen, alert: false })
-      setDone({ tableId, colId, set: next, was: change.map(({ id }) => ({ id, held: held.get(id) })) })
+      // Not always the value sent: an empty column takes its type from it, and a column's own formula may clean it.
+      const kept = await stored(tableId, colId)
+      setDone({ tableId, colId, was: change.map(({ id }) => ({ id, held: held.get(id), kept: kept.get(id) })) })
     })
 
-  /** Puts back the cells that still hold what was set: a change made since is someone's. */
+  /** Puts back the cells that still hold what the change left there: another one made since is someone's. */
   const undo = (change: Done) =>
     run(async () => {
-      const { tableId, colId, set, was } = change
+      const { tableId, colId, was } = change
       const now = await stored(tableId, colId)
       const there = was.filter(({ id }) => now.has(id))
-      const back = there.filter(({ id }) => field && has(field, readGristCell(now.get(id), field.type), set))
+      const back = there.filter(({ id, kept }) => JSON.stringify(now.get(id)) === JSON.stringify(kept))
       if (back.length) await w.applyActions([gristBulkUpdateRecordAction(tableId, back.map(({ id }) => id), { [colId]: back.map(({ held }) => held) })], { alert: false })
       setDone({ ...change, left: there.length - back.length })
     })

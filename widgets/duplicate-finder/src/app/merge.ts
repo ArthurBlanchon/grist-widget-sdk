@@ -57,7 +57,7 @@ export async function planMerge(api: Reader, tableId: string, keep: number, remo
   const columns = new Map((await api.listColumns(tableId)).map((c) => [c.colId, c]))
   const fill: Record<string, unknown> = {}
   const data: unknown[] = []
-  // Every column Grist sent, those listColumns() leaves out (a "created by") too; a helper column is hidden with the one it serves.
+  // Every column Grist sent; a helper column is hidden with the one it serves.
   for (const [colId, values] of Object.entries(own)) {
     if (colId.startsWith("gristHelper_")) continue
     const column = columns.get(colId)

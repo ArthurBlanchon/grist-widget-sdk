@@ -36,6 +36,7 @@ const doc = (rows = ROWS): GristReplicaDocument => ({
         Total: { type: "Numeric", label: "Total", colRef: 6, isFormula: true, formula: "$Hours * 2" },
         Owner: { type: "Ref:People", label: "Owner", colRef: 7, visibleColRef: 20 },
         Start: { type: "DateTime:UTC", label: "Start", colRef: 8 },
+        New: { type: "Any", label: "New", colRef: 9, isFormula: true, formula: "" },
       },
       rows,
     },
@@ -169,6 +170,30 @@ describe("Bulk editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }))
     expect(await screen.findByText("1 row was left as it is: its cell changed since.")).toBeInTheDocument()
     expect(cells(emulator, "Status")).toEqual(["To do", "Blocked"])
+  })
+
+  it("AC-5 empties a new column again, which Grist made a number column when it was set, and sets it as one", async () => {
+    const { emulator } = setup("New")
+    const table = emulator.grist!.getTable("Table1")
+    // What Grist does with the first value of an empty column, which the emulator doesn't model: it guesses a type.
+    vi.spyOn(emulator.grist!, "getTable").mockReturnValueOnce({
+      ...table,
+      update: async () => {
+        Object.assign(emulator.state.tables.get("Table1")!.columns.New!, { type: "Numeric", isFormula: false })
+        act(() => [1, 2, 3].forEach((id) => emulator.mutate.updateRow("Table1", id, { New: 1234.5 })))
+      },
+    })
+    const set = async (value: string) => {
+      fireEvent.change(await screen.findByLabelText("New value for New"), { target: { value } })
+      fireEvent.click(screen.getByRole("button", { name: "Set it on 3 rows…" }))
+      fireEvent.click(screen.getByRole("button", { name: "Yes, set it" }))
+      await screen.findByText("3 rows updated.")
+    }
+    await set("1,234.50")
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }))
+    await waitFor(() => expect(cells(emulator, "New")).toEqual([null, null, null]))
+    await set("7.50")
+    expect(cells(emulator, "New")).toEqual([7.5, 7.5, 7.5])
   })
 
   it("AC-5 puts text held in a date column back as that text", async () => {

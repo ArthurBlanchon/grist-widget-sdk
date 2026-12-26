@@ -423,6 +423,15 @@ describe("listColumns", () => {
     )
   })
 
+  it("lists a column people fill in though its default is NOW() or the user", async () => {
+    const doc = presets.todoList()
+    Object.assign(doc.tables.Tasks!.columns!, { due: { type: "Date", formula: "NOW()" }, owner: { type: "Text", formula: "user.Name" } })
+    const { w } = renderProbe({ requiredAccess: "full" }, { emulator: { document: doc } })
+    await untilReady(w)
+    const types = new Map((await w().listColumns("Tasks")).map((c) => [c.colId, c.type]))
+    expect([types.get("due"), types.get("owner")]).toEqual(["Date", "Text"])
+  })
+
   it("gives each column's settings, and the column a reference shows", async () => {
     const doc = presets.todoList()
     const tasks = doc.tables.Tasks!

@@ -558,6 +558,14 @@
   ],
   "grist-widget-sdk/app": [
     {
+      "name": "defineFirstScreen",
+      "kind": "function",
+      "summary": "The screen a widget shows in its place until its required columns are chosen, and where it proposes them: `App.tsx` exports it as `FirstScreen`. What it takes comes with this function, so a widget without one is no larger.",
+      "signatures": [
+        "defineFirstScreen(Screen: ComponentType<FirstScreenProps>): GristFirstScreen"
+      ]
+    },
+    {
       "name": "DeployChannel",
       "kind": "type",
       "summary": "Where a deployed build is being served from."
@@ -576,6 +584,16 @@
       "summary": "A served URL's channel, and the base path its channels share: what `parseDeployPath` returns."
     },
     {
+      "name": "FirstScreenProps",
+      "kind": "type",
+      "summary": "What a widget's first screen gets, beside `useGrist()`."
+    },
+    {
+      "name": "GristFirstScreen",
+      "kind": "type",
+      "summary": "What a widget exports as `FirstScreen`: `defineFirstScreen()` makes it."
+    },
+    {
       "name": "GristWidgetApp",
       "kind": "function",
       "summary": "The tree `mountGristWidget` renders, as a component: for a test, or for a page that manages its own React root.",
@@ -591,7 +609,7 @@
     {
       "name": "GristWidgetEntry",
       "kind": "type",
-      "summary": "A widget's entry module, `src/app/App.tsx`, as `import * as entry` gives it: the widget as its default export, its declaration as `widget`, and optionally its `Settings`, and its own `Alerts`, `LocalDevPage` and `ReleasePage`."
+      "summary": "A widget's entry module, `src/app/App.tsx`, as `import * as entry` gives it: the widget as its default export, its declaration as `widget`, and optionally its `Settings`, its `FirstScreen`, and its own `Alerts`, `LocalDevPage` and `ReleasePage`."
     },
     {
       "name": "MountedGristWidget",

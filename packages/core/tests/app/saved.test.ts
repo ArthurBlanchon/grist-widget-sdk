@@ -109,17 +109,19 @@ it("saves by itself only in the place of a page closed without access, just now,
   const { justGranted, noteClosing, save } = await opened("/widgets/board/v0/")
   const clock = vi.spyOn(Date, "now").mockReturnValue(0)
   /** What the page opened that long after one closed without access finds, 300 ms into its life. */
-  const openedAfter = (gap: number) => {
+  const openedAfter = (gap: number, within?: number) => {
     noteClosing()
     clock.mockReturnValue(Date.now() + gap + 300)
     vi.stubGlobal("performance", { now: () => 300 })
-    return justGranted()
+    return justGranted(within)
   }
   expect(justGranted()).toBe(false)
   expect(openedAfter(10)).toBe(true)
   expect(justGranted()).toBe(false)
   // Another document, opened in the same tab: 200 ms at the least in Grist.
   expect(openedAfter(200)).toBe(false)
+  // The columns someone has just agreed to are waited for longer (first-screen.tsx).
+  expect(openedAfter(200, 1000)).toBe(true)
   // Another person's tab, which nobody is looking at.
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden")
   expect(openedAfter(10)).toBe(false)

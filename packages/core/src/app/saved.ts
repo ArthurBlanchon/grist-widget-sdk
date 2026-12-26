@@ -163,15 +163,15 @@ export function noteClosing(): void {
  * later. Another document opened in the same tab takes Grist hundreds of them,
  * and a tab in the background is another person's. True once. Never on opening
  * the document again, nor from an Undo of the save, whose page has no storage to
- * write in.
+ * write in. `within`: how many milliseconds later at most.
  */
-export function justGranted(): boolean {
+export function justGranted(within = 50): boolean {
   try {
     const [at, address] = sessionStorage.getItem(CLOSED)?.split(" ") ?? []
     sessionStorage.removeItem(CLOSED)
     // On the clock of the note: `performance.timeOrigin` may not count the time the computer slept.
     const opened = Date.now() - performance.now()
-    return document.visibilityState === "visible" && address === PAGE.address && Math.abs(opened - Number(at)) < 50
+    return document.visibilityState === "visible" && address === PAGE.address && Math.abs(opened - Number(at)) < within
   } catch {
     return false
   }

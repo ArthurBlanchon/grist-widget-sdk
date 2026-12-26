@@ -20,6 +20,7 @@ export {
   type MountGristWidgetConfig,
   type MountedGristWidget,
 } from "./mount-grist-widget"
+export { defineFirstScreen, type FirstScreenProps, type GristFirstScreen } from "./first-screen"
 export { useTheme, type ResolvedWidgetTheme, type UseThemeResult, type WidgetTheme } from "./widget-theme"
 export { deployChannelLabel, parseDeployPath, type DeployChannel, type DeployPath } from "./deploy-path"
 export { useReleasedVersions, type ReleasedVersion, type UseReleasedVersionsResult } from "./released-versions"

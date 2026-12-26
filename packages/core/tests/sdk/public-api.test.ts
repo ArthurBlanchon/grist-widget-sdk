@@ -59,7 +59,7 @@ const ACTIONS = [
   "gristUpdateRecordAction",
 ]
 
-const APP = ["mountGristWidget", "GristWidgetApp", "useTheme", "parseDeployPath", "deployChannelLabel", "useReleasedVersions"]
+const APP = ["mountGristWidget", "GristWidgetApp", "defineFirstScreen", "useTheme", "parseDeployPath", "deployChannelLabel", "useReleasedVersions"]
 
 const EMULATOR = [
   "createGristEmulator",

@@ -42,6 +42,46 @@ renders once they are mapped. Mappings can change at any time: the widget
 re-renders with the new ones, nothing to reload. The declared columns
 themselves are read once, when the widget starts.
 
+### A first screen of your own
+
+A widget can propose the columns itself, in the place of that page:
+`App.tsx` exports a `FirstScreen`, made by `defineFirstScreen()`.
+
+```tsx
+import { useState } from "react"
+import { useGrist } from "grist-widget-sdk"
+import { defineFirstScreen } from "grist-widget-sdk/app"
+
+export const FirstScreen = defineFirstScreen(({ preview, choose, asking }) => {
+  const w = useGrist()
+  const [Title, setTitle] = useState("")
+  if (w.readOnly) return <p>Someone who can edit this document has to choose the columns.</p>
+  if (asking) return <p>Click Accept in Grist's panel.</p>
+  return (
+    <>
+      <select aria-label="Title" value={Title} onChange={(e) => setTitle(e.target.value)}>
+        <option value="" disabled>Choose a column</option>
+        {Object.keys(w.records?.[0]?.cells ?? {}).map((id) => <option key={id}>{id}</option>)}
+      </select>
+      <button disabled={!Title} onClick={() => choose({ Title })}>Use this column</button>
+      {Title ? preview({ Title }) : null}
+    </>
+  )
+})
+```
+
+- **`preview(mappings)`** is the widget itself with these columns, on the
+  person's own rows. Nothing in it can be clicked, and the SDK refuses all
+  it would write.
+- **`choose(mappings)`** writes them, once, and the widget opens. Only a
+  widget with full access can: one that only reads asks for it in Grist's
+  panel, for that write alone. The screen says so while `asking`, and
+  `stopAsking()` takes the request away. It resolves to `false` when several
+  copies of the widget wait for their columns on the same table: the person
+  then chooses in Grist's panel.
+- Columns chosen in Grist's panel always win, and a widget whose columns are
+  mapped never shows this screen.
+
 ## Read under your names
 
 ```tsx

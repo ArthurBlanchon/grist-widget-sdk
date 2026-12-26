@@ -321,6 +321,7 @@ const DETACHED: GristContextValue = (() => {
     start: () => () => {},
     reload: async () => {},
     update: () => {},
+    askShown: () => {},
   }
   return { runtime, api: createGristApi(runtime) }
 })()

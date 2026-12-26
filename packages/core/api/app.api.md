@@ -9,6 +9,9 @@ import * as react from 'react';
 import { ReactNode } from 'react';
 
 // @public
+export function defineFirstScreen(Screen: ComponentType<FirstScreenProps>): GristFirstScreen;
+
+// @public
 export type DeployChannel = {
     kind: "latest";
 } | {
@@ -31,6 +34,25 @@ export type DeployPath = {
 };
 
 // @public
+export type FirstScreenProps = {
+    preview: (mappings: GristWidgetColumnMap) => ReactNode;
+    mapped: GristWidgetColumnMap;
+    full: boolean;
+    choose: (mappings: GristWidgetColumnMap) => Promise<boolean>;
+    asking: boolean;
+    stopAsking: () => void;
+    writing: GristWidgetColumnMap | null;
+};
+
+// @public
+export type GristFirstScreen = ComponentType<{
+    App: ComponentType;
+    children: ReactNode;
+}> & {
+    told: (columns: GristColumnsToMap | undefined) => GristColumnsToMap | undefined;
+};
+
+// @public
 export function GristWidgetApp(input: GristWidgetAppProps): react.JSX.Element;
 
 // @public
@@ -43,6 +65,7 @@ export type GristWidgetAppProps = {
         children: ReactNode;
     }> | null;
     Settings?: ComponentType;
+    FirstScreen?: GristFirstScreen;
     LocalDevPage?: ComponentType;
     ReleasePage?: ComponentType<{
         channel: DeployChannel;
@@ -57,6 +80,7 @@ export type GristWidgetEntry = {
     WIDGET_METADATA?: GristWidgetMetadata;
     Alerts?: GristWidgetAppProps["Alerts"];
     Settings?: GristWidgetAppProps["Settings"];
+    FirstScreen?: GristWidgetAppProps["FirstScreen"];
     LocalDevPage?: GristWidgetAppProps["LocalDevPage"];
     ReleasePage?: GristWidgetAppProps["ReleasePage"];
 };

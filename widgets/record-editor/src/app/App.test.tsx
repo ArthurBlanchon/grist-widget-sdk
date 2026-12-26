@@ -278,6 +278,29 @@ describe("Record editor", () => {
     await waitFor(() => expect(row(emulator, 2)).toMatchObject({ Title: "Quick" }))
   })
 
+  it("AC-7 keeps what is typed in a field while its save is on its way, then saves it", async () => {
+    const { emulator } = setup()
+    await screen.findByLabelText("Title")
+    const table = emulator.grist!.selectedTable
+    let release!: () => void
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const update = vi.fn(async (...given: Parameters<typeof table.update>) => {
+      await held
+      return table.update(...given)
+    })
+    vi.spyOn(emulator.grist!, "selectedTable", "get").mockReturnValue({ ...table, update })
+    type("Title", "First")
+    save()
+    await waitFor(() => expect(update).toHaveBeenCalled())
+    type("Title", "Second")
+    release()
+    await waitFor(() => expect(row(emulator, 1)?.Title).toBe("First"))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled())
+    expect(screen.getByLabelText("Title")).toHaveValue("Second")
+    save()
+    await waitFor(() => expect(row(emulator, 1)?.Title).toBe("Second"))
+  })
+
   it("AC-8 adds a row from an empty form, and selects it", async () => {
     const { emulator } = setup()
     await screen.findByLabelText("Title")

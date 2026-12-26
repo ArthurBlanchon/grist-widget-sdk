@@ -3,6 +3,7 @@ import { defineMessages } from "@shared/i18n"
 export const messages = defineMessages({
   en: {
     loading: "Reading the column…",
+    gone: "The column “{column}” was not found in this table. If it was removed, choose another one in the widget's panel in Grist.",
     scope: { one: "Applies to the {n} row this section shows (its filters included).", other: "Applies to the {n} rows this section shows (its filters included)." },
     newValue: "New value for {column}",
     readOnly: "{column} is calculated by a formula: it can't be set.",
@@ -27,6 +28,7 @@ export const messages = defineMessages({
   },
   fr: {
     loading: "Lecture de la colonne…",
+    gone: "La colonne « {column} » n'a pas été trouvée dans cette table. Si elle a été supprimée, choisissez-en une autre dans le panneau du widget dans Grist.",
     scope: { one: "S'applique à {n} ligne que montre cette section (filtres compris).", other: "S'applique aux {n} lignes que montre cette section (filtres compris)." },
     newValue: "Nouvelle valeur de {column}",
     readOnly: "{column} est calculée par une formule : elle ne peut pas être modifiée.",

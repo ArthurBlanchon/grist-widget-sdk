@@ -145,17 +145,18 @@ export default function App() {
   const statusColId = typeof w.mappings.Status === "string" ? w.mappings.Status : null
   const { applyActions } = w
   const [schemaVersion, setSchemaVersion] = useState(0)
-  const tableColumns = useTableColumns(w.listColumns, tableId, schemaVersion)
+  const table = useTableColumns(w.listColumns, tableId)
+  const tableColumns = table.columns
   const statusColumn = (statusColId && tableColumns.get(statusColId)) || null
   const isChoice = statusColumn?.type === "Choice"
   // A Reference Status (#184): the referenced table's rows are the columns, named as the reference shows them.
-  const refStatuses = useRefStatuses(statusColumn, [w.records, schemaVersion])
+  const { refStatuses, refUnread } = useRefStatuses(statusColumn, [w.records, schemaVersion])
   const choices = useMemo(
     () =>
       isChoice ? normalizeGristChoiceListEntries(statusColumn?.widgetOptions).map((c) => c.value) : refStatuses ? refStatuses.rows.map((r) => r.label) : [],
     [isChoice, statusColumn, refStatuses],
   )
-  // Until the referenced table is read, a status can't be written as its row: moves and new cards wait.
+  // Until the referenced table is read, a status can't be written as its row: new cards, and moves to another column, wait.
   const refPending = Boolean(statusColumn?.type?.startsWith("Ref:")) && !refStatuses
   /** A status or a lane as text to write: what stands for a hidden cell or an error is no value for a card. */
   const written = (name: string): string => {
@@ -276,6 +277,9 @@ export default function App() {
     }
   }
 
+  /** What went wrong: the last change, or a table without which the board isn't whole. */
+  const said = [error, table.error, refUnread && t("statusesUnread", { error: refUnread })].filter((why) => why !== null)
+
   /** A column's cards, in the order the board shows them. */
   const columnCards = (status: string) => {
     const inColumn = cards.filter((c) => c.status === status)
@@ -288,7 +292,7 @@ export default function App() {
    * one: past the 50 a column shows, it stays in view.
    */
   async function moveCard(card: Card, status: string, beforeId: number | null = null, lane: string | null = laneOf(card)) {
-    if (refPending) return
+    if (refPending && status !== card.status) return
     const sameCell = card.status === status && (lane === null || lane === card.lane)
     const cell = columnCards(status).filter((c) => c.id !== card.id && (lane === null || c.lane === lane))
     const position = hasPosition ? positionAt(cell, beforeId) : null
@@ -324,7 +328,7 @@ export default function App() {
   function addColumn(e: FormEvent) {
     e.preventDefault()
     const name = newColumn.trim()
-    if (!name || columns.includes(name)) return
+    if (!name || refPending || columns.includes(name)) return
     setNewColumn("")
     // On a Choice column, the new column is a new choice: cards moved there hold a valid value.
     // On a Reference Status, the new column is a new row of the referenced table.
@@ -344,7 +348,6 @@ export default function App() {
         await applyActions([
           gristModifyColumnAction(tableId, statusColId, { widgetOptions: JSON.stringify({ ...options, choices: [...stored, name] }) }),
         ])
-        setSchemaVersion((v) => v + 1)
         await w.patchWidgetOptions({ columns: [...columns, name] })
       })
       return
@@ -395,6 +398,7 @@ export default function App() {
     const [kind, status] = [choice.slice(0, 4), choice.slice(4)]
     const target = kind === "col:" ? status : card.status
     const beforeId = choice === "top" ? (column[0]?.id ?? null) : null
+    if (refPending && target !== card.status) return
     setAnnouncement(t("moved", { title: card.title, status: target || t("noStatus") }))
     void moveCard(card, target, beforeId)
   }
@@ -447,7 +451,7 @@ export default function App() {
       return
     }
     const target = neighbour(shownColumns, card.status, key === "ArrowLeft" ? -1 : 1)
-    if (target === null) return
+    if (target === null || refPending) return
     focusAfterMove.current = { id: card.id, status: target }
     setAnnouncement(t("moved", { title: card.title, status: target || t("noStatus") }))
     void moveCard(card, target)
@@ -907,13 +911,13 @@ export default function App() {
         </div>
       ) : null}
 
-      {error || collisions.length > 0 ? (
+      {said.length > 0 || collisions.length > 0 ? (
         <div className="flex flex-col gap-2 px-4 pt-3">
-          {error ? (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
+          {said.map((why) => (
+            <Alert key={why} variant="destructive">
+              <AlertDescription>{why}</AlertDescription>
             </Alert>
-          ) : null}
+          ))}
           {collisions.map(({ column, fields }) => (
             <Alert key={column} variant="destructive">
               <AlertDescription>{t("mappingCollision", { column, fields: fields.join(", ") })}</AlertDescription>
@@ -983,7 +987,7 @@ export default function App() {
           key={w.record.id}
           title={fromRows.find((c) => c.id === w.record?.id)?.title ?? t("untitled")}
           rowId={w.record.id}
-          columns={tableColumns}
+          columns={table}
           onClose={() => setPanelOpen(false)}
           onDelete={async () => {
             const title = fromRows.find((c) => c.id === w.record?.id)?.title ?? ""
@@ -1000,17 +1004,18 @@ export default function App() {
 /**
  * A Reference Status's table (#184): its rows in its order, each named by the
  * column the reference shows (its row id without one to read), read again when
- * `version` changes. Null for any other Status.
+ * `version` changes. Null for any other Status; `refUnread` says why it
+ * couldn't be read.
  */
 function useRefStatuses(
   statusColumn: GristColumnInfo | null,
   version: readonly unknown[],
-): { tableId: string; visibleCol: string | null; rows: { id: number; label: string }[] } | null {
+): { refStatuses: { tableId: string; visibleCol: string | null; rows: { id: number; label: string }[] } | null; refUnread: string | null } {
   const { fetchRows, mappedRecords } = widget.useGrist()
   const type = statusColumn?.type ?? ""
   const refTable = type.startsWith("Ref:") ? type.slice(4) : null
   const visibleCol = statusColumn?.visibleCol ?? null
-  const [read, setRead] = useState<{ tableId: string; rows: { id: number; label: string }[] } | null>(null)
+  const [read, setRead] = useState<{ tableId: string; rows?: { id: number; label: string }[]; error?: unknown } | null>(null)
   useEffect(() => {
     if (!refTable) return
     let live = true
@@ -1018,7 +1023,7 @@ function useRefStatuses(
       (rows) =>
         live &&
         setRead({ tableId: refTable, rows: rows.map((r) => ({ id: r.id, label: refName(r.id, visibleCol ? r.cells[visibleCol] : undefined) })) }),
-      () => live && setRead(null),
+      (error: unknown) => live && setRead({ tableId: refTable, error }),
     )
     return () => {
       live = false
@@ -1027,10 +1032,11 @@ function useRefStatuses(
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchRows, refTable, visibleCol, ...version])
   return useMemo(() => {
-    if (!refTable || read?.tableId !== refTable) return null
+    if (!refTable || read?.tableId !== refTable) return { refStatuses: null, refUnread: null }
+    if (!read.rows) return { refStatuses: null, refUnread: read.error instanceof Error ? read.error.message : String(read.error) }
     // As the cards name them first: a name hidden in its own table still shows in the rows that refer to it.
     const named = new Map((mappedRecords ?? []).flatMap(({ cells: { Status } }) => (Status?.kind === "ref" ? [[Status.value, groupText(Status)] as const] : [])))
-    return { tableId: refTable, visibleCol, rows: read.rows.map((r) => ({ id: r.id, label: named.get(r.id) ?? r.label })) }
+    return { refStatuses: { tableId: refTable, visibleCol, rows: read.rows.map((r) => ({ id: r.id, label: named.get(r.id) ?? r.label })) }, refUnread: null }
   }, [refTable, visibleCol, read, mappedRecords])
 }
 
@@ -1048,14 +1054,14 @@ function columnsOf(order: readonly string[], choices: readonly string[] | null, 
 function useBoardColumns(): ListItem[] {
   const w = widget.useGrist()
   const t = useMessages(messages)
-  const tableColumns = useTableColumns(w.listColumns, w.currentTableId)
+  const { columns: tableColumns, reading } = useTableColumns(w.listColumns, w.currentTableId)
   const statusColumn = typeof w.mappings.Status === "string" ? tableColumns.get(w.mappings.Status) : undefined
-  const refStatuses = useRefStatuses(statusColumn ?? null, [w.records])
+  const { refStatuses, refUnread } = useRefStatuses(statusColumn ?? null, [w.records])
   const options = statusColumn?.type === "Choice" ? statusColumn.widgetOptions : undefined
   const choices = refStatuses ? refStatuses.rows.map((r) => r.label) : statusColumn?.type === "Choice" ? normalizeGristChoiceListEntries(options).map((c) => c.value) : null
   const { order, colours } = settings.read(w.widgetOptions).board
   // Until the table's columns are read, and a Reference's rows, their order isn't known.
-  if (tableColumns.size === 0 || (statusColumn?.type?.startsWith("Ref:") && !refStatuses)) return []
+  if (reading || (statusColumn?.type?.startsWith("Ref:") && !refStatuses && !refUnread)) return []
   const columns = columnsOf(order, choices, (w.mappedRecords ?? []).map((row) => groupText(row.cells.Status)))
   const styles = choiceStyles(options)
   return columns.map((id) => ({ id, name: id || t("noStatus"), dot: columnPaint(id, { styles, columns, colours }).dot }))

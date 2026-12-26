@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react"
 
-import type { GristColumnInfo } from "grist-widget-sdk"
+import { useGrist, useMessages, type GristColumnInfo } from "grist-widget-sdk"
 
 import type { Field } from "./fields"
+import { messages } from "./messages"
 
 /**
  * A row's form (form.tsx, record-sheet.tsx) as the widget's settings set it
@@ -38,26 +39,31 @@ export function formColumns(columns: ReadonlyMap<string, GristColumnInfo>, field
     .map((colId) => columns.get(colId)!)
 }
 
-/** The table's columns by id: their types, names and options, read once and again when `version` changes. */
-export function useTableColumns(
-  listColumns: (tableId: string) => Promise<GristColumnInfo[]>,
-  tableId: string | null | undefined,
-  version: unknown = 0,
-): ReadonlyMap<string, GristColumnInfo> {
-  const [read, setRead] = useState<{ tableId: string; columns: ReadonlyMap<string, GristColumnInfo> } | null>(null)
+/** Once `reading` is over, a column that isn't in `columns` isn't in the table; with none at all, `error` says that they couldn't be read. */
+export type TableColumns = { columns: ReadonlyMap<string, GristColumnInfo>; reading: boolean; error: string | null }
+
+/**
+ * The table's columns by id: their types, names and options. Read again when
+ * `version` changes, and after each write: Grist gives a new column its type
+ * with its first value.
+ */
+export function useTableColumns(listColumns: (tableId: string) => Promise<GristColumnInfo[]>, tableId: string | null | undefined, version: unknown = 0): TableColumns {
+  const g = useMessages(messages)
+  const writing = useGrist().actionStatus === "running"
+  const [read, setRead] = useState<{ tableId: string; version: unknown; columns: ReadonlyMap<string, GristColumnInfo> } | null>(null)
   useEffect(() => {
-    if (!tableId) return
+    if (!tableId || writing) return
     let live = true
-    listColumns(tableId).then(
-      (cols) => live && setRead({ tableId, columns: new Map(cols.map((c) => [c.colId, c])) }),
-      // A read that fails keeps the columns already read: another table's never show.
-      () => undefined,
-    )
+    // A read that fails gives none: the columns already read stay, and another table's never show.
+    const show = (cols: GristColumnInfo[]) =>
+      live && setRead((was) => ({ tableId, version, columns: !cols.length && was?.tableId === tableId ? was.columns : new Map(cols.map((c) => [c.colId, c])) }))
+    listColumns(tableId).then(show, () => show([]))
     return () => {
       live = false
     }
-  }, [listColumns, tableId, version])
-  return read && read.tableId === tableId ? read.columns : NO_COLUMNS
+  }, [listColumns, tableId, version, writing])
+  const known = read?.tableId === tableId ? read : null
+  return { columns: known?.columns ?? NO_COLUMNS, reading: known?.version !== version, error: known?.columns.size === 0 ? g("noColumns") : null }
 }
 
 const NO_COLUMNS: ReadonlyMap<string, GristColumnInfo> = new Map()

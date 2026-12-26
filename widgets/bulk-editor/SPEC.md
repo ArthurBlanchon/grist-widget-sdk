@@ -58,13 +58,17 @@ Grist's metadata, and the table is read before a change, for its Undo.
   one action, on the column it changed: it is not offered once another
   column is mapped. A cell that no longer holds what the change left in it
   (Grist may store another value than the one typed) was changed since: it
-  is left as it is, and the widget says how many are.
+  is left as it is, and the widget says how many are. When the table can't
+  be read just after the change, the widget says the change is made, without
+  an Undo.
 - **AC-6** Given a number column and something that Grist's own cell would
   not read as a number, in the document's locale ("1,234" is 1234 in an
   English document, 1.234 in a French one), or a date outside the years 1 to
   9999, the widget says so and can't apply it.
 - **AC-7** Given a formula column, the widget says it can't be set.
-- **AC-8** Given a write that Grist refuses, the widget shows the error.
+- **AC-8** Given a write that Grist refuses, the widget shows the error. Given
+  a mapped column that is no longer in the table, or columns that can't be
+  read, it says so, beside an error already shown.
 - **AC-9** Given a browser that prefers French, the widget's text is in
   French.
   (no test: copy, and the language is picked once for every widget, a

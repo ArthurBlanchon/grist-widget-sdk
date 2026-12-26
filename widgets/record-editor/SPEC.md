@@ -32,7 +32,8 @@ its panel, Data): while its section follows none, it says so.
 | Fields | Any, several columns | no | the columns the form shows, in this order. Up to version 0.3.0, map at least one; from 0.4.0, with none mapped, the form shows every column of the table, chosen and ordered in the widget's settings |
 
 Each field takes its type, label, choices and referenced table from its
-Grist column, read with `listColumns`.
+Grist column, read with `listColumns`, and again after each write: Grist
+gives a new column its type with its first value.
 
 | Grist type | Field |
 | --- | --- |
@@ -104,7 +105,8 @@ set by the SDK, about 1 KB.
 - **AC-13** Given no column mapped to Fields, the form shows every column
   of the table, read from the table itself, in the order set in the
   settings and without the fields hidden there; Save writes the cells
-  changed, and only them.
+  changed, and only them. When the columns can't be read, the form and the
+  settings say so.
 - **AC-14** Given no column mapped to Fields, the Settings view (the
   widget's settings icon, or Grist's "Open configuration") shows or hides
   each field and moves it up or down, for everyone; with Fields mapped, it

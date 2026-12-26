@@ -672,6 +672,16 @@ describe("Kanban board", () => {
     await waitFor(() => expect(row(emulator, 3).Status).toBe(2))
   })
 
+  it("AC-34 says that the referenced table can't be read, so that no card can move, and shows its cards", async () => {
+    const { emulator } = setupRef()
+    const docApi = emulator.grist!.docApi
+    const { fetchTable } = docApi
+    vi.spyOn(docApi, "fetchTable").mockImplementation((id: string) => (id === "Stages" ? Promise.reject(new Error("no access")) : fetchTable(id)))
+    expect(await screen.findByText("The table the columns come from could not be read, so no card can be added or change column: no access")).toBeInTheDocument()
+    fireEvent.keyDown(within(column("Building")).getByRole("button", { name: /Sketch the logo/ }), { key: "ArrowRight", altKey: true })
+    expect(screen.queryByText("Sketch the logo moved to Shipped")).not.toBeInTheDocument()
+  })
+
   it("AC-34 adds a column as a row of the referenced table (#184)", async () => {
     const { emulator } = setupRef()
     await screen.findByRole("region", { name: "Backlog" })

@@ -684,6 +684,41 @@ describe("AC-13, AC-14 no field mapped: every column, set in the settings", () =
     expect(row(emulator, 1)).toMatchObject({ Title: "Fix the boiler", Tags: ["L", "urgent"], Hours: 3 })
   })
 
+  it("AC-13 says, in a new row's form and in the settings, that the table's columns can't be read", async () => {
+    const empty = document()
+    empty.tables.Interventions!.rows = []
+    for (const View of [App, Settings]) {
+      const { emulator } = renderWithGrist(<View />, { widget, emulator: { document: empty, widgetInteraction: { access_level: "full" } } })
+      const docApi = emulator.grist!.docApi
+      const { fetchTable } = docApi
+      vi.spyOn(docApi, "fetchTable").mockImplementation((id: string) => (id === "_grist_Tables_column" ? Promise.reject(new Error("connection lost")) : fetchTable(id)))
+      if (View === App) fireEvent.click(await screen.findByRole("button", { name: "New" }))
+      expect(await screen.findByText(/No column of this table could be read/)).toBeInTheDocument()
+      cleanup()
+    }
+  })
+
+  it("AC-13 fills in a new column twice, whose type Grist guessed from the first value", async () => {
+    const doc = document()
+    doc.tables.Interventions!.columns!.Cost = { type: "Any", label: "Cost", colRef: 12, isFormula: true, formula: "" }
+    const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+    emulator.selectRow(1)
+    await screen.findByLabelText("Cost")
+    // The emulator doesn't model the guess.
+    const table = emulator.grist!.selectedTable
+    const update = vi.fn(table.update).mockImplementationOnce(async () => {
+      Object.assign(emulator.state.tables.get("Interventions")!.columns.Cost!, { type: "Numeric", isFormula: false })
+      emulator.mutate.updateRow("Interventions", 1, { Cost: 12.5 })
+    })
+    vi.spyOn(emulator.grist!, "selectedTable", "get").mockReturnValue({ ...table, update })
+    type("Cost", "12.50")
+    save()
+    await waitFor(() => expect(screen.getByLabelText("Cost")).toHaveAttribute("inputmode", "decimal"))
+    type("Cost", "13.50")
+    save()
+    await waitFor(() => expect(row(emulator, 1)).toMatchObject({ Cost: 13.5 }))
+  })
+
   it("AC-16 says that the access rules hide a cell, with nothing to edit, and Save leaves it alone", async () => {
     // ["C"] is how Grist stores a cell it hides from this person, whatever its column's type.
     const doc = document()

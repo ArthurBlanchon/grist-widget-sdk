@@ -34,6 +34,8 @@ type Drawn = {
   options: Readonly<Record<string, unknown>>
   /** The table's columns, for a form's fields. */
   columns: ReadonlyMap<string, GristColumnInfo>
+  /** Why they couldn't be read. */
+  unread: string | null
   /** Writes options of the widget: `undefined` takes one back to its default. */
   save: (patch: Record<string, unknown>) => void
   refused: string | null
@@ -52,7 +54,7 @@ export function settingsView<S extends Readonly<Record<string, AnySetting<string
     const [saving, setSaving] = useState<readonly Record<string, unknown>[]>([])
     const options = Object.assign({}, w.widgetOptions, ...saving) as Record<string, unknown>
     // Reading them brings the document's locale too, which a number is typed in, to a widget saved in the document.
-    const columns = useTableColumns(w.listColumns, Object.values(settings.all).some((s) => s.kind === "list" || s.kind === "number") ? w.currentTableId : null)
+    const { columns, error: unread } = useTableColumns(w.listColumns, Object.values(settings.all).some((s) => s.kind === "list" || s.kind === "number") ? w.currentTableId : null)
     // A list is a group of its own.
     const groups: { title?: string; of: [string, AnySetting<string>][] }[] = []
     for (const entry of Object.entries(settings.all)) {
@@ -67,6 +69,7 @@ export function settingsView<S extends Readonly<Record<string, AnySetting<string
       locked: w.readOnly || w.optionsIssue !== null,
       options,
       columns,
+      unread,
       save: (patch) => {
         setRefused(null)
         setSaving((before) => [...before, patch])
@@ -328,7 +331,7 @@ function TableColumns({ mapped, hint, setting, ...props }: ListProps & { mapped?
     return { id, name: field.label, fixed: { formRequired: off || !mayRequire ? false : undefined, formReadOnly: off ? false : field.kind === "readonly" || undefined } }
   })
   const said = placed ? hint : setting.hint
-  return <Items {...props} setting={{ ...setting, each: OF_A_FIELD }} t={props.g as GristTranslate} hint={said && props.t(said)} items={items} placed={placed} />
+  return <Items {...props} setting={{ ...setting, each: OF_A_FIELD }} t={props.g as GristTranslate} hint={props.unread ?? (said && props.t(said))} items={items} placed={placed} />
 }
 
 /** The items, under a line that names each column of controls. `placed`: which are shown, and in what order, is set elsewhere. */

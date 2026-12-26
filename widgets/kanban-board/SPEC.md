@@ -205,7 +205,9 @@ SDK, about 1 KB; budget 171 KB.
   by its row's number when that is empty or hidden, "No status" first when a
   card has none. A move writes the row's reference, or none in "No status",
   and adding a column adds a row to the referenced table. The
-  columns take the theme's colours in turn, as a table has no colours.
+  columns take the theme's colours in turn, as a table has no colours. When
+  that table can't be read, the board says so: its cards show, and none can
+  be added or change column.
 - **AC-35** Given the card form's fields in the widget's settings, each with
   a switch and arrows to move it up or down, the panel shows the fields
   switched on, in that order: the saved order first, then the table's other

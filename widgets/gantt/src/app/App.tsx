@@ -74,7 +74,8 @@ export default function App() {
   const [openId, setOpenId] = useState<number | null>(null)
   // Read again each time a task opens: Grist sends a widget only its mapped columns, so a
   // column added or renamed since shows up in the next panel opened.
-  const columns = useTableColumns(w.listColumns, tableId, openId)
+  const table = useTableColumns(w.listColumns, tableId, openId)
+  const { columns } = table
   const { setCursorPosition } = w
   const openTask = useCallback(
     (id: string) => {
@@ -235,7 +236,7 @@ export default function App() {
           key={openId}
           title={tasks.find((task) => task.id === openId)?.title ?? t("untitled")}
           rowId={openId}
-          columns={columns}
+          columns={table}
           onClose={() => setOpenId(null)}
           onDelete={() => w.table.destroy(openId)}
           t={t}

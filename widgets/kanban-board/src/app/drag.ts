@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from "react"
+import { useState, type DragEvent, type MouseEvent } from "react"
 
 import type { Card } from "./card"
 
@@ -18,8 +18,10 @@ export function useDrag(cards: readonly Card[], hasPosition: boolean, moveCard: 
 
   /** A column, in a lane: a drop target. */
   const dropProps = (status: string, lane: string | null) => ({
-    // The mouse doesn't move in the page during a drag: one whose end was lost, its card gone from the page, is over.
-    onMouseMove: endDrag,
+    // The mouse moves with no button pressed: a drag whose end was lost, its card gone from the page, is over.
+    onMouseMove: (e: MouseEvent) => {
+      if (!e.buttons) endDrag()
+    },
     onDragOver: (e: DragEvent) => {
       e.preventDefault()
       if (e.dataTransfer) e.dataTransfer.dropEffect = "move"

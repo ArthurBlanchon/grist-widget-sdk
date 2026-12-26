@@ -889,7 +889,10 @@ describe("Kanban board", () => {
 
   it("AC-2 moves a dragged card to the column it is dropped on", async () => {
     const { emulator } = renderWithGrist(<App />, { widget, rows })
-    fireEvent.dragStart(await screen.findByRole("button", { name: /Plan/ }))
+    const plan = await screen.findByRole("button", { name: /Plan/ })
+    fireEvent.dragStart(plan)
+    // Firefox sends the mouse move that started the drag after its start.
+    fireEvent.mouseMove(plan, { buttons: 1 })
     fireEvent.drop(column("To do"))
     await waitFor(() => expect(rowsOf(emulator)[2]).toMatchObject({ Status: "To do" }))
   })

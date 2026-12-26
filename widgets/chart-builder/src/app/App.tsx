@@ -11,6 +11,7 @@ import { AGGREGATES, KINDS, groupRows, totalsOf } from "@shared/grist/series"
 import { choice, defineSettings } from "@shared/grist/settings"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
+import { isSummaryTable } from "@shared/grist/summary-table"
 
 import { messages } from "./messages"
 
@@ -84,8 +85,6 @@ export default function App() {
   const chosenRows = groups.find(([label]) => label === chosen)?.[1]
   if (chosen !== null && !chosenRows) setChosen(null)
   const choose = (label: string) => setChosen(label === chosen ? null : label)
-  // Grist takes the ids for rows of the linked view's table: a summary table's would show others there.
-  const summary = tableId === null || /_summary(_|$)/.test(tableId)
   // As text: the same rows, read again, aren't sent again. Sent at load too: Grist keeps the last ones while the page changes.
   const ids = JSON.stringify(chosenRows?.map((r) => r.id) ?? null)
   const { setLinkedRowSelection } = w
@@ -106,7 +105,7 @@ export default function App() {
         </p>
       ) : null}
       <div className="relative flex min-h-0 flex-1 flex-col">
-        {data.length === 0 || series.length === 0 ? <WidgetNote>{t("empty")}</WidgetNote> : <ChartView kind={kind} data={data} series={series} text={text} choice={summary ? undefined : { chosen, choose }} className="min-h-0 w-full flex-1" />}
+        {data.length === 0 || series.length === 0 ? <WidgetNote>{t("empty")}</WidgetNote> : <ChartView kind={kind} data={data} series={series} text={text} choice={tableId === null || isSummaryTable(tableId) ? undefined : { chosen, choose }} className="min-h-0 w-full flex-1" />}
         <div className="absolute right-0 -bottom-1">
           <SettingsButton />
         </div>

@@ -62,6 +62,8 @@ Sets the rows visible in a linked target widget. Pass `null` to clear:
 await w.setLinkedRowSelection(null)
 ```
 
+Not from a widget on a summary table: a view of its source would show the rows that have the same ids there, which are others. `setCursorPosition` shows the right ones.
+
 Both methods throw if the Grist version doesn't expose them. Guard accordingly when supporting older hosts.
 
 ## Theme

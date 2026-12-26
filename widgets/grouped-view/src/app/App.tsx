@@ -12,6 +12,7 @@ import { reportUrl } from "@shared/report-url"
 import { choice, defineSettings } from "@shared/grist/settings"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
+import { isSummaryTable } from "@shared/grist/summary-table"
 
 import { AGGREGATES, BLANK, aggregate, groupItems, itemsOf, pivotItems, type Item, type Numbers } from "./group"
 import { messages } from "./messages"
@@ -94,11 +95,14 @@ export default function App() {
   }
 
   /** Filter the linked widgets to these rows, or show them all again when `key` is the active filter. */
-  function filterTo(key: string, rows: Item[]) {
-    const off = filter === key
-    setFilter(off ? null : key)
-    void w.setLinkedRowSelection(off ? null : rows.map((r) => r.id))
-  }
+  const filterTo =
+    w.currentTableId === null || isSummaryTable(w.currentTableId)
+      ? null
+      : (key: string, rows: Item[]) => {
+          const off = filter === key
+          setFilter(off ? null : key)
+          void w.setLinkedRowSelection(off ? null : rows.map((r) => r.id))
+        }
 
   const groups = useMemo(() => (pivot ? [] : groupItems(items, numbers)), [items, numbers, pivot])
 
@@ -147,15 +151,19 @@ export default function App() {
                     <span className="truncate font-medium">{label}</span>
                   </Button>
                   <Badge variant="secondary">{t("rows", { n: g.items.length })}</Badge>
-                  <Button
-                    variant={filter === g.key ? "default" : "outline"}
-                    size="sm"
-                    aria-pressed={filter === g.key}
-                    aria-label={t("filterGroup", { name: label, total: total(g.items) })}
-                    onClick={() => filterTo(g.key, g.items)}
-                  >
-                    {total(g.items)}
-                  </Button>
+                  {filterTo ? (
+                    <Button
+                      variant={filter === g.key ? "default" : "outline"}
+                      size="sm"
+                      aria-pressed={filter === g.key}
+                      aria-label={t("filterGroup", { name: label, total: total(g.items) })}
+                      onClick={() => filterTo(g.key, g.items)}
+                    >
+                      {total(g.items)}
+                    </Button>
+                  ) : (
+                    <span className="px-2 text-sm font-medium tabular-nums">{total(g.items)}</span>
+                  )}
                 </div>
                 {open ? (
                   <ul className="flex flex-col border-t py-1">
@@ -211,7 +219,7 @@ function PivotTable({
   name: (key: string) => string
   total: (rows: Item[]) => string
   filter: string | null
-  filterTo: (key: string, rows: Item[]) => void
+  filterTo: ((key: string, rows: Item[]) => void) | null
   format: (n: number) => string
   t: GristTranslate<keyof (typeof messages)["en"]>
 }) {
@@ -222,6 +230,8 @@ function PivotTable({
   const cell = (key: string, rows: Item[], label: string) =>
     rows.length === 0 ? (
       <td className="px-2 py-1 text-right text-muted-foreground">·</td>
+    ) : !filterTo ? (
+      <td className="px-2 py-1 text-right tabular-nums">{total(rows)}</td>
     ) : (
       <td className="p-0 text-right">
         <RowButton

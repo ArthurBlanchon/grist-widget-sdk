@@ -243,6 +243,21 @@ describe("Grouped view", () => {
     expect(spy).toHaveBeenLastCalledWith([3])
   })
 
+  it("AC-16 has no total to click on a summary table: a view of its source would show other rows under its rows' ids", async () => {
+    const columns = Object.fromEntries(["Group", "Label", "Across", "Value"].map((id) => [id, { type: id === "Value" ? "Numeric" : "Text", label: id }]))
+    // Grist's name for a summary without a grouping column, where a table has "Orders_summary".
+    const document = { generatedAt: "1970-01-01T00:00:00.000Z", docName: "Orders", mode: "schema+data", tables: { Orders_summary2: { columns, rows: rows.map((r, i) => ({ id: i + 1, ...r })) } } } as GristReplicaDocument
+    const { emulator } = renderWithGrist(<App />, { widget, emulator: { document } })
+    const table = await screen.findByRole("table")
+    expect(within(table).getByRole("cell", { name: "420" })).toBeInTheDocument()
+    expect(within(table).queryAllByRole("button")).toEqual([])
+    emulator.setColumnMappings({ Group: "Group", Label: "Label", Value: "Value" })
+    // A group's rows still move the cursor, which Grist reads for a summary.
+    fireEvent.click(await screen.findByRole("button", { name: /Hotel/ }))
+    await waitFor(() => expect(emulator.state.selection.rowId).toBe(3))
+    expect(screen.queryByRole("button", { name: /^Travel: 420/ })).toBeNull()
+  })
+
   it("AC-9 counts a list cell under each of its values", async () => {
     grouped([{ Group: ["red", "blue"], Label: "Both", Across: null, Value: 1 }])
     await screen.findByText("red")

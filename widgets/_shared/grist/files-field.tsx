@@ -92,10 +92,12 @@ export function FilesField({
     if (running.current++ === 0) onBusy?.(true)
     for (const { key, name, file } of queued) {
       try {
-        const up = await uploadAttachment(file, { fileName: name })
+        // Its content, not the file on the disk: deleted or edited there later, the browser refuses it, or gives another.
+        const own = new File([await file.arrayBuffer()], name, { type: file.type })
+        const up = await uploadAttachment(own, { fileName: name })
         const held = latest.current
         const fresh = up.ids.filter((n) => !held.includes(n))
-        for (const n of fresh) sent.set(n, file)
+        for (const n of fresh) sent.set(n, own)
         latest.current = [...held, ...fresh]
         if (onAdd) onAdd(fresh.map(String), held.map(String))
         else onChange(latest.current.map(String))

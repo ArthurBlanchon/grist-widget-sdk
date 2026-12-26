@@ -2,7 +2,7 @@
 // 1.7.22's own ValueParser gives, but for the refusals marked "Grist stores".
 import { afterEach, describe, expect, it } from "vitest"
 
-import { gristInputText, parseGristInput, type GristDocumentSettings } from "../../src/sdk"
+import { gristDocumentSettings, gristInputText, parseGristInput, type GristDocumentSettings } from "../../src/sdk"
 
 const EN = { locale: "en-US" }
 const FR = { locale: "fr-FR" }
@@ -108,6 +108,13 @@ describe("the document's settings", () => {
     expect(parseGristInput({ type: "Numeric" }, "5 CHF")).toEqual({ ok: true, value: 5 })
     window.history.replaceState(null, "", "/")
     expect(parseGristInput({ type: "Numeric" }, "1,234")).toEqual({ ok: false, issue: "notNumber" })
+  })
+
+  it("are given to a widget that writes its own numbers and days, the currency its region's when it names none", () => {
+    window.history.replaceState(null, "", "/?culture=th-TH&currency=USD&timeZone=Asia/Bangkok")
+    expect(gristDocumentSettings()).toEqual({ locale: "th-TH", currency: "THB", timezone: "Asia/Bangkok" })
+    window.history.replaceState(null, "", "/")
+    expect(gristDocumentSettings()).toBeNull()
   })
 })
 

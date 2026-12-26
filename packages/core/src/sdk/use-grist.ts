@@ -11,6 +11,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react"
 
 import type { ValidateColumnMappingsResult } from "./helpers/grist-mappings"
+import { parseGristWidgetLinkingInfo } from "./helpers/grist-widget-interaction"
 import { createGristApi, type GristApi } from "./runtime/api"
 import {
   deriveColumnMappingStatus,
@@ -103,6 +104,8 @@ export type UseGristResult<TMapped = Record<string, unknown>> = GristApi & {
   addRecord: (patch: GristRecordPatch<TMapped>, options?: Pick<GristTableOpOptions, "alert">) => Promise<number>
   /** The section's table id. */
   currentTableId: string | null
+  /** The section follows another one (Grist's "Select by"): `record` is the row chosen there. Without it, `record` is the section's own first row. Null while Grist doesn't say. */
+  linked: boolean | null
 
   /**
    * The document is open read-only (a viewer, a snapshot, view mode): writes
@@ -222,6 +225,7 @@ function buildResult<TMapped>(
   const { runtime, api } = connection
   const status = deriveStatus(state)
   const columns = runtime.options.columns
+  const link = parseGristWidgetLinkingInfo(state.interaction?.linking)
   const result = {
     ...api,
     status,
@@ -240,6 +244,7 @@ function buildResult<TMapped>(
     updateRecord: writes.updateRecord as UseGristResult<TMapped>["updateRecord"],
     addRecord: writes.addRecord as UseGristResult<TMapped>["addRecord"],
     currentTableId: state.currentTableId,
+    linked: link ? link.asTarget !== null : null,
     readOnly: state.readOnly,
     actionStatus: state.actionStatus,
     actionError: state.actionError,

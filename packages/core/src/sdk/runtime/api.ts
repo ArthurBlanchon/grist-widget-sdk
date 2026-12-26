@@ -69,6 +69,8 @@ export type GristColumnInfo = {
  */
 export type FetchRows = {
   (tableId?: string | null): Promise<GristRow[]>
+  /** The section's rows with every column of its table, those it doesn't show too (full access). A widget that maps its columns gets those only. */
+  (tableId: null, options: { includeColumns: "normal" }): Promise<GristRow[]>
   /** The table as Grist stores it, a list per column: what `applyActions` copies from one row to another. */
   (tableId: string, options: { columnar: true }): Promise<GristColumnarTable>
 }
@@ -262,12 +264,12 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       asked = null
     }))
 
-  const fetchRows = (async (tableId?: string | null, options?: { columnar: true }) => {
+  const fetchRows = (async (tableId?: string | null, { columnar, includeColumns }: { columnar?: true; includeColumns?: "normal" } = {}) => {
     if (tableId == null) {
-      const [cells, shown] = await Promise.all([selectedColumns(CELLS), selectedColumns(SHOWN)])
+      const [cells, shown] = await Promise.all([CELLS, SHOWN].map((as) => selectedColumns(includeColumns ? { ...as, includeColumns } : as))) as [GristColumnarTable, GristColumnarTable]
       return sectionRows({ cells, shown: inOrder(shown, cells.id!) }, runtime.options.columns, runtime.getState().mappings)
     }
-    if (options?.columnar) return tableColumns(tableId)
+    if (columnar) return tableColumns(tableId)
     const [table, all] = await Promise.all([tableColumns(tableId), allColumns()])
     const columns = all.get(tableId)
     // Without its type, a date would read as a number. Grist lists no column of its own tables.

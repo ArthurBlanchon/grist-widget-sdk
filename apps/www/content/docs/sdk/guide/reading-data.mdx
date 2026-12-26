@@ -54,6 +54,7 @@ once it is connected, so they can be called from any handler or effect.
 | Method | Returns |
 | --- | --- |
 | `w.fetchRows()` | The section's rows as they are now, like `w.records`. |
+| `w.fetchRows(null, { includeColumns: "normal" })` | The same rows with the columns the section doesn't show too. Needs full access. |
 | `w.fetchRows(tableId)` | Any table's rows, `{ id, cells }`, in Grist's order. Needs full access. |
 | `w.listTables()` | The document's tables (pass `{ includeSystem: true }` for Grist's own). |
 | `w.listColumns(tableId)` | A table's columns (`colId`, `type`, `label`…), without its rows. |

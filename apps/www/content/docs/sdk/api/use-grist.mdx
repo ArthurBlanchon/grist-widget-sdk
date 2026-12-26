@@ -61,6 +61,7 @@ widget says what to change in Grist.
 | `records` | `GristRow[] \| null` | The section's rows (what its filters show). A new array each time Grist sends them again, even for a column that isn't mapped: an effect on it can read the table again. |
 | `mode` | `"empty" \| "row" \| "new-row"` | No row, a row, or the add-row placeholder. |
 | `currentTableId` | `string \| null` | The section's table. |
+| `linked` | `boolean \| null` | Whether the section follows another one (Grist's **Select by**), so that `record` is the row chosen there. Without a link, `record` is the section's own first row. `null` while Grist doesn't say. |
 | `mappings` | `GristWidgetColumnMap` | Declared name → the Grist column id(s) mapped to it. |
 | `columnMappingStatus` | `{ ok, pending?, missing, emptyMultiples }` | `pending` until Grist reports mappings; `ok` once every required column is mapped. |
 | `mappedRecord` | `TMapped \| null` | The selected row under declared names: `id`, each mapped column's plain value (a list of them for `allowMultiple`), and the `cells` behind them; `null` while a required column isn't mapped. See [Typed reads](/docs/sdk/guide/typing). |
@@ -76,6 +77,7 @@ widget says what to change in Grist.
 | Member | Access | Notes |
 | --- | --- | --- |
 | `fetchRows()` | `"read table"` | The section's rows (what its filters show, in its order), each `{ id, cells }` under real column ids. |
+| `fetchRows(null, { includeColumns: "normal" })` | `"full"` | The same rows with every column of the table, those the section doesn't show too. A widget that maps its columns gets the mapped ones only. |
 | `fetchRows(tableId)` | `"full"` | Any table's rows, the same way, in Grist's order. |
 | `fetchRows(tableId, { columnar: true })` | `"full"` | The table as Grist stores it, a list per column (`{ id: [...], Name: [...] }`): what `applyActions` copies from one row to another. |
 | `listTables(options?)` | `"full"` | Table ids; Grist's own tables only with `{ includeSystem: true }`. |

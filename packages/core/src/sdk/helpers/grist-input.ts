@@ -11,8 +11,8 @@
 import type { GristDocApi } from "../types"
 import { gristUrlParam } from "./url-param"
 
-/** How the document writes numbers: its locale (`"fr-FR"`), and its currency when it names one. */
-export type GristDocumentSettings = { locale: string; currency?: string }
+/** How the document writes numbers: its locale (`"fr-FR"`), and its currency when it names one. `timezone` is its clock, `"Europe/Paris"`. */
+export type GristDocumentSettings = { locale: string; currency?: string; timezone?: string }
 
 /** The column text is typed for, as `listColumns()` gives it: its type, and the currency and date format of its settings. */
 export type GristInputColumn = { type?: string; widgetOptions?: { currency?: unknown; dateFormat?: unknown } }
@@ -24,6 +24,7 @@ export type GristInputIssue = "notNumber" | "notInteger" | "integerOutOfRange" |
 export type GristInputResult = { ok: true; value: string | number | boolean | Date | null } | { ok: false; issue: GristInputIssue }
 
 let fromDocument: GristDocumentSettings | null = null
+let documentZone: string | null = null
 
 /**
  * @internal The settings Grist writes in the widget's address, whatever its
@@ -42,7 +43,8 @@ export function documentSettings(): GristDocumentSettings | null {
 export async function readDocumentSettings(docApi: GristDocApi): Promise<void> {
   if (documentSettings()) return
   try {
-    const { documentSettings: cell } = await docApi.fetchTable("_grist_DocInfo")
+    const { documentSettings: cell, timezone } = await docApi.fetchTable("_grist_DocInfo")
+    documentZone = ((timezone as string[] | undefined) ?? [])[0] || "UTC"
     // As Grist reads them: a document that names no locale is in American English.
     const { locale = "en-US", currency } = JSON.parse((cell as string[])[0] || "{}") as Partial<GristDocumentSettings>
     fromDocument = currency ? { locale, currency } : { locale }
@@ -63,6 +65,23 @@ const clocks = new Map<string, Intl.DateTimeFormat>()
 /** The currency of each region Grist has a locale for: its code, after the region's when it doesn't start with it. */
 const CURRENCIES =
   " ADEUR AED AFN AGXCD ALL AMD ARS ATEUR AUD AWG AZN BAM BDT BEEUR BGN BHD BOB BRL BTN BWP BYR CAD CDF CHF CLP CNY COP CRC CUP CYEUR CZK DEEUR DJF DKK DOP DZD ECUSD EEEUR EGP ERN ESEUR ETB FIEUR FODKK FREUR GBP GEL GHS GLDKK GREUR GTQ HKD HNL HRK HUF IDR IEEUR ILS INR IQD IRR ISK ITEUR JOD JPY KES KGS KHR KRW KWD KZT LAK LBP LICHF LKR LTL LUEUR LVL LYD MAD MEEUR MGA MKD MMK MNT MTEUR MUR MXN MYR NGN NIO NLEUR NOK NPR NZD OMR PAB PEN PHP PKR PLN PRUSD PTEUR PYG QAR RON RSD RUB RWF SAR SCR SDG SEK SGD SIEUR SKEUR SNXOF SOS SSP SVC SYP THB TJS TMT TND TOP TRY TWD TZS UAH UGX USD UYU UZS VEF VND YER ZAR ZMK ZWL "
+
+/**
+ * How the document writes numbers and on what clock it lives, for a widget
+ * that writes its own: its language and region, its currency, its time zone.
+ * Grist's formulas have that day, which may not be this computer's. Null outside Grist, and
+ * in a widget saved in the document until its first `listColumns()`, or if it hasn't full access.
+ *
+ * ```ts
+ * const { locale, timezone } = gristDocumentSettings() ?? {}
+ * new Intl.DateTimeFormat(locale, { timeZone: timezone, dateStyle: "long" }).format(new Date())
+ * ```
+ */
+export function gristDocumentSettings(): Required<GristDocumentSettings> | null {
+  const known = documentSettings()
+  const timezone = gristUrlParam("timeZone") ?? documentZone ?? "UTC"
+  return known && { locale: known.locale, currency: known.currency ?? currencyOf(known.locale), timezone }
+}
 
 /** @internal The currency of a locale's region. */
 export function currencyOf(locale: string): string {

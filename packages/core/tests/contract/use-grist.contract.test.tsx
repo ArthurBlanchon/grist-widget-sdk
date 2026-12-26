@@ -15,7 +15,7 @@ import { screen, waitFor } from "@testing-library/react"
 import { presets } from "../../src/emulator"
 import { actionsOf, eventsOf } from "../../src/emulator/testing"
 import { renderProbe, settle, untilReady } from "./harness"
-import { gristCellText, parseGristInput, type GristRow, type UseGristOptions } from "../../src/sdk"
+import { gristCellText, gristDocumentSettings, parseGristInput, type GristRow, type UseGristOptions } from "../../src/sdk"
 
 /** todoList with a REST access token, for the attachment and REST members. */
 const withToken = () => ({
@@ -45,6 +45,7 @@ const MEMBERS = [
   "updateRecord",
   "addRecord",
   "currentTableId",
+  "linked",
   "fetchRows",
   "listTables",
   "listColumns",
@@ -364,6 +365,14 @@ describe("currentTableId", () => {
   })
 })
 
+describe("linked", () => {
+  it.each([[{ asTarget: { sectionId: 1 }, asSource: null }, true], [{ asTarget: null, asSource: true }, false], [undefined, null]])("reads %j as %s", async (linking, linked) => {
+    const { w } = renderProbe({}, { emulator: { widgetInteraction: { access_level: "read table", linking } } })
+    await untilReady(w)
+    await waitFor(() => expect(w().linked).toBe(linked))
+  })
+})
+
 describe("fetchRows", () => {
   it("reads the section's rows, in its order, without a table id", async () => {
     const { w } = renderProbe()
@@ -442,17 +451,19 @@ describe("listColumns", () => {
     expect(cols.find((c) => c.colId === "title")?.shows).toBeUndefined()
   })
 
-  it("also reads the document's locale and currency, which a widget saved in the document has no address to learn", async () => {
+  it("also reads the document's locale, currency and time zone, which a widget saved in the document has no address to learn", async () => {
     const amount = { type: "Numeric" }
     const doc = presets.todoList()
     doc.tables._grist_DocInfo = {
-      columns: { documentSettings: { type: "Text" } },
-      rows: [{ id: 1, documentSettings: JSON.stringify({ locale: "fr-FR", currency: "USD" }) }],
+      columns: { timezone: { type: "Text" }, documentSettings: { type: "Text" } },
+      rows: [{ id: 1, timezone: "Asia/Bangkok", documentSettings: JSON.stringify({ locale: "fr-FR", currency: "USD" }) }],
     }
     const { w } = renderProbe({ requiredAccess: "full" }, { emulator: { document: doc } })
     await untilReady(w)
     expect(parseGristInput(amount, "1 234,5")).toEqual({ ok: false, issue: "notNumber" })
+    expect(gristDocumentSettings()).toBeNull()
     await w().listColumns("Tasks")
+    expect(gristDocumentSettings()).toEqual({ locale: "fr-FR", currency: "USD", timezone: "Asia/Bangkok" })
     expect(["1 234,5", "1,234", "5 $"].map((text) => parseGristInput(amount, text))).toEqual([1234.5, 1.234, 5].map((value) => ({ ok: true, value })))
     expect(gristCellText({ kind: "number", value: 1234.5 }, { type: "Numeric", widgetOptions: { numMode: "currency" } })).toMatch(/^1\s234,50\s\$$/)
   })

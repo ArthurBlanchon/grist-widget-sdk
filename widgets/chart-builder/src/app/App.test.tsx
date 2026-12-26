@@ -1,11 +1,12 @@
 import "@testing-library/jest-dom/vitest"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
+import { actionsOf, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import { readGristCell, type GristReplicaDocument, type GristReplicaRow } from "grist-widget-sdk"
+import { GristWidgetApp } from "grist-widget-sdk/app"
 
 import { buildData, KINDS, MAX_CATEGORIES, MAX_POINTS } from "@shared/grist/series"
 
-import App, { Settings, widget } from "./App"
+import App, { FirstScreen, Settings, widget } from "./App"
 import { demo } from "./demo"
 
 beforeAll(installJsdomStubs)
@@ -316,4 +317,16 @@ describe('a choice "L" (#133)', () => {
     const data = buildData([row(["L", "L", "M"], [1], "ChoiceList")], 1, "sum", words)
     expect(data.map((d) => d.label)).toEqual(["L, M"])
   })
+})
+
+it("AC-20 proposes its columns, and asks Grist for full access before it keeps them", async () => {
+  const { emulator } = renderWithGrist(<GristWidgetApp App={App} FirstScreen={FirstScreen} {...widget} />, { emulator: { document: doc(), widgetInteraction: { access_level: "read table" } } })
+  expect(await screen.findByLabelText("Categories")).toHaveValue("Month")
+  expect(screen.getByLabelText("Numbers")).toHaveValue("Costs")
+  expect(screen.getByRole("table")).toBeInTheDocument()
+  fireEvent.click(screen.getByRole("button", { name: "Use these columns" }))
+  expect(await screen.findByText("Click Accept in Grist's panel, on the right")).toBeInTheDocument()
+  fireEvent.click(screen.getByRole("button", { name: "Change the columns" }))
+  expect(screen.getByLabelText("Categories")).toHaveValue("Month")
+  expect(actionsOf(emulator)).toEqual([])
 })

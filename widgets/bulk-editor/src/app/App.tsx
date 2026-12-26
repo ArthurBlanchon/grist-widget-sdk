@@ -9,7 +9,7 @@ import { fieldOf, sameValue, type Field, type FormValue } from "@shared/grist/fi
 import { useTableColumns } from "@shared/grist/form-settings"
 import { LOCALES } from "@shared/i18n"
 import { asColumn, EMPTY, refKey, toCell, toValue, useRefOptions } from "@shared/grist/use-grist-form"
-import { messages as formMessages } from "@shared/grist/messages"
+import { formMessages } from "@shared/grist/form-messages"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"

@@ -30,8 +30,16 @@ export type NumberSetting<K, D> = Words<K> & { kind: "number"; whole?: boolean; 
 export type TextSetting<K> = Words<K> & { kind: "text"; default: string }
 export type ColourSetting<K> = Words<K> & { kind: "colour"; default: null }
 
-/** The theme's categories, by their names, and "none" for no colour. */
-export const COLOURS = { "category-1": "blue", "category-2": "amber", "category-3": "green", "category-4": "rose", "category-5": "violet", "category-6": "cyan", none: "noColour" } as const
+/** The theme's categories, each with its name and its dot, and "none" for no colour. */
+export const COLOURS = {
+  "category-1": ["blue", "bg-category-1"],
+  "category-2": ["amber", "bg-category-2"],
+  "category-3": ["green", "bg-category-3"],
+  "category-4": ["rose", "bg-category-4"],
+  "category-5": ["violet", "bg-category-5"],
+  "category-6": ["cyan", "bg-category-6"],
+  none: ["noColour", "bg-muted-foreground/50"],
+} as const
 export type Colour = keyof typeof COLOURS
 
 /** An item of a list: its id, as it is saved, its name, the dot its colour is, and, by option, its switches that nothing changes: on for good, or none. */

@@ -5,7 +5,7 @@ import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-
 import { LOCALES } from "@shared/i18n"
 import { reportUrl } from "@shared/report-url"
 import { ChartView } from "@shared/grist/chart-view"
-import { kitMessages } from "@shared/grist/kit-messages"
+import { chartMessages } from "@shared/grist/chart-messages"
 import { NotCounted, textsOf } from "@shared/grist/not-counted"
 import { AGGREGATES, KINDS, groupRows, totalsOf } from "@shared/grist/series"
 import { choice, defineSettings } from "@shared/grist/settings"
@@ -42,7 +42,7 @@ export const Settings = settingsView(settings)
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
-  const g = useMessages(kitMessages)
+  const g = useMessages(chartMessages)
   const locale = useWidgetLanguage()
   const { chart: kind, aggregate: fn } = settings.read(w.widgetOptions)
 

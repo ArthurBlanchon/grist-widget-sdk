@@ -11,10 +11,10 @@ import { ExternalLinkIcon, Trash2Icon, XIcon } from "lucide-react"
 
 import { isHyperlink, linkOf } from "@shared/links"
 
-import { messages } from "./messages"
+import { formMessages } from "./form-messages"
 
 type Text = (key: RecordSheetKey, vars?: Readonly<Record<string, string | number>>) => string
-/** The words only the widget can write, about what its rows are (a card, a task); the sheet says the others itself (messages.ts). */
+/** The words only the widget can write, about what its rows are (a card, a task); the sheet says the others itself (form-messages.ts). */
 export type RecordSheetKey = "panelHint" | "panelReadOnly" | "panelGone" | "deleteAsk" | "deleteConfirm" | "readFailed"
 
 /**
@@ -42,7 +42,7 @@ export function RecordSheet({
   t: Text
 }) {
   const { readOnly } = useGrist()
-  const g = useMessages(messages)
+  const g = useMessages(formMessages)
   // As it was called when it opened: the section may not show the row any more.
   const [title] = useState(called)
   const { row, gone, error: unread } = useTableRow(rowId)
@@ -124,7 +124,7 @@ export function RecordSheet({
 
 /** Under a field that holds a link, or a text Grist shows as one: the link to open. */
 function OpenLink({ form, column }: { form: GristForm; column: GristColumnInfo }) {
-  const g = useMessages(messages)
+  const g = useMessages(formMessages)
   const state = form.field(column.colId)
   if (!state || state.is === "hidden" || !["text", "longText", "readonly"].includes(state.field.kind)) return null
   const link = linkOf(state.is === "edited" ? state.value : state.text, isHyperlink(column))

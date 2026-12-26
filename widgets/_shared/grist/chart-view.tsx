@@ -7,7 +7,7 @@ import { Area, Bar, BarChart, CartesianGrid, ComposedChart, DefaultZIndexes, Lin
 import { cn } from "@shared/lib/utils"
 import { ChartContainer, type ChartConfig } from "@shared/ui/chart"
 
-import { kitMessages } from "./kit-messages"
+import { chartMessages } from "./chart-messages"
 import { chartColour, MAX_CATEGORIES, sliceColour, type ChartKind, type Datum } from "./series"
 
 /** A series: its key in the data (`s0`, `s1`…), and its name. */
@@ -21,7 +21,7 @@ type Said = (d: Datum) => { key: string; name: string; value: string; colour: st
 
 /** `text` writes a number. The legend leaves the chart's bottom corners free, for a button. Given a `choice`, each category is a button. */
 export function ChartView({ kind, data, series, text, choice, className }: { kind: ChartKind; data: Datum[]; series: Series[]; text: (value: number) => string; choice?: Choice; className?: string }) {
-  const t = useMessages(kitMessages)
+  const t = useMessages(chartMessages)
   const config: ChartConfig = Object.fromEntries(series.map((s, i) => [s.key, { label: s.name, color: chartColour(i) }]))
   const valueOf = (d: Datum, s: Series) => (d[s.key] === null ? "—" : text(Number(d[s.key])))
   const pie = kind === "pie"
@@ -220,7 +220,7 @@ function slice({ x, y, width, height }: Room, from: number, to: number): Mark {
  * lies on all but the chosen one.
  */
 function Marks({ kind, data, lying, said, chosen, choose }: Choice & { kind: ChartKind; data: Datum[]; lying: boolean; said: Said }) {
-  const t = useMessages(kitMessages)
+  const t = useMessages(chartMessages)
   const plot = usePlotArea()
   const [at, setAt] = useState<string | null>(null)
   if (!plot) return null

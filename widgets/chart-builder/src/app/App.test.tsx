@@ -203,6 +203,15 @@ describe("Chart builder", () => {
     expect(screen.getByText("1 row whose category can't be read: #DIV/0!")).toBeInTheDocument()
   })
 
+  it("AC-12 marks each total of a line that has a gap, among many too", async () => {
+    withSize()
+    const { container } = setup({ rows: Array.from({ length: 40 }, (_, i) => ({ id: i + 1, Month: `M${i}`, Revenue: i === 20 ? null : 5, Costs: 1 })) as unknown as GristReplicaRow[] })
+    await table()
+    choose("Chart", "line")
+    // 39 of Revenue's, and none on Costs, which has no gap.
+    await waitFor(() => expect(container.querySelectorAll(".recharts-dot")).toHaveLength(39))
+  })
+
   it("AC-8 says what to map when there is nothing to chart", async () => {
     setup({ rows: [] })
     expect(await screen.findByText(/Nothing to chart yet/)).toBeInTheDocument()

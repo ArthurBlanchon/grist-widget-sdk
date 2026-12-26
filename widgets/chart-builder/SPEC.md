@@ -96,9 +96,9 @@ reads a number typed as Grist does.
 - **AC-12** Given a Values cell that isn't a number (hidden by the access
   rules, an error, a text), the widget says how many it leaves out of the
   totals and what they show; a group without a number, empty cells
-  included, has no total, rather than a zero, and a line joins the totals
-  it has. A label
-  that is hidden or an error is a category named as Grist shows it
+  included, has no total, rather than a zero: a line joins the totals it
+  has, with a point on each, so that the gap is seen however many there are.
+  A label that is hidden or an error is a category named as Grist shows it
   (`CENSORED`, `#DIV/0!`), and the widget says how many rows have one.
 - **AC-13** Given an average or a count, each series says so after its name
   ("Revenue, average"), in the legend, the tooltip and the table for screen

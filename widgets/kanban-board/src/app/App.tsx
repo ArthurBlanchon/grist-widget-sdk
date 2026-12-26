@@ -1,10 +1,21 @@
 import { useMemo, useState, type FormEvent } from "react"
 
-import { defineGristWidget, gristCellText, normalizeGristChoiceListEntries, type GristCell, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, type GristCell, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 import { gristModifyColumnAction } from "grist-widget-sdk/actions"
+import { ChevronDownIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
 
-import { choiceStyles } from "@shared/choice-colors"
+import { colOf, inOrder, mappingCollisions, positionAt } from "./board"
+import { foldedIn, useRememberedView } from "./view"
+import { columnPaint } from "./colours"
+import { CardList } from "./card-list"
+import { BoardCard, CardActions, useFieldTexts, type Card, type CardField } from "./card"
+import { useDrag } from "./drag"
+import { cardFilter, FilterBar, SearchAndFilter } from "./filter"
+import { useKeyboard } from "./keyboard"
+import { messages } from "./messages"
 
+import type { ChoiceStyle } from "@shared/choice-colors"
+import { stylesOf } from "@shared/grist/cell"
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
@@ -20,23 +31,6 @@ import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { refKey, useRefOptions } from "@shared/grist/use-grist-form"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 import { today } from "@shared/grist/table"
-import { ChevronDownIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
-
-import { BoardCard, CardActions, useFieldTexts, type Card, type CardField } from "./card"
-import { CardList } from "./card-list"
-import { columnPaint } from "./colours"
-import { useDrag } from "./drag"
-import { cardFilter, FilterBar, FilterBy } from "./filter"
-import { useKeyboard } from "./keyboard"
-import { foldedIn, useRememberedView } from "./view"
-import {
-  boardColumns,
-  colOf,
-  inOrder,
-  mappingCollisions,
-  positionAt,
-} from "./board"
-import { messages } from "./messages"
 
 export const widget = defineGristWidget({
   title: "Kanban board",
@@ -120,10 +114,10 @@ export default function App() {
     [fromRows, moving, w.records],
   )
   const hasPosition = colOf(w.mappings, "Position") !== null
+
   const tableId = w.currentTableId
   const [schemaVersion, setSchemaVersion] = useState(0)
-  const { table, statusColumn, isChoice, choices, refRows, refPending, refUnread } = useStatuses(schemaVersion)
-  const tableColumns = table.columns
+  const { table, statusColumn, isChoice, choices, styles, refRows, refPending, refUnread } = useStatuses(schemaVersion)
   /** A status or a lane as text to write: what stands for a hidden cell or an error is no value for a card. */
   const written = (name: string): string => {
     if (unreadable.has(name)) throw new Error(t("notAValue", { name }))
@@ -132,25 +126,19 @@ export default function App() {
   /** What a status is written as: its text, or on a Reference Status, its row; null for none. */
   const statusValue = (status: string): string | number | null =>
     refRows ? (status === "" ? null : (refRows.find((r) => r.label === written(status))?.id ?? status)) : written(status)
-  const styles = useMemo(() => choiceStyles(isChoice ? statusColumn?.widgetOptions : undefined), [isChoice, statusColumn])
 
   // More of the row on each card (#167): the Fields columns, a due date, a colour.
   const locale = useWidgetLanguage()
   const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
-  const mappedFields = w.mappings.Fields
-  const fieldKey = (Array.isArray(mappedFields) ? mappedFields : typeof mappedFields === "string" && mappedFields ? [mappedFields] : []).join("\n")
-  const cardField = (colId: string): CardField => ({ colId, label: tableColumns.get(colId)?.label?.trim() || colId, column: tableColumns.get(colId) })
-  const cardFields = fieldKey ? fieldKey.split("\n").map(cardField) : []
-  const dueColId = colOf(w.mappings, "Due")
-  const dueField = dueColId ? cardField(dueColId) : null
-  const colorColId = colOf(w.mappings, "Color")
-  const colorStyles = useMemo(() => (colorColId ? choiceStyles(tableColumns.get(colorColId)?.widgetOptions) : null), [colorColId, tableColumns])
+  const mappedTo = (field: string): CardField[] =>
+    [w.mappings[field] ?? []].flat().filter(Boolean).map((colId) => ({ colId, label: table.columns.get(colId)?.label?.trim() || colId, column: table.columns.get(colId) }))
+  const cardFields = mappedTo("Fields")
+  const [dueField = null] = mappedTo("Due")
+  const [colorField = null] = mappedTo("Color")
   // Swimlanes (#169): a second grouping, in rows across the columns.
-  const laneColId = colOf(w.mappings, "Lane")
-  const laneColumn = laneColId ? tableColumns.get(laneColId) : undefined
-  const laneChoices = laneColumn?.type === "Choice" ? normalizeGristChoiceListEntries(laneColumn.widgetOptions).map((c) => c.value) : []
-  const laneValues = laneColId ? cards.map((c) => c.lane) : []
-  const allLanes = laneColId ? boardColumns([], [...(laneValues.includes("") ? [""] : []), ...laneChoices, ...laneValues]) : []
+  const [laneField] = mappedTo("Lane")
+  const laneChoices = laneField?.column?.type === "Choice" ? [...stylesOf(laneField.column).keys()] : []
+  const allLanes = laneField ? columnsOf([], laneChoices, cards.map((c) => c.lane)) : []
   // A Lane no row uses yet, without choices, makes no lanes: the board stays one row.
   const lanes = allLanes.some((lane) => lane !== "") ? allLanes : []
   const hasLanes = lanes.length > 0
@@ -159,7 +147,7 @@ export default function App() {
   const laneOf = (card: Card) => (hasLanes ? card.lane : null)
 
   /** The card's stripe: its Color choice's fill when Color is mapped, its status's otherwise. */
-  const stripe = (card: Card) => (colorStyles ? (card.color ? colorStyles.get(card.color)?.fillColor : undefined) : styles.get(card.status)?.fillColor)
+  const stripe = (card: Card) => (colorField ? colorField.column && stylesOf(colorField.column).get(card.color ?? "") : styles.get(card.status))?.fillColor
 
   // The columns as the settings set them: their order, those hidden (#179), their limits and their colours.
   const { order, hidden, limits, colours, collapsed: opensFolded } = settings.read(w.widgetOptions).board
@@ -179,7 +167,6 @@ export default function App() {
 
   // The person's own view (#168): a search, and a filter on a Choice or Choice List field.
   const [view, setView] = useRememberedView(tableId)
-  const colorField = colorColId ? cardField(colorColId) : null
   const filter = cardFilter(view, cards, cardFields, colorField, fieldTexts)
   /** A column's cards the person's view lets through, in the board's order. */
   const shownCards = (status: string, lane: string | null = null) =>
@@ -192,6 +179,7 @@ export default function App() {
   const shownCount = cards.filter((c) => !hidden.includes(c.status) && filter.matches(c)).length
 
   const [announcement, setAnnouncement] = useState("")
+
   /** A write whose failure the board says itself: the SDK's own alert is left out (`alert: false`). */
   async function save(write: () => Promise<unknown>): Promise<boolean> {
     setError(null)
@@ -224,8 +212,7 @@ export default function App() {
     const sameCell = card.status === status && (lane === null || lane === card.lane)
     const cell = columnCards(status).filter((c) => c.id !== card.id && (lane === null || c.lane === lane))
     const position = hasPosition ? positionAt(cell, beforeId) : null
-    if (sameCell && (!hasPosition || position === card.position)) return null
-    if (hasPosition && sameCell && beforeId === card.id) return null
+    if (sameCell && (!hasPosition || position === card.position || beforeId === card.id)) return null
     return place(card, status, position, lane)
   }
 
@@ -259,29 +246,19 @@ export default function App() {
     const name = newColumn.trim()
     if (!name || refPending || columns.includes(name)) return
     setNewColumn("")
-    // On a Choice column, the new column is a new choice: cards moved there hold a valid value.
-    // On a Reference Status, the new column is a new row of the referenced table.
-    const { refTable, visibleCol } = refRows && statusColumn ? fieldOf(statusColumn) : {}
-    if (refTable && visibleCol && !choices?.includes(name)) {
-      void save(async () => {
-        await w.getTable(refTable).create({ fields: { [visibleCol]: name } }, { alert: false })
+    void save(async () => {
+      if (isChoice && tableId && statusColumn) {
+        // A new choice, so that the cards moved there hold a valid value.
+        const options = statusColumn.widgetOptions ?? {}
+        const stored = Array.isArray(options.choices) ? options.choices : []
+        await w.applyActions([gristModifyColumnAction(tableId, statusColumn.colId, { widgetOptions: JSON.stringify({ ...options, choices: [...stored, name] }) })])
+      } else if (refRows && statusColumn?.visibleCol) {
+        // A new row of the referenced table.
+        await w.getTable(fieldOf(statusColumn).refTable!).create({ fields: { [statusColumn.visibleCol]: name } }, { alert: false })
         setSchemaVersion((v) => v + 1)
-        await w.patchWidgetOptions({ columns: [...columns, name] })
-      })
-      return
-    }
-    if (isChoice && tableId && statusColumn && !choices?.includes(name)) {
-      const options = statusColumn.widgetOptions ?? {}
-      const stored = Array.isArray(options.choices) ? options.choices : (choices ?? [])
-      void save(async () => {
-        await w.applyActions([
-          gristModifyColumnAction(tableId, statusColumn.colId, { widgetOptions: JSON.stringify({ ...options, choices: [...stored, name] }) }),
-        ])
-        await w.patchWidgetOptions({ columns: [...columns, name] })
-      })
-      return
-    }
-    void save(() => w.patchWidgetOptions({ columns: [...columns, name] }))
+      }
+      await w.patchWidgetOptions({ columns: [...columns, name] })
+    })
   }
 
   /** Selects the card and opens its row in the side panel. */
@@ -331,11 +308,6 @@ export default function App() {
   const toggleCollapsed = (status: string) =>
     setView({ ...view, folded: { from: opensFolded, now: collapsed.includes(status) ? collapsed.filter((c) => c !== status) : [...collapsed, status] } })
 
-  /** The dot by a column's name, in its colour. */
-  const dotProps = (status: string) => {
-    const { dot } = columnColour(status)
-    return { className: `size-2.5 shrink-0 rounded-full ${dot.className ?? ""}`, style: dot.style }
-  }
   /** A column's box, tinted in its colour. */
   const tintProps = (status: string, size: string) => {
     const { tint } = columnColour(status)
@@ -349,6 +321,7 @@ export default function App() {
     const total = columnCards(status).length
     const limit = limits[status]
     const over = limit !== undefined && total > limit
+    const { dot } = columnColour(status)
     return (
       <header className="flex items-center gap-1">
         <Button
@@ -362,7 +335,7 @@ export default function App() {
           {isCollapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}
         </Button>
         <h2 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold">
-          <span aria-hidden="true" data-slot="column-dot" {...dotProps(status)} />
+          <span aria-hidden="true" data-slot="column-dot" className={`size-2.5 shrink-0 rounded-full ${dot.className ?? ""}`} style={dot.style} />
           <span className="truncate">{label}</span>
           {outsideChoices(status) ? (
             <Badge variant="outline" title={t("notAChoiceHint")}>
@@ -493,15 +466,7 @@ export default function App() {
             {shownCount < cards.length ? t("shownOf", { shown: number.format(shownCount), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}
           </span>
         </div>
-        <Input
-          type="search"
-          aria-label={t("search")}
-          placeholder={t("searchPlaceholder")}
-          value={view.search}
-          onChange={(e) => setView({ ...view, search: e.target.value })}
-          className="h-8 w-44"
-        />
-        <FilterBy filter={filter} view={view} setView={setView} />
+        <SearchAndFilter filter={filter} view={view} setView={setView} />
         {w.readOnly ? null : addingColumn ? (
           <AddForm label={t("newColumn")} name={newColumn} onName={setNewColumn} onAdd={addColumn} onClose={() => setAddingColumn(false)} />
         ) : (
@@ -646,8 +611,9 @@ function useStatuses(asked = 0) {
     const named = new Map((mappedRecords ?? []).flatMap(({ cells: { Status } }) => (Status?.kind === "ref" ? [[Status.value, groupText(Status)] as const] : [])))
     return rows?.map((r) => ({ id: r.id, label: named.get(r.id) ?? r.label }))
   }, [rows, mappedRecords])
-  const choices = isChoice ? normalizeGristChoiceListEntries(statusColumn.widgetOptions).map((c) => c.value) : (refRows?.map((r) => r.label) ?? null)
-  return { table, statusColumn, isChoice, choices, refRows, refPending: refColumn !== null && !refRows, refUnread: read?.error ?? null }
+  const styles = isChoice ? stylesOf(statusColumn) : new Map<string, ChoiceStyle>()
+  const choices = isChoice ? [...styles.keys()] : (refRows?.map((r) => r.label) ?? null)
+  return { table, statusColumn, isChoice, choices, styles, refRows, refPending: refColumn !== null && !refRows, refUnread: read?.error ?? null }
 }
 
 /**
@@ -657,19 +623,18 @@ function useStatuses(asked = 0) {
  */
 function columnsOf(order: readonly string[], choices: readonly string[] | null, statuses: readonly string[]): string[] {
   const kept = choices ? order.filter((name) => choices.includes(name) || statuses.includes(name)) : order
-  return boardColumns(kept, [...(statuses.includes("") ? [""] : []), ...(choices ?? []), ...statuses])
+  return [...new Set([...kept, ...(statuses.includes("") ? [""] : []), ...(choices ?? []), ...statuses])]
 }
 
 /** The board's columns, as its settings list them. */
 function useBoardColumns(): ListItem[] {
   const w = widget.useGrist()
   const t = useMessages(messages)
-  const { table, statusColumn, isChoice, choices, refPending, refUnread } = useStatuses()
+  const { table, choices, styles, refPending, refUnread } = useStatuses()
   const { order, colours } = settings.read(w.widgetOptions).board
   // Until the table's columns are read, and a Reference's rows, their order isn't known.
   if (table.reading || (refPending && !refUnread)) return []
   const columns = columnsOf(order, choices, (w.mappedRecords ?? []).map((row) => groupText(row.cells.Status)))
-  const styles = choiceStyles(isChoice ? statusColumn?.widgetOptions : undefined)
   return columns.map((id) => ({ id, name: id || t("noStatus"), dot: columnPaint(id, { styles, columns, colours }).dot }))
 }
 

@@ -39,7 +39,7 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
   const lastMove = useRef<{ id: number; done: Promise<boolean> } | null>(null)
 
   // The card picked up from the keyboard (Space), and where it was, to put it back (Escape).
-  const [grabbed, setGrabbed] = useState<{ id: number; status: string; position: number | null; lane: string } | null>(null)
+  const [grabbed, setGrabbed] = useState<Card | null>(null)
   // The card last focused: its column's Tab stop (#169).
   const [focusedId, setFocusedId] = useState<number | null>(null)
   /** The card of a column that Tab stops on: the one last focused, else the selected one, else the first. */
@@ -89,13 +89,18 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
     else tell(text)
   }
 
-  /** One step of a card from the keyboard: up or down its column (with Position), left or right a column. */
-  function step(card: Card, key: string) {
+  /** The columns around a card, its own among them (`at`), that one's cards, and the card's place among them (`i`). */
+  function whereIs(card: Card) {
     const columns = around(card)
     const at = columns.findIndex((column) => column.status === card.status)
+    const list = columns[at]?.cards ?? []
+    return { columns, at, list, i: list.findIndex((c) => c.id === card.id) }
+  }
+
+  /** One step of a card from the keyboard: up or down its column (with Position), left or right a column. */
+  function step(card: Card, key: string) {
+    const { columns, at, list, i } = whereIs(card)
     if (key === "ArrowUp" || key === "ArrowDown") {
-      const list = columns[at]?.cards ?? []
-      const i = list.findIndex((c) => c.id === card.id)
       const beforeId = key === "ArrowUp" ? list[i - 1]?.id : i + 1 < list.length ? (list[i + 2]?.id ?? null) : undefined
       if (beforeId === undefined) return
       follow(card, card.status, moveCard(card, card.status, beforeId), t(key === "ArrowUp" ? "movedUp" : "movedDown", { title: card.title }))
@@ -107,17 +112,33 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
   }
 
   /** Puts a picked-up card back where it was picked up. */
-  function putBack(card: Card, from: { status: string; position: number | null; lane: string }) {
+  function putBack(card: Card, from: Card) {
     focusAfterMove.current = { id: card.id, status: from.status }
     const back = t("putBack", { title: card.title, status: from.status || t("noStatus") })
     if (card.status === from.status && card.position === from.position && card.lane === from.lane) return tellPlace(card, back)
     follow(card, from.status, place(card, from.status, from.position, from.lane), back)
   }
 
+  /** The focus goes up or down a column, to its ends, or to the next column that has cards. */
+  function goFrom(card: Card, key: string) {
+    const { columns, at, list, i } = whereIs(card)
+    let to: Card | undefined
+    if (key === "ArrowUp") to = list[i - 1]
+    else if (key === "ArrowDown") to = list[i + 1]
+    else if (key === "Home") to = list[0]
+    else if (key === "End") to = list[list.length - 1]
+    else {
+      const beside = (key === "ArrowLeft" ? columns.slice(0, at).reverse() : columns.slice(at + 1)).find((column) => column.cards.length > 0)?.cards
+      to = beside?.[Math.min(i, beside.length - 1)]
+    }
+    if (to) focusCard(to.id)
+  }
+
   function onCardKey(e: KeyboardEvent, card: Card) {
+    const arrow = ARROWS.includes(e.key)
     // A card picked up: the arrow keys move it, Space or Enter drops it, Escape puts it back.
     if (grabbed?.id === card.id) {
-      if (ARROWS.includes(e.key)) step(card, e.key)
+      if (arrow) step(card, e.key)
       else if (e.key === " " || e.key === "Enter") {
         setGrabbed(null)
         tellPlace(card, t("dropped", { title: card.title, status: card.status || t("noStatus") }))
@@ -125,42 +146,14 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
         setGrabbed(null)
         putBack(card, grabbed)
       } else return
-      e.preventDefault()
-      return
-    }
-    if (e.key === "Enter") {
-      e.preventDefault()
-      openCard(card)
-      return
-    }
-    if (e.key === " ") {
-      e.preventDefault()
-      setGrabbed({ id: card.id, status: card.status, position: card.position, lane: card.lane })
+    } else if (e.key === "Enter") openCard(card)
+    else if (e.key === " ") {
+      setGrabbed(card)
       tell(t("pickedUp", { title: card.title }))
-      return
-    }
-    // Alt with an arrow key: the card moves at once.
-    if (e.altKey && ARROWS.includes(e.key)) {
-      e.preventDefault()
-      step(card, e.key)
-      return
-    }
-    // The arrow keys, Home and End: the focus goes from card to card, one Tab stop per column.
-    const columns = around(card)
-    const at = columns.findIndex((column) => column.status === card.status)
-    const list = columns[at]?.cards ?? []
-    const i = list.findIndex((c) => c.id === card.id)
-    let target: number | undefined
-    if (e.key === "ArrowUp") target = list[i - 1]?.id
-    else if (e.key === "ArrowDown") target = list[i + 1]?.id
-    else if (e.key === "Home") target = list[0]?.id
-    else if (e.key === "End") target = list[list.length - 1]?.id
-    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-      const beside = (e.key === "ArrowLeft" ? columns.slice(0, at).reverse() : columns.slice(at + 1)).find((column) => column.cards.length > 0)?.cards
-      target = beside?.[Math.min(i, beside.length - 1)]?.id
-    } else return
+    } else if (arrow && e.altKey) step(card, e.key)
+    else if (arrow || e.key === "Home" || e.key === "End") goFrom(card, e.key)
+    else return
     e.preventDefault()
-    if (target !== undefined) focusCard(target)
   }
 
   /** What the keyboard needs of a card: its place in the Tab order (`stop`: its column's), its element, its keys. */

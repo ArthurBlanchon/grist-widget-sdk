@@ -1,8 +1,9 @@
-import { gristCellText, normalizeGristChoiceListEntries, useMessages } from "grist-widget-sdk"
+import { gristCellText, useMessages } from "grist-widget-sdk"
 import { XIcon } from "lucide-react"
 
-import { isBlank } from "@shared/grist/cell"
+import { isBlank, stylesOf } from "@shared/grist/cell"
 import { Button } from "@shared/ui/button"
+import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 
 import type { Card, CardField } from "./card"
@@ -29,7 +30,7 @@ export function cardFilter(view: View, cards: readonly Card[], cardFields: reado
   const filterValues = filterField
     ? [
         ...new Set([
-          ...normalizeGristChoiceListEntries(filterField.column?.widgetOptions).map((c) => c.value),
+          ...(filterField.column ? stylesOf(filterField.column).keys() : []),
           ...cards.flatMap((c) => valuesOf(c, filterField.colId)),
         ]),
       ]
@@ -46,29 +47,40 @@ export function cardFilter(view: View, cards: readonly Card[], cardFields: reado
 
 type Props = { filter: ReturnType<typeof cardFilter>; view: View; setView: (view: View) => void }
 
-/** The list of the fields to filter on. */
-export function FilterBy({ filter: { filterable, filterField }, view, setView }: Props) {
+/** In the header: the search, and the list of the fields to filter on. */
+export function SearchAndFilter({ filter: { filterable, filterField }, view, setView }: Props) {
   const t = useMessages(messages)
-  if (filterable.length === 0) return null
   return (
-    <div className="w-40">
-      <NativeSelect
-        aria-label={t("filterBy")}
-        value={filterField?.colId ?? ""}
-        onChange={(e) => setView({ ...view, filter: e.target.value ? { colId: e.target.value, values: [] } : null })}
-      >
-        <NativeSelectOption value="">{t("noFilter")}</NativeSelectOption>
-        {filterable.map((f) => (
-          <NativeSelectOption key={f.colId} value={f.colId}>
-            {f.label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-    </div>
+    <>
+      <Input
+        type="search"
+        aria-label={t("search")}
+        placeholder={t("searchPlaceholder")}
+        value={view.search}
+        onChange={(e) => setView({ ...view, search: e.target.value })}
+        className="h-8 w-44"
+      />
+      {filterable.length > 0 ? (
+        <div className="w-40">
+          <NativeSelect
+            aria-label={t("filterBy")}
+            value={filterField?.colId ?? ""}
+            onChange={(e) => setView({ ...view, filter: e.target.value ? { colId: e.target.value, values: [] } : null })}
+          >
+            <NativeSelectOption value="">{t("noFilter")}</NativeSelectOption>
+            {filterable.map((f) => (
+              <NativeSelectOption key={f.colId} value={f.colId}>
+                {f.label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+      ) : null}
+    </>
   )
 }
 
-/** The values of the field chosen, and "Show all". */
+/** Under the header, once there is something to filter: the values of the field chosen, and "Show all". */
 export function FilterBar({ filter: { filterField, filterValues, chosen, filtering }, view, setView }: Props) {
   const t = useMessages(messages)
   if (!filterField && !filtering) return null

@@ -319,7 +319,7 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
         })
       }),
       newRecordStream.subscribe(({ mappings }) => {
-        reads.record++
+        given.record = ++reads.record
         update({ isNewRecord: true, ...(mappings ? { mappings } : {}) })
       }),
       messageStream.subscribe((msg) => {

@@ -204,10 +204,11 @@ export function gristCellValue(cell: GristCell, type?: string): unknown {
   return "value" in cell ? cell.value : null
 }
 
-/** Why a declared cell has no value, when it is the document's to fix: a hidden cell isn't. */
+/** Why a declared cell has no value, when it is the document's to fix: a hidden cell isn't, nor one in a column that takes anything. */
 function issueOf(cell: GristCell, type: string | undefined): string | null {
   if (cell.kind === "error") return `formula error (${cell.name})`
-  return cell.kind === "misfit" ? `"${cell.text}" doesn't fit a ${type?.split(":")[0]} column` : null
+  if (cell.kind !== "misfit" || !type || /(^|,)\s*Any\s*(,|$)/.test(type)) return null
+  return `"${cell.text}" doesn't fit a ${type.split(":")[0]} column`
 }
 
 const NO_ISSUES: readonly GristCellIssue[] = []

@@ -246,7 +246,7 @@ export function createGristApi(runtime: GristRuntime): GristApi {
     }))
 
   const fetchRows = (async (tableId?: string | null, options?: { columnar: true }) => {
-    if (!tableId) {
+    if (tableId == null) {
       const [cells, shown] = await Promise.all([selectedColumns(CELLS), selectedColumns(SHOWN)])
       return sectionRows({ cells, shown: inOrder(shown, cells.id!) }, runtime.options.columns, runtime.getState().mappings)
     }

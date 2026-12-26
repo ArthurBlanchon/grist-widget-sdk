@@ -130,6 +130,25 @@ describe("a widget's rows", () => {
     slow.mockRestore()
   })
 
+  it("stays on the new row when what the row before it shows comes late", async () => {
+    const { w, emulator } = await open(({ w }) => <Names of={w.mappedRecords as Task[] | null} />)
+    await screen.findByText("Marc,")
+    const read = grist.docApi.fetchSelectedRecord!.bind(grist.docApi)
+    const slow = vi.spyOn(grist.docApi, "fetchSelectedRecord").mockImplementation(async (...given) => {
+      await new Promise((done) => setTimeout(done, 30))
+      return read(...given)
+    })
+    await act(async () => {
+      emulator.selectRow(2)
+      await new Promise((done) => setTimeout(done, 5))
+      emulator.selectRow("new")
+      await new Promise((done) => setTimeout(done, 60))
+    })
+    expect(slow).toHaveBeenCalled()
+    expect(w().mode).toBe("new-row")
+    slow.mockRestore()
+  })
+
   it("says why a list of references shows nothing, as a single one does", () => {
     const shown = (of: unknown) => {
       const columns = new Map(Object.entries({ Team: { type: "RefList:People", colRef: 1, displayColRef: 2 }, gristHelper_Display: { type: "Any", colRef: 2 } }))
@@ -158,10 +177,11 @@ describe("a widget's rows", () => {
   it("reads one column under two names as each declares it", () => {
     for (const columns of [[{ name: "N", type: "Numeric" }, "A"], ["A", { name: "N", type: "Numeric" }]]) {
       const read = createRowReader(columns, undefined, () => {})
-      const { mappedRecords, records, issues } = read({ record: null, records: { cells: { id: [1], Real: ["abc"] } }, mappings: { N: "Real", A: "Real" } })
+      const { mappedRecords, records, issues } = read({ record: null, records: { cells: { id: [1, 2], Real: ["abc", ["U", "1 day, 0:00:00"]] } }, mappings: { N: "Real", A: "Real" } })
       expect(mappedRecords![0]).toMatchObject({ N: null, A: "abc", cells: { N: { kind: "misfit" }, A: { kind: "text" } } })
       expect(records![0]!.cells.Real).toMatchObject({ kind: "misfit" })
-      expect(issues.map((issue) => issue.column)).toEqual(["N"])
+      // A column that takes anything has nothing to say of what it holds.
+      expect(issues.map((issue) => issue.column)).toEqual(["N", "N"])
     }
   })
 

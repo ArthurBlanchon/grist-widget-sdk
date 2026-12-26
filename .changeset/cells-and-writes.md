@@ -22,6 +22,8 @@ What to change. `npx create-grist-widget upgrade` lists the removed names, by fi
 - **An empty Choice** is `null`, not `""` (no error).
 - **A list is written as a list:** `["urgent"]`, never `["L", "urgent"]`, which now writes two choices (no error). A number is written as a number: `"12"` is refused.
 - **What `mapBack()` returns goes to `w.table` or `w.getTable(id)`,** which store it. Given to `applyActions()`, a list would become an error cell: `upgrade` lists a file that calls both.
+- **`w.getTable("_grist_…")`** no longer updates Grist's own tables: `update()` and `upsert()` are refused. The schema is changed with `applyActions()`.
+- **No column can be declared as `"id"` or `"cells"`,** the row's own names: the widget says so when it loads. Give the column another name; its `title` is what Grist shows.
 - **An `allowMultiple` column** takes a list with a value for each mapped column, as it gives them. Another list leaves the cells as they are, and an alert names the column.
 - **Removed:** `checkGristCell`, `decodeGristValue`, `isGristCellError` and `cellText` (use `readGristCell`, `gristCellValue` and `gristCellText`), `encodeGristCell` and `encodeGristValue` (give the value to a write), `tableDataToRows` (use `fetchRows`), and the types `GristRowRecord` (now `GristRow`), `GristCellCheck`, `GristDecodedValue`, `GristEncodedError` and `FetchRowsOptions`.
 

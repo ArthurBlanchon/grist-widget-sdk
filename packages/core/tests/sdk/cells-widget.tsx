@@ -45,7 +45,7 @@ export function Names({ of }: { of: Task[] | null }) {
   return <p>{of?.map((task) => gristCellText(task.cells.Owner)).join(", ")}</p>
 }
 
-/** Rows as Grist stores them; Owner shows People's Name. */
+/** Rows as Grist stores them, but a day, which may be as a widget reads it; Owner shows People's Name. */
 export const tasks: GristReplicaDocument = {
   generatedAt: "1970-01-01T00:00:00.000Z",
   docName: "Tasks",
@@ -62,7 +62,7 @@ export const tasks: GristReplicaDocument = {
         constructor: { type: "Text", colRef: 7 },
       },
       rows: [
-        { id: 1, Title: "Ship", Due: 1767571200, Cost: 12.5, Owner: 2, Team: ["L", 1, 2], constructor: "a", gristHelper_Display: "Marc" },
+        { id: 1, Title: "Ship", Due: "2026-01-05", Cost: 12.5, Owner: 2, Team: ["L", 1, 2], constructor: "a", gristHelper_Display: "Marc" },
         { id: 2, Title: ["C"], Due: "soon", Cost: ["E", "ZeroDivisionError"], Owner: 0, Team: null, constructor: "b", gristHelper_Display: "" },
       ],
     },

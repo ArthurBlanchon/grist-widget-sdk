@@ -87,11 +87,13 @@ export function mapBackPatch(
   mappings: GristWidgetColumnMap,
   columns: GristColumnsToMap = []
 ): { fields: Record<string, unknown>; skipped: string[] } {
-  const { id: _id, cells: read, ...values } = patch as Record<string, unknown> & { cells?: Record<string, GristCell | GristCell[]> }
+  const { id: _id, ...values } = patch
+  // With no column declared, a patch names the table's own columns, and one may be called "cells".
+  const read = columns.length && typeof values.cells === "object" ? (values.cells as Record<string, GristCell | GristCell[]> | null) : null
   const fields: Record<string, unknown> = {}
   const skipped: string[] = []
   for (const [name, value] of Object.entries(values)) {
-    if (value === undefined) continue
+    if (value === undefined || (read && name === "cells")) continue
     const real = realOf(mappings, name)
     if (Array.isArray(real) && !(Array.isArray(value) && value.length === real.length)) {
       skipped.push(name)

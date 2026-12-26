@@ -319,6 +319,14 @@ describe("updateRecord", () => {
     await settle(() => emulator.selectRow(null))
     await expect(w().updateRecord({ Links: [1] })).rejects.toThrow(/no row is selected/)
   })
+
+  it("writes a column called cells, in a widget that declares none", async () => {
+    const { w, emulator } = renderProbe({ requiredAccess: "full" })
+    await untilReady(w)
+    await settle(() => emulator.apply([["AddColumn", "Tasks", "cells", { type: "Text" }]]))
+    await settle(() => w().updateRecord(1, { cells: "B4" }))
+    expect(emulator.state.tables.get("Tasks")!.rows[0]).toMatchObject({ cells: "B4" })
+  })
 })
 
 describe("addRecord", () => {
@@ -372,6 +380,8 @@ describe("fetchRows", () => {
     await untilReady(w)
     const rows = await w().fetchRows("Tasks")
     expect(rows.map(titleOf)).toEqual(["Buy milk", "Write the SOTA emulator", "Ship it"])
+    // An option not chosen yet is no table: never the widget's own rows in its place.
+    await expect(w().fetchRows("")).rejects.toThrow()
   })
 
   it("gives Grist's columns with { columnar: true }", async () => {

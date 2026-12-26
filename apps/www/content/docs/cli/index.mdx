@@ -431,10 +431,7 @@ It writes into the widget, where its `components.json` says:
     for a value that isn't a record's: one to set on many rows, a filter.
   - `cell.tsx`: `CellView`, a cell drawn as Grist's grid shows it, and
     `cellLine()`, the same as text.
-  - `table.ts`, `value.tsx`, `page.tsx`, `row-*.tsx`, `chart-view.tsx`,
-    `series.ts`: the parts of [the kit](/docs/sdk/guide/kit), for a
-    widget that changes them. One that doesn't imports them from
-    `grist-widget-sdk/kit` instead.
+  - `chart-view.tsx`, `series.ts`: a chart, and the totals it draws.
   - `files.tsx`, `files-field.tsx`: an attachment's preview and thumbnail,
     and `FilesField`, which lists a cell's files, adds one by a button or a
     drop, and removes one.

@@ -15,7 +15,7 @@ export type Datum = { label: string } & Record<string, number | string | null>
 const nameOf = (cell: GristCell) => gristCellText(cell, { widgetOptions: { timeFormat: "" } }).trim()
 
 /** Whether a label leaves categories in the order of dates or numbers: one that isn't a value (blank, hidden, an error) doesn't say. */
-const inOrder = (cell: GristCell) => !("value" in cell) || cell.kind === "date" || cell.kind === "datetime" || cell.kind === "number"
+const hasOrder = (cell: GristCell) => !("value" in cell) || cell.kind === "date" || cell.kind === "datetime" || cell.kind === "number"
 
 /** A group's total. What isn't a number (hidden, an error, a text) isn't a zero: without a number beside it, there is no total. */
 function totalOf(cells: readonly GristCell[], fn: Aggregate): number | null {
@@ -28,39 +28,42 @@ function totalOf(cells: readonly GristCell[], fn: Aggregate): number | null {
 
 /** The categories a chart of unordered ones (customers, regions) shows at most: past it, the smallest are one "Other". */
 export const MAX_CATEGORIES = 30
+/** The slices a pie shows at most: the theme's five chart colours, and grey. */
+export const MAX_SLICES = 6
 /** The points a chart of ordered categories (dates, numbers, a line) shows at most: past it, neighbours are put together. */
 export const MAX_POINTS = 120
-
-/** The kinds that draw categories in order, as a line does: their categories are never reordered or left out. */
-export const ORDERED_KINDS: readonly ChartKind[] = ["line", "area", "combined"]
 
 /**
  * Rows grouped by label, in order of first appearance; each series is the
  * sum, the average or the count of its numbers in the group. Every row
  * counts, however many categories there are:
- * - ordered categories (`ordered`, or every label a date or a number), past
- *   `MAX_POINTS`, are put together with their neighbours, in order, under
- *   "first – last";
- * - the others, past `max`, keep the largest (by the first
- *   series' value, sign aside) and put the rest in one `other` category, a
- *   category already named so included.
+ * - ordered categories (`ordered`, a line's, or every label a date or a
+ *   number), past `MAX_POINTS`, are put together with their neighbours, in
+ *   order, under "first – last";
+ * - the others, and a pie's always, past `MAX_CATEGORIES` (`MAX_SLICES`),
+ *   keep the largest (by the first series' value, sign aside) and put the
+ *   rest in one "Other" category, a category already named so included;
+ * - a pie's negative totals, which are no part of a whole, are one last
+ *   category.
  * Put-together categories are aggregated from their rows' numbers: an
- * average stays an average of the rows.
+ * average stays an average of the rows. `name` gives the widget's words.
  */
 export function buildData(
   rows: readonly { label: GristCell; values: readonly GristCell[] }[],
   seriesCount: number,
   fn: Aggregate,
-  blank: string,
-  other = "Other",
+  name: (key: "blank" | "other" | "negative") => string,
+  kind: ChartKind = "bar",
   ordered = false,
-  max = MAX_CATEGORIES,
 ): Datum[] {
+  const pie = kind === "pie"
+  const max = pie ? MAX_SLICES : MAX_CATEGORIES
+  const other = name("other")
   const groups = new Map<string, GristCell[][]>()
   let datesOrNumbers = true
   for (const r of rows) {
-    const key = nameOf(r.label) || blank
-    if (!inOrder(r.label)) datesOrNumbers = false
+    const key = nameOf(r.label) || name("blank")
+    if (!hasOrder(r.label)) datesOrNumbers = false
     let g = groups.get(key)
     if (!g) groups.set(key, (g = Array.from({ length: seriesCount }, () => [])))
     for (let i = 0; i < seriesCount; i++) {
@@ -69,9 +72,13 @@ export function buildData(
     }
   }
   const merged = (list: (readonly [string, GristCell[][]])[]) => Array.from({ length: seriesCount }, (_, i) => list.flatMap(([, g]) => g[i]!))
+  const first = ([, g]: readonly [string, GristCell[][]]) => totalOf(g[0] ?? [], fn) ?? 0
   let entries: (readonly [string, GristCell[][]])[] = [...groups.entries()]
+  const negative = pie ? entries.filter((entry) => first(entry) < 0) : []
+  if (negative.length) entries = entries.filter((entry) => first(entry) >= 0)
+  const inOrder = !pie && (ordered || datesOrNumbers || kind === "line" || kind === "area" || kind === "combined")
 
-  if ((ordered || datesOrNumbers) && entries.length > MAX_POINTS) {
+  if (inOrder && entries.length > MAX_POINTS) {
     const size = Math.ceil(entries.length / MAX_POINTS)
     const buckets: (readonly [string, GristCell[][]])[] = []
     for (let i = 0; i < entries.length; i += size) {
@@ -79,11 +86,12 @@ export function buildData(
       buckets.push([run.length > 1 ? `${run[0]![0]} – ${run.at(-1)![0]}` : run[0]![0], merged(run)])
     }
     entries = buckets
-  } else if (!(ordered || datesOrNumbers) && entries.length > max) {
-    const ranked = entries.filter(([label]) => label !== other).sort(([, a], [, b]) => Math.abs(totalOf(b[0] ?? [], fn) ?? 0) - Math.abs(totalOf(a[0] ?? [], fn) ?? 0))
+  } else if (!inOrder && entries.length > max) {
+    const ranked = entries.filter(([label]) => label !== other).sort((a, b) => Math.abs(first(b)) - Math.abs(first(a)))
     const kept = new Set(ranked.slice(0, max - 1).map(([label]) => label))
     entries = [...entries.filter(([label]) => kept.has(label)), [other, merged(entries.filter(([label]) => !kept.has(label)))]]
   }
+  if (negative.length) entries.push([name("negative"), merged(negative)])
   return entries.map(([label, g]) => {
     const d: Datum = { label }
     g.forEach((cells, i) => {
@@ -93,5 +101,7 @@ export function buildData(
   })
 }
 
-/** The theme's chart colours, in their order. */
+/** The theme's chart colours, in their order: a series' colour. */
 export const chartColour = (i: number) => `var(--chart-${(i % 5) + 1})`
+/** A slice's colour: each of the five once, then grey, which "Other" has whenever there is one. */
+export const sliceColour = (i: number) => (i < MAX_SLICES - 1 ? chartColour(i) : "var(--muted-foreground)")

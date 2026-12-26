@@ -14,6 +14,7 @@ export const messages = defineMessages({
     sum: "Sum",
     average: "Average",
     count: "Count",
+    unnamed: { one: "{n} row whose category can't be read: {cells}", other: "{n} rows whose category can't be read: {cells}" },
     empty: "Nothing to chart yet. Map a column to group by and at least one column of numbers.",
   },
   fr: {
@@ -29,6 +30,7 @@ export const messages = defineMessages({
     sum: "Somme",
     average: "Moyenne",
     count: "Nombre",
+    unnamed: { one: "{n} ligne dont la catégorie ne peut pas être lue : {cells}", other: "{n} lignes dont la catégorie ne peut pas être lue : {cells}" },
     empty: "Rien à représenter pour l'instant. Associez une colonne de regroupement et au moins une colonne de nombres.",
   },
 })

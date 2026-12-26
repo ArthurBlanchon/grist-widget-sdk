@@ -40,7 +40,7 @@ that access, the names are the labels.
 
 ## Size
 
-About 268 KB of JavaScript (gzip), budget 270 KB: Recharts is half of it.
+About 266 KB of JavaScript (gzip), budget 270 KB: Recharts is half of it.
 3.11 added 16 KB: its store now always loads the zoom reducers, and it adds
 a theme and a fill layer, for every chart. The settings' view, the same in
 every widget, is about 10 KB: it draws and checks any kind of setting, and
@@ -56,16 +56,19 @@ reads a number typed as Grist does.
   the count of its numbers instead of their sum.
 - **AC-3** Given several Values columns, each is a series named after its
   column (its label in Grist with full access, else its id, underscores
-  read as spaces), in the theme's next chart colour.
+  read as spaces), in the theme's next chart colour, and in the columns'
+  order in the legend and the tooltip.
 - **AC-4** Given a chart chosen in the settings, it is drawn as bars, stacked
-  bars, lines, areas, bars and lines, a pie or a radar.
+  bars, lines, areas, bars and lines, a pie or a radar. A stack puts its
+  negative numbers under the axis.
 - **AC-5** Given a change of chart or of total in the settings, which the
   widget's settings icon and Grist's "Open configuration" open, it shows at
   once and is saved in the widget's options, the same for everyone.
 - **AC-6** Given a chart, its data is also a table that screen readers
   read.
 - **AC-7** Given a blank label, its rows are in a "(blank)" point.
-- **AC-8** Given no rows or no Values column, the widget says what to map.
+- **AC-8** Given no rows, the widget says what to map, and its settings
+  icon stays.
 - **AC-9** Given a browser that prefers French, the widget's text and
   numbers are in French.
   (no test: copy, and the language is picked once for every widget, a
@@ -80,21 +83,32 @@ reads a number typed as Grist does.
     under "first – last";
   - otherwise, past 30 categories, the chart shows the 29 largest by the
     first series' value (sign aside) and the others as one "Other", a
-    category already named so included.
+    category already named so included;
+  - in a pie, past six, the five largest and "Other". Each has a colour of
+    its own, the theme's five then grey, its name and its number in the
+    legend. A negative total is no part of a whole: those are not drawn,
+    and the legend's last line gives their sum.
 
   Put-together categories are aggregated from their rows' numbers (an
   average stays an average of the rows).
 - **AC-12** Given a Values cell that isn't a number (hidden by the access
   rules, an error, a text), the widget says how many it leaves out of the
   totals and what they show; a group with no number beside them has no
-  total, rather than a zero, and a line joins the totals it has. A label that isn't a value is a category
-  named as Grist shows it (`CENSORED`, `#DIV/0!`).
+  total, rather than a zero, and a line joins the totals it has. A label
+  that is hidden or an error is a category named as Grist shows it
+  (`CENSORED`, `#DIV/0!`), and the widget says how many rows have one.
 - **AC-13** Given an average or a count, each series says so after its name
   ("Revenue, average"), in the legend, the tooltip and the table for screen
-  readers, and under a pie, which has no legend. A sum says nothing.
+  readers, and under a pie, whose legend is its slices. A sum says nothing.
 - **AC-14** The settings icon is over the chart's bottom right corner: it
   takes no room from the chart, and covers neither what it draws nor its
   legend, which goes to the line where the panel is narrow.
+  (no test: layout; proof: the real-Grist check's screenshots)
+- **AC-15** The categories' names don't overlap. Under a chart they are
+  side by side where all fit, else slanted, else one in so many; a name
+  past 24 letters lays the bars down, their names beside them. A radar
+  shows 12 at most, 8 when one takes two lines. The tooltip and the table have each one whole, and
+  numbers have their language's separators everywhere.
   (no test: layout; proof: the real-Grist check's screenshots)
 
 ## Standard criteria

@@ -8,14 +8,11 @@ import { cn } from "@shared/lib/utils"
 import { kitMessages } from "./kit-messages"
 import { NotCounted } from "./not-counted"
 import { NoRows } from "./page"
-import { buildData, chartColour, KINDS, ORDERED_KINDS, type ChartKind } from "./series"
+import { buildData, KINDS, type ChartKind } from "./series"
 import { cellOf, columnOf, labelOf, type GristTableRow } from "./table"
 
 // Recharts is most of a small widget's weight: a page without a chart doesn't load it.
 const View = /* @__PURE__ */ lazy(async () => ({ default: (await import("./chart-view")).ChartView }))
-
-/** A pie's slices: the theme's five colours, each once. */
-const SLICES = 5
 
 /** What orders two groups: their days, numbers or texts, those without one last. */
 const { compare: compareTexts } = new Intl.Collator(undefined, { numeric: true })
@@ -65,28 +62,17 @@ export function GristChart({
   if (ordered) groups.sort((a, b) => compare(a.value, b.value))
 
   const cells = groups.map(({ row, name }) => ({ label: textCell(name), values: sums.length ? sums.map((column) => cellOf(row, column)) : [ONE] }))
-  const data = buildData(cells, sums.length || 1, "sum", t("blank"), t("other"), type !== "pie" && (ordered || ORDERED_KINDS.includes(type)), type === "pie" ? SLICES : undefined)
+  const data = buildData(cells, sums.length || 1, "sum", t, type, ordered)
   const series = sums.length ? sums.map((column, i) => ({ key: `s${i}`, name: labelOf(model, column) })) : [{ key: "s0", name: t("chartCount") }]
   // One axis for all: it is written as the first column is.
   const text = (value: number) => gristCellText({ kind: "number", value }, sums[0] ? columnOf(model, sums[0]) : undefined)
-  const size = cn("aspect-auto h-60 w-full shrink-0", className)
+  const size = cn("h-60 w-full shrink-0", className)
   return (
     <div className="relative flex shrink-0 flex-col gap-2">
       {sums.length ? <NotCounted cells={cells.flatMap(({ values }) => values)} /> : null}
       <Suspense fallback={<div className={size} />}>
-        <View kind={type} data={data} series={series} text={text} values={text} className={size} />
+        <View kind={type} data={data} series={series} text={text} className={size} />
       </Suspense>
-      {type === "pie" ? (
-        <ul aria-hidden className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs">
-          {data.map((slice, i) => (
-            <li key={slice.label} className="flex items-center gap-1.5">
-              <span className="size-2 shrink-0 rounded-xs" style={{ background: chartColour(i) }} />
-              <span className="wrap-anywhere">{slice.label}</span>
-              <span className="whitespace-nowrap text-muted-foreground tabular-nums">{slice.s0 === null ? "—" : text(Number(slice.s0))}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
     </div>
   )
 }

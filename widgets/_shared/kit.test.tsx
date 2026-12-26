@@ -360,13 +360,13 @@ describe("GristChart", () => {
     expect(screen.getByText(/to agree/)).toBeTruthy()
   })
 
-  it("draws a pie of five colours at most, and no total as none", async () => {
+  it("draws a pie of six slices at most, and no total as none", async () => {
     const months = structuredClone(sales)
-    months.tables.Tasks!.rows = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, Title: "A", Due: Date.UTC(2026, i, 5) / 1000, Cost: i === 6 ? "to agree" : i + 1, Tags: null }))
+    months.tables.Tasks!.rows = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, Title: "A", Due: Date.UTC(2026, i, 5) / 1000, Cost: i === 7 ? "to agree" : i + 1, Tags: null }))
     open(() => <GristChart type="pie" rows={useTable().rows} by={(row) => row.Due?.slice(0, 7)} sum="Cost" />, months)
-    expect(await lines()).toEqual(["2026-033", "2026-044", "2026-055", "2026-066", "Other3"])
+    expect(await lines()).toEqual(["2026-033", "2026-044", "2026-055", "2026-066", "2026-077", "Other3"])
     cleanup()
-    months.tables.Tasks!.rows.splice(0, 5)
+    months.tables.Tasks!.rows.splice(0, 6)
     open(() => <GristChart type="pie" rows={useTable().rows} by={(row) => row.Due?.slice(0, 7)} sum="Cost" />, months)
     expect(await screen.findAllByText("—")).toHaveLength(2)
   })

@@ -55,8 +55,8 @@ Grist document
   - `derive.ts` computes the mapped records;
   - `api.ts` holds the reads and writes on the result.
 - **Writes** go through two paths only:
-  - the table operations: `w.updateRecord`, `w.addRecord`, `w.table.*` and
-    `w.getTable(id).*`;
+  - the table operations: `w.updateRecord`, `w.addRecord`, `w.table.*`,
+    `w.getTable(id).*`, and `w.write()` for several at once;
   - `w.applyActions([...])`, with builders from `grist-widget-sdk/actions`.
 
   The table operations go through one door, `write-door.ts`, which stores

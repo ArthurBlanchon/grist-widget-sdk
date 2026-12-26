@@ -82,7 +82,7 @@ async function makeDocument(api, widgetUrl) {
         ...Object.entries(HELPERS).map(([id, { type }]) => data(id, type)),
       ],
     ],
-    ["AddTable", OPEN_TABLE, [data("Name", "Text"), data("Count", "Int")]],
+    ["AddTable", OPEN_TABLE, [data("Name", "Text"), data("Count", "Int"), data("Who", "Ref:People"), data("Team", "RefList:People")]],
   ])
   // The empty table a new document has, or doesn't, by the version of Grist.
   if ((await sql("select id from _grist_Tables where tableId = 'Table1'")).length) await apply([["RemoveTable", "Table1"]])
@@ -274,6 +274,12 @@ async function record(gristUrl) {
       ["editor, on Open", free, "selectedTable.upsert", { require: { Name: "c" }, fields: { Count: 5 } }, { add: false }],
       ["editor, on Open", free, "selectedTable.upsert", { require: {}, fields: { Count: 6 } }],
       ["editor, on Open", free, "docApi.applyUserActions", [["AddRecord", OPEN_TABLE, null, { Name: "beside a refused action" }], update(9999, { Count: 7 }, OPEN_TABLE)]],
+      ["editor, on Open", free, "docApi.applyUserActions", [["AddRecord", OPEN_TABLE, null, { Who: -1 }], ["AddRecord", "People", -1, { Name: "after its reference" }]]],
+      ["editor, on Open", free, "docApi.applyUserActions", [
+        ["AddRecord", "People", -1, { Name: "new" }],
+        ["AddRecord", OPEN_TABLE, -2, { Name: "a new row's", Who: -1, Team: ["L", 1, -1], Count: -1 }],
+        ["UpdateRecord", OPEN_TABLE, 1, { Who: -1 }],
+      ]],
       ["editor, on Open", free, "docApi.fetchTable", OPEN_TABLE],
       ["editor", writer, "selectedTable.destroy", 9999],
       ["editor", writer, "docApi.fetchTable", "Nowhere"],
@@ -314,7 +320,7 @@ async function record(gristUrl) {
           columns: columnsOf("People", Object.keys(PEOPLE.columns)),
           rows: people.id.map((id, i) => ({ id, ...Object.fromEntries(Object.keys(PEOPLE.columns).flatMap((c) => (c in people ? [[c, people[c][i]]] : []))) })),
         },
-        [OPEN_TABLE]: { columns: columnsOf(OPEN_TABLE, ["Name", "Count"]), rows: [] },
+        [OPEN_TABLE]: { columns: columnsOf(OPEN_TABLE, ["Name", "Count", "Who", "Team"]), rows: [] },
       },
       columns: columnsOf(TABLE, Object.keys(COLUMNS)),
       reads: cells,

@@ -51,11 +51,14 @@ export function applyUserActions(
   const retValues: unknown[] = []
   const changed = new Set<string>()
   const undo = checkpoint(state)
+  const temporary: TemporaryIds = new Map()
 
   for (const action of actions) {
     bus.emit({ type: "user-action", action })
     try {
-      retValues.push(applySingle(state, action, changed))
+      const value = applySingle(state, withRealIds(state, action, temporary), changed)
+      retValues.push(value)
+      keepIds(action, value, temporary)
     } catch (err) {
       undo()
       throw new EmulatorActionError(action, err instanceof Error ? err.message : String(err))
@@ -82,6 +85,35 @@ function checkpoint(state: EmulatorDocumentState): () => void {
     state.tables.clear()
     for (const { id, table, was } of tables) state.tables.set(id, Object.assign(table, was))
   }
+}
+
+/** The ids of the rows added so far under a number below zero, by table: later actions name these rows by it. */
+type TemporaryIds = Map<string, Map<unknown, number>>
+
+/** The action with the real ids in place of the temporary ones: the rows it is about, and its references. */
+function withRealIds(state: EmulatorDocumentState, action: unknown[], temporary: TemporaryIds): unknown[] {
+  const [name, tableId, rows, values, ...rest] = action
+  if (!/^(Bulk)?(Add|Update|Remove)Record$/.test(String(name))) return action
+  const real = (table: string, id: unknown) => temporary.get(table)?.get(id) ?? id
+  const rowOf = (id: unknown) => (/Add/.test(String(name)) ? (typeof id === "number" && id < 0 ? null : id) : real(String(tableId), id))
+  const columns = state.tables.get(String(tableId))?.columns
+  const valueOf = (column: string, value: unknown) => {
+    const [base, table = ""] = (columns?.[column]?.type ?? "").split(":")
+    if (base === "Ref") return real(table, value)
+    return base === "RefList" && Array.isArray(value) ? value.map((item) => real(table, item)) : value
+  }
+  const bulk = String(name).startsWith("Bulk")
+  const stored = values && Object.fromEntries(Object.entries(values as Columnar).map(([column, value]) => [column, bulk ? value.map((one) => valueOf(column, one)) : valueOf(column, value)]))
+  return [name, tableId, Array.isArray(rows) ? rows.map(rowOf) : rowOf(rows), stored, ...rest]
+}
+
+/** What Grist gave the rows that an action added under a temporary id. */
+function keepIds([name, tableId, rows]: unknown[], given: unknown, temporary: TemporaryIds): void {
+  if (name !== "AddRecord" && name !== "BulkAddRecord") return
+  const ids = temporary.get(String(tableId)) ?? new Map<unknown, number>()
+  temporary.set(String(tableId), ids)
+  const real = [given].flat() as number[]
+  for (const [i, id] of [rows].flat().entries()) if (typeof id === "number" && id < 0) ids.set(id, real[i]!)
 }
 
 function applySingle(
@@ -184,7 +216,6 @@ function bulkAddRecord(
   const rows: GristReplicaRow[] = []
   for (let i = 0; i < length; i++) {
     const id = typeof ids[i] === "number" ? (ids[i] as number) : nextRowId(table)
-    if (id < 0) throw notModelled("a temporary row id")
     const row: GristReplicaRow = { id }
     for (const [colId, { type }] of Object.entries(table.columns)) row[colId] = cols[colId] ? cols[colId][i] : emptyCell(type)
     table.rows.push(row)

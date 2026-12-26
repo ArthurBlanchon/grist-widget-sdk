@@ -222,6 +222,114 @@ describe("a list of rows", () => {
   })
 })
 
+describe("several changes in one", () => {
+  it("point at a row they add, from a reference that was empty too, and go to Grist as one", async () => {
+    const { w, stored } = await open()
+    await act(() => w().updateRecord(1, { Owner: null }))
+    const { applyUserActions } = grist.docApi
+    const sent: unknown[] = []
+    grist.docApi.applyUserActions = async (actions, options) => {
+      sent.push(actions)
+      return applyUserActions(actions, options)
+    }
+    try {
+      let ids: number[] = []
+      await act(async () => {
+        ids = await w().write(({ add, update, remove }) => {
+          const ada = add("People", { Name: "Ada" })
+          add("Tasks", { Title: "Hers", Owner: ada, Due: "2026-03-16" })
+          update("Tasks", 1, { Owner: ada, Title: "Ship" })
+          remove("People", 2)
+        })
+      })
+      expect(ids).toEqual([3, 3])
+      expect(sent).toHaveLength(1)
+    } finally {
+      grist.docApi.applyUserActions = applyUserActions
+    }
+    expect(stored(3, "Tasks")).toMatchObject({ Title: "Hers", Owner: 3, Due: 1773619200 })
+    expect(stored(1)).toMatchObject({ Owner: 3 })
+    expect(stored(2, "People")).toBeUndefined()
+  })
+
+  it("hold what they were given, whatever becomes of it: a date moved on for the next row, a list filled later", async () => {
+    const { w, stored } = await open()
+    await act(() => w().applyActions([["AddColumn", "People", "Since", { type: "DateTime:UTC", isFormula: false }]]))
+    const [since, team] = [new Date("2026-01-05T00:00:00Z"), [1]]
+    await act(async () => {
+      await w().write(({ add }) => {
+        for (const Name of ["Ada", "Bo"]) {
+          add("People", { Name, Since: since })
+          since.setUTCDate(since.getUTCDate() + 7)
+        }
+      })
+      const adding = w().table.create({ fields: { Title: "Hers", Team: team } })
+      team.push(2)
+      await adding
+    })
+    expect([stored(3, "People"), stored(4, "People")]).toMatchObject([{ Since: 1767571200 }, { Since: 1768176000 }])
+    expect(stored(3)).toMatchObject({ Team: ["L", 1] })
+  })
+
+  it("are all refused when one is: hidden, changed since, gone, or a new row where there is no reference to it", async () => {
+    const { w, stored, colleague } = await open()
+    const [first, second] = w().records!
+    await act(() => colleague({ Cost: 7 }))
+    const beside = (change: Parameters<W["write"]>[0]) => async () =>
+      said(
+        await refused(() =>
+          w().write((writes) => {
+            writes.add("People", { Name: "Nobody" })
+            return change(writes)
+          })
+        )
+      )
+    expect(await beside(({ add }) => add("Tasks", { Title: second!.cells.Title }))()).toEqual(["invalid", "Title: not a value: CENSORED"])
+    expect(await beside(({ update }) => update("Tasks", 2, { Title: "Mine" }))()).toEqual(["hidden", "Title: the access rules hide it"])
+    expect(await beside(({ update }) => update("Tasks", 1, { Cost: 1 }, { seen: first }))()).toEqual(["conflict", "Cost: it changed meanwhile, and is now 7"])
+    // A new row is no value the colleague wrote, not even over a reference they emptied.
+    await act(() => colleague({ Owner: 0 }))
+    expect(await beside(({ add, update }) => update("Tasks", 1, { Owner: add("People", {}) }, { seen: first }))()).toEqual(["conflict", "Owner: it changed meanwhile, and is now empty"])
+    // Theirs lands while the write reads another table: the section's rows are compared last.
+    const now = await w().fetchRows("Tasks")
+    const [person] = await w().fetchRows("People")
+    const { fetchTable } = grist.docApi
+    grist.docApi.fetchTable = async (tableId) => {
+      if (tableId === "People") {
+        // Long after a read of the section made beside this one would have ended.
+        await new Promise((done) => setTimeout(done))
+        await colleague({ Cost: 8 })
+      }
+      return fetchTable(tableId)
+    }
+    try {
+      const both: Parameters<W["write"]>[0] = ({ update }) => {
+        update("People", 1, { Name: "Mine" }, { seen: person })
+        update("Tasks", 1, { Cost: 1 }, { seen: now[0] })
+      }
+      expect(await beside(both)()).toEqual(["conflict", "Cost: it changed meanwhile, and is now 8"])
+    } finally {
+      grist.docApi.fetchTable = fetchTable
+    }
+    expect(await beside(({ update }) => update("Tasks", 9, { Cost: 1 }, { seen: { id: 9, cells: first!.cells } }))()).toEqual(["refused", "Row 9 isn't in the table any more."])
+    // It has a number of its own, which Grist would keep: in another column, in a list, or as the row of another write.
+    const newRow = (table: string) => `a new row of ${table}, which only a Ref column to ${table} takes, in the write that adds it`
+    let ada: unknown
+    await act(() => w().write(({ add }) => void (ada = add("People", { Name: "Ada" }))))
+    expect(await beside(({ add }) => add("Tasks", { Owner: ada }))()).toEqual(["invalid", `Owner: ${newRow("People")}`])
+    expect(said(await refused(() => w().addRecord({ Owner: ada as never })))).toEqual(["invalid", `Owner: ${newRow("People")}`])
+    expect(await beside(({ add }) => add("Tasks", { Cost: add("People", {}), Team: [add("People", {})] }))()).toEqual(["invalid", `Cost: ${newRow("People")}; Team: ${newRow("People")}`])
+    expect(await beside(({ add }) => add("Tasks", { Owner: add("Tasks", {}) }))()).toEqual(["invalid", `Owner: ${newRow("Tasks")}`])
+    // The function's own mistake, and one that would write later, or never.
+    const broken = () => {
+      throw new TypeError("a mistake of its own")
+    }
+    expect(await beside(broken)()).toEqual(["refused", "a mistake of its own"])
+    expect((await beside((async () => {}) as never)())[1]).toContain("its function is async")
+    expect(stored(4, "People")).toBeUndefined()
+  })
+})
+
 describe("one way to fail", () => {
   it("is Grist's own refusal too, and nobody has to await it", async () => {
     const { w } = await open()

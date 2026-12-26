@@ -33,7 +33,7 @@
       "rows": [{"id":1,"Name":"Ada","Rank":1001,"Born":-4862246400},{"id":2,"Name":"Linus","Rank":2,"Born":-345600},{"id":3,"Name":"","Rank":3,"Born":null},{"id":5,"Name":["C"],"Rank":5,"Born":0}]
     },
     "Open": {
-      "columns": {"Count":{"type":"Int"},"Name":{"type":"Text"}},
+      "columns": {"Team":{"type":"RefList:People"},"Who":{"type":"Ref:People"},"Count":{"type":"Int"},"Name":{"type":"Text"}},
       "rows": []
     }
   },
@@ -1103,7 +1103,9 @@
     {"as":"editor, on Open","call":["selectedTable.upsert",{"require":{"Name":"c"},"fields":{"Count":5}},{"add":false}],"gives":{"recordIds":[[]],"addRecordIds":[],"updateRecordIds":[]}},
     {"as":"editor, on Open","call":["selectedTable.upsert",{"require":{},"fields":{"Count":6}}],"refused":"Error manipulating data: [Sandbox] ValueError require is empty but allow_empty_require isn't set"},
     {"as":"editor, on Open","call":["docApi.applyUserActions",[["AddRecord","Open",null,{"Name":"beside a refused action"}],["UpdateRecord","Open",9999,{"Count":7}]]],"refused":"[Sandbox] AssertionError docactions.[Bulk]UpdateRecord for non-existent record #9999"},
-    {"as":"editor, on Open","call":["docApi.fetchTable","Open"],"gives":{"id":[1,2,3,4,5],"manualSort":[1,2,3,4,5],"Name":["a",null,null,"b",""],"Count":[1,2,null,3,4]}},
+    {"as":"editor, on Open","call":["docApi.applyUserActions",[["AddRecord","Open",null,{"Who":-1}],["AddRecord","People",-1,{"Name":"after its reference"}]]],"refused":"[Sandbox] ValueError Reference to temporary row id -1 in column Open.Who before it was added; add that row earlier in the bundle, or set this reference in a later action"},
+    {"as":"editor, on Open","call":["docApi.applyUserActions",[["AddRecord","People",-1,{"Name":"new"}],["AddRecord","Open",-2,{"Name":"a new row's","Who":-1,"Team":["L",1,-1],"Count":-1}],["UpdateRecord","Open",1,{"Who":-1}]]],"gives":{"retValues":[6,6,null]}},
+    {"as":"editor, on Open","call":["docApi.fetchTable","Open"],"gives":{"id":[1,2,3,4,5,6],"manualSort":[1,2,3,4,5,6],"Name":["a",null,null,"b","","a new row's"],"Count":[1,2,null,3,4,-1],"Who":[6,0,0,0,0,6],"Team":[null,null,null,null,null,["L",1,6]]}},
     {"as":"editor","call":["selectedTable.destroy",9999],"gives":{"$undefined":true}},
     {"as":"editor","call":["docApi.fetchTable","Nowhere"],"refused":"[Sandbox] KeyError 'Nowhere'"},
     {"as":"editor","call":["fetchSelectedRecord",9999],"gives":{"id":9999}},

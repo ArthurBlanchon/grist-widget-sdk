@@ -3,12 +3,13 @@ title: "Write data"
 description: "Write rows under the declared names, write any table under its own column ids, change the schema, and show the write's status."
 ---
 
-A widget writes three ways, from the simplest:
+A widget writes four ways, from the simplest:
 - **under your declared names:** `updateRecord` and `addRecord`;
 - **any table, under its own column ids:** `w.getTable(tableId)`;
+- **several changes as one:** `w.write()`;
 - **anything else Grist does,** the schema included: `applyActions`.
 
-All three need `requiredAccess: "full"`.
+All four need `requiredAccess: "full"`.
 
 ## Under your declared names
 
@@ -69,6 +70,26 @@ would be two choices, and `null` empties a reference, not `0`. A cell can be giv
 `w.mapBack(patch)` gives `fields` from a patch under your declared names, for
 several rows at once.
 
+## Several changes as one
+
+```ts no-check
+const [invoice] = await w.write(({ add, update, remove }) => {
+  const invoice = add("Invoices", { Client: 12, Date: "2026-03-16" })
+  for (const line of lines) add("Lines", { Invoice: invoice, Label: line.label, Amount: line.amount })
+  update("Quotes", quote.id, { Status: "Invoiced" }, { seen: quote })
+  remove("Drafts", 7)
+})
+```
+
+- All of them are written, or none, and one Undo in Grist takes them back.
+- `add` gives the new row, for a reference to it in the same write: the value of
+  a Ref column to its table. It has no id yet, so a RefList can't take it: write
+  the row first, then list its id in a second write, which is a second Undo.
+  `w.write()` resolves to the ids of the rows added, in their order.
+- The function makes the changes at once: read what it needs before, and don't
+  make it `async`.
+- The values, and `seen`, are as above and below.
+
 ## Without writing over someone else's change
 
 By default, the last to write wins. Pass the row as the person had it on
@@ -85,7 +106,7 @@ try {
 
 - `row` is the record, kept from when the person began to edit. Only the
   columns written are compared. `w.table.update` and `w.getTable(id).update`
-  take `seen` too: a row, or a list matched by id.
+  take `seen` too: a row, or a list matched by id. So does `update` in `w.write()`.
 - **A row written whole,** `{ ...row, Title: title }`, writes the title alone:
   what is left as it was seen stays as it is. Without `seen`, what someone
   changed since goes back to what `row` says, as an undo would have it. In a new

@@ -50,6 +50,7 @@ const MEMBERS = [
   "listColumns",
   "table",
   "getTable",
+  "write",
   "readOnly",
   "actionStatus",
   "actionError",
@@ -474,6 +475,25 @@ describe("getTable", () => {
     await untilReady(w)
     await settle(() => w().getTable("Tasks").create({ fields: { title: "Elsewhere" } }))
     expect(emulator.state.tables.get("Tasks")!.rows.some((r) => r.title === "Elsewhere")).toBe(true)
+  })
+})
+
+describe("write", () => {
+  it("makes several changes as one, and resolves to the ids of the rows added", async () => {
+    const { w, emulator } = renderProbe({ requiredAccess: "full" })
+    await untilReady(w)
+    let ids: number[] = []
+    await settle(async () => {
+      ids = await w().write(({ add, update, remove }) => {
+        add("Tasks", { title: "New" })
+        update("Tasks", 1, { title: "Renamed" })
+        remove("Tasks", 2)
+      })
+    })
+    const rows = emulator.state.tables.get("Tasks")!.rows
+    expect(rows.find(({ id }) => id === ids[0])).toMatchObject({ title: "New" })
+    expect(rows.find(({ id }) => id === 1)).toMatchObject({ title: "Renamed" })
+    expect(rows.some(({ id }) => id === 2)).toBe(false)
   })
 })
 

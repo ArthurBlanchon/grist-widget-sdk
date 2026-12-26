@@ -89,6 +89,7 @@ Each one that fails rejects with a [`GristWriteError`](/docs/sdk/guide/error-han
 | --- | --- |
 | `table` | `create`, `update`, `upsert`, `destroy` on the section's table (single or bulk). `update` takes `{ seen }`, the row or rows as they were read. |
 | `getTable(tableId)` | The same, on any table. |
+| `write(make, options?)` | [Several changes as one](/docs/sdk/guide/writing-data#several-changes-as-one), in one table or more: `make` gets `add(tableId, fields)`, `update(tableId, rowId, fields, { seen })` and `remove(tableId, rowId)`. All or nothing, one Undo. Resolves to the ids of the rows added. |
 | `applyActions(actions, options?)` | User actions applied together, e.g. schema changes with the [user action builders](/docs/sdk/api/helpers#user-actions). |
 | `readOnly` | `true` when Grist opened the document read-only (a viewer, view mode, a snapshot): every write above is refused without reaching Grist ("No write access"), and the `read-only` alert says so. A widget [saved in the document](/docs/sdk/guide/saved-in-the-document) learns it from the first write or upload Grist refuses. Disable what would write. Widget options still save. It tells the interface what to offer; Grist itself enforces who may write. |
 | `actionStatus` | `"idle" \| "running" \| "error"`: the last write. |

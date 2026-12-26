@@ -93,7 +93,7 @@ export type { GristCellIssue, GristMappedRow, StandardSchema } from "./runtime/c
 export type { GristApi } from "./runtime/api"
 
 // A write that didn't happen, and why
-export { GristWriteError, type GristWriteCell } from "./runtime/write-door"
+export { GristWriteError, type GristWriteCell, type GristWrites } from "./runtime/write-door"
 
 // A cell: what it holds, its plain value, and its text as Grist writes it
 export { readGristCell, type GristCell } from "./helpers/grist-cell"

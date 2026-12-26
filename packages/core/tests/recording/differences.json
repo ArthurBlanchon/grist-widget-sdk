@@ -149,7 +149,7 @@
     "write Attachments [\"L\",99]": {"stored":["L",99],"read":[99]}
   },
   "The emulator gives `manualSort`, the rows' order, only when its document declares it.": {
-    "as editor, on Open, docApi.fetchTable(\"Open\")": {"gives":{"id":[1,2,3,4,5],"Count":[1,2,null,3,4],"Name":["a",null,null,"b",""]}}
+    "as editor, on Open, docApi.fetchTable(\"Open\")": {"gives":{"id":[1,2,3,4,5,6],"Count":[1,2,null,3,4,-1],"Name":["a",null,null,"b","","a new row's"],"Team":[null,null,null,null,null,["L",1,6]],"Who":[6,0,0,0,0,6]}}
   },
   "The document has access rules here: the emulator has none.": {
     "as editor, docApi.applyUserActions([[\"UpdateRecord\",\"Hard\",1,{\"Locked\":\"x\"}]])": {"refused":"[Sandbox] KeyError 'Locked'"},

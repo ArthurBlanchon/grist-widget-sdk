@@ -231,6 +231,18 @@ const stored = (value: unknown): GristStored => ({ ok: true, stored: value })
 const refused = (message: string): GristStored => ({ ok: false, message })
 const isRowId = (id: unknown): id is number => typeof id === "number" && id > 0 && isGristInt(id)
 
+/**
+ * A row that `w.write()` adds, for a reference to it in the same write: it has no id until Grist
+ * gives it one. Not a cell, nor a value: only the door (write-door.ts) knows where it can go.
+ */
+export class GristNewRow {
+  /** `id` is below zero. Grist puts the real one in the references that come later in the same write, of a Ref column alone: 1.7.10 keeps it in a RefList. */
+  constructor(
+    readonly table: string,
+    readonly id: number
+  ) {}
+}
+
 /** The seconds of a day, `"2026-01-05"`; null for one the calendar or Grist's formulas don't have. */
 function secondsOf(day: unknown): number | null {
   const t = typeof day === "string" && /^\d{4}-\d\d-\d\d$/.test(day) ? Date.parse(`${day}T00:00:00Z`) : NaN
@@ -272,6 +284,7 @@ function selfDescribing(value: unknown): unknown {
     const timezone = cell?.kind === "datetime" ? cell.timezone : "UTC"
     return isInstant(held, timezone) ? ["D", held.getTime() / 1000, timezone] : undefined
   }
+  if (held instanceof GristNewRow) return undefined
   if (typeof held === "object") {
     const items = Object.entries(held).map(([key, item]) => [key, selfDescribing(item)] as const)
     if (items.some(([, item]) => item === undefined)) return undefined
@@ -288,6 +301,8 @@ function selfDescribing(value: unknown): unknown {
  */
 export function storeGristValue(value: unknown, type?: string): GristStored {
   const { holds, table, timezone } = columnType(type)
+  const row = [value].flat().find((one) => one instanceof GristNewRow)
+  if (row) return refused(`a new row of ${row.table}, which only a Ref column to ${row.table} takes, in the write that adds it`)
   if (!holds) {
     const any = selfDescribing(value)
     return any === undefined ? refused("not a value a cell can hold") : stored(any)

@@ -4,8 +4,8 @@ export const SECTIONS = "_grist_Views_section"
 type Options = { customView?: string; html?: string }
 type CustomView = { url?: string | null; widgetDef?: { url?: string } | null; access?: string; widgetOptions?: Record<string, unknown> | null; columnsMapping?: Record<string, unknown> | null }
 
-/** `table`: its row in Grist. `kind`: at its address, or held by the document. `address`: its own, or the one it was saved from. */
-export type Place = { id: number; table: unknown; kind: "custom" | "creator"; address: string; options: Options; view: CustomView }
+/** `table`, `page`: their rows in Grist. `kind`: at its address, or held by the document. `address`: its own, or the one it was saved from. */
+export type Place = { id: number; table: unknown; page: unknown; kind: "custom" | "creator"; address: string; options: Options; view: CustomView }
 
 /** The folder a page's address is in: `https://site/widget/v0/`, with or without its last slash, `index.html` or parameters. */
 export function folder(url: string): string {
@@ -25,7 +25,7 @@ export async function widgetPlaces(): Promise<Place[]> {
       const options = JSON.parse(String(table.options![i])) as Options
       const view = JSON.parse(options.customView!) as CustomView
       const address = folder(kind === "custom" ? view.url || view.widgetDef!.url! : /data-saved="(\S+) \d+"/.exec(options.html!)![1]!)
-      return [{ id: id as number, table: table.tableRef?.[i], kind, address, options, view }]
+      return [{ id: id as number, table: table.tableRef?.[i], page: table.parentId?.[i], kind, address, options, view }]
     } catch {
       return [] // No widget chosen yet, or nothing that reads as one.
     }

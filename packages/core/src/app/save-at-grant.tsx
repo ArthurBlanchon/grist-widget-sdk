@@ -35,7 +35,8 @@ export function SaveAtGrant({ waits }: { waits: boolean }) {
       save(connection, undefined, true).catch(() => {})
       return
     }
-    return noteClosing()
+    window.addEventListener("pagehide", noteClosing)
+    return () => window.removeEventListener("pagehide", noteClosing)
   }, [connection, grantedAccess, later])
   return null
 }

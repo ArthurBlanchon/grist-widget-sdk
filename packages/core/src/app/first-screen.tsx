@@ -108,7 +108,7 @@ type HostProps = { Screen: ComponentType<FirstScreenProps>; App: ComponentType; 
 function Host({ Screen, App, connection, state }: HostProps) {
   const { options } = connection.runtime
   const full = state.grantedAccess === "full"
-  const [asked, setAsked] = useState<GristWidgetColumnMap | null>(null)
+  const [asked, setAsked] = useState<Agreed | null>(null)
   // Opened again with the access it asked for: the columns the person agreed to, whatever would be proposed now.
   const [writing, setWriting] = useState(() => (full && options.requiredAccess !== "full" ? takeKept() : null))
   // The page to save is asked for while the person looks: one write then holds both.
@@ -123,11 +123,11 @@ function Host({ Screen, App, connection, state }: HostProps) {
   useEffect(() => {
     if (!asked) return
     keep(asked)
-    const stop = noteClosing()
+    window.addEventListener("pagehide", noteClosing)
     ask(connection, "full")
     return () => {
       keep(null)
-      stop()
+      window.removeEventListener("pagehide", noteClosing)
       // The one level that takes a request away: Grist keeps it when asked for the level the widget has.
       ask(connection, "none")
     }
@@ -135,7 +135,7 @@ function Host({ Screen, App, connection, state }: HostProps) {
   useEffect(() => {
     if (!writing) return
     const lists = () => setWriting(null)
-    write(connection, writing, page).then((written) => written || lists(), lists)
+    write(connection, writing.mappings, page, writing.where).then((written) => written || lists(), lists)
   }, [connection, writing, page])
 
   return (
@@ -144,12 +144,12 @@ function Host({ Screen, App, connection, state }: HostProps) {
       full={full}
       choose={async (mappings) => {
         if (full) return write(connection, mappings, page)
-        setAsked(mappings)
+        setAsked({ mappings, where: await whereIs(state) })
         return true
       }}
       asking={asked !== null && !full}
       stopAsking={() => setAsked(null)}
-      writing={writing}
+      writing={writing?.mappings ?? null}
     />
   )
 }
@@ -209,11 +209,18 @@ function previewOf({ runtime }: GristContextValue, mappings: GristWidgetColumnMa
   }
 }
 
+/** The document and the table a widget is on. */
+const whereIs = async ({ currentTableId }: GristRuntimeState) => `${await grist.docApi.getDocName()} ${currentTableId}`
+
+/** The columns a person agreed to before full access was given, and where. */
+type Agreed = { mappings: GristWidgetColumnMap; where: string }
+
 /**
  * Writes the columns in the widget's place in the document, and the page to
  * save with them. Each column by its row in Grist, which a renamed one keeps.
+ * `where` they were agreed to, when it was before full access was given.
  */
-async function write({ runtime, api }: GristContextValue, mappings: GristWidgetColumnMap, page: Promise<string | undefined> | undefined): Promise<boolean> {
+async function write({ runtime, api }: GristContextValue, mappings: GristWidgetColumnMap, page: Promise<string | undefined> | undefined, where?: string): Promise<boolean> {
   // Before the rest is read: a change made while the page comes would be written over.
   const html = await Promise.race([page, new Promise<undefined>((late) => setTimeout(late, 5000))])
   const { options, getState } = runtime
@@ -235,8 +242,11 @@ async function write({ runtime, api }: GristContextValue, mappings: GristWidgetC
   const addresses = [PAGE.address || folder(location.href), PAGE.from ?? (document.referrer && folder(document.referrer))]
   const copies = places.filter(({ kind, address }) => kind === (PAGE.at ? "creator" : "custom") && addresses.includes(address))
   // Grist doesn't say which one this page is: the only one on its table, with its access, that never had a column. Columns hidden from this person are still there.
-  const here = copies.filter((place) => place.table === table && place.view.access === "full" && !place.view.columnsMapping)
+  const waiting = copies.filter((place) => place.table === table && !place.view.columnsMapping)
+  const here = waiting.filter(({ view }) => view.access === "full")
   if (here.length !== 1) return false
+  // The person may have gone elsewhere in this tab without answering Grist: to another document or table, or to another page, and the copy that asked still waits on its own.
+  if (where && (waiting.some((place) => place.page !== here[0]!.page) || where !== (await whereIs(getState())))) return false
   const { id, options: kept, view } = here[0]!
   // As the save at the grant: never a widget there twice.
   const saved = html && copies.length === 1 ? { html } : undefined
@@ -250,9 +260,9 @@ async function write({ runtime, api }: GristContextValue, mappings: GristWidgetC
 const chosen = () => `grist-widget:columns-chosen ${location.pathname}`
 
 /** The columns a person chose, for the page that full access opens again. */
-function keep(mappings: GristWidgetColumnMap | null) {
+function keep(agreed: Agreed | null) {
   try {
-    if (mappings) sessionStorage.setItem(chosen(), JSON.stringify(mappings))
+    if (agreed) sessionStorage.setItem(chosen(), JSON.stringify(agreed))
     else sessionStorage.removeItem(chosen())
   } catch {
     // No storage for a frame in this browser: the lists show again, and their button writes.
@@ -260,12 +270,12 @@ function keep(mappings: GristWidgetColumnMap | null) {
 }
 
 /** Them, once, when that access was given just now. */
-function takeKept(): GristWidgetColumnMap | null {
+function takeKept(): Agreed | null {
   try {
     const kept = sessionStorage.getItem(chosen())
     keep(null)
     // A slow computer opens the page late, and the person has already agreed to these columns.
-    return kept && justGranted(1000) ? (JSON.parse(kept) as GristWidgetColumnMap) : null
+    return kept && justGranted(1000) ? (JSON.parse(kept) as Agreed) : null
   } catch {
     return null
   }

@@ -109,11 +109,8 @@ it("saves by itself only in the place of a page closed without access, just now,
   const { justGranted, noteClosing, save } = await opened("/widgets/board/v0/")
   const clock = vi.spyOn(Date, "now").mockReturnValue(0)
   /** What the page opened that long after one closed without access finds, 300 ms into its life. */
-  const openedAfter = (gap: number, within?: number, meanwhile = () => {}) => {
-    const stop = noteClosing()
-    meanwhile()
-    window.dispatchEvent(new Event("pagehide"))
-    stop()
+  const openedAfter = (gap: number, within?: number) => {
+    noteClosing()
     clock.mockReturnValue(Date.now() + gap + 300)
     vi.stubGlobal("performance", { now: () => 300 })
     return justGranted(within)
@@ -121,11 +118,10 @@ it("saves by itself only in the place of a page closed without access, just now,
   expect(justGranted()).toBe(false)
   expect(openedAfter(10)).toBe(true)
   expect(justGranted()).toBe(false)
+  // Another document, opened in the same tab: 200 ms at the least in Grist.
   expect(openedAfter(200)).toBe(false)
-  // The columns someone has just agreed to are waited for longer (first-screen.tsx).
+  // The columns someone has just agreed to are waited for longer: they are for one document (first-screen.tsx).
   expect(openedAfter(200, 1000)).toBe(true)
-  // Another document, or another page of this one, opened in the same tab: never.
-  expect(openedAfter(200, 1000, () => window.history.pushState(null, ""))).toBe(false)
   // Another person's tab, which nobody is looking at.
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden")
   expect(openedAfter(10)).toBe(false)

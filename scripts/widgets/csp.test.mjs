@@ -5,6 +5,7 @@ import { test } from "node:test"
 import { BASE, parseCspExtra, specCsp, widgetCsp } from "../../packages/create-grist-widget/src/csp.mjs"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { gunzipSync } from "node:zlib"
 
 import { savedPage } from "../../packages/create-grist-widget/src/saved.mjs"
 import { checkPluginApi, checkShippedPluginApi, PLUGIN_API_DIR, PLUGIN_API_FILE, PLUGIN_API_GRIST_STATIC, pinnedPluginApi, shippedPluginApi } from "../../packages/create-grist-widget/src/plugin-api.mjs"
@@ -80,6 +81,34 @@ test("in a document, a widget reaches its site and what its spec adds, and a bui
   const withGrist = { ...files, "index.html": files["index.html"].replace(widgetCsp(), widgetCsp(extra)) }
   assert.deepEqual(policy(savedPage(withGrist, extra))["connect-src"], ["https://site.invalid", "https:", "http:"])
   assert.throws(() => savedPage({ ...files, "assets/later.js": "2" }), /later\.js/)
+})
+
+test("in a document, a page of several scripts holds each one after those it imports, and loads none later", () => {
+  const files = {
+    "index.html": `<meta content="${widgetCsp()}" /><script type="module" crossorigin src="./assets/index.js"></script><link rel="modulepreload" crossorigin href="./assets/kit.js"><link rel="stylesheet" crossorigin href="./assets/kit.css"><link rel="stylesheet" crossorigin href="./assets/index.css"><script src="./${PLUGIN_API_FILE}"></script>`,
+    [PLUGIN_API_FILE]: "var grist",
+    "assets/index.js": `import{a}from"./kit.js";import"./lib.js";1`,
+    "assets/kit.js": `import"./lib.js";export{a}`,
+    "assets/lib.js": "2",
+    "assets/kit.css": "b{}",
+    "assets/index.css": "i{}",
+    "THIRD-PARTY-NOTICES.txt": "MIT",
+  }
+  const held = (page) => JSON.parse(gunzipSync(Buffer.from(/atob\("([^"]+)"\)/.exec(page)[1], "base64")))
+  const page = savedPage(files)
+  assert.ok(!page.includes("<link"))
+  const [, css, scripts] = held(page)
+  assert.equal(css, "b{}\ni{}")
+  // A number is the place of the script imported there: the page puts its address.
+  assert.deepEqual(scripts, [["2"], [`import"`, 0, `";export{a}`], [`import{a}from"`, 1, `";import"`, 0, `";1`], [`import"`, 2, `";`]])
+  // A script of the widget's that only imports: Vite leaves it out, and the page starts each one it named.
+  const each = savedPage({ ...files, "index.html": files["index.html"].replace("<script", `<script type="module" crossorigin src="./assets/lib.js"></script><script`) })
+  assert.ok(!each.includes("src="))
+  assert.deepEqual(held(each)[2].at(-1), [`import"`, 0, `";import"`, 2, `";`])
+  assert.throws(() => savedPage({ ...files, "assets/lib.js": `import"./index.js"` }), /import each other/)
+  assert.throws(() => savedPage({ ...files, "assets/lib.js": `import("./later.js")`, "assets/later.js": "3" }), /later\.js/)
+  // Held for another script, and asked for again later: its name leads nowhere from there.
+  assert.throws(() => savedPage({ ...files, "assets/index.js": `import"./kit.js";import("./lib.js")` }), /index\.js loads assets\/lib\.js later/)
 })
 
 test("the shipped plugin API is pinned: the committed file matches its sha512", () => {

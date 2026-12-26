@@ -359,7 +359,7 @@ offer to save it there, and [bring it up to
 date](/docs/sdk/guide/saved-in-the-document#save-it-there). The build also
 writes `dist/saved.json`: the whole widget in one page, compressed, with its
 `version` and the `sha256` of its `html`. That page has nowhere to fetch a
-file from, so the build stops on a second script (`lazy()`) or an image it
+file from, so the build stops on a script loaded later (`lazy()`) or an image it
 would have to load; a file in `public/` is left out, and so are the widget's
 own fonts. [`check`](/docs/cli/checking) runs the widget from the document as
 well.

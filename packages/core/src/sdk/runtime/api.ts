@@ -42,7 +42,7 @@ export type ListTablesOptions = {
   includeSystem?: boolean
 }
 
-/** `listColumns()`'s options: which columns to leave out. */
+/** `listColumns()`'s options: which columns to leave out. By default the row id, `manualSort` and Grist's helper columns. */
 export type ListColumnsOptions = GristNoiseColumnsOptions & {
   /** Include every column, Grist's helper and bookkeeping ones too. */
   includeSystem?: boolean
@@ -319,7 +319,8 @@ export function createGristApi(runtime: GristRuntime): GristApi {
         const noise: GristNoiseColumnsOptions = {
           excludeId: options?.excludeId ?? true,
           excludeGristHelpers: options?.excludeGristHelpers ?? true,
-          excludeLoggingColumns: options?.excludeLoggingColumns ?? true,
+          // `NOW()` or `user.Name` is also the default of a column people fill in: left out, a mapped one would have no type.
+          excludeLoggingColumns: options?.excludeLoggingColumns ?? false,
           excludeManualSort: options?.excludeManualSort ?? true,
         }
         return [...meta]

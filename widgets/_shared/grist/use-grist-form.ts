@@ -46,20 +46,20 @@ type Grist = {
 }
 const useCells = () => useGrist() as unknown as Grist
 
-const EMPTY: GristCell = { kind: "empty" }
+export const EMPTY: GristCell = { kind: "empty" }
 
 /**
  * The cell as its own column reads it. A row of `w.records` may come from a
  * widget that doesn't declare the column's type: "soon" in a date is a text
  * there and, before Grist 1.7.12, a row's files are a list of numbers.
  */
-function asColumn({ type, refTable }: Field, cell: GristCell): GristCell {
+export function asColumn({ type, refTable }: Field, cell: GristCell): GristCell {
   const ids = refTable && cell.kind === "list" ? cell.value.map((item) => (item.kind === "number" ? item.value : null)) : null
   return readGristCell(ids ? ["L", ...ids] : cell, type)
 }
 
 /** The cell as its control holds it. One that its column doesn't take is its text: it isn't "no", nor empty. */
-function toValue(field: Field, cell: GristCell): FormValue {
+export function toValue(field: Field, cell: GristCell): FormValue {
   if (cell.kind === "misfit" || cell.kind === "error") return gristCellText(cell, field)
   switch (field.kind) {
     case "bool":
@@ -81,7 +81,7 @@ function toValue(field: Field, cell: GristCell): FormValue {
 }
 
 /** What a control holds as the cell to write, or why it can't be. */
-function toCell(field: Field, value: FormValue): GristCell | InputError {
+export function toCell(field: Field, value: FormValue): GristCell | InputError {
   if (typeof value === "boolean") return { kind: "bool", value }
   if (value.length === 0) return EMPTY
   if (typeof value !== "string") {
@@ -183,7 +183,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
     const shown = mapped ? columns : formColumns(new Map(columns.map((column) => [column.colId, column])), settings)
     return new Map(shown.map((column) => [column.colId, { column, field: { ...fieldOf(column), shows: column.shows } }]))
   }, [columns, mapped, settings])
-  const options = useRefOptions(w, fields)
+  const options = useRefOptions(fields)
 
   const [drafts, setDrafts] = useState<Readonly<Record<string, Drafts>>>({})
   // The files fields with files on their way, and how many times a row's changes were cancelled: files still on their way then join nothing.
@@ -386,10 +386,19 @@ const withOwn = (rows: readonly RefOption[] = [], cell: GristCell, field: Field)
   cell.kind !== "ref" || rows.some((row) => row.id === cell.value) ? rows : [{ id: cell.value, label: gristCellText(cell, field) }, ...rows]
 
 /** Where a reference's rows are kept: its table and the column it shows. */
-const refKey = (field: Field) => `${field.refTable}:${field.visibleCol ?? ""}`
+export const refKey = (field: Field) => `${field.refTable}:${field.visibleCol ?? ""}`
 
-/** The rows each reference to edit can point to, named by the column it shows; read again with the section's rows. A table that can't be read has none. */
-function useRefOptions({ fetchRows, records }: Grist, fields: ReadonlyMap<string, { column: GristColumnInfo; field: Field }>): Readonly<Record<string, RefOption[]>> {
+/**
+ * The rows each reference to edit can point to, named by the column it shows;
+ * read again with the section's rows, and when `asked` changes. A table that
+ * can't be read has none, and `onError` hears why.
+ */
+export function useRefOptions(
+  fields: ReadonlyMap<string, { column: GristColumnInfo; field: Field }>,
+  asked = 0,
+  onError?: (message: string) => void,
+): Readonly<Record<string, RefOption[]>> {
+  const { fetchRows, records } = useCells()
   const [options, setOptions] = useState<Readonly<Record<string, RefOption[]>>>({})
   const refs = new Map([...fields.values()].filter(({ field }) => field.kind === "ref").map(({ column, field }) => [refKey(field), column] as const))
   const keys = [...refs.keys()].join("|")
@@ -402,7 +411,7 @@ function useRefOptions({ fetchRows, records }: Grist, fields: ReadonlyMap<string
           const label = (row: GristRow) => (visibleCol ? gristCellText(row.cells[visibleCol] ?? EMPTY, column.shows) : "") || `#${row.id}`
           if (live) setOptions((was) => ({ ...was, [key]: rows.map((row) => ({ id: row.id, label: label(row) })) }))
         },
-        () => undefined,
+        (err: unknown) => live && onError?.(err instanceof Error ? err.message : String(err)),
       )
     }
     return () => {
@@ -410,7 +419,7 @@ function useRefOptions({ fetchRows, records }: Grist, fields: ReadonlyMap<string
     }
     // `keys` stands for the references: read again when they or the section's rows change.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchRows, keys, records])
+  }, [fetchRows, keys, records, asked])
   return options
 }
 

@@ -475,7 +475,7 @@
     {
       "name": "ListColumnsOptions",
       "kind": "type",
-      "summary": "`listColumns()`'s options: which columns to leave out."
+      "summary": "`listColumns()`'s options: which columns to leave out. By default the row id, `manualSort` and Grist's helper columns."
     },
     {
       "name": "ListTablesOptions",

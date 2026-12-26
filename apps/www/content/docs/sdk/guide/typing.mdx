@@ -130,10 +130,10 @@ Only synchronous validators: an asynchronous one is reported as an issue.
 `checkGristCell(type, value)` checks one value against a Grist type, for data
 read some other way (`fetchRows(tableId)`, with the types from `listColumns`):
 
-```ts
+```tsx
 import { checkGristCell } from "grist-widget-sdk"
 
-const check = checkGristCell("Numeric", row.Amount)
+const check = checkGristCell("Numeric", "n/a", { encoded: true })
 if (!check.ok) console.warn(check.message)
 ```
 

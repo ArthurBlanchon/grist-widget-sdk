@@ -367,6 +367,10 @@ content attack the person reading it:
   be `javascript:`, and `httpUrl()` keeps `http(s)` only.
 - The `grist` global: a widget reads Grist through the SDK.
 
+They also refuse a cell converted by hand (`grist/no-hand-parsing`), such as
+`Number(row.Price)`, `new Date(row.Due)` or `cell[0] === "L"`: the SDK has
+read it already, and `Number(null)` turns a hidden amount into 0.
+
 A URL the widget made itself (a `blob:` of an attachment it fetched, a
 `mailto:`) says so on the line, for whoever reviews it:
 
@@ -401,10 +405,9 @@ lockfile holds.)
 It writes into the widget, where its `components.json` says:
 
 - `src/components/grist/`: the components.
-  - `field.tsx`, `fields.ts`: `GristField`, an input for each Grist column
-    type (text, number, toggle, date, choice, choice list, reference), and
-    what turns a column into a field and a cell into the form's value and
-    back.
+  - `field.tsx`, `fields.ts`: `FieldControl`, the input each Grist column
+    type takes (text, number, toggle, date, choice, choice list, reference),
+    for a value that isn't a record's: one to set on many rows, a filter.
   - `cell.tsx`: `CellView`, a cell drawn as Grist's grid shows it, and
     `cellLine()`, the same as text.
   - `table.ts`, `value.tsx`, `page.tsx`, `row-*.tsx`, `chart-view.tsx`,
@@ -433,7 +436,7 @@ It writes into the widget, where its `components.json` says:
 - `src/components/ui/`: the shadcn components they use, the catalog's copies
   (the template's are the same: `shadcn add` skips an identical file and
   asks before it overwrites another).
-- `src/lib/grist/`: translations, link and stored-value helpers.
+- `src/lib/grist/`: translations and link helpers.
 - `src/index.css`: the theme tokens the catalog adds to shadcn's (a warning
   tint, category colours, a scale) and the `bg-data` utility.
 
@@ -469,7 +472,10 @@ last publication. Run the command again with `--overwrite` to take the
 current files, and read the difference in `git diff`; a theme token already
 in `src/index.css` keeps its value. A widget that has
 `src/components/grist/settings.tsx`, from before `defineSettings()`, deletes
-that file and [declares its settings](#a-widgets-settings) instead. How each component is
+that file and [declares its settings](#a-widgets-settings) instead. One that
+has `form.tsx`, `form-state.ts` or `number.ts` there, or
+`src/lib/grist/stored.ts`, deletes them: `useGristForm()` draws a form, and
+the SDK reads and writes a cell. How each component is
 used is in the catalog:
 [`widgets/_shared/grist/`](https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/_shared/grist)
 is its source, and the Record editor, the Kanban board and the Gantt chart

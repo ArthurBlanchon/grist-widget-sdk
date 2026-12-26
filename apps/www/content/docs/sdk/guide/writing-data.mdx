@@ -65,7 +65,7 @@ These write values as given, as Grist's plugin API does: a bare list
 written to a ChoiceList, RefList or Attachments column is stored as an
 **error cell**. Encode such values for the column's type:
 
-```ts no-check
+```tsx
 import { encodeGristCell } from "grist-widget-sdk"
 
 encodeGristCell("ChoiceList", ["a", "b"]) // ["L", "a", "b"]

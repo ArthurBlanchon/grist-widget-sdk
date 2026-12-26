@@ -42,7 +42,7 @@ export function placeOf(file) {
   if (folder === "grist" && rest.length === 1) {
     return { specifier: `@/${BASE}/components/grist/${rest[0]}`, path: `${BASE}/components/grist/${rest[0]}`, type: "registry:component" }
   }
-  // What _shared/ keeps at its root (translations, links, stored values): under lib/grist/, clear of the widget's own lib/.
+  // What _shared/ keeps at its root (translations, links): under lib/grist/, clear of the widget's own lib/.
   if (rest.length === 0) return { specifier: `@/${BASE}/lib/grist/${folder}`, path: `${BASE}/lib/grist/${folder}`, type: "registry:lib" }
   throw new Error(`registry: no place for widgets/_shared/${file} in the item`)
 }

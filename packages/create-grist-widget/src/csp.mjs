@@ -80,13 +80,15 @@ export function widgetCsp(extra = {}) {
  * The same policy for the widget's page saved in a document (saved.mjs). That
  * page has no file beside it, so nothing comes from 'self': its one inline
  * script is allowed by its hash, and starts the widget's own from blob:.
+ * It asks `site` for a newer version.
  */
-export function savedCsp(extra, script) {
+export function savedCsp(extra, script, site) {
   return widgetCsp(extra)
     .split("; ")
     .map((directive) => {
       const [name, ...sources] = directive.split(" ")
       const left = name === "script-src" ? [`'${script}'`, "blob:"] : sources.filter((s) => s !== "'self'")
+      if (name === "connect-src") left.unshift(site)
       return `${name} ${left.join(" ") || "'none'"}`
     })
     .join("; ")

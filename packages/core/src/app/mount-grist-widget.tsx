@@ -13,6 +13,7 @@ import { GristChromeLocaleProvider } from "../sdk/chrome-messages"
 import { WidgetAlerts } from "./chrome/widget-alerts"
 import { WithSettingsView } from "./chrome/settings-view"
 import { parseDeployPath, type DeployChannel } from "./deploy-path"
+import { SAVED } from "./saved"
 import { EmbeddedThemeProvider, StandaloneThemeProvider } from "./widget-theme"
 
 /** What renders a widget: the component, what it asks Grist for, and the pages and alerts around it. */
@@ -178,7 +179,8 @@ export function GristWidgetApp({
   metadata,
   dev = false,
   Alerts = WidgetAlerts,
-  Settings,
+  // A widget a document can hold needs the view for its "About this widget", settings or not.
+  Settings = SAVED ? NoSettings : undefined,
   LocalDevPage = DefaultLocalDevPage,
   ReleasePage = DefaultReleasePage,
 }: GristWidgetAppProps) {
@@ -220,6 +222,10 @@ export function GristWidgetApp({
       <div style={FILL}>{dev ? <LocalDevPage /> : <ReleasePage channel={channel} />}</div>
     </StandaloneThemeProvider>
   )
+}
+
+function NoSettings() {
+  return null
 }
 
 const FILL = { minHeight: "100%", width: "100%" } as const

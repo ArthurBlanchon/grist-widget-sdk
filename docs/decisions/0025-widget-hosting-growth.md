@@ -29,6 +29,8 @@ fix.
 - **`widgets-dist` keeps every release,** never rebuilt: the history, what
   CI compares with, and what an organisation hosts itself to stay on one.
 - `/widgets/<slug>/versions.json` lists the versions served.
+- The channel gives every fix at the widget's address. A widget saved in a
+  document keeps its version until someone installs a newer one.
 
 Not taken:
 - **each minor's newest patch kept too** (the draft): 76 versions and

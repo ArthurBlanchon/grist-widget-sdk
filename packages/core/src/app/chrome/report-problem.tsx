@@ -2,6 +2,8 @@ import { Component, createContext, useContext, useId, type CSSProperties, type R
 
 import { useChromeMessages } from "../../sdk/chrome-messages"
 import { httpUrl } from "../../sdk/helpers/http-url"
+import { SAVED } from "../saved"
+import { SavedInDocument } from "./about-saved"
 import { pageStyle, tokens } from "./tokens"
 
 /**
@@ -26,17 +28,18 @@ export function ReportProblemLink({ style }: { style?: CSSProperties }) {
   )
 }
 
-/** "About this widget", last in its Settings view: today, where to report a problem. Nothing without a `reportUrl`. */
+/** "About this widget", last in its Settings view: where it lives, when a document can hold it, and where to report a problem. */
 export function AboutWidget() {
   const { t } = useChromeMessages()
   const titleId = useId()
-  if (!useContext(ReportUrlContext)) return null
+  if (!useContext(ReportUrlContext) && !SAVED) return null
   return (
     <section aria-labelledby={titleId} style={ABOUT}>
       <h2 id={titleId} style={ABOUT_TITLE}>
         {t.aboutWidget}
       </h2>
-      <ReportProblemLink style={{ display: "inline-block", lineHeight: "24px" }} />
+      {SAVED ? <SavedInDocument /> : null}
+      <ReportProblemLink style={{ display: "inline-block", marginTop: SAVED ? "0.5rem" : 0, lineHeight: "24px" }} />
     </section>
   )
 }

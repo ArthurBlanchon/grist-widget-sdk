@@ -40,6 +40,9 @@ A breaking change to a widget takes a new major (`widgets/AGENTS.md`, ADR
 0012). Its first release opens `/v<major+1>/` and leaves `/v<major>/` as it
 was. The `0` major is a channel like the others: `/v0/` until 1.0.0.
 
+A channel gives every fix at the widget's address. A widget saved in a
+document keeps its version until someone installs a newer one.
+
 ## Consequences
 
 - `scripts/widgets/dist.mjs` (`majorChannels`) and `scripts/build-site.mjs`

@@ -59,7 +59,9 @@ host, `connect-src` the hosts the spec declares".
   next to `index.html` (`saved.mjs`): the page in one piece, with the plugin
   API, the CSS, the JavaScript and their licence notices, compressed. In a
   document no file is beside the page, so `'self'` is gone from every
-  directive: a widget whose spec adds nothing reaches no server at all. One
+  directive: a widget whose spec adds nothing reaches one server, its own
+  site, which it asks for a newer version when someone looks for one; whoever
+  saves the page writes that site in the policy. One
   inline script starts the widget's scripts from `blob:`. The build is
   written in it, so the hash that allows it covers all it runs: HTML that
   gets into the page, a frame of its own included, starts no code but the

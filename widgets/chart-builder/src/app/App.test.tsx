@@ -195,9 +195,10 @@ describe("Chart builder", () => {
         { id: 1, Month: "Jan", Revenue: 100, Costs: ["C"] },
         { id: 2, Month: "Jan", Revenue: "soon", Costs: ["C"] },
         { id: 3, Month: ["E", "ZeroDivisionError"], Revenue: 5, Costs: 1 },
+        { id: 4, Month: "Feb", Revenue: null, Costs: 0 },
       ] as unknown as GristReplicaRow[],
     })
-    expect(await table()).toEqual({ Jan: ["100", "—"], "#DIV/0!": ["5", "1"] })
+    expect(await table()).toEqual({ Jan: ["100", "—"], "#DIV/0!": ["5", "1"], Feb: ["—", "0"] })
     expect(screen.getByText("Not counted, 3 cells without a number: CENSORED, soon")).toBeInTheDocument()
     expect(screen.getByText("1 row whose category can't be read: #DIV/0!")).toBeInTheDocument()
   })
@@ -219,6 +220,24 @@ it("AC-1 groups a date and time by its day on its column's clock", () => {
   // 11:30 pm on January 5 in New York, the 6th in UTC.
   const late = row(Date.UTC(2026, 0, 6, 4, 30) / 1000, [1], "DateTime:America/New_York")
   expect(buildData([late], 1, "sum", words)).toEqual([{ label: "2026-01-05", s0: 1 }])
+})
+
+it("AC-1, AC-17 keeps two rows of another table apart under one name, and the choice on the one chosen", async () => {
+  withSize()
+  const sales = doc([[1, 1, 10], [2, 2, 5], [3, 1, 1], [4, 3, 7]].map(([id, Month, Revenue]) => ({ id: id!, Month, Revenue })))
+  sales.tables.Sales!.columns!.Month = { type: "Ref:Clients", label: "Client", visibleColRef: 90 }
+  sales.tables.Clients = { columns: { Name: { type: "Text", colRef: 90 } }, rows: ["Dupont", "Dupont", "Dupont (2)"].map((Name, i) => ({ id: i + 1, Name })) }
+  const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: sales, widgetInteraction: { access_level: "full" } } })
+  emulator.setColumnMappings({ Label: "Month", Values: ["Revenue"] })
+  const shown = vi.spyOn(emulator.grist!, "setSelectedRows")
+  await waitFor(async () => expect(await table()).toEqual({ Dupont: ["11"], "Dupont (3)": ["5"], "Dupont (2)": ["7"] }))
+  fireEvent.click(screen.getByRole("button", { name: "Dupont, Revenue 11" }))
+  await waitFor(() => expect(shown).toHaveBeenLastCalledWith([1, 3]))
+  // The first Dupont has no row left: the other takes its name, not its choice.
+  emulator.mutate.updateRow("Sales", 1, { Month: 3 })
+  emulator.mutate.updateRow("Sales", 3, { Month: 3 })
+  await waitFor(async () => expect(await table()).toEqual({ "Dupont (2)": ["18"], Dupont: ["5"] }))
+  expect(shown).toHaveBeenLastCalledWith(null)
 })
 
 it("AC-11 shows the largest 29 categories and the others as one Other", () => {

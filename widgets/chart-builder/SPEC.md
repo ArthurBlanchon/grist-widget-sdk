@@ -33,14 +33,15 @@ Charts use shadcn's chart component (Recharts, MIT) in
 ## Access
 
 `read table`: it only reads the rows. The kind of chart and the total are
-saved in the widget's options, which needs no more. A series is named
+saved in the widget's options, and a click filters the linked views, which
+needs no more. A series is named
 after its column's id (`Net_revenue` reads "Net revenue"): Grist gives a
 column's label only to a widget with full access. Where someone gives it
 that access, the names are the labels.
 
 ## Size
 
-About 266 KB of JavaScript (gzip), budget 270 KB: Recharts is half of it.
+About 268 KB of JavaScript (gzip), budget 270 KB: Recharts is half of it.
 3.11 added 16 KB: its store now always loads the zoom reducers, and it adds
 a theme and a fill layer, for every chart. The settings' view, the same in
 every widget, is about 10 KB: it draws and checks any kind of setting, and
@@ -110,6 +111,21 @@ reads a number typed as Grist does.
   shows 12 at most, 8 when one takes two lines. The tooltip and the table have each one whole, and
   numbers have their language's separators everywhere.
   (no test: layout; proof: the real-Grist check's screenshots)
+
+- **AC-16** Given views linked to the chart, which Grist offers in "Select
+  by", a click anywhere in a category's part of the chart shows its rows
+  alone there: all of them, those of "Other" and of neighbours put together
+  included. What is drawn of it stands out, the rest fades. The same click
+  again, or Escape, gives every row back; a chart opens with every row.
+- **AC-17** Given an edit, the choice follows its label: the linked views
+  show the rows it has now. Once no row has it, every row is back.
+- **AC-18** Each category is a button, with its name, its numbers and
+  whether it is chosen for a screen reader. Tab reaches one, the arrows,
+  Home and End the others, Enter or Space chooses. The one with the focus
+  is outlined, and its numbers show away from it.
+- **AC-19** Given a chart of a summary table, a category can't be chosen:
+  Grist would take its rows' ids for those of the linked view's table, and
+  show other rows.
 
 ## Standard criteria
 

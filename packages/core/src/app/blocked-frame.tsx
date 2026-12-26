@@ -107,8 +107,9 @@ function catchBlockedLinks(downloadsBlocked: boolean, tell: (notice: Notice) => 
     const href = hrefOf(link)!
     const target = link.getAttribute("target")
     const download = link.hasAttribute("download")
-    // A frame of the page's own opens it as before.
-    const opensTab = target && target !== "_self" && ![...document.querySelectorAll("iframe")].some((frame) => frame.name === target)
+    // With Ctrl (⌘ on a Mac) or Shift, the browser opens the link itself, whatever the frame may do. A frame of the page's own opens it as before.
+    const opened = event.shiftKey || (/^Mac|^iP/.test(navigator.platform) ? event.metaKey : event.ctrlKey)
+    const opensTab = target && target !== "_self" && !opened && ![...document.querySelectorAll("iframe")].some((frame) => frame.name === target)
     // The browser saves what the page made. It follows any other link to its target, `download` or not: none is of the frame's origin.
     const saved = download && /^(blob|data):/i.test(href)
     if (download && downloadsBlocked) {

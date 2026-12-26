@@ -232,7 +232,7 @@ describe("GristButton", () => {
 
     // Nothing to add to, and that is what it says: not how add() is used.
     fireEvent.click(screen.getByRole("button", { name: "Name" }))
-    expect(await screen.findByText(/the access rules hide it/)).toBeTruthy()
+    expect(await screen.findByText(/access rules hide it from you/)).toBeTruthy()
   })
 })
 

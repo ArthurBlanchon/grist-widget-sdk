@@ -98,9 +98,9 @@ export async function save(write: () => Promise<void>) {
 what it holds, for a conflict or a hidden cell. It is empty for `"refused"`.
 
 To show the failure, write [`gristErrorText(err)`](/docs/sdk/api/helpers#gristerrortexterror),
-as the alert does. Grist's words are in English: when the document's access
-rules refuse the write, a sentence in the widget's language comes first.
-`err.message` and `w.actionError` are Grist's words alone, to log or compare.
+as the alert does: in the widget's language for the common reasons, else in
+Grist's words, which are in English. `err.message` and `w.actionError` are
+always in English, to log or compare.
 
 A form that words the failure beside its own button passes `alert: false`,
 as in `w.updateRecord(patch, { alert: false })`: no alert shows, and

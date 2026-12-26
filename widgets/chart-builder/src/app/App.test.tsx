@@ -240,6 +240,13 @@ it("AC-1, AC-17 keeps two rows of another table apart under one name, and the ch
   expect(shown).toHaveBeenLastCalledWith(null)
 })
 
+it("AC-1 puts rows with as many files in one category: its name says how many, not which", () => {
+  expect(buildData([row(["L", 1, 2], [10], "Attachments"), row(["L", 3, 4], [5], "Attachments"), row(["L", 5], [1], "Attachments")], 1, "sum", words)).toEqual([
+    { label: "2 files", s0: 15 },
+    { label: "1 file", s0: 1 },
+  ])
+})
+
 it("AC-11 shows the largest 29 categories and the others as one Other", () => {
   // 40 customers, customer i with i + 1 rows of 10.
   const rows = Array.from({ length: 40 }, (_, i) => Array.from({ length: i + 1 }, () => row(`C${i}`, [10]))).flat()

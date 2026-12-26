@@ -17,8 +17,8 @@ const nameOf = (cell: GristCell) => gristCellText(cell, { widgetOptions: { timeF
 /** Whether a label leaves categories in the order of dates or numbers: one that isn't a value (blank, hidden, an error) doesn't say. */
 const hasOrder = (cell: GristCell) => !("value" in cell) || cell.kind === "date" || cell.kind === "datetime" || cell.kind === "number"
 
-/** What tells two categories apart: two rows of another table are two, even under one name. */
-const keyOf = (cell: GristCell) => ("table" in cell ? `${cell.table} ${cell.value}` : nameOf(cell))
+/** What tells two categories apart: two rows of another table are two, even under one name. Files have no name here, only their number. */
+const keyOf = (cell: GristCell) => ("table" in cell && cell.table !== "_grist_Attachments" ? `${cell.table} ${cell.value}` : nameOf(cell))
 
 /** The names, each once: the second Dupont is "Dupont (2)". */
 function apart(names: readonly string[]): string[] {

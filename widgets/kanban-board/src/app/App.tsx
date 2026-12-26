@@ -763,25 +763,15 @@ export default function App() {
               }}
             />
             {w.readOnly ? null : addingIn === key ? (
-              <form className="flex gap-2 px-2 pb-2" onSubmit={(e) => addCard(e, status, lane)}>
-                <Input
-                  autoFocus
-                  aria-label={t("newCard", { status: label })}
-                  placeholder={t("newCardPlaceholder")}
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") setAddingIn(null)
-                  }}
-                  onBlur={(e) => {
-                    if (!newTitle.trim() && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) setAddingIn(null)
-                  }}
-                  className="h-8"
-                />
-                <Button type="submit" size="sm" variant="secondary" disabled={!newTitle.trim()}>
-                  {t("add")}
-                </Button>
-              </form>
+              <AddForm
+                inColumn
+                label={t("newCard", { status: label })}
+                placeholder={t("newCardPlaceholder")}
+                name={newTitle}
+                onName={setNewTitle}
+                onAdd={(e) => addCard(e, status, lane)}
+                onClose={() => setAddingIn(null)}
+              />
             ) : (
               <Button
                 size="sm"
@@ -801,6 +791,13 @@ export default function App() {
       </section>
     )
   }
+
+  const moreColumns =
+    shownColumns.length > COLUMNS_SHOWN ? (
+      <p role="status" className="w-56 shrink-0 self-start text-xs text-muted-foreground">
+        {t("moreColumns", { n: shownColumns.length - COLUMNS_SHOWN })}
+      </p>
+    ) : null
 
   // Before Grist sends the rows, there is no count to give.
   if (!w.records) return <WidgetShell><WidgetNote>{g("loading")}</WidgetNote></WidgetShell>
@@ -839,22 +836,7 @@ export default function App() {
           </div>
         ) : null}
         {w.readOnly ? null : addingColumn ? (
-          <form className="flex gap-2" onSubmit={addColumn}>
-            <Input
-              autoFocus
-              aria-label={t("newColumn")}
-              placeholder={t("newColumn")}
-              value={newColumn}
-              onChange={(e) => setNewColumn(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") setAddingColumn(false)
-              }}
-              className="h-8 w-40"
-            />
-            <Button type="submit" size="sm" disabled={!newColumn.trim()}>
-              {t("add")}
-            </Button>
-          </form>
+          <AddForm label={t("newColumn")} name={newColumn} onName={setNewColumn} onAdd={addColumn} onClose={() => setAddingColumn(false)} />
         ) : (
           <Button size="sm" variant="outline" onClick={() => setAddingColumn(true)}>
             <PlusIcon />
@@ -954,11 +936,7 @@ export default function App() {
                 {columnHeader(status)}
               </div>
             ))}
-            {shownColumns.length > COLUMNS_SHOWN ? (
-              <p role="status" className="w-56 shrink-0 self-start text-xs text-muted-foreground">
-                {t("moreColumns", { n: shownColumns.length - COLUMNS_SHOWN })}
-              </p>
-            ) : null}
+            {moreColumns}
           </div>
           {lanes.slice(0, LANES_SHOWN).map((lane) => (
             <div key={lane} role="group" aria-label={laneLabel(lane)} className="flex flex-col gap-2">
@@ -978,11 +956,7 @@ export default function App() {
       ) : (
         <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-4">
           {visibleColumns.map((status) => cellSection(status, null))}
-          {shownColumns.length > COLUMNS_SHOWN ? (
-            <p role="status" className="w-56 shrink-0 self-start text-xs text-muted-foreground">
-              {t("moreColumns", { n: shownColumns.length - COLUMNS_SHOWN })}
-            </p>
-          ) : null}
+          {moreColumns}
         </div>
       )}
       {panelOpen && w.record ? (
@@ -1001,6 +975,34 @@ export default function App() {
         />
       ) : null}
     </WidgetShell>
+  )
+}
+
+type AddFormProps = { label: string; placeholder?: string; name: string; onName: (name: string) => void; onAdd: (e: FormEvent) => void; onClose: () => void; inColumn?: boolean }
+
+/** Names a column to add, or a card (`inColumn`). Escape closes it, as does leaving a card's empty. */
+function AddForm({ label, placeholder = label, name, onName, onAdd, onClose, inColumn = false }: AddFormProps) {
+  const t = useMessages(messages)
+  return (
+    <form className={`flex gap-2${inColumn ? " px-2 pb-2" : ""}`} onSubmit={onAdd}>
+      <Input
+        autoFocus
+        aria-label={label}
+        placeholder={placeholder}
+        value={name}
+        onChange={(e) => onName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onClose()
+        }}
+        onBlur={(e) => {
+          if (inColumn && !name.trim() && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) onClose()
+        }}
+        className={inColumn ? "h-8" : "h-8 w-40"}
+      />
+      <Button type="submit" size="sm" variant={inColumn ? "secondary" : "default"} disabled={!name.trim()}>
+        {t("add")}
+      </Button>
+    </form>
   )
 }
 

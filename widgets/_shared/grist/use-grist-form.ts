@@ -181,7 +181,8 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
   // What cells hold that `row` doesn't say yet: just saved, or a colleague's, told by a save refused.
   const [ahead, setAhead] = useState<{ row: GristRow; cells: GristRow["cells"] } | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
-  const [saving, setSaving] = useState(false)
+  // The rows being saved: another one is free meanwhile.
+  const [saving, setSaving] = useState<Readonly<Record<string, true>>>({})
   // The form whose required fields were asked for: Save was pressed without them.
   const [asked, setAsked] = useState<string | null>(null)
 
@@ -191,6 +192,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
   const idOf = (colId: string) => `${formId}-${name}-${colId}`
   const draft = drafts[name] ?? NOTHING
   const failed = failure?.form === name ? failure : null
+  const isSaving = name in saving
   const uploading = [...busy].some((key) => key.startsWith(`${name}:`))
 
   const cellOf = (colId: string): GristCell => (row === "new" || !row ? EMPTY : (own(ahead?.row === row ? ahead.cells : undefined, colId) ?? own(row.cells, colId) ?? EMPTY))
@@ -305,7 +307,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
   }
 
   const dirty = wrong || Object.keys(changes).length > 0
-  const canSave = dirty && !wrong && !choosing && !uploading && !saving && !w.readOnly
+  const canSave = dirty && !wrong && !choosing && !uploading && !isSaving && !w.readOnly
   /** The person is taken to the first field that needs them: it may be out of sight. Not from another row's form. */
   const goTo = (colId: string | undefined) => document.getElementById(`${idOf(colId ?? "")}-field`)?.querySelector<HTMLElement>("input, textarea, select, button")?.focus()
 
@@ -316,7 +318,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
       goTo(missing[0])
       return null
     }
-    setSaving(true)
+    setSaving((was) => ({ ...was, [name]: true }))
     setFailure(null)
     const cells = Object.fromEntries(Object.entries(changes).map(([colId, change]) => [colId, change.cell]))
     const to = table === undefined ? w.table : w.getTable(table)
@@ -347,7 +349,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
       goTo(at[0]?.column)
       return null
     } finally {
-      setSaving(false)
+      setSaving((was) => without(was, name))
     }
   }
 
@@ -361,7 +363,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
   return {
     columns: row ? [...fields.values()].map(({ column }) => column) : [],
     dirty,
-    saving,
+    saving: isSaving,
     cancel,
     field: (colId) => states.get(colId) ?? null,
     canSave,

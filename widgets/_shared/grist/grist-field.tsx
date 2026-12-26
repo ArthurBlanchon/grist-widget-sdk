@@ -76,8 +76,8 @@ export function GristField({ form, column }: { form: GristForm; column: GristCol
           {typeof issue === "string" ? t(issue) : "unfit" in issue ? t("unfit", { value: issue.unfit }) : t("notSaved", { error: issue.refused })}
         </p>
       ) : conflict ? (
-        <div role="alert" className="flex flex-col gap-2 rounded-lg border border-warning/60 bg-warning/15 px-3 py-2 text-sm">
-          <div id={noteId} className="wrap-anywhere whitespace-pre-wrap">
+        <div ref={inSight} role="alert" className="flex flex-col gap-2 rounded-lg border border-warning/60 bg-warning/15 px-3 py-2 text-sm">
+          <div id={noteId} className="max-h-40 overflow-y-auto wrap-anywhere whitespace-pre-wrap">
             <p>{t("changedMeanwhile")}</p>
             <Value name="theirs" cell={conflict.theirs} state={state} />
             <Value name="mine" cell={conflict.mine} state={state} />
@@ -94,6 +94,11 @@ export function GristField({ form, column }: { form: GristForm; column: GristCol
       ) : null}
     </div>
   )
+}
+
+/** Under a long text, the choice would be out of the panel. Not from a field the person isn't in. */
+const inSight = (choice: HTMLElement | null) => {
+  if (choice?.parentElement?.contains(document.activeElement)) choice.scrollIntoView?.({ block: "nearest" })
 }
 
 /** One of the two values to choose from, in words: a reference by its row's name, files by theirs. */

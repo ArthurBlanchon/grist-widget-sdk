@@ -90,7 +90,8 @@ set by the SDK, about 1 KB.
   Save, whatever it holds (text in a number or a date column).
 - **AC-7** Given unsaved edits, when another row is selected and then the
   first one again, the edits are still there, marked as not saved. Only a
-  date left half typed isn't: its field shows the row's again.
+  date left half typed isn't: its field shows the row's again. A row being
+  saved doesn't hold back another one's Save.
 - **AC-8** Given New, the form is empty; Save adds the row and selects it.
 - **AC-9** Given a save that Grist refuses, the widget says why, once,
   beside Save, or under the field when it is that field's; the edits stay.
@@ -141,8 +142,8 @@ set by the SDK, about 1 KB.
 - **AC-18** Given a field someone else changed in Grist while it was being
   edited, Save writes nothing and the field shows both values, theirs as the
   cell holds it now: the person takes theirs or keeps their own, then saves
-  again. A field nobody touched
-  follows the row.
+  again. Long values scroll, and the choice stays in sight. A field nobody
+  touched follows the row.
 - **AC-19** Given a cell that holds what its column doesn't take (a text in a
   date column), its field says what it holds. It stays as it is until the
   field is changed or emptied: a text in a switch isn't "no".

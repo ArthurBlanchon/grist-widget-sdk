@@ -24,7 +24,7 @@ export type GristInputIssue = "notNumber" | "notInteger" | "integerOutOfRange" |
 export type GristInputResult = { ok: true; value: string | number | boolean | Date | null } | { ok: false; issue: GristInputIssue }
 
 let fromDocument: GristDocumentSettings | null = null
-let documentZone: string | null = null
+let documentZone: string | undefined
 
 /**
  * @internal The settings Grist writes in the widget's address, whatever its
@@ -44,7 +44,7 @@ export async function readDocumentSettings(docApi: GristDocApi): Promise<void> {
   if (documentSettings()) return
   try {
     const { documentSettings: cell, timezone } = await docApi.fetchTable("_grist_DocInfo")
-    documentZone = ((timezone as string[] | undefined) ?? [])[0] || "UTC"
+    documentZone = (timezone as string[] | undefined)?.[0]
     // As Grist reads them: a document that names no locale is in American English.
     const { locale = "en-US", currency } = JSON.parse((cell as string[])[0] || "{}") as Partial<GristDocumentSettings>
     fromDocument = currency ? { locale, currency } : { locale }

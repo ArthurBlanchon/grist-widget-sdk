@@ -11,7 +11,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react"
 
 import type { ValidateColumnMappingsResult } from "./helpers/grist-mappings"
-import { parseGristWidgetLinkingInfo } from "./helpers/grist-widget-interaction"
 import { createGristApi, type GristApi } from "./runtime/api"
 import {
   deriveColumnMappingStatus,
@@ -231,7 +230,7 @@ function buildResult<TMapped>(
   const { runtime, api } = connection
   const status = deriveStatus(state)
   const columns = runtime.options.columns
-  const link = parseGristWidgetLinkingInfo(state.interaction?.linking)
+  const link = state.interaction?.linking
   const result = {
     ...api,
     status,
@@ -250,7 +249,7 @@ function buildResult<TMapped>(
     updateRecord: writes.updateRecord as UseGristResult<TMapped>["updateRecord"],
     addRecord: writes.addRecord as UseGristResult<TMapped>["addRecord"],
     currentTableId: state.currentTableId,
-    recordChosen: link ? !state.isNewRecord && link.asTarget?.startsWith("Cursor:") === true : null,
+    recordChosen: link ? !state.isNewRecord && !!link.asTarget?.startsWith("Cursor:") : null,
     readOnly: state.readOnly,
     actionStatus: state.actionStatus,
     actionError: state.actionError,

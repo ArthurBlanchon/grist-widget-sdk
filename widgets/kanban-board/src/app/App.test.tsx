@@ -380,8 +380,11 @@ describe("Kanban board", () => {
     expect(rowsOf(emulator).find((r) => r.Title === "Call the printer")!.Position as number).toBeGreaterThan(1)
     expect(await screen.findByRole("button", { name: /Call the printer/ })).toHaveAttribute("aria-pressed", "true")
     expect(titlesIn("Doing")).toEqual(["Elsewhere", "Call the printer"])
-    // The box stays open, empty, for the next card.
-    expect(within(column("Doing")).getByRole("textbox", { name: "Title of the new card in Doing" })).toHaveValue("")
+    // The box stays open, empty, for the next card, until Escape: its button is back, with the focus.
+    const next = within(column("Doing")).getByRole("textbox", { name: "Title of the new card in Doing" })
+    expect(next).toHaveValue("")
+    fireEvent.keyDown(next, { key: "Escape" })
+    expect(within(column("Doing")).getByRole("button", { name: "Add a card" })).toHaveFocus()
   })
 
   it("AC-22 asks before deleting a card, then removes its row (#167)", async () => {

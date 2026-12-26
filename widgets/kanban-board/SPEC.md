@@ -152,7 +152,8 @@ SDK, about 1 KB; budget 176 KB.
 - **AC-21** Given a column, "Add a card" at its foot takes a title and adds
   a row with that title and the column's status, at the column's end when
   Position is mapped. The new card is selected, and the box stays open for
-  the next one.
+  the next one. Escape closes it, as it does "Add column"'s, and the
+  keyboard is back on its button.
 - **AC-22** Given an open card, "Delete" asks first; once confirmed, the
   card's row is removed from the table, and a screen reader is told.
 - **AC-23** Given a document open read-only, the panel shows the row's

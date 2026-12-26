@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 
-import { defineGristWidget, type GristColumnInfo, useMessages } from "grist-widget-sdk"
+import { defineGristWidget, useMessages } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 
+import { useTableColumns } from "@shared/grist/form-settings"
 import { GristField, GristSave } from "@shared/grist/grist-field"
 import { defineSettings, formFields } from "@shared/grist/settings"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
@@ -36,36 +37,18 @@ export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const tableId = w.currentTableId
-  // Stable methods (the SDK keeps them across renders), so the effect below runs only when the table changes.
-  const { listColumns } = w
   const mapped = w.mappings.Fields
   const mappedIds = useMemo(() => (Array.isArray(mapped) ? mapped : mapped ? [mapped] : []), [mapped])
   // No field mapped: every column of the table, in the settings' order, without the hidden ones.
   const allColumns = mappedIds.length === 0
 
-  const [columns, setColumns] = useState<ReadonlyMap<string, GristColumnInfo> | null>(null)
+  // Their types, labels, choices, referenced tables.
+  const { columns, error: noColumns } = useTableColumns(w.listColumns, tableId)
   // New was pressed while this row (or none) was selected; selecting another row leaves the new row's form.
   const [newFrom, setNewFrom] = useState<number | null | undefined>(undefined)
-  const [error, setError] = useState<string | null>(null)
   const [savedKey, setSavedKey] = useState<string | null>(null)
 
-  // The table's columns: types, labels, choices, referenced tables.
-  useEffect(() => {
-    if (!tableId) return
-    let live = true
-    listColumns(tableId).then(
-      (cols) => {
-        if (!live) return
-        setColumns(new Map(cols.map((c) => [c.colId, c])))
-        setError(null)
-      },
-      (err: unknown) => live && setError(String(err instanceof Error ? err.message : err)),
-    )
-    return () => {
-      live = false
-    }
-  }, [listColumns, tableId])
-  const shown = useMemo(() => (columns ? (allColumns ? [...columns.values()] : mappedIds.map((colId) => columns.get(colId) ?? { colId })) : []), [columns, allColumns, mappedIds])
+  const shown = useMemo(() => (columns.size ? (allColumns ? [...columns.values()] : mappedIds.map((colId) => columns.get(colId) ?? { colId })) : []), [columns, allColumns, mappedIds])
 
   const record = w.record
   const adding = newFrom !== undefined && newFrom === (record?.id ?? null)
@@ -76,7 +59,7 @@ export default function App() {
   const table = useTableRow(record?.id)
   const row = adding ? NEW : table.row
   const form = useGristForm(row, shown, { mapped: !allColumns })
-  const readError = error ?? (table.error && t("readFailed", { error: table.error }))
+  const readError = table.error ? t("readFailed", { error: table.error }) : noColumns
 
   function cancel() {
     form.cancel()
@@ -118,7 +101,7 @@ export default function App() {
             <Alert variant="destructive">
               <AlertDescription>{readError}</AlertDescription>
             </Alert>
-          ) : !columns || !row ? (
+          ) : !columns.size || !row ? (
             <p className="text-sm text-muted-foreground">{t("loading")}</p>
           ) : null}
           {form.columns.map((column) => (

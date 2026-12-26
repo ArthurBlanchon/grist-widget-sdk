@@ -14,7 +14,7 @@ afterEach(cleanup)
 const widget = defineGristWidget({ title: "Form", requiredAccess: "full", cells: true, columns: [{ name: "Fields", allowMultiple: true }] })
 function Form() {
   const w = widget.useGrist()
-  const form = useGristForm(w.record, [...useTableColumns(w.listColumns, w.currentTableId).values()])
+  const form = useGristForm(w.record, [...useTableColumns(w.listColumns, w.currentTableId).columns.values()])
   return (
     <form>
       {form.columns.map((column) => (

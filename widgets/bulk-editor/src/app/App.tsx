@@ -27,8 +27,10 @@ export const widget = defineGristWidget({
   columns: [{ name: "Target", title: "Column to set" }],
 })
 
-/** A change made: where, and what each row's cell held before (`held`) and after (`kept`), as Grist stores it. Once undone, how many cells were left. */
-type Done = { tableId: string; colId: string; was: { id: number; held: unknown; kept: unknown }[]; left?: number }
+/** What a change did to a row's cell, as Grist stores it: before (`held`) and after (`kept`). */
+type Changed = { id: number; held: unknown; kept: unknown }
+/** A change made: where, on how many rows, and what to undo, null when it couldn't be read. Once undone, how many cells were left. */
+type Done = { tableId: string; colId: string; n: number; was: Changed[] | null; left?: number }
 
 /** The cell already has the value to set. As the form reads it: "1,234" typed is a cell's 1234. */
 const has = (field: Field, cell: GristCell, set: GristCell) => (cell.kind === "empty" || "value" in cell) && sameValue(toValue(field, cell), toValue(field, set))
@@ -44,8 +46,9 @@ export default function App() {
   const tableId = w.currentTableId
 
   const [done, setDone] = useState<Done | null>(null)
-  // The column read is the mapped one: never another's field for this column's cells. Read again after a change: Grist gives a new column its type with its first value.
-  const column = useTableColumns(w.listColumns, tableId, done ?? colId).get(colId ?? "")
+  // The column read is the mapped one: never another's field for this column's cells.
+  const table = useTableColumns(w.listColumns, tableId, colId)
+  const column = table.columns.get(colId ?? "")
   const field = useMemo(() => {
     const f = column && { ...fieldOf(column), shows: column.shows }
     // Files are a row's own: they are not set in bulk.
@@ -63,6 +66,13 @@ export default function App() {
     setConfirming(false)
     setDone(null)
     setError(null)
+  }
+
+  // Nor is a text the value of a column that has just become a date: its box would show nothing of it.
+  const [typedAs, setTypedAs] = useState(field?.kind)
+  if (field && typedAs !== field.kind) {
+    setTypedAs(field.kind)
+    setValue(null)
   }
 
   // The rows a reference can point to: it is chosen among them, not before they are read.
@@ -111,14 +121,15 @@ export default function App() {
       const seen = change.map(({ id, cell }) => ({ id, cells: { [colId]: cell } }))
       await w.getTable(tableId).update(change.map(({ id }) => ({ id, fields: { [colId]: next } })), { seen, alert: false })
       // Not always the value sent: an empty column takes its type from it, and a column's own formula may clean it.
-      const kept = await stored(tableId, colId)
-      setDone({ tableId, colId, was: change.map(({ id }) => ({ id, held: held.get(id), kept: kept.get(id) })) })
+      // The change is made whether or not this read succeeds: without it, there is no telling later whose value a cell holds.
+      const kept = await stored(tableId, colId).catch(() => null)
+      setDone({ tableId, colId, n: change.length, was: kept && change.map(({ id }) => ({ id, held: held.get(id), kept: kept.get(id) })) })
     })
 
   /** Puts back the cells that still hold what the change left there: another one made since is someone's. */
-  const undo = (change: Done) =>
+  const undo = (change: Done, was: Changed[]) =>
     run(async () => {
-      const { tableId, colId, was } = change
+      const { tableId, colId } = change
       const now = await stored(tableId, colId)
       const there = was.filter(({ id }) => now.has(id))
       const back = there.filter(({ id, kept }) => JSON.stringify(now.get(id)) === JSON.stringify(kept))
@@ -129,10 +140,17 @@ export default function App() {
   // An Undo is offered for the column it would change only.
   const made = done && done.tableId === tableId && done.colId === colId ? done : null
 
+  const said = error ? (
+    <Alert variant="destructive">
+      <AlertDescription>{error}</AlertDescription>
+    </Alert>
+  ) : null
+
   if (!field || !w.mappedRecords) {
     return (
       <WidgetShell>
-        <WidgetNote>{t("loading")}</WidgetNote>
+        {said}
+        <WidgetNote>{table.error ?? (field || table.reading ? t("loading") : t("gone", { column: colId ?? "" }))}</WidgetNote>
       </WidgetShell>
     )
   }
@@ -179,18 +197,14 @@ export default function App() {
         </div>
       )}
 
-      {error ? (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : !ready && unread ? (
+      {said ?? (!ready && unread ? (
         <Alert variant="destructive">
           <AlertDescription>{t("readFailed", { error: unread })}</AlertDescription>
           <Button size="sm" variant="outline" className="mt-2 justify-self-start" onClick={() => setAsked((n) => n + 1)}>
             {t("retry")}
           </Button>
         </Alert>
-      ) : null}
+      ) : null)}
 
       {made?.left ? (
         <p role="status" className="text-sm">
@@ -200,10 +214,12 @@ export default function App() {
       {hidden > 0 && field.kind !== "readonly" ? <p className="text-sm text-muted-foreground">{t("hidden", { n: hidden })}</p> : null}
       {made && made.left === undefined ? (
         <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
-          <span className="flex-1">{t("done", { n: made.was.length })}</span>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => void undo(made)}>
-            {t("undo")}
-          </Button>
+          <span className="flex-1">{t("done", { n: made.n })}</span>
+          {made.was ? (
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => void undo(made, made.was!)}>
+              {t("undo")}
+            </Button>
+          ) : null}
         </div>
       ) : confirming ? (
         <div role="alertdialog" aria-labelledby="confirm" className="flex flex-col gap-2 rounded-lg border p-3">

@@ -3,6 +3,7 @@ import { useState } from "react"
 import { httpUrl, useGrist, useMessages, type GristColumnInfo } from "grist-widget-sdk"
 
 import { GristField, GristSave } from "@shared/grist/grist-field"
+import type { TableColumns } from "@shared/grist/form-settings"
 import { useGristForm, useTableRow, type GristForm } from "@shared/grist/use-grist-form"
 import { Button } from "@shared/ui/button"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@shared/ui/sheet"
@@ -27,7 +28,7 @@ export type RecordSheetKey = "panelHint" | "panelReadOnly" | "deleteAsk" | "dele
 export function RecordSheet({
   title,
   rowId,
-  columns,
+  columns: { columns, error: noColumns },
   onClose,
   onDelete,
   t,
@@ -35,7 +36,7 @@ export function RecordSheet({
   title: string
   rowId: number
   /** The table's columns (`useTableColumns`): the settings say which the form shows. */
-  columns: ReadonlyMap<string, GristColumnInfo>
+  columns: TableColumns
   onClose: () => void
   onDelete: () => Promise<unknown>
   t: Text
@@ -47,7 +48,7 @@ export function RecordSheet({
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [asking, setAsking] = useState(false)
-  const said = error ?? (unread && t("readFailed", { error: unread }))
+  const said = error ?? (unread ? t("readFailed", { error: unread }) : noColumns)
 
   async function remove() {
     setDeleting(true)
@@ -73,7 +74,7 @@ export function RecordSheet({
             <XIcon />
           </SheetClose>
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-            {row || unread ? null : <p className="text-sm text-muted-foreground">{g("loading")}</p>}
+            {said || (row && columns.size) ? null : <p className="text-sm text-muted-foreground">{g("loading")}</p>}
             {form.columns.map((column) => (
               <div key={column.colId} className="flex flex-col gap-1">
                 <GristField form={form} column={column} />

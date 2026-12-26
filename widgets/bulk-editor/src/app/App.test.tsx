@@ -192,8 +192,27 @@ describe("Bulk editor", () => {
     await set("1,234.50")
     fireEvent.click(screen.getByRole("button", { name: "Undo" }))
     await waitFor(() => expect(cells(emulator, "New")).toEqual([null, null, null]))
+    expect(screen.getByLabelText("New value for New")).toHaveValue("")
     await set("7.50")
     expect(cells(emulator, "New")).toEqual([7.5, 7.5, 7.5])
+  })
+
+  it("AC-5 says the change is made, with no Undo, when the table can't be read just after it", async () => {
+    const { emulator } = setup("Status")
+    fireEvent.change(await screen.findByLabelText("New value for Status"), { target: { value: "Done" } })
+    const docApi = emulator.grist!.docApi
+    const { fetchTable } = docApi
+    vi.spyOn(docApi, "fetchTable").mockImplementation(async (id: string) => {
+      if (cells(emulator, "Status")[0] === "Done") throw new Error("connection lost")
+      return fetchTable(id)
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Set it on 2 rows…" }))
+    fireEvent.click(screen.getByRole("button", { name: "Yes, set it" }))
+    expect(await screen.findByText("2 rows updated.")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument()
+    expect(screen.queryByText(/connection lost/)).not.toBeInTheDocument()
+    // Its columns can't be read again either: the field stays.
+    expect(screen.getByLabelText("New value for Status")).toBeInTheDocument()
   })
 
   it("AC-5 puts text held in a date column back as that text", async () => {
@@ -335,6 +354,8 @@ describe("Bulk editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Yes, set it" }))
     expect(await screen.findByText(/Grist did not apply the change/)).toBeInTheDocument()
     expect(cells(emulator, "Title")).toEqual(["Plan", "Build", "Ship"])
+    expect(await screen.findByText(/The column “Ghost” was not found in this table/)).toBeInTheDocument()
+    expect(screen.getByText(/Grist did not apply the change/)).toBeInTheDocument()
   })
 
   it("AC-10 says when every row has the value already, and writes nothing", async () => {

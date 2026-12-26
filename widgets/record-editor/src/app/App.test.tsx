@@ -569,7 +569,8 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     const release = holdUploads(attachments([14]))
     const { emulator } = setupFiles(false, (doc) => {
       doc.tables.Interventions!.rows![1]!.Files = ["L", 13]
-      doc.tables._grist_Attachments!.rows!.push({ id: 13, fileName: "site.png" }, { id: 14, fileName: "plan.png" })
+      // Not the file sent: with access rules, Grist names it to no one but the owner until a cell holds it.
+      doc.tables._grist_Attachments!.rows!.push({ id: 13, fileName: "site.png" })
     })
     await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
     dropOnFiles("plan.png")

@@ -1,6 +1,6 @@
 import { useMemo, useState, type KeyboardEvent } from "react"
 
-import { defineGristWidget, gristCellText, useGrist, useMessages, type GristCell } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, useMessages, type GristCell } from "grist-widget-sdk"
 
 import { FilePreview, FileThumb, useFileNames, useFiles } from "@shared/grist/files"
 import { textsOf } from "@shared/grist/not-counted"
@@ -57,12 +57,11 @@ export default function App() {
   const notReadText = t("unread", { n: notRead.length, cells: textsOf(notRead) })
   const shownGallery = gallery.slice(0, GALLERY_MAX)
 
-  const { fetchRows } = useGrist()
   const { fetchAttachmentBlob } = w
-  const files = useFiles(fetchAttachmentBlob, mode === "viewer" ? rowFiles : shownGallery.map((g) => g.id))
+  const onScreen = mode === "viewer" ? rowFiles : shownGallery.map((g) => g.id)
+  const files = useFiles(fetchAttachmentBlob, onScreen)
 
-  // File names, from Grist's attachments table.
-  const name = useFileNames(fetchRows, [...rowFiles, ...shownGallery.map((g) => g.id)])
+  const name = useFileNames(onScreen)
 
   // Another row: back to its first file.
   const rowId = w.record?.id

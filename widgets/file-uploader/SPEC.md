@@ -34,11 +34,14 @@ its panel, Data): while its section follows none, it says so.
 
 `full`: it uploads files to the document, writes the row's attachments
 cell, saves its limits in the widget's options, and reads the files'
-names from Grist's attachments table.
+names from Grist's attachments table or, for a person whom a document with
+access rules doesn't let read it, one file at a time.
 
 ## Acceptance criteria
 
-- **AC-1** Given a selected row, its attachments are listed by file name.
+- **AC-1** Given a selected row, its attachments are listed by file name,
+  for anyone who can read the row; "File 12" until its name is known, or
+  when Grist refuses it.
 - **AC-2** Given files dropped on the widget or picked with its button,
   they are uploaded and added to the row's cell after the files it
   already has, in one write.

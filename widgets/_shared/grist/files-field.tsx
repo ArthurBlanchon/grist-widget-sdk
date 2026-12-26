@@ -15,7 +15,7 @@ import { Button, buttonVariants } from "@shared/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@shared/ui/dialog"
 
 import type { FieldControlProps } from "./field"
-import { FilePreview, FileThumb, kindOf, useFileNames, useFiles } from "./files"
+import { FilePreview, FileThumb, kindOf, sent, useFileNames, useFiles } from "./files"
 import { messages } from "./messages"
 
 /** A cell with more files shows these, and the rest when asked. */
@@ -48,12 +48,10 @@ export function FilesField({
   arriving?: boolean
 }) {
   const t = useMessages(messages)
-  const { fetchAttachmentBlob, getAttachmentUrl, uploadAttachment, fetchRows } = useGrist()
-  // A file added here is shown from the file itself: nothing to download back.
-  const added = useRef(new Map<number, File>())
+  const { fetchAttachmentBlob, getAttachmentUrl, uploadAttachment } = useGrist()
   const fetchBlob = useCallback(
     async (file: number) => {
-      const own = added.current.get(file)
+      const own = sent.get(file)
       if (!own) return fetchAttachmentBlob(file)
       const address = await getAttachmentUrl(file).then(
         (url) => url.split("?")[0],
@@ -73,8 +71,9 @@ export function FilesField({
   const [open, setOpen] = useState<number | null>(null)
   const shown = all ? ids : ids.slice(0, SHOWN)
   // The files shown, and the one opened large: "next" reaches past the ones shown.
-  const files = useFiles(fetchBlob, open === null || shown.includes(open) ? shown : [...shown, open])
-  const name = useFileNames(fetchRows, ids)
+  const onScreen = open === null || shown.includes(open) ? shown : [...shown, open]
+  const files = useFiles(fetchBlob, onScreen)
+  const name = useFileNames(onScreen)
 
   const [pending, setPending] = useState<Pending[]>([])
   const [problems, setProblems] = useState<string[]>([])
@@ -96,7 +95,7 @@ export function FilesField({
         const up = await uploadAttachment(file, { fileName: name })
         const held = latest.current
         const fresh = up.ids.filter((n) => !held.includes(n))
-        for (const n of fresh) added.current.set(n, file)
+        for (const n of fresh) sent.set(n, file)
         latest.current = [...held, ...fresh]
         if (onAdd) onAdd(fresh.map(String), held.map(String))
         else onChange(latest.current.map(String))

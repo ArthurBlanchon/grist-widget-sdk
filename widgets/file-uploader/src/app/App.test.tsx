@@ -75,6 +75,21 @@ describe("File uploader", () => {
     expect(within(screen.getByRole("region", { name: "This row's files" })).getByText("cv-lea.pdf")).toBeInTheDocument()
   })
 
+  it("AC-1 names the files for a person who can't read Grist's table of files, each asked for once", async () => {
+    const document = doc()
+    document.tables._grist_Attachments!.rows = []
+    Object.assign(document.tables.Table1!.rows![0]!, { Files: ["L", 11, 12] })
+    const asked = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => (String(url).includes("/attachments/11?auth=") ? new Response('{"fileName":"cv-lea.pdf"}') : new Response('{"error":"Cannot access attachment"}', { status: 403 })))
+    const { emulator } = renderWithGrist(<App />, { widget, emulator: { document, widgetInteraction: { access_level: "full" } } })
+    emulator.setColumnMappings({ Files: "Files" })
+    emulator.selectRow(1)
+    expect(await screen.findByText("cv-lea.pdf")).toBeInTheDocument()
+    expect(screen.getByText("File 12")).toBeInTheDocument()
+    act(() => emulator.mutate.updateRow("Table1", 1, { Files: ["L", 12, 11] }))
+    await waitFor(() => expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("File 12"))
+    expect(asked).toHaveBeenCalledTimes(2)
+  })
+
   it("AC-2 uploads dropped or picked files and adds them after the row's own, in one write", async () => {
     const { emulator } = setup()
     await screen.findByText("cv-lea.pdf")

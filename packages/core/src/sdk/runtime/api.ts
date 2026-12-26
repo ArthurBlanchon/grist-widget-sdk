@@ -86,6 +86,7 @@ export type GristApi = {
   /** Closes it: the view's close button, Escape, or once its settings are saved. */
   closeConfiguration: () => void
   setCursorPosition: (pos: GristCursorPos) => Promise<void>
+  /** Shows only these rows in the linked sections, `null` for every row. Not from a summary table: a view of its source would show the rows with the same ids there; move the cursor instead. */
   setLinkedRowSelection: (rowIds: number[] | null) => Promise<void>
   getAttachmentUrl: (attachmentId: number | string, options?: { readOnly?: boolean }) => Promise<string>
   fetchAttachmentBlob: (attachmentId: number | string, options?: { readOnly?: boolean }) => Promise<GristFetchedAttachmentBlob>

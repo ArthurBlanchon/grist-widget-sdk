@@ -86,6 +86,11 @@ The chosen total is saved in the widget's options, which needs no more.
 - **AC-15** Given an average, a minimum or a maximum, the widget says which,
   next to the count of rows ("40 rows · Average"). A sum says nothing.
 
+- **AC-16** Given a summary table, the totals don't filter the linked
+  widgets: Grist would take its rows' ids for those of the linked widget's
+  table, and show other rows. A row still moves Grist's cursor, which the
+  linked widgets follow to its rows.
+
 ## Standard criteria
 
 The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-criteria.md)).

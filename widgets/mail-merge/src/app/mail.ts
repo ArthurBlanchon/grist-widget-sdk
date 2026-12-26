@@ -22,7 +22,7 @@ export function recipients(text: string): string[] {
   return text
     .split(/[,;\n]/)
     .map((s) => s.trim())
-    .filter((s) => /^[^\s@?&#%,;<>"]+@[^\s@?&#%,;<>"]+\.[^\s@?&#%,;<>"]+$/.test(s))
+    .filter((s) => /^[^\s@?&#%,;<>"]+@[^\s@?&#%,;<>"]+$/.test(s) && s.slice(s.indexOf("@") + 2, -1).includes(".")) // a dot inside the host
 }
 
 export type Client = "mailto" | "gmail" | "outlook"

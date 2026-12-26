@@ -19,8 +19,7 @@ export function linkOf(value: unknown, hyperlink: boolean): { text: string; url:
     const url = /\s/.test(text) ? undefined : httpUrl(text)
     return url ? { text, url } : null
   }
-  const at = text.search(/\S+$/)
-  const target = text.slice(at)
+  const target = text.split(/\s+/).at(-1)!
   const url = httpUrl(target) ?? (/^[\w-]+(\.[\w-]+)+([/?#]|$)/.test(target) ? httpUrl(`https://${target}`) : undefined)
-  return url ? { text: text.slice(0, at).trim() || target, url } : null
+  return url ? { text: text.slice(0, -target.length).trim() || target, url } : null
 }

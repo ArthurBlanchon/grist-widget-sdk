@@ -47,7 +47,8 @@ its panel, Data): while its section follows none, it says so.
   signer's own day.
 - **AC-4** Given Clear, the pad is empty again.
 - **AC-5** Given the keyboard, a signature can be typed instead of drawn:
-  the typed name becomes the signature.
+  the typed name becomes the signature. Back to drawing, the pad shows what
+  was drawn.
 - **AC-6** Given a signed row, the widget shows its signature with who
   signed it and when, in the column's own format; Sign again starts a new
   one.

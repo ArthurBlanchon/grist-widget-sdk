@@ -108,7 +108,7 @@ function Pad({ draft = BLANK, change, onSaved }: DraftProps & { onSaved: () => v
   const drawing = useRef(false)
   const hasSignature = typing ? typed.trim() !== "" : strokes.length > 0
 
-  // Redraw on every change, in the theme's text colour (the saved image is always dark on white).
+  // Redraw on every change, and once back from typing: the canvas is a new one. In the theme's text colour (the saved image is always dark on white).
   useEffect(() => {
     const c = canvas.current
     const ctx = c?.getContext("2d")
@@ -118,7 +118,7 @@ function Pad({ draft = BLANK, change, onSaved }: DraftProps & { onSaved: () => v
     c.height = Math.max(1, Math.round(height))
     ctx.clearRect(0, 0, c.width, c.height)
     drawStrokes(ctx, strokes, c.width, c.height, getComputedStyle(c).color)
-  }, [strokes])
+  }, [strokes, typing])
 
   function at(e: PointerEvent<HTMLCanvasElement>) {
     const r = e.currentTarget.getBoundingClientRect()

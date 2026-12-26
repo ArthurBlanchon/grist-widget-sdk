@@ -160,6 +160,17 @@ describe("Signature pad", () => {
     expect(row(emulator).SignedBy).toBe("Zoé")
   })
 
+  it("AC-5 shows the drawing again when the signer goes back to it", async () => {
+    setup()
+    await screen.findByRole("img", { name: /Signature pad/ })
+    draw()
+    fireEvent.click(screen.getByRole("button", { name: "Type instead" }))
+    drawn.strokes = []
+    fireEvent.click(screen.getByRole("button", { name: "Draw instead" }))
+    expect(screen.getByRole("img", { name: "Signature pad, with a signature drawn" })).toBeInTheDocument()
+    expect(drawn.strokes).toHaveLength(1)
+  })
+
   it("AC-6 shows a signed row's signature, who and when, and signs again", async () => {
     grist()
     setup({ select: 2 })

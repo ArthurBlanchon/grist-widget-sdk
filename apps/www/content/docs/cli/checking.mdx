@@ -23,7 +23,10 @@ the widget's declaration (its demo data from `src/app/demo.ts` when it has
 some, sample rows otherwise), adds the widget with its columns mapped, and
 opens it in Chromium. It passes when the widget renders past the SDK's
 connecting, mapping and error screens, with no uncaught error. A
-screenshot of each run goes to `grist-check-output/`.
+screenshot of each run goes to `grist-check-output/`. A widget that
+[a document can hold](/docs/cli#the-build) (`saved:` in its `SPEC.md`) is
+opened a second time from a document that holds it, with nothing at its
+address, and has to pass too.
 
 It needs Docker, Playwright and axe-core in the widget's devDependencies
 (the template has both; an older widget gets them from `upgrade`), and

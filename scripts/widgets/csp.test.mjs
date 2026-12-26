@@ -1,10 +1,12 @@
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
 import { test } from "node:test"
 
 import { BASE, parseCspExtra, specCsp, widgetCsp } from "../../packages/create-grist-widget/src/csp.mjs"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
+import { savedPage } from "../../packages/create-grist-widget/src/saved.mjs"
 import { checkPluginApi, checkShippedPluginApi, PLUGIN_API_DIR, PLUGIN_API_FILE, PLUGIN_API_GRIST_STATIC, pinnedPluginApi, shippedPluginApi } from "../../packages/create-grist-widget/src/plugin-api.mjs"
 import { GRIST_STATIC_INTEGRITY, gristStaticPackage } from "../site/grist-static.mjs"
 import { listWidgets, parseFrontMatter, WIDGETS_DIR } from "./check-widgets.mjs"
@@ -56,6 +58,24 @@ test("the build and the check read csp: the same way", () => {
   assert.equal(specCsp("# no front matter"), "")
   // A SPEC.md saved on Windows: a dropped declaration would build, and be refused at run time.
   assert.equal(specCsp("\uFEFF---\r\ncsp: connect-src https://api.example.com\r\n---\r\n# A\r\n"), "connect-src https://api.example.com")
+})
+
+test("in a document, a widget reaches only what its spec adds, and a build with a file to fetch is refused", () => {
+  const files = {
+    "index.html": `<head><meta http-equiv="Content-Security-Policy" content="${widgetCsp()}" /></head><body></body>`,
+    [PLUGIN_API_FILE]: "var grist",
+    "assets/index.js": "1",
+    "THIRD-PARTY-NOTICES.txt": "MIT",
+  }
+  const policy = (html) => directives(/content="([^"]*)"/.exec(html)[1])
+  const page = savedPage(files)
+  assert.ok(!page.includes("'self'"))
+  assert.deepEqual(policy(page)["connect-src"], ["'none'"])
+  // Its own script and no other: the hash is that of the text between the tags.
+  const script = createHash("sha256").update(/<script>([^]*)<\/script>/.exec(page)[1]).digest("base64")
+  assert.deepEqual(policy(page)["script-src"], [`'sha256-${script}'`, "blob:"])
+  assert.deepEqual(policy(savedPage(files, parseCspExtra("connect-src grist").extra))["connect-src"], ["https:", "http:"])
+  assert.throws(() => savedPage({ ...files, "assets/later.js": "2" }), /later\.js/)
 })
 
 test("the shipped plugin API is pinned: the committed file matches its sha512", () => {

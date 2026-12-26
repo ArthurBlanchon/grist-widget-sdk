@@ -22,7 +22,10 @@
 //      reported, not failed on: they include services the widget calls;
 //      with --strict-console, an error logged from the widget's own origin
 //      fails it (a service's network failure comes from the service's).
-//      A screenshot is kept.
+//      A screenshot is kept;
+//   5. a widget its SPEC.md says a document can hold (`saved:`) passes the
+//      same way from a second document that holds it, with nothing at its
+//      address (<name>-saved.png).
 //
 // It checks the emulator rather than replacing it: a widget that passes
 // smokeTestWidget() and fails here is an emulator parity bug.
@@ -434,6 +437,17 @@ async function consoleText(m) {
   return (spelled.length ? `${m.text().slice(0, 120)} (${spelled.join("; ")})` : m.text()).slice(0, 600)
 }
 
+/** The page's uncaught exceptions, and the errors logged from an address `own` accepts or by a policy's refusal. */
+function listen(page, own) {
+  const uncaught = []
+  const reads = []
+  page.on("pageerror", (e) => uncaught.push(String(e).slice(0, 300)))
+  page.on("console", (m) => {
+    if (m.type() === "error" && (own(m.location().url ?? "") || m.text().startsWith("[csp-violation]"))) reads.push(consoleText(m))
+  })
+  return { uncaught, console: () => Promise.all(reads) }
+}
+
 async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, timeout, build, axe, themes, strictConsole, standard, baseline }) {
   const pkg = JSON.parse(readFileSync(path.join(widgetDir, "package.json"), "utf8"))
   // A scoped name (@grist-widgets/kanban-board) keeps its last part: it names a URL path and a file.
@@ -463,17 +477,11 @@ async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, ti
     })
   }, origin)
   await servePluginApi(context, gristUrl)
-  const uncaught = []
-  const consoleReads = []
+  const own = (url) => url.startsWith(origin)
   try {
     await context.request.get(`${gristUrl}/login`)
     const page = await context.newPage()
-    page.on("pageerror", (e) => uncaught.push(String(e).slice(0, 300)))
-    page.on("console", (m) => {
-      if (m.type() === "error" && ((m.location().url ?? "").startsWith(origin) || m.text().startsWith("[csp-violation]"))) {
-        consoleReads.push(consoleText(m).then((t) => result.console.push(t)))
-      }
-    })
+    const heard = listen(page, own)
     await page.goto(result.doc)
 
     const { state, frame } = await waitRendered(page, origin, timeout)
@@ -552,15 +560,7 @@ async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, ti
 
       // Read-only: the same document in view mode.
       const view = await context.newPage()
-      const viewUncaught = []
-      const viewConsole = []
-      const viewReads = []
-      view.on("pageerror", (e) => viewUncaught.push(String(e).slice(0, 300)))
-      view.on("console", (m) => {
-        if (m.type() === "error" && ((m.location().url ?? "").startsWith(origin) || m.text().startsWith("[csp-violation]"))) {
-          viewReads.push(consoleText(m).then((t) => viewConsole.push(t)))
-        }
-      })
+      const viewHeard = listen(view, own)
       await view.goto(result.doc.replace("/p/", "/m/view/p/"))
       const ro = await waitRendered(view, origin, timeout)
       const writes = (options.requiredAccess ?? "read table") === "full"
@@ -568,9 +568,9 @@ async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, ti
         ? await ro.frame.evaluate(() => [...document.querySelectorAll("h2, [role=status]")].some((h) => /Read-only document/.test(h.textContent ?? ""))).catch(() => false)
         : false
       result.standard.push(`read-only: ${ro.state}${writes ? (says ? ", says so" : ", doesn't say so") : ""}`)
-      await Promise.all(viewReads)
+      const viewConsole = await viewHeard.console()
       if (ro.state !== "rendered" && !standardFailure) standardFailure = `read-only: ${ro.state}`
-      else if (viewUncaught.length && !standardFailure) standardFailure = `read-only: uncaught: ${viewUncaught[0]}`
+      else if (viewHeard.uncaught.length && !standardFailure) standardFailure = `read-only: uncaught: ${viewHeard.uncaught[0]}`
       else if (strictConsole && viewConsole.length && !standardFailure) standardFailure = `read-only: console error: ${viewConsole[0]}`
       else if (writes && !says && !standardFailure) standardFailure = "read-only: the widget writes and doesn't say it can't"
       await view.close()
@@ -609,12 +609,34 @@ async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, ti
           : { note: `not compared: this build didn't render (${state})` }
     }
 
-    await Promise.all(consoleReads)
+    result.console = await heard.console()
+
+    // The widget as a document holds it: nothing answers at its address.
+    let savedFailure = null
+    const savedFile = path.join(dist, "saved.json")
+    if (existsSync(savedFile)) {
+      const { html } = JSON.parse(readFileSync(savedFile, "utf8"))
+      const held = await createDocument(api, wsId, `${name} saved`, options, "https://widget.invalid/", demo, { html })
+      const saved = await context.newPage()
+      const savedHeard = listen(saved, (url) => /^(about:srcdoc|blob:null)/.test(url))
+      await saved.goto(`${gristUrl}/doc/${held.docId}/p/${held.viewId}`)
+      const inDocument = await waitRendered(saved, "about:srcdoc", timeout)
+      if (inDocument.state === "rendered") await saved.waitForTimeout(2000) // let late errors surface
+      const shot = path.join(outDir, `${name}-saved.png`)
+      await saved.screenshot({ path: shot })
+      result.saved = `saved in the document: ${inDocument.state} (${shot})`
+      result.console.push(...(await savedHeard.console()).map((t) => `saved in the document: ${t}`))
+      if (inDocument.state !== "rendered") savedFailure = inDocument.state
+      else if (savedHeard.uncaught.length) savedFailure = `uncaught: ${savedHeard.uncaught[0]}`
+      await saved.close()
+    }
+
     if (state !== "rendered") result.reason = state
-    else if (uncaught.length) result.reason = `uncaught: ${uncaught[0]}`
+    else if (heard.uncaught.length) result.reason = `uncaught: ${heard.uncaught[0]}`
     else if (strictConsole && result.console.length) result.reason = `console error: ${result.console[0]}`
     else if (a11y) result.reason = a11y
     else if (standardFailure) result.reason = standardFailure
+    else if (savedFailure) result.reason = `saved in the document: ${savedFailure}`
     else result.ok = true
   } finally {
     await context.close()
@@ -796,6 +818,7 @@ export async function runCheck(argv, { usage = CHECK_USAGE } = {}) {
     for (const c of r.console ?? []) console.log(`      console error: ${c}`)
     for (const v of r.a11y ?? []) console.log(`      axe: ${v}`)
     for (const v of r.standard ?? []) console.log(`      ${v}`)
+    if (r.saved) console.log(`      ${r.saved}`)
     if (r.screenshot) console.log(`      screenshot: ${r.screenshot}`)
     if (r.darkScreenshot) {
       console.log(`      dark screenshot: ${r.darkScreenshot}${r.darkApplied ? "" : " (Grist did not switch to its dark theme)"}`)

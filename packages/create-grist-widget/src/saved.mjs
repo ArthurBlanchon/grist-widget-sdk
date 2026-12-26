@@ -1,0 +1,86 @@
+/**
+ * saved.json, for a widget a document can hold: the widget's built page in one
+ * piece, to write in the document instead of its address. Written next to
+ * index.html when the widget's SPEC.md says how it is saved:
+ *
+ *   saved: on a click    a person asks for it
+ *   saved: by itself     also when a person gives the widget full access
+ *
+ * The page holds the very files the build ships (the plugin API, the CSS, the
+ * JavaScript) and their licence notices, compressed. Its fonts stay out: the
+ * text takes Grist's, or the browser's.
+ */
+import { createHash } from "node:crypto"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import path from "node:path"
+import { gzipSync } from "node:zlib"
+
+import { parseCspExtra, savedCsp, specCsp, specValue } from "./csp.mjs"
+import { PLUGIN_API_FILE } from "./plugin-api.mjs"
+
+const SAVED = ["on a click", "by itself"]
+
+/** A spec's `saved:`, or "" for a widget that stays at its address. */
+export function specSaved(specText) {
+  const value = specValue(specText, "saved")
+  if (value && !SAVED.includes(value)) throw new Error(`saved: ${value} is neither ${SAVED.map((v) => `"${v}"`).join(" nor ")}`)
+  return value
+}
+
+const sha256 = (text, encoding) => createHash("sha256").update(text).digest(encoding)
+
+/** Decompresses the page's data, then starts what it holds, in the order index.html does. */
+const START = `
+const data = Uint8Array.from(atob(document.getElementById("build").textContent), (c) => c.charCodeAt(0))
+const run = (code, type) => new Promise((resolve, reject) => {
+  const src = URL.createObjectURL(new Blob([code], { type: "text/javascript" }))
+  document.head.append(Object.assign(document.createElement("script"), { type, src, onload: resolve, onerror: reject }))
+})
+new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"))).json().then(async ([api, css, js]) => {
+  document.head.append(Object.assign(document.createElement("style"), { textContent: css }))
+  await run(api, "text/javascript")
+  await run(js, "module")
+})
+`
+
+/** What every build writes beside its one script and its one style sheet. */
+const KNOWN = ["index.html", PLUGIN_API_FILE, "licenses.json", "THIRD-PARTY-NOTICES.txt"]
+
+/**
+ * The built page in one piece. `files` is what the build wrote, by name. A file
+ * the page would have to fetch (a second script, an image) fails the build:
+ * saved, there is nowhere to fetch it from.
+ */
+export function savedPage(files, extra = {}) {
+  const names = Object.keys(files).filter((f) => !KNOWN.includes(f) && !/\.(?:woff2?|ttf|otf|map)$/.test(f))
+  const js = names.filter((f) => f.endsWith(".js"))
+  const css = names.filter((f) => f.endsWith(".css"))
+  const beside = [...js.slice(1), ...css.slice(1), ...names.filter((f) => !/\.(?:js|css)$/.test(f))]
+  if (beside.length) throw new Error(`saved: the widget's page can't fetch a file once it is in a document, and the build has ${beside.join(", ")}`)
+  const parts = [files[PLUGIN_API_FILE], (files[css[0]] ?? "").replace(/@font-face\s*\{[^}]*\}/g, ""), files[js[0]], files["THIRD-PARTY-NOTICES.txt"]]
+  const data = gzipSync(JSON.stringify(parts), { level: 9 }).toString("base64")
+  const policy = savedCsp(extra, `sha256-${sha256(START, "base64")}`)
+  return files["index.html"]
+    .replace(/(<meta http-equiv="Content-Security-Policy" content=")[^"]*/, (_, start) => start + policy)
+    .replace(/[ \t]*<link[^>]*\shref="\.\/[^>]*>\n?/g, "")
+    .replace(/[ \t]*<script[^>]*\ssrc="\.\/[^>]*><\/script>\n?/g, "")
+    .replace("</body>", () => `  <script type="text/plain" id="build">${data}</script>\n    <script>${START}</script>\n  </body>`)
+}
+
+/** @param {string} widgetDir */
+export function savedPlugin(widgetDir) {
+  return {
+    name: "grist-widgets:saved",
+    apply: "build",
+    // Once everything is written, so it holds the bytes the address serves.
+    writeBundle(options, bundle) {
+      const spec = path.join(widgetDir, "SPEC.md")
+      const text = existsSync(spec) ? readFileSync(spec, "utf8") : ""
+      if (!specSaved(text)) return
+      const files = Object.fromEntries(Object.values(bundle).map((f) => [f.fileName, String(f.type === "chunk" ? f.code : Buffer.from(f.source))]))
+      const html = savedPage(files, parseCspExtra(specCsp(text)).extra)
+      const { version } = JSON.parse(readFileSync(path.join(widgetDir, "package.json"), "utf8"))
+      writeFileSync(path.join(options.dir, "saved.json"), JSON.stringify({ version, sha256: sha256(html, "hex"), html }))
+    },
+  }
+}

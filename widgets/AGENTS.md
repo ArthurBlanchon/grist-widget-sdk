@@ -8,7 +8,8 @@ Each `widgets/<slug>/` is one widget, a workspace package;
 
 - **`SPEC.md`**, the source of truth. Front matter: `slug`, `title`,
   `category`, `status` (`draft`, `beta`, `stable`, `retired`), `access`
-  (`none`, `read table`, `full`), and when needed `csp:` and `bundle-kb:`.
+  (`none`, `read table`, `full`), and when needed `csp:`, `bundle-kb:`
+  or `saved:`.
   Sections: Job, Columns (a table: Column, Type, Required, Use), Access,
   Acceptance criteria, Standard criteria, Out of scope, Demo data. The
   catalog page publishes Job, Columns, Access and Network as written;

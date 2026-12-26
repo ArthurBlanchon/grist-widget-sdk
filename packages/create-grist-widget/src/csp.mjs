@@ -76,14 +76,33 @@ export function widgetCsp(extra = {}) {
     .join("; ")
 }
 
-/** A spec's `csp:` front matter value, or "" (the same reading check-widgets makes). */
-export function specCsp(specText) {
+/**
+ * The same policy for the widget's page saved in a document (saved.mjs). That
+ * page has no file beside it, so nothing comes from 'self': its one inline
+ * script is allowed by its hash, and starts the widget's own from blob:.
+ */
+export function savedCsp(extra, script) {
+  return widgetCsp(extra)
+    .split("; ")
+    .map((directive) => {
+      const [name, ...sources] = directive.split(" ")
+      const left = name === "script-src" ? [`'${script}'`, "blob:"] : sources.filter((s) => s !== "'self'")
+      return `${name} ${left.join(" ") || "'none'"}`
+    })
+    .join("; ")
+}
+
+/** The value of `key` in a spec's front matter, or "" (the same reading check-widgets makes). */
+export function specValue(specText, key) {
   // As an editor on Windows saves it too: a byte order mark, CRLF line ends.
   const text = String(specText).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n")
   const front = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? ""
   for (const line of front.split("\n")) {
     const kv = /^([\w-]+):[ \t]*(.*)$/.exec(line.trim())
-    if (kv && kv[1] === "csp") return kv[2].trim()
+    if (kv && kv[1] === key) return kv[2].trim()
   }
   return ""
 }
+
+/** A spec's `csp:`, or "". */
+export const specCsp = (specText) => specValue(specText, "csp")

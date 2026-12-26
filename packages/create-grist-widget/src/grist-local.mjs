@@ -390,9 +390,10 @@ export function gristApi(baseUrl, key) {
 /**
  * A document holding the widget, its section linked to the table's own (it
  * follows that table's selected row), or, with `linked: false`, to none, as a
- * widget added to a page with no "Select by".
+ * widget added to a page with no "Select by". With `html`, the section holds
+ * the widget itself (saved.mjs), and Grist doesn't open `widgetUrl`.
  */
-export async function createDocument(api, wsId, name, options, widgetUrl, demo = null, { sectionTitle = name, linked = true } = {}) {
+export async function createDocument(api, wsId, name, options, widgetUrl, demo = null, { sectionTitle = name, linked = true, html = null } = {}) {
   const spec = demo ? demoSpec(options, demo) : documentSpec(options)
   const tables = spec.tables ?? [{ id: "Data", columns: spec.columns, rows: spec.rows }]
   const tableId = spec.table ?? "Data"
@@ -481,7 +482,12 @@ export async function createDocument(api, wsId, name, options, widgetUrl, demo =
       "UpdateRecord",
       "_grist_Views_section",
       sectionRef,
-      { options: JSON.stringify({ customView: JSON.stringify(customView) }), title: sectionTitle, linkSrcSectionRef: linked ? recordSection.id : 0 },
+      {
+        ...(html ? { parentKey: "creator" } : {}),
+        options: JSON.stringify({ customView: JSON.stringify(customView), ...(html ? { html } : {}) }),
+        title: sectionTitle,
+        linkSrcSectionRef: linked ? recordSection.id : 0,
+      },
     ],
   ])
   return { docId, viewId: table.primaryViewId }

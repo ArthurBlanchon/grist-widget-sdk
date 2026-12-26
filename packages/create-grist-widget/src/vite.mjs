@@ -1,7 +1,8 @@
 /**
  * The Vite (and Vitest) configuration of a widget: React and Tailwind, the
  * widget's Content Security Policy (csp.mjs), Grist's plugin API shipped
- * with the build (plugin-api.mjs), and the licences of what the build ships.
+ * with the build (plugin-api.mjs), the licences of what the build ships, and
+ * the page a document can hold (saved.mjs).
  * A widget made from the template imports it as create-grist-widget/vite;
  * the catalog's widgets build with it too (widgets/_shared/vite.ts adds what
  * only they share), so a build setting changes once, for both.
@@ -17,6 +18,7 @@ import react from "@vitejs/plugin-react"
 
 import { parseCspExtra, PLUGIN_API_URL, specCsp, widgetCsp } from "./csp.mjs"
 import { PLUGIN_API_FILE, shippedPluginApi } from "./plugin-api.mjs"
+import { savedPlugin } from "./saved.mjs"
 
 /**
  * A package's licence, as its package.json states it (SPDX). A package that
@@ -240,7 +242,7 @@ export function widgetViteConfig(widgetDir) {
   return {
     // Relative URLs: a released version works at any path, on both origins.
     base: "./",
-    plugins: [kitComponentsPlugin(widgetDir), react(), tailwindcss(), pluginApi, licencesPlugin(pluginApi.thirdParty), cspPlugin(widgetDir)],
+    plugins: [kitComponentsPlugin(widgetDir), react(), tailwindcss(), pluginApi, licencesPlugin(pluginApi.thirdParty), cspPlugin(widgetDir), savedPlugin(widgetDir)],
     // The widget's folder name and version, for a "Report a problem" link.
     define: {
       __WIDGET_SLUG__: JSON.stringify(path.basename(widgetDir)),

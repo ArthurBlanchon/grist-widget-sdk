@@ -750,7 +750,7 @@ describe("in a frame that opens no tab and saves no file (a widget saved in the 
       expect(plan).not.toHaveAttribute("target")
       await waitFor(() => expect(plan).toHaveAttribute("target", "_blank"))
     }
-    fireEvent.click(screen.getByText("Export"), { ctrlKey: true })
+    for (const name of ["Export", "Mail"]) fireEvent.click(screen.getByText(name), { ctrlKey: true })
     // A frame of the widget's own opens there: left to the browser.
     fireEvent.click(screen.getByText("Preview"))
     // Made in the frame, it has no address of its own.

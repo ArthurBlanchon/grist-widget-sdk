@@ -110,12 +110,11 @@ function catchBlockedLinks(downloadsBlocked: boolean, tell: (notice: Notice) => 
     // With Ctrl (⌘ on a Mac), Shift or the middle button, the browser opens the link itself, whatever the frame may do. A frame of the page's own opens it as before.
     const opened = event.button === 1 || event.shiftKey || (/^Mac|^iP/.test(navigator.platform) ? event.metaKey : event.ctrlKey)
     const elsewhere = target && target !== "_self" && ![...document.querySelectorAll("iframe")].some((frame) => frame.name === target)
-    const opensTab = elsewhere && !opened
     // The browser saves what the page made. It follows any other link to its target, `download` or not: none is of the frame's origin.
     const saved = download && /^(blob|data):/i.test(href)
     if (download && downloadsBlocked && (saved || !opened)) {
       afterListeners(event, () => copy(link.getAttribute("data-address") ?? href))
-    } else if (!saved && (opensTab || /^(mailto|tel):/i.test(href))) {
+    } else if (!saved && !opened && (elsewhere || /^(mailto|tel):/i.test(href))) {
       afterListeners(event, () => window.open(href, "_blank", "noopener"))
     } else if (elsewhere && opened) {
       // In WebKit, only a link without a target opens then.

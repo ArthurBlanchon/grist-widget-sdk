@@ -203,6 +203,9 @@ describe("a record written back", () => {
     // A text that a column of dates holds is no date there either.
     await act(() => w().addRecord({ ...second!, Title: "Copy", Cost: 1 }))
     expect(stored(4)).toMatchObject({ Title: "Copy", Due: "soon" })
+    // Without it, as the docs say.
+    await act(() => w().table.create({ fields: { ...w().mapBack({ ...second!, Title: "Copy", Cost: 1 }), Due: null } }))
+    expect(stored(5)).toMatchObject({ Title: "Copy", Due: null })
   })
 
   it("leaves a colleague's change where the person changed nothing, with `seen`", async () => {

@@ -109,6 +109,8 @@ describe("a value written", () => {
     ["RefList:People", [1, "2"], "not a list of row ids"],
     ["Text", { kind: "hidden" }, "not a value: CENSORED"],
     ["Any", { a: { kind: "error", name: "TypeError", message: "" } }, "not a value a cell can hold"],
+    ["Any", { kind: "misfit", text: "5" }, "not a value a cell can hold"],
+    ["Date", { kind: "misfit", text: "Invalid date" }, "not a value: Invalid date"],
   ])("in %s, %j is refused: %s", (type, value, refused) => {
     expect(sent(type, value)).toBe(refused)
   })

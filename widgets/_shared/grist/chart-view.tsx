@@ -114,6 +114,7 @@ function chart({ kind, data, series, text, said, lying, choose, marks }: { kind:
     )
   }
   const bars = kind === "bar" || kind === "stacked"
+  const few = data.length <= MAX_CATEGORIES
   const numbers = { type: "number", tickLine: false, axisLine: false, tickFormatter: text } as const
   // A bar chart draws lines too, each category in a band of its own; Recharts keeps areas out of it.
   const Chart = kind === "area" ? ComposedChart : BarChart
@@ -130,8 +131,8 @@ function chart({ kind, data, series, text, said, lying, choose, marks }: { kind:
           const shape = kind === "stacked" ? { stackId: "all", stroke: data.length > MAX_CATEGORIES ? undefined : "var(--background)" } : { radius: lying ? END.right : END.top }
           return <Bar key={s.key} {...named} {...shape} maxBarSize={kind === "bar" && series.length > 1 ? undefined : 40} />
         }
-        // Drawn through a total it doesn't have (`connectNulls`): a number alone between two of those would not be seen.
-        const line = { ...named, connectNulls: true, type: "monotone", stroke: colour(s), strokeWidth: 2, dot: data.length <= MAX_CATEGORIES && { r: 3, fill: colour(s), fillOpacity: 1 } } as const
+        // Drawn through a total it doesn't have (`connectNulls`): without a point on each number, nothing would say so.
+        const line = { ...named, connectNulls: true, type: "monotone", stroke: colour(s), strokeWidth: 2, dot: (few || data.some((d) => d[s.key] === null)) && { r: few ? 3 : 2.5, fill: colour(s), fillOpacity: 1 } } as const
         return kind === "area" ? <Area key={s.key} {...line} fillOpacity={0.15} /> : <Line key={s.key} {...line} />
       })}
       {marks}

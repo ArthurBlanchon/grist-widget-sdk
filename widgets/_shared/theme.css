@@ -16,6 +16,7 @@
 @source "./grist";
 @source "./ui";
 @source "./kibo-ui";
+@source not "../*/*.md";
 
 @custom-variant dark (&:is(.dark *));
 

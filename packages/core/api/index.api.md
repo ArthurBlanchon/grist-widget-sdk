@@ -20,6 +20,9 @@ export function defineMessages<L extends string, K extends string>(messages: {
 // @public
 export type FetchRows = {
     (tableId?: string | null): Promise<GristRow[]>;
+    (tableId: null, options: {
+        includeColumns: "normal";
+    }): Promise<GristRow[]>;
     (tableId: string, options: {
         columnar: true;
     }): Promise<GristColumnarTable>;
@@ -196,7 +199,11 @@ export type GristDocumentMode = "schema-only" | "schema+samples" | "schema+data"
 export type GristDocumentSettings = {
     locale: string;
     currency?: string;
+    timezone?: string;
 };
+
+// @public
+export function gristDocumentSettings(): Required<GristDocumentSettings> | null;
 
 // @public
 export function gristErrorText(error: unknown): string;
@@ -632,6 +639,7 @@ export type UseGristResult<TMapped = Record<string, unknown>> = GristApi & {
     };
     addRecord: (patch: GristRecordPatch<TMapped>, options?: Pick<GristTableOpOptions, "alert">) => Promise<number>;
     currentTableId: string | null;
+    recordChosen: boolean | null;
     readOnly: boolean;
     actionStatus: GristWidgetActionStatus;
     actionError: string | null;

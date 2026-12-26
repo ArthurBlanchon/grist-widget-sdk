@@ -103,6 +103,7 @@ export { gristErrorText } from "./helpers/grist-error-text"
 
 // What a person types for a cell, read as Grist reads it
 export {
+  gristDocumentSettings,
   gristInputText,
   parseGristInput,
   type GristDocumentSettings,

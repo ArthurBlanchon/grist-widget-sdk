@@ -4,7 +4,7 @@ title: Mail merge
 category: documents
 status: beta
 access: full
-bundle-kb: 131
+bundle-kb: 132
 ---
 
 # Mail merge

@@ -17,6 +17,8 @@ export type ReadOptions = {
   expandRefs?: boolean
   /** "typed": each cell tagged with its kind. "normal": no tag added. Without it: a date and a reference tagged. */
   cellFormat?: string
+  /** Other than "shown", it takes full access. No section here leaves a column out. */
+  includeColumns?: "shown" | "normal" | "all"
 }
 
 /** The rows as `docApi.fetchTable` gives them: every cell as Grist stores it. */

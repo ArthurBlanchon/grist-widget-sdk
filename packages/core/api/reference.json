@@ -116,9 +116,17 @@
       "summary": "How row bodies were populated when the replica document was built (hint only). Loaders should still treat omitted `rows` like `[]` via `normalizeReplicaTableInput`."
     },
     {
+      "name": "gristDocumentSettings",
+      "kind": "function",
+      "summary": "How the document writes numbers and on what clock it lives, for a widget that writes its own: its language and region, its currency, its time zone. Grist's formulas have that day, which may not be this computer's. Null outside Grist, and in a widget saved in the document until its first `listColumns()`, or if it hasn't full access.",
+      "signatures": [
+        "gristDocumentSettings(): Required<GristDocumentSettings> | null"
+      ]
+    },
+    {
       "name": "GristDocumentSettings",
       "kind": "type",
-      "summary": "How the document writes numbers: its locale (`\"fr-FR\"`), and its currency when it names one."
+      "summary": "How the document writes numbers: its locale (`\"fr-FR\"`), and its currency when it names one. `timezone` is its clock, `\"Europe/Paris\"`."
     },
     {
       "name": "gristErrorText",

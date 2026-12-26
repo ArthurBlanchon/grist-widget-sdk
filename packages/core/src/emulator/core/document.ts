@@ -153,6 +153,9 @@ export function getSelectedTable(state: EmulatorDocumentState): EmulatorTable {
   return getTable(state, state.selection.tableId)
 }
 
+/** The access the person gave the widget: what it asks for, unless the test says otherwise. */
+export const grantedAccess = (state: EmulatorDocumentState): string => state.widgetInteraction?.access_level ?? state.configuration?.requiredAccess ?? "read table"
+
 export function nextRowId(table: EmulatorTable): number {
   let max = 0
   for (const row of table.rows) {

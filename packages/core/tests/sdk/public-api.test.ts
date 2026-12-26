@@ -39,6 +39,7 @@ const ROOT = [
   "gristCellValue",
   "readGristCell",
   // Text typed for a cell
+  "gristDocumentSettings",
   "gristInputText",
   "parseGristInput",
 ]

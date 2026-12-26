@@ -272,3 +272,24 @@ import { gristInputText } from "grist-widget-sdk"
 
 gristInputText({ type: "Numeric" }, 1234.5) // "1234.5", or "1234,5" in a French document
 ```
+
+## The document's language, currency and clock
+
+### `gristDocumentSettings()`
+
+For a widget that writes its own numbers and days: `{ locale, currency,
+timezone }`, such as `"th-TH"`, `"THB"` and `"Asia/Bangkok"`. The browser's
+language and clock may be others: today there isn't always the day Grist's
+`TODAY()` gives.
+
+```tsx
+import { gristDocumentSettings } from "grist-widget-sdk"
+
+const { locale, timezone } = gristDocumentSettings() ?? {}
+const today = new Intl.DateTimeFormat(locale, { timeZone: timezone, dateStyle: "long" }).format(new Date())
+```
+
+When the document names no currency, or US dollars, `currency` is the
+locale's own: Grist tells a widget the same for both. The function gives
+`null` outside Grist, and in a widget [saved in the document](/docs/sdk/guide/saved-in-the-document) until
+its first `listColumns()`, which takes full access.

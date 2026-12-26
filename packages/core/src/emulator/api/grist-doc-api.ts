@@ -1,6 +1,6 @@
 import { applyUserActions } from "../core/action-engine"
 import { rowsToColumnar } from "../core/columnar"
-import { getTable, synthesizeTablesColumnMeta, synthesizeTablesMeta } from "../core/document"
+import { getTable, grantedAccess, synthesizeTablesColumnMeta, synthesizeTablesMeta } from "../core/document"
 import type { EventBus } from "../core/event-bus"
 import type { EmulatorDocumentState } from "../core/types"
 import type { GristDocApiImpl } from "./types"
@@ -17,7 +17,7 @@ import type { GristDocApiImpl } from "./types"
 export function createGristDocApiImpl(state: EmulatorDocumentState, bus: EventBus): GristDocApiImpl {
   // Grist answers every docApi call but getDocName only with full access, whatever the table.
   const requireFull = () => {
-    const granted = state.widgetInteraction?.access_level ?? state.configuration?.requiredAccess ?? "read table"
+    const granted = grantedAccess(state)
     if (granted !== "full") throw new Error(`Access not granted. Current access level ${granted}`)
   }
   return {

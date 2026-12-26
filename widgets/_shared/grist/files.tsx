@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from "react"
 
-import { useMessages, type GristColumnarTable } from "grist-widget-sdk"
+import { useGrist, useMessages, type GristColumnarTable } from "grist-widget-sdk"
 
 import { buttonVariants } from "@shared/ui/button"
 import { FileTextIcon } from "lucide-react"
@@ -61,23 +61,49 @@ export function useFiles(fetchBlob: Fetch, ids: readonly number[]): ReadonlyMap<
   return files
 }
 
-/** Each file's name, from Grist's attachments table, read when `ids` change; `#12` until it is known. */
-export function useFileNames(fetchRows: (tableId: string, options: { columnar: true }) => Promise<GristColumnarTable>, ids: readonly number[]): (id: number) => string {
+/**
+ * The files this page sent to the document, by id: shown and named from the file itself, wherever they are drawn.
+ * With access rules, Grist may refuse them to the person who sent them until a cell holds them.
+ */
+export const sent = new Map<number, File>()
+
+/** The files whose names are asked one by one at the same time. */
+const ASKED_AT_ONCE = 4
+
+/**
+ * Each file's name, "File 12" until it is known, or when Grist refuses it. They come from Grist's attachments table,
+ * read when `ids` change. In a document with access rules, only its owner can read that table: for anyone
+ * else, each file is asked for by itself, once. `ids` are the files on screen.
+ */
+export function useFileNames(ids: readonly number[]): (id: number) => string {
+  const { fetchRows, fetchWithAuth } = useGrist()
+  const t = useMessages(messages)
   const [names, setNames] = useState<ReadonlyMap<number, string>>(new Map())
+  const asked = useRef(new Set<number>())
   const key = ids.join(",")
   useEffect(() => {
     if (!key) return
-    let live = true
-    // By column: a file has no more to read than its name.
-    fetchRows("_grist_Attachments", { columnar: true }).then(
-      ({ id, fileName = [] }) => live && setNames(new Map((id as number[]).map((n, i) => [n, typeof fileName[i] === "string" ? fileName[i] : `#${n}`]))),
-      () => undefined,
-    )
-    return () => {
-      live = false
+    const learn = (read: readonly (readonly [number, unknown])[]) =>
+      setNames((known) => new Map([...known, ...read.filter((one): one is [number, string] => typeof one[1] === "string")]))
+    const ask = async (id: number) => {
+      const answer = await fetchWithAuth(`/attachments/${id}`)
+      if (answer.ok) learn([[id, ((await answer.json()) as { fileName?: unknown }).fileName]])
     }
-  }, [fetchRows, key])
-  return (id) => names.get(id) ?? `#${id}`
+    const read = async () => {
+      // By column: a file has no more to read than its name.
+      const table = await fetchRows("_grist_Attachments", { columnar: true }).catch((): GristColumnarTable => ({ id: [] }))
+      const listed = table.id as number[]
+      learn(listed.map((id, i) => [id, table.fileName?.[i]] as const))
+      const left = key.split(",").map(Number).filter((id) => !listed.includes(id) && !sent.has(id) && !asked.current.has(id))
+      for (const id of left) asked.current.add(id)
+      const oneByOne = async () => {
+        for (let id = left.shift(); id !== undefined; id = left.shift()) await ask(id).catch(() => undefined)
+      }
+      for (let i = 0; i < ASKED_AT_ONCE; i++) void oneByOne()
+    }
+    void read()
+  }, [fetchRows, fetchWithAuth, key])
+  return (id) => names.get(id) ?? sent.get(id)?.name ?? t("fileUnnamed", { id })
 }
 
 /** One file, large: an image, a PDF in the page, or a link to download what can't be shown. */

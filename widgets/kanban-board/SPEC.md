@@ -5,7 +5,7 @@ category: visualisation
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
-bundle-kb: 176
+bundle-kb: 177
 ---
 
 # Kanban board
@@ -42,12 +42,12 @@ with full access: the widget's only network calls.
 
 ## Size
 
-About 174 KB of JavaScript (gzip). The virtualized columns (TanStack
+About 176 KB of JavaScript (gzip). The virtualized columns (TanStack
 Virtual, MIT) are about 11 KB of it, the card's side panel (shadcn's
 Sheet, a Base UI Dialog) about 16 KB, the panel's files field about 3 KB,
 reading what is typed in the panel as Grist does about 3 KB, the settings'
 view, the same in every widget, about 3 KB, and Grist's theme, set by the
-SDK, about 1 KB; budget 176 KB.
+SDK, about 1 KB; budget 177 KB.
 
 ## Acceptance criteria
 
@@ -205,9 +205,10 @@ SDK, about 1 KB; budget 176 KB.
   the order; all are saved in the widget's options, the same for everyone.
 - **AC-34** Given a Reference Status, the columns are the referenced
   table's rows, in its order, each named by the text the reference shows, or
-  by its row's number when that is empty or hidden, "No status" first when a
+  by its row's number when that is empty or hidden, or when it shows none, "No status" first when a
   card has none. A move writes the row's reference, or none in "No status",
-  and adding a column adds a row to the referenced table. The
+  and adding a column adds a row to the referenced table: none can be added
+  when the reference shows no column, or one the person can't read. The
   columns take the theme's colours in turn, as a table has no colours. When
   that table can't be read, the board says so: its cards show, and none can
   be added or change column.

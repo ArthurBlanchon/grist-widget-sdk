@@ -45,7 +45,7 @@ export default function App() {
   const row = w.record
   const cell = w.mappedRecord?.cells.Files ?? { kind: "empty" }
   const files = filesIn(cell)
-  const name = useFileNames(w.fetchRows, files ?? [])
+  const name = useFileNames(files ?? [])
   const [uploading, setUploading] = useState(0)
   const [problems, setProblems] = useState<string[]>([])
   const [over, setOver] = useState(false)

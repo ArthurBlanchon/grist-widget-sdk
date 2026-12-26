@@ -427,6 +427,24 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
   })
 
+  it("AC-2 names a reference's own row as its cell does when the access rules hide the names in their table", async () => {
+    const doc = computed()
+    doc.tables.Interventions!.columns!.Tech!.displayColRef = 18
+    doc.tables.Technicians!.columns!.Town = { type: "Text", colRef: 21 }
+    const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+    // As Grist does it: the table comes without the column, and the column without its table.
+    const docApi = emulator.grist!.docApi
+    const { fetchTable } = docApi
+    vi.spyOn(docApi, "fetchTable").mockImplementation(async (id: string) => {
+      const table = await fetchTable(id)
+      if (id === "_grist_Tables_column") return { ...table, parentId: table.parentId!.map((parent, i) => (table.id![i] === 20 ? 0 : parent)) }
+      return id === "Technicians" ? { id: table.id!, Town: table.id!.map(() => "") } : table
+    })
+    emulator.setColumnMappings({ Fields: ["Tech"] })
+    emulator.selectRow(1)
+    await waitFor(() => expect(within(screen.getByLabelText("Technician")).getAllByRole("option").map((o) => o.textContent)).toEqual(["—", "#1", "Marc"]))
+  })
+
   it("AC-15 names a file attached while the form is open", async () => {
     const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: computed(), widgetInteraction: { access_level: "full" } } })
     emulator.setColumnMappings({ Fields: [] })
@@ -551,7 +569,8 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     const release = holdUploads(attachments([14]))
     const { emulator } = setupFiles(false, (doc) => {
       doc.tables.Interventions!.rows![1]!.Files = ["L", 13]
-      doc.tables._grist_Attachments!.rows!.push({ id: 13, fileName: "site.png" }, { id: 14, fileName: "plan.png" })
+      // Not the file sent: with access rules, Grist names it to no one but the owner until a cell holds it.
+      doc.tables._grist_Attachments!.rows!.push({ id: 13, fileName: "site.png" })
     })
     await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
     dropOnFiles("plan.png")

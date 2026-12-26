@@ -71,7 +71,9 @@ set by the SDK, about 1 KB.
   label and holding the row's values.
 - **AC-2** Given a Choice, ChoiceList, Bool, Date or Ref column, its field
   is a list of the column's choices, a toggle per choice, a switch, a date
-  picker, or a list of the referenced rows by the column they show.
+  picker, or a list of the referenced rows by the column they show, or by
+  their numbers when the access rules hide it: the row the cell refers to
+  keeps the name the cell shows.
 - **AC-3** Given a formula column or a RefList column, its value is shown
   and cannot be edited. It reads as in Grist's grid: a date and a number in
   the column's own format (a date and time on the column's clock), a

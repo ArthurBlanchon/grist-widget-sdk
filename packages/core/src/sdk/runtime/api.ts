@@ -54,7 +54,10 @@ export type GristColumnInfo = {
   widgetOptions?: Record<string, unknown>
   /** For a Ref or RefList column, the id of the referenced table's column its cells show. */
   visibleCol?: string
-  /** That column's type and settings: how `gristCellText` writes what the reference shows. */
+  /**
+   * That column's type and settings: how `gristCellText` writes what the reference shows. Missing when
+   * it shows no column; `{}`, without `visibleCol`, when the access rules hide the one it shows.
+   */
   shows?: Pick<GristColumnInfo, "type" | "widgetOptions">
 }
 

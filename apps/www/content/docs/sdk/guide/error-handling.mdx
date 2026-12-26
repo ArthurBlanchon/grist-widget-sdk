@@ -62,7 +62,7 @@ export function Save() {
   const w = widget.useGrist()
   return (
     <button disabled={w.actionStatus === "running"} onClick={() => w.updateRecord({ Done: true })}>
-      {w.actionStatus === "error" ? `Try again (${w.actionError})` : "Mark done"}
+      {w.actionStatus === "error" ? "Try again" : "Mark done"}
     </button>
   )
 }

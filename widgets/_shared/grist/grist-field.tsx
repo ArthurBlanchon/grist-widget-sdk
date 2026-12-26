@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from "react"
 
-import { gristCellText, useGrist, useMessages, type GristCell, type GristColumnInfo } from "grist-widget-sdk"
+import { gristCellText, useMessages, type GristCell, type GristColumnInfo } from "grist-widget-sdk"
 import { LockIcon } from "lucide-react"
 
 import { Button } from "@shared/ui/button"
@@ -99,7 +99,7 @@ export function GristField({ form, column }: { form: GristForm; column: GristCol
 /** One of the two values to choose from, in words: a reference by its row's name, files by theirs. */
 function Value({ name, cell, state: { field, options } }: { name: "mine" | "theirs"; cell: GristCell; state: GristFieldState }) {
   const t = useMessages(messages)
-  const fileName = useFileNames(useGrist().fetchRows, cell.kind === "refs" ? cell.value : [])
+  const fileName = useFileNames(cell.kind === "refs" ? cell.value : [])
   const text =
     cell.kind === "bool"
       ? t(cell.value ? "yes" : "no")

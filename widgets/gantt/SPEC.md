@@ -5,7 +5,7 @@ category: planning
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
-bundle-kb: 189
+bundle-kb: 195
 ---
 
 # Gantt chart
@@ -56,9 +56,9 @@ widget's only network calls.
 
 ## Size
 
-About 188 KB of JavaScript (gzip), of which the settings' view, the
-same in every widget, is about 3 KB, and Grist's theme, set by the SDK,
-about 1 KB; budget 189 KB.
+About 194 KB of JavaScript (gzip), of which the settings' view, the
+same in every widget, is about 3 KB, the screen that proposes its columns
+about 6 KB, and Grist's theme, set by the SDK, about 1 KB; budget 195 KB.
 
 ## Acceptance criteria
 
@@ -126,6 +126,9 @@ about 1 KB; budget 189 KB.
   through every bar of the rows drawn, each one brought into view with a
   visible ring; Enter or Space on a row's name goes to its first bar.
   (no test: focus and scrolling; proof: AC-keyboard's real-Grist check)
+- **AC-19** Given a table whose columns aren't chosen yet, the widget proposes
+  a title and two dates, the second one named as an end and after the first on
+  the rows, above the chart they make, as the Kanban board does (its AC-38).
 
 ## Standard criteria
 

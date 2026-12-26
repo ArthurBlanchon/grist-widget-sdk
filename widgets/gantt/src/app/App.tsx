@@ -3,6 +3,8 @@ import { fr } from "date-fns/locale"
 
 import { defineGristWidget, gristCellText, gristErrorText, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
+import { firstScreen } from "@shared/grist/first-screen"
+import { guess } from "./guess"
 import { LOCALES } from "@shared/i18n"
 import {
   GanttFeatureList,
@@ -237,3 +239,5 @@ export const settings = defineSettings(messages, {
 })
 
 export const Settings = settingsView(settings)
+
+export const FirstScreen = firstScreen(widget, messages, { Title: "pickTitle", Start: "pickStart", End: "pickEnd" }, guess)

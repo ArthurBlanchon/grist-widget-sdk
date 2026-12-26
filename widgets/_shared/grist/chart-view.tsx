@@ -1,8 +1,8 @@
 /** A chart as it is drawn, for whoever has its data (series.ts): the picture, what its colours say, and its numbers in a table for a screen reader. */
-import { useCallback } from "react"
+import { useCallback, useState, type KeyboardEvent, type ReactNode } from "react"
 
 import { useMessages } from "grist-widget-sdk"
-import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, Pie, PieChart, PolarAngleAxis, PolarGrid, Radar, RadarChart, Text, Tooltip, useChartWidth, usePlotArea, XAxis, YAxis, type TooltipContentProps } from "recharts"
+import { Area, Bar, BarChart, CartesianGrid, ComposedChart, DefaultZIndexes, Line, Pie, PieChart, PolarAngleAxis, PolarGrid, Radar, RadarChart, Text, Tooltip, useChartWidth, usePlotArea, XAxis, YAxis, ZIndexLayer } from "recharts"
 
 import { cn } from "@shared/lib/utils"
 import { ChartContainer, type ChartConfig } from "@shared/ui/chart"
@@ -13,25 +13,33 @@ import { chartColour, MAX_CATEGORIES, sliceColour, type ChartKind, type Datum } 
 /** A series: its key in the data (`s0`, `s1`…), and its name. */
 export type Series = { key: string; name: string }
 
-/** `text` writes a number. The legend leaves the chart's bottom corners free, for a button. */
-export function ChartView({ kind, data, series, text, className }: { kind: ChartKind; data: Datum[]; series: Series[]; text: (value: number) => string; className?: string }) {
+/** The chosen category, by its label, and what a click on one does, or Enter. */
+export type Choice = { chosen: string | null; choose: (label: string) => void }
+
+/** What a category says: each series' number there, a pie's slice its own. */
+type Said = (d: Datum) => { key: string; name: string; value: string; colour: string }[]
+
+/** `text` writes a number. The legend leaves the chart's bottom corners free, for a button. Given a `choice`, each category is a button. */
+export function ChartView({ kind, data, series, text, choice, className }: { kind: ChartKind; data: Datum[]; series: Series[]; text: (value: number) => string; choice?: Choice; className?: string }) {
   const t = useMessages(kitMessages)
   const config: ChartConfig = Object.fromEntries(series.map((s, i) => [s.key, { label: s.name, color: chartColour(i) }]))
   const valueOf = (d: Datum, s: Series) => (d[s.key] === null ? "—" : text(Number(d[s.key])))
-  const legend =
-    kind === "pie"
-      ? slicesOf(data).map((d) => ({ name: d.label, value: valueOf(d, series[0]!), colour: d.fill }))
-      : series.map((s, i) => ({ name: s.name, value: undefined, colour: chartColour(i) }))
+  const pie = kind === "pie"
+  const drawn = pie ? slicesOf(data) : data
+  const legend = pie ? drawn.map((d) => ({ name: d.label, value: valueOf(d, series[0]!), colour: String(d.fill) })) : series.map((s, i) => ({ name: s.name, value: undefined, colour: chartColour(i) }))
+  const said: Said = (d) =>
+    series.flatMap((s, i) => (d[s.key] === null || (pie && i) ? [] : { key: s.key, name: pie ? d.label : s.name, value: valueOf(d, s), colour: pie ? String(d.fill) : chartColour(i) }))
+  const lying = (kind === "bar" || kind === "stacked") && data.some((d) => d.label.length > NAME)
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       <ChartContainer config={config} className="aspect-auto min-h-0 w-full flex-1" data-kind={kind}>
-        {chart(kind, data, series, text)}
+        {chart({ kind, data: drawn, series, text, said, lying, choose: choice?.choose, marks: choice && <Marks kind={kind} data={drawn} lying={lying} said={said} {...choice} /> })}
       </ChartContainer>
       {/* The table below says it to a screen reader. */}
       <ul aria-hidden className="flex flex-wrap justify-center gap-x-4 gap-y-1 px-8 text-xs">
         {legend.map(({ name, value, colour }) => (
           <li key={name} className="flex min-w-0 items-center gap-1.5">
-            <span className="size-2 shrink-0 rounded-xs" style={{ background: colour }} />
+            <span className={cn("size-2 shrink-0 rounded-xs", pie && choice?.chosen != null && choice.chosen !== name && "opacity-30")} style={{ background: colour }} />
             <span className="truncate">{name}</span>
             <span className="whitespace-nowrap text-muted-foreground tabular-nums empty:hidden">{value}</span>
           </li>
@@ -76,38 +84,41 @@ function slicesOf(data: Datum[]) {
   return data.map((d) => ({ ...d, fill: Number(d.s0) > 0 ? sliceColour(drawn++) : "none" }))
 }
 
-function chart(kind: ChartKind, data: Datum[], series: Series[], text: (value: number) => string) {
-  const tooltip = <Tooltip content={(at) => <Pointed {...at} text={text} />} />
+function chart({ kind, data, series, text, said, lying, choose, marks }: { kind: ChartKind; data: Datum[]; series: Series[]; text: (value: number) => string; said: Said; lying: boolean; choose?: Choice["choose"]; marks: ReactNode }) {
+  const tooltip = <Tooltip content={({ active, label, payload }) => (active && payload[0] ? <Pointed name={label} said={said(payload[0].payload as Datum)} /> : null)} />
+  // Recharts' own keyboard moves the tooltip, and shows no focus.
+  const own = { accessibilityLayer: !marks }
   const colour = (s: Series) => `var(--color-${s.key})`
   if (kind === "pie") {
     // The first series, a slice per label, from the top, clockwise: in the legend's order.
     return (
-      <PieChart>
+      <PieChart {...own}>
         {tooltip}
-        <Pie data={slicesOf(data).filter((d) => d.fill !== "none")} dataKey="s0" nameKey="label" startAngle={90} endAngle={-270} innerRadius="50%" outerRadius="95%" stroke="var(--background)" strokeWidth={2} />
+        <Pie data={data.filter((d) => d.fill !== "none")} dataKey="s0" nameKey="label" startAngle={90} endAngle={-270} innerRadius="50%" outerRadius="95%" stroke="var(--background)" strokeWidth={2} onClick={choose && ((slice) => choose((slice.payload as Datum).label))} className={cn(choose && "cursor-pointer")} />
+        {marks}
       </PieChart>
     )
   }
   if (kind === "radar") {
     const names = data.some((d) => d.label.length * LETTER > AROUND.left) ? 8 : 12
     return (
-      <RadarChart data={data} margin={AROUND} outerRadius="100%">
+      <RadarChart {...own} data={data} margin={AROUND} outerRadius="100%">
         {tooltip}
         <PolarGrid />
         <PolarAngleAxis dataKey="label" tick={(at) => <NameAround {...at} count={data.length} every={Math.ceil(data.length / names)} />} />
         {series.map((s) => (
           <Radar connectNulls key={s.key} dataKey={s.key} name={s.name} stroke={colour(s)} fill={colour(s)} fillOpacity={0.15} />
         ))}
+        {marks}
       </RadarChart>
     )
   }
   const bars = kind === "bar" || kind === "stacked"
-  const lying = bars && data.some((d) => d.label.length > NAME)
   const numbers = { type: "number", tickLine: false, axisLine: false, tickFormatter: text } as const
   // A bar chart draws lines too, each category in a band of its own; Recharts keeps areas out of it.
   const Chart = kind === "area" ? ComposedChart : BarChart
   return (
-    <Chart data={data} margin={MARGIN} layout={lying ? "vertical" : "horizontal"} stackOffset="sign" accessibilityLayer>
+    <Chart data={data} margin={MARGIN} layout={lying ? "vertical" : "horizontal"} stackOffset="sign" {...own}>
       <CartesianGrid vertical={lying} horizontal={!lying} />
       {lying ? <XAxis {...numbers} /> : <YAxis {...numbers} width="auto" />}
       {lying ? <NamesBeside count={data.length} /> : <NamesBelow data={data} />}
@@ -123,6 +134,7 @@ function chart(kind: ChartKind, data: Datum[], series: Series[], text: (value: n
         const line = { ...named, connectNulls: true, type: "monotone", stroke: colour(s), strokeWidth: 2, dot: data.length <= MAX_CATEGORIES && { r: 3, fill: colour(s), fillOpacity: 1 } } as const
         return kind === "area" ? <Area key={s.key} {...line} fillOpacity={0.15} /> : <Line key={s.key} {...line} />
       })}
+      {marks}
     </Chart>
   )
 }
@@ -184,17 +196,95 @@ function NameAround({ x, y, index, payload, textAnchor, count, every }: { x: num
   )
 }
 
-/** What the pointer is on: a category, and each series' number there. */
-function Pointed({ active, label, payload, text }: TooltipContentProps & { text: (value: number) => string }) {
-  if (!active || !payload.length) return null
+type Room = { x: number; y: number; width: number; height: number }
+/** A category's part of the chart, and the chart's corner away from it. */
+type Mark = { outline: string; right: boolean; low: boolean }
+
+const box = ({ x, y, width, height }: Room) => `M${x} ${y}h${width}v${height}h${-width}z`
+
+/** A slice of the plot's circle, from one share of the turn to another, clockwise from the top. */
+function slice({ x, y, width, height }: Room, from: number, to: number): Mark {
+  const [cx, cy, r] = [x + width / 2, y + height / 2, Math.min(width, height) / 2]
+  const [across, up] = [(share: number) => Math.sin(2 * Math.PI * share), (share: number) => Math.cos(2 * Math.PI * share)]
+  const edge = (share: number) => `${cx + r * across(share)} ${cy - r * up(share)}`
+  // A whole turn would end where it starts, and draw nothing.
+  const outline = `M${cx} ${cy}L${edge(from)}A${r} ${r} 0 ${to - from > 0.5 ? 1 : 0} 1 ${edge(Math.min(to, from + 0.9999))}z`
+  return { outline, right: across((from + to) / 2) < 0, low: up((from + to) / 2) > 0 }
+}
+
+/**
+ * The categories as buttons over the chart, each on its whole part of it, for
+ * the pointer and the keyboard: one is in the tab order, the arrows go to the
+ * others, and the numbers of the one with the focus show away from it. A veil
+ * lies on all but the chosen one.
+ */
+function Marks({ kind, data, lying, said, chosen, choose }: Choice & { kind: ChartKind; data: Datum[]; lying: boolean; said: Said }) {
+  const t = useMessages(kitMessages)
+  const plot = usePlotArea()
+  const [at, setAt] = useState<string | null>(null)
+  if (!plot) return null
+  const [pie, round] = [kind === "pie", kind === "pie" || kind === "radar"]
+  const drawn = pie ? data.filter((d) => d.fill !== "none") : data
+  /** The pie's total, up to a slice. */
+  const upTo = (n: number) => drawn.slice(0, n).reduce((sum, d) => sum + Number(d.s0), 0)
+  const marks = drawn.map((_, i): Mark => {
+    if (pie) return slice(plot, upTo(i) / upTo(drawn.length), upTo(i + 1) / upTo(drawn.length))
+    if (round) return slice(plot, (i - 0.5) / drawn.length, (i + 0.5) / drawn.length)
+    const [width, height] = [plot.width / drawn.length, plot.height / drawn.length]
+    const early = i < drawn.length / 2
+    return lying ? { outline: box({ ...plot, y: plot.y + i * height, height }), right: true, low: early } : { outline: box({ ...plot, x: plot.x + i * width, width }), right: early, low: false }
+  })
+  const place = (label: string | null) => drawn.findIndex((d) => d.label === label)
+  const [pointed, tabbed] = [place(at), Math.max(0, place(at ?? chosen))]
+  const onKeyDown = (e: KeyboardEvent<SVGPathElement>, i: number) => {
+    const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: drawn.length - 1 }[e.key]
+    if (e.key === "Enter" || e.key === " ") choose(drawn[i]!.label)
+    else if (to === undefined) return
+    else (e.currentTarget.parentElement!.children[to] as SVGElement | undefined)?.focus()
+    e.preventDefault()
+  }
+  return (
+    <ZIndexLayer zIndex={DefaultZIndexes.label}>
+      {chosen === null ? null : <path d={(round ? slice(plot, 0, 1).outline : box(plot)) + (marks[place(chosen)]?.outline ?? "")} fillRule="evenodd" className="pointer-events-none fill-background/75" />}
+      <g role="group" aria-label={t("chartChoose")}>
+        {drawn.map((d, i) => (
+          <path
+            key={d.label}
+            d={marks[i]!.outline}
+            role="button"
+            tabIndex={i === tabbed ? 0 : -1}
+            aria-pressed={d.label === chosen}
+            aria-label={[pie ? [] : d.label, ...said(d).map(({ name, value }) => `${name} ${value}`)].flat().join(", ")}
+            onClick={() => choose(d.label)}
+            onKeyDown={(e) => onKeyDown(e, i)}
+            onFocus={(e) => setAt(e.currentTarget.matches(":focus-visible") ? d.label : null)}
+            onBlur={() => setAt(null)}
+            // A pie's slices keep the pointer: its tooltip is theirs.
+            className={cn("fill-transparent outline-none focus-visible:stroke-ring focus-visible:stroke-2", pie ? "pointer-events-none" : "cursor-pointer")}
+          />
+        ))}
+      </g>
+      {pointed < 0 ? null : (
+        <foreignObject width="100%" height="100%" className="pointer-events-none">
+          <div className={cn("flex h-full", marks[pointed]!.low ? "items-end" : "items-start", marks[pointed]!.right && "justify-end")}>
+            <Pointed name={pie ? undefined : drawn[pointed]!.label} said={said(drawn[pointed]!)} />
+          </div>
+        </foreignObject>
+      )}
+    </ZIndexLayer>
+  )
+}
+
+/** What the pointer or the keyboard is on: a category, and each series' number there. */
+function Pointed({ name, said }: { name?: ReactNode; said: ReturnType<Said> }) {
   return (
     <div className="flex max-w-xs min-w-32 flex-col gap-1.5 rounded-lg border bg-background px-2.5 py-1.5 text-xs shadow-xl">
-      {label === undefined ? null : <p className="font-medium wrap-anywhere">{label}</p>}
-      {payload.map(({ dataKey, name, value, color, payload: datum }) => (
-        <p key={String(dataKey)} className="flex items-center gap-2">
-          <span className="size-2.5 shrink-0 rounded-xs" style={{ background: datum?.fill ?? color }} />
-          <span className="text-muted-foreground wrap-anywhere">{name}</span>
-          <span className="ml-auto font-medium text-foreground tabular-nums">{text(Number(value))}</span>
+      {name == null ? null : <p className="font-medium wrap-anywhere">{name}</p>}
+      {said.map((s) => (
+        <p key={s.key} className="flex items-center gap-2">
+          <span className="size-2.5 shrink-0 rounded-xs" style={{ background: s.colour }} />
+          <span className="text-muted-foreground wrap-anywhere">{s.name}</span>
+          <span className="ml-auto font-medium text-foreground tabular-nums">{s.value}</span>
         </p>
       ))}
     </div>

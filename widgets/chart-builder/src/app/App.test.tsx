@@ -13,7 +13,14 @@ beforeAll(installJsdomStubs)
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
+
+/** jsdom measures nothing, and Recharts draws only in a chart that has a size. */
+function withSize() {
+  vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(400)
+  vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(300)
+}
 
 const SALES: GristReplicaRow[] = [
   { id: 1, Month: "Jan", Revenue: 100, Costs: 60 },
@@ -103,8 +110,7 @@ describe("Chart builder", () => {
   })
 
   it("AC-4 draws bars, stacked bars, lines, areas, bars and lines, a pie or a radar", async () => {
-    // jsdom measures nothing, and Recharts draws only in a chart that has a size.
-    const sizes = [vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(400), vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(300)]
+    withSize()
     const { container } = setup()
     await table()
     const drawn = () => ["bar", "line", "area", "pie", "radar"].filter((mark) => container.querySelector(`.recharts-${mark}`))
@@ -112,7 +118,44 @@ describe("Chart builder", () => {
       choose("Chart", kind)
       await waitFor(() => expect(drawn()).toEqual({ stacked: ["bar"], combined: ["bar", "line"] }[kind as string] ?? [kind]))
     }
-    for (const size of sizes) size.mockRestore()
+  })
+
+  it("AC-16, AC-17, AC-18 shows a category's rows alone in the linked views, through edits, until they are given back", async () => {
+    withSize()
+    const { emulator } = setup()
+    const shown = vi.spyOn(emulator.grist!, "setSelectedRows")
+    const jan = await screen.findByRole("button", { name: "Jan, Revenue 150, Costs 60" })
+    fireEvent.click(jan)
+    await waitFor(() => expect(shown).toHaveBeenLastCalledWith([1, 3]))
+    expect(jan).toHaveAttribute("aria-pressed", "true")
+    // An edit: its rows now; the same rows are not sent again.
+    emulator.mutate.updateRow("Sales", 2, { Month: "Jan" })
+    await waitFor(() => expect(shown).toHaveBeenLastCalledWith([1, 2, 3]))
+    emulator.mutate.updateRow("Sales", 1, { Revenue: 200 })
+    await screen.findByRole("button", { name: "Jan, Revenue 330, Costs 130", pressed: true })
+    // At load, every row: Grist keeps the last choice while the page changes.
+    expect(shown.mock.calls.map(([rows]) => rows)).toEqual([null, [1, 3], [1, 2, 3]])
+    fireEvent.keyDown(window, { key: "Escape" })
+    await waitFor(() => expect(shown).toHaveBeenLastCalledWith(null))
+    // From the keyboard; then no row has its label any more.
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Jan/ }), { key: "ArrowRight" })
+    expect(document.activeElement).toHaveAccessibleName(/^\(blank\)/)
+    fireEvent.keyDown(document.activeElement!, { key: "Enter" })
+    await waitFor(() => expect(shown).toHaveBeenLastCalledWith([4]))
+    emulator.mutate.updateRow("Sales", 4, { Month: "Jan" })
+    await waitFor(() => expect(shown).toHaveBeenLastCalledWith(null))
+    emulator.mutate.updateRow("Sales", 4, { Month: "" })
+    expect(await screen.findByRole("button", { name: /^\(blank\)/ })).toHaveAttribute("aria-pressed", "false")
+  })
+
+  it("AC-19 never sends a summary table's rows: a view of its source would show others under their ids", async () => {
+    withSize()
+    const document = doc()
+    document.tables = { Sales_summary_Month: document.tables.Sales! }
+    const { container, emulator } = renderWithGrist(<App />, { widget, emulator: { document, widgetInteraction: { access_level: "read table" } } })
+    emulator.setColumnMappings({ Label: "Month", Values: ["Revenue"] })
+    await waitFor(() => expect(container.querySelector(".recharts-bar")).not.toBeNull())
+    expect(screen.queryByRole("button", { name: /^Jan/ })).toBeNull()
   })
 
   it("AC-5 saves the chart and the total in the widget's options", async () => {

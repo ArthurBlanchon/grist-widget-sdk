@@ -33,10 +33,16 @@ export const MAX_SLICES = 6
 /** The points a chart of ordered categories (dates, numbers, a line) shows at most: past it, neighbours are put together. */
 export const MAX_POINTS = 120
 
+type Row = { label: GristCell; values: readonly GristCell[] }
+/** A category: its name, and its rows. */
+type Group<R> = readonly [label: string, rows: readonly R[]]
+
+/** What the rows hold in the column of series `i`. */
+const cellsOf = (rows: readonly Row[], i: number) => rows.flatMap(({ values }) => (values[i] && values[i].kind !== "empty" ? values[i] : []))
+
 /**
- * Rows grouped by label, in order of first appearance; each series is the
- * sum, the average or the count of its numbers in the group. Every row
- * counts, however many categories there are:
+ * Rows grouped by label, in order of first appearance. Every row is in one
+ * group, however many categories there are:
  * - ordered categories (`ordered`, a line's, or every label a date or a
  *   number), past `MAX_POINTS`, are put together with their neighbours, in
  *   order, under "first – last";
@@ -45,61 +51,52 @@ export const MAX_POINTS = 120
  *   rest in one "Other" category, a category already named so included;
  * - a pie's negative totals, which are no part of a whole, are one last
  *   category.
- * Put-together categories are aggregated from their rows' numbers: an
- * average stays an average of the rows. `name` gives the widget's words.
+ * `name` gives the widget's words.
  */
-export function buildData(
-  rows: readonly { label: GristCell; values: readonly GristCell[] }[],
-  seriesCount: number,
-  fn: Aggregate,
-  name: (key: "blank" | "other" | "negative") => string,
-  kind: ChartKind = "bar",
-  ordered = false,
-): Datum[] {
+export function groupRows<R extends Row>(rows: readonly R[], fn: Aggregate, name: (key: "blank" | "other" | "negative") => string, kind: ChartKind = "bar", ordered = false): Group<R>[] {
   const pie = kind === "pie"
   const max = pie ? MAX_SLICES : MAX_CATEGORIES
   const other = name("other")
-  const groups = new Map<string, GristCell[][]>()
+  const byLabel = new Map<string, R[]>()
   let datesOrNumbers = true
   for (const r of rows) {
     const key = nameOf(r.label) || name("blank")
     if (!hasOrder(r.label)) datesOrNumbers = false
-    let g = groups.get(key)
-    if (!g) groups.set(key, (g = Array.from({ length: seriesCount }, () => [])))
-    for (let i = 0; i < seriesCount; i++) {
-      const cell = r.values[i]
-      if (cell && cell.kind !== "empty") g[i]!.push(cell)
-    }
+    const group = byLabel.get(key)
+    if (group) group.push(r)
+    else byLabel.set(key, [r])
   }
-  const merged = (list: (readonly [string, GristCell[][]])[]) => Array.from({ length: seriesCount }, (_, i) => list.flatMap(([, g]) => g[i]!))
-  const first = ([, g]: readonly [string, GristCell[][]]) => totalOf(g[0] ?? [], fn) ?? 0
-  let entries: (readonly [string, GristCell[][]])[] = [...groups.entries()]
-  const negative = pie ? entries.filter((entry) => first(entry) < 0) : []
-  if (negative.length) entries = entries.filter((entry) => first(entry) >= 0)
+  const merged = (list: Group<R>[]) => list.flatMap(([, group]) => group)
+  const first = ([, group]: Group<R>) => totalOf(cellsOf(group, 0), fn) ?? 0
+  let groups: Group<R>[] = [...byLabel]
+  const negative = pie ? groups.filter((group) => first(group) < 0) : []
+  if (negative.length) groups = groups.filter((group) => first(group) >= 0)
   const inOrder = !pie && (ordered || datesOrNumbers || kind === "line" || kind === "area" || kind === "combined")
 
-  if (inOrder && entries.length > MAX_POINTS) {
-    const size = Math.ceil(entries.length / MAX_POINTS)
-    const buckets: (readonly [string, GristCell[][]])[] = []
-    for (let i = 0; i < entries.length; i += size) {
-      const run = entries.slice(i, i + size)
-      buckets.push([run.length > 1 ? `${run[0]![0]} – ${run.at(-1)![0]}` : run[0]![0], merged(run)])
+  if (inOrder && groups.length > MAX_POINTS) {
+    const size = Math.ceil(groups.length / MAX_POINTS)
+    const runs: Group<R>[] = []
+    for (let i = 0; i < groups.length; i += size) {
+      const run = groups.slice(i, i + size)
+      runs.push([run.length > 1 ? `${run[0]![0]} – ${run.at(-1)![0]}` : run[0]![0], merged(run)])
     }
-    entries = buckets
-  } else if (!inOrder && entries.length > max) {
-    const ranked = entries.filter(([label]) => label !== other).sort((a, b) => Math.abs(first(b)) - Math.abs(first(a)))
+    groups = runs
+  } else if (!inOrder && groups.length > max) {
+    const ranked = groups.filter(([label]) => label !== other).sort((a, b) => Math.abs(first(b)) - Math.abs(first(a)))
     const kept = new Set(ranked.slice(0, max - 1).map(([label]) => label))
-    entries = [...entries.filter(([label]) => kept.has(label)), [other, merged(entries.filter(([label]) => !kept.has(label)))]]
+    groups = [...groups.filter(([label]) => kept.has(label)), [other, merged(groups.filter(([label]) => !kept.has(label)))]]
   }
-  if (negative.length) entries.push([name("negative"), merged(negative)])
-  return entries.map(([label, g]) => {
-    const d: Datum = { label }
-    g.forEach((cells, i) => {
-      d[`s${i}`] = totalOf(cells, fn)
-    })
-    return d
-  })
+  if (negative.length) groups.push([name("negative"), merged(negative)])
+  return groups
 }
+
+/** Each series' sum, average or count of its numbers in each group: put-together categories are aggregated from their rows, an average stays one of the rows. */
+export const totalsOf = (groups: readonly Group<Row>[], seriesCount: number, fn: Aggregate): Datum[] =>
+  groups.map(([label, rows]) => ({ label, ...Object.fromEntries(Array.from({ length: seriesCount }, (_, i) => [`s${i}`, totalOf(cellsOf(rows, i), fn)])) }))
+
+/** The chart's data: its rows grouped, and each group's totals. */
+export const buildData = (rows: readonly Row[], seriesCount: number, fn: Aggregate, name: (key: "blank" | "other" | "negative") => string, kind?: ChartKind, ordered?: boolean) =>
+  totalsOf(groupRows(rows, fn, name, kind, ordered), seriesCount, fn)
 
 /** The theme's chart colours, in their order: a series' colour. */
 export const chartColour = (i: number) => `var(--chart-${(i % 5) + 1})`

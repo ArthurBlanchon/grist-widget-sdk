@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from "react"
 import { fr } from "date-fns/locale"
-import { Calendar, CalendarDays, CalendarRange } from "lucide-react"
 
 import { defineGristWidget, gristCellText, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
@@ -24,13 +23,14 @@ import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
 import { useTableColumns } from "@shared/grist/form-settings"
 import { RecordSheet } from "@shared/grist/record-sheet"
+import { messages as shared } from "@shared/grist/messages"
 import { choice, defineSettings, formFields } from "@shared/grist/settings"
 import { SettingsButton, settingsView, useForNow } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { choiceStyles } from "./colors"
 import { calendarDay, toGristDay } from "./dates"
-import { buildGroups, chartRows, labeled, type Task } from "./groups"
+import { buildGroups, chartRows, labeled, span, type Task } from "./groups"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -62,6 +62,7 @@ const NONE: ReadonlyMap<number, Days> = new Map()
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
+  const g = useMessages(shared)
   const locale = useWidgetLanguage()
   // The buttons change the view for now; the settings say which scale it opens on.
   const [scale, setScale] = useForNow<Scale>(settings.read(w.widgetOptions).defaultScale)
@@ -133,12 +134,13 @@ export default function App() {
 
   // Every task is on the chart; only the rows in view are drawn (GanttVirtualRows).
   const groups = useMemo(() => buildGroups(tasks, styles), [tasks, styles])
-  const rows = useMemo(() => chartRows(groups), [groups])
+  const rows = useMemo(() => chartRows(groups, Boolean(groupCol)), [groups, groupCol])
   const virtualRows = useMemo<GanttVirtualRow[]>(() => rows.map(({ key, units, gapBefore }) => ({ key, units, gapBefore })), [rows])
 
+  const labels = useMemo(() => ({ today: t("today"), week: (n: number) => t("week", { n }) }), [t])
+
   /** A bar moved or resized: its row's Start and End, as the days it now covers. */
-  async function move(id: string, startAt: Date, endAt: Date | null) {
-    if (!endAt) return
+  async function move(id: string, startAt: Date, endAt: Date) {
     const rowId = Number(id)
     const days = { Start: toGristDay(startAt), End: toGristDay(endAt) }
     setError(null)
@@ -152,36 +154,24 @@ export default function App() {
     }
   }
 
-  if (tasks.length === 0) {
-    return <WidgetShell><WidgetNote>{t("empty")}</WidgetNote></WidgetShell>
-  }
-
-  // The counts cover every task, the ones not shown included.
-  const sequenceCount = new Set(tasks.map((task) => `${task.group.key}\u0000${task.sequence.key}`)).size
-  const groupCount = new Set(tasks.map((task) => task.group.key)).size
+  // Before Grist sends the rows, there is no telling whether a task has dates.
+  if (!w.records) return <WidgetShell><WidgetNote>{g("loading")}</WidgetNote></WidgetShell>
 
   return (
     <WidgetShell bare>
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-2 text-sm">
-        <div>
-          <h1 className="font-medium">{t("title")}</h1>
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-sm">
+        <div className="flex items-baseline gap-2">
+          <h1 className="font-medium max-sm:sr-only">{t("title")}</h1>
           <p className="text-xs text-muted-foreground">
-            {t("stats", { tasks: t("statTasks", { n: tasks.length }), rows: t("statRows", { n: sequenceCount }), groups: t("statGroups", { n: groupCount }) })}
+            {t("statTasks", { n: tasks.length })}
             {skipped ? ` · ${t("skipped", { n: skipped })}` : ""}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 rounded-lg border p-1" role="group" aria-label={t("scale")}>
-            {(
-              [
-                ["daily", CalendarDays, t("daily")],
-                ["weekly", CalendarRange, t("weekly")],
-                ["monthly", Calendar, t("monthly")],
-              ] as const
-            ).map(([value, Icon, label]) => (
-              <Button key={value} variant={scale === value ? "secondary" : "ghost"} size="icon-sm" aria-pressed={scale === value} title={label} onClick={() => setScale(value)}>
-                <Icon aria-hidden />
-                <span className="sr-only">{label}</span>
+          <div className="flex items-center gap-1 rounded-lg border p-0.5" role="group" aria-label={t("scale")}>
+            {SCALES.map((value) => (
+              <Button key={value} variant={scale === value ? "secondary" : "ghost"} size="xs" aria-pressed={scale === value} onClick={() => setScale(value)}>
+                {t(value)}
               </Button>
             ))}
           </div>
@@ -189,47 +179,44 @@ export default function App() {
         </div>
       </header>
 
-
       {error ? (
-        <p role="alert" className="px-4 py-2 text-sm text-destructive">
+        <p role="alert" className="px-3 py-2 text-sm text-destructive">
           {error}
         </p>
       ) : null}
 
-      <div className="min-h-0 flex-1 p-2">
-        <GanttProvider key={scale} className="h-full" range={scale} locale={locale === "fr" ? fr : undefined} labels={{ move: t("moveBar"), start: t("startOf"), end: t("endOf") }}>
-          <GanttSidebar label={t("tasks")} durationLabel={t("duration")}>
-            <GanttVirtualRows rows={virtualRows}>
-              {(i) => {
-                const row = rows[i]!
-                return row.kind === "group" ? (
-                  <GanttSidebarGroupHeader name={row.group.name} />
-                ) : (
-                  <GanttSidebarItem feature={row.sequence.sidebarFeature} rowCount={row.sequence.rowCount} showTopDivider={!row.first} />
-                )
-              }}
-            </GanttVirtualRows>
-          </GanttSidebar>
-          <GanttTimeline>
-            <GanttHeader />
-            <GanttFeatureList>
+      {tasks.length === 0 ? (
+        <WidgetNote>{t("empty")}</WidgetNote>
+      ) : (
+        <div className="min-h-0 flex-1">
+          <GanttProvider range={scale} {...span(tasks)} locale={locale === "fr" ? fr : undefined} labels={labels}>
+            <GanttSidebar label={columns.get(sequenceCol ?? colOf("Title") ?? "")?.label ?? ""} durationLabel={t("duration")}>
               <GanttVirtualRows rows={virtualRows}>
-                {(i, view) => {
+                {(i) => {
                   const row = rows[i]!
                   return row.kind === "group" ? (
-                    <GanttFeatureListGroupHeader />
+                    <GanttSidebarGroupHeader name={row.group.name} />
                   ) : (
-                    <GanttFeatureRow features={row.sequence.features} onMove={move} onOpen={openTask} showTopDivider={!row.first} visible={view}>
-                      {(feature) => <p className="min-w-0 flex-1 truncate text-xs">{feature.name}</p>}
-                    </GanttFeatureRow>
+                    <GanttSidebarItem name={row.sequence.name} color={row.group.color} features={row.sequence.features} rowCount={row.units} />
                   )
                 }}
               </GanttVirtualRows>
-            </GanttFeatureList>
-            <GanttToday />
-          </GanttTimeline>
-        </GanttProvider>
-      </div>
+            </GanttSidebar>
+            <GanttTimeline>
+              <GanttHeader />
+              <GanttToday />
+              <GanttFeatureList>
+                <GanttVirtualRows rows={virtualRows}>
+                  {(i, view) => {
+                    const row = rows[i]!
+                    return row.kind === "group" ? <GanttFeatureListGroupHeader /> : <GanttFeatureRow features={row.sequence.features} onMove={move} onOpen={openTask} visible={view} />
+                  }}
+                </GanttVirtualRows>
+              </GanttFeatureList>
+            </GanttTimeline>
+          </GanttProvider>
+        </div>
+      )}
       {openId !== null ? (
         <RecordSheet
           key={openId}

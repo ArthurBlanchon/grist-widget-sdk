@@ -15,7 +15,6 @@
     "@dnd-kit/modifiers": "catalog:",
     "@fontsource-variable/geist": "catalog:",
     "@tailwindcss/vite": "catalog:",
-    "@uidotdev/usehooks": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",

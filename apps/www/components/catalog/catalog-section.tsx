@@ -32,7 +32,7 @@ export function CatalogSection() {
                   <CardHeader>
                     <CardTitle className="flex flex-wrap items-center gap-2 text-base">
                       {widget.title}
-                      {widget.status === 'beta' && <Badge variant="outline">Beta</Badge>}
+                      <Badge variant="outline">{widget.status === 'beta' ? 'Beta' : 'Stable'}</Badge>
                     </CardTitle>
                     <CardDescription>{widget.description}</CardDescription>
                   </CardHeader>

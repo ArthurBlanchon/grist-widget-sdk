@@ -2,7 +2,7 @@
 slug: gantt
 title: Gantt chart
 category: planning
-status: beta
+status: stable
 access: full
 saved: by itself
 csp: connect-src grist; object-src blob:

@@ -75,6 +75,7 @@ import { pathToFileURL } from "node:url"
 
 // Grist, the generated document and the declaration: what `demo` runs on too.
 import { apiKey, createDocument, GRIST_IMAGE, gristApi, readWidgetExports, startGrist, stopGrist } from "./grist-local.mjs"
+import { savedWhen } from "./saved.mjs"
 
 export { columnType, documentSpec, GRIST_IMAGE, sampleValue } from "./grist-local.mjs"
 
@@ -456,6 +457,8 @@ async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, ti
   if (build) execFileSync("node_modules/.bin/vite", ["build"], { cwd: widgetDir, stdio: "inherit" })
   const dist = path.join(widgetDir, "dist")
   if (!existsSync(path.join(dist, "index.html"))) throw new Error(`${widgetDir}/dist is missing: build it, or pass --build`)
+  const savedFile = savedWhen(widgetDir) && path.join(dist, "saved.json")
+  if (savedFile && !existsSync(savedFile)) throw new Error(`${savedFile} is missing, and SPEC.md says \`saved:\`: build the widget, or pass --build`)
 
   const { options, from, demo } = await readWidgetExports(widgetDir, { demo: true })
   result.optionsFrom = from
@@ -613,8 +616,7 @@ async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, ti
 
     // The widget as a document holds it: nothing answers at its address.
     let savedFailure = null
-    const savedFile = path.join(dist, "saved.json")
-    if (existsSync(savedFile)) {
+    if (savedFile) {
       const { html } = JSON.parse(readFileSync(savedFile, "utf8"))
       const held = await createDocument(api, wsId, `${name} saved`, options, "https://widget.invalid/", demo, { html })
       const saved = await context.newPage()

@@ -60,8 +60,10 @@ host, `connect-src` the hosts the spec declares".
   API, the CSS, the JavaScript and their licence notices, compressed. In a
   document no file is beside the page, so `'self'` is gone from every
   directive: a widget whose spec adds nothing reaches no server at all. One
-  inline script, allowed by its hash, starts the widget's scripts from
-  `blob:`; those can come only from code already running in the page.
+  inline script starts the widget's scripts from `blob:`. The build is
+  written in it, so the hash that allows it covers all it runs: HTML that
+  gets into the page, a frame of its own included, starts no code but the
+  widget's, and only running code can make a `blob:` address.
 - **The e2e check fails on any refusal** in the widget's frames, the ones
   that inherit its policy (`srcdoc`, `blob:`) included, at the widget's
   address and, for one a document can hold, from the document.

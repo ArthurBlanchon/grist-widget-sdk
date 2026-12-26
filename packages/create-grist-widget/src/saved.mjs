@@ -20,18 +20,27 @@ import { PLUGIN_API_FILE } from "./plugin-api.mjs"
 
 const SAVED = ["on a click", "by itself"]
 
-/** A spec's `saved:`, or "" for a widget that stays at its address. */
-export function specSaved(specText) {
-  const value = specValue(specText, "saved")
-  if (value && !SAVED.includes(value)) throw new Error(`saved: ${value} is neither ${SAVED.map((v) => `"${v}"`).join(" nor ")}`)
+const specText = (widgetDir) => {
+  const spec = path.join(widgetDir, "SPEC.md")
+  return existsSync(spec) ? readFileSync(spec, "utf8") : ""
+}
+
+/** A widget's `saved:`, or "" for one that stays at its address. */
+export function savedWhen(widgetDir) {
+  const value = specValue(specText(widgetDir), "saved")
+  if (value && !SAVED.includes(value)) throw new Error(`${widgetDir}/SPEC.md: saved: ${value} is neither ${SAVED.map((v) => `"${v}"`).join(" nor ")}`)
   return value
 }
 
 const sha256 = (text, encoding) => createHash("sha256").update(text).digest(encoding)
 
-/** Decompresses the page's data, then starts what it holds, in the order index.html does. */
-const START = `
-const data = Uint8Array.from(atob(document.getElementById("build").textContent), (c) => c.charCodeAt(0))
+/**
+ * The page's one script: decompresses the build, then starts what it holds, in
+ * the order index.html does. The build is written in it, so that the hash that
+ * allows the script covers all it runs: read from the page, it could be another.
+ */
+const start = (build) => `
+const data = Uint8Array.from(atob("${build}"), (c) => c.charCodeAt(0))
 const run = (code, type) => new Promise((resolve, reject) => {
   const src = URL.createObjectURL(new Blob([code], { type: "text/javascript" }))
   document.head.append(Object.assign(document.createElement("script"), { type, src, onload: resolve, onerror: reject }))
@@ -58,18 +67,18 @@ export function savedPage(files, extra = {}) {
   const beside = [...js.slice(1), ...css.slice(1), ...names.filter((f) => !/\.(?:js|css)$/.test(f))]
   if (beside.length) throw new Error(`saved: the widget's page can't fetch a file once it is in a document, and the build has ${beside.join(", ")}`)
   const parts = [files[PLUGIN_API_FILE], (files[css[0]] ?? "").replace(/@font-face\s*\{[^}]*\}/g, ""), files[js[0]], files["THIRD-PARTY-NOTICES.txt"]]
-  const data = gzipSync(JSON.stringify(parts), { level: 9 }).toString("base64")
+  const script = start(gzipSync(JSON.stringify(parts), { level: 9 }).toString("base64"))
   // A frame shows no icon, and the browser asks for it all the same.
   let page = files["index.html"].replace(/<link [^>]*rel="[^"]*icon"[^>]*>/g, "")
   const swap = (tag, by) => {
     if (!page.includes(tag)) throw new Error(`saved: the built index.html has no ${tag}`)
     page = page.replace(tag, () => by)
   }
-  swap(widgetCsp(extra), savedCsp(extra, `sha256-${sha256(START, "base64")}`))
+  swap(widgetCsp(extra), savedCsp(extra, `sha256-${sha256(script, "base64")}`))
   swap(`<script type="module" crossorigin src="./${js[0]}"></script>`, "")
   if (css.length) swap(`<link rel="stylesheet" crossorigin href="./${css[0]}">`, "")
   // The page starts where it loaded the plugin API, once its elements are there.
-  swap(`<script src="./${PLUGIN_API_FILE}"></script>`, `<script type="text/plain" id="build">${data}</script>\n    <script>${START}</script>`)
+  swap(`<script src="./${PLUGIN_API_FILE}"></script>`, `<script>${script}</script>`)
   return page
 }
 
@@ -80,11 +89,9 @@ export function savedPlugin(widgetDir) {
     apply: "build",
     // Once everything is written, so it holds the bytes the address serves.
     writeBundle(options, bundle) {
-      const spec = path.join(widgetDir, "SPEC.md")
-      const text = existsSync(spec) ? readFileSync(spec, "utf8") : ""
-      if (!specSaved(text)) return
+      if (!savedWhen(widgetDir)) return
       const files = Object.fromEntries(Object.values(bundle).map((f) => [f.fileName, String(f.type === "chunk" ? f.code : Buffer.from(f.source))]))
-      const html = savedPage(files, parseCspExtra(specCsp(text)).extra)
+      const html = savedPage(files, parseCspExtra(specCsp(specText(widgetDir))).extra)
       const { version } = JSON.parse(readFileSync(path.join(widgetDir, "package.json"), "utf8"))
       writeFileSync(path.join(options.dir, "saved.json"), JSON.stringify({ version, sha256: sha256(html, "hex"), html }))
     },

@@ -105,6 +105,26 @@ it("writes nothing from a damaged file, nor in a Grist that couldn't show it", a
   expect([damaged.applyActions, old.applyActions].flatMap((write) => write.mock.calls)).toEqual([])
 })
 
+it("saves by itself only in the place of a page closed without access, just now, and alone in the document", async () => {
+  const { justGranted, noteClosing, save } = await opened("/widgets/board/v0/")
+  const openedAt = (at: number) => vi.stubGlobal("performance", { timeOrigin: at, now: () => 60_000 })
+  openedAt(0)
+  expect(justGranted()).toBe(false)
+  noteClosing() // at 60 s
+  openedAt(60_020)
+  expect(justGranted()).toBe(true)
+  expect(justGranted()).toBe(false)
+  openedAt(0)
+  noteClosing()
+  openedAt(62_000)
+  expect(justGranted()).toBe(false)
+
+  site({ "v0/saved.json": await file("0.2.0") })
+  const twice = documentWith([["custom", { customView: view(ADDRESS) }], ["custom", { customView: view(ADDRESS) }]])
+  await expect(save(twice.connection, undefined, true)).rejects.toMatchObject({ why: "notFound" })
+  expect(twice.applyActions).not.toHaveBeenCalled()
+})
+
 it("offers the newest version of its major, and another major as such, whose address it then takes", async () => {
   const { newerVersions, save } = await opened("/widgets/board/v0/")
   site({ "versions.json": ["1.0.0", "1.0.0-beta.1", "0.10.0", "0.9.0", "0.2.0"].map((version) => ({ version, path: `${version}/` })), "1.0.0/saved.json": await file("1.0.0") })

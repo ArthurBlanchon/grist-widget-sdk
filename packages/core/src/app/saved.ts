@@ -18,6 +18,8 @@ declare const __WIDGET_VERSION__: string
 
 /** How the widget may be saved in the document; "" for one that stays at its address, whose build then drops all of this. */
 export const SAVED = typeof __WIDGET_SAVED__ === "undefined" ? "" : __WIDGET_SAVED__
+/** Written whole, so that the build drops the grant's code from a widget saved on a click. */
+export const BY_ITSELF = typeof __WIDGET_SAVED__ !== "undefined" && __WIDGET_SAVED__ === "by itself"
 export const VERSION = typeof __WIDGET_VERSION__ === "undefined" ? "" : __WIDGET_VERSION__
 
 /** Why nothing changed: a message of the panel's (chrome/about-saved.tsx). */
@@ -104,9 +106,10 @@ type CustomView = { url?: string | null; widgetDef?: { url?: string } | null; ac
 /**
  * Writes `html` in the widget's places in the document, or takes it out of
  * them: every place at this page's address or, once saved, the ones saved with
- * it. Grist doesn't say which of them this page is. `address`: theirs from now on.
+ * it. Grist doesn't say which of them this page is. `address`: theirs from now
+ * on. `alone`: only when there is one.
  */
-async function rewrite({ runtime, api }: GristContextValue, html?: string, address = PAGE.address): Promise<void> {
+async function rewrite({ runtime, api }: GristContextValue, html?: string, address = PAGE.address, alone = false): Promise<void> {
   const reads = runtime.options.requiredAccess !== "full"
   const table = await grist.docApi.fetchTable(SECTIONS)
   const actions = table.id!.flatMap((id, i) => {
@@ -127,7 +130,7 @@ async function rewrite({ runtime, api }: GristContextValue, html?: string, addre
       return [] // Not a custom widget's options.
     }
   })
-  if (!actions.length) throw new SavedError("notFound")
+  if (!actions.length || (alone && actions.length > 1)) throw new SavedError("notFound")
   await api.applyActions(actions, { alert: false })
 }
 
@@ -136,15 +139,44 @@ async function rewrite({ runtime, api }: GristContextValue, html?: string, addre
  * document. The address follows it, unless it is what that address now serves:
  * `/v0/` to the new major's, `/v1/`, and an exact version's to the new one's.
  */
-export async function save(connection: GristContextValue, offer?: Offer): Promise<void> {
+export async function save(connection: GristContextValue, offer?: Offer, alone?: boolean): Promise<void> {
   // Before 1.7.22, Grist shows nothing in the place of a page it holds.
   if (!PAGE.at && Number((await grist.docApi.fetchTable("_grist_DocInfo")).schemaVersion![0]) < 47) throw new SavedError("oldGrist")
   const at = offer?.at ?? PAGE.address
   const page = await pageAt(at)
   const exact = parseDeployPath(new URL(PAGE.address).pathname).channel.kind === "version"
   const address = exact || at === PAGE.address ? at : PAGE.address.replace(/\/v\d+\/$/, `/v${major(page.version)}/`)
-  await rewrite(connection, page.html.replace(SITE, new URL(address).origin).replace(MARK, () => mark(address, Date.now())), address)
+  await rewrite(connection, page.html.replace(SITE, new URL(address).origin).replace(MARK, () => mark(address, Date.now())), address, alone)
 }
 
 /** Back to the widget's address. */
 export const leave = (connection: GristContextValue) => rewrite(connection)
+
+/** Now, on the clock that a page and the one opened in its place share. */
+const now = () => performance.timeOrigin + performance.now()
+const CLOSED = "grist-widget:closed-without-access"
+
+/** The page closes without full access. */
+export function noteClosing(): void {
+  try {
+    sessionStorage.setItem(CLOSED, `${now()} ${PAGE.address}`)
+  } catch {
+    // No storage for a frame in this browser: the widget waits for a click.
+  }
+}
+
+/**
+ * Whether full access was given just now, in front of this person: Grist then
+ * opens this page in the very place of one without it. True once. Never on
+ * opening the document again, nor from an Undo of the save, whose page has no
+ * storage to write in.
+ */
+export function justGranted(): boolean {
+  try {
+    const [at, address] = sessionStorage.getItem(CLOSED)?.split(" ") ?? []
+    sessionStorage.removeItem(CLOSED)
+    return address === PAGE.address && Math.abs(performance.timeOrigin - Number(at)) < 1000
+  } catch {
+    return false
+  }
+}

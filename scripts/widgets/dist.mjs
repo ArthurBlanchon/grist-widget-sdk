@@ -45,18 +45,22 @@ const directories = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes
 /**
  * `{ slug: { version, dir } }`: each widget's newest version in a checkout of
  * widgets-dist, and its folder there. One the first publication hasn't put at
- * v0/ yet is in the folder of its number.
+ * v0/ yet is in the folder of its number. The build's archive is read so too,
+ * for the approval brief: a name or a version it could write there is refused,
+ * without repeating it.
  */
 export function releasedWidgets(distDir) {
   const out = {}
   for (const slug of distDir ? directories(distDir) : []) {
     const has = (folder) => existsSync(join(distDir, slug, folder, "index.html"))
-    if (has(ADDRESS)) {
-      out[slug] = { version: JSON.parse(readFileSync(join(distDir, slug, ADDRESS, "release.json"), "utf8")).version, dir: `${slug}/${ADDRESS}` }
-      continue
-    }
-    const version = latestVersion(directories(join(distDir, slug)).filter((v) => SEMVER.test(v) && has(v)))
-    if (version) out[slug] = { version, dir: `${slug}/${version}` }
+    const released = has(ADDRESS)
+    const version = released
+      ? JSON.parse(readFileSync(join(distDir, slug, ADDRESS, "release.json"), "utf8")).version
+      : latestVersion(directories(join(distDir, slug)).filter((v) => SEMVER.test(v) && has(v)))
+    if (!released && !version) continue
+    if (!SLUG.test(slug)) throw new Error("a widget's folder isn't named by a slug (lowercase words joined by single hyphens)")
+    if (!SEMVER.test(version)) throw new Error(`${slug}/${ADDRESS}/release.json: its version isn't x.y.z`)
+    out[slug] = { version, dir: `${slug}/${released ? ADDRESS : version}` }
   }
   return out
 }

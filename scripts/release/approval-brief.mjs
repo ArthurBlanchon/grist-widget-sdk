@@ -104,9 +104,9 @@ export function parsePolicy(text) {
   return out
 }
 
-/** The policy a built widget page declares (its `<meta http-equiv="Content-Security-Policy">`), or null. */
+/** The policy a built widget page declares (its `<meta http-equiv="Content-Security-Policy">`), or null; one with a backtick, which no policy has, would write past its own in the brief. */
 export function pagePolicy(html) {
-  const m = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"/i.exec(String(html ?? ""))
+  const m = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"`]*)"/i.exec(String(html ?? ""))
   return m ? m[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&") : null
 }
 

@@ -106,6 +106,7 @@ test("a widget page's policy, directive by directive", () => {
   assert.deepEqual(policyChanges(before, after), ["`connect-src` adds `https:` `http:`", "`object-src` removed", "`img-src` added: `'self'` `https://tiles.example.com`"])
   assert.deepEqual(policyChanges(before, before), [])
   assert.equal(pagePolicy("<html></html>"), null)
+  assert.equal(pagePolicy(page("connect-src `[approve](https://x.example)`")), null)
 })
 
 const HEAD = "abcdef1234567890abcdef1234567890abcdef12"

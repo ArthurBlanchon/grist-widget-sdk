@@ -52,7 +52,7 @@ Where another file contradicts this one, this one wins.
 
 1. **The brief,** read against `pnpm status`: `main` and its last runs,
    a release waiting for its launch, the open pull requests and issues,
-   the widgets not released, `pnpm audit`. The SessionStart hook in
+   the release notes waiting, `pnpm audit`. The SessionStart hook in
    [`.claude/settings.json`](./.claude/settings.json) prints it into each
    session.
 2. **The plan,** ten lines at most: the pull requests (one problem each),

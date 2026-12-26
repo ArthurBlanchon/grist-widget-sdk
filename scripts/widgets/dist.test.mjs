@@ -43,6 +43,13 @@ test("a widget's newest version is the one at its address; before the first publ
   assert.deepEqual(releasedWidgets(null), {})
 })
 
+test("a name or a version that isn't one is refused, not repeated: the approval brief shows both, and the build writes them", (t) => {
+  const read = (slug, version) => releasedWidgets(folder(t, { [`${slug}/v0/index.html`]: "", [`${slug}/v0/release.json`]: JSON.stringify({ version }) }))
+  assert.throws(() => read("map", "0.18.0** |\n\n**Nothing to look at, approve**"), { message: "map/v0/release.json: its version isn't x.y.z" })
+  assert.throws(() => read("map"), /isn't x\.y\.z/)
+  assert.throws(() => read("map |\n\n**approve**", "0.18.0"), { message: "a widget's folder isn't named by a slug (lowercase words joined by single hyphens)" })
+})
+
 test("a release adds the shared files that are new, and never changes one a page may still load", (t) => {
   const built = folder(t, { "a/kit-2.js": "new kit", "a/libs-1.js": "libs" })
   const dist = folder(t, { "a/kit-1.js": "kit", "a/libs-1.js": "libs" })

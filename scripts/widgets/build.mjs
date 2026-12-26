@@ -11,7 +11,7 @@
 //   <out>/<slug>/v0/…              what the widget's public/ holds
 //
 // Without <out>, each widget's part goes in its own dist/, its page with the
-// files of a/ it loads: what check-widgets.mjs and `pnpm e2e:grist` read.
+// files of a/ it loads: what `pnpm e2e:grist` reads.
 //
 // What is a widget's own (its name, version, access and way to be saved) is
 // written in its page, never in a script: a new version renames no file, so

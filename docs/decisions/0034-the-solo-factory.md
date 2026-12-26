@@ -154,7 +154,7 @@ approves, as well informed as possible before they do.
   than `main`.
 - **The maintainer approves the `npm` or `publication` environment,**
   after the run's approval brief (`scripts/release/approval-brief.mjs`):
-  the versions and channels, the pull request and its release review,
+  the versions, the pull request and its release review,
   `main`'s `ci`, the changelogs, what can't be taken back, and where to
   try it. The agent posts its link and its own summary in the
   conversation and on the release pull request. Agents still never

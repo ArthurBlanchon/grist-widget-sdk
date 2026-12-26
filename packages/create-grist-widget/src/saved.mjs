@@ -12,7 +12,7 @@
  */
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
-import path from "node:path"
+import path, { posix } from "node:path"
 import { gzipSync } from "node:zlib"
 
 import { parseCspExtra, savedCsp, specCsp, specValue, widgetCsp } from "./csp.mjs"
@@ -44,16 +44,53 @@ const sha256 = (text, encoding) => createHash("sha256").update(text).digest(enco
  */
 const start = (build) => `
 const data = Uint8Array.from(atob("${build}"), (c) => c.charCodeAt(0))
-const run = (code, type) => new Promise((resolve, reject) => {
-  const src = URL.createObjectURL(new Blob([code], { type: "text/javascript" }))
+const address = (parts) => URL.createObjectURL(new Blob(parts, { type: "text/javascript" }))
+const run = (src, type) => new Promise((resolve, reject) => {
   document.head.append(Object.assign(document.createElement("script"), { type, src, onload: resolve, onerror: reject }))
 })
-new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"))).json().then(async ([api, css, js]) => {
+new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"))).json().then(async ([api, css, scripts]) => {
   document.head.append(Object.assign(document.createElement("style"), { textContent: css }))
-  await run(api, "text/javascript")
-  await run(js, "module")
+  await run(address([api]), "text/javascript")
+  const at = []
+  for (const parts of scripts) at.push(address(parts.map((part) => (typeof part === "number" ? at[part] : part))))
+  await run(at.at(-1), "module")
 })
 `
+
+/** A script the page starts, a style sheet, and a script one of them imports, as Vite writes them. */
+const SCRIPT = /<script type="module" crossorigin src="\.\/([^"]+)"><\/script>/g
+const STYLE = /<link rel="stylesheet" crossorigin href="\.\/([^"]+)">/g
+const PRELOAD = /<link rel="modulepreload" crossorigin href="\.\/[^"]+">/g
+const IMPORT = /(\b(?:from|import)\s*(\(\s*)?["'`])(\.\.?\/[^"'`]+)(?=["'`])/g
+
+/**
+ * The scripts that run from `first`, each after the ones it imports, so `first`
+ * is the last. Each is its text, cut where it names another, with that one's
+ * place in the list: a script's address exists only once the page runs.
+ */
+function scriptsFrom(first, files) {
+  const scripts = []
+  const places = new Map()
+  const place = (name) => {
+    if (places.get(name) === null) throw new Error(`saved: ${name} and a script it imports import each other, and the page can't start either first`)
+    if (places.has(name)) return places.get(name)
+    places.set(name, null)
+    const parts = []
+    let end = 0
+    for (const { 1: before, 2: later, 3: path, index } of files[name].matchAll(IMPORT)) {
+      const file = posix.join(posix.dirname(name), path)
+      if (!Object.hasOwn(files, file)) continue
+      if (later) throw new Error(`saved: ${name} loads ${file} later, and the page can't fetch it once it is in a document`)
+      parts.push(files[name].slice(end, index + before.length), place(file))
+      end = index + before.length + path.length
+    }
+    parts.push(files[name].slice(end))
+    places.set(name, scripts.push(parts) - 1)
+    return places.get(name)
+  }
+  place(first)
+  return { scripts, names: [...places.keys()] }
+}
 
 /**
  * What only the save knows, for it to fill in (grist-widget-sdk's
@@ -64,31 +101,32 @@ new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip
 const SITE = "https://site.invalid"
 const SAVED_FROM = 'data-saved=""'
 
-/** What every build writes beside its one script and its one style sheet. */
+/** What every build writes beside its scripts and its style sheets. */
 const KNOWN = ["index.html", PLUGIN_API_FILE, "licenses.json", "THIRD-PARTY-NOTICES.txt"]
 
 /**
  * The built page in one piece. `files` is what the build wrote, by name. A file
- * the page would have to fetch (a second script, an image) fails the build:
- * saved, there is nowhere to fetch it from.
+ * the page would have to fetch (a script it loads later, an image) fails the
+ * build: saved, there is nowhere to fetch it from.
  */
 export function savedPage(files, extra = {}) {
-  const names = Object.keys(files).filter((f) => !KNOWN.includes(f) && !/\.(?:woff2?|ttf|otf|map)$/.test(f))
-  const js = names.filter((f) => f.endsWith(".js"))
-  const css = names.filter((f) => f.endsWith(".css"))
-  const beside = [...js.slice(1), ...css.slice(1), ...names.filter((f) => !/\.(?:js|css)$/.test(f))]
+  // Several, when the widget's own script would only import them: Vite writes a tag for each instead.
+  const started = Array.from(files["index.html"].matchAll(SCRIPT), (m) => m[1])
+  if (!started.length) throw new Error("saved: the built index.html starts no script")
+  const { scripts, names } = scriptsFrom("start", { ...files, start: started.map((f) => `import"./${f}";`).join("") })
+  const styles = Array.from(files["index.html"].matchAll(STYLE), (m) => m[1])
+  const beside = Object.keys(files).filter((f) => ![...KNOWN, ...names, ...styles].includes(f) && !/\.(?:woff2?|ttf|otf|map)$/.test(f))
   if (beside.length) throw new Error(`saved: the widget's page can't fetch a file once it is in a document, and the build has ${beside.join(", ")}`)
-  const parts = [files[PLUGIN_API_FILE], (files[css[0]] ?? "").replace(/@font-face\s*\{[^}]*\}/g, ""), files[js[0]], files["THIRD-PARTY-NOTICES.txt"]]
+  const css = styles.map((f) => files[f]).join("\n").replace(/@font-face\s*\{[^}]*\}/g, "")
+  const parts = [files[PLUGIN_API_FILE], css, scripts, files["THIRD-PARTY-NOTICES.txt"]]
   const script = start(gzipSync(JSON.stringify(parts), { level: 9 }).toString("base64"))
   // A frame shows no icon, and the browser asks for it all the same.
-  let page = files["index.html"].replace(/<link [^>]*rel="[^"]*icon"[^>]*>/g, "")
+  let page = files["index.html"].replace(/<link [^>]*rel="[^"]*icon"[^>]*>/g, "").replace(SCRIPT, "").replace(PRELOAD, "").replace(STYLE, "")
   const swap = (tag, by) => {
     if (!page.includes(tag)) throw new Error(`saved: the built index.html has no ${tag}`)
     page = page.replace(tag, () => by)
   }
   swap(widgetCsp(extra), savedCsp(extra, `sha256-${sha256(script, "base64")}`, SITE))
-  swap(`<script type="module" crossorigin src="./${js[0]}"></script>`, "")
-  if (css.length) swap(`<link rel="stylesheet" crossorigin href="./${css[0]}">`, "")
   // The page starts where it loaded the plugin API, once its elements are there.
   swap(`<script src="./${PLUGIN_API_FILE}"></script>`, `<script ${SAVED_FROM}>${script}</script>`)
   return page

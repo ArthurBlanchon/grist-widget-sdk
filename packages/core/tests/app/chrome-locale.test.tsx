@@ -3,7 +3,7 @@
 import { fireEvent, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { defineGristWidget, gristCellText, gristErrorText } from "../../src/sdk"
+import { defineGristWidget, gristCellText, gristErrorText, GristWriteError } from "../../src/sdk"
 import { chromeLocale, CHROME_MESSAGES } from "../../src/sdk/chrome-messages"
 import { boundaryScreen } from "../../src/sdk/components/grist-boundary"
 import { getGristSdkAlerts } from "../../src/sdk/helpers/grist-sdk-alerts"
@@ -101,7 +101,7 @@ describe("mountGristWidget's chrome follows the declaration", () => {
     expect(title.closest("[lang]")?.getAttribute("lang")).toBe("fr")
   })
 
-  it("says a number of files, and what a rule refuses, in French, while the error keeps Grist's own words", async () => {
+  it("says a number of files, and why a write is refused, in French, while the error keeps Grist's own words", async () => {
     frenchBrowser()
     const widget = defineGristWidget({ requiredAccess: "full", languages: ["en", "fr"], columns: [{ name: "Files", type: "Attachments" }] })
     const failed = vi.fn()
@@ -121,6 +121,25 @@ describe("mountGristWidget's chrome follows the declaration", () => {
     expect(await screen.findByText(said)).toBeTruthy()
     const [[error]] = failed.mock.calls as [[Error]]
     expect([add.title, error.message, gristErrorText(error)]).toEqual(["Blocked by table create access rules", "Blocked by table create access rules", said])
+    // What the SDK itself refuses.
+    const cell = { rowId: 9, column: "Files", message: "" }
+    expect([new Error("No write access"), new Error("Invalid row id 9"), new GristWriteError("refused", [], "Row 9 isn't in the table any more."), new GristWriteError("conflict", [cell, cell]), new GristWriteError("hidden", [cell])].map(gristErrorText)).toEqual([
+      "Vous pouvez seulement lire ce document.",
+      "La ligne n'est plus dans la table.",
+      "La ligne n'est plus dans la table.",
+      "Quelqu'un l'a modifié entre-temps (Files).",
+      "Les règles d'accès du document vous le cachent (Files).",
+    ])
+  })
+
+  it("says what is wrong with a cell in French", async () => {
+    frenchBrowser()
+    const widget = defineGristWidget({ requiredAccess: "full", languages: ["en", "fr"], columns: [{ name: "Price", type: "Numeric" }] })
+    function Prices() {
+      return <p>{widget.useGrist().records?.length}</p>
+    }
+    renderWithGrist(<Prices />, { widget, rows: [{ Price: "cher" }] })
+    expect(await screen.findByText("Price, ligne 1 : « cher » ne convient pas à la colonne. Vérifiez le type de la colonne, ou la cellule, dans Grist.")).toBeTruthy()
   })
 
   it("names an alert above the widget in French", async () => {

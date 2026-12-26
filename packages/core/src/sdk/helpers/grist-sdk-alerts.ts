@@ -10,6 +10,7 @@ import { useNearestGristState } from "../use-grist"
 import { deriveColumnMappingStatus, deriveStatus } from "../runtime/derive"
 import { isAccessInsufficientError } from "../runtime/api"
 import type { GristCellIssue } from "../runtime/cells"
+import type { GristCell } from "./grist-cell"
 import type { GristRuntimeState } from "../runtime/runtime"
 import type { GristColumnsToMap, GristWidgetInteraction } from "../types"
 import { errorText } from "./grist-error-text"
@@ -131,7 +132,7 @@ export function getGristSdkAlerts(
       ? formatChrome(t.cellIssueColumn, { column: first.column, row: first.rowId })
       : formatChrome(t.cellIssueRow, { row: first.rowId })
     const more = cellIssues.length > 1 ? formatChrome(t.cellIssueMore, { n: cellIssues.length - 1 }) : ""
-    out.push(alert("cell-issues", formatChrome(t.cellIssues, { where, message: first.message, more })))
+    out.push(alert("cell-issues", formatChrome(t.cellIssues, { where, message: issueText(first, t), more })))
   }
 
   // Only for a widget that can't work without the link: most work unlinked,
@@ -148,6 +149,12 @@ export function getGristSdkAlerts(
 
   const suppressed = widget.suppressAlerts ?? []
   return out.filter((a) => !suppressed.includes(a.kind))
+}
+
+/** A cell's own fault in these words; a rule of the widget's schema has its author's. */
+function issueText({ value, message }: GristCellIssue, t: GristChromeMessages): string {
+  const cell = Object(value) as Partial<GristCell>
+  return cell.kind === "error" ? formatChrome(t.cellIssueError, { name: cell.name! }) : cell.kind === "misfit" ? formatChrome(t.cellIssueMisfit, { text: cell.text! }) : message
 }
 
 /** @internal The alerts for the widget under the nearest `<GristWidgetProvider>`; [] outside one. */

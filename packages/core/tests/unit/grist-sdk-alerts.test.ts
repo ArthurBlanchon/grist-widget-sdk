@@ -28,8 +28,8 @@ describe("getGristSdkAlerts", () => {
   it("reports a refused write or read as an access problem, any other failed write as itself", () => {
     expect(kinds(ready({ actionError: "Access not granted. Current access level read table" }))).toEqual(["access-insufficient"])
     expect(kinds(ready({ readError: "RPC_ONCALL_ERROR Access denied" }))).toEqual(["access-insufficient"])
-    const [alert] = getGristSdkAlerts(ready({ actionError: "Invalid row id" }), {})
-    expect(alert).toMatchObject({ kind: "action-error", message: "Invalid row id", ariaRole: "alert" })
+    const [alert] = getGristSdkAlerts(ready({ actionError: "Invalid table id" }), {})
+    expect(alert).toMatchObject({ kind: "action-error", message: "Invalid table id", ariaRole: "alert" })
   })
 
   it("says a widget that writes can't on a document open read-only; a widget that reads needs no word", () => {

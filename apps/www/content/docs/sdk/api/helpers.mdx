@@ -115,10 +115,16 @@ resolveGristFormulaKind({ type: "Text", isFormula: false })                     
 
 ### `gristErrorText(error)`
 
-Why a call to Grist failed, for a person to read. Grist's words are in
-English; when the document's access rules refuse, a sentence in the widget's
-language comes first: "The document's access rules don't allow it (Blocked by
-table update access rules)."
+Why a call to Grist failed, for a person to read, in the widget's language:
+
+- "You may only read this document.";
+- "Someone changed it meanwhile (Status).", for a write given `seen`;
+- "The row isn't in the table any more.";
+- "The document's access rules hide it from you (Status).", or "don't allow it"
+  with Grist's own words after it.
+
+Anything else is in Grist's words, which are in English. `error.message` is
+always in English, with more detail: what the cell holds now, the row's number.
 
 ```tsx
 import { gristErrorText, useGrist } from "grist-widget-sdk"

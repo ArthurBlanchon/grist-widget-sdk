@@ -5,7 +5,7 @@ import { useChromeMessages } from "../sdk/chrome-messages"
 import { savedNow } from "./chrome/about-saved"
 import { tokens } from "./chrome/tokens"
 import { afterListeners, submitFormsInBlockedFrame } from "./form-submission"
-import { SAVED, thisPage } from "./saved"
+import { PAGE, SAVED } from "./saved"
 
 /** What a blocked link says: its address is copied, or is there to copy, or it has none to open elsewhere. Or `text`, first, right after the widget was saved. */
 type Notice = { said: "linkCopied" | "linkBlocked" } | { said: "linkAddress"; address: string } | { text: string }
@@ -21,7 +21,7 @@ type Notice = { said: "linkCopied" | "linkBlocked" } | { said: "linkAddress"; ad
 export function BlockedFrame() {
   const { locale, t } = useChromeMessages()
   // Said to whoever opens it within the minute: they saw the widget reload.
-  const [notice, setNotice] = useState<Notice | null>(() => (SAVED && Date.now() - (thisPage().at ?? 0) < 60_000 ? { text: savedNow(locale) } : null))
+  const [notice, setNotice] = useState<Notice | null>(() => (SAVED && Date.now() - (PAGE.at ?? 0) < 60_000 ? { text: savedNow(locale) } : null))
   const box = useRef<HTMLParagraphElement>(null)
 
   useEffect(() => {

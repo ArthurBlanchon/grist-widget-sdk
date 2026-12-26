@@ -8,7 +8,7 @@
  * address, kept in the options with the access, the mapping and the settings,
  * while they hold a page: going back only takes the page out.
  */
-import type { GristRequiredAccess } from "../sdk"
+import type { GristContextValue } from "../sdk/use-grist"
 import { parseDeployPath } from "./deploy-path"
 import type { ReleasedVersion } from "./released-versions"
 
@@ -28,17 +28,28 @@ export class SavedError extends Error {
 }
 
 /** The room the build leaves in the page (create-grist-widget's src/saved.mjs): for its address and the time, and for its site, in its policy. */
-const MARK = 'data-saved="'
+const MARK = 'data-saved=""'
+const mark = (address: string, at: number) => `data-saved="${address} ${at}"`
 const SITE = "https://site.invalid"
 
 /** The folder a page's address is in: `https://site/widget/v0/`, with or without its last slash, `index.html` or parameters. */
-const folder = (url: string) => url.replace(/[?#].*/, "").replace(/(\/index\.html|\/)?$/, "/")
+function folder(url: string): string {
+  const at = new URL(url)
+  at.search = at.hash = ""
+  at.pathname = at.pathname.replace(/(\/index\.html|\/)?$/, "/")
+  return at.href
+}
 
-/** This page: its address, or the one it was saved from, and when. */
-export function thisPage(): { address: string; at: number | null } {
+function readPage(): { address: string; at: number | null } {
   const [address, at] = document.querySelector<HTMLElement>("[data-saved]")?.dataset.saved?.split(" ") ?? []
   return address ? { address, at: Number(at) } : { address: folder(location.href), at: null }
 }
+
+/**
+ * This page: its address, or the one it was saved from, and when. Read before
+ * the widget draws anything: a document's text can hold HTML.
+ */
+export const PAGE = SAVED ? readPage() : { address: "", at: null }
 
 async function read<T>(url: string): Promise<T> {
   const answer = await fetch(url, { cache: "no-store" }).catch(() => null)
@@ -67,60 +78,75 @@ const newerFirst = (a: string, b: string) => b.localeCompare(a, "en", { numeric:
 export type Offer = { version: string; at: string; major: boolean }
 
 /**
- * The versions newer than this one: the newest of its major, then the newest
- * of all when that is another major. From the site's `versions.json`; a copy
+ * The final versions newer than this one: the newest of its major, then the
+ * newest of all when that is another major. From the site's `versions.json`; a copy
  * hosted without one has what its own address serves.
  */
-export async function newerVersions(address: string, version = VERSION): Promise<Offer[]> {
+export async function newerVersions(address = PAGE.address, version = VERSION): Promise<Offer[]> {
   const base = new URL(parseDeployPath(new URL(address).pathname).basePath, address).href
   const served = await read<ReleasedVersion[]>(`${base}versions.json`).then(
     (list) => list.map((v) => ({ version: v.version, at: `${base}${v.path ?? `v${v.version}/`}` })),
     async () => [{ version: (await pageAt(address)).version, at: address }]
   )
-  const newer = served.filter((v) => newerFirst(v.version, version) < 0).sort((a, b) => newerFirst(a.version, b.version))
+  const newer = served.filter((v) => !v.version.includes("-") && newerFirst(v.version, version) < 0).sort((a, b) => newerFirst(a.version, b.version))
   const same = newer.find((v) => major(v.version) === major(version))
   const next = newer.find((v) => major(v.version) !== major(version))
   return [...(same ? [{ ...same, major: false }] : []), ...(next ? [{ ...next, major: true }] : [])]
+}
+
+/** Whether an address is this page's: the site sends an older version's, `/0.5.0/`, on to its major's, `/v0/`. */
+function leadsHere(url: string): boolean {
+  const at = folder(url)
+  return at === PAGE.address || at.replace(/\/(\d+)\.\d+\.\d+\/$/, "/v$1/") === PAGE.address
 }
 
 const SECTIONS = "_grist_Views_section"
 type Options = { customView?: string; html?: string }
 type CustomView = { url?: string | null; widgetDef?: { url?: string } | null; access?: string }
 
-/** Rewrites every place the widget has in the document, wherever this page is one of them: Grist doesn't say which one. */
-async function rewrite(change: (options: Options) => { parentKey: string; options: Options }, access: GristRequiredAccess): Promise<void> {
-  const { address, at } = thisPage()
+/**
+ * Writes `html` in the widget's places in the document, or takes it out of
+ * them: every place at this page's address or, once saved, the ones saved with
+ * it. Grist doesn't say which of them this page is. `address`: theirs from now on.
+ */
+async function rewrite({ runtime, api }: GristContextValue, html?: string, address = PAGE.address): Promise<void> {
+  const reads = runtime.options.requiredAccess !== "full"
   const table = await grist.docApi.fetchTable(SECTIONS)
   const actions = table.id!.flatMap((id, i) => {
-    let options: Options
-    let view: CustomView
     try {
-      options = JSON.parse(String(table.options![i] || "{}")) as Options
-      view = JSON.parse(options.customView || "{}") as CustomView
+      const options = JSON.parse(String(table.options![i])) as Options
+      const view = JSON.parse(options.customView!) as CustomView
+      if (table.parentKey![i] !== (PAGE.at ? "creator" : "custom")) return []
+      if (PAGE.at ? !options.html!.includes(mark(PAGE.address, PAGE.at)) : !leadsHere(view.url || view.widgetDef!.url!)) return []
+      const change = {
+        // A widget that only reads was given full access for this write alone.
+        ...(reads && view.access === "full" ? { access: runtime.options.requiredAccess ?? "read table" } : {}),
+        // As Grist does when someone types an address in the place of a gallery's widget.
+        ...(address === PAGE.address ? {} : { url: address, widgetId: null, pluginId: "", widgetDef: null }),
+      }
+      if (Object.keys(change).length) options.customView = JSON.stringify({ ...view, ...change })
+      return [["UpdateRecord", SECTIONS, id, { parentKey: html ? "creator" : "custom", options: JSON.stringify({ ...options, html }) }]]
     } catch {
-      return []
+      return [] // Not a custom widget's options.
     }
-    const kind = table.parentKey![i]
-    const here = at ? kind === "creator" && options.html?.includes(`${MARK}${address} `) : kind === "custom" && folder(view.url || view.widgetDef?.url || "") === address
-    if (!here) return []
-    // A widget that only reads was given full access for this write alone.
-    if (access !== "full") options.customView = JSON.stringify({ ...view, access })
-    const row = change(options)
-    return [["UpdateRecord", SECTIONS, id, { ...row, options: JSON.stringify(row.options) }]]
   })
   if (!actions.length) throw new SavedError("notFound")
-  await grist.docApi.applyUserActions(actions)
+  await api.applyActions(actions, { alert: false })
 }
 
-/** Saves the version served at `from` in the document, in the place of the address or of the version saved there. */
-export async function save(access: GristRequiredAccess, from?: string): Promise<void> {
-  const { address, at } = thisPage()
+/**
+ * Saves the version offered, or the one at the widget's address, in the
+ * document. Another major's takes the address to its own, `/v0/` to `/v1/`,
+ * unless it is what the address itself now serves.
+ */
+export async function save(connection: GristContextValue, offer?: Offer): Promise<void> {
   // Before 1.7.22, Grist shows nothing in the place of a page it holds.
-  if (!at && Number((await grist.docApi.fetchTable("_grist_DocInfo")).schemaVersion![0]) < 47) throw new SavedError("oldGrist")
-  const page = await pageAt(from ?? address)
-  const html = page.html.replace(SITE, new URL(address).origin).replace(MARK, () => `${MARK}${address} ${Date.now()}`)
-  await rewrite((options) => ({ parentKey: "creator", options: { ...options, html } }), access)
+  if (!PAGE.at && Number((await grist.docApi.fetchTable("_grist_DocInfo")).schemaVersion![0]) < 47) throw new SavedError("oldGrist")
+  const at = offer?.at ?? PAGE.address
+  const page = await pageAt(at)
+  const address = at === PAGE.address ? at : PAGE.address.replace(/\/v\d+\/$/, `/v${major(page.version)}/`)
+  await rewrite(connection, page.html.replace(SITE, new URL(address).origin).replace(MARK, () => mark(address, Date.now())), address)
 }
 
 /** Back to the widget's address. */
-export const leave = (access: GristRequiredAccess) => rewrite((options) => ({ parentKey: "custom", options: { ...options, html: undefined } }), access)
+export const leave = (connection: GristContextValue) => rewrite(connection)

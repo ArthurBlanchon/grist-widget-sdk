@@ -4,89 +4,105 @@
  */
 import { afterEach, expect, it, vi } from "vitest"
 
-import { leave, newerVersions, save } from "../../src/app/saved"
+import type { GristContextValue } from "../../src/sdk/use-grist"
 
-const ADDRESS = "http://localhost:3000/widgets/board/v0/"
-const PAGE = '<meta content="connect-src https://site.invalid" /><script id="build" data-saved=""></script>'
+const BASE = "http://localhost:3000/widgets/board/"
+const ADDRESS = `${BASE}v0/`
+const FILE = '<meta content="connect-src https://site.invalid" /><script data-saved=""></script>'
 const sha256 = async (text: string) =>
   Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))), (b) => b.toString(16).padStart(2, "0")).join("")
+const file = async (version: string) => ({ version, sha256: await sha256(FILE), html: FILE })
 
-/** The site: a path answers its JSON, any other nothing. */
+/** The widget's module as a page loads it: at an address, or from the document (`html`). */
+async function opened(at: { html: string } | string) {
+  document.body.innerHTML = typeof at === "string" ? "" : at.html
+  if (typeof at === "string") window.history.replaceState(null, "", at)
+  vi.stubGlobal("__WIDGET_SAVED__", "on a click")
+  vi.stubGlobal("__WIDGET_VERSION__", "0.2.0")
+  vi.resetModules()
+  return import("../../src/app/saved")
+}
+
+/** The site: a path under the widget's answers its JSON, any other nothing. */
 function site(files: Record<string, unknown>) {
   vi.stubGlobal("fetch", async (url: string) => {
-    const body = files[url.replace("http://localhost:3000/widgets/board/", "")]
+    const body = files[url.replace(BASE, "")]
     return { ok: body !== undefined, json: async () => body }
   })
 }
 
 const view = (url: string, more = {}) => JSON.stringify({ mode: "url", url, access: "full", columnsMapping: { Title: 3 }, widgetOptions: { order: [1] }, ...more })
-/** The document's sections, as `[parentKey, options]`, their row ids from 1; what the widget writes there is returned. */
-function documentWith(...sections: [string, object][]) {
-  const applyUserActions = vi.fn(async (actions: unknown[][]) => actions)
+
+type Written = [string, string, number, { parentKey: string; options: string }][]
+
+/** The document's sections, as `[parentKey, options]`, their row ids from 1, and a widget there that needs `requiredAccess`. `written()`: the one write it made. */
+function documentWith(sections: [string, object][], requiredAccess: "full" | "read table" = "full", schemaVersion = 47) {
   const tables: Record<string, Record<string, unknown[]>> = {
     _grist_Views_section: { id: sections.map((_, i) => i + 1), parentKey: sections.map(([kind]) => kind), options: sections.map(([, options]) => JSON.stringify(options)) },
-    _grist_DocInfo: { id: [1], schemaVersion: [47] },
+    _grist_DocInfo: { id: [1], schemaVersion: [schemaVersion] },
   }
-  vi.stubGlobal("grist", { docApi: { fetchTable: async (id: string) => tables[id], applyUserActions } })
-  return applyUserActions
+  vi.stubGlobal("grist", { docApi: { fetchTable: async (id: string) => tables[id] } })
+  const applyActions = vi.fn(async (_actions: unknown[][]) => {})
+  const written = () => {
+    expect(applyActions).toHaveBeenCalledOnce()
+    return applyActions.mock.calls[0]![0] as Written
+  }
+  return { connection: { runtime: { options: { requiredAccess } }, api: { applyActions } } as unknown as GristContextValue, applyActions, written }
 }
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-  document.body.innerHTML = ""
-})
+afterEach(() => vi.unstubAllGlobals())
 
 it("saves and goes back in one write each, the widget's places and nothing else", async () => {
-  window.history.replaceState(null, "", "/widgets/board/v0/index.html?access=full")
-  site({ "v0/saved.json": { version: "0.2.0", sha256: await sha256(PAGE), html: PAGE } })
+  site({ "v0/saved.json": await file("0.2.0") })
   const mine = { customView: view(`${ADDRESS}?x=1`), chartType: "bar" }
-  const saving = documentWith(["record", {}], ["custom", mine], ["custom", { customView: view("https://other.example/v0/") }], ["custom", mine])
-  await save("full")
-  expect(saving).toHaveBeenCalledOnce()
-  const actions = saving.mock.calls[0]![0] as [string, string, number, { parentKey: string; options: string }][]
-  expect(actions.map(([, table, id, row]) => [table, id, row.parentKey])).toEqual([
+  const saving = documentWith([["record", {}], ["custom", mine], ["custom", { customView: view("https://other.example/v0/") }], ["custom", { customView: view(`${BASE}0.1.0/`) }]])
+  await (await opened("/widgets/board/v0/index.html?access=full")).save(saving.connection)
+  expect(saving.written().map(([, table, id, row]) => [table, id, row.parentKey])).toEqual([
     ["_grist_Views_section", 2, "creator"],
     ["_grist_Views_section", 4, "creator"],
   ])
-  const { html, ...kept } = JSON.parse(actions[0]![3].options) as { html: string }
+  const saved = JSON.parse(saving.written()[0]![3].options) as { html: string }
+  const { html, ...kept } = saved
   expect(kept).toEqual(mine)
   expect(html).toMatch(/connect-src http:\/\/localhost:3000".*data-saved="http:\/\/localhost:3000\/widgets\/board\/v0\/ \d+"/)
 
-  // Now as Grist runs it from the document, with another widget saved there too.
-  document.body.innerHTML = html
-  const leaving = documentWith(["creator", JSON.parse(actions[0]![3].options) as object], ["creator", { customView: "{}", html: html.replace("board", "gantt") }])
-  await leave("full")
-  expect(leaving.mock.calls).toEqual([[[["UpdateRecord", "_grist_Views_section", 1, { parentKey: "custom", options: JSON.stringify(mine) }]]]])
+  // Now as Grist runs it from the document, where another copy was saved at another time.
+  const leaving = documentWith([["creator", saved], ["creator", { ...mine, html: html.replace(/ \d+"/, ' 1"') }]])
+  await (await opened({ html })).leave(leaving.connection)
+  expect(leaving.written()).toEqual([["UpdateRecord", "_grist_Views_section", 1, { parentKey: "custom", options: JSON.stringify(mine) }]])
 })
 
-it("lowers the access a widget that only reads was given to save itself", async () => {
-  window.history.replaceState(null, "", "/widgets/board/v0/")
-  site({ "v0/saved.json": { version: "0.2.0", sha256: await sha256(PAGE), html: PAGE } })
-  const saving = documentWith(["custom", { customView: view(ADDRESS) }])
-  await save("read table")
-  const [[, , , row]] = saving.mock.calls[0]![0] as [[string, string, number, { options: string }]]
-  expect((JSON.parse(row.options) as { customView: string }).customView).toBe(view(ADDRESS, { access: "read table" }))
+it("lowers the access a widget that only reads was given to save itself, and raises none", async () => {
+  site({ "v0/saved.json": await file("0.2.0") })
+  const saving = documentWith([["custom", { customView: view(ADDRESS) }], ["custom", { customView: view(ADDRESS, { access: "none" }) }]], "read table")
+  await (await opened("/widgets/board/v0/")).save(saving.connection)
+  expect(saving.written().map(([, , , row]) => (JSON.parse(row.options) as { customView: string }).customView)).toEqual([view(ADDRESS, { access: "read table" }), view(ADDRESS, { access: "none" })])
 })
 
 it("writes nothing from a damaged file, nor in a Grist that couldn't show it", async () => {
-  window.history.replaceState(null, "", "/widgets/board/v0/")
-  site({ "v0/saved.json": { version: "0.2.0", sha256: await sha256(PAGE), html: `${PAGE} ` } })
-  const saving = documentWith(["custom", { customView: view(ADDRESS) }])
-  await expect(save("full")).rejects.toMatchObject({ why: "damaged" })
-  vi.stubGlobal("grist", { docApi: { ...grist.docApi, fetchTable: async () => ({ schemaVersion: [45] }) } })
-  await expect(save("full")).rejects.toMatchObject({ why: "oldGrist" })
-  expect(saving).not.toHaveBeenCalled()
+  site({ "v0/saved.json": { ...(await file("0.2.0")), html: `${FILE} ` } })
+  const { save } = await opened("/widgets/board/v0/")
+  const place: [string, object][] = [["custom", { customView: view(ADDRESS) }]]
+  const damaged = documentWith(place)
+  await expect(save(damaged.connection)).rejects.toMatchObject({ why: "damaged" })
+  const old = documentWith(place, "full", 45)
+  await expect(save(old.connection)).rejects.toMatchObject({ why: "oldGrist" })
+  expect([damaged.applyActions, old.applyActions].flatMap((write) => write.mock.calls)).toEqual([])
 })
 
-it("offers the newest version of its major, and another major as such", async () => {
-  const at = (path: string) => `http://localhost:3000/widgets/board/${path}`
-  site({ "versions.json": ["1.0.0", "0.10.0", "0.9.0", "0.2.0"].map((version) => ({ version, path: `${version}/` })) })
-  expect(await newerVersions(ADDRESS, "0.9.0")).toEqual([
-    { version: "0.10.0", at: at("0.10.0/"), major: false },
-    { version: "1.0.0", at: at("1.0.0/"), major: true },
-  ])
+it("offers the newest version of its major, and another major as such, whose address it then takes", async () => {
+  const { newerVersions, save } = await opened("/widgets/board/v0/")
+  site({ "versions.json": ["1.0.0", "1.0.0-beta.1", "0.10.0", "0.9.0", "0.2.0"].map((version) => ({ version, path: `${version}/` })), "1.0.0/saved.json": await file("1.0.0") })
+  const [update, next] = await newerVersions()
+  expect(update).toEqual({ version: "0.10.0", at: `${BASE}0.10.0/`, major: false })
+  expect(next).toEqual({ version: "1.0.0", at: `${BASE}1.0.0/`, major: true })
   expect(await newerVersions(ADDRESS, "1.0.0")).toEqual([])
+  const moving = documentWith([["custom", { customView: view(ADDRESS) }]])
+  await save(moving.connection, next)
+  const { html, customView } = JSON.parse(moving.written()[0]![3].options) as { html: string; customView: string }
+  expect(html).toContain(`data-saved="${BASE}v1/ `)
+  expect(JSON.parse(customView)).toMatchObject({ url: `${BASE}v1/`, columnsMapping: { Title: 3 } })
   // A folder hosted alone: what it serves now.
-  site({ "v0/saved.json": { version: "0.3.0", sha256: await sha256(PAGE), html: PAGE } })
-  expect(await newerVersions(ADDRESS, "0.2.0")).toEqual([{ version: "0.3.0", at: ADDRESS, major: false }])
+  site({ "v0/saved.json": await file("0.3.0") })
+  expect(await newerVersions()).toEqual([{ version: "0.3.0", at: ADDRESS, major: false }])
 })

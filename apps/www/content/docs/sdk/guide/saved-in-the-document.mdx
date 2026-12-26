@@ -17,8 +17,13 @@ document, which one Undo takes back; the mapping, the settings and the access
 stay. It needs full access: a widget that only reads is given it for that, and
 the save lowers it again.
 
+Saving reaches every copy of the widget at its address, on any page of the
+document; updating or returning, those saved together. The screen a widget
+shows when it stops working offers the update and the return too.
+
 - **It keeps its version** until someone installs a newer one, a security fix
-  included.
+  included. After a new major, its address is that major's: `/v0/` becomes
+  `/v1/`.
 - **Give the widget its own button** to its settings, calling
   [`w.openConfiguration()`](/docs/sdk/guide/widget-options): in the document,
   Grist's **Open configuration** does nothing.

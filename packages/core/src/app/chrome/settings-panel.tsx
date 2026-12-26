@@ -2,7 +2,7 @@ import { Suspense, useEffect, useId, useRef, type ComponentType, type CSSPropert
 
 import { useChromeMessages } from "../../sdk/chrome-messages"
 import { AboutWidget, WidgetCrashBoundary } from "./report-problem"
-import { tokens } from "./tokens"
+import { BUTTON_CSS, tokens } from "./tokens"
 
 /**
  * The Settings view's panel (settings-view.tsx), while the configuration is
@@ -121,14 +121,7 @@ const HEADER: CSSProperties = {
  */
 const HEADER_CSS = `
 .gws-settings-bar { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.5rem; }
-.gws-settings-button {
-  justify-self: start; white-space: nowrap; padding: 0.375rem 0.75rem;
-  border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: ${tokens.radius};
-  background: transparent; color: ${tokens.foreground}; font: inherit; font-weight: 500; cursor: pointer;
-}
-.gws-settings-button:disabled { opacity: 0.5; cursor: default; }
-.gws-settings-button:enabled:hover { background: var(--accent, rgb(0 0 0 / 0.05)); }
-.gws-settings-button:focus-visible { outline: 2px solid var(--ring, ${tokens.foreground}); outline-offset: 2px; }
+${BUTTON_CSS}
 .gws-settings-title { margin: 0; min-width: 0; font-size: var(--text-base, 1rem); font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }
 @container gws-settings (max-width: 22rem) {
   .gws-settings-bar { grid-template-columns: auto minmax(0, 1fr); }

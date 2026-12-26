@@ -2,9 +2,9 @@ import { Component, createContext, useContext, useId, type CSSProperties, type R
 
 import { useChromeMessages } from "../../sdk/chrome-messages"
 import { httpUrl } from "../../sdk/helpers/http-url"
-import { SAVED } from "../saved"
+import { PAGE, SAVED } from "../saved"
 import { SavedInDocument } from "./about-saved"
-import { pageStyle, tokens } from "./tokens"
+import { BUTTON_CSS, pageStyle, tokens } from "./tokens"
 
 /**
  * The widget's `reportUrl` (its declaration's), checked: http(s) only. The
@@ -89,6 +89,13 @@ function CrashScreen() {
         </button>
         <ReportProblemLink />
       </div>
+      {/* Its settings can't be opened from here, and no fix reaches a saved widget by itself. */}
+      {SAVED && PAGE.at ? (
+        <div style={{ fontSize: "0.875rem" }}>
+          <style>{BUTTON_CSS}</style>
+          <SavedInDocument />
+        </div>
+      ) : null}
     </div>
   )
 }

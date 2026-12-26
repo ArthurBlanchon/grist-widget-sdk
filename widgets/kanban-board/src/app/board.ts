@@ -16,12 +16,6 @@ export function boardColumns(order: readonly string[], statuses: readonly string
   return columns
 }
 
-/** The column next to `status` in direction `delta`, or null at the edge. */
-export function neighbour(columns: readonly string[], status: string, delta: -1 | 1): string | null {
-  const i = columns.indexOf(status) + delta
-  return i >= 0 && i < columns.length ? columns[i] : null
-}
-
 /**
  * Columns of the document that two of the widget's fields are mapped to at
  * once, with those fields. Reads work either way, but Grist can't tell which

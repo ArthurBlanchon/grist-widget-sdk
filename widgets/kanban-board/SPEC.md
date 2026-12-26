@@ -2,7 +2,7 @@
 slug: kanban-board
 title: Kanban board
 category: visualisation
-status: beta
+status: stable
 access: full
 csp: connect-src grist; object-src blob:
 bundle-kb: 176

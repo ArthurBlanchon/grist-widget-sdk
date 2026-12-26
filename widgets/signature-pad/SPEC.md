@@ -53,7 +53,8 @@ its panel, Data): while its section follows none, it says so.
   one.
 - **AC-7** Given an upload that fails, the widget shows the error once and
   the row is unchanged.
-- **AC-8** Given no selected row, the widget says so.
+- **AC-8** Given no selected row, the widget says so: the empty line of the
+  section it follows, or a client chosen there who has no row yet.
 - **AC-9** Given a browser that prefers French, the widget's text is in
   French.
   (no test: copy, and the language is picked once for every widget, a
@@ -61,12 +62,16 @@ its panel, Data): while its section follows none, it says so.
   `packages/core/tests/app/messages.test.tsx` and
   `widgets/_shared/i18n.test.ts`)
 - **AC-10** Given a signer's name that is HTML, it is shown as text.
-- **AC-11** Given a row that someone else signs or changes while the pad is
-  in use, the pad stays, and Save says so and writes nothing; Save again
-  replaces it.
+- **AC-11** Given a row that someone else signs or changes once its pad is
+  open, even before the first stroke, Save says so and writes nothing; Save
+  again replaces it. A pad with a signature on it stays meanwhile.
 - **AC-12** Given a Signature cell that the document's access rules hide
   from the person, or that holds something else than files, the widget says
   so and takes no signature: it would replace what the cell holds.
+- **AC-13** Given a signature that isn't saved, when another row is
+  selected, or none, and then the first one again, it is still on its pad,
+  with how its save went or goes. No other row shows it, nor is it saved to
+  another one. A signed row left with an empty pad shows its signature again.
 
 ## Standard criteria
 

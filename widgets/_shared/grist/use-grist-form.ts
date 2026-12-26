@@ -426,9 +426,10 @@ export function useRefOptions(columns: readonly GristColumnInfo[], asked = 0, la
 /**
  * A row with all its columns, each read by its real type: Grist sends only the
  * mapped columns of a section, and the widget may not say their types. Its table is read once, not at each
- * move of the cursor, and again when the section's rows change.
+ * move of the cursor, and again when the section's rows change. `gone`: the
+ * table was read, and has no such row.
  */
-export function useTableRow(rowId: number | null | undefined): { row: GristRow | null; error: string | null } {
+export function useTableRow(rowId: number | null | undefined): { row: GristRow | null; gone: boolean; error: string | null } {
   const { fetchRows, currentTableId: tableId, records } = useGrist()
   const [read, setRead] = useState<{ tableId: string; rows: ReadonlyMap<number, GristRow>; error: string | null } | null>(null)
   const wanted = typeof rowId === "number"
@@ -445,5 +446,6 @@ export function useTableRow(rowId: number | null | undefined): { row: GristRow |
     }
   }, [fetchRows, tableId, wanted, records])
   const own = read?.tableId === tableId ? read : null
-  return { row: (wanted && own?.rows.get(rowId)) || null, error: own?.error ?? null }
+  const row = (wanted && own?.rows.get(rowId)) || null
+  return { row, gone: Boolean(wanted && own && !own.error && !row), error: own?.error ?? null }
 }

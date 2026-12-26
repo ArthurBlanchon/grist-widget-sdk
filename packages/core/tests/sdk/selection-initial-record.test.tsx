@@ -8,9 +8,9 @@
  */
 
 import "@testing-library/jest-dom/vitest"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import React from "react"
-import { render, screen, waitFor } from "@testing-library/react"
+import { act, render, screen, waitFor } from "@testing-library/react"
 
 import {
   GristBoundary,
@@ -106,6 +106,39 @@ describe("selection initial record (regression)", () => {
         expect(screen.getByTestId("view")).toHaveTextContent("row:2")
       })
     } finally {
+      emulator.dispose()
+    }
+  })
+
+  it("leaves the row before when Grist's cursor is on none, and one that comes late", async () => {
+    resetGristTestIsolation()
+    const emulator = createGristEmulator({ document: presets.todoList() })
+    const listen = vi.spyOn(grist, "on")
+    try {
+      render(
+        <GristWidgetProvider options={{ requiredAccess: "read table" }}>
+          <SelectionProbe />
+        </GristWidgetProvider>
+      )
+      await waitFor(() => expect(screen.getByTestId("record-id")).toHaveTextContent("1"))
+      const message = (rowId: unknown) =>
+        act(async () => {
+          for (const [event, told] of listen.mock.calls) if (event === "message") told({ tableId: "Tasks", rowId, dataChange: true })
+        })
+      await message(2)
+      await waitFor(() => expect(screen.getByTestId("record-id")).toHaveTextContent("2"))
+      // A summary table has no empty line: no row at all, and Grist's plugin API says nothing.
+      await message(undefined)
+      expect([screen.getByTestId("mode").textContent, screen.getByTestId("record-id").textContent]).toEqual(["empty", ""])
+      await message(1)
+      await waitFor(() => expect(screen.getByTestId("record-id")).toHaveTextContent("1"))
+      // The answer about row 2, once the cursor is on the empty line.
+      await message("new")
+      await act(async () => emulator.selectRow("new"))
+      await act(async () => emulator.selectRow(2))
+      expect([screen.getByTestId("mode").textContent, screen.getByTestId("record-id").textContent]).toEqual(["new-row", ""])
+    } finally {
+      listen.mockRestore()
       emulator.dispose()
     }
   })

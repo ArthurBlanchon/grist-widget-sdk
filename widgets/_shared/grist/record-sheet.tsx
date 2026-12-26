@@ -15,7 +15,7 @@ import { messages } from "./messages"
 
 type Text = (key: RecordSheetKey, vars?: Readonly<Record<string, string | number>>) => string
 /** The words only the widget can write, about what its rows are (a card, a task); the sheet says the others itself (messages.ts). */
-export type RecordSheetKey = "panelHint" | "panelReadOnly" | "deleteAsk" | "deleteConfirm" | "readFailed"
+export type RecordSheetKey = "panelHint" | "panelReadOnly" | "panelGone" | "deleteAsk" | "deleteConfirm" | "readFailed"
 
 /**
  * A row in a side panel (the Kanban board's card, the Gantt chart's task),
@@ -26,7 +26,7 @@ export type RecordSheetKey = "panelHint" | "panelReadOnly" | "deleteAsk" | "dele
  * focus goes back to what opened it.
  */
 export function RecordSheet({
-  title,
+  title: called,
   rowId,
   columns: { columns, error: noColumns },
   onClose,
@@ -38,23 +38,25 @@ export function RecordSheet({
   /** The table's columns (`useTableColumns`): the settings say which the form shows. */
   columns: TableColumns
   onClose: () => void
-  onDelete: () => Promise<unknown>
+  onDelete: (title: string) => Promise<unknown>
   t: Text
 }) {
   const { readOnly } = useGrist()
   const g = useMessages(messages)
-  const { row, error: unread } = useTableRow(rowId)
+  // As it was called when it opened: the section may not show the row any more.
+  const [title] = useState(called)
+  const { row, gone, error: unread } = useTableRow(rowId)
   const form = useGristForm(row, [...columns.values()])
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [asking, setAsking] = useState(false)
-  const said = error ?? (unread ? t("readFailed", { error: unread }) : noColumns)
+  const said = error ?? (unread ? t("readFailed", { error: unread }) : gone ? t("panelGone") : noColumns)
 
   async function remove() {
     setDeleting(true)
     setError(null)
     try {
-      await onDelete()
+      await onDelete(title)
       onClose()
     } catch (err) {
       setError(gristErrorText(err))
@@ -68,7 +70,7 @@ export function RecordSheet({
         <form className="flex min-h-0 flex-1 flex-col" aria-busy={form.saving || deleting}>
           <SheetHeader className="border-b pr-12">
             <SheetTitle className="truncate">{title}</SheetTitle>
-            <SheetDescription>{readOnly ? t("panelReadOnly") : t("panelHint")}</SheetDescription>
+            {gone ? null : <SheetDescription>{readOnly ? t("panelReadOnly") : t("panelHint")}</SheetDescription>}
           </SheetHeader>
           <SheetClose render={<Button type="button" size="icon-sm" variant="ghost" className="absolute top-3 right-3" aria-label={g("close")} />}>
             <XIcon />
@@ -87,7 +89,7 @@ export function RecordSheet({
               </p>
             ) : null}
           </div>
-          {readOnly ? null : (
+          {readOnly || gone ? null : (
             <SheetFooter className="flex-row flex-wrap items-center border-t">
               {asking ? (
                 <>

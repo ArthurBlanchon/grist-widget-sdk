@@ -351,7 +351,7 @@ describe("AC-14, AC-15 a task's row in the side panel, its fields set in the set
     expect(await screen.findByRole("dialog", { name: "Permit" })).toBeInTheDocument()
   })
 
-  it("AC-14 shows a column added in Grist, and closes for good when its task leaves the chart", async () => {
+  it("AC-14 shows a column added in Grist, and keeps what is typed when its task leaves the chart", async () => {
     const { emulator } = setup()
     await findBar("Survey")
     // A column added in Grist after the chart opened: the next panel opened has it.
@@ -361,12 +361,12 @@ describe("AC-14, AC-15 a task's row in the side panel, its fields set in the set
     fireEvent.click(bar("Survey"))
     const panel = within(await screen.findByRole("dialog", { name: "Survey" }))
     await waitFor(() => expect(panel.getByLabelText("Notes")).toBeInTheDocument())
-    // Its dates cleared, then put back: the task leaves the chart, and its panel doesn't come back with it.
+    fireEvent.change(panel.getByLabelText("Notes"), { target: { value: "With the surveyor" } })
     act(() => emulator.mutate.updateRow("Table1", 1, { Start: null }))
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
-    act(() => emulator.mutate.updateRow("Table1", 1, { Start: day(3, 2) }))
-    await findBar("Survey")
-    expect(screen.queryByRole("dialog")).toBeNull()
+    await waitFor(() => expect(screen.queryByRole("button", { ...named("Survey"), hidden: true })).toBeNull())
+    expect(screen.getByRole("dialog", { name: "Survey" })).toBeInTheDocument()
+    fireEvent.click(panel.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(emulator.state.tables.get("Table1")!.rows.find((r) => r.id === 1)!.Notes).toBe("With the surveyor"))
   })
 
   it("AC-14 saves the cells changed, and only them; a drag doesn't open the panel", async () => {

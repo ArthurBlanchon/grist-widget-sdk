@@ -130,9 +130,6 @@ export default function App() {
     return { tasks: out, skipped: missing }
   }, [w.mappedRecords, held, sequenceCol, t])
 
-  // A task gone from the chart (deleted, or its dates cleared) closes its panel, which doesn't come back with it.
-  if (openId !== null && !tasks.some((task) => task.id === openId)) setOpenId(null)
-
   // Every task is on the chart; only the rows in view are drawn (GanttVirtualRows).
   const groups = useMemo(() => buildGroups(tasks, styles), [tasks, styles])
   const rows = useMemo(() => chartRows(groups, Boolean(groupCol)), [groups, groupCol])

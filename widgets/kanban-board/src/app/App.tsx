@@ -73,8 +73,8 @@ export default function App() {
   const t = useMessages(messages)
   const g = useMessages(shared)
   const [error, setError] = useState<string | null>(null)
-  // The selected card's row, open in the side panel.
-  const [panelOpen, setPanelOpen] = useState(false)
+  // The card open in the side panel, wherever Grist's cursor goes meanwhile: what is typed there is this card's.
+  const [openId, setOpenId] = useState<number | null>(null)
 
   const tableId = w.currentTableId
   const [schemaVersion, setSchemaVersion] = useState(0)
@@ -258,7 +258,7 @@ export default function App() {
   /** Selects the card and opens its row in the side panel. */
   function openCard(card: Card) {
     void w.setCursorPosition({ rowId: card.id })
-    setPanelOpen(true)
+    setOpenId(card.id)
   }
 
   /** A new row in `status`'s column, at its end, then selected; the box stays open for the next. */
@@ -515,16 +515,15 @@ export default function App() {
           {moreColumns}
         </div>
       )}
-      {panelOpen && w.record ? (
+      {openId !== null ? (
         <RecordSheet
-          key={w.record.id}
-          title={fromRows.find((c) => c.id === w.record?.id)?.title ?? t("untitled")}
-          rowId={w.record.id}
+          key={openId}
+          title={fromRows.find((c) => c.id === openId)?.title ?? t("untitled")}
+          rowId={openId}
           columns={table}
-          onClose={() => setPanelOpen(false)}
-          onDelete={async () => {
-            const title = fromRows.find((c) => c.id === w.record?.id)?.title ?? ""
-            await w.table.destroy(w.record!.id)
+          onClose={() => setOpenId(null)}
+          onDelete={async (title) => {
+            await w.table.destroy(openId)
             setAnnouncement(t("deleted", { title }))
           }}
           t={t}

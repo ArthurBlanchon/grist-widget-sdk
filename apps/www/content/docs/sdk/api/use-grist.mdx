@@ -57,11 +57,11 @@ widget says what to change in Grist.
 
 | Member | Type | Notes |
 | --- | --- | --- |
-| `record` | `GristRow \| null` | The selected row, `{ id, cells }`: its [cells](/docs/sdk/api/helpers#readgristcellraw-type) under their real column ids. |
+| `record` | `GristRow \| null` | The selected row, `{ id, cells }`: its [cells](/docs/sdk/api/helpers#readgristcellraw-type) under their real column ids. `null` when Grist's cursor is on no row: on the empty line at the end of a table (`"new-row"`), or when a filter or a link leaves the section without a row, as a client who has no order yet does. |
 | `records` | `GristRow[] \| null` | The section's rows (what its filters show). A new array each time Grist sends them again, even for a column that isn't mapped: an effect on it can read the table again. |
 | `mode` | `"empty" \| "row" \| "new-row"` | No row, a row, or the add-row placeholder. |
 | `currentTableId` | `string \| null` | The section's table. |
-| `recordChosen` | `boolean \| null` | Whether `record` is the row someone chose in the section this one follows (Grist's **Select by**). `false` without such a link, or when it only filters this section, as a project does for its tasks: `record` is then a row of this section's own, the first at the start; and `false` in `"new-row"` mode, where `record` is still the row before. A widget that selects several rows there (`setLinkedRowSelection`) filters this section too, and Grist doesn't tell it apart: it stays `true`, with the first of them as `record`. `null` while Grist doesn't say, and in a Grist too old to (1.7.10). |
+| `recordChosen` | `boolean \| null` | Whether `record` is the row someone chose in the section this one follows (Grist's **Select by**). `false` without such a link, or when it only filters this section, as a project does for its tasks: `record` is then a row of this section's own, the first at the start; and `false` when no row is selected. A widget that selects several rows there (`setLinkedRowSelection`) filters this section too, and Grist doesn't tell it apart: it stays `true`, with the first of them as `record`. `null` while Grist doesn't say, and in a Grist too old to (1.7.10). |
 | `mappings` | `GristWidgetColumnMap` | Declared name → the Grist column id(s) mapped to it. |
 | `columnMappingStatus` | `{ ok, pending?, missing, emptyMultiples }` | `pending` until Grist reports mappings; `ok` once every required column is mapped. |
 | `mappedRecord` | `TMapped \| null` | The selected row under declared names: `id`, each mapped column's plain value (a list of them for `allowMultiple`), and the `cells` behind them; `null` while a required column isn't mapped. See [Typed reads](/docs/sdk/guide/typing). |

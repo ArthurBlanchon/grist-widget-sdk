@@ -352,6 +352,9 @@ describe("mode", () => {
     await waitFor(() => expect(w().mode).toBe("row"))
     await settle(() => emulator.selectRow("new"))
     await waitFor(() => expect(w().mode).toBe("new-row"))
+    // Not the row before, which a widget would show, and write to, as if it were chosen.
+    expect([w().record, w().mappedRecord]).toEqual([null, null])
+    await settle(() => expect(w().updateRecord({ title: "x" })).rejects.toThrow("no row is selected"))
     await settle(() => emulator.selectRow(null))
     await waitFor(() => expect(w().mode).toBe("empty"))
   })
@@ -373,7 +376,7 @@ describe("recordChosen", () => {
     await waitFor(() => expect(w().recordChosen).toBe(chosen))
   })
 
-  it("is false on the empty line, where `record` is still the row before", async () => {
+  it("is false on the empty line", async () => {
     const linking = { asTarget: "Cursor:Reference", asSource: null }
     const { w, emulator } = renderProbe({}, { emulator: { widgetInteraction: { access_level: "read table", linking } } })
     await untilReady(w)

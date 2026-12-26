@@ -37,7 +37,7 @@ export default function App() {
 | --- | --- |
 | `w.mappedRecord` | The selected row under your declared names, typed, or `null` ([Declare and map columns](/docs/sdk/guide/column-mapping)). |
 | `w.mappedRecords` | The section's rows (its filters, its order) the same way. |
-| `w.mode` | `"row"` when a row is selected, `"empty"` when none is, `"new-row"` on the blank line Grist adds at the end. |
+| `w.mode` | `"row"` when a row is selected, `"empty"` when none is, `"new-row"` on the blank line Grist adds at the end, where Grist also is when the section shows no row. `w.record` is null in both. |
 | `w.record`, `w.records` | The same rows as cells, `{ id, cells }`, under the table's own column ids. |
 | `w.widgetOptions` | The widget's saved options ([Widget options](/docs/sdk/guide/widget-options)). |
 

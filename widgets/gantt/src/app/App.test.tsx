@@ -377,8 +377,15 @@ describe("AC-14, AC-15 a task's row in the side panel, its fields set in the set
     fireEvent.mouseUp(document, { clientX: 40, clientY: 10 })
     fireEvent.click(handle)
     expect(screen.queryByRole("dialog")).toBeNull()
-    // A moment later, a click opens it, a press that moved a little too.
+    // Nor when Escape ended the drag, and the release comes a moment later.
+    fireEvent.mouseDown(handle, { button: 0, clientX: 10, clientY: 10 })
+    fireEvent.mouseMove(document, { clientX: 40, clientY: 10 })
+    await waitFor(() => expect(handle).toHaveAttribute("aria-pressed", "true"))
+    fireEvent.keyDown(document, { code: "Escape" })
     await new Promise((resolve) => setTimeout(resolve, 150))
+    fireEvent.click(handle)
+    expect(screen.queryByRole("dialog")).toBeNull()
+    // A click opens it, a press that moved a little too.
     fireEvent.mouseDown(handle, { button: 0, clientX: 10, clientY: 10 })
     fireEvent.mouseMove(document, { clientX: 17, clientY: 10 })
     fireEvent.mouseUp(document, { clientX: 17, clientY: 10 })

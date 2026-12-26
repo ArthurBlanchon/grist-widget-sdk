@@ -381,21 +381,12 @@ type GanttFeatureItemCardProps = Pick<GanttFeature, "id" | "name" | "status"> & 
 const GanttFeatureItemCard: FC<GanttFeatureItemCardProps> = ({ id, name, status, dates, width, room, onOpen }) => {
   const [, setDragging] = useGanttDragging();
   const { attributes, isDragging, listeners, setNodeRef } = useDraggable({ id });
-  // A drag ends with a click on the bar, which dnd-kit swallows: the click
-  // that follows a drag, within a moment, doesn't open the bar either.
+  // Whether the last press on the bar dragged it: its click, however late after Escape, doesn't open the bar.
   const dragged = useRef(false);
 
   useEffect(() => {
     setDragging(isDragging);
-    if (isDragging) {
-      dragged.current = true;
-      return;
-    }
-    if (!dragged.current) return;
-    const timer = setTimeout(() => {
-      dragged.current = false;
-    }, 100);
-    return () => clearTimeout(timer);
+    if (isDragging) dragged.current = true;
   }, [isDragging, setDragging]);
 
   const label = [name, dates, status.name].filter(Boolean).join(", ");
@@ -417,6 +408,9 @@ const GanttFeatureItemCard: FC<GanttFeatureItemCardProps> = ({ id, name, status,
       style={{ backgroundColor: status.color, color: status.textColor }}
       title={label}
       {...listeners}
+      onMouseDownCapture={() => {
+        dragged.current = false;
+      }}
       onClick={() => {
         if (!dragged.current) onOpen(id);
       }}

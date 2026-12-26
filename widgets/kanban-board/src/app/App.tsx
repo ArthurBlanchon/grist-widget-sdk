@@ -141,6 +141,10 @@ export default function App() {
   )
   const hasPosition = typeof w.mappings.Position === "string" && w.mappings.Position !== ""
   const [dropAt, setDropAt] = useState<DropAt | null>(null)
+  const endDrag = () => {
+    setDragged(null)
+    setDropAt(null)
+  }
   // The Status column itself: a Choice column's choices give the board its columns, in their order and colours.
   const tableId = w.currentTableId
   const statusColId = typeof w.mappings.Status === "string" ? w.mappings.Status : null
@@ -271,7 +275,7 @@ export default function App() {
 
   const [announcement, setAnnouncement] = useState("")
   // The last move from the keyboard, until Grist answers.
-  const lastMove = useRef<Promise<boolean> | null>(null)
+  const lastMove = useRef<{ id: number; done: Promise<boolean> } | null>(null)
   /** Tells a screen reader what a move did, once Grist has taken it: a refused one shows its error. */
   const say = (text: string) => (done: boolean) => {
     if (done) setAnnouncement(text)
@@ -445,17 +449,16 @@ export default function App() {
   }, [cards])
 
   /** Tells a move from the keyboard once Grist has taken it. */
-  function tellMove(move: Promise<boolean>, text: string) {
-    lastMove.current = move
-    void move.then((done) => {
-      say(text)(done)
-      if (lastMove.current === move) lastMove.current = null
+  function tellMove({ id }: Card, done: Promise<boolean>, text: string) {
+    lastMove.current = { id, done }
+    void done.then(say(text)).then(() => {
+      if (lastMove.current?.done === done) lastMove.current = null
     })
   }
 
   /** Tells where a card was left: at once, or once Grist has taken the move that brought it there. */
-  function tellPlace(text: string) {
-    if (lastMove.current) void lastMove.current.then(say(text))
+  function tellPlace({ id }: Card, text: string) {
+    if (lastMove.current?.id === id) void lastMove.current.done.then(say(text))
     else setAnnouncement(text)
   }
 
@@ -468,21 +471,21 @@ export default function App() {
       const beforeId = key === "ArrowUp" ? column[i - 1]?.id : i + 1 < column.length ? (column[i + 2]?.id ?? null) : undefined
       if (beforeId === undefined) return
       focusAfterMove.current = { id: card.id, status: card.status }
-      tellMove(moveCard(card, card.status, beforeId), t(key === "ArrowUp" ? "movedUp" : "movedDown", { title: card.title }))
+      tellMove(card, moveCard(card, card.status, beforeId), t(key === "ArrowUp" ? "movedUp" : "movedDown", { title: card.title }))
       return
     }
     const target = neighbour(shownColumns, card.status, key === "ArrowLeft" ? -1 : 1)
     if (target === null || refPending) return
     focusAfterMove.current = { id: card.id, status: target }
-    tellMove(moveCard(card, target), t("moved", { title: card.title, status: target || t("noStatus") }))
+    tellMove(card, moveCard(card, target), t("moved", { title: card.title, status: target || t("noStatus") }))
   }
 
   /** Puts a picked-up card back where it was picked up. */
   function putBack(card: Card, from: { status: string; position: number | null; lane: string }) {
     focusAfterMove.current = { id: card.id, status: from.status }
     const back = t("putBack", { title: card.title, status: from.status || t("noStatus") })
-    if (card.status === from.status && card.position === from.position && card.lane === from.lane) return tellPlace(back)
-    tellMove(place(card, from.status, from.position, hasLanes ? from.lane : null), back)
+    if (card.status === from.status && card.position === from.position && card.lane === from.lane) return tellPlace(card, back)
+    tellMove(card, place(card, from.status, from.position, hasLanes ? from.lane : null), back)
   }
 
   function onCardKey(e: KeyboardEvent, card: Card) {
@@ -491,7 +494,7 @@ export default function App() {
       if (ARROWS.includes(e.key)) step(card, e.key)
       else if (e.key === " " || e.key === "Enter") {
         setGrabbed(null)
-        tellPlace(t("dropped", { title: card.title, status: card.status || t("noStatus") }))
+        tellPlace(card, t("dropped", { title: card.title, status: card.status || t("noStatus") }))
       } else if (e.key === "Escape") {
         setGrabbed(null)
         putBack(card, grabbed)
@@ -611,6 +614,8 @@ export default function App() {
         key={key}
         aria-label={label}
         {...tintProps(status, `${isCollapsed ? (lane === null ? "w-auto" : "w-44") : "w-72"} flex shrink-0 flex-col rounded-xl`)}
+        // The mouse doesn't move in the page during a drag: one whose end was lost, its card gone from the page, is over.
+        onMouseMove={endDrag}
         onDragOver={(e) => {
           e.preventDefault()
           if (e.dataTransfer) e.dataTransfer.dropEffect = "move"
@@ -624,8 +629,7 @@ export default function App() {
           e.preventDefault()
           const card = cards.find((c) => c.id === dragged)
           const beforeId = here(dropAt) ? dropAt!.beforeId : null
-          setDragged(null)
-          setDropAt(null)
+          endDrag()
           if (card) void moveCard(card, status, beforeId, lane)
         }}
       >
@@ -648,7 +652,13 @@ export default function App() {
                 const late = overdue(card)
                 return (
                   // Here and not on the card: a double click near its top can end on the actions its first press brought.
-                  <div className="contents" onDoubleClick={() => openCard(card)}>
+                  <div
+                    className="contents"
+                    onDoubleClick={(e) => {
+                      // One that began on the list is the list's.
+                      if (!(e.target as HTMLElement).matches("select:focus")) openCard(card)
+                    }}
+                  >
                     {dragged !== null && hasPosition && here(dropAt) && dropAt!.beforeId === card.id ? indicator : null}
                     <Card
                       role="button"
@@ -680,10 +690,7 @@ export default function App() {
                         e.dataTransfer?.setData("text/plain", card.title)
                         if (e.dataTransfer) e.dataTransfer.effectAllowed = "move"
                       }}
-                      onDragEnd={() => {
-                        setDragged(null)
-                        setDropAt(null)
-                      }}
+                      onDragEnd={endDrag}
                       onDragOver={(e) => {
                         if (!hasPosition) return
                         e.preventDefault()

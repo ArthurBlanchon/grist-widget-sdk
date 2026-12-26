@@ -9,10 +9,10 @@ import { CHROME_MESSAGES, formatChrome, useChromeMessages, type GristChromeLocal
 import { useNearestGristState } from "../use-grist"
 import { deriveColumnMappingStatus, deriveStatus } from "../runtime/derive"
 import { isAccessInsufficientError } from "../runtime/api"
-import type { GristCellIssue } from "../runtime/cells"
-import type { GristCell } from "./grist-cell"
+import { nameOf, typeOf, type GristCellIssue } from "../runtime/cells"
 import type { GristRuntimeState } from "../runtime/runtime"
 import type { GristColumnsToMap, GristWidgetInteraction } from "../types"
+import { isCell } from "./grist-cell"
 import { errorText } from "./grist-error-text"
 import { parseGristWidgetLinkingInfo } from "./grist-widget-interaction"
 
@@ -132,7 +132,7 @@ export function getGristSdkAlerts(
       ? formatChrome(t.cellIssueColumn, { column: first.column, row: first.rowId })
       : formatChrome(t.cellIssueRow, { row: first.rowId })
     const more = cellIssues.length > 1 ? formatChrome(t.cellIssueMore, { n: cellIssues.length - 1 }) : ""
-    out.push(alert("cell-issues", formatChrome(t.cellIssues, { where, message: issueText(first, t), more })))
+    out.push(alert("cell-issues", formatChrome(t.cellIssues, { where, message: issueText(first, widget.columns, t), more })))
   }
 
   // Only for a widget that can't work without the link: most work unlinked,
@@ -151,10 +151,15 @@ export function getGristSdkAlerts(
   return out.filter((a) => !suppressed.includes(a.kind))
 }
 
-/** A cell's own fault in these words; a rule of the widget's schema has its author's. */
-function issueText({ value, message }: GristCellIssue, t: GristChromeMessages): string {
-  const cell = Object(value) as Partial<GristCell>
-  return cell.kind === "error" ? formatChrome(t.cellIssueError, { name: cell.name! }) : cell.kind === "misfit" ? formatChrome(t.cellIssueMisfit, { text: cell.text! }) : message
+/** A cell's own fault in these words, with the types its column is declared to take; a rule of the widget's schema has its author's. */
+function issueText({ column, value, message }: GristCellIssue, columns: GristColumnsToMap | undefined, t: GristChromeMessages): string {
+  if (!isCell(value)) return message
+  if (value.kind === "error") return formatChrome(t.cellIssueError, { name: value.name })
+  const declared = columns?.find((one) => nameOf(one) === column)
+  const type = declared && typeOf(declared)
+  if (value.kind !== "misfit" || !type) return message
+  // "Ref:People, Text": the table says nothing here.
+  return formatChrome(t.cellIssueMisfit, { text: value.text, type: type.replace(/:[^,]*/g, "").split(/,\s*/).join(t.cellIssueOr) })
 }
 
 /** @internal The alerts for the widget under the nearest `<GristWidgetProvider>`; [] outside one. */

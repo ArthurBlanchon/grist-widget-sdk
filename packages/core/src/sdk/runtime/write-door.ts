@@ -49,9 +49,6 @@ export class GristWriteError extends Error {
   }
 }
 
-/** @internal How a write to a row deleted meanwhile ends. */
-export const ROW_GONE = "isn't in the table any more."
-
 type Columns = ReadonlyMap<string, ReplicaTableColumnMetaLite>
 type Fields = Record<string, unknown>
 
@@ -183,7 +180,7 @@ export function storeUpdates(records: GristTableUpdateRecord[], columns: Columns
   const leave = Object.fromEntries(left.map((column) => [column, undefined]))
   const stored = storeRecords(records.map((record) => ({ ...record, fields: { ...record.fields, ...leave } })), columns, false, made)
   const gone = seen && stored.find(({ id, fields }) => Object.keys(fields).length && !now.has(id))
-  if (gone) throw new GristWriteError("refused", [], `Row ${gone.id} ${ROW_GONE}`)
+  if (gone) throw new GristWriteError("refused", [], `Row ${gone.id} isn't in the table any more.`)
 
   const found = { hidden: [] as GristWriteCell[], invalid: [] as GristWriteCell[], conflict: [] as GristWriteCell[] }
   for (const [i, { id: rowId, fields }] of stored.entries()) {

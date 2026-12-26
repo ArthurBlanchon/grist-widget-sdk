@@ -123,8 +123,10 @@ describe("mountGristWidget's chrome follows the declaration", () => {
     expect([add.title, error.message, gristErrorText(error)]).toEqual(["Blocked by table create access rules", "Blocked by table create access rules", said])
     // What the SDK itself refuses.
     const cell = { rowId: 9, column: "Files", message: "" }
-    expect([new Error("No write access"), new Error("Invalid row id 9"), new GristWriteError("refused", [], "Row 9 isn't in the table any more."), new GristWriteError("conflict", [cell, cell]), new GristWriteError("hidden", [cell])].map(gristErrorText)).toEqual([
-      "Vous pouvez seulement lire ce document.",
+    const gone = ["Invalid row id 9", "[Sandbox] AssertionError docactions.[Bulk]UpdateRecord for non-existent record #9", "Row 9 isn't in the table any more."].map((said) => new Error(said))
+    expect([new Error("No write access"), ...gone, new GristWriteError("conflict", [cell, cell]), new GristWriteError("hidden", [cell])].map(gristErrorText)).toEqual([
+      "Ce document est ouvert en lecture seule.",
+      "La ligne n'est plus dans la table.",
       "La ligne n'est plus dans la table.",
       "La ligne n'est plus dans la table.",
       "Quelqu'un l'a modifié entre-temps (Files).",
@@ -132,14 +134,14 @@ describe("mountGristWidget's chrome follows the declaration", () => {
     ])
   })
 
-  it("says what is wrong with a cell in French", async () => {
+  it("says what is wrong with a cell in French, and the types its column can have", async () => {
     frenchBrowser()
-    const widget = defineGristWidget({ requiredAccess: "full", languages: ["en", "fr"], columns: [{ name: "Price", type: "Numeric" }] })
-    function Prices() {
+    const widget = defineGristWidget({ requiredAccess: "full", languages: ["en", "fr"], columns: [{ name: "Due", type: "Date,DateTime" }] })
+    function Tasks() {
       return <p>{widget.useGrist().records?.length}</p>
     }
-    renderWithGrist(<Prices />, { widget, rows: [{ Price: "cher" }] })
-    expect(await screen.findByText("Price, ligne 1 : « cher » ne convient pas à la colonne. Vérifiez le type de la colonne, ou la cellule, dans Grist.")).toBeTruthy()
+    renderWithGrist(<Tasks />, { widget, rows: [{ Due: "bientôt" }] })
+    expect(await screen.findByText("Due, ligne 1 : « bientôt » ne convient pas à une colonne de type Date ou DateTime. Vérifiez le type de la colonne, ou la cellule, dans Grist.")).toBeTruthy()
   })
 
   it("names an alert above the widget in French", async () => {

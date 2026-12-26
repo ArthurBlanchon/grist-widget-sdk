@@ -32,6 +32,11 @@ describe("getGristSdkAlerts", () => {
     expect(alert).toMatchObject({ kind: "action-error", message: "Invalid table id", ariaRole: "alert" })
   })
 
+  it("says a rule of the widget's schema in its author's words, whatever the record's columns hold", () => {
+    const cellIssues = [{ rowId: 1, column: "", message: "Pick one of the two", value: { id: 1, kind: "error" } }]
+    expect(getGristSdkAlerts(ready({}), { cellIssues })[0]?.message).toContain("row 1: Pick one of the two.")
+  })
+
   it("says a widget that writes can't on a document open read-only; a widget that reads needs no word", () => {
     const [alert] = getGristSdkAlerts(ready({ readOnly: true, declaredAccess: "full" }), {})
     expect(alert).toMatchObject({ kind: "read-only", severity: "info", ariaRole: "status" })

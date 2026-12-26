@@ -131,7 +131,7 @@
     {
       "name": "gristErrorText",
       "kind": "function",
-      "summary": "Why a call to Grist failed, for a person to read, in the widget's language: they may only read the document, someone changed the cell meanwhile, the row is gone, or the access rules refuse it. Anything else is in Grist's own words, which are in English, as `error.message` always is.",
+      "summary": "Why a call to Grist failed, for a person to read, in the widget's language: the document is open read-only, someone changed the cell meanwhile, the row is gone, or the access rules refuse it. Anything else is in Grist's own words, which are in English, as `error.message` always is.",
       "signatures": [
         "gristErrorText(error: unknown): string"
       ]

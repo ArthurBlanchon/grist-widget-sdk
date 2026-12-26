@@ -1,9 +1,9 @@
 import { chromeWords, formatChrome, type GristChromeMessages } from "../chrome-messages"
-import { ROW_GONE, type GristWriteError } from "../runtime/write-door"
+import type { GristWriteError } from "../runtime/write-door"
 
 /**
  * Why a call to Grist failed, for a person to read, in the widget's language:
- * they may only read the document, someone changed the cell meanwhile, the row
+ * the document is open read-only, someone changed the cell meanwhile, the row
  * is gone, or the access rules refuse it. Anything else is in Grist's own
  * words, which are in English, as `error.message` always is.
  *
@@ -19,9 +19,9 @@ export function gristErrorText(error: unknown): string {
 export function errorText(error: unknown, words: GristChromeMessages): string {
   const message = error instanceof Error ? error.message : String(error)
   const { code, cause, reason, cells } = Object(error) as { code?: unknown; cause?: unknown } & Partial<GristWriteError>
-  if (message.startsWith("No write access")) return words.mayOnlyRead
-  // As the SDK says it, or as Grist does.
-  if (message.endsWith(ROW_GONE) || message.startsWith("Invalid row id")) return words.rowGone
+  if (message.startsWith("No write access")) return words.openReadOnly
+  // As Grist says it, of a table's update or of user actions, or as the SDK does (write-door.ts).
+  if (/^Invalid row id|non-existent record #\d|^Row \d+ isn't in the table any more/.test(message)) return words.rowGone
   if (reason === "conflict" || reason === "hidden") {
     return formatChrome(reason === "conflict" ? words.cellChanged : words.cellHidden, { columns: [...new Set(cells!.map((cell) => cell.column))].join(", ") })
   }

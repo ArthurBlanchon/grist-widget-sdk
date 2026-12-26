@@ -2,7 +2,7 @@
 slug: chart-builder
 title: Chart builder
 category: visualisation
-status: beta
+status: stable
 access: read table
 bundle-kb: 270
 ---

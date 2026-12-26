@@ -44,6 +44,29 @@ loading images from the web.
 A document that must stay on one release needs a copy of it on your own
 server: [host the widgets yourself](/docs/use/organisations#host-the-widgets-yourself).
 
+## Stable and beta
+
+Each widget's page says which of the two it is.
+
+**Stable:** you can use it in a document that matters. In a real Grist, we
+checked that:
+
+- **An update doesn't break your document.** Documents set up with
+  several of the widget's earlier releases, the first one included, open in
+  the new one with their settings and their columns as they were, and
+  opening them changes nothing. How the widget looks can change.
+- **A difficult table doesn't mislead you,** in the oldest Grist supported
+  and in a current one. Where the access rules hide a cell, a formula fails,
+  or a text stands in the place of a date or a number, the widget shows it
+  as Grist does, or leaves it out and says so. What you change is all it
+  writes; when Grist refuses, it tells you.
+- **It works in Chromium (Chrome, Edge), Firefox and WebKit,** Safari's
+  engine. We haven't checked Safari itself, nor a real phone.
+
+**Beta:** the widget works and is tested before each release, but we haven't
+made these checks on it yet. Try it on a copy of a document that matters
+first.
+
 ## Your data
 
 - A widget reads only what Grist gives it for the access you allowed, and

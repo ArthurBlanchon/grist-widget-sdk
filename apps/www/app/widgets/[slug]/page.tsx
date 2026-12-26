@@ -63,7 +63,9 @@ export default async function CatalogWidgetPage({ params }: Props) {
             <Badge variant="secondary">{widget.categoryLabel}</Badge>
             <Badge variant="outline">{ACCESS_LABEL[widget.access]}</Badge>
             <Badge variant="outline">v{widget.version}</Badge>
-            {widget.status === 'beta' && <Badge variant="outline">Beta</Badge>}
+            <Badge asChild variant="outline">
+              <Link href="/docs/use#stable-and-beta">{widget.status === 'beta' ? 'Beta' : 'Stable'}</Link>
+            </Badge>
             {widget.license && <Badge variant="outline">{widget.license}</Badge>}
           </div>
         </div>

@@ -55,8 +55,8 @@ function readPage(): { address: string; at: number | null; from?: string } {
  */
 export const PAGE: ReturnType<typeof readPage> = SAVED ? readPage() : { address: "", at: null }
 
-async function read<T>(url: string): Promise<T> {
-  const answer = await fetch(url, { cache: "no-store" }).catch(() => null)
+async function read<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const answer = await fetch(url, { cache: "no-store", signal }).catch(() => null)
   if (!answer?.ok) throw new SavedError("noAnswer")
   return answer.json().catch(() => {
     throw new SavedError("damaged")
@@ -66,8 +66,8 @@ async function read<T>(url: string): Promise<T> {
 type SavedPage = { version: string; sha256: string; html: string }
 
 /** The page to save, from the address `at`, whole. */
-async function pageAt(at: string): Promise<SavedPage> {
-  const page = await read<SavedPage>(`${at}saved.json`)
+async function pageAt(at: string, signal?: AbortSignal): Promise<SavedPage> {
+  const page = await read<SavedPage>(`${at}saved.json`, signal)
   // Not on a Grist served over plain http, where the browser has no digest.
   if (crypto.subtle) {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(page.html))
@@ -143,7 +143,8 @@ export async function save(connection: GristContextValue, offer?: Offer, alone?:
   // Before 1.7.22, Grist shows nothing in the place of a page it holds.
   if (!PAGE.at && Number((await grist.docApi.fetchTable("_grist_DocInfo")).schemaVersion![0]) < 47) throw new SavedError("oldGrist")
   const at = offer?.at ?? PAGE.address
-  const page = await pageAt(at)
+  // By itself, the save gives up before someone has started typing: it reloads the widget.
+  const page = await pageAt(at, alone ? AbortSignal.timeout(5000) : undefined)
   const exact = parseDeployPath(new URL(PAGE.address).pathname).channel.kind === "version"
   const address = exact || at === PAGE.address ? at : PAGE.address.replace(/\/v\d+\/$/, `/v${major(page.version)}/`)
   await rewrite(connection, page.html.replace(SITE, new URL(address).origin).replace(MARK, () => mark(address, Date.now())), address, alone)
@@ -167,15 +168,16 @@ export function noteClosing(): void {
 
 /**
  * Whether full access was given just now, in front of this person: Grist then
- * opens this page in the very place of one without it. True once. Never on
- * opening the document again, nor from an Undo of the save, whose page has no
- * storage to write in.
+ * opens this page in the very place of one without it, a few milliseconds
+ * later. Another document opened in the same tab takes Grist hundreds of them.
+ * True once. Never on opening the document again, nor from an Undo of the save,
+ * whose page has no storage to write in.
  */
 export function justGranted(): boolean {
   try {
     const [at, address] = sessionStorage.getItem(CLOSED)?.split(" ") ?? []
     sessionStorage.removeItem(CLOSED)
-    return address === PAGE.address && Math.abs(performance.timeOrigin - Number(at)) < 1000
+    return address === PAGE.address && Math.abs(performance.timeOrigin - Number(at)) < 100
   } catch {
     return false
   }

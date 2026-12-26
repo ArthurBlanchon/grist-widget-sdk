@@ -111,12 +111,13 @@ it("saves by itself only in the place of a page closed without access, just now,
   openedAt(0)
   expect(justGranted()).toBe(false)
   noteClosing() // at 60 s
-  openedAt(60_020)
+  openedAt(60_010)
   expect(justGranted()).toBe(true)
   expect(justGranted()).toBe(false)
+  // Another document, opened in the same tab: 200 ms at the least in Grist.
   openedAt(0)
   noteClosing()
-  openedAt(62_000)
+  openedAt(60_200)
   expect(justGranted()).toBe(false)
 
   site({ "v0/saved.json": await file("0.2.0") })

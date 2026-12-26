@@ -72,8 +72,8 @@ test("in a document, a widget reaches its site and what its spec adds, and a bui
   const page = savedPage(files)
   assert.ok(!page.includes("'self'"))
   assert.deepEqual(policy(page)["connect-src"], ["https://site.invalid"])
-  // One script, the build in it: the hash covers all it runs, so the same script with another build is refused.
-  assert.equal(page.split("<script").length, 2)
+  // The hash covers the build the script runs: the same script with another build is refused.
+  assert.notDeepEqual(policy(savedPage({ ...files, "assets/index.js": "2" }))["script-src"], policy(page)["script-src"])
   const script = createHash("sha256").update(page.slice(page.indexOf(">", page.indexOf("<script")) + 1, page.lastIndexOf("</script>"))).digest("base64")
   assert.deepEqual(policy(page)["script-src"], [`'sha256-${script}'`, "blob:"])
   const { extra } = parseCspExtra("connect-src grist")

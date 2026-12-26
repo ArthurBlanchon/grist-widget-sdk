@@ -62,22 +62,24 @@ function setup(mappings: Record<string, string> = ALL, rows?: GristReplicaRow[],
   return result
 }
 
-/** A task's bar on the timeline: the card holding its name. */
-const bar = (name: string) =>
-  screen
-    .getAllByText(name)
-    .map((el) => el.closest<HTMLElement>("[data-slot=card]"))
-    .find((el): el is HTMLElement => Boolean(el))!
+/** A task's bar on the timeline: a control named by its title, its dates and its status. */
+const named = (title: string) => ({ name: new RegExp(`^${title}, `) })
+const bar = (title: string) => screen.getByRole("button", named(title))
+const findBar = (title: string) => screen.findByRole("button", named(title))
+/** Where a bar is on the timeline, in pixels. */
+const place = (title: string) => bar(title).closest<HTMLElement>("[style*=left]")!
+/** The line of its row a bar is on, in pixels from the row's top. */
+const line = (title: string) => place(title).parentElement!.style.top
 
 const rowOf = (emulator: { state: { tables: Map<string, { rows: Record<string, unknown>[] }> } }, id: number) =>
   emulator.state.tables.get("Table1")!.rows.find((r) => r.id === id)
 /** Where Survey's bar is on the timeline, in pixels. */
-const left = () => parseInt(screen.getByRole("button", { name: "Move Survey" }).closest<HTMLElement>("[style*=left]")!.style.left)
-/** Drags a bar, or its end, by its name: a week is 100 px on the Weeks scale. */
-function drag(name: string, from: number, to: number) {
+const left = () => parseInt(place("Survey").style.left)
+/** Drags a bar, or its end: a week is 100 px on the Weeks scale. */
+function drag(target: Element, from: number, to: number) {
   const move = (clientX: number) => fireEvent.mouseMove(document, { clientX, clientY: 10 })
   move(from)
-  fireEvent.mouseDown(screen.getByRole("button", { name }), { button: 0, clientX: from, clientY: 10 })
+  fireEvent.mouseDown(target, { button: 0, clientX: from, clientY: 10 })
   move(from + Math.sign(to - from) * 11)
   move(to)
   move(to)
@@ -93,10 +95,7 @@ describe("Gantt chart", () => {
     expect(screen.getByText("Team A")).toBeInTheDocument()
     expect(screen.getByText("Office")).toBeInTheDocument()
     for (const name of ["Survey", "Plans", "Sketches", "Permit"]) expect(bar(name)).toBeInTheDocument()
-    // Each bar and its two handles are named controls, for screen readers.
-    expect(screen.getByRole("button", { name: "Move Survey" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Start of Survey" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "End of Survey" })).toBeInTheDocument()
+    expect(bar("Survey")).toHaveAccessibleName("Survey, Mar 2, 2026 – Mar 6, 2026, Done")
   })
 
   it("AC-2 gives each task a row of its own without a Sequence column", async () => {
@@ -109,25 +108,25 @@ describe("Gantt chart", () => {
   })
 
   it("AC-3 puts a sequence's tasks on one row, stacking those that overlap", async () => {
-    setup()
-    await screen.findByText("Survey")
-    // Team A's three tasks: Survey and Sketches overlap, so the row has two sub-rows.
+    // Sketches starts on Survey's last day: they share that day.
+    setup(ALL, ROWS.map((row) => (row.id === 3 ? { ...row, Start: day(3, 6), End: day(3, 7) } : row)))
+    await findBar("Survey")
     expect(screen.getAllByText("Team A")).toHaveLength(1)
-    const rows = document.querySelectorAll("[data-roadmap-ui='gantt-sidebar'] [style*='--gantt-row-height']")
-    expect(rows.length).toBeGreaterThan(0)
+    expect(line("Sketches")).not.toBe(line("Survey"))
+    expect(line("Plans")).toBe(line("Survey"))
   })
 
   it("AC-5 writes the days a moved or resized bar covers to the row's Start and End, and the bar follows its row", async () => {
     const { emulator } = setup()
-    await screen.findByRole("button", { name: "Move Survey" })
+    await findBar("Survey")
     const row = () => rowOf(emulator, 1)!
     const before = left()
     // Moved a week's width to the right, on the Weeks scale.
-    drag("Move Survey", 450, 550)
+    drag(bar("Survey"), 450, 550)
     await waitFor(() => expect(row()).toMatchObject({ Start: day(3, 9), End: day(3, 13) }))
     expect(left() - before).toBe(100)
     // An end dragged past the other stops there.
-    drag("End of Survey", 0, -1e6)
+    drag(place("Survey").querySelector("[data-end=right]")!, 0, -1e6)
     await waitFor(() => expect(row()).toMatchObject({ Start: day(3, 9), End: day(3, 9) }))
     // Changed elsewhere: the bar goes there.
     act(() => void emulator.mutate.updateRow("Table1", 1, { Start: day(3, 2), End: day(3, 6) }))
@@ -136,7 +135,7 @@ describe("Gantt chart", () => {
 
   it("AC-6 leaves out rows without dates, and says how many", async () => {
     setup()
-    expect(await screen.findByText(/1 row without dates not shown/)).toBeInTheDocument()
+    expect(await screen.findByText("4 tasks · 1 without dates")).toBeInTheDocument()
     expect(screen.queryByText("No dates")).not.toBeInTheDocument()
   })
 
@@ -149,16 +148,36 @@ describe("Gantt chart", () => {
     expect(pressed()).toEqual(["Months"])
     fireEvent.click(screen.getByRole("button", { name: "Days" }))
     expect(pressed()).toEqual(["Days"])
-    // One column a day: the day's number and weekday letter head it.
-    expect(screen.getAllByText(/^15 \S$/).length).toBeGreaterThan(0)
+    // One column a day, headed by the day's number and its weekday.
+    expect(screen.getAllByText("15").length).toBeGreaterThan(0)
+  })
+
+  it("AC-16 opens on the task nearest to today, in a panel shown once mounted too", async () => {
+    // Grist mounts a page's panels with no width on a phone, and nothing scrolls until they are shown.
+    let width = 0
+    const resized: ResizeObserverCallback[] = []
+    vi.stubGlobal("ResizeObserver", class { constructor(callback: ResizeObserverCallback) { resized.push(callback) } observe() {} unobserve() {} disconnect() {} })
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(() => width)
+    const scroll = Object.getOwnPropertyDescriptor(Element.prototype, "scrollLeft")!.set!
+    vi.spyOn(Element.prototype, "scrollLeft", "set").mockImplementation(function (this: Element, x) { if (width) scroll.call(this, x) })
+    // No task today: the last one ended 20 days ago, the next starts in 60.
+    const from = (days: number) => (Math.floor(Date.now() / 86_400_000) + days) * 86_400
+    setup(ALL, [{ ...ROWS[0]!, Start: from(-30), End: from(-20) }, { ...ROWS[1]!, Start: from(60), End: from(70) }])
+    await findBar("Survey")
+    width = 900
+    act(() => resized.forEach((callback) => callback([], {} as ResizeObserver)))
+    // In view: past the list (300 px), before the right edge.
+    const scrolled = document.querySelector(".gantt")!.scrollLeft
+    expect(left()).toBeGreaterThan(scrolled)
+    expect(left()).toBeLessThan(scrolled + 600)
   })
 
   it("AC-8 shows the error when Grist refuses the new dates, and the bar goes back", async () => {
     const { emulator } = setup()
-    await screen.findByRole("button", { name: "Move Survey" })
+    await findBar("Survey")
     const before = left()
     emulator.state.readOnly = true
-    drag("Move Survey", 450, 550)
+    drag(bar("Survey"), 450, 550)
     expect(left() - before).toBe(100)
     expect(await screen.findByRole("alert")).toHaveTextContent(/did not save the new dates/)
     expect(left()).toBe(before)
@@ -166,7 +185,7 @@ describe("Gantt chart", () => {
 
   it("AC-5 puts the bar back when a formula of the document puts its dates back", async () => {
     const { emulator } = setup()
-    await screen.findByRole("button", { name: "Move Survey" })
+    await findBar("Survey")
     const before = left()
     // What a trigger formula on each date does.
     const written = vi.fn()
@@ -174,7 +193,7 @@ describe("Gantt chart", () => {
       const kept = rowOf(emulator, 1)![name]
       Object.defineProperty(rowOf(emulator, 1)!, name, { enumerable: true, get: () => kept, set: written })
     }
-    drag("Move Survey", 450, 550)
+    drag(bar("Survey"), 450, 550)
     expect(left() - before).toBe(100)
     await waitFor(() => expect(left()).toBe(before))
     expect(written.mock.calls).toEqual([[day(3, 9)], [day(3, 13)]])
@@ -185,7 +204,9 @@ describe("Gantt chart", () => {
     setup()
     expect(await screen.findByText("Diagramme de Gantt")).toBeInTheDocument()
     expect(screen.getByText("Durée")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Déplacer Survey" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Aujourd'hui" })).toBeInTheDocument()
+    expect(bar("Survey")).toHaveAccessibleName("Survey, 2 mars 2026 – 6 mars 2026, Done")
+    expect(screen.getAllByText("S15")).not.toHaveLength(0)
     const html = document.body.innerHTML
     expect(html).toMatch(/janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre/)
     expect(html).not.toMatch(/January|February|March|April|June|July|August|September|October|November|December/)
@@ -206,7 +227,7 @@ describe("Gantt chart", () => {
   it("AC-12 puts every task on the chart, and draws only the rows in view", async () => {
     const many = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, Title: `Task ${i + 1}`, Start: day(3, 2), End: day(3, 6), Group: "G", Sequence: `S${i + 1}`, Status: null }))
     setup(ALL, many)
-    expect(await screen.findByText(/200 tasks · 200 rows · 1 group$/)).toBeInTheDocument()
+    expect(await screen.findByText("200 tasks")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /more/ })).not.toBeInTheDocument()
     // The first rows are drawn, the last ones aren't until the chart is scrolled to them.
     expect(screen.getAllByText("S1")).not.toHaveLength(0)
@@ -222,7 +243,7 @@ describe("Gantt chart", () => {
     const keys = (inSidebar: boolean) =>
       [...document.querySelectorAll("[data-gantt-row]")].filter((e) => sidebar.contains(e) === inSidebar).map((e) => e.getAttribute("data-gantt-row"))
     expect(keys(true)).toEqual(keys(false))
-    expect(keys(true).at(-1)).toMatch(/-S200$/)
+    expect(keys(true).at(-1)).toMatch(/:S200$/)
   })
 
   it("AC-12 sizes the chart's row to its content, at least, so Firefox draws the timeline below the view", async () => {
@@ -312,7 +333,7 @@ describe("AC-13 the default scale, set in the Settings view", () => {
 describe("AC-14, AC-15 a task's row in the side panel, its fields set in the settings", () => {
   it("AC-14 opens a task's row from its bar, with a click or Enter, every column edited by its type", async () => {
     setup()
-    fireEvent.click(await screen.findByRole("button", { name: "Move Survey" }))
+    fireEvent.click(await findBar("Survey"))
     const panel = within(await screen.findByRole("dialog", { name: "Survey" }))
     await waitFor(() => expect(panel.getByLabelText("Title")).toHaveValue("Survey"))
     expect(panel.getByLabelText("Start")).toHaveAttribute("type", "date")
@@ -320,35 +341,35 @@ describe("AC-14, AC-15 a task's row in the side panel, its fields set in the set
     expect(panel.getByLabelText("Status")).toHaveValue("Done")
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
-    fireEvent.keyDown(screen.getByRole("button", { name: "Move Plans" }), { key: "Enter" })
+    fireEvent.keyDown(bar("Plans"), { key: "Enter" })
     expect(await screen.findByRole("dialog", { name: "Plans" })).toBeInTheDocument()
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
-    fireEvent.keyDown(screen.getByRole("button", { name: "Move Permit" }), { key: " " })
+    fireEvent.keyDown(bar("Permit"), { key: " " })
     expect(await screen.findByRole("dialog", { name: "Permit" })).toBeInTheDocument()
   })
 
   it("AC-14 shows a column added in Grist, and closes for good when its task leaves the chart", async () => {
     const { emulator } = setup()
-    await screen.findByRole("button", { name: "Move Survey" })
+    await findBar("Survey")
     // A column added in Grist after the chart opened: the next panel opened has it.
     act(() => {
       emulator.apply([["AddColumn", "Table1", "Notes", { type: "Text" }]])
     })
-    fireEvent.click(screen.getByRole("button", { name: "Move Survey" }))
+    fireEvent.click(bar("Survey"))
     const panel = within(await screen.findByRole("dialog", { name: "Survey" }))
     await waitFor(() => expect(panel.getByLabelText("Notes")).toBeInTheDocument())
     // Its dates cleared, then put back: the task leaves the chart, and its panel doesn't come back with it.
     act(() => emulator.mutate.updateRow("Table1", 1, { Start: null }))
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     act(() => emulator.mutate.updateRow("Table1", 1, { Start: day(3, 2) }))
-    await screen.findByRole("button", { name: "Move Survey" })
+    await findBar("Survey")
     expect(screen.queryByRole("dialog")).toBeNull()
   })
 
   it("AC-14 saves the cells changed, and only them; a drag doesn't open the panel", async () => {
     const { emulator } = setup()
-    const handle = await screen.findByRole("button", { name: "Move Survey" })
+    const handle = await findBar("Survey")
     // A drag (past dnd-kit's 10 px), then the click its release makes: no panel.
     fireEvent.mouseDown(handle, { button: 0, clientX: 10, clientY: 10 })
     fireEvent.mouseMove(document, { clientX: 40, clientY: 10 })
@@ -373,7 +394,7 @@ describe("AC-14, AC-15 a task's row in the side panel, its fields set in the set
 
   it("AC-14 asks before deleting a task, then removes its row", async () => {
     const { emulator } = setup()
-    fireEvent.click(await screen.findByRole("button", { name: "Move Plans" }))
+    fireEvent.click(await findBar("Plans"))
     const panel = within(await screen.findByRole("dialog", { name: "Plans" }))
     fireEvent.click(panel.getByRole("button", { name: "Delete" }))
     expect(rowOf(emulator, 2)).toBeDefined()
@@ -384,7 +405,7 @@ describe("AC-14, AC-15 a task's row in the side panel, its fields set in the set
 
   it("AC-14 shows the panel without letting a read-only document change", async () => {
     renderWithGrist(<App />, { widget, readOnly: true, emulator: { document: doc(), widgetInteraction: { access_level: "full" } } }).emulator.setColumnMappings(ALL)
-    fireEvent.click(await screen.findByRole("button", { name: "Move Survey" }))
+    fireEvent.click(await findBar("Survey"))
     const panel = within(await screen.findByRole("dialog", { name: "Survey" }))
     await waitFor(() => expect(panel.getByLabelText("Title")).toBeDisabled())
     expect(panel.queryByRole("button", { name: "Save" })).toBeNull()
@@ -394,7 +415,7 @@ describe("AC-14, AC-15 a task's row in the side panel, its fields set in the set
   it("AC-15 shows the task form's fields in the settings' order, without the hidden ones", async () => {
     const { emulator } = setup()
     await act(() => emulator.setOptions({ formOrder: ["Status", "Title", "Start", "End"], formHidden: ["Group", "Sequence"] }))
-    fireEvent.click(await screen.findByRole("button", { name: "Move Survey" }))
+    fireEvent.click(await findBar("Survey"))
     const panel = within(await screen.findByRole("dialog", { name: "Survey" }))
     await waitFor(() => expect(panel.getByLabelText("Title")).toHaveValue("Survey"))
     const labels = [...panel.getAllByText(/^(Title|Start|End|Group|Sequence|Status)$/)].map((el) => el.textContent)
@@ -410,12 +431,12 @@ it("AC-volume holds with 1,000 tasks one after another on one row", async () => 
   // One team's tasks over years, none overlapping: one sub-row, spread along the timeline.
   const rows = Array.from({ length: 1000 }, (_, i) => ({ id: i + 1, Title: `Task ${i + 1}`, Start: day(1, 1) + i * 86_400, End: day(1, 1) + i * 86_400, Group: "G", Sequence: "Team", Status: null }))
   setup(ALL, rows)
-  expect(await screen.findByText(/1,000 tasks · 1 row · 1 group$/)).toBeInTheDocument()
+  expect(await screen.findByText("1,000 tasks")).toBeInTheDocument()
   // As in a browser: the chart is 1,000 px wide, scrolled somewhere along the timeline.
   const chart = document.querySelector<HTMLElement>(".gantt")!
   Object.defineProperty(chart, "clientWidth", { configurable: true, value: 1000 })
   Object.defineProperty(chart, "clientHeight", { configurable: true, value: 600 })
-  chart.scrollLeft = 5000
+  chart.scrollLeft = 10_000
   fireEvent.scroll(chart)
   await waitFor(() => expect(document.body.getElementsByTagName("*").length).toBeLessThanOrEqual(VOLUME_NODES))
   // Bars are drawn around the view, not along the whole timeline.

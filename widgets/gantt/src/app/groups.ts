@@ -1,6 +1,6 @@
 import { gristCellText, type GristCell } from "grist-widget-sdk"
 
-import type { GanttFeature, GanttStatus } from "@shared/kibo-ui/gantt"
+import type { GanttFeature } from "@shared/kibo-ui/gantt"
 import { packSubRows } from "@shared/kibo-ui/gantt/row-layout"
 
 import { barStyle, groupColor, type ChoiceStyle } from "./colors"
@@ -19,8 +19,9 @@ export type Task = {
 /** A grouping value: a stable key, and what the person reads. */
 export type Labeled = { key: string; label: string }
 
-export type Sequence = { id: string; name: string; rowCount: number; features: GanttFeature[]; sidebarFeature: GanttFeature }
-export type Group = { id: string; name: string; status: GanttStatus; sequences: Sequence[] }
+/** Tasks that share a row of the timeline, in the order they start. */
+export type Sequence = { key: string; name: string; features: GanttFeature[] }
+export type Group = { key: string; name: string; color: string; sequences: Sequence[] }
 
 /** A Text, Choice or Ref cell as a grouping value: two rows of the same name that a reference points to are two groups. */
 export function labeled(cell: GristCell | undefined, empty: string): Labeled {
@@ -29,17 +30,14 @@ export function labeled(cell: GristCell | undefined, empty: string): Labeled {
   return { key: label, label: label || empty }
 }
 
-const status = (id: string, name: string, s: { fillColor: string; textColor?: string }): GanttStatus => ({
-  id,
-  name,
-  color: s.fillColor,
-  textColor: s.textColor,
-})
-
-function span(features: GanttFeature[]) {
+/** The first day of the tasks, the last, and the day to open on: the nearest to today that a task covers, today when one is running. */
+export function span(tasks: readonly Task[]) {
+  const today = new Date().setHours(0, 0, 0, 0)
+  const covered = tasks.map((task) => Math.max(task.start.getTime(), Math.min(task.end.getTime(), today)))
   return {
-    startAt: new Date(Math.min(...features.map((f) => f.startAt.getTime()))),
-    endAt: new Date(Math.max(...features.map((f) => f.endAt.getTime()))),
+    from: new Date(Math.min(...tasks.map((task) => task.start.getTime()))),
+    to: new Date(Math.max(...tasks.map((task) => task.end.getTime()))),
+    opensOn: new Date(covered.reduce((near, day) => (Math.abs(day - today) < Math.abs(near - today) ? day : near))),
   }
 }
 
@@ -51,48 +49,42 @@ export function buildGroups(
   tasks: readonly Task[],
   styles: { group: Map<string, ChoiceStyle>; status: Map<string, ChoiceStyle> },
 ): Group[] {
-  const groups = new Map<string, { label: string; sequences: Map<string, { label: string; features: GanttFeature[] }> }>()
+  const groups = new Map<string, { name: string; sequences: Map<string, Sequence> }>()
   for (const task of tasks) {
-    const end = task.end < task.start ? task.start : task.end
-    const g = groups.get(task.group.key) ?? { label: task.group.label, sequences: new Map() }
+    const g = groups.get(task.group.key) ?? { name: task.group.label, sequences: new Map<string, Sequence>() }
     groups.set(task.group.key, g)
-    const s = g.sequences.get(task.sequence.key) ?? { label: task.sequence.label, features: [] }
+    const s = g.sequences.get(task.sequence.key) ?? { key: task.sequence.key, name: task.sequence.label, features: [] }
     g.sequences.set(task.sequence.key, s)
-    const bar = barStyle(task.status ? styles.status.get(task.status) : undefined)
     s.features.push({
       id: String(task.id),
       name: task.title,
       startAt: task.start,
-      endAt: end,
-      status: status(String(task.id), task.title, bar),
-      lane: `${task.group.key}::${task.sequence.key}`,
+      endAt: task.end < task.start ? task.start : task.end,
+      status: { name: task.status ?? "", ...barStyle(task.status ? styles.status.get(task.status) : undefined) },
     })
   }
 
-  return [...groups.entries()].map(([groupKey, g], gi) => {
-    const groupStatus = status(`group-${gi}`, g.label, { fillColor: groupColor(styles.group.get(groupKey), gi) })
-    const sequences = [...g.sequences.entries()].map(([seqKey, s], si) => {
-      const features = [...s.features].sort((a, b) => a.startAt.getTime() - b.startAt.getTime())
-      const id = `group-${gi}-seq-${si}-${groupKey}-${seqKey}`
-      return { id, name: s.label, rowCount: packSubRows(features).subRows, features, sidebarFeature: { id, name: s.label, ...span(features), status: groupStatus } }
-    })
-    return { id: `group-${gi}-${groupKey}`, name: g.label, status: groupStatus, sequences }
-  })
+  return [...groups].map(([key, g], i) => ({
+    key,
+    name: g.name,
+    color: groupColor(styles.group.get(key), i),
+    sequences: [...g.sequences.values()].map((s) => ({ ...s, features: s.features.sort((a, b) => a.startAt.getTime() - b.startAt.getTime()) })),
+  }))
 }
 
-/** A row of the chart: a group's name, or a sequence (`first`: the group's first, without a line above). */
-export type ChartRow =
-  | { kind: "group"; key: string; units: 1; gapBefore: boolean; group: Group }
-  | { kind: "sequence"; key: string; units: number; gapBefore: false; sequence: Sequence; first: boolean }
+/** A row of the chart: a group's name, or a sequence. */
+export type ChartRow = { key: string; units: number; gapBefore: boolean; group: Group } & ({ kind: "group" } | { kind: "sequence"; sequence: Sequence })
 
-/** The groups as the chart's rows, in order: the same list for the sidebar and the timeline. */
-export function chartRows(groups: readonly Group[]): ChartRow[] {
-  const rows: ChartRow[] = []
-  groups.forEach((group, g) => {
-    rows.push({ kind: "group", key: `group:${group.id}`, units: 1, gapBefore: g > 0, group })
-    group.sequences.forEach((sequence, i) => {
-      rows.push({ kind: "sequence", key: `sequence:${group.id}:${sequence.id}`, units: sequence.rowCount, gapBefore: false, sequence, first: i === 0 })
-    })
-  })
-  return rows
-}
+/** The groups as the chart's rows, in order: the same list for the sidebar and the timeline. Without `named`, their names are left out. */
+export const chartRows = (groups: readonly Group[], named: boolean): ChartRow[] =>
+  groups.flatMap((group, g) => [
+    ...(named ? [{ kind: "group" as const, key: `group:${group.key}`, units: 1, gapBefore: g > 0, group }] : []),
+    ...group.sequences.map((sequence) => ({
+      kind: "sequence" as const,
+      key: `sequence:${group.key}:${sequence.key}`,
+      units: packSubRows(sequence.features).subRows,
+      gapBefore: false,
+      group,
+      sequence,
+    })),
+  ])

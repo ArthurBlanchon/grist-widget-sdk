@@ -17,8 +17,9 @@ schedule, room bookings) see their tasks as bars on a timeline, in
 groups, with the tasks that share a resource on one row. They move a bar
 to change its dates, or drag its ends to change its length, and Grist
 saves the new dates. A click on a bar opens its row in a side panel, the
-same form as the Kanban board's cards, to edit any of its fields. The timeline shows days, weeks or months; the
-widget's configuration sets the scale it opens on.
+same form as the Kanban board's cards, to edit any of its fields: the way
+to change a date by touch or with the keyboard. The timeline shows days,
+weeks or months; the widget's configuration sets the scale it opens on.
 
 Grist has no timeline view; its forum threads asking for one count
 thousands of views.
@@ -27,7 +28,7 @@ thousands of views.
 
 The reference widget's Gantt brought into the catalog, on the same
 component: kibo-ui's Gantt (shadcn registry `@kibo-ui`, MIT), in
-`widgets/_shared/kibo-ui/gantt/`.
+`widgets/_shared/kibo-ui/gantt/`, less what the widget doesn't use.
 
 ## Columns
 
@@ -41,7 +42,7 @@ component: kibo-ui's Gantt (shadcn registry `@kibo-ui`, MIT), in
 | Status | Choice | no | the bar's colour, from the choice's colour in Grist |
 
 A row without a start or an end date is not shown; the header says how
-many.
+many. Without a Group column, the rows have no headings.
 
 ## Access
 
@@ -54,7 +55,7 @@ widget's only network calls.
 
 ## Size
 
-About 182 KB of JavaScript (gzip), of which the settings' view, the
+About 181 KB of JavaScript (gzip), of which the settings' view, the
 same in every widget, is about 3 KB, and Grist's theme, set by the SDK,
 about 1 KB; budget 184 KB.
 
@@ -63,8 +64,8 @@ about 1 KB; budget 184 KB.
 - **AC-1** Given rows with dates, each is a bar with its title, in the
   sidebar under its group, on its sequence's row.
 - **AC-2** Given no Sequence column, each task has a row of its own.
-- **AC-3** Given rows of the same sequence, they share one row; overlapping
-  ones stack.
+- **AC-3** Given rows of the same sequence, they share one row; those that
+  have a day in common stack.
 - **AC-4** Given a Status Choice with colours in Grist, each bar takes its
   status's colour, with a text colour that reads on it; without one, bars
   take the theme's colours.
@@ -77,13 +78,15 @@ about 1 KB; budget 184 KB.
   formula of the document, it goes back.
 - **AC-6** Given rows without a start or an end date, they are left out and
   the header says how many.
-- **AC-7** Given the scale buttons, the timeline shows days, weeks or months.
+- **AC-7** Given the scale buttons, the timeline shows days, weeks or months,
+  around the same date.
 - **AC-8** Given a write that Grist refuses, the widget shows the error, and
   the bar goes back where it was.
 - **AC-9** Given a browser that prefers French, the widget's text and the
   timeline's dates are in French.
 - **AC-10** Given a title that is HTML, it is shown as text.
-- **AC-11** Given no task with dates, the widget says so.
+- **AC-11** Given no task with dates, the widget says so, under its header
+  and its settings icon.
 - **AC-12** Given many tasks, every one is on the chart, reached by
   scrolling it; only the rows in view, and a margin around them, are drawn,
   so a long table keeps the chart quick.
@@ -109,6 +112,17 @@ about 1 KB; budget 184 KB.
   order, without the hidden ones, and takes the others as the Record editor
   does (its AC-17). They are the widget's options `formOrder`, `formHidden`,
   `formRequired` and `formReadOnly`, as on the Kanban board.
+- **AC-16** Given any dates, the chart opens on today, or on the task nearest
+  to it, in a panel shown after it was mounted too (Grist's pages on a
+  phone). "Today" goes back to today.
+- **AC-17** Given a narrow panel, the list takes a third of it at most, and
+  drops its durations; a bar's title goes after the bar when it is too long
+  for it and there is room.
+  (no test: layout; proof: the real-Grist check's screenshots, at 320 px)
+- **AC-18** Given the keyboard, Tab goes through the rows' names, then
+  through every bar of the rows drawn, each one brought into view with a
+  visible ring; Enter or Space on a row's name goes to its first bar.
+  (no test: focus and scrolling; proof: AC-keyboard's real-Grist check)
 
 ## Standard criteria
 

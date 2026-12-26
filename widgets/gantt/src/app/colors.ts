@@ -9,13 +9,13 @@ import { readableOn, type ChoiceStyle } from "@shared/choice-colors"
 export { choiceStyles, cssColor, readableOn, type ChoiceStyle } from "@shared/choice-colors"
 
 const GROUP_TOKENS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"] as const
-export const DEFAULT_BAR = { fillColor: "var(--primary)", textColor: "var(--primary-foreground)" }
+export const DEFAULT_BAR = { color: "var(--primary)", textColor: "var(--primary-foreground)" }
 
 export const groupColor = (choice: ChoiceStyle | undefined, index: number) =>
   choice?.fillColor ?? GROUP_TOKENS[index % GROUP_TOKENS.length]!
 
 /** A bar's colours: its status choice's, or the theme's. */
-export function barStyle(choice: ChoiceStyle | undefined): { fillColor: string; textColor: string } {
+export function barStyle(choice: ChoiceStyle | undefined): { color: string; textColor: string } {
   if (!choice?.fillColor) return DEFAULT_BAR
-  return { fillColor: choice.fillColor, textColor: choice.textColor ?? readableOn(choice.fillColor) }
+  return { color: choice.fillColor, textColor: choice.textColor ?? readableOn(choice.fillColor) }
 }

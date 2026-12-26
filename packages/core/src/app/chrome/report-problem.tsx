@@ -4,7 +4,7 @@ import { useChromeMessages } from "../../sdk/chrome-messages"
 import { httpUrl } from "../../sdk/helpers/http-url"
 import { PAGE, SAVED } from "../saved"
 import { SavedInDocument } from "./about-saved"
-import { BUTTON_CSS, pageStyle, SECTION, SECTION_TITLE, tokens } from "./tokens"
+import { CONTROLS_CSS, pageStyle, SECTION, SECTION_TITLE, tokens } from "./tokens"
 
 /**
  * The widget's `reportUrl` (its declaration's), checked: http(s) only. The
@@ -89,7 +89,7 @@ function CrashScreen({ inSettings }: { inSettings?: boolean }) {
       {/* Its settings can't be opened from here, and no fix reaches a saved widget by itself. In the settings, "About this widget" is just below. */}
       {SAVED && PAGE.at && !inSettings ? (
         <div style={{ fontSize: "0.875rem" }}>
-          <style>{BUTTON_CSS}</style>
+          <style>{CONTROLS_CSS}</style>
           <SavedInDocument />
         </div>
       ) : null}

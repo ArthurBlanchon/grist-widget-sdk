@@ -93,7 +93,7 @@ Each one that fails rejects with a [`GristWriteError`](/docs/sdk/guide/error-han
 | `getTable(tableId)` | The same, on any table. |
 | `write(make, options?)` | [Several changes as one](/docs/sdk/guide/writing-data#several-changes-as-one), in one table or more: `make` gets `add(tableId, fields)`, `update(tableId, rowId, fields, { seen })` and `remove(tableId, rowId)`. All or nothing, one Undo. Resolves to the ids of the rows added. |
 | `applyActions(actions, options?)` | User actions applied together, e.g. schema changes with the [user action builders](/docs/sdk/api/helpers#user-actions). |
-| `readOnly` | `true` when Grist opened the document read-only (a viewer, view mode, a snapshot): every write above is refused without reaching Grist ("No write access"), and the `read-only` alert says so. A widget [saved in the document](/docs/sdk/guide/saved-in-the-document) learns it from the first write or upload Grist refuses. Disable what would write. Widget options still save. It tells the interface what to offer; Grist itself enforces who may write. |
+| `readOnly` | `true` when Grist opened the document read-only (a viewer, view mode, a snapshot): every write above is refused without reaching Grist ("No write access"), and the `read-only` alert says so. A widget [saved in the document](/docs/sdk/guide/saved-in-the-document) learns it just after it opens, with full access, or from the first write or upload Grist refuses. Disable what would write. Widget options still save. It tells the interface what to offer; Grist itself enforces who may write. |
 | `actionStatus` | `"idle" \| "running" \| "error"`: the last write. |
 | `actionError` | The last failed write's message, else `null`. |
 
@@ -109,6 +109,7 @@ Each one that fails rejects with a [`GristWriteError`](/docs/sdk/guide/error-han
 | `optionsDraft` | `"none"` | `true` once the widget's own write to its options comes back: Grist holds it as a draft of the section until its Save. `false` again on Grist's Revert, and when the configuration opens or closes (Grist tells a widget nothing on Save). |
 | `openConfiguration()` | `"none"` | Opens it from the widget, as Grist's button does. |
 | `closeConfiguration()` | `"none"` | Closes it: the view's close button, Escape, Cancel, or once its settings are saved. |
+| `updateAvailable` | `"none"` | `true` once a newer version of a widget [saved in the document](/docs/sdk/guide/saved-in-the-document#a-newer-version) is out: mark the button that opens its settings, where it is installed. |
 
 ### Linking (`"read table"`)
 

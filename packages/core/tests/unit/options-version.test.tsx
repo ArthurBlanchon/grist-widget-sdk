@@ -93,13 +93,14 @@ describe("writeWidgetOptions", () => {
   })
 })
 
-it("keeps the document's theme out of the widget's sight and in every write, a reset included", () => {
-  const raw = { columns: "A,B", __theme: ":root {}" }
+it("keeps the document's theme and the choice on updates out of the widget's sight and in every write, a reset included", () => {
+  const raw = { columns: "A,B", __theme: ":root {}", __updates: false }
   for (const versioning of [v2, {}]) {
     const read = readWidgetOptions(raw, versioning)
-    expect(read.options).not.toHaveProperty("__theme")
-    expect(writeWidgetOptions({ x: 1 }, read, versioning)).toMatchObject({ x: 1, __theme: ":root {}" })
-    expect(writeWidgetOptions({}, read, versioning)).toMatchObject({ __theme: ":root {}" })
+    expect(Object.keys(read.options!)).toEqual(["columns"])
+    expect(writeWidgetOptions({ x: 1 }, read, versioning)).toMatchObject({ x: 1, __theme: ":root {}", __updates: false })
+    expect(writeWidgetOptions({}, read, versioning)).toMatchObject({ __theme: ":root {}", __updates: false })
+    expect(writeWidgetOptions({ __updates: true }, read, versioning)).toMatchObject({ __updates: true })
   }
 })
 

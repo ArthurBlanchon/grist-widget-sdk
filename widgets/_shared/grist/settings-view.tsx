@@ -98,14 +98,15 @@ export function settingsView<S extends Readonly<Record<string, AnySetting<string
 /** The name of a button that is a sign alone, for a screen reader and for the mouse. */
 const named = (name: string) => ({ "aria-label": name, title: name })
 
-/** The widget's own way to its settings, where it has room for one; none in a document open read-only. */
+/** The widget's own way to its settings, where it has room for one; none in a document open read-only. A dot says that they hold an update. */
 export function SettingsButton() {
   const w = useGrist()
   const g = useMessages(settingsMessages)
   if (w.readOnly) return null
   return (
-    <Button variant="ghost" size="icon-sm" {...named(g("settings"))} aria-expanded={w.configurationOpen} onClick={w.openConfiguration}>
+    <Button variant="ghost" size="icon-sm" className="relative" {...named(g(w.updateAvailable ? "settingsUpdate" : "settings"))} aria-expanded={w.configurationOpen} onClick={w.openConfiguration}>
       <SettingsIcon aria-hidden="true" />
+      {w.updateAvailable ? <span className="absolute top-0.5 right-0.5 size-2 rounded-full bg-primary" /> : null}
     </Button>
   )
 }

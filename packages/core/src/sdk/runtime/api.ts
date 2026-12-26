@@ -4,6 +4,7 @@
  * called (the emulator installs and removes it in tests).
  */
 
+import { chromeWords, formatChrome } from "../chrome-messages"
 import { sectionView } from "./host"
 import { loadColumnMetadataByTable, type ReplicaTableColumnMetaLite } from "../helpers/build-replica-document"
 import { isGristNoiseColumn, type GristNoiseColumnsOptions } from "../helpers/grist-columns-filters"
@@ -152,7 +153,9 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       try {
         return await fn()
       } catch (err) {
-        const said = message(err)
+        const words = message(err)
+        // Grist refuses in English, whatever the person's language: ours first, its own kept beside.
+        const said = (err as { code?: unknown } | null)?.code === "ACL_DENY" ? formatChrome(chromeWords().accessRules, { message: words }) : words
         // A widget saved in the document has no address to say it is read-only: Grist's refusal does.
         if (said.startsWith("No write access")) runtime.update({ readOnly: true, readOnlyRefused: true })
         else if (alert) failure = said

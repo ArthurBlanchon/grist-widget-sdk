@@ -92,7 +92,7 @@ export async function save(write: () => Promise<void>) {
 | `"invalid"` | The column doesn't take the value, a formula computes it, or there is no such column that this person can see (`applyActions` can update one they can't) |
 | `"hidden"` | The access rules hide the cell from this person |
 | `"conflict"` | The cell isn't as `seen` says ([Write data](/docs/sdk/guide/writing-data#without-writing-over-someone-elses-change)) |
-| `"refused"` | Grist said no: `message` has its words |
+| `"refused"` | Grist said no: `message` has its words, after a sentence in the widget's language when an access rule refuses |
 
 `cells` lists each cell at fault, `{ rowId, column, message, now }`: `now` is
 what it holds, for a conflict or a hidden cell. It is empty for `"refused"`.

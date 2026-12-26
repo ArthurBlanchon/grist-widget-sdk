@@ -11,7 +11,7 @@
  * "vue personnalisée"), as Grist's French interface shows them.
  */
 
-import { createContext, createElement, useContext, useMemo, type ReactNode } from "react"
+import { createContext, createElement, useContext, useEffect, useMemo, type ReactNode } from "react"
 
 import type { GristRequiredAccess } from "./types"
 
@@ -71,6 +71,9 @@ const en = {
   linkCopied: "Link copied: paste it in a new tab.",
   linkAddress: "Open this address in a new tab:",
   linkBlocked: "A widget saved in the document can't open or download this.",
+  fileOne: "1 file",
+  fileMany: "{n} files",
+  accessRules: "The document's access rules don't allow this change ({message}).",
   crashTitle: "The widget stopped working",
   crashMessage: "Reload it to try again. If it happens again, report the problem: say what you did just before.",
   crashReload: "Reload the widget",
@@ -140,6 +143,9 @@ const fr: GristChromeMessages = {
   linkCopied: "Lien copié : collez-le dans un nouvel onglet.",
   linkAddress: "Ouvrez cette adresse dans un nouvel onglet :",
   linkBlocked: "Un widget enregistré dans le document ne peut pas ouvrir ni télécharger ceci.",
+  fileOne: "1 fichier",
+  fileMany: "{n} fichiers",
+  accessRules: "Les règles d'accès du document ne permettent pas cette modification ({message}).",
   crashTitle: "Le widget ne fonctionne plus",
   crashMessage: "Rechargez-le pour réessayer. Si cela se reproduit, signalez le problème : dites ce que vous veniez de faire.",
   crashReload: "Recharger le widget",
@@ -215,9 +221,17 @@ export function chromeAccessLabel(level: GristRequiredAccess, locale: GristChrom
 
 const LanguageContext = createContext<{ chrome: GristChromeLocale; widget: string }>({ chrome: "en", widget: "en" })
 
+let here: GristChromeLocale = "en"
+/** @internal The chrome's words for what no component says: a cell's text, a refusal. A page has one widget: the provider below sets its language. */
+export const chromeWords = (): GristChromeMessages => CHROME_MESSAGES[here]
+
 /** @internal The languages of what renders below, the chrome's and the widget's; `mountGristWidget()` sets them from the declaration. */
 export function GristChromeLocaleProvider({ languages, children }: { languages?: readonly string[]; children: ReactNode }) {
   const value = useMemo(() => ({ chrome: chromeLocale(languages), widget: widgetLanguage(languages) }), [languages])
+  // In time: the first render has no cell yet.
+  useEffect(() => {
+    here = value.chrome
+  }, [value])
   return createElement(LanguageContext.Provider, { value }, children)
 }
 

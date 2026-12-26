@@ -59,6 +59,10 @@ French document), a date `2026-01-05`, a date and time `2026-01-05 2:30pm` on
 its column's clock. A hidden cell is `CENSORED`, an error `#ValueError`, an
 empty cell `""`.
 
+A reference that shows no column is `People[2]`, which takes `column` too:
+without it, a row of the widget's section may read `2`. Attachments, which the
+grid draws, are `2 files`, in the widget's language.
+
 ```tsx
 import { gristCellText, readGristCell } from "grist-widget-sdk"
 

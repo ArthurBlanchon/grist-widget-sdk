@@ -58,9 +58,9 @@ const cellsOf = (rows: readonly Row[], i: number) => rows.flatMap(({ values }) =
 /**
  * Rows grouped by label, in order of first appearance. Every row is in one
  * group, however many categories there are:
- * - ordered categories (`ordered`, a line's, or every label a date or a
- *   number), past `MAX_POINTS`, are put together with their neighbours, in
- *   order, under "first – last";
+ * - ordered categories (a line's, or every label a date or a number), past
+ *   `MAX_POINTS`, are put together with their neighbours, in order, under
+ *   "first – last";
  * - the others, and a pie's always, past `MAX_CATEGORIES` (`MAX_SLICES`),
  *   keep the largest (by the first series' value, sign aside) and put the
  *   rest in one "Other" category, a category already named so included;
@@ -68,7 +68,7 @@ const cellsOf = (rows: readonly Row[], i: number) => rows.flatMap(({ values }) =
  *   category.
  * `name` gives the widget's words.
  */
-export function groupRows<R extends Row>(rows: readonly R[], fn: Aggregate, name: (key: "blank" | "other" | "negative") => string, kind: ChartKind = "bar", ordered = false): Group<R>[] {
+export function groupRows<R extends Row>(rows: readonly R[], fn: Aggregate, name: (key: "blank" | "other" | "negative") => string, kind: ChartKind = "bar"): Group<R>[] {
   const pie = kind === "pie"
   const max = pie ? MAX_SLICES : MAX_CATEGORIES
   const other = name("other")
@@ -87,7 +87,7 @@ export function groupRows<R extends Row>(rows: readonly R[], fn: Aggregate, name
   let groups: Group<R>[] = [...byKey].map(([key, group], i) => [names[i]!, group, key])
   const negative = pie ? groups.filter((group) => first(group) < 0) : []
   if (negative.length) groups = groups.filter((group) => first(group) >= 0)
-  const inOrder = !pie && (ordered || datesOrNumbers || kind === "line" || kind === "area" || kind === "combined")
+  const inOrder = !pie && (datesOrNumbers || kind === "line" || kind === "area" || kind === "combined")
 
   if (inOrder && groups.length > MAX_POINTS) {
     const size = Math.ceil(groups.length / MAX_POINTS)
@@ -111,8 +111,8 @@ export const totalsOf = (groups: readonly Group<Row>[], seriesCount: number, fn:
   groups.map(([label, rows]) => ({ label, ...Object.fromEntries(Array.from({ length: seriesCount }, (_, i) => [`s${i}`, totalOf(cellsOf(rows, i), fn)])) }))
 
 /** The chart's data: its rows grouped, and each group's totals. */
-export const buildData = (rows: readonly Row[], seriesCount: number, fn: Aggregate, name: (key: "blank" | "other" | "negative") => string, kind?: ChartKind, ordered?: boolean) =>
-  totalsOf(groupRows(rows, fn, name, kind, ordered), seriesCount, fn)
+export const buildData = (rows: readonly Row[], seriesCount: number, fn: Aggregate, name: (key: "blank" | "other" | "negative") => string, kind?: ChartKind) =>
+  totalsOf(groupRows(rows, fn, name, kind), seriesCount, fn)
 
 /** The theme's chart colours, in their order: a series' colour. */
 export const chartColour = (i: number) => `var(--chart-${(i % 5) + 1})`

@@ -91,7 +91,8 @@ set by the SDK, about 1 KB.
 - **AC-7** Given unsaved edits, when another row is selected and then the
   first one again, the edits are still there, marked as not saved. Only a
   date left half typed isn't: its field shows the row's again. A row being
-  saved doesn't hold back another one's Save.
+  saved doesn't hold back another one's Save, and what is typed in it
+  meanwhile stays, for the next Save.
 - **AC-8** Given New, the form is empty; Save adds the row and selects it.
 - **AC-9** Given a save that Grist refuses, the widget says why, once,
   beside Save, or under the field when it is that field's; the edits stay.

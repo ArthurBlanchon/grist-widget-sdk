@@ -148,30 +148,37 @@ export const leave = (connection: GristContextValue) => rewrite(connection)
 
 const CLOSED = "grist-widget:closed-without-access"
 
-/** The page closes without full access. */
-export function noteClosing(): void {
-  try {
-    sessionStorage.setItem(CLOSED, `${Date.now()} ${PAGE.address}`)
-  } catch {
-    // No storage for a frame in this browser: the widget waits for a click.
+/** While the page has no full access: its closing is noted, until what this returns is called. */
+export function noteClosing(): () => void {
+  // Not at the closing: Grist adds the next page to the history before it closes this one.
+  const { length } = history
+  const note = () => {
+    try {
+      sessionStorage.setItem(CLOSED, `${Date.now()} ${length} ${PAGE.address}`)
+    } catch {
+      // No storage for a frame in this browser: the widget waits for a click.
+    }
   }
+  window.addEventListener("pagehide", note)
+  return () => window.removeEventListener("pagehide", note)
 }
 
 /**
  * Whether full access was given just now, in front of this person: Grist then
  * opens this page in the very place of one without it, a few milliseconds
- * later. Another document opened in the same tab takes Grist hundreds of them,
- * and a tab in the background is another person's. True once. Never on opening
- * the document again, nor from an Undo of the save, whose page has no storage to
- * write in. `within`: how many milliseconds later at most.
+ * later. Another document or page opened in the same tab makes its history
+ * longer, up to the 50 entries a browser keeps, and a document takes Grist
+ * hundreds of milliseconds; a tab in the background is another person's. True
+ * once. Never on opening the document again, nor from an Undo of the save, whose
+ * page has no storage to write in. `within`: how many milliseconds later at most.
  */
 export function justGranted(within = 50): boolean {
   try {
-    const [at, address] = sessionStorage.getItem(CLOSED)?.split(" ") ?? []
+    const [at, length, address] = sessionStorage.getItem(CLOSED)?.split(" ") ?? []
     sessionStorage.removeItem(CLOSED)
     // On the clock of the note: `performance.timeOrigin` may not count the time the computer slept.
     const opened = Date.now() - performance.now()
-    return document.visibilityState === "visible" && address === PAGE.address && Math.abs(opened - Number(at)) < within
+    return document.visibilityState === "visible" && address === PAGE.address && Number(length) === history.length && Math.abs(opened - Number(at)) < within
   } catch {
     return false
   }

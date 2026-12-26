@@ -87,8 +87,8 @@ function FirstScreenOr({ Screen, App, children }: InWidgetProps & { Screen: Comp
   // Grist's "Open configuration" would open the settings once the widget shows.
   const { closeConfiguration } = connection.api
   useEffect(() => {
-    if (first && state.configurationOpen) closeConfiguration()
-  }, [first, state.configurationOpen, closeConfiguration])
+    if (missing && state.configurationOpen) closeConfiguration()
+  }, [missing, state.configurationOpen, closeConfiguration])
   if (first) return <WidgetCrashBoundary><Host key={state.grantedAccess} Screen={Screen} App={App} connection={connection} state={state} /></WidgetCrashBoundary>
   return missing ? <MapYourColumns /> : <>{children}</>
 }
@@ -123,11 +123,11 @@ function Host({ Screen, App, connection, state }: HostProps) {
   useEffect(() => {
     if (!asked) return
     keep(asked)
-    window.addEventListener("pagehide", noteClosing)
+    const stop = noteClosing()
     ask(connection, "full")
     return () => {
       keep(null)
-      window.removeEventListener("pagehide", noteClosing)
+      stop()
       // The one level that takes a request away: Grist keeps it when asked for the level the widget has.
       ask(connection, "none")
     }

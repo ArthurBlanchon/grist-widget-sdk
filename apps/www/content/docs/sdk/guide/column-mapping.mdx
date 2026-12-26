@@ -52,7 +52,7 @@ import { useState } from "react"
 import { gristErrorText, useGrist } from "grist-widget-sdk"
 import { defineFirstScreen } from "grist-widget-sdk/app"
 
-export const FirstScreen = defineFirstScreen(({ preview, choose, asking }) => {
+export const FirstScreen = defineFirstScreen(({ preview, choose, asking, full, writing }) => {
   const w = useGrist()
   const [Title, setTitle] = useState("")
   const [problem, setProblem] = useState("")
@@ -71,6 +71,8 @@ export const FirstScreen = defineFirstScreen(({ preview, choose, asking }) => {
       </select>
       <button disabled={!Title} onClick={keep}>Use this column</button>
       {problem ? <p role="alert">{problem}</p> : null}
+      {/* Only in a widget that only reads: it was given full access, and its columns weren't kept. */}
+      {full && !writing ? <p>This widget still has full access. Choose again, or lower it in Grist's panel.</p> : null}
       {Title ? preview({ Title }) : null}
     </>
   )
@@ -82,18 +84,19 @@ export const FirstScreen = defineFirstScreen(({ preview, choose, asking }) => {
   it would write.
 - **`choose(mappings)`** writes them, once, and the widget opens. When it can be
   [saved in the document](/docs/sdk/guide/saved-in-the-document) and is there
-  once, the same write saves it: say so on the screen. It resolves to `false`
-  when several copies of the widget wait for their columns on the same table:
-  the person then chooses in Grist's panel. It rejects, and no alert shows, when
-  Grist refuses the write, or for a column of a type the declaration doesn't
-  take.
+  once, the same write saves it too. The screen can't know beforehand: say there
+  that it may also save it. `choose()` resolves to `false` when several
+  copies of the widget wait for their columns on the same table: the person then
+  chooses in Grist's panel. It rejects, and no alert shows, when Grist refuses the
+  write, or for a column of a type the declaration doesn't take.
 - **A widget that only reads** asks for full access in Grist's panel, for that
   write alone, which sets it back. The screen says so while `asking`, and
   `stopAsking()` takes the request away. If the write then can't be made, the
   screen shows again with `full`: ask the person to choose again, or to lower
   the access in that panel.
 - **Columns chosen in Grist's panel always win.** From the first one,
-  "Map your columns" asks for the others.
+  "Map your columns" asks for the others. It also shows when the widget is given
+  another table: its columns are then chosen in that panel.
 
 ## Read under your names
 

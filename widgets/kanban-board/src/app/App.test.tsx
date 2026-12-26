@@ -146,14 +146,14 @@ function setupLanes() {
 }
 const cell = (name: string) => screen.getByRole("region", { name })
 /** A Status that is a Reference to a table of stages (#184). */
-function setupRef() {
+function setupRef(shows = true) {
   const doc: GristReplicaDocument = {
     generatedAt: "1970-01-01T00:00:00.000Z",
     docName: "Tasks",
     mode: "schema+data",
     tables: {
       Table1: {
-        columns: { Title: { type: "Text" }, Status: { type: "Ref:Stages", label: "Stage", visibleColRef: 90 }, Notes: { type: "Text" } },
+        columns: { Title: { type: "Text" }, Status: { type: "Ref:Stages", label: "Stage", visibleColRef: shows ? 90 : undefined }, Notes: { type: "Text" } },
         rows: [
           { id: 1, Title: "Sketch the logo", Status: 2, Notes: null },
           { id: 2, Title: "Unsorted", Status: 0, Notes: null },
@@ -161,11 +161,11 @@ function setupRef() {
         ],
       },
       Stages: {
-        columns: { Name: { type: "Text", label: "Name", colRef: 90 } },
+        columns: { Name: { type: "Text", label: "Name", colRef: 90 }, Team: { type: "Text", colRef: 91 } },
         rows: [
-          { id: 1, Name: "Backlog" },
-          { id: 2, Name: "Building" },
-          { id: 3, Name: "Shipped" },
+          { id: 1, Name: "Backlog", Team: "" },
+          { id: 2, Name: "Building", Team: "" },
+          { id: 3, Name: "Shipped", Team: "" },
         ],
       },
     },
@@ -679,15 +679,28 @@ describe("Kanban board", () => {
   it("AC-34 gives a row whose name is hidden one column: by the name its cards still show, or by its number", async () => {
     const { emulator } = setupRef()
     await screen.findByRole("region", { name: "Backlog" })
-    // As Grist does it: hidden in its own table, a name still shows in the rows that refer to it.
+    // As Grist does it: hidden in its own table, a name still shows in the rows that refer to it, and its column has no table.
     const docApi = emulator.grist!.docApi
     const { fetchTable } = docApi
-    vi.spyOn(docApi, "fetchTable").mockImplementation(async (id: string) => ({ ...(await fetchTable(id)), ...(id === "Stages" ? { Name: [["C"], ["C"], "Shipped"] } : {}) }))
+    vi.spyOn(docApi, "fetchTable").mockImplementation(async (id: string) => {
+      const table = await fetchTable(id)
+      if (id === "_grist_Tables_column") return { ...table, parentId: table.parentId!.map((parent, i) => (table.id![i] === 90 ? 0 : parent)) }
+      return id === "Stages" ? { id: table.id!, Team: table.Team! } : table
+    })
     act(() => emulator.mutate.updateRow("Table1", 2, { Notes: "Later" }))
     await screen.findByRole("region", { name: "#1" })
     expect(columnNames()).toEqual(["No status", "#1", "Building", "Shipped"])
     fireEvent.keyDown(screen.getByRole("button", { name: /Print the flyers/ }), { key: "ArrowLeft", altKey: true })
     await waitFor(() => expect(row(emulator, 3).Status).toBe(2))
+    await waitFor(() => expect(columnNames()).toEqual(["No status", "#1", "Building", "#3"]))
+  })
+
+  it("AC-34 names the rows by their numbers when the reference shows no column", async () => {
+    setupRef(false)
+    await screen.findByRole("region", { name: "#1" })
+    expect(columnNames()).toEqual(["No status", "#1", "#2", "#3"])
+    expect(within(column("#2")).getByRole("button", { name: /Sketch the logo/ })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Add column" })).toBeNull()
   })
 
   it("AC-34 says that the referenced table can't be read, so that no card can move, and shows its cards", async () => {

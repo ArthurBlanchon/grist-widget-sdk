@@ -27,6 +27,7 @@ import {
   type GristCell,
   type GristColumnInfo,
   type GristRow,
+  type GristTextColumn,
   type GristWriteCell,
 } from "grist-widget-sdk"
 
@@ -369,15 +370,30 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
   }
 }
 
-/** The rows read, and the cell's own when it isn't one of them: they aren't read yet, or it was deleted, or is hidden from this person. */
-const withOwn = (rows: readonly RefOption[] = [], cell: GristCell, field: Field): readonly RefOption[] =>
-  cell.kind !== "ref" || rows.some((row) => row.id === cell.value) ? rows : [{ id: cell.value, label: gristCellText(cell, field) }, ...rows]
+/**
+ * What a reference's column shows for its row, if it shows one: Grist may send the row's number for a
+ * column that shows none, which the SDK then writes as itself, `Stages[2]`.
+ */
+export const shownBy = (cell: Extract<GristCell, { kind: "ref" }>, column?: GristTextColumn): GristCell | undefined =>
+  gristCellText(cell, column) === gristCellText({ ...cell, shown: undefined }) ? undefined : cell.shown
+
+/**
+ * The rows read, and the cell's own as the cell names it: when it isn't one of them (they aren't read yet, or it was deleted, or is
+ * hidden from this person), or has no name there: one the access rules hide in its table still shows in the rows that refer to it.
+ */
+function withOwn(rows: readonly RefOption[] = [], cell: GristCell, field: GristTextColumn): readonly RefOption[] {
+  if (cell.kind !== "ref") return rows
+  const own = { id: cell.value, label: refLabel(cell.value, shownBy(cell, field), field) }
+  const listed = rows.find((row) => row.id === own.id)
+  if (!listed) return [own, ...rows]
+  return listed.label === `#${own.id}` ? rows.map((row) => (row === listed ? own : row)) : rows
+}
 
 /** Where a reference's rows are kept: its table and the column it shows. */
 export const refKey = (field: Field) => `${field.refTable}:${field.visibleCol ?? ""}`
 
 /** A row as a reference shows it, or its number when that says nothing. */
-const refLabel = (id: number, shown: GristCell | undefined, { shows }: GristColumnInfo) => (shown && gristCellText(shown, shows)) || `#${id}`
+const refLabel = (id: number, shown: GristCell | undefined, { shows }: GristTextColumn) => (shown && gristCellText(shown, shows)) || `#${id}`
 
 /**
  * The rows each of these Reference columns can point to, by `refKey`, named by

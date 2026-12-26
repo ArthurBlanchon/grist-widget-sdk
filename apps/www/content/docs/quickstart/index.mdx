@@ -108,13 +108,13 @@ and, in `App`, read it with the others and show it under the title:
 const { Title, Done, Due } = w.mappedRecord
 // …
 <h1 className="text-base font-medium">{Title || "Untitled"}</h1>
-{Due ? <p>Due {Due.toLocaleDateString(undefined, { timeZone: "UTC" })}</p> : null}
+{Due ? <p>Due {Due}</p> : null}
 ```
 
-`Due` is a `Date`, or nothing when the cell is empty or the column isn't
-mapped: being optional, it doesn't stop the widget from rendering. Grist
-stores a date at midnight UTC, hence `timeZone: "UTC"`: without it, a
-reader west of UTC sees the day before. If you have Docker,
+`Due` is a day, `"2026-03-16"`, or nothing when the cell is empty or the
+column isn't mapped: being optional, it doesn't stop the widget from
+rendering. [Typed reads](/docs/sdk/guide/typing) says what each type gives,
+and how to write a cell in its column's format. If you have Docker,
 `pnpm demo --save` regenerates the demo page's document with the new
 column; without it, the demo page simply lacks `Due`.
 
@@ -128,9 +128,9 @@ test next to the ones already there, named for the criterion it proves:
 it("AC-3 shows the due date", async () => {
   renderWithGrist(<App />, {
     widget,
-    rows: [{ Title: "Buy milk", Done: false, Due: new Date("2026-03-16") }],
+    rows: [{ Title: "Buy milk", Done: false, Due: "2026-03-16" }],
   })
-  expect(await screen.findByText(`Due ${new Date("2026-03-16").toLocaleDateString(undefined, { timeZone: "UTC" })}`)).toBeInTheDocument()
+  expect(await screen.findByText("Due 2026-03-16")).toBeInTheDocument()
 })
 ```
 

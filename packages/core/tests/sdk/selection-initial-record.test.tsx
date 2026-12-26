@@ -15,6 +15,7 @@ import { render, screen, waitFor } from "@testing-library/react"
 import {
   GristBoundary,
   GristWidgetProvider,
+  gristCellText,
   useGrist,
 } from "../../src/sdk"
 import { createGristEmulator } from "../../src/emulator"
@@ -40,21 +41,19 @@ function resetGristTestIsolation(): void {
   resetGristForTests()
 }
 
-type Row = { id: number; title?: string }
-
 function SelectionProbe() {
-  const s = useGrist<Row>()
+  const s = useGrist()
   return (
     <div>
       <span data-testid="mode">{s.mode}</span>
       <span data-testid="record-id">{s.record?.id ?? ""}</span>
-      <span data-testid="record-title">{(s.record?.title as string) ?? ""}</span>
+      <span data-testid="record-title">{gristCellText(s.record?.cells.title ?? { kind: "empty" })}</span>
     </div>
   )
 }
 
 function HelloWorldProbe() {
-  const w = useGrist<Row>()
+  const w = useGrist()
   if (w.mode === "empty") return <p data-testid="view">empty</p>
   return <p data-testid="view">row:{String(w.record?.id)}</p>
 }
@@ -144,7 +143,7 @@ describe("selection initial record (regression)", () => {
     })
 
     function FormEditProbe() {
-      const w = useGrist<Row, { Title?: string }>()
+      const w = useGrist<{ Title?: string }>()
       if (!w.columnMappingStatus.ok) {
         return <span data-testid="view">mapping</span>
       }

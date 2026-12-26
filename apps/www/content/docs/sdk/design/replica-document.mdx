@@ -65,12 +65,10 @@ type GristReplicaSelection = {
 Rows are **row-shaped**, not columnar:
 
 ```ts
-{ id: 1, Title: "Buy milk", Done: false, CreatedAt: "2026-01-01T00:00:00Z" }
+{ id: 1, Title: "Buy milk", Done: false, Due: "2026-01-05", Owner: 2 }
 ```
 
-Date/Time columns are serialised as ISO strings. Ref columns are serialised as row ids (not `{ __ref, rowId }` objects). The replica is a **JSON-safe** projection; the live decoder (`decodeGristValue`) produces richer types that aren't JSON-safe.
-
-When you need to round-trip a replica through the live API, decode it manually with `decodeColumnarToReplicaRows` or build it from `docApi.fetchTable` directly.
+Each cell is its plain value, as [`gristCellValue`](/docs/sdk/api/helpers#gristcellvaluecell-type) gives it: a day, a row's id, a list, `null` for a cell that holds no value. In JSON, a date and time is an ISO string. The emulator reads the same values back.
 
 ## Building a replica
 

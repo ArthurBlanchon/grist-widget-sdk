@@ -10,7 +10,6 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "read table",
-  cells: true,
   allowSelectBy: true,
   columns: [
     { name: "Latitude", type: "Numeric", optional: true, title: "Latitude (points)" },

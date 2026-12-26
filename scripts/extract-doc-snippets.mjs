@@ -85,8 +85,6 @@ const KNOWN_NAMES = [
   { name: "useState", kind: "import", line: 'import { useState } from "react"' },
   { name: "useMemo", kind: "import", line: 'import { useMemo } from "react"' },
   { name: "useEffect", kind: "import", line: 'import { useEffect } from "react"' },
-  { name: "GristRowRecord", kind: "import", line: 'import type { GristRowRecord } from "grist-widget-sdk"' },
-  { name: "isGristCellError", kind: "import", line: 'import { isGristCellError } from "grist-widget-sdk"' },
   { name: "React", kind: "import", line: 'import * as React from "react"' },
   { name: "ReactElement", kind: "import", line: 'import type { ReactElement } from "react"' },
 

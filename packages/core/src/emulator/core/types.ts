@@ -12,7 +12,7 @@
 import type {
   GristReplicaColumn,
   GristReplicaSelection,
-  GristRowRecord,
+  GristReplicaRow,
   GristWidgetConfiguration,
   GristWidgetInteraction,
 } from "../../sdk/types"
@@ -28,7 +28,7 @@ export type EmulatorRowId = number
  *   `formula`, else a stable placeholder when only `formulaFn` is provided.
  */
 export type EmulatorColumn = GristReplicaColumn & {
-  formulaFn?: (row: GristRowRecord, ctx: EmulatorFormulaContext) => unknown
+  formulaFn?: (row: GristReplicaRow, ctx: EmulatorFormulaContext) => unknown
   /** Emulator-only; not part of {@link GristReplicaColumn} JSON. See type JSDoc above. */
   inferredFormula?: string
 }
@@ -44,7 +44,7 @@ export type EmulatorTable = {
   /** Optional human-readable label (used by the inspector). */
   label?: string
   columns: Record<string, EmulatorColumn>
-  rows: GristRowRecord[]
+  rows: GristReplicaRow[]
 }
 
 /** The emulator's document: its tables, the widget's selection and options. */

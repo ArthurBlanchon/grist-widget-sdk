@@ -6,8 +6,7 @@ description: "Read the selected row and the section's rows as Grist updates them
 A widget reads two ways:
 - **what the section shows,** kept up to date: the selected row and the
   section's rows re-render the widget whenever Grist changes them;
-- **anything else, on demand:** another table, the section's rows in
-  Grist's raw form, the document's schema.
+- **anything else, on demand:** another table, the document's schema.
 
 Use the first for the widget's view; the second for what it fetches when
 something happens.
@@ -39,12 +38,12 @@ export default function App() {
 | `w.mappedRecord` | The selected row under your declared names, typed, or `null` ([Declare and map columns](/docs/sdk/guide/column-mapping)). |
 | `w.mappedRecords` | The section's rows (its filters, its order) the same way. |
 | `w.mode` | `"row"` when a row is selected, `"empty"` when none is, `"new-row"` on the blank line Grist adds at the end. |
-| `w.record`, `w.records` | The same rows under the table's own column ids, decoded but unchecked. |
+| `w.record`, `w.records` | The same rows as cells, `{ id, cells }`, under the table's own column ids. |
 | `w.widgetOptions` | The widget's saved options ([Widget options](/docs/sdk/guide/widget-options)). |
 
-Values arrive decoded: a `Date` is a `Date`, a list a list, never Grist's
-wire tuples. The mapped rows go further: each cell is checked against its
-declared type, and one that doesn't fit is `null` with a cell issue
+The mapped rows hold plain values: a text, a number, a day (`"2026-01-05"`), a
+list, a reference's row id. A cell that has none, hidden or in error, is
+`null`, and `w.mappedRecord.cells` says why
 ([Typed reads](/docs/sdk/guide/typing)).
 
 ## On demand
@@ -54,16 +53,10 @@ once it is connected, so they can be called from any handler or effect.
 
 | Method | Returns |
 | --- | --- |
-| `w.fetchRows()` | The section's rows, as Grist sends them now. |
-| `w.fetchRows(tableId)` | Any table's rows, in Grist's order. Needs full access. |
-| `w.fetchRows(…, { columnar: true })` | Grist's own payload, column by column. |
+| `w.fetchRows()` | The section's rows as they are now, like `w.records`. |
+| `w.fetchRows(tableId)` | Any table's rows, `{ id, cells }`, in Grist's order. Needs full access. |
 | `w.listTables()` | The document's tables (pass `{ includeSystem: true }` for Grist's own). |
 | `w.listColumns(tableId)` | A table's columns (`colId`, `type`, `label`…), without its rows. |
-
-`fetchRows(tableId)` gives each cell as Grist sends it. Pass the table's
-column metadata (`columns`, from `listColumns` or `useGristSchema`) to have
-it decoded by type, and `order` to sort by `"grist"` (the table's own
-order, the default), `"id"` or `"none"`.
 
 ### Watching another table
 
@@ -72,13 +65,13 @@ another table changes. Fetch it again on a timer:
 
 ```tsx
 import { useEffect, useState } from "react"
-import { defineGristWidget, type GristRowRecord } from "grist-widget-sdk"
+import { defineGristWidget, type GristRow } from "grist-widget-sdk"
 
 export const widget = defineGristWidget({ requiredAccess: "full" })
 
 export function useReports() {
   const { fetchRows } = widget.useGrist()
-  const [rows, setRows] = useState<GristRowRecord[]>([])
+  const [rows, setRows] = useState<GristRow[]>([])
   useEffect(() => {
     const load = () => void fetchRows("Reports").then(setRows, () => {})
     load()
@@ -102,16 +95,13 @@ schema.documentJson // a JSON string of the document's shape
 
 See [`useGristSchema`](/docs/sdk/api/use-grist-schema).
 
-## A raw cell
+## A cell read some other way
 
-To decode a cell you got some other way, or encode one to write it:
+The REST API and a user action give cells as Grist stores them.
+[`readGristCell`](/docs/sdk/api/helpers#readgristcellraw-type) reads one:
 
 ```ts no-check
-import { decodeGristValue, encodeGristValue } from "grist-widget-sdk"
+import { readGristCell } from "grist-widget-sdk"
 
-decodeGristValue(["D", 1773619200, "UTC"], { type: "Date" }) // a Date
-encodeGristValue(new Date("2026-03-16"), { type: "Date" }) // 1773619200
+readGristCell(1773619200, "Date") // { kind: "date", value: "2026-03-16" }
 ```
-
-To check a value against a Grist type, use
-[`checkGristCell`](/docs/sdk/api/helpers#typed-reads).

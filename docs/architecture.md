@@ -50,18 +50,19 @@ Grist document
   (`mappedRecord`, `mappedRecords`) are memoised on their inputs:
   - `ready.ts` calls `grist.ready` once;
   - `host.ts` holds the subscriptions;
-  - `derive.ts` computes mapped and typed values;
+  - `cells.ts` and `rows.ts` read what Grist sent into cells
+    ([ADR 0036](./decisions/0036-one-cell.md));
+  - `derive.ts` computes the mapped records;
   - `api.ts` holds the reads and writes on the result.
 - **Writes** go through two paths only:
   - the table operations: `w.updateRecord`, `w.addRecord`, `w.table.*` and
     `w.getTable(id).*`;
   - `w.applyActions([...])`, with builders from `grist-widget-sdk/actions`.
 
-  `mapBack` encodes each value for its declared type before it reaches
-  Grist. For a widget that reads cells it only renames: the table operations
-  go through one door, `write-door.ts`, which encodes and compares
+  The table operations go through one door, `write-door.ts`, which stores
+  each value for its column's type and compares
   ([ADR 0037](./decisions/0037-one-write-door.md)); `applyActions` is the
-  way around it.
+  way around it. `mapBack` only renames.
 - **The emulator** (`grist-widget-sdk/emulator`, and `/emulator/testing`
   for tests) implements the same `grist` global in memory.
   `renderWithGrist(<App />, { widget, rows })` renders a widget against its

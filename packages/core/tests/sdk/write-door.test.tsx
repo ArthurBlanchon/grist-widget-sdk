@@ -51,7 +51,7 @@ describe("a value its column doesn't take", () => {
       'Due: not a day between the years 1 and 9999, written "2026-01-05"; Cost: not a number',
     ])
     expect(said(await refused(() => w().table.update({ id: 1, fields: { Cost: "1,234" } })))).toEqual(["invalid", "Cost: not a number"])
-    expect(said(await refused(() => w().table.create([{ fields: { Title: "a" } }, { fields: { Owner: "Marc" } }])))).toEqual(["invalid", "Owner: not a row id"])
+    expect(said(await refused(() => w().table.create([{ fields: { Title: "a" } }, { fields: { Owner: 0 } }])))).toEqual(["invalid", "Owner: not a row id: `null` empties it"])
     expect(said(await refused(() => w().getTable("People").upsert({ require: { Name: 3 } })))).toEqual(["invalid", "Name: not text"])
     expect(said(await refused(() => w().table.update({ id: 1, fields: { gristHelper_Display: "x", Nowhere: 1 } })))).toEqual([
       "invalid",
@@ -158,7 +158,7 @@ describe("a column under another name", () => {
 
 describe("a column whose type the widget doesn't say", () => {
   it("isn't taken for changed when it holds what doesn't fit it, which reads as text there", async () => {
-    const { w, stored } = await open(defineGristWidget({ requiredAccess: "full", cells: true, columns: [{ name: "Due" }] }) as unknown as typeof widget)
+    const { w, stored } = await open(defineGristWidget({ requiredAccess: "full", columns: [{ name: "Due" }] }) as unknown as typeof widget)
     const second = w().records![1]!
     expect(second.cells.Due).toEqual({ kind: "text", value: "soon" })
     await act(() => w().updateRecord(2, { Due: "2026-03-16" }, { seen: second }))
@@ -249,19 +249,5 @@ describe("one way to fail", () => {
     }
     await act(() => w().table.update({ id: 1, fields: { Cost: 2 } }, { alert: false }))
     expect(stored(1)).toMatchObject({ Cost: 2 })
-  })
-
-  it("refuses `seen` where rows aren't read as cells, rather than write without comparing", async () => {
-    const plain = defineGristWidget({ requiredAccess: "full" })
-    let last: ReturnType<typeof plain.useGrist> | undefined
-    const Probe = () => {
-      last = plain.useGrist()
-      return null
-    }
-    renderWithGrist(<Probe />, { widget: plain as unknown as GristWidget, emulator: { document: tasks, widgetInteraction: { access_level: "full" } } })
-    await waitFor(() => expect(last?.status).toBe("ready"))
-    expect((await refused(() => last!.table.update({ id: 1, fields: { Cost: 1 } }, { seen: { id: 1, cells: {} } }))).reason).toBe("invalid")
-    // A row without cells, as such a widget has.
-    expect((await refused(() => last!.updateRecord({ Cost: 1 }, { seen: { id: 1 } as never }))).reason).toBe("invalid")
   })
 })

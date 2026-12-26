@@ -35,9 +35,9 @@ export type RenderWithGristOptions = RenderOptions & {
    */
   widget?: GristWidget | UseGristOptions
   /**
-   * With `widget`: the table's rows, under the declared names, as typed
-   * reads give them (`{ Title: "Ship", Due: new Date(...) }`). The first is
-   * selected. Defaults to one row of sample values.
+   * With `widget`: the table's rows, under the declared names, as
+   * `mappedRecord` gives them (`{ Title: "Ship", Due: "2026-01-05" }`). The
+   * first is selected. Defaults to one row of sample values.
    */
   rows?: ReadonlyArray<Record<string, unknown>>
   /** The document open read-only, as for a viewer: `w.readOnly`, and writes fail as in Grist. */

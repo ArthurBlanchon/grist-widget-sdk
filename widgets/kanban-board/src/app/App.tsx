@@ -20,6 +20,7 @@ import { RecordSheet } from "@shared/grist/record-sheet"
 import { colour, defineSettings, formFields, list, number, onOff, type ListItem } from "@shared/grist/settings"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
+import { today } from "@shared/grist/table"
 import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, XIcon } from "lucide-react"
 
 import { CardList } from "./card-list"
@@ -42,7 +43,6 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "full",
-  cells: true,
   // Options carry their version (ADR 0017): version 1, read as before.
   optionsVersion: 1,
   allowSelectBy: true,
@@ -208,9 +208,8 @@ export default function App() {
   // Past its due date, unless in the last column, where finished work goes. A Date is a day: due today isn't late.
   // oxlint-disable-next-line react/purity -- read at each render: a card becomes late as time passes
   const now = new Date()
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
   const overdue = ({ due, status }: Card) =>
-    status !== columns[columns.length - 1] && (due?.kind === "datetime" ? due.value < now : due?.kind === "date" && Date.parse(due.value) < today)
+    status !== columns[columns.length - 1] && (due?.kind === "datetime" ? due.value < now : due?.kind === "date" && due.value < today())
   /** A cell in one line, a link by its label: its address is for the panel. */
   const lineOf = (cell: GristCell, column: GristColumnInfo | undefined) => {
     const text = cellLine(cell, column, yesNo)

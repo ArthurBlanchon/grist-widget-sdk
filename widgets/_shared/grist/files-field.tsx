@@ -52,8 +52,8 @@ export function FilesField({
   // A file added here is shown from the file itself: nothing to download back.
   const added = useRef(new Map<number, File>())
   const fetchBlob = useCallback(
-    async (file: string) => {
-      const own = added.current.get(Number(file))
+    async (file: number) => {
+      const own = added.current.get(file)
       if (!own) return fetchAttachmentBlob(file)
       const address = await getAttachmentUrl(file).then(
         (url) => url.split("?")[0],
@@ -95,7 +95,7 @@ export function FilesField({
       try {
         const up = await uploadAttachment(file, { fileName: name })
         const held = latest.current
-        const fresh = up.ids.map(Number).filter((n) => !held.includes(n))
+        const fresh = up.ids.filter((n) => !held.includes(n))
         for (const n of fresh) added.current.set(n, file)
         latest.current = [...held, ...fresh]
         if (onAdd) onAdd(fresh.map(String), held.map(String))

@@ -58,5 +58,3 @@ each guarded against some of this, in their own way, and lost the rest.
   the answers: each value is sent as it says it is, and Grist, which knows the
   column, reads it right or refuses a name that doesn't exist. An update is
   refused, since nothing can be compared; `applyActions` makes it.
-- A widget that doesn't read cells yet gets the one way to fail, and no
-  check. It is refused `seen`, rather than have it ignored.

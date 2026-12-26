@@ -51,7 +51,7 @@ export type EmulatorApiBundle = {
 
 // @public
 export type EmulatorColumn = GristReplicaColumn & {
-    formulaFn?: (row: GristRowRecord, ctx: EmulatorFormulaContext) => unknown;
+    formulaFn?: (row: GristReplicaRow, ctx: EmulatorFormulaContext) => unknown;
     inferredFormula?: string;
 };
 
@@ -106,7 +106,7 @@ export type EmulatorTable = {
     tableId: string;
     label?: string;
     columns: Record<string, EmulatorColumn>;
-    rows: GristRowRecord[];
+    rows: GristReplicaRow[];
 };
 
 // @public

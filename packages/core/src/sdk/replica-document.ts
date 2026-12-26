@@ -1,7 +1,6 @@
 import type {
   GristFormulaKind,
   GristReplicaSelection,
-  GristRowRecord,
   GristWidgetConfiguration,
   GristWidgetInteraction,
 } from "./types"
@@ -12,11 +11,8 @@ import type {
  */
 export type GristDocumentMode = "schema-only" | "schema+samples" | "schema+data"
 
-/**
- * Decoded row in replica JSON (`id` + fields). Same as wire `fetchTable` row objects,
- * but **not** columnar `Record<colId, unknown[]>` — that shape is only on `docApi.fetchTable`.
- */
-export type GristReplicaRow = GristRowRecord
+/** A row of a replica document: its id, and its cells' plain values (`gristCellValue`). */
+export type GristReplicaRow = Record<string, unknown> & { id: number }
 
 /**
  * Column metadata in replica JSON: Grist-native fields only (no samples / scan stats).

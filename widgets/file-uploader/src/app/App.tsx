@@ -24,7 +24,6 @@ export const widget = defineGristWidget({
   requiredAccess: "full",
   // It shows the row selected in another section: unlinked, it would show one row for good.
   requiredLinking: "target",
-  cells: true,
   columns: [{ name: "Files", type: "Attachments", title: "Attachments column" }],
 })
 
@@ -82,7 +81,7 @@ export default function App() {
       const ids: number[] = []
       for (const file of accepted) {
         const up = await w.uploadAttachment(file, { fileName: file.name, alert: false })
-        ids.push(...up.ids.map(Number))
+        ids.push(...up.ids)
       }
       await change((now) => [...now, ...ids.filter((id) => !now.includes(id))])
     } catch (err) {

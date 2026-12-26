@@ -17,7 +17,7 @@ npm create grist-widget my-widget
 | Raw `grist` | SDK |
 | --- | --- |
 | `grist.ready` and `onRecord` callbacks | `useGrist()`: `status`, `record`, `records`, `mode` |
-| Wire-format dates, refs and errors | Each mapped cell as its declared type (`mappedRecord`), mismatches in `cellIssues` |
+| Wire-format dates, refs and errors | Plain values (`mappedRecord`), and the cell behind each one, `cells`: hidden, in error or not of its type |
 | `mapColumnNames`, tuples for writes | `mappedRecord`, `mapBack`, `table.update` |
 | No test harness | `renderWithGrist` with emulator presets |
 
@@ -49,7 +49,7 @@ export const widget = defineGristWidget({
 })
 
 export default function App() {
-  const w = widget.useGrist() // w.mappedRecord: { id; Title: string | null; Done: boolean | null } | null
+  const w = widget.useGrist() // w.mappedRecord: { id; Title: string | null; Done: boolean | null; cells } | null
   if (w.mode !== "row" || !w.mappedRecord) return <p>Select a task.</p>
   return <button onClick={() => w.updateRecord({ Done: true })}>{w.mappedRecord.Title}</button>
 }
@@ -64,8 +64,8 @@ mountGristWidget(entry, { dev: import.meta.env.DEV })
 ```
 
 The declaration types everything with no generics: the mapped records, and
-the writes (`updateRecord`, `addRecord`), which encode each value for its
-declared type. `mountGristWidget()` reads `App.tsx`'s exports: the widget,
+the writes (`updateRecord`, `addRecord`), which refuse a value that its
+column doesn't take. `mountGristWidget()` reads `App.tsx`'s exports: the widget,
 its declaration (for the access, the columns and the page title), and any
 page it replaces. Inside Grist it renders the widget in `GristWidgetProvider`
 and `GristBoundary` (the connecting, access and column-mapping screens), with
@@ -75,7 +75,7 @@ the SDK's alerts, in Grist's theme.
 
 - **`grist-widget-sdk`**: `defineGristWidget`, `useGrist`, `useGristOptional`,
   `GristWidgetProvider`, `GristBoundary`, `useGristSchema`,
-  `checkGristCell`, `encodeGristCell`, the value codec, and Grist's types.
+  `readGristCell` with `gristCellText` and `gristCellValue`, and Grist's types.
   [API reference](https://gristwidgets.com/docs/sdk/api).
 - **`grist-widget-sdk/actions`**: the user-action builders for `applyActions`.
 - **`grist-widget-sdk/app`**: `mountGristWidget`, `GristWidgetApp`,

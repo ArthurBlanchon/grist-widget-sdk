@@ -20,7 +20,7 @@ declare global {
     ) => void
     onRecords: (
       cb: (
-        records: Record<string, unknown>[],
+        records: Record<string, unknown[]>,
         mappings?: GristWidgetColumnMap | null
       ) => void,
       options?: GristFetchSelectedOptions

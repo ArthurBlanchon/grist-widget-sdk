@@ -3,12 +3,11 @@
  * builders live in `grist-widget-sdk/actions`, and a widget written against
  * it logs nothing.
  */
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import * as actions from "../../src/actions"
 import * as sdk from "../../src/sdk"
 import { cleanup, presets, renderWithGrist, screen, smokeTestWidget, waitFor } from "../../src/emulator/testing"
-import type { GristColumnarTable, GristRowRecord, UseGristResult } from "../../src/sdk"
 
 let warn: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
@@ -74,20 +73,5 @@ describe("a widget on the current API", () => {
     }
     await smokeTestWidget({ App, widget })
     expect(lines()).toEqual([])
-  })
-})
-
-describe("fetchRows types", () => {
-  it("gives rows by default and columns with { columnar: true }", () => {
-    type W = UseGristResult
-    const w = {} as W
-    const rows = () => w.fetchRows()
-    expectTypeOf(rows).returns.resolves.toEqualTypeOf<GristRowRecord<Record<string, unknown>>[]>()
-    const typed = () => w.fetchRows<{ Name: string }>("People")
-    const columnar = () => w.fetchRows({ columnar: true })
-    const columnarOf = () => w.fetchRows("People", { columnar: true })
-    expectTypeOf(typed).returns.resolves.toEqualTypeOf<GristRowRecord<{ Name: string }>[]>()
-    expectTypeOf(columnar).returns.resolves.toEqualTypeOf<GristColumnarTable>()
-    expectTypeOf(columnarOf).returns.resolves.toEqualTypeOf<GristColumnarTable>()
   })
 })

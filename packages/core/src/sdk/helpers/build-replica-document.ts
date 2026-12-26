@@ -3,13 +3,14 @@ import type {
   GristDocumentMode,
   GristReplicaColumn,
   GristReplicaDocument,
+  GristReplicaRow,
   GristReplicaTable,
 } from "../types"
-import { computeRowCount, decodeColumnarToReplicaRows, type GristColumnarTable } from "./grist-table-data"
+import { readGristCell } from "./grist-cell"
 import { readDocumentSettings } from "./grist-input"
 import { inferGristFormulaKind } from "./grist-schema-formula"
 import { parseGristWidgetOptionsCell } from "./grist-widget-options"
-import { coerceGristDocApiRefRowId } from "./grist-value-codec"
+import { gristCellValue } from "../runtime/rows"
 
 export type ReplicaTableColumnMetaLite = {
   colRef?: number
@@ -87,7 +88,7 @@ export async function loadColumnMetadataByTable(
     const internalIdToTableId = new Map<number, string>()
     for (let i = 0; i < tableInternalIds.length; i++) {
       const tid = tableIds[i]
-      const iid = coerceGristDocApiRefRowId(tableInternalIds[i])
+      const iid = readCellNum(tables, "id", i)
       if (typeof tid === "string" && iid !== undefined) internalIdToTableId.set(iid, tid)
     }
 
@@ -106,8 +107,8 @@ export async function loadColumnMetadataByTable(
 
     const n = parentIds.length
     for (let i = 0; i < n; i++) {
-      const parentRowId = coerceGristDocApiRefRowId(parentIds[i])
-      const colRef = coerceGristDocApiRefRowId(columnIds[i])
+      const parentRowId = readCellNum(columns, "parentId", i)
+      const colRef = readCellNum(columns, "id", i)
       const colId = colIds[i]
       if (parentRowId === undefined || colRef === undefined || typeof colId !== "string") continue
       const tableId = internalIdToTableId.get(parentRowId)
@@ -126,12 +127,8 @@ export async function loadColumnMetadataByTable(
       const woCol = columns.widgetOptions
       const widgetOptions =
         Array.isArray(woCol) && i < woCol.length ? parseGristWidgetOptionsCell(woCol[i]) : undefined
-      const displayColRef = coerceGristDocApiRefRowId(
-        Array.isArray(columns.displayCol) ? columns.displayCol[i] : undefined
-      )
-      const visibleColRef = coerceGristDocApiRefRowId(
-        Array.isArray(columns.visibleCol) ? columns.visibleCol[i] : undefined
-      )
+      const displayColRef = readCellNum(columns, "displayCol", i)
+      const visibleColRef = readCellNum(columns, "visibleCol", i)
 
       colMap.set(colId, {
         colRef,
@@ -182,6 +179,12 @@ export function buildReplicaColumnsFromColumnar(
     columns[colId] = pickColumnMeta(meta)
   }
   return columns
+}
+
+/** A table's first rows, each cell as its plain value. */
+function replicaRows(data: Record<string, unknown[]>, columns: Record<string, GristReplicaColumn>, count: number): GristReplicaRow[] {
+  const value = (name: string, raw: unknown) => (name === "id" ? raw : gristCellValue(readGristCell(raw, columns[name]!.type), columns[name]!.type))
+  return (data.id ?? []).slice(0, count).map((_id, i) => Object.fromEntries(Object.keys(columns).map((name) => [name, value(name, data[name]![i])])) as GristReplicaRow)
 }
 
 function rowModeFromIncludeRows(includeRows: false | "samples" | "full"): GristDocumentMode {
@@ -247,18 +250,13 @@ export async function buildReplicaDocumentFromDocApi(
     }
 
     try {
-      const data = (await docApi.fetchTable(tableId)) as GristColumnarTable
-      const rowCount = computeRowCount(data)
+      const data = await docApi.fetchTable(tableId)
+      const rowCount = (data.id ?? []).length
       const colMeta = metaByTable.get(tableId) ?? new Map<string, ReplicaTableColumnMetaLite>()
-      const columnIds = orderedColumnIds(data, colMeta)
       const columns = buildReplicaColumnsFromColumnar(data, colMeta)
 
       const table: GristReplicaTable = { columns, rowCount }
-      if (includeRows === "full") {
-        table.rows = decodeColumnarToReplicaRows(data, columnIds, columns)
-      } else if (includeRows === "samples") {
-        table.rows = decodeColumnarToReplicaRows(data, columnIds, columns, sampleRowLimit)
-      }
+      if (includeRows) table.rows = replicaRows(data, columns, includeRows === "full" ? rowCount : sampleRowLimit)
       tables[tableId] = table
     } catch (err) {
       tables[tableId] = {

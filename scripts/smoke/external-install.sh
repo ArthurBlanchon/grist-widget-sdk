@@ -79,7 +79,7 @@ import { GristList, GristPage, GristValue, useTable } from "grist-widget-sdk/kit
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
 
-export const widget = defineGristWidget({ requiredAccess: "read table", cells: true })
+export const widget = defineGristWidget({ requiredAccess: "read table" })
 
 export default function App() {
   return (

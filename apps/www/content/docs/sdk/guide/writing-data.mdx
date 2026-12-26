@@ -38,18 +38,21 @@ export function Actions() {
 - **`w.updateRecord(patch)`** writes the selected row; **`w.updateRecord(rowId,
   patch)`** any row of the table.
 - **`w.addRecord(patch)`** adds a row and resolves to its id.
-- Each name is written into the column the person mapped to it, and each
-  value is encoded for its declared type. What `w.mappedRecord` gives can be
-  written back as is: a `string[]` to a ChoiceList, a `Date` to a Date column.
-- A name mapped to several columns (`allowMultiple`) isn't written: the
-  "Write skipped" alert names it.
+- Each name is written into the column the person mapped to it, and stored as
+  Grist stores it there. What `w.mappedRecord` gives can be written back as it
+  is: a list to a ChoiceList, a day (`"2026-01-05"`) to a Date column, a row's
+  id to a Ref one. A value the column doesn't take is refused, and nothing is
+  written.
+- A name mapped to several columns (`allowMultiple`) takes a value for each, as
+  it gave them. Another list leaves them as they are, and the "Write skipped"
+  alert names it.
 
 ## Any table, under its own column ids
 
 ```ts no-check
 const tasks = w.getTable("Tasks")
 await tasks.create([{ fields: { Title: "Buy milk" } }, { fields: { Title: "Walk the dog" } }])
-await tasks.update({ id: 42, fields: { Done: true } })
+await tasks.update({ id: 42, fields: { Done: true, Tags: ["home", "today"], Due: "2026-03-16" } })
 await tasks.upsert({ require: { Email: "alice@example.com" }, fields: { Name: "Alice" } })
 await tasks.destroy([1, 2, 3])
 ```
@@ -61,25 +64,10 @@ updates the first row matching `require` (every one with
 options, `add: false` and `update: false`, leave out either. In Grist
 1.7.10, an `upsert` is written, then rejects; not in 1.7.23.
 
-These write values as given, as Grist's plugin API does: a bare list
-written to a ChoiceList, RefList or Attachments column is stored as an
-**error cell**. Encode such values for the column's type:
-
-```tsx
-import { encodeGristCell } from "grist-widget-sdk"
-
-encodeGristCell("ChoiceList", ["a", "b"]) // ["L", "a", "b"]
-encodeGristCell("ChoiceList", ["L", "M"]) // ["L", "L", "M"]: the sizes L and M
-encodeGristCell("RefList:Tasks", [1, 2, 3]) // ["L", 1, 2, 3]
-encodeGristCell("Date", new Date("2026-03-16")) // 1773619200
-```
-
-The emulator stores a bare list the way Grist does, so `pnpm test` shows
-the mistake: an error cell, listed in `w.cellIssues`.
-
-A widget that reads its rows as cells never encodes: it writes `["a", "b"]`
-or `"2026-03-16"`, and the SDK encodes for the column. An encoded list would
-be stored with one more choice, "L".
+The values are the ones a widget reads, never Grist's own form: `["L", "home"]`
+would be two choices, and `null` empties a reference, not `0`. A cell can be given as it was read, `row.cells.Tags`.
+`w.mapBack(patch)` gives `fields` from a patch under your declared names, for
+several rows at once.
 
 ## Without writing over someone else's change
 
@@ -115,7 +103,8 @@ try {
 
 `w.applyActions(actions, { desc })` applies Grist user actions as one step
 of the document's undo. They go to Grist as they are: no value is checked
-and nothing is compared, so write records with the methods above. Only an
+or encoded and nothing is compared, so a list would be stored as an error
+cell. Write records with the methods above. Only an
 update of a column that the access rules hide whole needs them. The builders in
 `grist-widget-sdk/actions` write them for you:
 

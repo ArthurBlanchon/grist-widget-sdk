@@ -342,13 +342,15 @@ export function storeCell(value: unknown, type: string | undefined): unknown {
   return Array.isArray(received) && received[0] === "E" ? received : storesOf(base).from(received, of)
 }
 
-/** A cell of a test's own rows: as Grist stores it, but a date may be a `Date`, and a list an array. */
+/** A cell of a test's own rows: as Grist stores it, but a date may be a `Date` or its ISO text, and a list an array. */
 export function givenCell(value: unknown, type: string | undefined): unknown {
   if (value === undefined) return emptyCell(type)
   if (Array.isArray(value) && !isTagged(value)) return ["L", ...value.map((item) => givenCell(item, "Any"))]
-  if (!(value instanceof Date)) return value
+  const [base, of] = splitType(type)
+  const isDate = base === "Date" || base === "DateTime"
+  if (!(value instanceof Date)) return isDate && typeof value === "string" ? storesOf(base).from(value, of) : value
   const seconds = value.getTime() / 1000
-  if (/^Date(Time)?$/.test(splitType(type)[0])) return seconds
+  if (isDate) return seconds
   const { timezone } = value as Date & { timezone?: string }
   return timezone === undefined ? ["d", seconds] : ["D", seconds, timezone]
 }

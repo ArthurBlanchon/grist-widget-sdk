@@ -11,7 +11,7 @@ beforeAll(installJsdomStubs)
 afterEach(cleanup)
 
 // The Record editor takes its row from the table. Another widget may give the form the section's, whose columns it maps without saying their types.
-const widget = defineGristWidget({ title: "Form", requiredAccess: "full", cells: true, columns: [{ name: "Fields", allowMultiple: true }] })
+const widget = defineGristWidget({ title: "Form", requiredAccess: "full", columns: [{ name: "Fields", allowMultiple: true }] })
 function Form() {
   const w = widget.useGrist()
   const form = useGristForm(w.record, [...useTableColumns(w.listColumns, w.currentTableId).columns.values()])

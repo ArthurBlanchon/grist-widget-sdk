@@ -32,7 +32,7 @@ link it from where the decision is applied.
 | [0019](./0019-report-a-problem.md) | "Report a problem" is a link the person opens, never telemetry |
 | [0020](../history/decisions/0020-agents-on-issues.md) | What agents do to issues on their own (superseded by 0034) |
 | [0021](./0021-chrome-language.md) | The SDK's chrome speaks the languages the widget declares |
-| [0022](./0022-declared-references-read-ids.md) | A declared reference column reads as row ids (replaced by 0036, widget by widget) |
+| [0022](./0022-declared-references-read-ids.md) | A declared reference column reads as row ids (superseded by 0036) |
 | [0023](./0023-template-is-the-only-start.md) | The template is the only starting point; examples/ is retired (amended: the shared components are served as a shadcn registry item) |
 | [0024](../history/decisions/0024-release-0.8-before-m5-m7.md) | 0.8.0 ships once the refactoring is done; M5 and M7 follow it (superseded by 0034) |
 | [0025](./0025-widget-hosting-growth.md) | Hosting that holds at 100 widgets: each major's newest version only |

@@ -7,16 +7,15 @@
  */
 
 import { storeGristValue } from "../../sdk/helpers/grist-cell"
-import { encodeGristCell } from "../../sdk/runtime/cells"
 import type { GristColumnToMap, GristReplicaDocument, GristWidgetColumnMap, UseGristOptions } from "../../sdk"
 
-export type Column = { name: string; type: string; declared: string | undefined; allowMultiple: boolean }
+export type Column = { name: string; type: string; allowMultiple: boolean }
 
 export function declaredColumns(options: UseGristOptions): Column[] {
   return (options.columns ?? []).map((column: string | GristColumnToMap) =>
     typeof column === "string"
-      ? { name: column, type: "Any", declared: undefined, allowMultiple: false }
-      : { name: column.name, type: firstType(column.type), declared: column.type, allowMultiple: column.allowMultiple === true }
+      ? { name: column, type: "Any", allowMultiple: false }
+      : { name: column.name, type: firstType(column.type), allowMultiple: column.allowMultiple === true }
   )
 }
 
@@ -31,7 +30,7 @@ export function mapEveryColumn(columns: Column[]): GristWidgetColumnMap {
 
 /**
  * One table with a column per declared column, and `rows` (under the declared
- * names, as typed reads give them: a `Date`, a `string[]`…), or one row of
+ * names, as `mappedRecord` gives them: a day, a `Date`, a `string[]`…), or one row of
  * sample values.
  */
 export function declaredDocument(columns: Column[], rows?: ReadonlyArray<Record<string, unknown>>): GristReplicaDocument {
@@ -52,10 +51,14 @@ export function declaredDocument(columns: Column[], rows?: ReadonlyArray<Record<
   }
 }
 
-/** A value as a typed read gives it, as Grist stores it: a Date column's may be its day, `"2026-01-05"`. */
-function storedCell({ type, declared }: Column, value: unknown): unknown {
-  const day = type === "Date" && typeof value === "string" ? storeGristValue(value, type) : null
-  return day?.ok ? day.stored : encodeGristCell(declared, value)
+/**
+ * A value as `mappedRecord` gives it, as Grist stores it. What its column
+ * doesn't take is given as it is, `["C"]` for a cell the access rules hide;
+ * so is all that an Any column holds, where `["C"]` could be a list too.
+ */
+function storedCell({ type }: Column, value: unknown): unknown {
+  const cell = type === "Any" ? null : storeGristValue(value, type)
+  return cell?.ok ? cell.stored : value
 }
 
 function sampleValue(type: string): unknown {

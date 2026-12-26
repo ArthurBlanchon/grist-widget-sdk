@@ -28,16 +28,18 @@ export const MOVED_ACTIONS = [
 ]
 
 const FILES =
-  "removed: a column declared Attachments is the list of its files' ids in w.mappedRecord, and w.updateRecord() and w.addRecord() take one, [...Photos, firstId]. " +
-  'Anywhere else, read it with checkGristCell("Attachments", value) and write encodeGristCell("Attachments", ids): a bare list would be stored as an error'
+  "removed: an Attachments cell holds the list of its files' ids. Read it in w.mappedRecord or a row's cells, and give the list, [...Photos, firstId], " +
+  'to w.updateRecord() or w.table. In applyActions() alone, write ["L", ...ids]: a bare list would be stored as an error'
+const READ = "removed: readGristCell(raw, type) says what a cell holds, gristCellValue() gives its value and gristCellText() its text"
+const WRITE = "removed: give the value to w.updateRecord() or w.table, which store it for its column's type"
 
 /** What to do by hand, for a use the codemods leave in place. */
 const MANUAL_HINTS = {
   isAvailable: 'read status instead: "unavailable" outside Grist, "booting" while connecting',
   isReady: 'use status === "ready"',
-  fetchSelectedTable: "use fetchRows() for rows, fetchRows({ columnar: true }) for columns",
+  fetchSelectedTable: "use fetchRows(): the section's rows, each { id, cells }",
   fetchTable: "use fetchRows(tableId) for rows, fetchRows(tableId, { columnar: true }) for columns",
-  fetchTableRows: "use fetchRows(tableId, options)",
+  fetchTableRows: "use fetchRows(tableId): rows are { id, cells }, in Grist's order",
   useGristContext: "use widget.useGrist() or useGrist()",
   useWidgetMetadata: "remove it: mountGristWidget() sets the page's title and meta tags from the declaration's title and description",
   extractGristAttachmentId: FILES,
@@ -46,6 +48,18 @@ const MANUAL_HINTS = {
   gristAttachmentCellValues: FILES,
   mergeGristAttachmentCellValue: FILES,
   GristEncodedAttachmentList: FILES,
+  checkGristCell: READ,
+  decodeGristValue: READ,
+  isGristCellError: `${READ}. An error is cell.kind === "error"`,
+  cellText: READ,
+  encodeGristCell: WRITE,
+  encodeGristValue: WRITE,
+  tableDataToRows: "removed: fetchRows(tableId) gives rows, each { id, cells }",
+  GristRowRecord: "removed: a row is a GristRow, { id, cells }",
+  GristCellCheck: "removed: readGristCell() gives a GristCell",
+  GristDecodedValue: "removed: readGristCell() gives a GristCell",
+  GristEncodedError: 'removed: a cell in error is a GristCell with kind "error"',
+  FetchRowsOptions: "removed: fetchRows(tableId, { columnar: true }) is the one option left",
 }
 
 /**
@@ -138,7 +152,7 @@ function rewriteImports(text, changes) {
   return out
 }
 
-/** The same name twice in one `{ … }` or `[ … ]` (two readers renamed to fetchRows): keep the first. */
+/** The same name twice in one `{ … }` or `[ … ]` (a reader renamed to fetchRows beside it): keep the first. */
 function dedupe(text, name) {
   const group = new RegExp(`([{\\[])([^{}\\[\\]]*\\b${name}\\b[^{}\\[\\]]*\\b${name}\\b[^{}\\[\\]]*)([}\\]])`, "g")
   return text.replace(group, (whole, open, inner, close) => {
@@ -174,15 +188,22 @@ function callArguments(text, open) {
 }
 
 /**
- * Calls 0.7 changed that no rename can migrate: useGrist() given options,
+ * Calls that no rename can migrate: useGrist() given options,
  * useGristSchema() given connection options, and renderWithGrist() without
- * the widget's declaration (useGrist() needs the provider since 0.7). `{ line, name, hint }` each.
+ * the widget's declaration (useGrist() needs the provider since 0.7);
+ * mapBack() beside applyActions(), which stores its lists as errors
+ * since 0.14, and no type says so. `{ line, name, hint }` each.
  */
 function callHints(text, isComment) {
   const lines = text.split("\n")
   const lineOf = (index) => text.slice(0, index).split("\n").length
   const found = []
   const calls = /(?<![\w$.])(useGrist|useGristSchema|renderWithGrist)\s*(?:<[^<>()]*>)?\s*\(/g
+  if (/\bapplyActions\(/.test(text)) {
+    lines.forEach((line, i) => {
+      if (!isComment(line) && /\bmapBack\(/.test(line)) found.push({ line: i + 1, name: "mapBack", hint: "give its result to w.table, which stores it for each column's type: applyActions() would store a list as an error" })
+    })
+  }
   for (const m of text.matchAll(calls)) {
     const line = lineOf(m.index)
     if (isComment(lines[line - 1])) continue
@@ -226,17 +247,11 @@ export function migrateSource(source) {
   // `!w.isReady` / `w.isReady` on a member chain; `!!w.isReady` and destructured flags stay (reported).
   rename(/(?<![!\w$.])!([\w$]+(?:\??\.[\w$]+)*)(\??\.)isReady\b(?!\s*[=:(])/g, '$1$2status !== "ready"', 'isReady → status === "ready"')
   rename(/(?<![!\w$.])([\w$]+(?:\??\.[\w$]+)*)(\??\.)isReady\b(?!\s*[=:(])/g, '$1$2status === "ready"', 'isReady → status === "ready"')
-  // The readers: the same call under fetchRows (columns kept where the old one gave columns).
-  rename(/\bfetchTableRows\b/g, "fetchRows", "fetchTableRows → fetchRows")
-  rename(/\bfetchSelectedTable\(\s*\)/g, "fetchRows({ columnar: true })", "fetchSelectedTable() → fetchRows({ columnar: true })")
+  // A table by columns, as before; the other readers give other rows now, and are reported.
   rename(/\bfetchTable\(([^(),]+)\)/g, "fetchRows($1, { columnar: true })", "fetchTable(id) → fetchRows(id, { columnar: true })")
   // What's left of a reader is its name (a destructured key, a dependency) once every call to it is rewritten.
-  for (const old of ["fetchSelectedTable", "fetchTable"]) {
-    const code = text.split("\n").filter((line) => !isComment(line)).join("\n")
-    if (!new RegExp(`\\b${old}\\(`).test(code)) {
-      rename(new RegExp(`\\b${old}\\b`, "g"), "fetchRows", `${old} → fetchRows`)
-    }
-  }
+  const code = text.split("\n").filter((line) => !isComment(line)).join("\n")
+  if (!/\bfetchTable\(/.test(code)) rename(/\bfetchTable\b/g, "fetchRows", "fetchTable → fetchRows")
   text = dedupe(text, "fetchRows")
 
   const manual = []

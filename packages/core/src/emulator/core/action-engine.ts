@@ -21,7 +21,7 @@
 import { emptyCell, notModelled, storeCell } from "./cells"
 import { evaluateFormulas, findRow, findRowIndex, getTable, nextRowId } from "./document"
 import type { EventBus } from "./event-bus"
-import type { GristRowRecord } from "../../sdk/types"
+import type { GristReplicaRow } from "../../sdk/types"
 import type { EmulatorColumn, EmulatorDocumentState, EmulatorTable } from "./types"
 
 /** A user action the emulator refused: as Grist does, in its words, or because it doesn't model it. */
@@ -181,11 +181,11 @@ function bulkAddRecord(
   const cols = toStore(table, (columnar as Columnar) ?? {})
   const ids = Array.isArray(rowIds) ? rowIds : []
   const length = ids.length || lengthOf(cols)
-  const rows: GristRowRecord[] = []
+  const rows: GristReplicaRow[] = []
   for (let i = 0; i < length; i++) {
     const id = typeof ids[i] === "number" ? (ids[i] as number) : nextRowId(table)
     if (id < 0) throw notModelled("a temporary row id")
-    const row: GristRowRecord = { id }
+    const row: GristReplicaRow = { id }
     for (const [colId, { type }] of Object.entries(table.columns)) row[colId] = cols[colId] ? cols[colId][i] : emptyCell(type)
     table.rows.push(row)
     rows.push(row)

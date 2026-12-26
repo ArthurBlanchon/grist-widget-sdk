@@ -17,7 +17,6 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "read table",
-  cells: true,
   // It is there to drive the page's other sections: say so when none follows it.
   requiredLinking: "source",
   allowSelectBy: true,

@@ -3,7 +3,7 @@
  * `{ id: number[], colA: unknown[], … }`. cells.ts says what each cell is.
  */
 
-import type { GristRowRecord } from "../../sdk/types"
+import type { GristReplicaRow } from "../../sdk/types"
 import { decodeCell, emptyCell, splitType, tagCell } from "./cells"
 import type { EmulatorDocumentState, EmulatorTable } from "./types"
 
@@ -20,25 +20,25 @@ export type ReadOptions = {
 }
 
 /** The rows as `docApi.fetchTable` gives them: every cell as Grist stores it. */
-export function rowsToColumnar(table: EmulatorTable, rows: readonly GristRowRecord[]): ColumnarTable {
+export function rowsToColumnar(table: EmulatorTable, rows: readonly GristReplicaRow[]): ColumnarTable {
   const out: ColumnarTable = { id: rows.map((row) => row.id) }
   for (const col of Object.keys(table.columns)) out[col] = rows.map((row) => row[col])
   return out
 }
 
 /** By column, how to read a row's cell as the widget's section gives it. */
-export function sectionReaders(state: EmulatorDocumentState, table: EmulatorTable, options: ReadOptions = {}): [string, (row: GristRowRecord) => unknown][] {
+export function sectionReaders(state: EmulatorDocumentState, table: EmulatorTable, options: ReadOptions = {}): [string, (row: GristReplicaRow) => unknown][] {
   const typed = options.cellFormat === "typed"
   const expandRefs = options.expandRefs ?? !typed
   return Object.entries(table.columns).map(([colId, { type }]) => {
-    const cell = (expandRefs && shownCells(state, table, colId)) || ((row: GristRowRecord) => row[colId])
-    const send = options.cellFormat === "normal" ? cell : (row: GristRowRecord) => tagCell(cell(row), type, typed)
+    const cell = (expandRefs && shownCells(state, table, colId)) || ((row: GristReplicaRow) => row[colId])
+    const send = options.cellFormat === "normal" ? cell : (row: GristReplicaRow) => tagCell(cell(row), type, typed)
     return [colId, options.keepEncoded ? send : (row) => decodeCell(send(row))]
   })
 }
 
 /** What a reference column shows, looked up now: its visible column's cells or, without one, those of the helper column it names. */
-function shownCells(state: EmulatorDocumentState, table: EmulatorTable, colId: string): ((row: GristRowRecord) => unknown) | undefined {
+function shownCells(state: EmulatorDocumentState, table: EmulatorTable, colId: string): ((row: GristReplicaRow) => unknown) | undefined {
   const { type, colRef, visibleColRef, displayColRef } = table.columns[colId]!
   const [base, target] = splitType(type)
   if (base !== "Ref" && base !== "RefList") return undefined
@@ -58,7 +58,7 @@ const NOT_IN_THE_DOCUMENT = ["E", "NotModelled", "the emulator's document doesn'
  * What the formula `$<colId>.<shownId>` gives, which is how Grist makes the
  * column a reference shows. A row that doesn't exist gives an empty cell.
  */
-export function followReference(state: EmulatorDocumentState, table: EmulatorTable, colId: string, shownId: string): ((row: GristRowRecord) => unknown) | undefined {
+export function followReference(state: EmulatorDocumentState, table: EmulatorTable, colId: string, shownId: string): ((row: GristReplicaRow) => unknown) | undefined {
   const { type, isFormula } = table.columns[colId]!
   const [base, target] = splitType(type)
   const pointed = state.tables.get(target)

@@ -155,45 +155,5 @@
     "as editor, docApi.applyUserActions([[\"UpdateRecord\",\"Hard\",1,{\"Locked\":\"x\"}]])": {"refused":"[Sandbox] KeyError 'Locked'"},
     "as editor, docApi.applyUserActions([[\"NoSuchAction\",\"Hard\",1]])": {"refused":"Not modelled by the emulator (try it in a real Grist): the user action NoSuchAction"},
     "as editor, selectedTable.upsert({\"require\":{\"Text\":\"hello\"},\"fields\":{\"Int\":1}})": {"gives":{"recordIds":[[1]],"addRecordIds":[],"updateRecordIds":[[1]]}}
-  },
-  "decodeGristValue doesn't say the table of a Ref column's reference.": {
-    "decodeGristValue Ref, ordinary": {"__ref":true,"rowId":1},
-    "decodeGristValue Ref, row 0": {"__ref":true,"rowId":0},
-    "decodeGristValue Ref, null": {"__ref":true,"rowId":0},
-    "decodeGristValue Ref, a row that doesn't exist": {"__ref":true,"rowId":99},
-    "decodeGristValue Ref, a row with an empty name": {"__ref":true,"rowId":3},
-    "decodeGristValue Ref, a row the rules hide": {"__ref":true,"rowId":4},
-    "decodeGristValue Ref, a row whose name the rules hide": {"__ref":true,"rowId":5},
-    "decodeGristValue RefNumber, ordinary": {"__ref":true,"rowId":1},
-    "decodeGristValue RefNumber, row 0": {"__ref":true,"rowId":0},
-    "decodeGristValue RefNumber, a row that doesn't exist": {"__ref":true,"rowId":99},
-    "decodeGristValue RefDate, ordinary": {"__ref":true,"rowId":2},
-    "decodeGristValue RefDate, row 0": {"__ref":true,"rowId":0},
-    "decodeGristValue RefHidden, ordinary": {"__ref":true,"rowId":1},
-    "decodeGristValue RefHidden, row 0": {"__ref":true,"rowId":0},
-    "decodeGristValue RefRowId, ordinary": {"__ref":true,"rowId":1},
-    "decodeGristValue RefRowId, row 0": {"__ref":true,"rowId":0},
-    "decodeGristValue FormulaRef, ordinary": {"__ref":true,"rowId":2},
-    "decodeGristValue FormulaRef, no record": {"__ref":true,"rowId":0}
-  },
-  "checkGristCell takes a ChoiceList cell the access rules hide, as it is stored, for the choice C.": {
-    "checkGristCell ChoiceList, hidden by the access rules": {"ok":true,"value":["C"]}
-  },
-  "A typed read gives an empty text for a Text cell that holds null.": {
-    "encodeGristCell Text, null": ""
-  },
-  "encodeGristCell writes a time to the second.": {
-    "encodeGristCell DateTime, half a second": 1794533400
-  },
-  "encodeGristCell sends an Any cell as it was read, not in the form Grist stores.": {
-    "encodeGristCell Any, a date": "2026-11-12T00:00:00.000Z",
-    "encodeGristCell Any, a date and time": "2026-11-13T01:30:00.000Z",
-    "encodeGristCell Any, a list": ["E","KeyError"],
-    "encodeGristCell Any, a list whose first item is E": ["E","a"],
-    "encodeGristCell Any, a list of dates": ["E","KeyError"],
-    "encodeGristCell Any, a dict": ["O",{"a":"2026-11-12T00:00:00.000Z","b":1}],
-    "encodeGristCell Any, a record": ["O",{"rowId":2,"tableId":"People"}],
-    "encodeGristCell Any, several records": ["O",{"rowIds":["L",1,2],"tableId":"People"}],
-    "encodeGristCell Any, hidden by the access rules": ["O",{}]
   }
 }

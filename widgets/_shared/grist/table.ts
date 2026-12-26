@@ -1,6 +1,6 @@
 /**
  * A table as a builder reads it, the widget's own or another one, column by column under their ids
- * in Grist: `row.Price`. For a widget that reads cells (`cells: true`).
+ * in Grist: `row.Price`.
  *
  * Nothing is decoded here: a value is the SDK's `gristCellValue`, a text its
  * `gristCellText`, and the cell behind them is `row.cells.Price`.
@@ -89,8 +89,7 @@ function tableRow(row: GristRow, columns: Columns, table?: string): GristTableRo
   return own
 }
 
-/** What the table uses of `useGrist()`, whose rows are cells here. */
-type Grist = { records: GristRow[] | null; currentTableId: string | null; listColumns: (tableId: string) => Promise<GristColumnInfo[]>; listTables: () => Promise<string[]>; fetchRows: (tableId: string) => Promise<GristRow[]> }
+type Grist = ReturnType<typeof useGrist>
 
 /** Another table's rows, all of them, or why there are none. */
 async function readRows({ fetchRows, listTables }: Grist, table: string): Promise<GristRow[]> {
@@ -200,7 +199,7 @@ export const readAgain = (w: Pick<Grist, "listColumns">, table: string): void =>
 
 /** Whether a table of the page isn't read yet: a part without rows can't say then that there are none, whatever filtered them. */
 export function useReading(): boolean {
-  const w = useGrist() as unknown as Grist
+  const w = useGrist()
   const { readers, subscribe } = pageOf(w)
   return useSyncExternalStore(subscribe, () => [...readers.values()].some(({ read }) => !read)) || !w.records
 }
@@ -217,9 +216,8 @@ export function useReading(): boolean {
  */
 export function useTable(table?: string): { rows: readonly GristTableRow[]; columns: Columns; loading: boolean; reload: () => void } {
   if (table !== undefined && (typeof table !== "string" || !table)) throw new Error(`useTable() reads the table this widget shows, and useTable("Orders") the one with that id: it takes nothing else, and was given ${JSON.stringify(table)}.`)
-  const w = useGrist() as unknown as Grist
+  const w = useGrist()
   const { records, currentTableId } = w
-  if (records?.[0] && !("cells" in records[0])) throw new Error("useTable() reads cells: declare the widget with `cells: true`.")
   const tableId = table ?? currentTableId
   const reader = tableId ? readerOf(w, tableId, table === undefined) : null
   const read = useSyncExternalStore(pageOf(w).subscribe, () => reader?.read ?? null)

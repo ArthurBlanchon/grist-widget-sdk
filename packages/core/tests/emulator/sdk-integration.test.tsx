@@ -12,6 +12,7 @@ import React from "react"
 import { act } from "react"
 import { screen, waitFor } from "@testing-library/react"
 
+import { gristCellText } from "../../src/sdk"
 import { useGrist } from "../../src/sdk/use-grist"
 import { GristWidgetProvider } from "../../src/sdk/components/grist-widget-provider"
 import { presets } from "../../src/emulator"
@@ -25,7 +26,7 @@ function MyWidget() {
     <div>
       <p data-testid="status">ready</p>
       <p data-testid="docName">{w.currentTableId ?? "?"}</p>
-      <p data-testid="title">{w.record?.title as string | undefined}</p>
+      <p data-testid="title">{gristCellText(w.record?.cells.title ?? { kind: "empty" })}</p>
       <p data-testid="count">{w.records?.length ?? 0}</p>
       <button
         type="button"
@@ -40,7 +41,7 @@ function MyWidget() {
         type="button"
         data-testid="rename"
         onClick={() => {
-          if (w.record) void w.table.update({ id: w.record.id as number, fields: { title: "Renamed" } })
+          if (w.record) void w.table.update({ id: w.record.id, fields: { title: "Renamed" } })
         }}
       >
         Rename

@@ -25,7 +25,7 @@ export function kindOf(type: string): Kind {
   return "other"
 }
 
-type Fetch = (id: string) => Promise<{ blob: Blob; contentType: string; address?: string }>
+type Fetch = (id: number) => Promise<{ blob: Blob; contentType: string; address?: string }>
 
 /**
  * The files `ids` name, fetched once each and kept as object URLs for the
@@ -42,7 +42,7 @@ export function useFiles(fetchBlob: Fetch, ids: readonly number[]): ReadonlyMap<
       if (started.current.has(id)) continue
       started.current.add(id)
       setFiles((m) => new Map(m).set(id, { state: "loading" }))
-      fetchBlob(String(id)).then(
+      fetchBlob(id).then(
         ({ blob, contentType, address }) => {
           const url = URL.createObjectURL(blob)
           urls.current.push(url)
@@ -68,7 +68,7 @@ export function useFileNames(fetchRows: (tableId: string, options: { columnar: t
   useEffect(() => {
     if (!key) return
     let live = true
-    // By column: the same for a widget that reads cells and for one that doesn't.
+    // By column: a file has no more to read than its name.
     fetchRows("_grist_Attachments", { columnar: true }).then(
       ({ id, fileName = [] }) => live && setNames(new Map((id as number[]).map((n, i) => [n, typeof fileName[i] === "string" ? fileName[i] : `#${n}`]))),
       () => undefined,

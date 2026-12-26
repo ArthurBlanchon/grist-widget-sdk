@@ -35,7 +35,6 @@ export {
   useGrist,
   useGristOptional,
   type FetchRows,
-  type FetchRowsOptions,
   type GristColumnInfo,
   type GristRecordPatch,
   type GristTheme,
@@ -65,16 +64,8 @@ export {
 // The page's title and meta tags (deprecated: mountGristWidget() sets them)
 export { useWidgetMetadata, type UseWidgetMetadataInput } from "./use-widget-metadata"
 
-// Cells
-export { tableDataToRows, type GristColumnarTable } from "./helpers/grist-table-data"
+// Columns
 export type { GristNoiseColumnsOptions } from "./helpers/grist-columns-filters"
-export {
-  decodeGristValue,
-  encodeGristValue,
-  isGristCellError,
-  type GristDecodedValue,
-  type GristEncodedError,
-} from "./helpers/grist-value-codec"
 export { normalizeGristChoiceListEntries, type GristChoiceListEntry } from "./helpers/grist-widget-options"
 export { resolveGristFormulaKind } from "./helpers/grist-schema-formula"
 
@@ -89,7 +80,6 @@ export { useWidgetLanguage } from "./chrome-messages"
 
 // Links and sources from data: http(s) only
 export { httpUrl } from "./helpers/http-url"
-export { cellText } from "./helpers/cell-text"
 
 // Attachments
 export type { GristFetchedAttachmentBlob } from "./helpers/grist-attachment-download"
@@ -98,15 +88,8 @@ export type { GristAttachmentUploadResult } from "./helpers/grist-attachment-upl
 // User actions for `applyActions` are in `grist-widget-sdk/actions`
 export type { GristUserActionTuple } from "./helpers/grist-user-actions"
 
-// Typed reads: each mapped cell checked against its declared type
-export {
-  checkGristCell,
-  encodeGristCell,
-  type GristCellCheck,
-  type GristCellIssue,
-  type GristMappedRow,
-  type StandardSchema,
-} from "./runtime/cells"
+// The mapped record, from the declaration
+export type { GristCellIssue, GristMappedRow, StandardSchema } from "./runtime/cells"
 export type { GristApi } from "./runtime/api"
 
 // A write that didn't happen, and why
@@ -114,7 +97,7 @@ export { GristWriteError, type GristWriteCell } from "./runtime/write-door"
 
 // A cell: what it holds, its plain value, and its text as Grist writes it
 export { readGristCell, type GristCell } from "./helpers/grist-cell"
-export { gristCellValue, type GristRow } from "./runtime/rows"
+export { gristCellValue, type GristColumnarTable, type GristRow } from "./runtime/rows"
 export { gristCellText, type GristTextColumn } from "./helpers/grist-cell-text"
 
 // What a person types for a cell, read as Grist reads it
@@ -144,7 +127,6 @@ export type {
   GristReplicaSelection,
   GristReplicaTable,
   GristRequiredAccess,
-  GristRowRecord,
   GristSeenRow,
   GristTableNewRecord,
   GristTableOperations,

@@ -23,7 +23,7 @@ With `widget` (the declaration from `defineGristWidget()`),
 `renderWithGrist` runs the widget as `mountGristWidget()` does inside Grist
 (provider, boundary, alerts), against one table, `Table1`, with a column per
 declared column, every one mapped, and the access the widget asks for. `rows`
-are under the declared names, as typed reads give them (a `Date`, a
+are under the declared names, as `mappedRecord` gives them (a day, a
 `string[]`); the first is selected. Without `widget`, it renders `ui` as
 given against `emulator: { document }` (a preset by default), for tests that
 set up the document and mappings themselves. `readOnly: true` opens the

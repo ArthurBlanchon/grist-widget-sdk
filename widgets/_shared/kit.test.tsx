@@ -39,7 +39,7 @@ const tasks = {
   selection: { tableId: "Tasks", rowId: 1 },
 } as unknown as GristReplicaDocument
 
-const widget = defineGristWidget({ requiredAccess: "full", cells: true })
+const widget = defineGristWidget({ requiredAccess: "full" })
 
 function open(App: () => ReactNode, document = tasks) {
   const { emulator } = renderWithGrist(<App />, { widget, emulator: { document, widgetInteraction: { access_level: "full" } } })

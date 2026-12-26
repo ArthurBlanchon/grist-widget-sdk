@@ -1,15 +1,14 @@
 /**
- * The emulator and the SDK's own reading, judged on what a real Grist answered
- * (recording.json): the same questions, asked by the same widget. What differs
- * is in differences.json, by reason, with what we say instead: a difference
- * that isn't there fails, and so does one that is there and is gone.
+ * The emulator, judged on what a real Grist answered (recording.json): the
+ * same questions, asked by the same widget (cell.test.ts judges the SDK's
+ * reading). What differs is in differences.json, by reason, with what we say
+ * instead: a difference that isn't there fails, and so does one that is there
+ * and is gone.
  */
 import { afterEach, describe, expect, it } from "vitest"
 
 import { createGristEmulator } from "../../src/emulator"
-import { checkGristCell, decodeGristValue, encodeGristCell } from "../../src/sdk"
 import differences from "./differences.json"
-import { everyWay, fromNotation, toNotation } from "./notation.mjs"
 import json from "./recording.json"
 import { askingWidget, type Written } from "./widget.mjs"
 
@@ -107,55 +106,6 @@ async function emulated(): Promise<Answers> {
   }
 }
 
-/** Grist's own objects as `decodeGristValue` says them. */
-function asDecoded(value: unknown): unknown {
-  if (value === null || typeof value !== "object" || value instanceof Date) return value
-  if (Array.isArray(value)) return value.map(asDecoded)
-  const { name, message, details, value: unknownValue, tableId, rowId, rowIds } = value as Record<string, unknown>
-  switch (value.constructor.name) {
-    case "RaisedException":
-      return { __error: true, type: name, message, traceback: details }
-    case "CensoredValue":
-      return { __censored: true }
-    case "UnknownValue":
-      return unknownValue
-    case "Reference":
-      return { __ref: true, tableId, rowId }
-    case "ReferenceList":
-      return (rowIds as number[]).map((id) => ({ __ref: true, tableId, rowId: id }))
-  }
-  return mapEntries(value as Cell, asDecoded)
-}
-
-/** What the SDK makes of each recorded cell, next to what it should. */
-function readBySdk() {
-  const expected: Record<string, unknown> = {}
-  const sdk: Record<string, unknown> = {}
-  for (const [col, cases] of Object.entries(recording.reads)) {
-    const { type, formula } = recording.columns[col]!
-    for (const [name, cell] of Object.entries(cases)) {
-      const { stored, decodedIds } = everyWay(cell)
-      const value = fromNotation(decodedIds)
-      // The stored form, decoded by the SDK, says what Grist's own decoding does.
-      expected[`decodeGristValue ${col}, ${name}`] = toNotation(asDecoded(value))
-      sdk[`decodeGristValue ${col}, ${name}`] = toNotation(decodeGristValue(stored, { type }))
-      // A typed read says the same of a cell the plugin API decoded and of the one it stores. (Any promises nothing.)
-      const read = checkGristCell(type, value, { encoded: false })
-      if (type !== "Any") {
-        expected[`checkGristCell ${col}, ${name}`] = toNotation(read)
-        sdk[`checkGristCell ${col}, ${name}`] = toNotation(checkGristCell(type, stored, { encoded: true }))
-      }
-      // A cell that is read then written back untouched stays as it was: Grist stores what the recording says it does of what is sent.
-      if (!read.ok || formula) continue
-      const sent = toNotation(encodeGristCell(type, read.value))
-      const written = recording.writes[type.split(":")[0]!]!.find(({ write }) => text(write) === text(sent))
-      expected[`encodeGristCell ${col}, ${name}`] = stored
-      sdk[`encodeGristCell ${col}, ${name}`] = written ? written.stored : sent
-    }
-  }
-  return { expected, sdk }
-}
-
 /** The differences listed, by question: what is answered instead of what Grist does. */
 const listed: Record<string, unknown> = Object.assign({}, ...Object.values(differences))
 
@@ -176,13 +126,8 @@ describe("on what a real Grist answered", () => {
     expect(unlisted(lines(recording), lines(await emulated()))).toEqual({ unlisted: {}, gone: [] })
   })
 
-  it("the SDK reads and writes back the same, but for the differences listed", () => {
-    const { expected, sdk } = readBySdk()
-    expect(unlisted(expected, sdk)).toEqual({ unlisted: {}, gone: [] })
-  })
-
   it("every difference listed is about a question asked", () => {
-    const asked = { ...lines(recording), ...readBySdk().expected }
+    const asked = lines(recording)
     expect(Object.keys(listed).filter((question) => !(question in asked))).toEqual([])
   })
 })

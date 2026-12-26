@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { createGristApi } from "../../src/sdk/runtime/api"
+import { createRowReader } from "../../src/sdk/runtime/rows"
 import { initialRuntimeState, type GristRuntime, type GristRuntimeState } from "../../src/sdk/runtime/runtime"
 
 function deferred() {
@@ -19,6 +20,7 @@ function fakeRuntime() {
   let state: GristRuntimeState = { ...initialRuntimeState(), connection: "ready" }
   const runtime: GristRuntime = {
     options: {},
+    rows: createRowReader([], undefined, () => {}),
     getState: () => state,
     subscribe: () => () => {},
     start: () => () => {},

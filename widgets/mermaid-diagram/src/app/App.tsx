@@ -18,7 +18,6 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "read table",
-  cells: true,
   columns: [
     { name: "Diagram", type: "Text", optional: true, title: "Mermaid source (cell mode)" },
     { name: "From", optional: true, title: "From (rows mode: an arrow per row)" },

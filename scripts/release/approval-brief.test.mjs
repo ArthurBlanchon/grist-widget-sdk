@@ -17,6 +17,7 @@ import {
   gatherMoved,
   gatherOrigin,
   gatherSupplyChainReds,
+  gatherSite,
   gatherWidgets,
   npmBrief,
   originSection,
@@ -158,7 +159,7 @@ test("the widgets brief: a break in a minor is called out, a new major channel b
   const w = (over) => ({ slug: "kanban-board", from: "0.15.0", to: "0.15.1", channels: [{ name: "latest", isNew: false }, { name: "v0", isNew: false }], bundle: { from: 143_000, to: 143_100 }, declaration: { breaking: [], notes: [] }, policy: [], changelog: "- A fix.", ...over })
   const brief = widgetsBrief({
     sha: SHA,
-    site: { from: "0.0.11", to: "0.0.12", fromSource: "the `site` branch" },
+    site: { from: "0.0.11", to: "0.0.12", fromSource: "the `site` branch", changelog: "- A page." },
     widgets: [
       w(),
       w({ slug: "map", from: "0.3.5", to: "0.4.0", declaration: { breaking: ["column **Lat** removed or renamed: x"], notes: [] }, policy: ["`connect-src` adds `grist`"], changelog: Array.from({ length: 20 }, (_, i) => `- line ${i}`).join("\n") }),
@@ -176,6 +177,7 @@ test("the widgets brief: a break in a minor is called out, a new major channel b
   assert.match(brief, /\*\*gantt\*\* JavaScript 130\.0 KB \(\+30\.0 %/)
   assert.doesNotMatch(brief, /breaks documents in a major/)
   assert.match(brief, /<details><summary><b>map 0\.4\.0<\/b> \(20 lines\)<\/summary>/)
+  assert.match(brief, /\*\*The site 0\.0\.12\*\*\n\n> - A page\./)
   // One block for the widgets that say the same.
   assert.match(brief, /\*\*kanban-board 0\.15\.1, gantt 1\.0\.0\*\*\n\n> - A fix\./)
   assert.match(brief, new RegExp(`⚠ \\*\\*It doesn't name the head merged \\(${HEAD}\\)\\*\\*`))
@@ -240,6 +242,12 @@ test("gathering: only the pull request merged at the commit, and only a review b
   const down = gatherOrigin({ repo: "o/r", api: () => { throw new Error("HTTP 502") } }, SHA)
   assert.match(down.pr.error, /HTTP 502/)
   assert.match(down.ci.message, /unknown \(HTTP 502\)/)
+})
+
+test("gathering the site: its entry, and the version published", () => {
+  const files = { "apps/www/package.json": '{"version":"0.18.1"}', "apps/www/CHANGELOG.md": "# www\n\n## 0.18.1\n\n### Patch Changes\n\n- abc1234: A page.\n" }
+  const io = { repo: "o/r", readAt: (_, path) => files[path], api: () => [{ commit: { message: "Publish the site 0.18.0" } }] }
+  assert.deepEqual(gatherSite(io, SHA), { to: "0.18.1", from: "0.18.0", changelog: "- A page.", fromSource: "the `site` branch" })
 })
 
 test("gathering a widget: its last release from widgets-dist, its spec at that release's commit", () => {

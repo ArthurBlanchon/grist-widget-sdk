@@ -91,7 +91,8 @@ jobs:
     outputs:
       published: ${{ steps.tag.outputs.published }}
       # The versions on the commit checked: what its release published.
-      # Read through the API: no job checks the commit out.
+      # Read through the API: no job checks the commit out. By hand, npm's
+      # latest: main's version may be one that npm skipped (ADR 0038).
       sdk_version: ${{ steps.tag.outputs.sdk_version }}
       cli_version: ${{ steps.tag.outputs.cli_version }}
     steps:
@@ -114,10 +115,11 @@ jobs:
             *) echo "::error::${HEAD_SHA} is not on main (compare: ${STATUS}): the canary only checks what main released."; exit 1 ;;
           esac
           version_of() {
+            if [ "$EVENT" = "workflow_dispatch" ]; then npm view "$2" version; return; fi
             gh api -H "Accept: application/vnd.github.raw" "repos/${REPO}/contents/$1/package.json?ref=${HEAD_SHA}" | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version"
           }
-          VERSION="$(version_of packages/create-grist-widget)"
-          SDK_VERSION="$(version_of packages/core)"
+          VERSION="$(version_of packages/create-grist-widget create-grist-widget)"
+          SDK_VERSION="$(version_of packages/core grist-widget-sdk)"
           for v in "$VERSION" "$SDK_VERSION"; do
             [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected version '$v'"; exit 1; }
           done

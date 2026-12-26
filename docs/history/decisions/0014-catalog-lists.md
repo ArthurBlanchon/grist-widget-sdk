@@ -1,6 +1,6 @@
 # 0014. The catalog's lists, and an id per major in Grist's
 
-- **Status:** accepted
+- **Status:** superseded by [0038](../../decisions/0038-one-number-one-address.md) (2026-12-26); before that, accepted
 - **Date:** 2026-11-15
 - **Extends:** [ADR 0013](./0013-widget-channels.md), to the gallery of a
   self-hosted Grist.

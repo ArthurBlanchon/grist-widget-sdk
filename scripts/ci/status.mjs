@@ -19,6 +19,7 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import { promisify } from "node:util"
 
 import { gitIn, launchProblems } from "../release/launch.mjs"
+import { lastChanged, PUBLISHED } from "../release/release-plan.mjs"
 import { RELEASE_TREE } from "../widgets/release-check.mjs"
 
 const run = promisify(execFile)
@@ -161,16 +162,14 @@ async function part(title, fn) {
   }
 }
 
-/** `{ dir: version }` of the site, the published packages and the widgets at `rev`. */
+/** `{ dir: version }` of the site and the widgets at `rev`, and of the published packages the one that last changed them: npm needs no other. */
 async function versionsAt(rev) {
-  const out = await git("ls-tree", "-r", "--name-only", rev, "--", "apps/www/package.json", "packages", "widgets")
-  const files = out.split("\n").filter((f) => /^(apps\/www|packages\/[^/]+|widgets\/[^_/][^/]*)\/package\.json$/.test(f))
+  const out = await git("ls-tree", "-r", "--name-only", rev, "--", "apps/www/package.json", "widgets")
+  const files = out.split("\n").filter((f) => /^(apps\/www|widgets\/[^_/][^/]*)\/package\.json$/.test(f))
   const versions = {}
-  for (const f of files) {
-    const pkg = JSON.parse(await git("show", `${rev}:${f}`))
-    if (f.startsWith("packages/") && pkg.private) continue
-    versions[f.slice(0, -"/package.json".length)] = pkg.version
-  }
+  for (const f of files) versions[f.slice(0, -"/package.json".length)] = JSON.parse(await git("show", `${rev}:${f}`)).version
+  const changed = lastChanged(await Promise.all(PUBLISHED.map((dir) => git("show", `${rev}:${dir}/CHANGELOG.md`))))
+  for (const dir of PUBLISHED) versions[dir] = changed
   return versions
 }
 
@@ -271,7 +270,7 @@ async function main() {
         const since = raisedAt && Number((await git("rev-list", "--count", `${raisedAt}..${MAIN}`, "--", ...paths)).trim())
         if (since) changed.push(`${slug} (${since})`)
       }
-      if (changed.length) lines.push(`- commits since their version was raised, in what their release is built from (the release-widgets skill compares the builds): ${changed.join(", ")}`)
+      if (changed.length) lines.push(`- commits since their version was raised, in what their release is built from (ci's "Unreleased widget changes" compares the builds): ${changed.join(", ")}`)
       if (shallow) lines.push("- a shallow clone: these counts may be cut (`git fetch --unshallow`)")
       if (truncated) lines.push("- widgets-dist's listing was truncated: some may be missing")
       return lines

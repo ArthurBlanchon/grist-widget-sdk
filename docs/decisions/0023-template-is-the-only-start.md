@@ -3,7 +3,7 @@
 - **Status:** accepted (the maintainer, 2026-11-17)
 - **Date:** 2026-11-19
 - **Amends:** [ADR 0007](./0007-widget-factory.md) (`examples/` is retired,
-  not merged into the catalog) and [ADR 0014](./0014-catalog-lists.md) (the
+  not merged into the catalog) and [ADR 0014](../history/decisions/0014-catalog-lists.md) (the
   root `widgets.json`, the examples' manifest, is removed)
 - **Amended:** 2026-12-24, the shared components are served as a shadcn
   registry item

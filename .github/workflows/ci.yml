@@ -179,7 +179,7 @@ jobs:
           fi
       # Which of this batch's widgets build differently from their release of
       # the same version: merged as they are, no release carries the change
-      # until a widget release raises them (release-widgets, ADR 0026).
+      # until a widget release raises them (the release skill).
       # Reported in the summary, never failed on.
       - name: The widgets whose build differs from their release
         if: env.BASELINE != ''

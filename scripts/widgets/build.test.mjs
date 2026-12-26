@@ -78,7 +78,8 @@ test("the widgets share their files; what is a widget's own is on its page, so a
   assert.deepEqual(readdirSync(join(out, "a")), files)
   assert.match(read("a/v0/index.html"), /data-version="0\.2\.0"/)
   assert.equal(JSON.parse(read("a/v0/saved.json")).version, "0.2.0")
-  assert.match(read("b/v1/index.html"), /data-version="1\.0\.0"/)
+  // Its address stays, whatever its number.
+  assert.match(read("b/v0/index.html"), /data-version="1\.0\.0"/)
 
   // A class added to one widget changes the style sheet of all, and not the name of the scripts they share.
   theme(".a { color: blue }")

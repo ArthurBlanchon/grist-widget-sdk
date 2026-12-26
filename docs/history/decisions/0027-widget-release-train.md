@@ -17,7 +17,7 @@
     longer a release. Changing a widget's version, or a pending changeset,
     is the maintainer's (decision 6). What an agent merges on its own is
     otherwise unchanged.
-  - [ADR 0013](../../decisions/0013-widget-channels.md): `/dev/` is where every change
+  - [ADR 0013](./0013-widget-channels.md): `/dev/` is where every change
     waits for its release.
   - [ADR 0004](./0004-release-train.md): the Version Packages pull request
     carries the widgets as well as the npm packages.

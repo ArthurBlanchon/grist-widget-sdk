@@ -11,9 +11,9 @@
 // Prints the slugs, one per line, or with --summary a Markdown report for a
 // job summary; --summary-to appends that report to a file and still prints
 // the slugs (one pass: each widget's declaration is loaded once). Never
-// fails on a difference: it reports, and a widget release (the
-// release-widgets skill) carries them. A widget whose declared version isn't released yet is left
-// out: the merge releases it. So is one without a build.
+// fails on a difference: it reports, and the next release carries them. A
+// widget whose declared version isn't released yet is left out: the merge
+// releases it. So is one without a build.
 //
 // A widget whose demo document on widgets-dist was made from another
 // declaration or other demo data (demos.mjs's hash) is listed too: its demo
@@ -113,7 +113,7 @@ export function summary(changes) {
   return [
     "### Unreleased widget changes",
     "",
-    "These widgets' builds, or the demo documents their demo data or declaration would make, differ from their release of the same version: once merged, no release carries the change. Only a widget release carries them, prepared when the maintainer asks for one (the release-widgets skill, ADR 0026); merged without a version raised, the change stays unreleased until then.",
+    "These widgets' builds, or the demo documents their demo data or declaration would make, differ from their release of the same version: once merged, no release carries the change. Only a release carries them, prepared when the maintainer asks for one (the release skill); merged without a version raised, the change stays unreleased until then.",
     "",
     ...lines,
     "",

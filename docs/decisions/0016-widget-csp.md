@@ -39,7 +39,7 @@ host, `connect-src` the hosts the spec declares".
   budget. A test checks the committed file against grist-static's npm
   tarball, whose integrity is pinned. The pin is the catalog's own; the
   demo pages' grist-static version can move without it. A released version
-  thus needs nothing from anywhere else, at any path, on any host (ADR 0013). The
+  thus needs nothing from anywhere else, at any path, on any host. The
   source `index.html` keeps `https://docs.getgrist.com/grist-plugin-api.js`
   once, for `pnpm dev`, which has no policy; `check-widgets` and the build
   fail without it.
@@ -98,8 +98,8 @@ host, `connect-src` the hosts the spec declares".
   adds nothing to the base. A policy covers neither a `preconnect` nor a
   link opened in a new tab: a widget that draws HTML makes such tags inert
   (`page()` in the widget's `template.ts`). Templates that showed images
-  from the web lose them, in the same major's channel all the same
-  ([ADR 0013](./0013-widget-channels.md)): a new major would leave the
+  from the web lose them, at the same address all the same
+  ([ADR 0038](./0038-one-number-one-address.md)): another would leave the
   documents already using the widget as they were.
 - Amended on 2026-11-21: docs.getgrist.com began serving its plugin API
   as a webpack development build, which runs its modules through `eval`.

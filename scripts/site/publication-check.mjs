@@ -116,8 +116,8 @@ export function publicationProblems(git, commit) {
     first = c
   }
   if (!first) return { version, problems: [`site ${version}: no commit on main's first-parent line declares it`] }
-  // A refused publication is reverted: the revert lowers the version, and
-  // publishes nothing (publish.yml's plan doesn't start; this refuses it).
+  // A revert of the release's commit lowers the version, and publishes
+  // nothing (publish.yml's plan doesn't start; this refuses it).
   if (before && SEMVER.test(before) && !isAbove(version, before)) {
     return {
       version,

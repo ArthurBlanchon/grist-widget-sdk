@@ -12,8 +12,8 @@
 //     workflow and the scripts it runs from there (RUNS) are the same at
 //     both. The other scripts run as `sha` has them;
 //   - site: publish.yml builds and publishes `sha` itself. No version `sha`
-//     declares was lowered on main since (a refused publication, or a
-//     widget taken back, is reverted), and the site published isn't newer;
+//     declares was lowered on main since (a release taken back), and the
+//     site published isn't newer;
 //   - npm: release.yml builds, proves and tags the run's own commit, so
 //     what publish-build reads is the same at both: nothing changed but in
 //     OUTSIDE_PACKAGES, where a package.json (`pnpm install` reads each
@@ -47,13 +47,10 @@ export const RUNS = {
 }
 
 /** Where a change reaches neither npm package: anything elsewhere, a new file at the root included, may. */
-export const OUTSIDE_PACKAGES = /^(\.claude|\.github|apps|catalog|docs|scripts|widgets)\/|^[A-Z_]+\.md$/
+export const OUTSIDE_PACKAGES = /^(\.changeset|\.claude|\.github|apps|catalog|docs|scripts|widgets)\/|^[A-Z_]+\.md$/
 
 /** What a refused launch asks for. */
-const AGAIN = {
-  site: "Raise the site's version again in a new publication pull request (docs/operations/site-deploy.md)",
-  npm: "Prepare a new release pull request (docs/operations/releasing.md)",
-}
+const AGAIN = "Prepare a new release pull request (docs/operations/releasing.md)"
 
 const SEMVER = /^\d+\.\d+\.\d+$/
 const short = (sha) => sha.slice(0, 7)
@@ -99,13 +96,13 @@ export function launchProblems(what, sha, run, git) {
   const problems = []
   const changed = lines(git("diff-tree", "-r", "--name-only", "--no-renames", "-z", sha, run), "\0")
   const ran = changed.filter((f) => RUNS[what].includes(f))
-  if (ran.length) problems.push(`main changed how it releases since ${short(sha)} (${listed(ran)}): its review didn't read this run. ${AGAIN[what]}`)
+  if (ran.length) problems.push(`main changed how it releases since ${short(sha)} (${listed(ran)}): its review didn't read this run. ${AGAIN}`)
   if (what === "npm") {
     const packed = changed.filter((f) => !OUTSIDE_PACKAGES.test(f) || (/(^|\/)package\.json$/.test(f) && !onlyItsVersion(git, sha, run, f)))
-    if (packed.length) problems.push(`main changed what npm's packages are made of since ${short(sha)} (${listed(packed)}), and their provenance names this run's commit. ${AGAIN.npm}`)
+    if (packed.length) problems.push(`main changed what npm's packages are made of since ${short(sha)} (${listed(packed)}), and their provenance names this run's commit. ${AGAIN}`)
   } else {
     const lowered = loweredSince(git, sha, run)
-    if (lowered.length) problems.push(`main lowered or removed a version since ${short(sha)} (${listed(lowered)}): what was taken back isn't published. ${AGAIN.site}`)
+    if (lowered.length) problems.push(`main lowered or removed a version since ${short(sha)} (${listed(lowered)}): what was taken back isn't published. ${AGAIN}`)
   }
   return problems
 }
@@ -129,7 +126,7 @@ function main() {
     problems = launchProblems(what, sha, run, git)
     if (what === "site" && !problems.length) {
       const [published, version] = [publishedSite(repo), manifestAt(git, sha, SITE_MANIFEST).version]
-      if (published && isAbove(published, version)) problems.push(`the site ${published} is published: ${version}, at ${short(sha)}, is older and would roll it back. ${AGAIN.site}`)
+      if (published && isAbove(published, version)) problems.push(`the site ${published} is published: ${version}, at ${short(sha)}, is older and would roll it back. ${AGAIN}`)
     }
   } catch (e) {
     problems = [`the launch can't be checked, so it is refused: ${String(e.stderr || e.message).trim().split("\n")[0]}`]

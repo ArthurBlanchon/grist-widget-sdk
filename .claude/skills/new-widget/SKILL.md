@@ -5,17 +5,11 @@ description: Build a new catalog widget of grist-widget-sdk from an accepted wid
 
 # Build a new catalog widget
 
-**Merge authority:** a release's (`AGENTS.md`, "Who merges what"). A new
+**Merge authority:** `AGENTS.md`, "Who merges what". A new
 widget is a public promise: its install URL is served for good once
-released ([ADR 0013](../../../docs/decisions/0013-widget-channels.md)).
-Its pull request is a publication: it raises the site's version too
-(`apps/www/package.json`, a patch), or nothing releases it
-([site-deploy.md](../../../docs/operations/site-deploy.md#the-publication)).
-It gets the
-[release review](../../../docs/operations/independent-review.md#the-release-review),
-merges at the commit that review read, the agent launches
-`publish.yml` there and the maintainer approves `publication` (the
-`release-widgets` skill, steps 6 to 9). **Calls:** `triage-issue` if the request isn't
+released ([ADR 0038](../../../docs/decisions/0038-one-number-one-address.md)).
+Its pull request merges as any widget's, and the next release ships it (the
+`release` skill). **Calls:** `triage-issue` if the request isn't
 `accepted`; `fix-issue`'s proof standard for every criterion.
 
 Read [`widgets/AGENTS.md`](../../../widgets/AGENTS.md) first: its rules
@@ -54,10 +48,8 @@ never goes into the spec, the code or the changelog unrewritten.
    real Grist, `pnpm e2e:grist widgets/<slug> --build --axe --themes
    --strict-console --standard`. Look at the screenshots, light and dark,
    at 320 and 1,280 px.
-7. **Status and version:** `status: beta` puts it on the catalog; the
-   first release is `0.1.0`, with its changelog entry.
+7. **Status:** `status: beta` puts it on the catalog. Its version stays
+   `0.0.0` until the release, whose changelog entry is `.changeset/<slug>.md`.
 8. **The pull request:** Problem (the job it does and for whom), Change,
    Verification (the criteria with their tests or proofs), Tests kept;
-   `Closes #n`. Once the publication ran, check
-   `/widgets/<slug>/0.1.0/`, its `v0` channel and its catalog page are
-   served, and say so on the issue in one comment.
+   `Closes #n`.

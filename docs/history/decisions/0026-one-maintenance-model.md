@@ -19,7 +19,7 @@ A widget built with the SDK is maintained in one of two places:
 
 - **In the catalog** (`widgets/`, 16 widgets). It builds against the SDK
   of the workspace. A merge to `main` publishes each version that
-  `widgets-dist` doesn't have yet ([ADR 0013](../../decisions/0013-widget-channels.md)).
+  `widgets-dist` doesn't have yet ([ADR 0013](./0013-widget-channels.md)).
   CI checks every touched widget in a real Grist and compares it with its
   last release.
 - **In a repository of its own**, scaffolded by `npm create grist-widget`.

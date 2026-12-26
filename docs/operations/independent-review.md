@@ -75,23 +75,22 @@ branch with full history, the tags, widgets-dist and site. Name the head
 you review in full (40 characters), and say plainly if origin/main isn't its ancestor. Read
 AGENTS.md and docs/decisions/.
 
-- npm: from the last release's merge, not its tag, diff packages/, the
-  template, the lockfile, pnpm-workspace.yaml, the root package.json,
-  .github/ and scripts/.
-- Each widget it raises: from the commit its last release.json in
-  widgets-dist names (none: its whole directory), diff widgets/<slug>/,
-  widgets/_shared/, packages/core/, packages/create-grist-widget/src/, the
-  lockfile, pnpm-workspace.yaml, .github/ and scripts/.
-- A publication: from the commit the site branch's newest commit names
-  ("From <sha>."), diff apps/www/, scripts/build-site.mjs, scripts/site/
-  and .github/workflows/.
+- npm, if it lacks a change of packages/core or packages/create-grist-widget:
+  from the last npm release's merge, not its tag, diff
+  packages/, templates/, the lockfile, pnpm-workspace.yaml, the root
+  package.json, .github/ and scripts/. If npm missed a release, list its
+  changes: the brief and the GitHub Release name this version's only.
+- The site and the widgets: from the commit the site branch's newest commit
+  names ("From <sha>."), diff apps/www/, widgets/, packages/, the lockfile,
+  pnpm-workspace.yaml, .github/ and scripts/.
 
 Name every change that removes, renames or retypes a column, raises
 access, adds an outbound host or data flow, reads options differently,
 changes a public API, the headers, what publish.yml checks, the CLI's
 security modules, the template's .github/, the SDK's emulator (could a
 test now pass where Grist fails?), or a widget's demo data (invented, no
-key). Say whether each new version matches what changed for its users.
+key). Say whether each changelog entry matches what changed for its
+users, "No changes in this release." included.
 Report each finding as blocking, should fix or nit, with file, line, the
 failure and a fix, or "no finding" with what you checked.
 ```

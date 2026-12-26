@@ -181,7 +181,7 @@ export function declarationChanges(beforeSpec, afterSpec) {
 
 /**
  * The channels a version moves, from the versions released before it
- * (ADR 0013): `latest` when it is the newest of all, `v<major>` when the
+ * (ADR 0038): `latest` when it is the newest of all, `v<major>` when the
  * newest of its major; `isNew` for a major channel that didn't exist.
  */
 export function channelMoves(before, version) {
@@ -317,10 +317,10 @@ export function npmBrief({ sha, packages: all, origin }) {
   ].join("\n")
 }
 
-/** `[[title, text]]`: the widgets' changelog entries, one block for each distinct text. */
-export function sameEntries(widgets) {
+/** `[[title, text]]`: the changelog entries of the site and the widgets, one block for each distinct text. */
+export function sameEntries(site, widgets) {
   const groups = new Map()
-  for (const w of widgets) {
+  for (const w of [{ ...site, slug: "The site" }, ...widgets]) {
     const text = String(w.changelog ?? "").trim()
     groups.set(text, [...(groups.get(text) ?? []), `${w.slug} ${w.to}`])
   }
@@ -365,7 +365,7 @@ export function widgetsBrief({ sha, site, widgets, origin, devUrl }) {
     irreversibleSection(risks),
     "### What users will read",
     "",
-    ...(widgets.length ? sameEntries(widgets).map(([title, text]) => changelogBlock(title, text)) : ["The site only: no changelog entry.", ""]),
+    ...sameEntries(site, widgets).map(([title, text]) => changelogBlock(title, text)),
     "### Try it before approving",
     "",
     `- [${devUrl.replace(/^https?:\/\//, "")}](${devUrl}/) builds \`main\`${origin.moved ? ", **which moved past this commit**: each widget's **build** link above holds what merged since too" : ", which is this commit until anything else merges: each widget's **build** link above is this commit's widget"}. Paste it as a custom widget URL in a Grist document.`,
@@ -569,6 +569,15 @@ export function releasedAt(distDir, sha) {
   return out.sort()
 }
 
+/** `version`'s entry in `dir`'s CHANGELOG.md at `sha`; null when it has none, or can't be read. */
+function entryAt(io, sha, dir, version) {
+  try {
+    return changelogEntries(io.readAt(sha, `${dir}/CHANGELOG.md`)).find(([v]) => v === version)?.[1] ?? null
+  } catch {
+    return null
+  }
+}
+
 /** Each widget version released (`slug@version`), from a widgets-dist checkout with the build's archive over it. */
 export function gatherWidgets(io, sha, distDir, released = releasedAt(distDir, sha)) {
   const versions = releasedVersions(distDir)
@@ -577,11 +586,7 @@ export function gatherWidgets(io, sha, distDir, released = releasedAt(distDir, s
     const before = (versions[slug] ?? []).filter((v) => v !== to)
     const from = previousVersion(before, to)
     const w = { slug, to, from, channels: channelMoves(before, to), bundle: { from: null, to: bundleBytes(join(distDir, slug, to)) }, declaration: { breaking: [], notes: [] }, policy: [], changelog: null }
-    try {
-      w.changelog = changelogEntries(io.readAt(sha, `widgets/${slug}/CHANGELOG.md`)).find(([v]) => v === to)?.[1] ?? null
-    } catch {
-      w.changelog = null
-    }
+    w.changelog = entryAt(io, sha, `widgets/${slug}`, to)
     if (!from) return w
     w.bundle.from = bundleBytes(join(distDir, slug, from))
     const page = (v) => {
@@ -600,15 +605,16 @@ export function gatherWidgets(io, sha, distDir, released = releasedAt(distDir, s
   })
 }
 
-/** The site's version at `sha`, and the one the `site` branch publishes. */
+/** The site's version at `sha`, its changelog entry, and the version the `site` branch publishes. */
 export function gatherSite(io, sha) {
   const to = JSON.parse(io.readAt(sha, "apps/www/package.json")).version
+  const changelog = entryAt(io, sha, "apps/www", to)
   try {
     const message = io.api(`repos/${io.repo}/commits?sha=site&per_page=1`)[0].commit.message
     const from = /^Publish the site (\S+)/.exec(message)?.[1] ?? null
-    return { to, from, fromSource: from ? "the `site` branch" : "nowhere (the `site` branch names none)" }
+    return { to, from, changelog, fromSource: from ? "the `site` branch" : "nowhere (the `site` branch names none)" }
   } catch (e) {
-    return { to, from: null, fromSource: `nowhere (${reason(e)})` }
+    return { to, from: null, changelog, fromSource: `nowhere (${reason(e)})` }
   }
 }
 

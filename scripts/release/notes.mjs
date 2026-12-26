@@ -2,25 +2,25 @@
 // The release notes, written by a job that holds no credential (ADR 0028,
 // decision 2), and the release pull request's body, written in the session:
 //
+//   node scripts/release/notes.mjs date           today's date on each widget's new entry (`pnpm run version-packages`)
 //   node scripts/release/notes.mjs version-pr     the release pull request's body, after `pnpm run version-packages`
 //   node scripts/release/notes.mjs release <dir>  the GitHub Release's notes for <dir>'s version
 //
-// Both read the published packages' package.json and CHANGELOG.md. Node's
-// built-ins only.
+// They read each package's package.json and CHANGELOG.md. Node's built-ins only.
 
-import { readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
-import { PUBLISHED } from "./release-plan.mjs"
+import { lastChanged, PUBLISHED } from "./release-plan.mjs"
 
 /** A GitHub pull request or release body holds at most 65536 characters. */
 export const MAX_BODY = 60000
 
-/** The body of `version`'s `## <version>` section in a changesets CHANGELOG.md, or null. */
+/** The body of `version`'s section in a CHANGELOG.md, `## <version>` or `## <version> (<date>)`, or null. */
 export function changelogSection(changelog, version) {
   const lines = changelog.split("\n")
-  const start = lines.findIndex((l) => l.trim() === `## ${version}`)
+  const start = lines.findIndex((l) => l.startsWith("## ") && l.split(/\s+/)[1] === version)
   if (start === -1) return null
   let end = lines.findIndex((l, i) => i > start && /^## /.test(l))
   if (end === -1) end = lines.length
@@ -33,35 +33,47 @@ export function cap(text, max = MAX_BODY) {
   return `${text.slice(0, max)}\n\n…cut here: the full entries are in each package's CHANGELOG.md.`
 }
 
-/** The release pull request's body, from each package's name, version and changelog. */
-export function versionPrBody(packages) {
-  const sections = packages.map(({ name, version, changelog }) => `## ${name}@${version}\n\n${changelogSection(changelog, version) ?? "No entry."}`)
+/** A widget's changelog with `day` on its newest entry, which the catalog and Grist's gallery show: Changesets writes none. */
+export const dated = (changelog, day) => changelog.replace(/^## .*$/m, (heading) => (heading.includes("(") ? heading : `${heading} (${day})`))
+
+/** The release pull request's body, from the `{ dir, name, version, changelog }` of the site, the packages and the widgets, which share one version. */
+export function versionPrBody(all) {
+  const [{ version }] = all
+  const changed = all.filter((p) => lastChanged([p.changelog]) === version)
   return cap(
     [
-      "This pull request versions the packages from the changesets on `main`. Merging it publishes nothing: once `main`'s `ci` is green on the merge, the agent launches `.github/workflows/release.yml` at that commit, and the maintainer approves its `npm` environment after reading the run's approval brief (docs/operations/releasing.md).",
+      `This pull request gives the site, the packages and the widgets the version ${version}, from the changesets on \`main\`. Merging it publishes nothing: once \`main\`'s \`ci\` is green on the merge, the agent launches \`release.yml\`, then \`publish.yml\`, at that commit. The first ends by itself when npm has every change of the SDK and the CLI; the maintainer approves each run that asks for it, after reading its approval brief (docs/operations/releasing.md).`,
       "",
-      "# Releases",
+      `# ${version}`,
       "",
-      sections.join("\n\n"),
+      ...changed.map((p) => `## ${p.name}\n\n${changelogSection(p.changelog, version)}\n`),
+      `Unchanged: ${all.filter((p) => !changed.includes(p)).map((p) => p.name.replace("@grist-widgets/", "")).join(", ") || "none"}.`,
     ].join("\n"),
   )
 }
 
 function read(root, dir) {
   const { name, version } = JSON.parse(readFileSync(path.join(root, dir, "package.json"), "utf8"))
-  return { name, version, changelog: readFileSync(path.join(root, dir, "CHANGELOG.md"), "utf8") }
+  return { dir, name, version, changelog: readFileSync(path.join(root, dir, "CHANGELOG.md"), "utf8") }
 }
 
 function main() {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
   const [what, dir] = process.argv.slice(2)
-  if (what === "version-pr") {
-    process.stdout.write(`${versionPrBody(PUBLISHED.map((d) => read(root, d)))}\n`)
+  const widgets = readdirSync(path.join(root, "widgets")).map((slug) => `widgets/${slug}`).filter((d) => existsSync(path.join(root, d, "CHANGELOG.md")))
+  if (what === "date") {
+    const day = new Date().toISOString().slice(0, 10)
+    for (const d of widgets) {
+      const file = path.join(root, d, "CHANGELOG.md")
+      writeFileSync(file, dated(readFileSync(file, "utf8"), day))
+    }
+  } else if (what === "version-pr") {
+    process.stdout.write(`${versionPrBody(["apps/www", ...PUBLISHED, ...widgets].map((d) => read(root, d)))}\n`)
   } else if (what === "release" && PUBLISHED.includes(dir)) {
     const { version, changelog } = read(root, dir)
     process.stdout.write(`${cap(changelogSection(changelog, version) ?? "")}\n`)
   } else {
-    console.error(`Usage: node scripts/release/notes.mjs version-pr | release <${PUBLISHED.join("|")}>`)
+    console.error(`Usage: node scripts/release/notes.mjs date | version-pr | release <${PUBLISHED.join("|")}>`)
     process.exit(2)
   }
 }

@@ -95,36 +95,50 @@ echo "   checking a default (installing) scaffold commits its pnpm lockfile in t
 # (docs/history/2026-11-01-widget-lifecycle-plan.md, U4) -- with pnpm even
 # when npm runs the CLI, as `npm create grist-widget` (and this npx call)
 # does: the workflows only read pnpm-lock.yaml (U4b). No --pm here, so this
-# is the documented path. Needs the SDK version the CLI pins on npm, which
-# isn't the case on a release pull request.
+# is the documented path. It installs the versions the CLI pins, its own:
+# when npm has none (a release pull request, or a version that changed neither
+# package, ADR 0038), this CLI pins npm's last ones instead.
 SDK_VERSION="$(node -p "require('$REPO_ROOT/packages/core/package.json').version")"
 CLI_VERSION="$(node -p "require('$REPO_ROOT/packages/create-grist-widget/package.json').version")"
 # The scaffold depends on both, at the versions this CLI pins (S1: the deploy
 # command lives in create-grist-widget).
-if npm view "grist-widget-sdk@$SDK_VERSION" version >/dev/null 2>&1 &&
-   npm view "create-grist-widget@$CLI_VERSION" version >/dev/null 2>&1; then
-  INSTALL_PARENT="$WORK/install-consumer"
-  mkdir -p "$INSTALL_PARENT"
-  ( cd "$INSTALL_PARENT" && npx --yes --package="$CLI_TARBALL" create-grist-widget installed-widget --yes )
-  INSTALLED="$INSTALL_PARENT/installed-widget"
-  git -C "$INSTALLED" ls-tree --name-only HEAD | grep -qx 'pnpm-lock.yaml' || { echo "::error::an installing scaffold's first commit has no pnpm-lock.yaml"; exit 1; }
-  test ! -e "$INSTALLED/package-lock.json" || { echo "::error::the scaffold was installed with npm (package-lock.json), whose lockfile the pnpm workflows never read"; exit 1; }
-  [ -z "$(git -C "$INSTALLED" status --porcelain)" ] || { echo "::error::an installing scaffold left an unclean working tree (the install ran after the first commit?)"; exit 1; }
-  # D3: an age exception pnpm added on release day may only cover the SDK
-  # and CLI versions this CLI pins, never another dependency.
-  node --input-type=module -e '
-    import { readFileSync } from "node:fs"
-    const [helper, file, ...expected] = process.argv.slice(1)
-    const { ageExceptions } = await import(helper)
-    const extra = ageExceptions(readFileSync(file, "utf8")).filter((e) => !expected.includes(e))
-    if (extra.length) {
-      console.error(`::error::pnpm-workspace.yaml exempts more than ${expected.join(" and ")} from minimumReleaseAge: ${extra.join(", ")}`)
-      process.exit(1)
-    }
-  ' "$REPO_ROOT/packages/create-grist-widget/src/age-exceptions.mjs" "$INSTALLED/pnpm-workspace.yaml" "grist-widget-sdk@$SDK_VERSION" "create-grist-widget@$CLI_VERSION"
-else
-  echo "   (skipped: grist-widget-sdk@$SDK_VERSION or create-grist-widget@$CLI_VERSION isn't on npm yet, as on a release pull request)"
+PINNED="$CLI_VERSION"
+PINNED_TARBALL="$CLI_TARBALL"
+if ! npm view "grist-widget-sdk@$SDK_VERSION" version >/dev/null 2>&1 ||
+   ! npm view "create-grist-widget@$CLI_VERSION" version >/dev/null 2>&1; then
+  PINNED="$(npm view create-grist-widget version)"
+  PINNED_TARBALL="$WORK/pinned.tgz"
+  echo "   (npm has no $CLI_VERSION: pinning its last version, $PINNED)"
+  mkdir "$WORK/pinned"
+  tar -xzf "$CLI_TARBALL" -C "$WORK/pinned"
+  node -e '
+    const fs = require("fs")
+    const [file, version] = process.argv.slice(1)
+    const pkg = JSON.parse(fs.readFileSync(file, "utf8"))
+    pkg.dependencies["grist-widget-sdk"] = pkg.devDependencies["create-grist-widget"] = `^${version}`
+    fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n")
+  ' "$WORK/pinned/package/template/package.json" "$PINNED"
+  tar -czf "$PINNED_TARBALL" -C "$WORK/pinned" package
 fi
+INSTALL_PARENT="$WORK/install-consumer"
+mkdir -p "$INSTALL_PARENT"
+( cd "$INSTALL_PARENT" && npx --yes --package="$PINNED_TARBALL" create-grist-widget installed-widget --yes )
+INSTALLED="$INSTALL_PARENT/installed-widget"
+git -C "$INSTALLED" ls-tree --name-only HEAD | grep -qx 'pnpm-lock.yaml' || { echo "::error::an installing scaffold's first commit has no pnpm-lock.yaml"; exit 1; }
+test ! -e "$INSTALLED/package-lock.json" || { echo "::error::the scaffold was installed with npm (package-lock.json), whose lockfile the pnpm workflows never read"; exit 1; }
+[ -z "$(git -C "$INSTALLED" status --porcelain)" ] || { echo "::error::an installing scaffold left an unclean working tree (the install ran after the first commit?)"; exit 1; }
+# D3: an age exception pnpm added on release day may only cover the SDK
+# and CLI versions this CLI pins, never another dependency.
+node --input-type=module -e '
+  import { readFileSync } from "node:fs"
+  const [helper, file, ...expected] = process.argv.slice(1)
+  const { ageExceptions } = await import(helper)
+  const extra = ageExceptions(readFileSync(file, "utf8")).filter((e) => !expected.includes(e))
+  if (extra.length) {
+    console.error(`::error::pnpm-workspace.yaml exempts more than ${expected.join(" and ")} from minimumReleaseAge: ${extra.join(", ")}`)
+    process.exit(1)
+  }
+' "$REPO_ROOT/packages/create-grist-widget/src/age-exceptions.mjs" "$INSTALLED/pnpm-workspace.yaml" "grist-widget-sdk@$PINNED" "create-grist-widget@$PINNED"
 
 echo "   checking a scaffold made without pnpm installs nothing, rather than falling back to npm"
 # A pnpm that can't run stands in for a missing one: the CLI's probe

@@ -1,4 +1,4 @@
-// Released widget versions (widget factory plan §7.3, ADR 0009).
+// Released widget versions (widget factory plan §7.3, ADR 0038).
 //
 // A catalog widget is released by raising the `version` in its package.json.
 // On a publication's merge to main, publish.yml builds each version
@@ -13,10 +13,10 @@
 // A released version is never rebuilt or replaced, and the branch keeps every
 // one. The site build (build-site.mjs) serves the newest version of each major,
 // at /widgets/<slug>/<version>/ and /widgets/<slug>/v<major>/ (the install URL,
-// ADR 0013), the newest of all at /widgets/<slug>/latest/, and builds
+// ADR 0038), the newest of all at /widgets/<slug>/latest/, and builds
 // /widgets/<slug>/dev/ from the source being built (on main: what is merged, not
 // released yet). An older version's address leads to its major's channel
-// (supersededVersions, ADR 0025).
+// (supersededVersions).
 
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -41,7 +41,7 @@ export const latestVersion = (versions) => [...versions].sort(compareVersions).a
 
 /**
  * `{ "v<major>": version }`: the newest version of each major, the channel a
- * Grist document installs (ADR 0013). It gets every fix of its major and
+ * Grist document installs (ADR 0038). It gets every fix of its major and
  * never a breaking change, which takes a new major.
  */
 export function majorChannels(versions) {
@@ -50,7 +50,7 @@ export function majorChannels(versions) {
   return out
 }
 
-/** `{ version: "v<major>" }`: the versions a newer one of their major replaces on the site, and the channel each leads to (ADR 0025). */
+/** `{ version: "v<major>" }`: the versions a newer one of their major replaces on the site, and the channel each leads to (ADR 0038). */
 export function supersededVersions(versions) {
   const channels = majorChannels(versions)
   const out = {}

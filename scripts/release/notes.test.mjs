@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { cap, changelogSection, versionPrBody } from "./notes.mjs"
+import { cap, changelogSection, dated, versionPrBody } from "./notes.mjs"
 
 const CHANGELOG = `# grist-widget-sdk
 
@@ -20,17 +20,24 @@ test("a version's section, without its heading or the next version", () => {
   assert.equal(changelogSection(CHANGELOG, "0.9.1"), "### Patch Changes\n\n- abc1234: A fix.")
   assert.equal(changelogSection(CHANGELOG, "0.9.0"), "No changes in this release.")
   assert.equal(changelogSection(CHANGELOG, "0.8.0"), null)
+  assert.equal(changelogSection("## 0.9.1 (2026-12-27)\n\n- A fix.\n", "0.9.1"), "- A fix.")
   // 0.9.1 is not 0.9.10.
   assert.equal(changelogSection("## 0.9.10\n\nx\n", "0.9.1"), null)
 })
 
-test("the release pull request body names each package's version and its entries", () => {
-  const body = versionPrBody([
-    { name: "grist-widget-sdk", version: "0.9.1", changelog: CHANGELOG },
-    { name: "create-grist-widget", version: "0.9.1", changelog: "# create-grist-widget\n" },
-  ])
-  assert.match(body, /## grist-widget-sdk@0\.9\.1\n\n### Patch Changes\n\n- abc1234: A fix\./)
-  assert.match(body, /## create-grist-widget@0\.9\.1\n\nNo entry\./)
+test("a widget's new entry gets the day of the release, once", () => {
+  const text = "# Changelog\n\nNewest first.\n\n## 0.18.0\n\n- x\n\n## 0.5.2\n\n- y\n"
+  assert.equal(dated(text, "2026-12-27"), text.replace("## 0.18.0", "## 0.18.0 (2026-12-27)"))
+  assert.equal(dated(dated(text, "2026-12-27"), "2026-12-28"), dated(text, "2026-12-27"))
+})
+
+test("the release pull request body: what changed in the version, and what only follows it", () => {
+  const pkg = (dir, name, changelog) => ({ dir, name, version: "0.9.1", changelog })
+  const map = pkg("widgets/map", "@grist-widgets/map", "# Changelog\n\n## 0.9.1 (2026-12-27)\n\n### Patch Changes\n\n- def5678: Countries.\n")
+  const same = "## 0.9.1\n\nNo changes in this release.\n"
+  const all = versionPrBody([pkg("apps/www", "www", same), pkg("packages/core", "grist-widget-sdk", CHANGELOG), pkg("packages/create-grist-widget", "create-grist-widget", same), map])
+  assert.match(all, /## grist-widget-sdk\n\n### Patch Changes\n\n- abc1234: A fix\.\n\n## @grist-widgets\/map\n\n### Patch Changes\n\n- def5678: Countries\./)
+  assert.match(all, /^Unchanged: www, create-grist-widget\.$/m)
 })
 
 test("a body over GitHub's limit is cut, and says so", () => {

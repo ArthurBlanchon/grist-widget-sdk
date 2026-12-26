@@ -50,10 +50,10 @@ about a widget's runtime: the real-Grist check does
 4. **The spec stays true.** Adding a missing criterion is fine. A
    criterion with no kept test says `(no test: <why>; proof: <where>)`,
    or `check-widgets` refuses it.
-5. **No version raised** for a catalog widget: its release is prepared on
-   the maintainer's brief (`release-widgets`), at once for a security fix.
-   For the SDK, the CLI or the template: `pnpm changeset`, written for the
-   people using it.
+5. **A changeset, no version raised:** `pnpm changeset`, for the widget, the
+   SDK, the CLI or the template, written for the people using it. The release
+   is prepared on the maintainer's brief (`release`), at once for a security
+   fix.
 6. **Run the checks for what changed:** the widget's `test`, `typecheck`,
    `lint` and `build`, `node scripts/widgets/check-widgets.mjs <slug>` and
    the real-Grist check; for `packages/core`, the SDK's suite.

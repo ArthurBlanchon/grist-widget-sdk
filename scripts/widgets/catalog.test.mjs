@@ -76,6 +76,8 @@ test("the newest changelog entries, with their dates when headings have them", (
     { version: "1.0.0", date: null, text: "First." },
   ])
   assert.equal(recentChanges("## 1.1.0\n\na\n\n## 1.0.0\n\nb\n", 1).length, 1)
+  // A version that only follows the common number says nothing of the widget.
+  assert.deepEqual(recentChanges("## 1.1.0 (2026-12-27)\n\nNo changes in this release.\n\n## 1.0.0\n\nb\n", 1).map((c) => c.version), ["1.0.0"])
 })
 
 test("an entry installs from its major's channel on gristwidgets.com, with the github.io copy beside it", () => {
@@ -158,13 +160,13 @@ test("a folder without a spec isn't a widget", () => {
   assert.deepEqual(readWidgets(dir).map((w) => w.slug), ["board"])
 })
 
-test("every listed catalog widget has a job, columns, an access note and a changelog", () => {
+test("every listed catalog widget has a job, columns, an access note and, once released, a changelog", () => {
   const catalog = readCatalog()
   assert.ok(catalog.length > 0 && catalog.length <= listWidgets().length)
   for (const w of catalog) {
     assert.ok(w.job, `${w.slug}: no Job`)
     assert.ok(w.columns.length || w.columnsNote, `${w.slug}: no Columns`)
     assert.ok(w.accessNote, `${w.slug}: no Access`)
-    assert.equal(w.changes[0]?.version, w.version, `${w.slug}: changelog`)
+    assert.ok(w.changes.length || w.version === "0.0.0", `${w.slug}: changelog`)
   }
 })

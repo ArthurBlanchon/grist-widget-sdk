@@ -12,8 +12,8 @@ other agents that support `AGENTS.md` read it natively.
   a pull request that finishes one says `Closes #n`. Finished plans and
   superseded records are in [`docs/history/`](./docs/history/).
 - Record a lasting choice in [`docs/decisions/`](./docs/decisions/).
-- Ship history through `pnpm changeset`, which generates the packages'
-  `CHANGELOG.md` files on release.
+- Ship history through `pnpm changeset`, which generates the packages' and the
+  widgets' `CHANGELOG.md` files on release.
 
 ## CI
 

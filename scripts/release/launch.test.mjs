@@ -127,7 +127,7 @@ test("a release launches at an older commit of main only while nothing it depend
   }
   assert.deepEqual(after(), { site: "", npm: "" })
   // Ordinary work, and the next publication's versions, stop neither.
-  assert.deepEqual(after({ "widgets/map/src/App.tsx": "2", "docs/a.md": "2", "apps/www/app/page.tsx": "2", "scripts/preview/x.mjs": "2", "README.md": "2" }), { site: "", npm: "" })
+  assert.deepEqual(after({ "widgets/map/src/App.tsx": "2", "docs/a.md": "2", "apps/www/app/page.tsx": "2", "scripts/preview/x.mjs": "2", "README.md": "2", ".changeset/a.md": "x" }), { site: "", npm: "" })
   assert.deepEqual(after({ "apps/www/package.json": { name: "www", version: "0.2.1" }, "widgets/map/package.json": { name: "map", version: "0.3.0", scripts: { test: "vitest" } } }), { site: "", npm: "" })
 
   // The run is main's tip's: its workflow, or a script it calls, changed.
@@ -139,7 +139,7 @@ test("a release launches at an older commit of main only while nothing it depend
   assert.deepEqual(after({ "scripts/build-site.mjs": "2", "scripts/widgets/release.mjs": "2", "scripts/release/approval-brief.mjs": "2" }), { site: "", npm: "" })
 
   // What npm would get is built from the run's commit: a package, the lockfile, a file no one listed.
-  for (const files of [{ "packages/core/src/a.ts": "1" }, { "pnpm-lock.yaml": "2" }, { "templates/t/a": "1" }, { LICENSE: "1" }, { ".npmrc": "x=1" }, { ".changeset/a.md": "x" }]) {
+  for (const files of [{ "packages/core/src/a.ts": "1" }, { "pnpm-lock.yaml": "2" }, { "templates/t/a": "1" }, { LICENSE: "1" }, { ".npmrc": "x=1" }]) {
     assert.match(after(files).npm, /main changed what npm's packages are made of/, Object.keys(files)[0])
     assert.equal(after(files).site, "", Object.keys(files)[0])
   }
@@ -149,7 +149,7 @@ test("a release launches at an older commit of main only while nothing it depend
   // Changed, then put back: the same content.
   assert.equal(after({ "pnpm-lock.yaml": "2" }, { "pnpm-lock.yaml": "1" }).npm, "")
 
-  // A publication refused, or a widget taken back, is reverted: it can't launch any more, even under a later raise.
+  // A release taken back by a revert can't launch any more, even under a later raise.
   const site = (version) => ({ "apps/www/package.json": { name: "www", version } })
   assert.match(after(site("0.1.0")).site, /main lowered or removed a version .* \(apps\/www\/package\.json 0\.2\.0\)/)
   assert.match(after(site("0.1.0"), site("0.2.1")).site, /lowered or removed/)

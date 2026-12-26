@@ -17,13 +17,10 @@ Two independent origins serve the whole site
 
 ## The build
 
-`scripts/build-site.mjs` assembles `./site`: `apps/www`, the widgets'
-channels
-(`/widgets/<slug>/v<major>/`, `/<version>/`, `/latest/`, `/dev/`, `/demo/`;
-[ADR 0013](../decisions/0013-widget-channels.md)), each major's
-newest only ([ADR 0025](../decisions/0025-widget-hosting-growth.md)), the
-catalog's lists
-([ADR 0014](../decisions/0014-catalog-lists.md)), the pinned grist-static
+`scripts/build-site.mjs` assembles `./site`: `apps/www`, each widget's newest
+version (`/widgets/<slug>/v0/`, `/<version>/`, `/latest/`, `/dev/`, `/demo/`)
+and the catalog's lists
+([ADR 0038](../decisions/0038-one-number-one-address.md)), the pinned grist-static
 (`scripts/site/grist-static.mjs`), `/template-preview/` and redirects.
 
 - **`SITE_BASE`** is the only base setting; every other is derived from
@@ -49,24 +46,8 @@ domain root). `grep -o 'href="[^"]*_next[^"]*"' site/index.html` gives
 Nothing reaches the site's users without one
 ([ADR 0034](../decisions/0034-the-solo-factory.md)).
 
-1. **Its pull request** raises the site's version
-   (`apps/www/package.json`) and the versions of the widgets it releases,
-   each with its `CHANGELOG.md` entry (the `release-widgets` skill). A
-   widget raised without the site isn't released, and the next
-   publication refuses it once its sources changed.
-2. **Its release review** ([independent-review.md](./independent-review.md#the-release-review)),
-   posted and answered; the agent merges at the commit it read, and
-   launches it once `main`'s `ci` is green there and the last one ran
-   ([merging meanwhile](./releasing.md#merging-meanwhile)):
-
-   ```bash
-   gh workflow run publish.yml --ref main -f sha=<the merge commit>
-   ```
-
-3. **The maintainer reads the approval brief,** then approves the
-   `publication` environment or rejects it.
-
-`publish.yml` then runs:
+It is part of every release ([releasing.md](./releasing.md#cutting-a-release)),
+launched once the last one ran. `publish.yml` runs:
 - **`plan`**: `release.yml`'s checks ([releasing.md](./releasing.md)); a
   commit that doesn't raise the site's version ends green, publishing
   nothing.
@@ -82,13 +63,10 @@ Nothing reaches the site's users without one
   declares, each from the tree its review read); then pushes
   `widgets-dist`, then `site`, never an older site.
 
-A version is never rebuilt. A publication refused is
-reverted; one that failed is re-run at the same commit. `widgets-dist`
+A version is never rebuilt. A publication that failed is re-run at the same
+commit; one refused, or bad, is followed by the next
+([releasing.md](./releasing.md#cutting-a-release)). `widgets-dist`
 is recreated from its history if lost, never empty.
-
-**A bad release on `/v<major>/`** is reverted on `main` and followed at
-once by the next patch, in a public pull request (`release-widgets`): the
-channel serves the newest version, and the bad one's address opens it.
 
 ## Another host
 

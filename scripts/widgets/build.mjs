@@ -4,7 +4,7 @@
 //   node scripts/widgets/build.mjs <out>
 //
 //   <out>/a/                       the scripts, styles and fonts, each named by its content
-//   <out>/<slug>/v0/index.html     a widget's page, which names the files it needs; v0 is its major version
+//   <out>/<slug>/v0/index.html     a widget's page, which names the files it needs; v0 is its address for good, whatever the version (ADR 0038)
 //   <out>/<slug>/v0/saved.json     the page a document can hold, made of the same files (create-grist-widget's src/saved.mjs)
 //   <out>/<slug>/v0/licenses.json, THIRD-PARTY-NOTICES.txt    for the files this page needs
 //   <out>/<slug>/v0/…              what the widget's public/ holds
@@ -60,8 +60,7 @@ export async function buildWidgets({ outDir, widgetsDir = WIDGETS_DIR }) {
   const apiFile = `a/${PLUGIN_API_FILE.replace(/\.js$/, "")}-${sha256(pluginApi.bytes, "hex").slice(0, 8)}.js`
   const pages = Object.entries(declaredVersions(widgetsDir)).map(([slug, version]) => {
     const dir = join(widgetsDir, slug)
-    const major = `v${version.split(".")[0]}`
-    return { slug, version, dir, folder: `${slug}/${major}/`, id: join(dir, major, "index.html").replace(/\\/g, "/") }
+    return { slug, version, dir, folder: `${slug}/v0/`, id: join(dir, "v0/index.html").replace(/\\/g, "/") }
   })
   const { plugins, resolve: { alias, dedupe }, build: options } = widgetViteConfig(pages[0].dir)
   delete alias["@"] // A widget's own folder: the catalog's don't use it.

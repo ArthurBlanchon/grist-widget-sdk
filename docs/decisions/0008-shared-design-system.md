@@ -34,6 +34,6 @@ Thirty to a hundred widgets must look like one product, meet a production bar on
 - `theme.css` decides what a widget looks like outside Grist, and whatever Grist's theme doesn't say.
 - A widget's main colour can be a shade darker or lighter than Grist's own buttons: white on Grist's green is 2.7:1.
 - A widget draws nothing until Grist's theme arrives, rather than colours that change.
-- A saved widget's page is written again with each change of theme, as with each setting (ADR 0013): the settings say what it adds to the document's history.
+- A saved widget's page is written again with each change of theme, as with each setting: the settings say what it adds to the document's history.
 - An organisation's colours reach a widget only from a Grist that sends them: 1.7.22 does, 1.7.10 sends plain Grist's.
 - CI fails on a translation key missing from either language.

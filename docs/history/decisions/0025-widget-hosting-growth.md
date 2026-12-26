@@ -1,6 +1,6 @@
 # 0025. Hosting that holds at 100 widgets
 
-- **Status:** accepted (2026-12-23; drafted 2026-11-22)
+- **Status:** superseded by [0038](../../decisions/0038-one-number-one-address.md) (2026-12-26); before that, accepted (2026-12-23; drafted 2026-11-22)
 - **Date:** 2026-12-23
 - **Amends:** [ADR 0013](./0013-widget-channels.md) (a released version was
   served for good)
@@ -8,8 +8,8 @@
 ## Context
 
 Both origins serve one static tree
-([ADR 0001](./0001-two-site-origins.md),
-[site deploy](../operations/site-deploy.md)), with every catalog release
+([ADR 0001](../../decisions/0001-two-site-origins.md),
+[site deploy](../../operations/site-deploy.md)), with every catalog release
 ever made. On 2026-12-23, less than six weeks after the first releases, the 207
 versions of 16 widgets took 306 MB of a site's 456 MB, against GitHub
 Pages' 1 GB and Cloudflare Pages' 20,000 files. The factory would have

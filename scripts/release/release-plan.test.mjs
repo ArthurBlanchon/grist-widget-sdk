@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { isNotFound, pendingChangesets, releasePlan, verdict } from "./release-plan.mjs"
+import { isNotFound, lastChanged, pendingChangesets, releasePlan, verdict } from "./release-plan.mjs"
 
 const pkg = (name, version, onNpm, parentVersion = "0.0.0") => ({ name, version, onNpm, parentVersion })
 
@@ -22,6 +22,18 @@ test("a dry dispatch: every version on npm, nothing to publish", () => {
 test("changesets pending: never publish from a checkout that has changesets", () => {
   const plan = releasePlan({ changesets: ["late.md"], packages: [pkg("grist-widget-sdk", "0.8.0", false), pkg("create-grist-widget", "0.8.0", false)] })
   assert.deepEqual(plan, { publish: false, unpublished: ["grist-widget-sdk@0.8.0", "create-grist-widget@0.8.0"] })
+})
+
+test("npm needs the last version that changed the SDK or the CLI, not one that only follows the common number", () => {
+  const unchanged = "No changes in this release.\n\n"
+  const sdk = `# grist-widget-sdk\n\n## 0.18.1\n\n${unchanged}## 0.18.0\n\n### Minor Changes\n\n- abc1234: A cell.\n\n  ### A title in a note\n\n## 0.13.4\n\n### Patch Changes\n\n- x\n`
+  const cli = (version, text) => `# create-grist-widget\n\n## ${version}\n\n${text}`
+  // The widgets alone changed in 0.18.1.
+  assert.equal(lastChanged([sdk, cli("0.18.1", unchanged)]), "0.18.0")
+  // The CLI changed: both go, the SDK with nothing new.
+  assert.equal(lastChanged([sdk, cli("0.18.1", "### Patch Changes\n\n- x\n")]), "0.18.1")
+  assert.equal(lastChanged([sdk.replaceAll("0.18", "0.9"), cli("0.10.0", "### Patch Changes\n\n- x\n")]), "0.10.0")
+  assert.equal(lastChanged([cli("0.18.1", unchanged)]), null)
 })
 
 test("a private package never asks for a publish", () => {

@@ -133,9 +133,9 @@ SDK, about 1 KB; budget 177 KB.
   by its column for a screen reader. An empty value takes no room.
 - **AC-18** Given a mapped Due, each card shows its due date in its column's
   format; a date and time, there and among the card's fields, reads on its
-  column's time zone, as in Grist. A card due before today is marked
-  "Overdue", unless it is in the board's last column, where finished work
-  goes.
+  column's time zone, as in Grist. A card due before today, on the
+  document's clock as in its formulas, is marked "Overdue", unless it is in
+  the board's last column, where finished work goes.
 - **AC-19** Given a Choice Status whose choices have colours, each card has
   a colour bar at its top, in its status's colour. Given a mapped Color, a
   Choice column, the bar takes that column's choice colour instead.

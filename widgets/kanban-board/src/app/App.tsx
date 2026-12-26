@@ -30,7 +30,7 @@ import { colour, defineSettings, formFields, list, number, onOff, type ListItem 
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { refKey, shownBy, useRefOptions } from "@shared/grist/use-grist-form"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
-import { today } from "@shared/grist/table"
+import { today } from "@shared/grist/days"
 
 export const widget = defineGristWidget({
   title: "Kanban board",
@@ -154,11 +154,11 @@ export default function App() {
   const columnColour = (status: string) => columnPaint(status, { styles, columns, colours })
   const outsideChoices = (status: string) => isChoice && status !== "" && !choices?.includes(status)
   const collisions = mappingCollisions(w.mappings)
-  // Past its due date, unless in the last column, where finished work goes. A Date is a day: due today isn't late.
+  // Past its due date, unless in the last column, where finished work goes. A Date is a day on the document's clock, as in its formulas: due today isn't late.
   // oxlint-disable-next-line react/purity -- read at each render: a card becomes late as time passes
-  const now = new Date()
+  const [now, day] = [new Date(), today()]
   const overdue = ({ due, status }: Card) =>
-    status !== columns[columns.length - 1] && (due?.kind === "datetime" ? due.value < now : due?.kind === "date" && due.value < today())
+    status !== columns[columns.length - 1] && (due?.kind === "datetime" ? due.value < now : due?.kind === "date" && due.value < day)
   const fieldTexts = useFieldTexts(cardFields, dueField)
 
   // The person's own view (#168): a search, and a filter on a Choice or Choice List field.

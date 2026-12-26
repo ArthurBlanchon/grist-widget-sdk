@@ -238,12 +238,6 @@ const nothing = () => {}
 /** A cell's text as Grist shows it: a reference's name, a price in its column's format. For a title, a search, a sort. */
 export const shown = (row: GristTableRow, column: string): string => gristCellText(cellOf(row, column), columnOf(row, column))
 
-/** Today, as a Date column's value: `"2026-01-31"`. */
-export function today(): string {
-  const now = new Date()
-  return `${String(now.getFullYear()).padStart(4, "0")}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
-}
-
 type List = readonly unknown[]
 function listOf(value: unknown): List {
   if (Array.isArray(value)) return value

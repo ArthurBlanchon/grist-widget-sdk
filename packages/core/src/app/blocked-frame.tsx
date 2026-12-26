@@ -112,7 +112,7 @@ function catchBlockedLinks(downloadsBlocked: boolean, tell: (notice: Notice) => 
     const opensTab = target && target !== "_self" && !opened && ![...document.querySelectorAll("iframe")].some((frame) => frame.name === target)
     // The browser saves what the page made. It follows any other link to its target, `download` or not: none is of the frame's origin.
     const saved = download && /^(blob|data):/i.test(href)
-    if (download && downloadsBlocked) {
+    if (download && downloadsBlocked && (saved || !opened)) {
       afterListeners(event, () => copy(link.getAttribute("data-address") ?? href))
     } else if (!saved && (opensTab || /^(mailto|tel):/i.test(href))) {
       afterListeners(event, () => window.open(href, "_blank", "noopener"))

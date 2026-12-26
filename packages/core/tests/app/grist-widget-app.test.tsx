@@ -745,6 +745,7 @@ describe("in a frame that opens no tab and saves no file (a widget saved in the 
     // The browser opens these there, whatever the frame may do: left to it.
     fireEvent.click(screen.getByText("Plan"), { ctrlKey: true })
     fireEvent.click(screen.getByText("Plan"), { shiftKey: true })
+    fireEvent.click(screen.getByText("Export"), { ctrlKey: true })
     // A frame of the widget's own opens there: left to the browser.
     fireEvent.click(screen.getByText("Preview"))
     // Made in the frame, it has no address of its own.

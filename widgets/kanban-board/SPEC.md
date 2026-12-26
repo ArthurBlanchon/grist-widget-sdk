@@ -122,7 +122,8 @@ SDK, about 1 KB; budget 182 KB.
   document has no such menu.
 - **AC-16** Given a move, the card shows in its new place at once. If Grist
   refuses the change, the card goes back where it was, the keyboard with it,
-  and the widget says the change could not be saved, never that it was made.
+  and the widget says the change could not be saved, never that it was made,
+  under the board and until another card is chosen.
   If a formula of the document puts the status back, the card goes back too.
 - **AC-17** Given columns mapped to Fields, each card shows their values
   under its notes, in the order mapped, each as Grist's grid shows it: a

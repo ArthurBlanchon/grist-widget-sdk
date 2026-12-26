@@ -390,8 +390,9 @@ function withOwn(rows: readonly RefOption[] = [], cell: GristCell, field: GristT
 /** Where a reference's rows are kept: its table and the column it shows. */
 export const refKey = (field: Field) => `${field.refTable}:${field.visibleCol ?? ""}`
 
-/** A row as a reference shows it, or its number when that says nothing. */
-const refLabel = (id: number, shown: GristCell | undefined, { shows }: GristTextColumn) => (shown && gristCellText(shown, shows)) || `#${id}`
+/** A row as a reference shows it, or its number when that says nothing, or is hidden from this person. */
+const refLabel = (id: number, shown: GristCell | undefined, { shows }: GristTextColumn) =>
+  (shown && shown.kind !== "hidden" && gristCellText(shown, shows)) || `#${id}`
 
 /**
  * The rows each of these Reference columns can point to, by `refKey`, named by

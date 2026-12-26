@@ -179,7 +179,7 @@ export type GristTableOperations = {
     records: GristTableUpsertRecord | GristTableUpsertRecord[],
     options?: GristTableUpsertOptions
   ) => Promise<void>
-  destroy: (recordIds: number | number[]) => Promise<void>
+  destroy: (recordIds: number | number[], options?: Pick<GristTableOpOptions, "alert">) => Promise<void>
 }
 
 /** Subset of `grist.docApi` from https://docs.getgrist.com/grist-plugin-api.js */

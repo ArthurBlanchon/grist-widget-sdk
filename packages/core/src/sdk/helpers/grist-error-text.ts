@@ -25,5 +25,5 @@ export function errorText(error: unknown, words: GristChromeMessages): string {
   if (reason === "conflict" || reason === "hidden") {
     return formatChrome(reason === "conflict" ? words.cellChanged : words.cellHidden, { columns: [...new Set(cells!.map((cell) => cell.column))].join(", ") })
   }
-  return [code, (Object(cause) as { code?: unknown }).code].includes("ACL_DENY") ? formatChrome(words.accessRules, { message }) : message
+  return [code, (Object(cause) as { code?: unknown }).code].includes("ACL_DENY") ? words.accessRules : message
 }

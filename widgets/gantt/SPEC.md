@@ -83,8 +83,8 @@ about 1 KB; budget 184 KB.
   header says how many.
 - **AC-7** Given the scale buttons, the timeline shows days, weeks or months,
   around the same date.
-- **AC-8** Given a write that Grist refuses, the widget shows the error, and
-  the bar goes back where it was.
+- **AC-8** Given a write that Grist refuses, the widget shows the error until
+  another bar is chosen, and the bar goes back where it was.
 - **AC-9** Given a browser that prefers French, the widget's text and the
   timeline's dates are in French.
 - **AC-10** Given a title that is HTML, it is shown as text.

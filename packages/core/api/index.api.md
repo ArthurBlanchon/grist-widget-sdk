@@ -385,7 +385,7 @@ export type GristTableOperations = {
     create: (records: GristTableNewRecord | GristTableNewRecord[], options?: GristTableOpOptions) => Promise<GristMinimalRecord | GristMinimalRecord[]>;
     update: (records: GristTableUpdateRecord | GristTableUpdateRecord[], options?: GristTableOpOptions & GristUpdateOptions<GristSeenRow | readonly GristSeenRow[]>) => Promise<void>;
     upsert: (records: GristTableUpsertRecord | GristTableUpsertRecord[], options?: GristTableUpsertOptions) => Promise<void>;
-    destroy: (recordIds: number | number[]) => Promise<void>;
+    destroy: (recordIds: number | number[], options?: Pick<GristTableOpOptions, "alert">) => Promise<void>;
 };
 
 // @public

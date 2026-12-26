@@ -355,6 +355,7 @@ describe("one way to fail", () => {
       () => w().addRecord({ Cost: "x" as never }, { alert: false }),
       () => w().table.create({ fields: { Cost: "x" } }, { alert: false }),
       () => w().table.update({ id: 9999, fields: { Cost: 1 } }, { alert: false }),
+      () => w().getTable("Nowhere").destroy(1, { alert: false }),
       () => w().applyActions([["UpdateRecord", "Nowhere", 1, {}]], { alert: false }),
       () => w().uploadAttachment(new Blob(["x"]), { alert: false }),
     ]) {

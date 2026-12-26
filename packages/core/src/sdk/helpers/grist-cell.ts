@@ -232,11 +232,16 @@ const refused = (message: string): GristStored => ({ ok: false, message })
 const isRowId = (id: unknown): id is number => typeof id === "number" && id > 0 && isGristInt(id)
 
 /**
- * A row that `w.write()` adds, before Grist gives it an id: a reference to it, with a number below
- * zero in place of the id. Grist puts the id in every reference to it that comes later in the same write.
+ * A row that `w.write()` adds, for a reference to it in the same write: it has no id until Grist
+ * gives it one. Not a cell, nor a value: only the door (write-door.ts) knows where it can go.
  */
-export type GristNewRow = Extract<GristCell, { kind: "ref" }>
-const isNewRow = (value: unknown): value is GristNewRow => isCell(value) && value.kind === "ref" && value.value < 0
+export class GristNewRow {
+  /** `id` is below zero. Grist puts the real one in the references that come later in the same write, of a Ref column alone: 1.7.10 keeps it in a RefList. */
+  constructor(
+    readonly table: string,
+    readonly id: number
+  ) {}
+}
 
 /** The seconds of a day, `"2026-01-05"`; null for one the calendar or Grist's formulas don't have. */
 function secondsOf(day: unknown): number | null {
@@ -279,6 +284,7 @@ function selfDescribing(value: unknown): unknown {
     const timezone = cell?.kind === "datetime" ? cell.timezone : "UTC"
     return isInstant(held, timezone) ? ["D", held.getTime() / 1000, timezone] : undefined
   }
+  if (held instanceof GristNewRow) return undefined
   if (typeof held === "object") {
     const items = Object.entries(held).map(([key, item]) => [key, selfDescribing(item)] as const)
     if (items.some(([, item]) => item === undefined)) return undefined
@@ -295,11 +301,8 @@ function selfDescribing(value: unknown): unknown {
  */
 export function storeGristValue(value: unknown, type?: string): GristStored {
   const { holds, table, timezone } = columnType(type)
-  if (isNewRow(value)) {
-    // Grist knows the type that isn't said here. Anywhere but in a reference, it would keep the number.
-    if (!type) return stored(value.value)
-    if (!holds?.has("ref") && !holds?.has("refs")) return refused("a new row, which only a reference to it can hold")
-  }
+  const row = [value].flat().find((one) => one instanceof GristNewRow)
+  if (row) return refused(`a new row of ${row.table}, which only a Ref column to ${row.table} takes, in the write that adds it`)
   if (!holds) {
     const any = selfDescribing(value)
     return any === undefined ? refused("not a value a cell can hold") : stored(any)
@@ -316,9 +319,9 @@ export function storeGristValue(value: unknown, type?: string): GristStored {
   if (holds.has("number") && Number.isFinite(given)) return type === "Int" && !isGristInt(given as number) ? refused("not an integer of 32 bits") : stored(given)
   if (holds.has("date") && secondsOf(given) !== null) return stored(secondsOf(given))
   if (holds.has("datetime") && given instanceof Date && isInstant(given, timezone)) return stored(given.getTime() / 1000)
-  if (holds.has("ref") && (isRowId(given) || isNewRow(value))) return stored(given)
-  if (Array.isArray(given) && ((holds.has("refs") && given.every((id) => isRowId(id) || (isNewRow(id) && id.table === table))) || (holds.has("list") && given.every((item) => typeof item === "string")))) {
-    return stored(given.length ? ["L", ...given.map((item) => (isNewRow(item) ? item.value : item))] : null)
+  if (holds.has("ref") && isRowId(given)) return stored(given)
+  if (Array.isArray(given) && ((holds.has("refs") && given.every(isRowId)) || (holds.has("list") && given.every((item) => typeof item === "string")))) {
+    return stored(given.length ? ["L", ...given] : null)
   }
   return refused(`not ${TAKES[[...holds][0]!]}`)
 }

@@ -44,8 +44,8 @@ each guarded against some of this, in their own way, and lost the rest.
   and its lines. All of them are written, or none, and one Undo takes them
   back. Without it, a widget made a write for each row, or went around the
   door. A row it adds has no id yet: `add` gives a stand-in, which the door
-  takes in a reference to that table only. Grist would keep its number, `-1`,
-  anywhere else.
+  takes in a Ref column to that table, in the same write. Grist would keep its
+  number, `-1`, anywhere else, and 1.7.10 in a RefList too.
 - **`applyActions` is the way around the door,** for the schema and for what
   the door doesn't do.
 

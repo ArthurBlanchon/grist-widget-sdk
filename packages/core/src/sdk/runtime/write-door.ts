@@ -7,7 +7,7 @@
  */
 
 import type { ReplicaTableColumnMetaLite } from "../helpers/build-replica-document"
-import { isCell, mapKeys, readGristCell, storeGristValue, type GristCell, type GristNewRow, type GristStored } from "../helpers/grist-cell"
+import { GristNewRow, isCell, mapKeys, readGristCell, storeGristValue, type GristCell, type GristStored } from "../helpers/grist-cell"
 import { plainText } from "../helpers/grist-cell-text"
 import type { GristSeenRow, GristTableUpdateRecord } from "../types"
 import { same } from "./rows"
@@ -54,7 +54,7 @@ type Fields = Record<string, unknown>
 
 /** What `w.write()` gives its function: each names a table by its id, and its columns by theirs. */
 export type GristWrites = {
-  /** Adds a row, and gives it for a reference to it, later in the same write. */
+  /** Adds a row, and gives it for a reference to it in the same write: the value of a Ref column to its table, and of nothing else. */
   add: (tableId: string, fields: Fields) => GristNewRow
   /** Updates a row. With `seen`, the row as it was read, not over what changed since. */
   update: (tableId: string, rowId: number, fields: Fields, options?: { seen?: GristSeenRow }) => void
@@ -64,7 +64,7 @@ export type GristWrites = {
 /** @internal One change that a write asked for. */
 export type GristChange = { tableId: string } & ({ does: "add"; row: GristNewRow; fields: Fields } | { does: "update"; id: number; fields: Fields; seen?: GristSeenRow } | { does: "remove"; id: number })
 
-/** @internal The changes a function asks for, in its order. */
+/** @internal The changes a function asks for, in its order, and as they are when it asks: what it does with the fields later is another change. */
 export function changesOf(make: (writes: GristWrites) => unknown): GristChange[] {
   const changes: GristChange[] = []
   let open = true
@@ -76,11 +76,11 @@ export function changesOf(make: (writes: GristWrites) => unknown): GristChange[]
   }
   const made = make({
     add(tableId, fields) {
-      const row: GristNewRow = { kind: "ref", value: -changes.length - 1, table: tableId }
-      ask({ does: "add", tableId, row, fields })
+      const row = new GristNewRow(tableId, -changes.length - 1)
+      ask({ does: "add", tableId, row, fields: { ...fields } })
       return row
     },
-    update: (tableId, id, fields, { seen } = {}) => ask({ does: "update", tableId, id, fields, seen }),
+    update: (tableId, id, fields, { seen } = {}) => ask({ does: "update", tableId, id, fields: { ...fields }, seen }),
     remove: (tableId, id) => ask({ does: "remove", tableId, id }),
   })
   open = false
@@ -92,9 +92,10 @@ export function changesOf(make: (writes: GristWrites) => unknown): GristChange[]
  * The records with their values as Grist stores them. Undefined leaves a cell
  * as it is. `adds`: they are new rows, which can fill a column that the
  * access rules hide. Nothing says its type here, or that it exists: Grist
- * knows both, and is sent the value as it says it is.
+ * knows both, and is sent the value as it says it is. `made`: the new rows
+ * of this write, the only ones a reference can point at.
  */
-export function storeRecords<T extends { id?: number; fields?: Fields; require?: Fields }>(records: T[], columns: Columns, adds = false): T[] {
+export function storeRecords<T extends { id?: number; fields?: Fields; require?: Fields }>(records: T[], columns: Columns, adds = false, made?: ReadonlySet<unknown>): T[] {
   const cells: GristWriteCell[] = []
   const store = (rowId: number | null, fields: Fields, check: (column: ReplicaTableColumnMetaLite | undefined) => string | false | undefined) => {
     const out: Fields = {}
@@ -102,7 +103,8 @@ export function storeRecords<T extends { id?: number; fields?: Fields; require?:
       if (value === undefined) continue
       const meta = columns.get(column)
       const message = check(meta)
-      const store: GristStored = message ? { ok: false, message } : storeGristValue(value, meta?.type)
+      const isMade = value instanceof GristNewRow && made?.has(value) && (!meta?.type || meta.type === `Ref:${value.table}`)
+      const store: GristStored = message ? { ok: false, message } : isMade ? { ok: true, stored: value.id } : storeGristValue(value, meta?.type)
       if (store.ok) out[column] = store.stored
       else cells.push({ rowId, column, message: store.message })
     }
@@ -141,35 +143,38 @@ function sameCell(a: GristCell, b: GristCell, type: string | undefined): boolean
  * A cell given back as it was `seen`, or as it is `now`, is what the person
  * left alone in a record written whole: it is left as it is. A column is left
  * in every row or in none, since Grist takes a list only when its records
- * have the same fields.
+ * have the same fields. `set`: what the same write has set before in this row,
+ * which isn't in `now`.
  */
-export function storeUpdates(records: GristTableUpdateRecord[], columns: Columns, now: ReadonlyMap<number, Fields>, seen?: readonly GristSeenRow[]): GristTableUpdateRecord[] {
+export function storeUpdates(records: GristTableUpdateRecord[], columns: Columns, now: ReadonlyMap<number, Fields>, seen?: readonly GristSeenRow[], { made, set }: { made?: ReadonlySet<unknown>; set?: ReadonlySet<string> } = {}): GristTableUpdateRecord[] {
   const read = new Map(seen?.map((row) => [row.id, row.cells]))
   const typeOf = (column: string) => columns.get(column)?.type
   const cellNow = (id: number, column: string) => {
     const raw = now.get(id)?.[column]
     return raw === undefined ? undefined : readGristCell(raw, typeOf(column))
   }
-  const left = [...new Set(records.flatMap(({ fields }) => Object.keys(fields)))].filter((column) =>
-    records.every(({ id, fields }) => {
-      const [given, was] = [fields[column], read.get(id)?.[column] ?? cellNow(id, column)]
-      return isCell(given) && isCell(was) && sameCell(given, was, typeOf(column))
-    })
+  const left = [...new Set(records.flatMap(({ fields }) => Object.keys(fields)))].filter(
+    (column) =>
+      !set?.has(column) &&
+      records.every(({ id, fields }) => {
+        const [given, was] = [fields[column], read.get(id)?.[column] ?? cellNow(id, column)]
+        return isCell(given) && isCell(was) && sameCell(given, was, typeOf(column))
+      })
   )
-  const gone = seen && records.find(({ id }) => !now.has(id))
-  if (gone) throw new GristWriteError("refused", [], `Row ${gone.id} isn't in the table any more.`)
   const leave = Object.fromEntries(left.map((column) => [column, undefined]))
-  const stored = storeRecords(records.map((record) => ({ ...record, fields: { ...record.fields, ...leave } })), columns)
+  const stored = storeRecords(records.map((record) => ({ ...record, fields: { ...record.fields, ...leave } })), columns, false, made)
+  const gone = seen && stored.find(({ id, fields }) => Object.keys(fields).length && !now.has(id))
+  if (gone) throw new GristWriteError("refused", [], `Row ${gone.id} isn't in the table any more.`)
 
   const found = { hidden: [] as GristWriteCell[], invalid: [] as GristWriteCell[], conflict: [] as GristWriteCell[] }
-  for (const { id: rowId, fields } of stored) {
+  for (const [i, { id: rowId, fields }] of stored.entries()) {
     for (const [column, value] of Object.entries(fields)) {
       const [type, cell, was] = [typeOf(column), cellNow(rowId, column), read.get(rowId)?.[column] as GristCell | undefined]
       if (!cell) continue
       if (cell.kind === "hidden") found.hidden.push({ rowId, column, message: "the access rules hide it", now: cell })
       else if (seen && !was) found.invalid.push({ rowId, column, message: "`seen` doesn't say what it was" })
-      // Two people who write the same value lose nothing.
-      else if (was && !sameCell(was, cell, type) && !sameCell(cell, readGristCell(value, type), type)) {
+      // Two people who write the same value lose nothing. A new row is no value anyone else wrote.
+      else if (was && !sameCell(was, cell, type) && (records[i]!.fields[column] instanceof GristNewRow || !sameCell(cell, readGristCell(value, type), type))) {
         found.conflict.push({ rowId, column, message: `it changed meanwhile, and is now ${plainText(cell) || "empty"}`, now: cell })
       }
     }

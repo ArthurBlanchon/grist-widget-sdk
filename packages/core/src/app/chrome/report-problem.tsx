@@ -56,7 +56,7 @@ type CrashState = { crashed: boolean }
  * outside React (`reportError`), so a test runner (renderWithGrist), the
  * real-Grist check and the browser's console see it as before.
  */
-export class WidgetCrashBoundary extends Component<{ children: ReactNode }, CrashState> {
+export class WidgetCrashBoundary extends Component<{ inSettings?: boolean; children: ReactNode }, CrashState> {
   state: CrashState = { crashed: false }
 
   static getDerivedStateFromError(): CrashState {
@@ -73,11 +73,11 @@ export class WidgetCrashBoundary extends Component<{ children: ReactNode }, Cras
 
   render() {
     if (!this.state.crashed) return this.props.children
-    return <CrashScreen />
+    return <CrashScreen inSettings={this.props.inSettings} />
   }
 }
 
-function CrashScreen() {
+function CrashScreen({ inSettings }: { inSettings?: boolean }) {
   const { locale, t } = useChromeMessages()
   return (
     <div role="alert" lang={locale} style={{ ...pageStyle, padding: "1.5rem", gap: "0.75rem", color: tokens.foreground }}>
@@ -89,8 +89,8 @@ function CrashScreen() {
         </button>
         <ReportProblemLink />
       </div>
-      {/* Its settings can't be opened from here, and no fix reaches a saved widget by itself. */}
-      {SAVED && PAGE.at ? (
+      {/* Its settings can't be opened from here, and no fix reaches a saved widget by itself. In the settings, "About this widget" is just below. */}
+      {SAVED && PAGE.at && !inSettings ? (
         <div style={{ fontSize: "0.875rem" }}>
           <style>{BUTTON_CSS}</style>
           <SavedInDocument />

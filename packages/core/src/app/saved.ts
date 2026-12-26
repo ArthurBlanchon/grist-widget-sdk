@@ -40,16 +40,18 @@ function folder(url: string): string {
   return at.href
 }
 
-function readPage(): { address: string; at: number | null } {
+function readPage(): { address: string; at: number | null; from?: string } {
   const [address, at] = document.querySelector<HTMLElement>("[data-saved]")?.dataset.saved?.split(" ") ?? []
-  return address ? { address, at: Number(at) } : { address: folder(location.href), at: null }
+  return address ? { address, at: Number(at) } : { address: folder(location.href), at: null, from: document.referrer && folder(document.referrer) }
 }
 
 /**
- * This page: its address, or the one it was saved from, and when. Read before
- * the widget draws anything: a document's text can hold HTML.
+ * This page: its address, or the one it was saved from, and when. `from`: the
+ * page that led to it, an older version's when the site sends that one on to
+ * its major's address (ADR 0025). Read before the widget draws anything: a
+ * document's text can hold HTML.
  */
-export const PAGE = SAVED ? readPage() : { address: "", at: null }
+export const PAGE: ReturnType<typeof readPage> = SAVED ? readPage() : { address: "", at: null }
 
 async function read<T>(url: string): Promise<T> {
   const answer = await fetch(url, { cache: "no-store" }).catch(() => null)
@@ -88,16 +90,11 @@ export async function newerVersions(address = PAGE.address, version = VERSION): 
     (list) => list.map((v) => ({ version: v.version, at: `${base}${v.path ?? `v${v.version}/`}` })),
     async () => [{ version: (await pageAt(address)).version, at: address }]
   )
-  const newer = served.filter((v) => !v.version.includes("-") && newerFirst(v.version, version) < 0).sort((a, b) => newerFirst(a.version, b.version))
+  const [numbers, unfinished] = version.split("-")
+  const newer = served.filter((v) => !v.version.includes("-") && newerFirst(v.version, numbers!) < (unfinished ? 1 : 0)).sort((a, b) => newerFirst(a.version, b.version))
   const same = newer.find((v) => major(v.version) === major(version))
   const next = newer.find((v) => major(v.version) !== major(version))
   return [...(same ? [{ ...same, major: false }] : []), ...(next ? [{ ...next, major: true }] : [])]
-}
-
-/** Whether an address is this page's: the site sends an older version's, `/0.5.0/`, on to its major's, `/v0/`. */
-function leadsHere(url: string): boolean {
-  const at = folder(url)
-  return at === PAGE.address || at.replace(/\/(\d+)\.\d+\.\d+\/$/, "/v$1/") === PAGE.address
 }
 
 const SECTIONS = "_grist_Views_section"
@@ -117,7 +114,7 @@ async function rewrite({ runtime, api }: GristContextValue, html?: string, addre
       const options = JSON.parse(String(table.options![i])) as Options
       const view = JSON.parse(options.customView!) as CustomView
       if (table.parentKey![i] !== (PAGE.at ? "creator" : "custom")) return []
-      if (PAGE.at ? !options.html!.includes(mark(PAGE.address, PAGE.at)) : !leadsHere(view.url || view.widgetDef!.url!)) return []
+      if (PAGE.at ? !options.html!.includes(mark(PAGE.address, PAGE.at)) : ![PAGE.address, PAGE.from].includes(folder(view.url || view.widgetDef!.url!))) return []
       const change = {
         // A widget that only reads was given full access for this write alone.
         ...(reads && view.access === "full" ? { access: runtime.options.requiredAccess ?? "read table" } : {}),
@@ -136,15 +133,16 @@ async function rewrite({ runtime, api }: GristContextValue, html?: string, addre
 
 /**
  * Saves the version offered, or the one at the widget's address, in the
- * document. Another major's takes the address to its own, `/v0/` to `/v1/`,
- * unless it is what the address itself now serves.
+ * document. The address follows it, unless it is what that address now serves:
+ * `/v0/` to the new major's, `/v1/`, and an exact version's to the new one's.
  */
 export async function save(connection: GristContextValue, offer?: Offer): Promise<void> {
   // Before 1.7.22, Grist shows nothing in the place of a page it holds.
   if (!PAGE.at && Number((await grist.docApi.fetchTable("_grist_DocInfo")).schemaVersion![0]) < 47) throw new SavedError("oldGrist")
   const at = offer?.at ?? PAGE.address
   const page = await pageAt(at)
-  const address = at === PAGE.address ? at : PAGE.address.replace(/\/v\d+\/$/, `/v${major(page.version)}/`)
+  const exact = parseDeployPath(new URL(PAGE.address).pathname).channel.kind === "version"
+  const address = exact || at === PAGE.address ? at : PAGE.address.replace(/\/v\d+\/$/, `/v${major(page.version)}/`)
   await rewrite(connection, page.html.replace(SITE, new URL(address).origin).replace(MARK, () => mark(address, Date.now())), address)
 }
 

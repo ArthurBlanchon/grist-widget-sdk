@@ -50,12 +50,15 @@ function documentWith(sections: [string, object][], requiredAccess: "full" | "re
   return { connection: { runtime: { options: { requiredAccess } }, api: { applyActions } } as unknown as GristContextValue, applyActions, written }
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 it("saves and goes back in one write each, the widget's places and nothing else", async () => {
   site({ "v0/saved.json": await file("0.2.0") })
   const mine = { customView: view(`${ADDRESS}?x=1`), chartType: "bar" }
-  const saving = documentWith([["record", {}], ["custom", mine], ["custom", { customView: view("https://other.example/v0/") }], ["custom", { customView: view(`${BASE}0.1.0/`) }]])
+  const saving = documentWith([["record", {}], ["custom", mine], ["custom", { customView: view("https://other.example/v0/") }], ["custom", mine]])
   await (await opened("/widgets/board/v0/index.html?access=full")).save(saving.connection)
   expect(saving.written().map(([, table, id, row]) => [table, id, row.parentKey])).toEqual([
     ["_grist_Views_section", 2, "creator"],
@@ -70,6 +73,18 @@ it("saves and goes back in one write each, the widget's places and nothing else"
   const leaving = documentWith([["creator", saved], ["creator", { ...mine, html: html.replace(/ \d+"/, ' 1"') }]])
   await (await opened({ html })).leave(leaving.connection)
   expect(leaving.written()).toEqual([["UpdateRecord", "_grist_Views_section", 1, { parentKey: "custom", options: JSON.stringify(mine) }]])
+})
+
+it("leaves a copy set to an older version alone, unless the site sends that one on to this page", async () => {
+  site({ "v0/saved.json": await file("0.2.0") })
+  const places: [string, object][] = [["custom", { customView: view(ADDRESS) }], ["custom", { customView: view(`${BASE}0.1.0/`) }]]
+  const apart = documentWith(places)
+  await (await opened("/widgets/board/v0/")).save(apart.connection)
+  expect(apart.written().map(([, , id]) => id)).toEqual([1])
+  vi.spyOn(document, "referrer", "get").mockReturnValue(`${BASE}0.1.0/?access=full`)
+  const sentOn = documentWith(places)
+  await (await opened("/widgets/board/v0/")).save(sentOn.connection)
+  expect(sentOn.written().map(([, , id]) => id)).toEqual([1, 2])
 })
 
 it("lowers the access a widget that only reads was given to save itself, and raises none", async () => {
@@ -97,11 +112,16 @@ it("offers the newest version of its major, and another major as such, whose add
   expect(update).toEqual({ version: "0.10.0", at: `${BASE}0.10.0/`, major: false })
   expect(next).toEqual({ version: "1.0.0", at: `${BASE}1.0.0/`, major: true })
   expect(await newerVersions(ADDRESS, "1.0.0")).toEqual([])
+  expect(await newerVersions(ADDRESS, "1.0.0-beta.1")).toEqual([{ ...next, major: false }])
   const moving = documentWith([["custom", { customView: view(ADDRESS) }]])
   await save(moving.connection, next)
   const { html, customView } = JSON.parse(moving.written()[0]![3].options) as { html: string; customView: string }
   expect(html).toContain(`data-saved="${BASE}v1/ `)
   expect(JSON.parse(customView)).toMatchObject({ url: `${BASE}v1/`, columnsMapping: { Title: 3 } })
+  // From an exact version's address, to the new one's.
+  const exact = documentWith([["custom", { customView: view(`${BASE}0.2.0/`) }]])
+  await (await opened("/widgets/board/0.2.0/")).save(exact.connection, next)
+  expect(exact.written()[0]![3].options).toContain(`data-saved=\\"${BASE}1.0.0/ `)
   // A folder hosted alone: what it serves now.
   site({ "v0/saved.json": await file("0.3.0") })
   expect(await newerVersions()).toEqual([{ version: "0.3.0", at: ADDRESS, major: false }])

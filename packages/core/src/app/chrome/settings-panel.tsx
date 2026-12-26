@@ -75,7 +75,7 @@ export default function SettingsPanel({
       </div>
       <div style={BODY}>
         <div ref={body}>
-          <WidgetCrashBoundary>
+          <WidgetCrashBoundary inSettings>
             <Suspense fallback={null}>
               <Settings />
             </Suspense>

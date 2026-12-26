@@ -2,4 +2,4 @@
 "grist-widget-sdk": patch
 ---
 
-`gristErrorText()` says in the widget's language, in English or French, four more reasons why a write failed: the document is open read-only, someone changed the cell meanwhile, the row is gone, the access rules hide the cell. The alert about unexpected values does too, for the value and the types its column can have. `error.message` and `cellIssues` don't change.
+The SDK's alerts say why in the widget's language, English or French: a write that Grist refused, a value that its column shouldn't hold. `error.message` and `cellIssues` don't change. `uploadAttachment()` says so when the widget's own Content Security Policy refused the upload, and what to declare, instead of blaming Grist's CORS settings. A visitor trying a copy of a document can upload a file before any other change: Grist refused it until their copy existed.

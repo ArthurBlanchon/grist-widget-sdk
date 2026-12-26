@@ -357,6 +357,11 @@ describe("Kanban board", () => {
     fireEvent.keyDown(dialog, { key: "Escape" })
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     expect(row(emulator, 1).Notes).toBeNull()
+    // A double click near the card's top: its second press falls on the actions the first one brought.
+    const menu = screen.getByRole("combobox", { name: /Move Book the room/ })
+    expect(fireEvent.mouseDown(menu, { detail: 2 })).toBe(false)
+    fireEvent.doubleClick(menu)
+    expect(await screen.findByRole("dialog", { name: "Book the room" })).toBeInTheDocument()
   })
 
   it("AC-21 adds a card at the foot of a column, with its status, at its end, selected (#167)", async () => {
@@ -392,7 +397,7 @@ describe("Kanban board", () => {
   it("AC-23 shows the panel without letting a read-only document change (#167)", async () => {
     setupFields({}, true)
     await card(/Book the room/)
-    expect(screen.queryByRole("button", { name: "Add a card" })).toBeNull()
+    for (const name of ["Add a card", "Add column"]) expect(screen.queryByRole("button", { name }), name).toBeNull()
     fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })
     const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
     expect(panel.getByLabelText("Title")).toBeDisabled()
@@ -811,11 +816,21 @@ describe("Kanban board", () => {
     new MutationObserver(() => told.push(live.textContent!)).observe(live, { childList: true, characterData: true, subtree: true })
     fireEvent.keyDown(second, { key: "ArrowRight", altKey: true })
     expect(titlesIn("Doing")).toContain("Second")
-    // Refused on a read-only document: back in its column with the keyboard on it, and said, never told as moved.
+    // Refused on a read-only document: back in its column with the keyboard on it, and said, never told as made.
     expect(await screen.findByRole("alert")).toHaveTextContent(/could not be saved/)
     await waitFor(() => expect(titlesIn("To do")).toContain("Second"))
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /Second/ })))
-    expect(told).toEqual([])
+    // Dropped before the answer: not told as dropped either.
+    for (const key of [" ", "ArrowRight", " "]) fireEvent.keyDown(document.activeElement!, { key })
+    expect(titlesIn("Doing")).toContain("Second")
+    await waitFor(() => expect(titlesIn("To do")).toContain("Second"))
+    // Into a collapsed column, which shows no card to hold the keyboard.
+    fireEvent.click(screen.getByRole("button", { name: "Collapse Doing" }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /Second/ })))
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight", altKey: true })
+    expect(document.activeElement).toBe(document.body)
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /Second/ })))
+    expect(told.filter(Boolean)).toEqual([])
     expect(row(emulator, 1).Status).toBe("To do")
   })
 

@@ -59,6 +59,8 @@ function VirtualList<T extends { id: number }>({ items, keep, render, after, bou
     gap: GAP,
     paddingStart: GAP,
     paddingEnd: GAP,
+    scrollPaddingStart: GAP,
+    scrollPaddingEnd: GAP,
     overscan: 4,
     getItemKey: (i) => items[i]!.id,
     rangeExtractor,

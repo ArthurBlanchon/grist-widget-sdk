@@ -270,6 +270,8 @@ export default function App() {
   const focusAfterMove = useRef<{ id: number; status: string } | null>(null)
 
   const [announcement, setAnnouncement] = useState("")
+  // The last move from the keyboard, until Grist answers.
+  const lastMove = useRef<Promise<boolean> | null>(null)
   /** Tells a screen reader what a move did, once Grist has taken it: a refused one shows its error. */
   const say = (text: string) => (done: boolean) => {
     if (done) setAnnouncement(text)
@@ -327,8 +329,8 @@ export default function App() {
       await w.setCursorPosition({ rowId: card.id })
     })
     if (!done) {
-      // The keyboard goes back with the card.
-      if (cardRefs.current.get(card.id) === document.activeElement) focusAfterMove.current = { id: card.id, status: card.status }
+      // The keyboard goes back with the card; from a collapsed column, which shows none, the page has the focus.
+      if ([cardRefs.current.get(card.id), document.body].includes(document.activeElement as HTMLElement)) focusAfterMove.current = { id: card.id, status: card.status }
       setMoving((m) => {
         const left = new Map(m)
         left.delete(card.id)
@@ -442,6 +444,21 @@ export default function App() {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [cards])
 
+  /** Tells a move from the keyboard once Grist has taken it. */
+  function tellMove(move: Promise<boolean>, text: string) {
+    lastMove.current = move
+    void move.then((done) => {
+      say(text)(done)
+      if (lastMove.current === move) lastMove.current = null
+    })
+  }
+
+  /** Tells where a card was left: at once, or once Grist has taken the move that brought it there. */
+  function tellPlace(text: string) {
+    if (lastMove.current) void lastMove.current.then(say(text))
+    else setAnnouncement(text)
+  }
+
   /** One step of a card from the keyboard: up or down its column (with Position), left or right a column. */
   function step(card: Card, key: string) {
     if (key === "ArrowUp" || key === "ArrowDown") {
@@ -451,21 +468,21 @@ export default function App() {
       const beforeId = key === "ArrowUp" ? column[i - 1]?.id : i + 1 < column.length ? (column[i + 2]?.id ?? null) : undefined
       if (beforeId === undefined) return
       focusAfterMove.current = { id: card.id, status: card.status }
-      void moveCard(card, card.status, beforeId).then(say(t(key === "ArrowUp" ? "movedUp" : "movedDown", { title: card.title })))
+      tellMove(moveCard(card, card.status, beforeId), t(key === "ArrowUp" ? "movedUp" : "movedDown", { title: card.title }))
       return
     }
     const target = neighbour(shownColumns, card.status, key === "ArrowLeft" ? -1 : 1)
     if (target === null || refPending) return
     focusAfterMove.current = { id: card.id, status: target }
-    void moveCard(card, target).then(say(t("moved", { title: card.title, status: target || t("noStatus") })))
+    tellMove(moveCard(card, target), t("moved", { title: card.title, status: target || t("noStatus") }))
   }
 
   /** Puts a picked-up card back where it was picked up. */
   function putBack(card: Card, from: { status: string; position: number | null; lane: string }) {
     focusAfterMove.current = { id: card.id, status: from.status }
-    const back = say(t("putBack", { title: card.title, status: from.status || t("noStatus") }))
-    if (card.status === from.status && card.position === from.position && card.lane === from.lane) return back(true)
-    void place(card, from.status, from.position, hasLanes ? from.lane : null).then(back)
+    const back = t("putBack", { title: card.title, status: from.status || t("noStatus") })
+    if (card.status === from.status && card.position === from.position && card.lane === from.lane) return tellPlace(back)
+    tellMove(place(card, from.status, from.position, hasLanes ? from.lane : null), back)
   }
 
   function onCardKey(e: KeyboardEvent, card: Card) {
@@ -474,7 +491,7 @@ export default function App() {
       if (ARROWS.includes(e.key)) step(card, e.key)
       else if (e.key === " " || e.key === "Enter") {
         setGrabbed(null)
-        setAnnouncement(t("dropped", { title: card.title, status: card.status || t("noStatus") }))
+        tellPlace(t("dropped", { title: card.title, status: card.status || t("noStatus") }))
       } else if (e.key === "Escape") {
         setGrabbed(null)
         putBack(card, grabbed)
@@ -629,9 +646,9 @@ export default function App() {
               render={(card, j) => {
                 const shown = listedHere
                 const late = overdue(card)
-                const color = stripe(card)
                 return (
-                  <>
+                  // Here and not on the card: a double click near its top can end on the actions its first press brought.
+                  <div className="contents" onDoubleClick={() => openCard(card)}>
                     {dragged !== null && hasPosition && here(dropAt) && dropAt!.beforeId === card.id ? indicator : null}
                     <Card
                       role="button"
@@ -651,7 +668,6 @@ export default function App() {
                       aria-describedby="card-hint"
                       aria-pressed={w.record?.id === card.id}
                       onClick={() => void w.setCursorPosition({ rowId: card.id })}
-                      onDoubleClick={() => openCard(card)}
                       onKeyDown={(e) => onCardKey(e, card)}
                       onFocus={() => {
                         setFocusedId(card.id)
@@ -684,7 +700,8 @@ export default function App() {
                       className={`cursor-grab gap-0 rounded-lg py-0 shadow-sm transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-primary/40 data-grabbed:shadow-lg data-grabbed:ring-2 data-grabbed:ring-ring`}
                     >
                       <CardContent className="flex flex-col gap-2 p-3">
-                        {color ? <span aria-hidden="true" data-slot="card-colour" className="h-1.5 w-10 rounded-full" style={{ backgroundColor: color }} /> : null}
+                        {/* Without a colour, its room stays: the actions of a chosen card lie there, clear of its title. */}
+                        <span aria-hidden="true" data-slot="card-colour" className="h-1.5 w-10 rounded-full" style={{ backgroundColor: stripe(card) }} />
                         <span className="text-sm leading-snug font-medium">{card.title}</span>
                         {card.notes ? <span className="line-clamp-2 text-xs text-muted-foreground">{card.notes}</span> : null}
                         <CardFields fields={cardFields} cells={card.fields} />
@@ -705,7 +722,13 @@ export default function App() {
                     </Card>
                     {w.record?.id === card.id ? (
                       // On the card's top edge, over the gap above it and beside its colour: choosing a card moves no other.
-                      <div className="absolute -top-2 right-2 flex items-center rounded-lg border bg-background shadow-sm">
+                      <div
+                        className={`absolute -top-2 right-2 flex items-center rounded-lg border bg-background shadow-sm ${dragged === null ? "" : "pointer-events-none"}`}
+                        // A double click's second press would open the list.
+                        onMouseDown={(e) => {
+                          if (e.detail > 1) e.preventDefault()
+                        }}
+                      >
                         {w.readOnly ? null : (
                           <NativeSelect
                             aria-label={t("moveTo", { title: card.title })}
@@ -739,7 +762,7 @@ export default function App() {
                         </Button>
                       </div>
                     ) : null}
-                  </>
+                  </div>
                 )
               }}
             />
@@ -819,7 +842,7 @@ export default function App() {
             </NativeSelect>
           </div>
         ) : null}
-        {addingColumn ? (
+        {w.readOnly ? null : addingColumn ? (
           <form className="flex gap-2" onSubmit={addColumn}>
             <Input
               autoFocus

@@ -116,7 +116,8 @@ SDK, about 1 KB; budget 176 KB.
   and a screen reader is told.
 - **AC-15** Given the selected card, a "Move to…" menu on its top edge moves
   it to another column, or to the top or bottom of its own when Position is
-  mapped. Selecting a card moves no other. It needs no dragging, so it works
+  mapped. Selecting a card moves no other, and the menu covers no title,
+  whether the cards have colours or not. It needs no dragging, so it works
   with a finger on any browser, Firefox on Android included. A read-only
   document has no such menu.
 - **AC-16** Given a move, the card shows in its new place at once. If Grist
@@ -155,8 +156,8 @@ SDK, about 1 KB; budget 176 KB.
 - **AC-22** Given an open card, "Delete" asks first; once confirmed, the
   card's row is removed from the table, and a screen reader is told.
 - **AC-23** Given a document open read-only, the panel shows the row's
-  fields without letting them change, and there is no "Add a card" or
-  "Delete".
+  fields without letting them change, and there is no "Add a card", "Add
+  column" or "Delete".
 - **AC-24** Given a search, the board shows only the cards whose title,
   notes, fields or due date hold the text, whatever its case and accents,
   and says how many of how many cards it shows, with a button that shows

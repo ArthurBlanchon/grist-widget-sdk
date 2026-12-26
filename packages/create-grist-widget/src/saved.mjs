@@ -15,7 +15,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { gzipSync } from "node:zlib"
 
-import { parseCspExtra, savedCsp, specCsp, specValue } from "./csp.mjs"
+import { parseCspExtra, savedCsp, specCsp, specValue, widgetCsp } from "./csp.mjs"
 import { PLUGIN_API_FILE } from "./plugin-api.mjs"
 
 const SAVED = ["on a click", "by itself"]
@@ -59,12 +59,17 @@ export function savedPage(files, extra = {}) {
   if (beside.length) throw new Error(`saved: the widget's page can't fetch a file once it is in a document, and the build has ${beside.join(", ")}`)
   const parts = [files[PLUGIN_API_FILE], (files[css[0]] ?? "").replace(/@font-face\s*\{[^}]*\}/g, ""), files[js[0]], files["THIRD-PARTY-NOTICES.txt"]]
   const data = gzipSync(JSON.stringify(parts), { level: 9 }).toString("base64")
-  const policy = savedCsp(extra, `sha256-${sha256(START, "base64")}`)
-  return files["index.html"]
-    .replace(/(<meta http-equiv="Content-Security-Policy" content=")[^"]*/, (_, start) => start + policy)
-    .replace(/[ \t]*<link[^>]*\shref="\.\/[^>]*>\n?/g, "")
-    .replace(/[ \t]*<script[^>]*\ssrc="\.\/[^>]*><\/script>\n?/g, "")
-    .replace("</body>", () => `  <script type="text/plain" id="build">${data}</script>\n    <script>${START}</script>\n  </body>`)
+  let page = files["index.html"]
+  const swap = (tag, by) => {
+    if (!page.includes(tag)) throw new Error(`saved: the built index.html has no ${tag}`)
+    page = page.replace(tag, () => by)
+  }
+  swap(widgetCsp(extra), savedCsp(extra, `sha256-${sha256(START, "base64")}`))
+  swap(`<script type="module" crossorigin src="./${js[0]}"></script>`, "")
+  if (css.length) swap(`<link rel="stylesheet" crossorigin href="./${css[0]}">`, "")
+  // The page starts where it loaded the plugin API, once its elements are there.
+  swap(`<script src="./${PLUGIN_API_FILE}"></script>`, `<script type="text/plain" id="build">${data}</script>\n    <script>${START}</script>`)
+  return page
 }
 
 /** @param {string} widgetDir */

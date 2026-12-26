@@ -62,19 +62,21 @@ test("the build and the check read csp: the same way", () => {
 
 test("in a document, a widget reaches only what its spec adds, and a build with a file to fetch is refused", () => {
   const files = {
-    "index.html": `<head><meta http-equiv="Content-Security-Policy" content="${widgetCsp()}" /></head><body></body>`,
+    "index.html": `<meta content="${widgetCsp()}" /><script type="module" crossorigin src="./assets/index.js"></script><script src="./${PLUGIN_API_FILE}"></script>`,
     [PLUGIN_API_FILE]: "var grist",
     "assets/index.js": "1",
     "THIRD-PARTY-NOTICES.txt": "MIT",
   }
-  const policy = (html) => directives(/content="([^"]*)"/.exec(html)[1])
+  const policy = (html) => directives(html.split('"')[1])
   const page = savedPage(files)
   assert.ok(!page.includes("'self'"))
   assert.deepEqual(policy(page)["connect-src"], ["'none'"])
   // Its own script and no other: the hash is that of the text between the tags.
-  const script = createHash("sha256").update(/<script>([^]*)<\/script>/.exec(page)[1]).digest("base64")
+  const script = createHash("sha256").update(page.slice(page.indexOf("<script>") + "<script>".length, page.lastIndexOf("</script>"))).digest("base64")
   assert.deepEqual(policy(page)["script-src"], [`'sha256-${script}'`, "blob:"])
-  assert.deepEqual(policy(savedPage(files, parseCspExtra("connect-src grist").extra))["connect-src"], ["https:", "http:"])
+  const { extra } = parseCspExtra("connect-src grist")
+  const withGrist = { ...files, "index.html": files["index.html"].replace(widgetCsp(), widgetCsp(extra)) }
+  assert.deepEqual(policy(savedPage(withGrist, extra))["connect-src"], ["https:", "http:"])
   assert.throws(() => savedPage({ ...files, "assets/later.js": "2" }), /later\.js/)
 })
 

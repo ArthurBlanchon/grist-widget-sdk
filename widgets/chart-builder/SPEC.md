@@ -4,7 +4,7 @@ title: Chart builder
 category: visualisation
 status: beta
 access: read table
-bundle-kb: 270
+bundle-kb: 272
 ---
 
 # Chart builder

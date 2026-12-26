@@ -12,7 +12,7 @@
  */
 
 import { gristUrlParam } from "../helpers/url-param"
-import { parseGristThemeColors, parseGristThemePayload } from "../helpers/grist-theme-payload"
+import { isHighContrast, parseGristThemeColors, parseGristThemePayload } from "../helpers/grist-theme-payload"
 import type { GristSdkAlertKind } from "../helpers/grist-sdk-alerts"
 import type { StandardSchema } from "./cells"
 import type {
@@ -62,6 +62,10 @@ export type GristRuntimeState = {
   theme: GristTheme | null
   /** Grist's colours, font and radius by name, with its theme (app/grist-theme.ts). */
   themeColors: Record<string, string>
+  /** This person reads Grist in its high contrast: no other theme goes over it. */
+  highContrast: boolean
+  /** The theme pasted for the document's widgets, as kept in the options (app/pasted-theme.ts); null without one. */
+  ownTheme: string | null
   actionStatus: GristWidgetActionStatus
   actionError: string | null
   /** The error `actionError` has the words of, for the alerts. */
@@ -143,6 +147,8 @@ export function initialRuntimeState(options: GristReadyOptions = {}): GristRunti
     currentTableId: null,
     theme: null,
     themeColors: {},
+    highContrast: false,
+    ownTheme: null,
     actionStatus: "idle",
     actionError: null,
     actionFailure: null,
@@ -317,6 +323,7 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
           ...(written !== null && !draft ? { optionsWritten: null } : {}),
           widgetOptions: read.options,
           optionsIssue: read.issue,
+          ownTheme: typeof read.theme === "string" ? read.theme : null,
           interaction,
           grantedAccess: parseAccess(interaction?.access_level) ?? state.grantedAccess,
         })
@@ -327,7 +334,7 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
       }),
       messageStream.subscribe((msg) => {
         const theme = parseGristThemePayload(msg)
-        if (theme) update({ theme, themeColors: parseGristThemeColors(msg) })
+        if (theme) update({ theme, themeColors: parseGristThemeColors(msg), highContrast: isHighContrast(msg) })
       }),
     ]
     return () => offs.forEach((off) => off())

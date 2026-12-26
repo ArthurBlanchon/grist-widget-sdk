@@ -120,8 +120,53 @@ stylesheet. To keep a colour of your own inside Grist, say so in
 }
 ```
 
+Under [a document's own theme](#a-theme-for-one-document) that was adjusted, a
+button's colours are `--primary-surface` and `--primary-surface-foreground`:
+set them too.
+
 A choice's colours come from the document, not from the theme: read them
 with the column's options.
+
+### A theme for one document
+
+Whoever edits a document can give its widgets another theme than Grist's. The
+settings of any widget with full access have **Theme**, where to paste a theme
+made for shadcn as [ui.shadcn.com/themes](https://ui.shadcn.com/themes) and
+others give it: a `:root` and a `.dark` block.
+
+- **It reaches every widget of the document that comes from the same site,**
+  those that only read included, at once and for everyone, in one change that
+  one Undo takes back. A widget from another site is left alone. One added
+  later, with full access, offers the theme in its own settings.
+- **It goes over Grist's,** by the same variables: what it leaves out stays
+  Grist's. **Return to Grist's colours** takes it away.
+- **Only its colours, `--radius` and `--font-sans` are kept:** no other
+  variable, no `var()`, no address. A font isn't loaded: it shows on the
+  computers that have it.
+- **A pasted colour is kept as it is,** hard to read or not: it is a choice.
+  A variable left out goes with the others, moved until it reads as Grist's
+  are.
+- **The settings name the colours that are hard to read,** in the light and in
+  the dark. Every theme of shadcn's has some: the outline of its fields, and
+  often a main colour made for a button, too dark or too light for a link.
+  Beside them, **Adjust the colours that are hard to read** makes text, links
+  and outlines lighter or darker, as far as it takes. It is off until someone
+  turns it on, and goes with the theme (`--adjust-contrast: on` in its text).
+- **Adjusted, a button keeps the pasted main colour** (`bg-primary`), and what
+  is written or outlined in it takes the one that was moved (`text-primary`,
+  `border-primary`, `--primary`). Draw a line with `border-primary`, not with
+  `bg-primary`.
+- **Whoever reads Grist in high contrast keeps it.**
+
+A widget made before `src/index.css` had `--primary-surface` takes the moved
+colour on its buttons too. The
+[CLI's changelog](https://github.com/ArthurBlanchon/grist-widget-sdk/blob/main/packages/create-grist-widget/CHANGELOG.md)
+gives the three lines to change.
+
+A widget has nothing to do to take the theme, which is kept with its
+[options](/docs/sdk/guide/widget-options), out of its sight. To offer it, it
+needs full access, and a Settings view or to be one
+[a document can hold](/docs/sdk/guide/saved-in-the-document).
 
 ### Sizes
 

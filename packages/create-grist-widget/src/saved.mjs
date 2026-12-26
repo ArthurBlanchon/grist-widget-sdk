@@ -32,6 +32,9 @@ export function savedWhen(widgetDir) {
   return value
 }
 
+/** A widget's `access:`, or "" when its SPEC.md doesn't say. */
+export const specAccess = (widgetDir) => specValue(specText(widgetDir), "access")
+
 const sha256 = (text, encoding) => createHash("sha256").update(text).digest(encoding)
 
 /**

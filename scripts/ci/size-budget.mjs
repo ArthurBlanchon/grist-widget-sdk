@@ -19,9 +19,12 @@ import { gzipSync } from "node:zlib"
  * 105 KB, about 5 % of headroom again. 112 KB: one type for a cell and the
  * write door (ADRs 0036 and 0037), Grist's colours, links from a widget saved
  * in the document and lists of references before Grist 1.7.12 brought it to
- * 109.3 KB. Little headroom on purpose: the next weight is seen when it comes.
+ * 109.3 KB. 116 KB: the document's own theme (ADR 0008), its part of the
+ * settings for 3 KB, brought it to 115.5 KB. Loaded only with the settings, that
+ * part adds 1.6 KB in all, and is missing once the site has a newer version.
+ * Little headroom on purpose: the next weight is seen when it comes.
  */
-export const SIZE_BUDGET_GZIP_BYTES = 112_000
+export const SIZE_BUDGET_GZIP_BYTES = 116_000
 
 /** Grist's plugin API as a build ships it, at the root of dist/ (create-grist-widget's src/plugin-api.mjs). */
 const PLUGIN_API = /^grist-plugin-api-.*\.js$/

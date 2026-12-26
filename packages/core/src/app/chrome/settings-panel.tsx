@@ -2,13 +2,19 @@ import { Suspense, useEffect, useId, useRef, type ComponentType, type CSSPropert
 
 import { useChromeMessages } from "../../sdk/chrome-messages"
 import { AboutWidget, WidgetCrashBoundary } from "./report-problem"
-import { BUTTON_CSS, tokens } from "./tokens"
+import { ThemeSettings } from "./theme-settings"
+import { BUTTON_CSS, NOTE, tokens } from "./tokens"
+
+// The build's (create-grist-widget/vite): the `access:` of the widget's SPEC.md, "" when it has none.
+declare const __WIDGET_ACCESS__: string | undefined
+/** A widget that only reads takes the document's theme and can't give it: its build drops that part. */
+const GIVES_THEME = typeof __WIDGET_ACCESS__ === "undefined" || (__WIDGET_ACCESS__ !== "none" && __WIDGET_ACCESS__ !== "read table")
 
 /**
  * The Settings view's panel (settings-view.tsx), while the configuration is
  * open: a header (an outlined "Back to widget" on the left, "Settings" in
- * the middle), the reminders, then the widget's `Settings` and "About this
- * widget", scrolling. The first field takes the focus; Escape closes, unless
+ * the middle), the reminders, then the widget's `Settings`, the document's
+ * theme and "About this widget", scrolling. The first field takes the focus; Escape closes, unless
  * a popover inside took it.
  */
 export default function SettingsPanel({
@@ -81,6 +87,7 @@ export default function SettingsPanel({
             </Suspense>
           </WidgetCrashBoundary>
         </div>
+        {GIVES_THEME ? <ThemeSettings /> : null}
         <AboutWidget />
       </div>
     </div>
@@ -138,8 +145,6 @@ const WARNING: CSSProperties = {
   borderRadius: tokens.radius,
   background: "rgb(245 158 11 / 0.15)",
 }
-
-const NOTE: CSSProperties = { margin: 0, color: tokens.mutedForeground }
 
 const ISSUE: CSSProperties = { margin: 0, color: tokens.destructive }
 

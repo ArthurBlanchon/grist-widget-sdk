@@ -164,7 +164,9 @@ export const widget = defineGristWidget({
 ```
 
 - The SDK keeps the version with the options, under `__version`, a
-  reserved key the widget never sees.
+  reserved key the widget never sees. So is `__theme`, the
+  [document's theme](/docs/sdk/guide/linking-and-theme#a-theme-for-one-document),
+  in every widget.
 - Options written under an older version reach `widgetOptions` migrated,
   each time they are read. Nothing is written on load.
 - The widget's writes (`setWidgetOptions`, `patchWidgetOptions`) carry the

@@ -18,7 +18,7 @@ import react from "@vitejs/plugin-react"
 
 import { parseCspExtra, PLUGIN_API_URL, specCsp, widgetCsp } from "./csp.mjs"
 import { PLUGIN_API_FILE, shippedPluginApi } from "./plugin-api.mjs"
-import { savedPlugin, savedWhen } from "./saved.mjs"
+import { savedPlugin, savedWhen, specAccess } from "./saved.mjs"
 
 /**
  * A package's licence, as its package.json states it (SPDX). A package that
@@ -249,6 +249,8 @@ export function widgetViteConfig(widgetDir) {
       __WIDGET_VERSION__: JSON.stringify(pkg.version),
       // How it is saved in a document (saved.mjs), for grist-widget-sdk/app: "" drops that code from the build.
       __WIDGET_SAVED__: JSON.stringify(savedWhen(widgetDir)),
+      // One that only reads can take the document's theme, not give it: its build drops that code.
+      __WIDGET_ACCESS__: JSON.stringify(specAccess(widgetDir)),
       // The create-grist-widget version the widget's template files are from
       // (src/vite-env.d.ts declares it); null where there is none.
       __CREATE_GRIST_WIDGET_VERSION__: JSON.stringify(pkg.createGristWidgetVersion ?? null),

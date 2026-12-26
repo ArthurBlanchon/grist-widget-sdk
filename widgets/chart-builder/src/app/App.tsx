@@ -6,7 +6,7 @@ import { LOCALES } from "@shared/i18n"
 import { reportUrl } from "@shared/report-url"
 import { ChartView } from "@shared/grist/chart-view"
 import { kitMessages } from "@shared/grist/kit-messages"
-import { NotCounted } from "@shared/grist/not-counted"
+import { NotCounted, textsOf } from "@shared/grist/not-counted"
 import { AGGREGATES, KINDS, buildData } from "@shared/grist/series"
 import { choice, defineSettings } from "@shared/grist/settings"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
@@ -20,7 +20,7 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "read table",
-  // Reading the columns' labels is refused below full access, as expected; what isn't a number is said over the chart.
+  // Reading the columns' labels is refused below full access, as expected; a cell without a value is said over the chart.
   suppressAlerts: ["access-insufficient", "cell-issues"],
   // Options carry their version (ADR 0017): version 1, read as before.
   optionsVersion: 1,
@@ -70,6 +70,8 @@ export default function App() {
   // The React compiler memoizes this; the rows are a section's, so it stays light.
   const rows = (w.mappedRecords ?? []).map((r) => ({ label: r.cells.Label, values: r.cells.Values }))
   const data = buildData(rows, seriesCount, fn, g, kind)
+  // Their category has the name Grist shows ("#DIV/0!"), which "Other" can hide.
+  const unnamed = rows.flatMap(({ label }) => (label.kind === "error" || label.kind === "hidden" || label.kind === "pending" ? label : []))
   const text = useMemo(() => {
     const [number, small] = [new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), new Intl.NumberFormat(locale, { maximumSignificantDigits: 3 })]
     return (value: number) => (Math.abs(value) < 1 ? small : number).format(value)
@@ -78,6 +80,11 @@ export default function App() {
   return (
     <WidgetShell>
       <NotCounted cells={rows.flatMap((r) => r.values)} />
+      {unnamed.length ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t("unnamed", { n: unnamed.length, cells: textsOf(unnamed) })}
+        </p>
+      ) : null}
       <div className="relative flex min-h-0 flex-1 flex-col">
         {data.length === 0 || series.length === 0 ? <WidgetNote>{t("empty")}</WidgetNote> : <ChartView kind={kind} data={data} series={series} text={text} className="min-h-0 w-full flex-1" />}
         <div className="absolute right-0 -bottom-1">

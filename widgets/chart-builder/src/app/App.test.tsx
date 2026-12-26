@@ -156,6 +156,7 @@ describe("Chart builder", () => {
     })
     expect(await table()).toEqual({ Jan: ["100", "—"], "#DIV/0!": ["5", "1"] })
     expect(screen.getByText("Not counted, 3 cells without a number: CENSORED, soon")).toBeInTheDocument()
+    expect(screen.getByText("1 row whose category can't be read: #DIV/0!")).toBeInTheDocument()
   })
 
   it("AC-8 says what to map when there is nothing to chart", async () => {

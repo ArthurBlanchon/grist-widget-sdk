@@ -279,7 +279,7 @@ export function synthesizeTablesColumnMeta(state: EmulatorDocumentState): Record
     }
   }
 
-  return {
+  const meta: Record<string, unknown[]> = {
     parentId: parentIds,
     colId: colIds,
     id: columnIds,
@@ -295,4 +295,7 @@ export function synthesizeTablesColumnMeta(state: EmulatorDocumentState): Record
     displayCol,
     visibleCol,
   }
+  // By column number, as Grist gives them: a column inserted between two others comes last.
+  const order = columnIds.map((_, i) => i).sort((a, b) => columnIds[a]! - columnIds[b]!)
+  return Object.fromEntries(Object.entries(meta).map(([field, cells]) => [field, order.map((i) => cells[i])]))
 }

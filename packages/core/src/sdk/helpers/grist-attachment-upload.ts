@@ -46,16 +46,16 @@ export async function uploadGristAttachment(
       headers: UPLOAD_HEADERS,
     })
   } catch (err) {
+    // The event comes just after the failure.
+    await new Promise((resolve) => setTimeout(resolve))
+    if (ownPolicy) {
+      throw new Error(
+        "Attachment upload was blocked by the widget's own Content Security Policy, which doesn't allow Grist. A widget built with create-grist-widget allows it in the front matter of its SPEC.md: `csp: connect-src grist`.",
+        { cause: err }
+      )
+    }
     const msg = err instanceof Error ? err.message : String(err)
     if (/failed to fetch/i.test(msg)) {
-      // The event comes just after the failure.
-      await new Promise((resolve) => setTimeout(resolve))
-      if (ownPolicy) {
-        throw new Error(
-          "Attachment upload was blocked by the widget's own Content Security Policy, which doesn't allow Grist. A widget built with create-grist-widget allows it in the front matter of its SPEC.md: `csp: connect-src grist`.",
-          { cause: err }
-        )
-      }
       const widgetOrigin =
         typeof globalThis.location !== "undefined"
           ? globalThis.location.origin

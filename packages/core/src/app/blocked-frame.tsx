@@ -63,8 +63,8 @@ export function BlockedFrame() {
         boxShadow: "0 4px 12px rgb(0 0 0 / 0.15)",
         fontSize: "0.875rem",
         overflowWrap: "anywhere",
-        // Over a dialog that stops the clicks on the rest of the page.
-        pointerEvents: "auto",
+        // An address can be selected, even over a dialog that stops the clicks on the rest of the page. Else, what is under the notice stays within reach.
+        pointerEvents: "address" in notice ? "auto" : "none",
       }}
     >
       {"text" in notice ? notice.text : t[notice.said]} {"address" in notice ? <span style={{ userSelect: "all" }}>{notice.address}</span> : null}

@@ -165,8 +165,10 @@ describe("a cell's text, as Grist's grid writes it", () => {
     expect(gristCellText(ref(five), { type: "Ref:People" })).toBe("People[5]")
     expect(gristCellText(ref(five), { type: "Ref:People", shows: { type: "Int" } })).toBe("5")
     expect(gristCellText({ kind: "refs", value: [5], table: "People", shown: [five] }, { type: "RefList:People" })).toBe("People[5]")
+    expect(gristCellText({ kind: "refs", value: [1], table: "" }, { type: "RefList:People" })).toBe("People[1]")
     // Before 1.7.12, nothing says that it is a list of references, or of files.
     expect(gristCellText(readGristCell(["L", 1, 3]), { type: "RefList:People" })).toBe("People[1], People[3]")
     expect(gristCellText(readGristCell(["L", 1, 3]), { type: "Attachments" })).toBe("2 files")
+    expect(gristCellText(readGristCell(["L", "Red"]), { type: "RefList:People,ChoiceList" })).toBe("Red")
   })
 })

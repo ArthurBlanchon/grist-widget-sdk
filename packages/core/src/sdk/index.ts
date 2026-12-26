@@ -99,6 +99,7 @@ export { GristWriteError, type GristWriteCell } from "./runtime/write-door"
 export { readGristCell, type GristCell } from "./helpers/grist-cell"
 export { gristCellValue, type GristColumnarTable, type GristRow } from "./runtime/rows"
 export { gristCellText, type GristTextColumn } from "./helpers/grist-cell-text"
+export { gristErrorText } from "./helpers/grist-error-text"
 
 // What a person types for a cell, read as Grist reads it
 export {

@@ -24,6 +24,7 @@ const ROOT = [
   "useWidgetMetadata",
   // A write that failed
   "GristWriteError",
+  "gristErrorText",
   // Columns
   "normalizeGristChoiceListEntries",
   "resolveGristFormulaKind",

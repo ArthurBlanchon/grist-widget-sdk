@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react"
 import { fr } from "date-fns/locale"
 
-import { defineGristWidget, gristCellText, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, gristErrorText, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
 import {
@@ -150,7 +150,7 @@ export default function App() {
       // The chart says a failure itself.
       await w.updateRecord(rowId, days, { alert: false })
     } catch (err) {
-      setError(t("saveFailed", { error: err instanceof Error ? err.message : String(err) }))
+      setError(t("saveFailed", { error: gristErrorText(err) }))
       setDropped((was) => ({ ...was, days: new Map([...was.days].filter(([, one]) => one !== days)) }))
     }
   }

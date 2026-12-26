@@ -121,6 +121,14 @@
       "summary": "How the document writes numbers: its locale (`\"fr-FR\"`), and its currency when it names one."
     },
     {
+      "name": "gristErrorText",
+      "kind": "function",
+      "summary": "Why a call to Grist failed, for a person to read: a sentence in the widget's language when the document's access rules refuse it, then Grist's own words, which are in English. `error.message` and `w.actionError` are those words alone.",
+      "signatures": [
+        "gristErrorText(error: unknown): string"
+      ]
+    },
+    {
       "name": "GristFetchedAttachmentBlob",
       "kind": "type",
       "summary": "An attachment's bytes, their content type, and its address."

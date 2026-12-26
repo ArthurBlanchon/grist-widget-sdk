@@ -18,6 +18,7 @@ import { useEffect, useId, useMemo, useState } from "react"
 
 import {
   gristCellText,
+  gristErrorText,
   gristInputText,
   GristWriteError,
   parseGristInput,
@@ -339,7 +340,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
       return id
     } catch (err) {
       const { reason, cells: at }: Pick<GristWriteError, "reason" | "cells"> = err instanceof GristWriteError ? err : { reason: "refused", cells: [] }
-      setFailure({ form: name, reason, message: err instanceof Error ? err.message : String(err), cells: Object.fromEntries(at.map((cell) => [cell.column, cell])) })
+      setFailure({ form: name, reason, message: gristErrorText(err), cells: Object.fromEntries(at.map((cell) => [cell.column, cell])) })
       // What the cells hold now: a colleague's value, or that a rule hides it, and its field holds nothing back.
       learn(Object.fromEntries(at.flatMap(({ column, now }) => (now ? [[column, now]] : []))))
       goTo(at[0]?.column)
@@ -394,7 +395,7 @@ export function useRefOptions(columns: readonly GristColumnInfo[], asked = 0, la
       const { refTable, visibleCol } = fieldOf(column)
       fetchRows(refTable!).then(
         (rows) => live && setRead((was) => ({ ...was, [key]: { rows: rows.map(({ id, cells }) => ({ id, label: label(id, visibleCol ? cells[visibleCol] : undefined, column) })) } })),
-        (err: unknown) => live && setRead((was) => ({ ...was, [key]: { rows: was[key]?.rows, error: err instanceof Error ? err.message : String(err) } })),
+        (err: unknown) => live && setRead((was) => ({ ...was, [key]: { rows: was[key]?.rows, error: gristErrorText(err) } })),
       )
     }
     return () => {
@@ -421,7 +422,7 @@ export function useTableRow(rowId: number | null | undefined): { row: GristRow |
     fetchRows(tableId).then(
       (rows) => live && setRead({ tableId, rows: new Map(rows.map((row) => [row.id, row])), error: null }),
       // The rows already read stay.
-      (err: unknown) => live && setRead((was) => ({ tableId, rows: was?.tableId === tableId ? was.rows : new Map(), error: err instanceof Error ? err.message : String(err) })),
+      (err: unknown) => live && setRead((was) => ({ tableId, rows: was?.tableId === tableId ? was.rows : new Map(), error: gristErrorText(err) })),
     )
     return () => {
       live = false

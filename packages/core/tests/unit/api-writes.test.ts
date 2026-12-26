@@ -71,12 +71,15 @@ describe("writes", () => {
   })
 
   it("can go unawaited: a failure is reported in the state, not as an unhandled rejection", async () => {
-    ;(globalThis as { grist?: unknown }).grist = { docApi: { applyUserActions: () => Promise.reject(new Error("boom")) } }
+    ;(globalThis as { grist?: unknown }).grist = { docApi: { applyUserActions: () => Promise.reject(new Error("boom")) }, getOptions: () => Promise.reject(new Error("boom")) }
     const unhandled = vi.fn()
     process.on("unhandledRejection", unhandled)
     try {
       const runtime = fakeRuntime()
-      void createGristApi(runtime).applyActions([])
+      const api = createGristApi(runtime)
+      void api.applyActions([])
+      void api.setWidgetOptions({})
+      void api.patchWidgetOptions({})
       await flush()
       await flush()
       expect(runtime.getState().actionStatus).toBe("error")

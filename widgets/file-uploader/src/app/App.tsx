@@ -1,6 +1,6 @@
 import { useRef, useState, type DragEvent } from "react"
 
-import { defineGristWidget, gristCellText, useMessages, type GristCell } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, gristErrorText, useMessages, type GristCell } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
 import { Alert, AlertDescription } from "@shared/ui/alert"
@@ -85,7 +85,7 @@ export default function App() {
       }
       await change((now) => [...now, ...ids.filter((id) => !now.includes(id))])
     } catch (err) {
-      setProblems([...said, t("failed", { error: err instanceof Error ? err.message : String(err) })])
+      setProblems([...said, t("failed", { error: gristErrorText(err) })])
     } finally {
       setUploading(0)
     }
@@ -96,7 +96,7 @@ export default function App() {
     try {
       await change((now) => now.filter((x) => x !== id))
     } catch (err) {
-      setProblems([t("failed", { error: err instanceof Error ? err.message : String(err) })])
+      setProblems([t("failed", { error: gristErrorText(err) })])
     }
   }
 

@@ -4,7 +4,6 @@
  * called (the emulator installs and removes it in tests).
  */
 
-import { chromeWords, formatChrome } from "../chrome-messages"
 import { sectionView } from "./host"
 import { loadColumnMetadataByTable, type ReplicaTableColumnMetaLite } from "../helpers/build-replica-document"
 import { isGristNoiseColumn, type GristNoiseColumnsOptions } from "../helpers/grist-columns-filters"
@@ -136,7 +135,7 @@ export function createGristApi(runtime: GristRuntime): GristApi {
    * `alert`, the caller shows the failure.
    */
   let running = 0
-  let failure: string | null = null
+  let failure: { said: string; error: unknown } | null = null
   let patching: Promise<unknown> = Promise.resolve()
   const write = <T>(fn: () => Promise<T>, alert = true): Promise<T> => {
     // A read-only document: refused here, as Grist would ("No write access"),
@@ -148,20 +147,18 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       return refused
     }
     if (running++ === 0) failure = null
-    runtime.update({ actionStatus: "running", actionError: null })
+    runtime.update({ actionStatus: "running", actionError: null, actionFailure: null })
     const done = (async () => {
       try {
         return await fn()
       } catch (err) {
-        const words = message(err)
-        // Grist refuses in English, whatever the person's language: ours first, its own kept beside.
-        const said = (err as { code?: unknown } | null)?.code === "ACL_DENY" ? formatChrome(chromeWords().accessRules, { message: words }) : words
+        const said = message(err)
         // A widget saved in the document has no address to say it is read-only: Grist's refusal does.
         if (said.startsWith("No write access")) runtime.update({ readOnly: true, readOnlyRefused: true })
-        else if (alert) failure = said
+        else if (alert) failure = { said, error: err }
         throw err instanceof GristWriteError ? err : new GristWriteError("refused", [], said, { cause: err })
       } finally {
-        if (--running === 0) runtime.update(failure ? { actionStatus: "error", actionError: failure } : { actionStatus: "idle" })
+        if (--running === 0) runtime.update(failure ? { actionStatus: "error", actionError: failure.said, actionFailure: failure.error } : { actionStatus: "idle" })
       }
     })()
     done.catch(() => {})
@@ -295,6 +292,9 @@ export function createGristApi(runtime: GristRuntime): GristApi {
             if (visible) {
               const [colId, { type, widgetOptions }] = visible
               Object.assign(info, { visibleCol: colId, shows: widgetOptions ? { type, widgetOptions } : { type } } satisfies Partial<GristColumnInfo>)
+            } else if (m.visibleColRef) {
+              // The access rules hide the column it shows: it isn't one that shows nothing.
+              info.shows = {}
             }
             return info
           })
@@ -321,7 +321,7 @@ export function createGristApi(runtime: GristRuntime): GristApi {
 
     // On the same queue as patches: a set between a patch's read and its
     // write would be lost. Copied: the caller may change its object before its turn.
-    setWidgetOptions: async (options) => {
+    setWidgetOptions: (options) => {
       const given = structuredClone(options)
       const run = patching.then(async () => {
         const current = (await grist.getOptions()) as Record<string, unknown> | null
@@ -339,7 +339,7 @@ export function createGristApi(runtime: GristRuntime): GristApi {
     // One patch at a time: each reads the options the previous one wrote, so two patches
     // made together (a chart's kind, then its total) both land instead of the second
     // overwriting the first with options read before it.
-    patchWidgetOptions: async (patch) => {
+    patchWidgetOptions: (patch) => {
       const given = structuredClone(patch)
       const run = patching.then(async () => {
         // The patch merges into the options as the widget reads them:

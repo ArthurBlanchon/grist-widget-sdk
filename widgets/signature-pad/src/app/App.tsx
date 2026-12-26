@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react"
 
-import { defineGristWidget, gristCellText, GristWriteError, useMessages, type GristCell, type GristColumnInfo } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, gristErrorText, GristWriteError, useMessages, type GristCell, type GristColumnInfo } from "grist-widget-sdk"
 
 import { messages as shared } from "@shared/grist/messages"
 import { LOCALES } from "@shared/i18n"
@@ -135,7 +135,7 @@ function Pad({ onDrawn, onSaved }: { onDrawn: () => void; onSaved: () => void })
         setError(t("changed"))
         return setOpened((await w.fetchRows()).find((r) => r.id === row.id) ?? row)
       }
-      setError(t("failed", { error: err instanceof Error ? err.message : String(err) }))
+      setError(t("failed", { error: gristErrorText(err) }))
     } finally {
       setSaving(false)
     }

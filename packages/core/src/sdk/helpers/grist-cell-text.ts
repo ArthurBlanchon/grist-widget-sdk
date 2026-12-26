@@ -221,19 +221,24 @@ export function gristCellText(cell: GristCell, column: GristTextColumn = {}, set
       const t = cell.value.getTime()
       return inFormat(`${day} ${typeof timeFormat === "string" ? timeFormat : "h:mma"}`, t, offsetAt(t, cell.timezone), cell.timezone)
     }
-    case "list":
+    case "list": {
       // A Grist before 1.7.12 sends a list of references that shows nothing, or of files, as one of numbers.
-      return /^(RefList|Attachments)/.test(column.type ?? "") && !column.shows ? gristCellText(readGristCell(cell, column.type), column, settings) : plainText(cell)
+      const refs = /^(RefList|Attachments)/.test(column.type ?? "") && !column.shows ? readGristCell(cell, column.type) : cell
+      return refs.kind === "refs" ? gristCellText(refs, column, settings) : plainText(cell)
+    }
     case "ref": {
       const { shown } = cell
       return shown && !showThemselves([cell.value], [shown], column) ? orBlank(gristCellText(shown, column.shows, settings)) : plainText(cell)
     }
     case "refs": {
-      const { shown, value } = cell
+      // Before what it shows, which a widget reads only when something looks at it.
       if (any) return plainText(cell)
+      const { shown, value } = cell
       if (shown && !showThemselves(value, shown, column)) return isNested(shown) ? plainText({ kind: "list", value: shown }) : onOneLine(shown.map((one) => orBlank(gristCellText(one, column.shows, settings))))
       if (cell.table === "_grist_Attachments") return formatChrome(chromeWords()[value.length > 1 ? "fileMany" : "fileOne"], { n: value.length })
-      return onOneLine(value.map((id) => `${cell.table}[${id}]`))
+      // A type a widget declares, "RefList", doesn't name the table; its column's does.
+      const table = cell.table || (/^RefList:(\w+)/.exec(column.type ?? "")?.[1] ?? "")
+      return onOneLine(value.map((id) => `${table}[${id}]`))
     }
   }
   return plainText(cell)

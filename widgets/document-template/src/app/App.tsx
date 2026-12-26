@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 
-import { defineGristWidget, useMessages, type GristColumnInfo, type GristRow } from "grist-widget-sdk"
+import { defineGristWidget, gristErrorText, useMessages, type GristColumnInfo, type GristRow } from "grist-widget-sdk"
 
 import { cellLine, useCellLabels } from "@shared/grist/cell"
 import { messages as shared } from "@shared/grist/messages"
@@ -51,7 +51,7 @@ export default function App() {
         setNotRead(null)
       },
       // The last document read stays.
-      (err: unknown) => live && setNotRead(err instanceof Error ? err.message : String(err)),
+      (err: unknown) => live && setNotRead(gristErrorText(err)),
     )
     return () => {
       live = false

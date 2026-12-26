@@ -198,6 +198,9 @@ export type GristDocumentSettings = {
 };
 
 // @public
+export function gristErrorText(error: unknown): string;
+
+// @public
 export type GristFetchedAttachmentBlob = {
     blob: Blob;
     contentType: string;

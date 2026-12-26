@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react"
 
-import { defineGristWidget, gristCellText, type GristCell, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, gristErrorText, type GristCell, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 import { gristModifyColumnAction } from "grist-widget-sdk/actions"
 import { ChevronDownIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
 
@@ -183,7 +183,7 @@ export default function App() {
       await write()
       return true
     } catch (err) {
-      setError(t("saveFailed", { error: err instanceof Error ? err.message : String(err) }))
+      setError(t("saveFailed", { error: gristErrorText(err) }))
       return false
     }
   }

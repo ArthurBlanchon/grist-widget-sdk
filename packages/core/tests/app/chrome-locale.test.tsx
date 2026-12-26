@@ -3,7 +3,7 @@
 import { fireEvent, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { defineGristWidget, gristCellText } from "../../src/sdk"
+import { defineGristWidget, gristCellText, gristErrorText } from "../../src/sdk"
 import { chromeLocale, CHROME_MESSAGES } from "../../src/sdk/chrome-messages"
 import { boundaryScreen } from "../../src/sdk/components/grist-boundary"
 import { getGristSdkAlerts } from "../../src/sdk/helpers/grist-sdk-alerts"
@@ -101,18 +101,26 @@ describe("mountGristWidget's chrome follows the declaration", () => {
     expect(title.closest("[lang]")?.getAttribute("lang")).toBe("fr")
   })
 
-  it("says a number of files, and what a rule refuses, in French, with Grist's own words", async () => {
+  it("says a number of files, and what a rule refuses, in French, while the error keeps Grist's own words", async () => {
     frenchBrowser()
     const widget = defineGristWidget({ requiredAccess: "full", languages: ["en", "fr"], columns: [{ name: "Files", type: "Attachments" }] })
+    const failed = vi.fn()
     function Files() {
       const w = widget.useGrist()
-      return <button onClick={() => void w.applyActions([])}>{w.mappedRecords?.map((row) => gristCellText(row.cells.Files))}</button>
+      return (
+        <button title={w.actionError ?? ""} onClick={() => void w.applyActions([]).catch(failed)}>
+          {w.mappedRecords?.map((row) => gristCellText(row.cells.Files))}
+        </button>
+      )
     }
     renderWithGrist(<Files />, { widget, rows: [{ Files: [1, 2] }] })
     const add = await screen.findByText("2 fichiers")
     grist.docApi.applyUserActions = () => Promise.reject(Object.assign(new Error("Blocked by table create access rules"), { code: "ACL_DENY" }))
     fireEvent.click(add)
-    expect(await screen.findByText("Les règles d'accès du document ne permettent pas cette modification (Blocked by table create access rules).")).toBeTruthy()
+    const said = "Les règles d'accès du document ne le permettent pas (Blocked by table create access rules)."
+    expect(await screen.findByText(said)).toBeTruthy()
+    const [[error]] = failed.mock.calls as [[Error]]
+    expect([add.title, error.message, gristErrorText(error)]).toEqual(["Blocked by table create access rules", "Blocked by table create access rules", said])
   })
 
   it("names an alert above the widget in French", async () => {

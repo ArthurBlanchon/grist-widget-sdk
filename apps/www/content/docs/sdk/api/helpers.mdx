@@ -111,6 +111,24 @@ resolveGristFormulaKind({ type: "Numeric", isFormula: true, formula: "$Price * $
 resolveGristFormulaKind({ type: "Text", isFormula: false })                              // "none"
 ```
 
+## A failed call
+
+### `gristErrorText(error)`
+
+Why a call to Grist failed, for a person to read. Grist's words are in
+English; when the document's access rules refuse, a sentence in the widget's
+language comes first: "The document's access rules don't allow it (Blocked by
+table update access rules)."
+
+```tsx
+import { gristErrorText, useGrist } from "grist-widget-sdk"
+
+export function useSave(show: (problem: string) => void) {
+  const w = useGrist()
+  return (id: number) => w.table.update({ id, fields: { Done: true } }, { alert: false }).catch((err) => show(gristErrorText(err)))
+}
+```
+
 ## Links
 
 ### `httpUrl(value)`

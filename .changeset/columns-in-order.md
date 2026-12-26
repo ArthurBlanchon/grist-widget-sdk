@@ -8,4 +8,4 @@
 "@grist-widgets/schema-viewer": patch
 ---
 
-The widget lists the table's columns in the order Grist puts them in a new view of the table, and everyone sees the same one. A column inserted between two others came last, and someone from whom the access rules hide something could see another order than the owner. The fields that you put in order in the settings, and a template that you saved, stay as they are.
+Everyone now sees the table's columns in the same order: the one Grist gives them in a new view of the table. Someone from whom the access rules hide something could see another order than the owner. That order isn't always the page's: a column inserted between two others on a page often still comes last. The fields that you put in order in the settings, and a template that you saved, stay as they are.

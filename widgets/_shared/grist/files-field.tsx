@@ -157,10 +157,10 @@ export function FilesField({
       }}
       onDrop={disabled ? undefined : drop}
       onPaste={disabled ? undefined : paste}
-      className="flex flex-col gap-2 rounded-lg outline-dashed outline-2 outline-offset-4 outline-transparent transition-colors data-over:bg-accent data-over:outline-primary"
+      className="@container flex flex-col gap-2 rounded-lg outline-dashed outline-2 outline-offset-4 outline-transparent transition-colors data-over:bg-accent data-over:outline-primary"
     >
       {ids.length + pending.length > 0 || waiting ? (
-        <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+        <ul className="grid grid-cols-2 gap-2 @3xs:grid-cols-4 @lg:grid-cols-6">
           {shown.map((file) => (
             <li key={file} className="relative min-w-0">
               <button

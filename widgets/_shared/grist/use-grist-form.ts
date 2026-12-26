@@ -157,14 +157,11 @@ export type GristForm = {
  * widget's settings (form-settings.tsx) choose the columns, their order, and
  * which are required or read-only. With `mapped`, the columns are those the
  * person mapped in Grist, in their order, and the settings say only the rest.
- * `required` are columns to fill in whatever the settings say; `table`, the
- * table the row is of when it isn't the widget's own; `another`, whether a
- * new row saved is followed by another one here.
  *
  * A row left with changes keeps them until it is saved or cancelled. A field
  * nobody touched follows the row.
  */
-export function useGristForm(row: GristRow | "new" | null, columns: readonly GristColumnInfo[], { mapped = false, required: asks, table, another = false }: { mapped?: boolean; required?: readonly string[]; table?: string; another?: boolean } = {}): GristForm {
+export function useGristForm(row: GristRow | "new" | null, columns: readonly GristColumnInfo[], { mapped = false }: { mapped?: boolean } = {}): GristForm {
   const w = useGrist()
   const formId = useId()
   const settings = useMemo(() => readFormFields(w.widgetOptions), [w.widgetOptions])
@@ -235,7 +232,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
     const value = typed?.value ?? held
     // A new row has no value of its own: whatever was drafted is written.
     const changed = typed && (row === "new" || !sameValue(value, held))
-    const required = is === "edited" && mayRequire && (settings.required.includes(colId) || Boolean(asks?.includes(colId)))
+    const required = is === "edited" && mayRequire && settings.required.includes(colId)
     const written = changed ? toCell(field, value) : null
     const atFault = own(failed?.cells, colId)
     let issue: GristFieldState["issue"] = null
@@ -321,24 +318,23 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
     setSaving((was) => ({ ...was, [name]: true }))
     setFailure(null)
     const cells = Object.fromEntries(Object.entries(changes).map(([colId, change]) => [colId, change.cell]))
-    const to = table === undefined ? w.table : w.getTable(table)
     // The form says itself why a save fails: no alert above it.
     try {
       let id: number
       if (row === "new") {
-        const made = await to.create({ fields: cells }, { alert: false })
+        const made = await w.table.create({ fields: cells }, { alert: false })
         id = (Array.isArray(made) ? made[0]! : made).id
       } else {
         id = row.id
         const seen = Object.fromEntries(Object.entries(changes).map(([colId, change]) => [colId, change.draft.seen]))
-        await to.update({ id, fields: cells }, { seen: { id, cells: seen }, alert: false })
+        await w.table.update({ id, fields: cells }, { seen: { id, cells: seen }, alert: false })
         learn(cells)
       }
       setAsked(null)
       setDrafts((all) => {
-        // What was typed while it saved stays, for the row that was saved, or the next one to add.
+        // What was typed while it saved stays, for the row that was saved.
         const later = Object.entries(all[name] ?? NOTHING).filter(([colId, one]) => one !== draft[colId])
-        return { ...without(all, name), [row === "new" && another ? name : nameOf(id)]: Object.fromEntries(later.map(([colId, one]) => [colId, { ...one, seen: cells[colId] ?? one.seen }])) }
+        return { ...without(all, name), [nameOf(id)]: Object.fromEntries(later.map(([colId, one]) => [colId, { ...one, seen: cells[colId] ?? one.seen }])) }
       })
       return id
     } catch (err) {

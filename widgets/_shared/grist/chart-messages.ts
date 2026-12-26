@@ -1,4 +1,4 @@
-/** The words of a chart: apart from the kit's, which Chart builder has no use for (kit-messages.ts). */
+/** The words of a chart. */
 import { defineMessages } from "@shared/i18n"
 
 export const chartMessages = defineMessages({

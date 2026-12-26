@@ -1,5 +1,6 @@
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 
+import { deriveColumnMappingStatus } from "../sdk/runtime/derive"
 import { useGristRuntime, useGristState } from "../sdk/use-grist"
 import { justGranted, noteClosing, save } from "./saved"
 
@@ -17,16 +18,23 @@ import { justGranted, noteClosing, save } from "./saved"
  */
 export function SaveAtGrant() {
   const connection = useGristRuntime()!
-  const { grantedAccess } = useGristState(connection)
+  const { grantedAccess, mappings } = useGristState(connection)
+  // The save opens the page again: not while someone chooses its columns.
+  const { ok, pending } = deriveColumnMappingStatus(connection.runtime.options.columns, mappings)
+  const mapped = ok && !pending
+  const granted = useRef(false)
   useEffect(() => {
     // A widget that only reads would lose the access it was just given.
     if (grantedAccess === null || connection.runtime.options.requiredAccess !== "full") return
     if (grantedAccess === "full") {
-      if (justGranted()) save(connection, undefined, true).catch(() => {})
+      granted.current ||= justGranted()
+      if (!granted.current || !mapped) return
+      granted.current = false
+      save(connection, undefined, true).catch(() => {})
       return
     }
     window.addEventListener("pagehide", noteClosing)
     return () => window.removeEventListener("pagehide", noteClosing)
-  }, [connection, grantedAccess])
+  }, [connection, grantedAccess, mapped])
   return null
 }

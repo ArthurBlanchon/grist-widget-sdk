@@ -122,13 +122,25 @@ async function rewrite({ runtime, api }: GristContextValue, html?: string, addre
  * document. An exact version's address becomes the new one's; any other stays.
  */
 export async function save(connection: GristContextValue, offer?: Offer, alone?: boolean): Promise<void> {
-  // Before 1.7.22, Grist shows nothing in the place of a page it holds.
-  if (!PAGE.at && Number((await grist.docApi.fetchTable("_grist_DocInfo")).schemaVersion![0]) < 47) throw new SavedError("oldGrist")
+  if (!PAGE.at) await canHold()
   const at = offer?.at ?? PAGE.address
   // By itself, the save gives up before someone has started typing: it reloads the widget.
   const page = await pageAt(at, alone ? AbortSignal.timeout(5000) : undefined)
   const address = parseDeployPath(new URL(PAGE.address).pathname).channel.kind === "version" ? at : PAGE.address
-  await rewrite(connection, page.html.replace(SITE, new URL(address).origin).replace(MARK, () => mark(address, Date.now())), address, alone)
+  await rewrite(connection, marked(page.html, address), address, alone)
+}
+
+/** Before 1.7.22, Grist shows nothing in the place of a page it holds. */
+async function canHold(): Promise<void> {
+  if (Number((await grist.docApi.fetchTable("_grist_DocInfo")).schemaVersion![0]) < 47) throw new SavedError("oldGrist")
+}
+
+const marked = (html: string, address: string) => html.replace(SITE, new URL(address).origin).replace(MARK, () => mark(address, Date.now()))
+
+/** What the document would hold of this version, for the write that keeps the columns chosen first (first-screen.tsx). */
+export async function pageToSave(): Promise<string> {
+  await canHold()
+  return marked((await pageAt(PAGE.address)).html, PAGE.address)
 }
 
 /** Back to the widget's address. */

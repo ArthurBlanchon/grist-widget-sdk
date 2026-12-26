@@ -105,9 +105,10 @@ about 1 KB; budget 179 KB.
   closes its panel. On a document open read-only, the panel shows the row
   without letting it change.
 - **AC-15** Given the form's fields set in the Settings view (each shown or
-  hidden, in an order), the panel shows them in that order, without the
-  hidden ones. They are the widget's options `formOrder` and `formHidden`,
-  as on the Kanban board.
+  hidden, required, read-only, in an order), the panel shows them in that
+  order, without the hidden ones, and takes the others as the Record editor
+  does (its AC-17). They are the widget's options `formOrder`, `formHidden`,
+  `formRequired` and `formReadOnly`, as on the Kanban board.
 
 ## Standard criteria
 

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react"
 
 import type { GristColumnInfo } from "grist-widget-sdk"
 
+import type { Field } from "./fields"
+
 /**
  * A row's form (form.tsx, record-sheet.tsx) as the widget's settings set it
  * (`formFields`, settings.ts), the same in every widget that has one: the
@@ -16,6 +18,12 @@ const strings = (saved: unknown): string[] => (Array.isArray(saved) ? saved.filt
 
 export function readFormFields(options: Record<string, unknown> | null): FormFields {
   return { order: strings(options?.formOrder), hidden: strings(options?.formHidden), required: strings(options?.formRequired), readOnly: strings(options?.formReadOnly) }
+}
+
+/** What the settings may say of a field: a column nobody types in is read-only whatever they hold, and a field that is read-only, or a toggle, is never required. */
+export function fieldRules({ colId, kind }: Field, { readOnly: set }: FormFields): { readOnly: boolean; mayRequire: boolean } {
+  const readOnly = kind === "readonly" || set.includes(colId)
+  return { readOnly, mayRequire: !readOnly && kind !== "bool" }
 }
 
 /** The table's columns as the form lists them: the saved order first, then the others in the table's order. */

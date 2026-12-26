@@ -347,11 +347,12 @@ describe("Record editor", () => {
     await waitFor(() => expect(row(emulator, 1)?.Start).toBe(Date.UTC(2026, 9, 25, 8, 0) / 1000))
   })
 
-  it("AC-12 says when no row is selected, and offers New", async () => {
+  it("AC-12 says when no row is selected, and offers New and the settings", async () => {
     const { emulator } = setup()
     await screen.findByLabelText("Title")
     emulator.selectRow(null)
     expect(await screen.findByText(/No row is selected/)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "New" }))
     expect(screen.getByRole("heading", { name: "New row" })).toBeInTheDocument()
   })
@@ -760,6 +761,30 @@ describe("AC-13, AC-14 no field mapped: every column, set in the settings", () =
     save()
     await waitFor(() => expect(row(emulator, 1)).toMatchObject({ Title: "Theirs again", Tech: 1, Visits: 7, Notes: "New notes" }))
     expect(Object.keys(actionsOf(emulator).at(-1)!.at(-1) as Record<string, unknown>).sort()).toEqual(["Tech", "Visits"])
+  })
+
+  it("AC-17 sets a field as required or read-only from the settings, with Fields mapped too, and offers neither where it would do nothing", async () => {
+    const { emulator } = renderWithGrist(<Settings />, { widget, emulator: { document: document(), widgetInteraction: { access_level: "full" }, widgetOptions: { formOrder: ["Title"], formHidden: ["Notes"], formRequired: ["Gone"] } } })
+    emulator.setColumnMappings({ Fields: [] })
+    const offered = (what: string) => screen.queryAllByRole("switch", { name: new RegExp(`: ${what}$`) }).map((el) => el.getAttribute("aria-label")!.split(":")[0])
+    fireEvent.click(await screen.findByRole("switch", { name: "Title: Required" }))
+    fireEvent.click(screen.getByRole("switch", { name: "Hours: Required" }))
+    fireEvent.click(screen.getByRole("switch", { name: "Hours: Read-only" }))
+    await waitFor(() => expect(emulator.state.widgetOptions).toMatchObject({ formRequired: ["Gone", "Title", "Hours"], formReadOnly: ["Hours"] }))
+    // Notes is hidden, Hours read-only, Total a formula, and Done a switch, never empty.
+    for (const name of ["Notes", "Hours", "Total", "Done"]) expect(offered("Required")).not.toContain(name)
+    expect(offered("Read-only")).not.toContain("Notes")
+    expect(screen.getByRole("switch", { name: "Total: Read-only" })).toBeChecked()
+    expect(screen.getByRole("switch", { name: "Total: Read-only" })).toHaveAttribute("aria-disabled", "true")
+    // What was saved for it is there again once it can be edited.
+    fireEvent.click(screen.getByRole("switch", { name: "Hours: Read-only" }))
+    expect(await screen.findByRole("switch", { name: "Hours: Required" })).toBeChecked()
+    act(() => emulator.setColumnMappings({ Fields: ["Notes", "Title"] }))
+    await waitFor(() => expect(offered("Required")).toEqual(["Notes", "Title"]))
+    fireEvent.click(screen.getByRole("switch", { name: "Notes: Read-only" }))
+    await waitFor(() => expect(emulator.state.widgetOptions.formReadOnly).toEqual(["Notes"]))
+    fireEvent.click(screen.getByRole("button", { name: "Back to the defaults" }))
+    await waitFor(() => expect(emulator.state.widgetOptions).toEqual({ formOrder: ["Title"], formHidden: ["Notes"] }))
   })
 
   it("AC-14 hides a field and moves another from the settings; with Fields mapped, says the mapping decides", async () => {

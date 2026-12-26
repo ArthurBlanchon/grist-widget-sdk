@@ -93,7 +93,10 @@ export default function App() {
     return (
       <WidgetShell className="items-center justify-center text-center">
         <p className="max-w-sm text-sm text-muted-foreground">{t("noRow")}</p>
-        <Button onClick={() => setAdding(true)}>{t("new")}</Button>
+        <div className="flex items-center gap-2">
+          <Button onClick={() => setAdding(true)}>{t("new")}</Button>
+          <SettingsButton />
+        </div>
       </WidgetShell>
     )
   }

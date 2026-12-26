@@ -225,7 +225,8 @@ SDK, about 1 KB; budget 182 KB.
   the Record editor (its AC-17). All of it is saved in the widget's options,
   the same for everyone. Every setting saves only what was
   changed, refuses what it doesn't take and says what it expects, and can be
-  put back to its default.
+  put back to its default. A number typed is saved as soon as its box or the
+  widget is left.
 - **AC-36** Given a Text column Grist shows as a link (its text, then its
   URL), or a text that is one http(s) URL, the card shows it as a link: a
   click opens it in a new tab, without the page reaching back to the

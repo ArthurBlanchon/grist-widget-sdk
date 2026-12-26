@@ -88,7 +88,7 @@ function drag(target: Element, from: number, to: number) {
 
 describe("Gantt chart", () => {
   it("AC-1 shows each dated row as a bar, under its group, on its sequence's row", async () => {
-    setup()
+    setup(ALL, [...ROWS, { ...ROWS[3]!, id: 6, Title: "Visit", Status: ["C"] }])
     expect(await screen.findByText("Survey")).toBeInTheDocument()
     expect(screen.getByText("Design")).toBeInTheDocument()
     expect(screen.getByText("Permits")).toBeInTheDocument()
@@ -96,6 +96,7 @@ describe("Gantt chart", () => {
     expect(screen.getByText("Office")).toBeInTheDocument()
     for (const name of ["Survey", "Plans", "Sketches", "Permit"]) expect(bar(name)).toBeInTheDocument()
     expect(bar("Survey")).toHaveAccessibleName("Survey, Mar 2, 2026 – Mar 6, 2026, Done")
+    expect(bar("Visit")).toHaveAccessibleName("Visit, Mar 16, 2026 – Apr 10, 2026, CENSORED")
   })
 
   it("AC-2 gives each task a row of its own without a Sequence column", async () => {
@@ -133,10 +134,11 @@ describe("Gantt chart", () => {
     await waitFor(() => expect(left()).toBe(before))
   })
 
-  it("AC-6 leaves out rows without dates, and says how many", async () => {
-    setup()
-    expect(await screen.findByText("4 tasks · 1 without dates")).toBeInTheDocument()
+  it("AC-6 leaves out rows without dates, or that end before they start, and says how many", async () => {
+    setup(ALL, [...ROWS, { ...ROWS[0]!, id: 6, Title: "Backwards", Start: day(3, 6), End: day(3, 2) }])
+    expect(await screen.findByText("4 tasks · 2 without usable dates")).toBeInTheDocument()
     expect(screen.queryByText("No dates")).not.toBeInTheDocument()
+    expect(screen.queryByText("Backwards")).not.toBeInTheDocument()
   })
 
   it("AC-7 switches the timeline between days, weeks and months", async () => {

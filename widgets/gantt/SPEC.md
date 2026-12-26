@@ -41,8 +41,9 @@ component: kibo-ui's Gantt (shadcn registry `@kibo-ui`, MIT), in
 | Sequence | Text, Choice or Ref | no | tasks with the same value share a timeline row (a person, a machine, a room); without it, each task has its row |
 | Status | Choice | no | the bar's colour, from the choice's colour in Grist |
 
-A row without a start or an end date is not shown; the header says how
-many. Without a Group column, the rows have no headings.
+A row without a start or an end date it can read, or that ends before it
+starts, is not shown; the header says how many. Without a Group column, the
+rows have no headings.
 
 ## Access
 
@@ -62,7 +63,8 @@ about 1 KB; budget 184 KB.
 ## Acceptance criteria
 
 - **AC-1** Given rows with dates, each is a bar with its title, in the
-  sidebar under its group, on its sequence's row.
+  sidebar under its group, on its sequence's row. The bar's name says its
+  dates and its status, one that is hidden or an error as Grist shows it.
 - **AC-2** Given no Sequence column, each task has a row of its own.
 - **AC-3** Given rows of the same sequence, they share one row; those that
   have a day in common stack.
@@ -76,8 +78,9 @@ about 1 KB; budget 184 KB.
   dragged past the other stops there. Given the row's dates changed elsewhere (in the
   table, in the side panel, by an undo), the bar follows; put back by a
   formula of the document, it goes back.
-- **AC-6** Given rows without a start or an end date, they are left out and
-  the header says how many.
+- **AC-6** Given rows without a start or an end date (empty, hidden, an
+  error, a text), or that end before they start, they are left out and the
+  header says how many.
 - **AC-7** Given the scale buttons, the timeline shows days, weeks or months,
   around the same date.
 - **AC-8** Given a write that Grist refuses, the widget shows the error, and

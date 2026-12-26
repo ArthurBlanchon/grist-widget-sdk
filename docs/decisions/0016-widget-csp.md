@@ -6,7 +6,8 @@
   build ships a pinned copy of the plugin API (below). 2026-12-21: a widget
   made from the template gets the same build (last point of the decision).
   2026-12-23: the shipped copy is minified. 2026-12-26: a widget a document
-  can hold gets the same policy there
+  can hold gets the same policy there; `grist` is narrowed as the widget
+  starts
 
 ## Context
 
@@ -50,6 +51,13 @@ host, `connect-src` the hosts the spec declares".
   wildcard, and bare `https:` or `http:` are refused there. Adding a host to
   `connect-src` is adding an outbound host (ADR 0012's row: the
   maintainer's go).
+- **The widget narrows `grist` as it starts**
+  (`packages/core/src/app/lock-network.tsx`), in `connect-src` alone: a second
+  `<meta>` with the address Grist gives with its access token, so the page's
+  requests reach the document's Grist and the widget's own site. A browser
+  never takes a policy back, and a file must never be lost to it: the widget
+  adds it only when that address is the origin of the Grist page around it,
+  and one a policy can name.
 - **The code and the policy agree:** `check-widgets` requires
   `connect-src grist` from a widget that calls Grist's REST API
   (attachments, `fetchWithAuth`), and CARTO's hosts from one that draws a
@@ -78,8 +86,11 @@ host, `connect-src` the hosts the spec declares".
 ## Consequences
 
 - A widget with `connect-src grist` can still send data to any http(s)
-  origin. The SDK could narrow it at run time (a second, stricter `<meta>`
-  naming the origin of its access token), a later improvement.
+  origin until Grist has answered, and all along where it isn't narrowed: a
+  Grist whose API is at another address than its pages, or whose address a
+  policy can't name (IPv6, an underscore), and a widget without full access.
+  So can one with `grist` in another directive: `img-src grist` still loads a
+  picture from anywhere, and its address can carry data.
 - A module worker (the map's) takes its policy from its response's
   headers, which the site doesn't send: the worker runs outside the page's
   policy.

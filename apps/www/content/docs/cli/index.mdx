@@ -333,9 +333,14 @@ a file to copy. It sets up React, Tailwind, the `@` alias and Vitest
 
   `grist` stands for the document's own Grist server, which no build can
   know: `csp: connect-src grist` for a widget that calls
-  [`fetchWithAuth()`](/docs/sdk/guide/attachments-and-rest). Sources can be
-  added to `connect-src`, `img-src`, `font-src`, `media-src`, `frame-src`,
-  `style-src` and `object-src`, never to scripts, and a value the build
+  [`fetchWithAuth()`](/docs/sdk/guide/attachments-and-rest). The policy then
+  allows any server, and the widget narrows its `connect-src` as it starts, to
+  the document's Grist, its own site and the hosts you declared. Written in
+  another directive, `grist` keeps allowing any server. Nothing is narrowed
+  where the widget can't be sure that Grist's files come from the address Grist
+  gives: on a Grist whose API is at another address than its pages, and without
+  full access. Sources can be added to `connect-src`, `img-src`, `font-src`,
+  `media-src`, `frame-src`, `style-src` and `object-src`, never to scripts, and a value the build
   can't accept fails it with the reason. The dev server sets no policy, so
   look at the built widget: [`check`](/docs/cli/checking) prints each
   request its policy refused.

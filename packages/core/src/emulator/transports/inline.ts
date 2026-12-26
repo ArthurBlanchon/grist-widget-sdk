@@ -212,7 +212,7 @@ export function createInlineTransport(
   ): Promise<Record<string, unknown[]> | Record<string, unknown>[]> {
     const fetchOptions = coerceFetchOptions(opts)
     const columnar = (await api.GristView.fetchSelectedTable(
-      fetchOptions ? { keepEncoded: fetchOptions.keepEncoded, expandRefs: fetchOptions.expandRefs, cellFormat: fetchOptions.cellFormat } : {}
+      fetchOptions ? { keepEncoded: fetchOptions.keepEncoded, expandRefs: fetchOptions.expandRefs, cellFormat: fetchOptions.cellFormat, includeColumns: fetchOptions.includeColumns } : {}
     )) as Record<string, unknown[]>
     if (fetchOptions?.format === "rows") return columnsToRows(columnar)
     return columnar
@@ -545,7 +545,7 @@ function coerceFetchOptions(
 ): (ReadOptions & { format?: "rows" | "columns" }) | undefined {
   if (!opts) return undefined
   const format = opts.format === "rows" || opts.format === "columns" ? opts.format : undefined
-  return { keepEncoded: opts.keepEncoded, format, expandRefs: opts.expandRefs, cellFormat: opts.cellFormat }
+  return { keepEncoded: opts.keepEncoded, format, expandRefs: opts.expandRefs, cellFormat: opts.cellFormat, includeColumns: opts.includeColumns }
 }
 
 function logErr(err: unknown) {

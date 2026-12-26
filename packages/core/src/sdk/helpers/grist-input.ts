@@ -79,7 +79,7 @@ const CURRENCIES =
  */
 export function gristDocumentSettings(): Required<GristDocumentSettings> | null {
   const known = documentSettings()
-  const timezone = gristUrlParam("timeZone") ?? documentZone ?? "UTC"
+  const timezone = gristUrlParam("timeZone") || documentZone || "UTC"
   return known && { locale: known.locale, currency: known.currency ?? currencyOf(known.locale), timezone }
 }
 

@@ -1,5 +1,5 @@
 import { sectionReaders } from "../core/columnar"
-import { findRow, getSelectedTable } from "../core/document"
+import { findRow, getSelectedTable, grantedAccess } from "../core/document"
 import type { EventBus } from "../core/event-bus"
 import { resolveMappings } from "../core/mappings"
 import type { EmulatorDocumentState } from "../core/types"
@@ -22,12 +22,14 @@ import type { GristViewImpl } from "./types"
 export function createGristViewImpl(state: EmulatorDocumentState, bus: EventBus): GristViewImpl {
   return {
     async fetchSelectedTable(options) {
+      requireFullFor(state, options?.includeColumns)
       const { rows } = getSelectedTable(state)
       const readers = sectionReaders(state, getSelectedTable(state), options)
       return onlyMapped(state, { id: rows.map((row) => row.id), ...Object.fromEntries(readers.map(([col, read]) => [col, rows.map(read)])) })
     },
 
     async fetchSelectedRecord(rowId, options) {
+      requireFullFor(state, options?.includeColumns)
       const table = getSelectedTable(state)
       const row = findRow(table, rowId)
       // Grist gives a row that doesn't exist, without a cell.
@@ -64,6 +66,12 @@ export function createGristViewImpl(state: EmulatorDocumentState, bus: EventBus)
       })
     },
   }
+}
+
+/** The columns a section doesn't show take full access, unless the widget maps its columns: it gets those alone. */
+function requireFullFor(state: EmulatorDocumentState, columns = "shown") {
+  const granted = grantedAccess(state)
+  if (columns !== "shown" && granted !== "full" && !(state.configuration?.columns && resolveMappings(state))) throw new Error(`Setting includeColumns to ${columns} requires full access. Current access level is ${granted}`)
 }
 
 /**

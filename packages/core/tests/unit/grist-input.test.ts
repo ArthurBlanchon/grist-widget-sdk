@@ -113,6 +113,9 @@ describe("the document's settings", () => {
   it("are given to a widget that writes its own numbers and days, the currency its region's when it names none", () => {
     window.history.replaceState(null, "", "/?culture=th-TH&currency=USD&timeZone=Asia/Bangkok")
     expect(gristDocumentSettings()).toEqual({ locale: "th-TH", currency: "THB", timezone: "Asia/Bangkok" })
+    // A document whose time zone is empty.
+    window.history.replaceState(null, "", "/?culture=th-TH&currency=USD&timeZone=")
+    expect(gristDocumentSettings()?.timezone).toBe("UTC")
     window.history.replaceState(null, "", "/")
     expect(gristDocumentSettings()).toBeNull()
   })

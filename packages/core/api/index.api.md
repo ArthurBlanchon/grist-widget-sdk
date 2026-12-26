@@ -639,7 +639,7 @@ export type UseGristResult<TMapped = Record<string, unknown>> = GristApi & {
     };
     addRecord: (patch: GristRecordPatch<TMapped>, options?: Pick<GristTableOpOptions, "alert">) => Promise<number>;
     currentTableId: string | null;
-    linked: boolean | null;
+    recordChosen: boolean | null;
     readOnly: boolean;
     actionStatus: GristWidgetActionStatus;
     actionError: string | null;

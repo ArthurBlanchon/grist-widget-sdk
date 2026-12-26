@@ -45,7 +45,7 @@ const MEMBERS = [
   "updateRecord",
   "addRecord",
   "currentTableId",
-  "linked",
+  "recordChosen",
   "fetchRows",
   "listTables",
   "listColumns",
@@ -365,11 +365,12 @@ describe("currentTableId", () => {
   })
 })
 
-describe("linked", () => {
-  it.each([[{ asTarget: { sectionId: 1 }, asSource: null }, true], [{ asTarget: null, asSource: true }, false], [undefined, null]])("reads %j as %s", async (linking, linked) => {
+describe("recordChosen", () => {
+  it.each([["Cursor:Same-Table", true], ["Cursor:Reference", true], ["Filter:Row->Col", false], [null, false], [undefined, null]])("reads a link %j as %s", async (asTarget, chosen) => {
+    const linking = asTarget === undefined ? undefined : { asTarget, asSource: null }
     const { w } = renderProbe({}, { emulator: { widgetInteraction: { access_level: "read table", linking } } })
     await untilReady(w)
-    await waitFor(() => expect(w().linked).toBe(linked))
+    await waitFor(() => expect(w().recordChosen).toBe(chosen))
   })
 })
 
@@ -398,6 +399,12 @@ describe("fetchRows", () => {
     const { w } = renderProbe({ requiredAccess: "full" })
     await untilReady(w)
     expect(await w().fetchRows("Tasks", { columnar: true })).toMatchObject({ id: [1, 2, 3], title: ["Buy milk", "Write the SOTA emulator", "Ship it"] })
+  })
+
+  it("refuses the columns the section doesn't show without full access, as Grist does", async () => {
+    const { w } = renderProbe()
+    await untilReady(w)
+    await expect(w().fetchRows(null, { includeColumns: "normal" })).rejects.toThrow("Setting includeColumns to normal requires full access. Current access level is read table")
   })
 })
 

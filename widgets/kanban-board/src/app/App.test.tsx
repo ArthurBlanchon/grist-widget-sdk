@@ -724,6 +724,17 @@ describe("Kanban board", () => {
     expect([row(emulator, 1).Status, row(emulator, 2).Status]).toEqual(["To do", ["C"]])
   })
 
+  it("AC-37 takes no card into the column of a referenced row that is gone", async () => {
+    const { emulator } = setupRef()
+    await screen.findByRole("region", { name: "Backlog" })
+    act(() => emulator.mutate.updateRow("Table1", 2, { Status: 99 }))
+    await screen.findByRole("region", { name: "#99" })
+    fireEvent.click(screen.getByRole("button", { name: /Sketch the logo/ }))
+    fireEvent.change(await screen.findByLabelText("Move Sketch the logo to"), { target: { value: "col:#99" } })
+    expect(await screen.findByRole("alert")).toHaveTextContent("The change could not be saved: “#99” isn't a value to give a card.")
+    expect(row(emulator, 1).Status).toBe(2)
+  })
+
   it("AC-35 shows the card form's fields in the settings' order, without the hidden ones", async () => {
     const { emulator } = setupFields()
     await act(() => emulator.setOptions({ formOrder: ["Owner", "Title", "Estimate", "Notes", "Status"], formHidden: ["Notes", "Tags"] }))

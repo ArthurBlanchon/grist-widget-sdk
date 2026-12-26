@@ -113,14 +113,14 @@ export default function App() {
   const tableId = w.currentTableId
   const [schemaVersion, setSchemaVersion] = useState(0)
   const { table, statusColumn, isChoice, choices, styles, refRows, refPending, refUnread } = useStatuses(schemaVersion)
-  /** A status or a lane as text to write: what stands for a hidden cell or an error is no value for a card. */
-  const written = (name: string): string => {
-    if (unreadable.has(name)) throw new Error(t("notAValue", { name }))
-    return name
+  const notAValue = (name: string): never => {
+    throw new Error(t("notAValue", { name }))
   }
+  /** A status or a lane as text to write: what stands for a hidden cell or an error is no value for a card. */
+  const written = (name: string): string => (unreadable.has(name) ? notAValue(name) : name)
   /** What a status is written as: its text, or on a Reference Status, its row; null for none. */
   const statusValue = (status: string): string | number | null =>
-    refRows ? (status === "" ? null : (refRows.find((r) => r.label === written(status))?.id ?? status)) : written(status)
+    refRows ? (status === "" ? null : (refRows.find((r) => r.label === written(status))?.id ?? notAValue(status))) : written(status)
 
   // More of the row on each card (#167): the Fields columns, a due date, a colour.
   const locale = useWidgetLanguage()

@@ -228,9 +228,9 @@ SDK, about 1 KB; budget 176 KB.
   "Open the link".
 - **AC-37** Given a card whose status or lane the access rules hide, or whose
   formula failed, its column or lane is named as Grist shows the cell
-  (`CENSORED`, an error). No other card can be moved or added there, and a
-  hidden status is never written over: the widget says so, and the card stays
-  where it was.
+  (`CENSORED`, an error). No other card can be moved or added there, nor to
+  a referenced row that is gone or hidden, and a hidden status is never
+  written over: the widget says so, and the card stays where it was.
 
 ## Standard criteria
 

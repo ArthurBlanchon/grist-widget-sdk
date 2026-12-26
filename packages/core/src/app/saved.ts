@@ -153,14 +153,12 @@ export async function save(connection: GristContextValue, offer?: Offer, alone?:
 /** Back to the widget's address. */
 export const leave = (connection: GristContextValue) => rewrite(connection)
 
-/** Now, on the clock that a page and the one opened in its place share. */
-const now = () => performance.timeOrigin + performance.now()
 const CLOSED = "grist-widget:closed-without-access"
 
 /** The page closes without full access. */
 export function noteClosing(): void {
   try {
-    sessionStorage.setItem(CLOSED, `${now()} ${PAGE.address}`)
+    sessionStorage.setItem(CLOSED, `${Date.now()} ${PAGE.address}`)
   } catch {
     // No storage for a frame in this browser: the widget waits for a click.
   }
@@ -169,15 +167,18 @@ export function noteClosing(): void {
 /**
  * Whether full access was given just now, in front of this person: Grist then
  * opens this page in the very place of one without it, a few milliseconds
- * later. Another document opened in the same tab takes Grist hundreds of them.
- * True once. Never on opening the document again, nor from an Undo of the save,
- * whose page has no storage to write in.
+ * later. Another document opened in the same tab takes Grist hundreds of them,
+ * and a tab in the background is another person's. True once. Never on opening
+ * the document again, nor from an Undo of the save, whose page has no storage to
+ * write in.
  */
 export function justGranted(): boolean {
   try {
     const [at, address] = sessionStorage.getItem(CLOSED)?.split(" ") ?? []
     sessionStorage.removeItem(CLOSED)
-    return address === PAGE.address && Math.abs(performance.timeOrigin - Number(at)) < 100
+    // On the clock of the note: `performance.timeOrigin` may not count the time the computer slept.
+    const opened = Date.now() - performance.now()
+    return document.visibilityState === "visible" && address === PAGE.address && Math.abs(opened - Number(at)) < 50
   } catch {
     return false
   }

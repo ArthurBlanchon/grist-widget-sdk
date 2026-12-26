@@ -222,6 +222,61 @@ describe("a list of rows", () => {
   })
 })
 
+describe("several changes in one", () => {
+  it("point at a row they add, in a reference and in a list, and go to Grist as one", async () => {
+    const { w, stored } = await open()
+    const { applyUserActions } = grist.docApi
+    const sent: unknown[] = []
+    grist.docApi.applyUserActions = async (actions, options) => {
+      sent.push(actions)
+      return applyUserActions(actions, options)
+    }
+    try {
+      let ids: number[] = []
+      await act(async () => {
+        ids = await w().write(({ add, update, remove }) => {
+          const ada = add("People", { Name: "Ada" })
+          add("Tasks", { Title: "Hers", Owner: ada, Team: [1, ada], Due: "2026-03-16" })
+          update("Tasks", 1, { Owner: ada, Title: "Ship" })
+          remove("People", 2)
+        })
+      })
+      expect(ids).toEqual([3, 3])
+      expect(sent).toHaveLength(1)
+    } finally {
+      grist.docApi.applyUserActions = applyUserActions
+    }
+    expect(stored(3, "Tasks")).toMatchObject({ Title: "Hers", Owner: 3, Team: ["L", 1, 3], Due: 1773619200 })
+    expect(stored(1)).toMatchObject({ Owner: 3 })
+    expect(stored(2, "People")).toBeUndefined()
+  })
+
+  it("are all refused when one is: hidden, changed since, gone, or a new row where there is no reference to it", async () => {
+    const { w, stored, colleague } = await open()
+    const [first, second] = w().records!
+    await act(() => colleague({ Cost: 7 }))
+    const beside = (change: Parameters<W["write"]>[0]) => async () =>
+      said(
+        await refused(() =>
+          w().write((writes) => {
+            writes.add("People", { Name: "Nobody" })
+            return change(writes)
+          })
+        )
+      )
+    expect(await beside(({ add }) => add("Tasks", { Title: second!.cells.Title }))()).toEqual(["invalid", "Title: not a value: CENSORED"])
+    expect(await beside(({ update }) => update("Tasks", 2, { Title: "Mine" }))()).toEqual(["hidden", "Title: the access rules hide it"])
+    expect(await beside(({ update }) => update("Tasks", 1, { Cost: 1 }, { seen: first }))()).toEqual(["conflict", "Cost: it changed meanwhile, and is now 7"])
+    expect(await beside(({ update }) => update("Tasks", 9, { Cost: 1 }, { seen: { id: 9, cells: first!.cells } }))()).toEqual(["refused", "Row 9 isn't in the table any more."])
+    expect(await beside(({ add }) => add("Tasks", { Cost: add("People", {}) }))()).toEqual(["invalid", "Cost: a new row, which only a reference to it can hold"])
+    expect(await beside(({ add }) => add("Tasks", { Owner: add("Tasks", {}) }))()).toEqual(["invalid", "Owner: a row of Tasks, not of People"])
+    // The function's own mistake, and one that would write later, or never.
+    expect((await beside(() => undefined!.toString())())[0]).toBe("refused")
+    expect((await beside((async () => {}) as never)())[1]).toContain("its function is async")
+    expect(stored(3, "People")).toBeUndefined()
+  })
+})
+
 describe("one way to fail", () => {
   it("is Grist's own refusal too, and nobody has to await it", async () => {
     const { w } = await open()

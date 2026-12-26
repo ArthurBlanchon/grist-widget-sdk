@@ -231,6 +231,13 @@ const stored = (value: unknown): GristStored => ({ ok: true, stored: value })
 const refused = (message: string): GristStored => ({ ok: false, message })
 const isRowId = (id: unknown): id is number => typeof id === "number" && id > 0 && isGristInt(id)
 
+/**
+ * A row that `w.write()` adds, before Grist gives it an id: a reference to it, with a number below
+ * zero in place of the id. Grist puts the id in every reference to it that comes later in the same write.
+ */
+export type GristNewRow = Extract<GristCell, { kind: "ref" }>
+const isNewRow = (value: unknown): value is GristNewRow => isCell(value) && value.kind === "ref" && value.value < 0
+
 /** The seconds of a day, `"2026-01-05"`; null for one the calendar or Grist's formulas don't have. */
 function secondsOf(day: unknown): number | null {
   const t = typeof day === "string" && /^\d{4}-\d\d-\d\d$/.test(day) ? Date.parse(`${day}T00:00:00Z`) : NaN
@@ -288,6 +295,11 @@ function selfDescribing(value: unknown): unknown {
  */
 export function storeGristValue(value: unknown, type?: string): GristStored {
   const { holds, table, timezone } = columnType(type)
+  if (isNewRow(value)) {
+    // Grist knows the type that isn't said here. Anywhere but in a reference, it would keep the number.
+    if (!type) return stored(value.value)
+    if (!holds?.has("ref") && !holds?.has("refs")) return refused("a new row, which only a reference to it can hold")
+  }
   if (!holds) {
     const any = selfDescribing(value)
     return any === undefined ? refused("not a value a cell can hold") : stored(any)
@@ -304,9 +316,9 @@ export function storeGristValue(value: unknown, type?: string): GristStored {
   if (holds.has("number") && Number.isFinite(given)) return type === "Int" && !isGristInt(given as number) ? refused("not an integer of 32 bits") : stored(given)
   if (holds.has("date") && secondsOf(given) !== null) return stored(secondsOf(given))
   if (holds.has("datetime") && given instanceof Date && isInstant(given, timezone)) return stored(given.getTime() / 1000)
-  if (holds.has("ref") && isRowId(given)) return stored(given)
-  if (Array.isArray(given) && ((holds.has("refs") && given.every(isRowId)) || (holds.has("list") && given.every((item) => typeof item === "string")))) {
-    return stored(given.length ? ["L", ...given] : null)
+  if (holds.has("ref") && (isRowId(given) || isNewRow(value))) return stored(given)
+  if (Array.isArray(given) && ((holds.has("refs") && given.every((id) => isRowId(id) || (isNewRow(id) && id.table === table))) || (holds.has("list") && given.every((item) => typeof item === "string")))) {
+    return stored(given.length ? ["L", ...given.map((item) => (isNewRow(item) ? item.value : item))] : null)
   }
   return refused(`not ${TAKES[[...holds][0]!]}`)
 }

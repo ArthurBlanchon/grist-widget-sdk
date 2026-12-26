@@ -28,7 +28,7 @@ import { byRealId } from "./derive"
 import { readWidgetOptions, writeWidgetOptions } from "./options-version"
 import { CELLS, inOrder, oneRow, sectionRows, SHOWN, tableRows, type GristColumnarTable, type GristRow } from "./rows"
 import { stableJson, type GristRuntime } from "./runtime"
-import { GristWriteError, storeRecords, storeUpdates } from "./write-door"
+import { changesOf, GristWriteError, storeRecords, storeUpdates, type GristWrites } from "./write-door"
 
 export type ListTablesOptions = {
   /** Include Grist's own tables (`_grist_*`, `GristHidden_*`). */
@@ -78,6 +78,11 @@ export type GristApi = {
   listColumns: (tableId: string, options?: ListColumnsOptions) => Promise<GristColumnInfo[]>
   table: GristTableOperations
   getTable: (tableId: string) => GristTableOperations
+  /**
+   * Several changes in one, in one table or more: all of them are written, or
+   * none, and one Undo takes them back. Resolves to the ids of the rows added.
+   */
+  write: (make: (writes: GristWrites) => void, options?: Pick<GristTableOpOptions, "alert">) => Promise<number[]>
   applyActions: (actions: GristUserActionTuple[], options?: GristApplyUserActionsOptions & Pick<GristTableOpOptions, "alert">) => Promise<unknown>
   setWidgetOptions: (options: Record<string, unknown>) => Promise<void>
   patchWidgetOptions: (patch: Record<string, unknown>) => Promise<void>
@@ -177,12 +182,16 @@ export function createGristApi(runtime: GristRuntime): GristApi {
    * from the browser's memory, which Grist keeps current; another table is
    * asked of the server, whole, and only for a write that compares.
    */
-  const rowsNow = async (ops: GristTableOperations, tableId: string, records: GristTableUpdateRecord[], compared: boolean) => {
+  const rowsNow = async (ops: GristTableOperations | null, tableId: string, records: GristTableUpdateRecord[], compared: boolean) => {
     const found = new Map<number, Record<string, unknown>>()
     const take = (table: GristColumnarTable) => {
       const at = new Map(table.id!.map((id, i) => [id, i]))
       const names = Object.keys(table)
-      for (const { id } of records) if (at.has(id)) found.set(id, Object.fromEntries(names.map((name) => [name, table[name]![at.get(id)!]])))
+      for (const { id } of records) {
+        const row = at.has(id) ? Object.fromEntries(names.map((name) => [name, table[name]![at.get(id)!]])) : {}
+        // Asked for a row it doesn't have, the section gives back the id alone.
+        if (Object.entries(row).some(([name, cell]) => name !== "id" && cell !== undefined)) found.set(id, row)
+      }
     }
     if (ops === grist.selectedTable || tableId === runtime.getState().currentTableId) {
       const options = { ...CELLS, includeColumns: "normal" as const }
@@ -192,6 +201,12 @@ export function createGristApi(runtime: GristRuntime): GristApi {
     // The section may leave a row out: it is filtered, or shows another table.
     if (compared && !records.every(({ id, fields }) => Object.keys(fields).every((column) => found.get(id)?.[column] !== undefined))) take(await tableColumns(tableId))
     return found
+  }
+
+  /** A mapped record too says what the section's cells were, under the widget's own names. */
+  const seenIn = (tableId: string, { id, cells }: GristSeenRow): GristSeenRow => {
+    const { currentTableId, mappings } = runtime.getState()
+    return { id, cells: tableId === currentTableId ? { ...byRealId(cells, mappings), ...cells } : cells }
   }
 
   const tableOps = (resolve: () => GristTableOperations): GristTableOperations => {
@@ -212,10 +227,7 @@ export function createGristApi(runtime: GristRuntime): GristApi {
 
         const rows = given as unknown as GristTableUpdateRecord[]
         const now = await rowsNow(ops, tableId, rows, Boolean(seen) || rows.some(({ fields }) => Object.values(fields).some(isCell)))
-        const { currentTableId, mappings } = runtime.getState()
-        // A mapped record too says what the section's cells were, under the widget's own names.
-        const were = seen && [seen].flat().map(({ id, cells }) => ({ id, cells: tableId === currentTableId ? { ...byRealId(cells, mappings), ...cells } : cells }))
-        const stored = storeUpdates(rows, columns, now, were)
+        const stored = storeUpdates(rows, columns, now, seen && [seen].flat().map((row) => seenIn(tableId, row)))
         // Nothing changed: Grist has nothing to do.
         if (!stored.some(({ fields }) => Object.keys(fields).length)) return undefined as R
         return to(ops, oneOrAll(stored as unknown as T[]), options)
@@ -314,6 +326,40 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       }
       return ops
     },
+    write: (make, { alert } = {}) =>
+      write(async () => {
+        const changes = changesOf(make)
+        const tables = new Map(
+          await Promise.all(
+            [...new Set(changes.map(({ tableId }) => tableId))].map(async (tableId) => {
+              const updates = changes.flatMap((change) => (change.tableId === tableId && change.does === "update" ? [change] : []))
+              const compared = updates.some(({ seen, fields }) => seen || Object.values(fields).some(isCell))
+              const [columns, now] = await Promise.all([
+                columnsOf(tableId, changes.every((change) => change.tableId !== tableId || change.does === "add")),
+                updates.length ? rowsNow(null, tableId, updates, compared) : new Map(),
+              ])
+              return [tableId, { columns, now }] as const
+            })
+          )
+        )
+        const actions: GristUserActionTuple[] = []
+        const added: number[] = []
+        for (const change of changes) {
+          const { tableId } = change
+          const { columns, now } = tables.get(tableId)!
+          if (change.does === "remove") actions.push(["RemoveRecord", tableId, change.id])
+          else if (change.does === "add") {
+            added.push(actions.length)
+            actions.push(["AddRecord", tableId, change.row.value, storeRecords([{ fields: change.fields }], columns, true)[0]!.fields])
+          } else {
+            const [{ fields }] = storeUpdates([change], columns, now, change.seen && [seenIn(tableId, change.seen)]) as [GristTableUpdateRecord]
+            if (Object.keys(fields).length) actions.push(["UpdateRecord", tableId, change.id, fields])
+          }
+        }
+        if (!actions.length) return []
+        const { retValues } = (await docApi().applyUserActions(actions)) as { retValues: unknown[] }
+        return added.map((at) => retValues[at] as number)
+      }, alert),
     applyActions: (actions, { alert, ...options } = {}) => write(() => docApi().applyUserActions(actions, options), alert),
 
     // On the same queue as patches: a set between a patch's read and its

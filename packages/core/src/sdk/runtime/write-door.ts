@@ -7,7 +7,7 @@
  */
 
 import type { ReplicaTableColumnMetaLite } from "../helpers/build-replica-document"
-import { isCell, mapKeys, readGristCell, storeGristValue, type GristCell, type GristStored } from "../helpers/grist-cell"
+import { isCell, mapKeys, readGristCell, storeGristValue, type GristCell, type GristNewRow, type GristStored } from "../helpers/grist-cell"
 import { plainText } from "../helpers/grist-cell-text"
 import type { GristSeenRow, GristTableUpdateRecord } from "../types"
 import { same } from "./rows"
@@ -51,6 +51,42 @@ export class GristWriteError extends Error {
 
 type Columns = ReadonlyMap<string, ReplicaTableColumnMetaLite>
 type Fields = Record<string, unknown>
+
+/** What `w.write()` gives its function: each names a table by its id, and its columns by theirs. */
+export type GristWrites = {
+  /** Adds a row, and gives it for a reference to it, later in the same write. */
+  add: (tableId: string, fields: Fields) => GristNewRow
+  /** Updates a row. With `seen`, the row as it was read, not over what changed since. */
+  update: (tableId: string, rowId: number, fields: Fields, options?: { seen?: GristSeenRow }) => void
+  remove: (tableId: string, rowId: number) => void
+}
+
+/** @internal One change that a write asked for. */
+export type GristChange = { tableId: string } & ({ does: "add"; row: GristNewRow; fields: Fields } | { does: "update"; id: number; fields: Fields; seen?: GristSeenRow } | { does: "remove"; id: number })
+
+/** @internal The changes a function asks for, in its order. */
+export function changesOf(make: (writes: GristWrites) => unknown): GristChange[] {
+  const changes: GristChange[] = []
+  let open = true
+  const ask = (change: GristChange) => {
+    if (!open) throw new Error("write(): its function has ended. Read what it needs before, and don't make it async.")
+    if (typeof change.tableId !== "string" || !change.tableId) throw new Error(`write(): ${change.does}() takes a table's id first, and was given ${JSON.stringify(change.tableId)}.`)
+    if (change.does !== "add" && !(Number.isInteger(change.id) && change.id > 0)) throw new Error(`write(): ${change.does}() takes the id of a row that is there, and was given ${JSON.stringify(change.id)}.`)
+    changes.push(change)
+  }
+  const made = make({
+    add(tableId, fields) {
+      const row: GristNewRow = { kind: "ref", value: -changes.length - 1, table: tableId }
+      ask({ does: "add", tableId, row, fields })
+      return row
+    },
+    update: (tableId, id, fields, { seen } = {}) => ask({ does: "update", tableId, id, fields, seen }),
+    remove: (tableId, id) => ask({ does: "remove", tableId, id }),
+  })
+  open = false
+  if (made instanceof Promise) throw new Error("write(): its function is async. Read what it needs before, and make the changes at once.")
+  return changes
+}
 
 /**
  * The records with their values as Grist stores them. Undefined leaves a cell
@@ -100,7 +136,7 @@ function sameCell(a: GristCell, b: GristCell, type: string | undefined): boolean
 /**
  * An update as Grist stores it. Refused over a cell that is hidden, or that
  * isn't as it was `seen`. `now`: the rows as Grist has them, encoded; what
- * isn't there isn't compared, and Grist answers for a row that is gone.
+ * isn't there isn't compared, and without `seen` Grist answers for a row that is gone.
  *
  * A cell given back as it was `seen`, or as it is `now`, is what the person
  * left alone in a record written whole: it is left as it is. A column is left
@@ -120,6 +156,8 @@ export function storeUpdates(records: GristTableUpdateRecord[], columns: Columns
       return isCell(given) && isCell(was) && sameCell(given, was, typeOf(column))
     })
   )
+  const gone = seen && records.find(({ id }) => !now.has(id))
+  if (gone) throw new GristWriteError("refused", [], `Row ${gone.id} isn't in the table any more.`)
   const leave = Object.fromEntries(left.map((column) => [column, undefined]))
   const stored = storeRecords(records.map((record) => ({ ...record, fields: { ...record.fields, ...leave } })), columns)
 

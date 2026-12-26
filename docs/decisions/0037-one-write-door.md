@@ -14,8 +14,8 @@ each guarded against some of this, in their own way, and lost the rest.
 ## Decision
 
 - **Every write of a record goes through `write-door.ts`:** `updateRecord`,
-  `addRecord`, and `create`, `update` and `upsert` on any table. The builder
-  has nothing to call: `w.updateRecord({ Due: "2026-01-05" })` is still one
+  `addRecord`, `create`, `update` and `upsert` on any table, and `write`. The
+  builder has nothing to call: `w.updateRecord({ Due: "2026-01-05" })` is still one
   line.
 - **A value is what a cell reads as,** and the door stores it by the column's
   real type, asked at each write. A value the column doesn't take is refused.
@@ -40,6 +40,12 @@ each guarded against some of this, in their own way, and lost the rest.
   write, `AddOrUpdateRecord` with the old value in `require`, but refuses it
   ("Blocked by table read access rules") to a person from whom a rule hides
   any cell of the table. One way that works for everyone beats two.
+- **`write` makes several changes as one,** in one table or more: an invoice
+  and its lines. All of them are written, or none, and one Undo takes them
+  back. Without it, a widget made a write for each row, or went around the
+  door. A row it adds has no id yet: `add` gives a stand-in, which the door
+  takes in a reference to that table only. Grist would keep its number, `-1`,
+  anywhere else.
 - **`applyActions` is the way around the door,** for the schema and for what
   the door doesn't do.
 

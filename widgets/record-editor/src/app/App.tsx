@@ -14,6 +14,7 @@ import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { useGristForm, useTableRow } from "@shared/grist/use-grist-form"
 import { reportUrl } from "@shared/report-url"
 import { WidgetShell } from "@shared/grist/shell"
+import { useFirstOfSeveral } from "@shared/grist/several"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -33,7 +34,7 @@ export const widget = defineGristWidget({
 const NEW = "new"
 
 export default function App() {
-  const w = widget.useGrist()
+  const w = useFirstOfSeveral(widget.useGrist())
   const t = useMessages(messages)
   const tableId = w.currentTableId
   const mapped = w.mappings.Fields

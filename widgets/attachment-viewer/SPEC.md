@@ -5,7 +5,7 @@ category: documents
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
-bundle-kb: 134
+bundle-kb: 135
 ---
 
 # Attachment viewer
@@ -56,7 +56,8 @@ writes nothing to the document.
   place; the other files are still shown.
 - **AC-9** Given a row without files, or no selected row, the widget says
   so; given files hidden by the access rules or a formula's error, it says
-  that instead, in the gallery too.
+  that instead, in the gallery too. Given several rows selected at once, by
+  a click on a chart's bar, the viewer shows the first.
 - **AC-10** Given a browser that prefers French, the widget's text is in
   French.
   (no test: copy, and the language is picked once for every widget, a

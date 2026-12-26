@@ -11,6 +11,7 @@ import { reportUrl } from "@shared/report-url"
 import { choice, defineSettings } from "@shared/grist/settings"
 import { SettingsButton, settingsView, useForNow } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
+import { useFirstOfSeveral } from "@shared/grist/several"
 
 import { messages } from "./messages"
 
@@ -42,7 +43,7 @@ export const Settings = settingsView(settings)
 const unread = (cell: GristCell | undefined) => cell !== undefined && cell.kind !== "refs" && cell.kind !== "empty"
 
 export default function App() {
-  const w = widget.useGrist()
+  const w = useFirstOfSeveral(widget.useGrist())
   const t = useMessages(messages)
   // The buttons change the view for now; the settings say what it opens on.
   const [mode, setMode] = useForNow(settings.read(w.widgetOptions).mode)

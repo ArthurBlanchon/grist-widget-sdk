@@ -103,7 +103,8 @@ set by the SDK, about 1 KB.
 - **AC-11** Given a DateTime column, its field shows and writes the time in
   the column's time zone, not the browser's.
 - **AC-12** Given no selected row, or an empty table, the widget says so and
-  offers New and its settings.
+  offers New and its settings. Given several rows selected at once, by a
+  click on a chart's bar, it shows the first.
 - **AC-13** Given no column mapped to Fields, the form shows every column
   of the table, read from the table itself, in the order set in the
   settings and without the fields hidden there; Save writes the cells

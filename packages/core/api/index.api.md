@@ -148,6 +148,9 @@ export type GristChoiceListEntry = {
 };
 
 // @public
+export type GristChromeMessages = Readonly<Record<keyof typeof en, string>>;
+
+// @public
 export type GristColumnarTable = Record<string, unknown[]>;
 
 // @public
@@ -589,6 +592,9 @@ export type ReplicaDocumentJsonOptions = {
 
 // @public
 export function resolveGristFormulaKind(col: GristReplicaColumn): GristFormulaKind;
+
+// @public
+export function setWidgetLanguage(language: string | null, words?: Partial<GristChromeMessages>): void;
 
 // @public
 export type StandardSchema<T = unknown> = {

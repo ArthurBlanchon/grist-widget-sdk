@@ -20,7 +20,7 @@
 
 import { useMemo } from "react"
 
-import { formatChrome, matchLanguage, useWidgetLanguage } from "./chrome-messages"
+import { formatChrome, matchLanguage, useSaid, useWidgetLanguage } from "./chrome-messages"
 
 /**
  * A message with a form per plural category of its language, chosen by the
@@ -61,11 +61,14 @@ function counting(language: string): { rules: Intl.PluralRules; number: Intl.Num
 /**
  * `t(key, vars?)` for the widget's language (`useWidgetLanguage()`), or for
  * `language` when given. A language the messages don't have falls back to
- * one that shares its base (`fr` for `fr-CA`), then to the first.
+ * one that shares its base (`fr` for `fr-CA`), then to the first. A language
+ * fetched only when it is wanted may be added to `messages` before
+ * `setWidgetLanguage()` says it.
  */
 export function useMessages<K extends string>(messages: Readonly<Record<string, GristMessages<K>>>, language?: string): GristTranslate<K> {
   const widget = useWidgetLanguage()
   const wanted = language ?? widget
+  const said = useSaid()
   return useMemo(() => {
     const languages = Object.keys(messages)
     const spoken = matchLanguage(languages, wanted) ?? languages[0]
@@ -82,5 +85,7 @@ export function useMessages<K extends string>(messages: Readonly<Record<string, 
       count ??= counting(spoken ?? "en")
       return formatChrome(message[count.rules.select(n)] ?? message.other, { ...vars, n: count.number.format(n) })
     }
-  }, [messages, wanted])
+    // `said`: with it, `messages` may have more than they had.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, wanted, said])
 }

@@ -81,6 +81,11 @@
       "summary": "One selectable choice for UI (value stored in the cell is `value`)."
     },
     {
+      "name": "GristChromeMessages",
+      "kind": "type",
+      "summary": "The SDK's own sentences, by name."
+    },
+    {
       "name": "GristColumnarTable",
       "kind": "type",
       "summary": "A table as a list per column, `{ id: [...], Name: [...] }`: what `fetchRows(tableId, { columnar: true })` gives."
@@ -473,6 +478,14 @@
       ]
     },
     {
+      "name": "setWidgetLanguage",
+      "kind": "function",
+      "summary": "Says the language the widget speaks, once it runs: `useMessages()`, `useWidgetLanguage()` and the SDK's own screens follow at once, whatever the declaration and the browser say. For a widget that lets people choose it, or that speaks its document's (`gristDocumentSettings()?.locale`). `words` are the SDK's own in a language it doesn't have, by name: one left out is in English. `null` goes back to the declaration.",
+      "signatures": [
+        "setWidgetLanguage(language: string | null, words?: Partial<GristChromeMessages>): void"
+      ]
+    },
+    {
       "name": "StandardSchema",
       "kind": "type",
       "summary": "Minimal Standard Schema (https://standardschema.dev): zod 4, valibot, arktype implement it."
@@ -524,7 +537,7 @@
     {
       "name": "useMessages",
       "kind": "function",
-      "summary": "`t(key, vars?)` for the widget's language (`useWidgetLanguage()`), or for `language` when given. A language the messages don't have falls back to one that shares its base (`fr` for `fr-CA`), then to the first.",
+      "summary": "`t(key, vars?)` for the widget's language (`useWidgetLanguage()`), or for `language` when given. A language the messages don't have falls back to one that shares its base (`fr` for `fr-CA`), then to the first. A language fetched only when it is wanted may be added to `messages` before `setWidgetLanguage()` says it.",
       "signatures": [
         "useMessages<K extends string>(messages: Readonly<Record<string, GristMessages<K>>>, language?: string): GristTranslate<K>"
       ]

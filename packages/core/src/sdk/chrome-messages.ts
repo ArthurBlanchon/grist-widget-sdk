@@ -5,13 +5,14 @@
  * (`languages`); the chrome speaks the first of the person's browser
  * languages that both the widget and the SDK have, so it matches the widget.
  * `mountGristWidget()` (and `GristWidgetApp`) set it; a `GristBoundary`
- * rendered under a provider of the widget's own speaks English.
+ * rendered under a provider of the widget's own speaks English. A widget
+ * that knows better once it runs says so with `setWidgetLanguage()`.
  *
  * The French quotes Grist's own French labels ("Accès complet au document",
  * "vue personnalisée"), as Grist's French interface shows them.
  */
 
-import { createContext, createElement, useContext, useEffect, useMemo, type ReactNode } from "react"
+import { createContext, createElement, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react"
 
 import type { GristRequiredAccess } from "./types"
 
@@ -86,6 +87,7 @@ const en = {
   aboutWidget: "About this widget",
 }
 
+/** The SDK's own sentences, by name. */
 export type GristChromeMessages = Readonly<Record<keyof typeof en, string>>
 
 const fr: GristChromeMessages = {
@@ -162,6 +164,35 @@ const fr: GristChromeMessages = {
 /** Each language's chrome. */
 export const CHROME_MESSAGES: Readonly<Record<GristChromeLocale, GristChromeMessages>> = { en, fr }
 
+/** What the widget said of its language once it ran, before what it declares. */
+let said: { widget: string; chrome: string; t: GristChromeMessages } | null = null
+const listeners = new Set<() => void>()
+const listen = (listener: () => void) => {
+  listeners.add(listener)
+  return () => void listeners.delete(listener)
+}
+/** @internal It is another one each time the widget says it. */
+export const useSaid = () =>
+  useSyncExternalStore(
+    listen,
+    () => said,
+    () => null
+  )
+
+/**
+ * Says the language the widget speaks, once it runs: `useMessages()`,
+ * `useWidgetLanguage()` and the SDK's own screens follow at once, whatever
+ * the declaration and the browser say. For a widget that lets people choose
+ * it, or that speaks its document's (`gristDocumentSettings()?.locale`).
+ * `words` are the SDK's own in a language it doesn't have, by name: one left
+ * out is in English. `null` goes back to the declaration.
+ */
+export function setWidgetLanguage(language: string | null, words?: Partial<GristChromeMessages>): void {
+  const chrome = (language !== null && matchLanguage(CHROME_LOCALES, language)) || "en"
+  said = language === null ? null : { widget: language, chrome: words ? language : chrome, t: { ...CHROME_MESSAGES[chrome], ...words } }
+  listeners.forEach((listener) => listener())
+}
+
 // A declaration from untyped code may hold anything: keep the strings, never throw above the crash screen.
 const tags = (list: unknown): string[] => (Array.isArray(list) ? list.filter((t): t is string => typeof t === "string") : [])
 const browserTags = (): readonly string[] => (typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language]))
@@ -213,9 +244,8 @@ export function formatChrome(template: string, vars?: Readonly<Record<string, st
   return template.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole))
 }
 
-/** The label Grist's custom-widget panel gives an access level, in `locale`. */
-export function chromeAccessLabel(level: GristRequiredAccess, locale: GristChromeLocale = "en"): string {
-  const t = CHROME_MESSAGES[locale]
+/** The label Grist's custom-widget panel gives an access level, in the words of `t`. */
+export function chromeAccessLabel(level: GristRequiredAccess, t: GristChromeMessages = en): string {
   return level === "full" ? t.accessFull : level === "read table" ? t.accessRead : t.accessNone
 }
 
@@ -223,7 +253,7 @@ const LanguageContext = createContext<{ chrome: GristChromeLocale; widget: strin
 
 let here: GristChromeLocale = "en"
 /** @internal The chrome's words for what no component says: a cell's text, a refusal. A page has one widget: the provider below sets its language. */
-export const chromeWords = (): GristChromeMessages => CHROME_MESSAGES[here]
+export const chromeWords = (): GristChromeMessages => said?.t ?? CHROME_MESSAGES[here]
 
 /** @internal The languages of what renders below, the chrome's and the widget's; `mountGristWidget()` sets them from the declaration. */
 export function GristChromeLocaleProvider({ languages, children }: { languages?: readonly string[]; children: ReactNode }) {
@@ -236,9 +266,10 @@ export function GristChromeLocaleProvider({ languages, children }: { languages?:
 }
 
 /** @internal The chrome's language and words, for the SDK's own components. */
-export function useChromeMessages(): { locale: GristChromeLocale; t: GristChromeMessages } {
+export function useChromeMessages(): { locale: string; t: GristChromeMessages } {
+  const now = useSaid()
   const locale = useContext(LanguageContext).chrome
-  return { locale, t: CHROME_MESSAGES[locale] }
+  return now ? { locale: now.chrome, t: now.t } : { locale, t: CHROME_MESSAGES[locale] }
 }
 
 /**
@@ -249,8 +280,9 @@ export function useChromeMessages(): { locale: GristChromeLocale; t: GristChrome
  * `useMessages()` and formats with `Intl` in this language matches them.
  *
  * Under `mountGristWidget()` and `renderWithGrist()`; a widget that renders
- * its own provider gets `"en"`.
+ * its own provider gets `"en"`. After `setWidgetLanguage()`, what it said.
  */
 export function useWidgetLanguage(): string {
-  return useContext(LanguageContext).widget
+  const declared = useContext(LanguageContext).widget
+  return useSaid()?.widget ?? declared
 }

@@ -190,6 +190,32 @@ export function Day({ date }: { date: Date }) {
 Under a provider the widget renders itself, without `mountGristWidget()`,
 both give English, like the chrome.
 
+### A language chosen once the widget runs
+
+`setWidgetLanguage(language)` says it in place of the declaration and the
+browser: for a widget with a setting for its language, or one that speaks its
+document's. The widget's words and the SDK's screens follow at once; `null`
+goes back to the declaration.
+
+```tsx
+import { useEffect } from "react"
+import { gristDocumentSettings, setWidgetLanguage, useGrist } from "grist-widget-sdk"
+
+export function DocumentLanguage() {
+  useGrist() // a widget saved in the document learns the settings once it is connected
+  const locale = gristDocumentSettings()?.locale
+  useEffect(() => setWidgetLanguage(locale ?? null), [locale])
+  return null
+}
+```
+
+- In a language that the widget's messages don't have, `useMessages()` falls
+  back as above. One fetched only when it is wanted can be added to the
+  messages before `setWidgetLanguage()` says it.
+- The SDK's own screens speak English and French, and English for any other.
+  To give them another, pass their words by name, those your widget can show:
+  `setWidgetLanguage("es", { alertReadOnly: "Documento de solo lectura" })`.
+
 ## `<GristWidgetApp>`
 
 The same tree as a component, with the same props minus `root`: for a page

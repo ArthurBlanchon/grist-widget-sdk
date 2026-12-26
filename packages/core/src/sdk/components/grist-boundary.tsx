@@ -1,6 +1,6 @@
 import { useCallback, useState, type CSSProperties, type ReactNode } from "react"
 
-import { CHROME_MESSAGES, chromeAccessLabel, formatChrome, useChromeMessages, type GristChromeLocale } from "../chrome-messages"
+import { CHROME_MESSAGES, chromeAccessLabel, formatChrome, useChromeMessages, type GristChromeMessages } from "../chrome-messages"
 import { accessDenied, deriveColumnMappingStatus } from "../runtime/derive"
 import type { GristRuntimeState } from "../runtime/runtime"
 import { useGristRuntime, useGristState } from "../use-grist"
@@ -120,9 +120,8 @@ type Screen = { title: string; message: string; tone?: "default" | "error"; retr
 export function boundaryScreen(
   state: GristRuntimeState,
   columns: Parameters<typeof deriveColumnMappingStatus>[0],
-  locale: GristChromeLocale = "en"
+  t: GristChromeMessages = CHROME_MESSAGES.en
 ): Screen | null {
-  const t = CHROME_MESSAGES[locale]
   switch (state.connection) {
     case "connecting":
       return { title: t.connectingTitle, message: t.connectingMessage }
@@ -136,7 +135,7 @@ export function boundaryScreen(
   if (accessDenied(state)) {
     return {
       title: t.accessTitle,
-      message: formatChrome(t.accessMessage, { level: chromeAccessLabel(state.declaredAccess, locale) }),
+      message: formatChrome(t.accessMessage, { level: chromeAccessLabel(state.declaredAccess, t) }),
       tone: "error",
       retry: true,
     }
@@ -170,7 +169,7 @@ export function GristBoundary({ children }: GristBoundaryProps) {
     }
   }, [connection])
 
-  const screen = boundaryScreen(state, connection.runtime.options.columns, locale)
+  const screen = boundaryScreen(state, connection.runtime.options.columns, t)
   if (!screen) return <>{children}</>
   return (
     <GristBoundaryScreen

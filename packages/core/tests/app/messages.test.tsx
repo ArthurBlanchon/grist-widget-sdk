@@ -1,9 +1,9 @@
 // A widget's own words: defineMessages() and useMessages(), in the language
 // the declaration and the person's browser give, the one the chrome follows.
-import { renderHook, screen } from "@testing-library/react"
+import { act, renderHook, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { defineGristWidget, defineMessages, useMessages, useWidgetLanguage } from "../../src/sdk"
+import { defineGristWidget, defineMessages, setWidgetLanguage, useMessages, useWidgetLanguage } from "../../src/sdk"
 import { chromeLocale, widgetLanguage } from "../../src/sdk/chrome-messages"
 import { renderWithGrist } from "../../src/emulator/testing"
 
@@ -97,6 +97,36 @@ describe("useMessages", () => {
     }
     renderWithGrist(<App />, { widget, rows: [{ Title: "A" }] })
     expect(await screen.findByText("No rows")).toBeTruthy()
+  })
+
+  it("speaks what the widget says once it runs, with the SDK's screens: in its words, in English without", async () => {
+    vi.spyOn(navigator, "languages", "get").mockReturnValue(["en"])
+    const widget = defineGristWidget({ requiredAccess: "full", languages: ["en", "fr"], columns: [{ name: "Title", type: "Text" }] })
+    function App() {
+      return <p>{`${useMessages(messages)("empty")} (${useWidgetLanguage()})`}</p>
+    }
+    const { unmount } = renderWithGrist(<App />, { widget, rows: [{ Title: "A" }], readOnly: true })
+    expect(await screen.findByText("No rows (en)")).toBeTruthy()
+
+    act(() => setWidgetLanguage("fr-CA"))
+    expect(screen.getByText("Aucune ligne (fr-CA)")).toBeTruthy()
+    expect(screen.getByText("Document en lecture seule").closest("[lang]")?.getAttribute("lang")).toBe("fr")
+
+    act(() => setWidgetLanguage("es", { alertReadOnly: "Documento de solo lectura" }))
+    expect(screen.getByText("Documento de solo lectura").closest("[lang]")?.getAttribute("lang")).toBe("es")
+    act(() => setWidgetLanguage("es"))
+    expect(screen.getByText("Read-only document").closest("[lang]")?.getAttribute("lang")).toBe("en")
+
+    // A language fetched since is heard when it is said again.
+    expect(screen.getByText("No rows (es)")).toBeTruthy()
+    Object.assign(messages, { es: { ...messages.en, empty: "Ninguna fila" } })
+    act(() => setWidgetLanguage("es"))
+    expect(screen.getByText("Ninguna fila (es)")).toBeTruthy()
+
+    // Said for this widget: the next one speaks as it declares.
+    unmount()
+    renderWithGrist(<App />, { widget, rows: [{ Title: "A" }] })
+    expect(await screen.findByText("No rows (en)")).toBeTruthy()
   })
 })
 

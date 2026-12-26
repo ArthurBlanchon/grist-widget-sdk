@@ -32,6 +32,7 @@ const ROOT = [
   "httpUrl",
   // The widget's own words
   "defineMessages",
+  "setWidgetLanguage",
   "useMessages",
   "useWidgetLanguage",
   // A cell, and its text

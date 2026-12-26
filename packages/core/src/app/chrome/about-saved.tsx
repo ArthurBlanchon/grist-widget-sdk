@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from "react"
 
 import { useGristRuntime, useGristState } from "../../sdk/use-grist"
-import { chromeAccessLabel, formatChrome, useChromeMessages, type GristChromeLocale } from "../../sdk/chrome-messages"
+import { chromeAccessLabel, formatChrome, useChromeMessages } from "../../sdk/chrome-messages"
 import { leave, newerVersions, PAGE, save, SavedError, VERSION, type Offer } from "../saved"
 import { tokens } from "./tokens"
 
@@ -53,20 +53,20 @@ const fr: typeof en = {
   damaged: "le fichier reçu de {site} est abîmé.",
   notFound: "le widget est introuvable dans ce document à l'adresse {address}.",
 }
-const WORDS: Record<GristChromeLocale, typeof en> = { en, fr }
+const WORDS: Partial<Record<string, typeof en>> = { en, fr }
 
-const say = (locale: GristChromeLocale, key: keyof typeof en, vars: Record<string, string> = {}) => {
-  return formatChrome(WORDS[locale][key], { version: VERSION, address: PAGE.address, site: new URL(PAGE.address).host, ...vars })
+const say = (locale: string, key: keyof typeof en, vars: Record<string, string> = {}) => {
+  return formatChrome((WORDS[locale] ?? en)[key], { version: VERSION, address: PAGE.address, site: new URL(PAGE.address).host, ...vars })
 }
 
 /** What the widget says once, right after it was saved. */
-export const savedNow = (locale: GristChromeLocale) => say(locale, "now")
+export const savedNow = (locale: string) => say(locale, "now")
 
 /** In "About this widget": its version, and where it lives, the address or the document, with the way from one to the other. */
 export function SavedInDocument() {
   const connection = useGristRuntime()!
   const { grantedAccess, readOnly } = useGristState(connection)
-  const { locale } = useChromeMessages()
+  const { locale, t: chrome } = useChromeMessages()
   const [offers, setOffers] = useState<Offer[] | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -99,7 +99,7 @@ export function SavedInDocument() {
           {saved ? null : <p style={NOTE}>{t("saveWhy")}</p>}
           {grantedAccess === "full" ? null : (
             <p style={NOTE}>
-              {t(saved ? "changeAccess" : "saveAccess", { level: chromeAccessLabel("full", locale) })} {access === "full" ? null : t("accessBack")}
+              {t(saved ? "changeAccess" : "saveAccess", { level: chromeAccessLabel("full", chrome) })} {access === "full" ? null : t("accessBack")}
             </p>
           )}
           <p style={NOTE}>{t(saved ? "changeReloads" : "saveReloads")}</p>
@@ -121,7 +121,7 @@ export function SavedInDocument() {
               {t("failed", { why: failure })}
             </p>
           ) : null}
-          {grantedAccess === "full" && access !== "full" ? <p style={NOTE}>{t("accessStill", { full: chromeAccessLabel("full", locale), level: chromeAccessLabel(access, locale) })}</p> : null}
+          {grantedAccess === "full" && access !== "full" ? <p style={NOTE}>{t("accessStill", { full: chromeAccessLabel("full", chrome), level: chromeAccessLabel(access, chrome) })}</p> : null}
         </>
       )}
     </div>

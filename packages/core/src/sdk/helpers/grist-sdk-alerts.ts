@@ -5,7 +5,7 @@
  * required columns unmapped) are `<GristBoundary>`'s, not alerts.
  */
 
-import { CHROME_MESSAGES, formatChrome, useChromeMessages, type GristChromeLocale, type GristChromeMessages } from "../chrome-messages"
+import { CHROME_MESSAGES, formatChrome, useChromeMessages, type GristChromeMessages } from "../chrome-messages"
 import { useNearestGristState } from "../use-grist"
 import { deriveColumnMappingStatus, deriveStatus } from "../runtime/derive"
 import { isAccessInsufficientError } from "../runtime/api"
@@ -40,8 +40,8 @@ export type GristSdkAlertDescriptor = {
 export type GristSdkAlertsOptions = {
   /** Added to the "section not linked" message, e.g. how to link in Grist. */
   sectionNotLinkedHint?: string
-  /** The language of the alerts' titles and messages. Defaults to English. */
-  locale?: GristChromeLocale
+  /** What the alerts say. In English without it. */
+  words?: GristChromeMessages
 }
 
 const TITLE: Record<GristSdkAlertKind, keyof GristChromeMessages> = {
@@ -87,7 +87,7 @@ export function getGristSdkAlerts(
 ): GristSdkAlertDescriptor[] {
   if (deriveStatus(state) !== "ready") return []
   const out: GristSdkAlertDescriptor[] = []
-  const t = CHROME_MESSAGES[options.locale ?? "en"]
+  const t = options.words ?? CHROME_MESSAGES.en
   const alert = (kind: GristSdkAlertKind, message: string, ariaRole: "status" | "alert" = "status"): GristSdkAlertDescriptor => ({
     id: kind,
     kind,
@@ -153,8 +153,8 @@ export function getGristSdkAlerts(
 /** @internal The alerts for the widget under the nearest `<GristWidgetProvider>`; [] outside one. */
 export function useGristSdkAlerts(options?: GristSdkAlertsOptions): GristSdkAlertDescriptor[] {
   const { connection, state, cellIssues } = useNearestGristState()
-  const { locale } = useChromeMessages()
+  const { t } = useChromeMessages()
   if (!connection) return []
   const { columns, requiredLinking, suppressAlerts } = connection.runtime.options
-  return getGristSdkAlerts(state, { columns, requiredLinking, suppressAlerts, cellIssues }, { locale, ...options })
+  return getGristSdkAlerts(state, { columns, requiredLinking, suppressAlerts, cellIssues }, { words: t, ...options })
 }

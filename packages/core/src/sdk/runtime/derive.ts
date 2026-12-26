@@ -22,7 +22,7 @@ export function parseAccess(raw: unknown): GristRequiredAccess | null {
 }
 
 export function accessLabel(level: GristRequiredAccess): string {
-  return chromeAccessLabel(level, "en")
+  return chromeAccessLabel(level)
 }
 
 /** Grist granted less than the widget declared (Grist reports it with the widget options). */

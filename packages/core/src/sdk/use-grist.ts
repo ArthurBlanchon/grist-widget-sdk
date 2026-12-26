@@ -11,6 +11,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react"
 
 import type { ValidateColumnMappingsResult } from "./helpers/grist-mappings"
+import { setWidgetLanguage } from "./chrome-messages"
 import { createGristApi, type GristApi } from "./runtime/api"
 import {
   deriveColumnMappingStatus,
@@ -166,6 +167,7 @@ function newConnection(options: UseGristOptions | undefined): GristContextValue 
 /** @internal Tests: forget every Grist binding. */
 export function resetGristForTests(): void {
   resetGristReady()
+  setWidgetLanguage(null)
   for (const s of ALL_STREAMS) s.reset()
 }
 

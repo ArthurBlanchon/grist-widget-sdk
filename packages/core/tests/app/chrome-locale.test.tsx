@@ -41,12 +41,12 @@ describe("chromeLocale", () => {
 describe("the chrome in French", () => {
   it("names the screens, the access level as Grist's French panel does, and the alerts", () => {
     const state = { ...initialRuntimeState(), connection: "ready" as const, declaredAccess: "full" as const, grantedAccess: "read table" as const }
-    const screen = boundaryScreen(state, undefined, "fr")
+    const screen = boundaryScreen(state, undefined, CHROME_MESSAGES.fr)
     expect(screen?.title).toBe("Il faut plus d'accès")
     expect(screen?.message).toContain("«\u202fAccès complet au document\u202f»")
 
     const ready = { ...initialRuntimeState(), connection: "ready" as const, grantedAccess: "full" as const, declaredAccess: "full" as const, mappings: {} }
-    const [alert] = getGristSdkAlerts({ ...ready, readOnly: true }, {}, { locale: "fr" })
+    const [alert] = getGristSdkAlerts({ ...ready, readOnly: true }, {}, { words: CHROME_MESSAGES.fr })
     expect(alert?.title).toBe("Document en lecture seule")
   })
 })

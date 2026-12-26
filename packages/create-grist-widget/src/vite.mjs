@@ -262,6 +262,8 @@ export function widgetViteConfig(widgetDir) {
       // One React for the widget and the components it shares.
       dedupe: ["react", "react-dom"],
     },
+    // It is for a hint to load files early, known to every browser since 2023: an older one loads the same files.
+    build: { modulePreload: { polyfill: false } },
     test: {
       environment: "jsdom",
       root: widgetDir,

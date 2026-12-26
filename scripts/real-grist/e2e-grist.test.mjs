@@ -74,6 +74,12 @@ test("a build with relative URLs is served under /<name>/dev/, and unknown paths
   assert.equal(distFile(dist, "/kanban-board/dev/assets/a.js"), join(dist, "assets", "a.js"))
   assert.equal(distFile(dist, "/kanban-board/dev/"), join(dist, "index.html"))
   assert.equal(distFile(dist, "/../../etc/passwd"), join(dist, "index.html"))
+  // A release of the catalog's: what the widgets share is beside them.
+  const root = mkdtempSync(join(tmpdir(), "widgets-dist-"))
+  mkdirSync(join(root, "a"))
+  writeFileSync(join(root, "a", "kit.js"), "")
+  assert.equal(distFile(dist, "/a/kit.js", root), join(root, "a", "kit.js"))
+  assert.equal(distFile(dist, "/a/gone.js", root), join(dist, "index.html"))
 })
 
 test("only serious and critical accessibility violations fail, and --axe/--themes parse", async () => {

@@ -4,7 +4,7 @@ import { existsSync } from "node:fs"
 import { test } from "node:test"
 import { runInNewContext } from "node:vm"
 
-import { REDIRECTS, RETIRED_WIDGETS, redirectFiles, redirectPage, redirectTarget, retiredWidgetPage, supersededVersionPage } from "./redirects.mjs"
+import { oldAddressPage, REDIRECTS, RETIRED_WIDGETS, redirectFiles, redirectPage, redirectTarget, retiredWidgetPage } from "./redirects.mjs"
 
 test("each old path gets an index.html that sends to its target", () => {
   const files = redirectFiles("")
@@ -52,13 +52,12 @@ test("a target inside the site's own routes is a real route", () => {
   }
 })
 
-test("an older widget version's page sends the frame to its major's channel, with what Grist wrote in the address", () => {
-  const page = supersededVersionPage("v0")
+test("an address a widget had before sends the frame to the one it has, with what Grist wrote in the address", () => {
+  const page = oldAddressPage()
   const script = page.split("<script>")[1].split("</script>")[0]
   let sentTo
   runInNewContext(script, { location: { search: "?access=full&readonly=true", hash: "#a", replace: (url) => (sentTo = url) } })
   assert.equal(sentTo, "../v0/?access=full&readonly=true#a")
   // Its policy lets that script run, and nothing else.
   assert.ok(page.includes(`default-src 'none'; script-src 'sha256-${createHash("sha256").update(script).digest("base64")}'`))
-  assert.throws(() => supersededVersionPage("latest"))
 })

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Every catalog widget in one build, so that they share their files:
+// Every catalog widget in one build, so that they share their files: what
+// release.mjs publishes.
 //
-//   node scripts/widgets/build.mjs <out>
+//   node scripts/widgets/build.mjs [<out>]
 //
 //   <out>/a/                       the scripts, styles and fonts, each named by its content
 //   <out>/<slug>/v0/index.html     a widget's page, which names the files it needs; v0 is its address for good, whatever the version (ADR 0038)
@@ -9,12 +10,16 @@
 //   <out>/<slug>/v0/licenses.json, THIRD-PARTY-NOTICES.txt    for the files this page needs
 //   <out>/<slug>/v0/…              what the widget's public/ holds
 //
+// Without <out>, each widget's part goes in its own dist/, its page with the
+// files of a/ it loads: what check-widgets.mjs and `pnpm e2e:grist` read.
+//
 // What is a widget's own (its name, version, access and way to be saved) is
 // written in its page, never in a script: a new version renames no file, so
 // nobody downloads one again for it.
 import { createHash } from "node:crypto"
-import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
+import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -23,7 +28,7 @@ import { PLUGIN_API_FILE, shippedPluginApi } from "../../packages/create-grist-w
 import { savedPage, savedWhen, specAccess } from "../../packages/create-grist-widget/src/saved.mjs"
 import { cspPlugin, licencesPlugin, pluginApiPlugin } from "../../packages/create-grist-widget/src/vite.mjs"
 import { widgetViteConfig } from "../../widgets/_shared/vite.ts"
-import { declaredVersions } from "./dist.mjs"
+import { ADDRESS, declaredVersions } from "./dist.mjs"
 
 const WIDGETS_DIR = fileURLToPath(new URL("../../widgets", import.meta.url))
 
@@ -53,14 +58,14 @@ function reach(first, next) {
   return seen
 }
 
-/** Builds the widgets of `widgetsDir` in `outDir`, beside what is already there. */
+/** Builds the widgets of `widgetsDir` in `outDir`, beside what is already there. Resolves with `{ slug: files }`, the files of a/ each page loads, at once or later. */
 export async function buildWidgets({ outDir, widgetsDir = WIDGETS_DIR }) {
   const { build } = await import(createRequire(join(WIDGETS_DIR, "_shared/package.json")).resolve("vite"))
   const pluginApi = await shippedPluginApi()
   const apiFile = `a/${PLUGIN_API_FILE.replace(/\.js$/, "")}-${sha256(pluginApi.bytes, "hex").slice(0, 8)}.js`
   const pages = Object.entries(declaredVersions(widgetsDir)).map(([slug, version]) => {
     const dir = join(widgetsDir, slug)
-    return { slug, version, dir, folder: `${slug}/v0/`, id: join(dir, "v0/index.html").replace(/\\/g, "/") }
+    return { slug, version, dir, folder: `${slug}/${ADDRESS}/`, id: join(dir, ADDRESS, "index.html").replace(/\\/g, "/") }
   })
   const { plugins, resolve: { alias, dedupe }, build: options } = widgetViteConfig(pages[0].dir)
   delete alias["@"] // A widget's own folder: the catalog's don't use it.
@@ -112,12 +117,14 @@ export async function buildWidgets({ outDir, widgetsDir = WIDGETS_DIR }) {
     // Once everything is written, so a saved page holds the bytes the address serves.
     writeBundle(_options, bundle) {
       const text = (name) => String(bundle[name].type === "chunk" ? bundle[name].code : Buffer.from(bundle[name].source))
-      for (const { version, dir, folder, files } of pages) {
+      for (const page of pages) {
+        // Vite leaves out a script that only brings a style sheet, and one that only imports others: the page names those.
+        page.files = page.files.filter((name) => bundle[name])
+        const { version, dir, folder, files } = page
         if (existsSync(join(dir, "public"))) cpSync(join(dir, "public"), join(outDir, folder), { recursive: true })
         if (!savedWhen(dir)) continue
         const own = {
-          // Vite leaves out a script that only brings a style sheet, and one that only imports others: the page names those.
-          ...Object.fromEntries(files.filter((name) => bundle[name]).map((name) => [name, text(name)])),
+          ...Object.fromEntries(files.map((name) => [name, text(name)])),
           "index.html": text(`${folder}index.html`).replaceAll("../../a/", "./a/").replace(`./${apiFile}`, `./${PLUGIN_API_FILE}`),
           [PLUGIN_API_FILE]: text(apiFile),
           "THIRD-PARTY-NOTICES.txt": text(`${folder}THIRD-PARTY-NOTICES.txt`),
@@ -128,7 +135,7 @@ export async function buildWidgets({ outDir, widgetsDir = WIDGETS_DIR }) {
     },
   }
 
-  return build({
+  await build({
     configFile: false,
     root: widgetsDir,
     base: "./",
@@ -152,15 +159,20 @@ export async function buildWidgets({ outDir, widgetsDir = WIDGETS_DIR }) {
       },
     },
   })
+  return Object.fromEntries(pages.map(({ slug, files }) => [slug, [...files, apiFile].sort()]))
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [outDir] = process.argv.slice(2)
-  if (!outDir) {
-    console.error("Usage: node scripts/widgets/build.mjs <out>")
-    process.exit(2)
+  const out = process.argv[2] ? resolve(process.argv[2]) : mkdtempSync(join(tmpdir(), "grist-widgets-"))
+  const widgets = await buildWidgets({ outDir: out })
+  console.log(`${Object.keys(widgets).length} widgets, ${new Set(Object.values(widgets).flat()).size} files between them`)
+  if (!process.argv[2]) {
+    for (const [slug, files] of Object.entries(widgets)) {
+      const dist = join(WIDGETS_DIR, slug, "dist")
+      rmSync(dist, { recursive: true, force: true })
+      cpSync(join(out, slug, ADDRESS), dist, { recursive: true })
+      for (const file of files) cpSync(join(out, file), join(dist, file))
+    }
+    rmSync(out, { recursive: true })
   }
-  const { output } = await buildWidgets({ outDir: resolve(outDir) })
-  const pages = output.filter((f) => f.fileName.endsWith("/index.html")).length
-  console.log(`${pages} widgets, ${output.filter((f) => f.fileName.startsWith("a/")).length} files between them`)
 }

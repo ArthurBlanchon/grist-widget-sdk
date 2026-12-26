@@ -7,6 +7,8 @@
 
 import { createHash } from "node:crypto"
 
+import { ADDRESS } from "../widgets/dist.mjs"
+
 const REPO = "https://github.com/ArthurBlanchon/grist-widget-sdk/blob/main"
 
 /** The example widgets the site served at /examples/<id>/ until 0.8 (ADR 0023). */
@@ -97,25 +99,25 @@ custom widget's settings.</p>
 }
 
 /**
- * The page at a superseded widget version's address (ADR 0038): it sends a
- * Grist document's frame on to its major's channel, beside it. By script and
- * not by a refresh: Grist writes in the address what the widget may do
- * (`readonly`) and how to show it, and a refresh would drop it.
+ * The page at an address a widget had before (ADR 0038): a version's, or
+ * latest/. It sends a Grist document's frame on to the widget's one address,
+ * beside it. By script and not by a refresh: Grist writes in the address what
+ * the widget may do (`readonly`) and how to show it, and a refresh would drop it.
  */
-export function supersededVersionPage(channel) {
-  if (!/^v\d+$/.test(channel)) throw new Error(`not a major's channel: ${channel}`)
-  const script = `location.replace("../${channel}/" + location.search + location.hash)`
+export function oldAddressPage() {
+  const to = `../${ADDRESS}/`
+  const script = `location.replace("${to}" + location.search + location.hash)`
   const hash = createHash("sha256").update(script).digest("base64")
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; base-uri 'none'; form-action 'none'">
-<title>Newer version</title>
+<title>Moved</title>
 <meta name="robots" content="noindex">
 <script>${script}</script>
 </head>
-<body><p>A newer version replaced this one: <a href="../${channel}/">open it</a>.</p></body>
+<body><p>This widget is now <a href="${to}">at one address</a>.</p></body>
 </html>
 `
 }

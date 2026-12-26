@@ -1,27 +1,28 @@
-// Released widget versions (widget factory plan §7.3, ADR 0038).
+// The released widgets: the `widgets-dist` branch (ADR 0038). Each publication
+// (publish.yml) writes there, from one build of all of them (build.mjs):
 //
-// A catalog widget is released by raising the `version` in its package.json.
-// On a publication's merge to main, publish.yml builds each version
-// that isn't released yet, once, into the `widgets-dist` branch:
+//   a/<name>-<hash>    the scripts, styles and fonts they share, each named by
+//                      its content. Files are added, never changed or removed:
+//                      a page opened before still finds its own
+//   <slug>/v0/         the widget's newest version, in place of the one before:
+//                      its page, its CHANGELOG.md, and release.json (slug,
+//                      version, commit, released, this version's changelog
+//                      entry as `changes`, the `columns` it maps, and the
+//                      `files` of a/ it loads)
+//   <slug>/demo/       its demo document (demos.mjs)
+//   <slug>/<x.y.z>/    a version from before the widgets shared the site's
+//                      number, whole. Nothing is added there
 //
-//   widgets-dist/<slug>/<version>/   the build (relative URLs), the widget's
-//                                    CHANGELOG.md, and release.json (slug,
-//                                    version, commit, released, this
-//                                    version's changelog entry as `changes`,
-//                                    and the `columns` it maps)
-//
-// A released version is never rebuilt or replaced, and the branch keeps every
-// one. The site build (build-site.mjs) serves the newest version of each major,
-// at /widgets/<slug>/<version>/ and /widgets/<slug>/v<major>/ (the install URL,
-// ADR 0038), the newest of all at /widgets/<slug>/latest/, and builds
-// /widgets/<slug>/dev/ from the source being built (on main: what is merged, not
-// released yet). An older version's address leads to its major's channel
-// (supersededVersions).
+// The site build (build-site.mjs) serves a/, each v0/ and each demo as they
+// are. The address of a version from before leads to v0/, for each number of the
+// widget's changelog.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 export const RELEASE_BRANCH = "widgets-dist"
+/** A widget's one address, `/widgets/<slug>/v0/`: a name, which no version moves (ADR 0038). */
+export const ADDRESS = "v0"
 export const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/
 
 /** -1, 0 or 1, for two x.y.z versions. */
@@ -39,38 +40,23 @@ export function compareVersions(a, b) {
 /** The highest of `versions`, or null. */
 export const latestVersion = (versions) => [...versions].sort(compareVersions).at(-1) ?? null
 
+const directories = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => e.name) : [])
+
 /**
- * `{ "v<major>": version }`: the newest version of each major, the channel a
- * Grist document installs (ADR 0038). It gets every fix of its major and
- * never a breaking change, which takes a new major.
+ * `{ slug: { version, dir } }`: each widget's newest version in a checkout of
+ * widgets-dist, and its folder there. One the first publication hasn't put at
+ * v0/ yet is in the folder of its number.
  */
-export function majorChannels(versions) {
+export function releasedWidgets(distDir) {
   const out = {}
-  for (const v of [...versions].sort(compareVersions)) out[`v${SEMVER.exec(v)[1]}`] = v
-  return out
-}
-
-/** `{ version: "v<major>" }`: the versions a newer one of their major replaces on the site, and the channel each leads to (ADR 0038). */
-export function supersededVersions(versions) {
-  const channels = majorChannels(versions)
-  const out = {}
-  for (const v of versions) {
-    const channel = `v${SEMVER.exec(v)[1]}`
-    if (channels[channel] !== v) out[v] = channel
-  }
-  return out
-}
-
-/** `{ slug: [versions] }` released in a checkout of widgets-dist (or {} if none). */
-export function releasedVersions(distDir) {
-  if (!distDir || !existsSync(distDir)) return {}
-  const out = {}
-  for (const slug of readdirSync(distDir, { withFileTypes: true })) {
-    if (!slug.isDirectory() || slug.name.startsWith(".")) continue
-    const versions = readdirSync(join(distDir, slug.name), { withFileTypes: true })
-      .filter((v) => v.isDirectory() && SEMVER.test(v.name) && existsSync(join(distDir, slug.name, v.name, "index.html")))
-      .map((v) => v.name)
-    if (versions.length) out[slug.name] = versions.sort(compareVersions)
+  for (const slug of distDir ? directories(distDir) : []) {
+    const has = (folder) => existsSync(join(distDir, slug, folder, "index.html"))
+    if (has(ADDRESS)) {
+      out[slug] = { version: JSON.parse(readFileSync(join(distDir, slug, ADDRESS, "release.json"), "utf8")).version, dir: `${slug}/${ADDRESS}` }
+      continue
+    }
+    const version = latestVersion(directories(join(distDir, slug)).filter((v) => SEMVER.test(v) && has(v)))
+    if (version) out[slug] = { version, dir: `${slug}/${version}` }
   }
   return out
 }
@@ -88,13 +74,6 @@ export function declaredVersions(widgetsDir) {
     out[e.name] = version
   }
   return out
-}
-
-/** The declared versions not released yet: `[{ slug, version }]`. */
-export function unreleased(declared, released) {
-  return Object.entries(declared)
-    .filter(([slug, version]) => !(released[slug] ?? []).includes(version))
-    .map(([slug, version]) => ({ slug, version }))
 }
 
 /**

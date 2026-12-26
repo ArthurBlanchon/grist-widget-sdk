@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 
-import { catalogEntry, columnRows, gristWidgetId, gristWidgetList, readCatalog, readWidgets, recentChanges, section, writeSiteCatalog } from "./catalog.mjs"
+import { catalogEntry, columnRows, gristWidgetList, readCatalog, readWidgets, recentChanges, section, writeSiteCatalog } from "./catalog.mjs"
 import { listWidgets } from "./check-widgets.mjs"
 
 const SPEC = (status) => `---
@@ -80,12 +80,12 @@ test("the newest changelog entries, with their dates when headings have them", (
   assert.deepEqual(recentChanges("## 1.1.0 (2026-12-27)\n\nNo changes in this release.\n\n## 1.0.0\n\nb\n", 1).map((c) => c.version), ["1.0.0"])
 })
 
-test("an entry installs from its major's channel on gristwidgets.com, with the github.io copy beside it", () => {
+test("an entry installs from its one address on gristwidgets.com, with the github.io copy beside it", () => {
   const dir = widgetsDir({ board: { status: "beta", version: "2.3.1" } })
   const entry = catalogEntry("board", join(dir, "board"))
-  assert.equal(entry.channel, "v2")
-  assert.equal(entry.installUrl, "https://gristwidgets.com/widgets/board/v2/")
-  assert.equal(entry.alternateUrl, "https://arthurblanchon.github.io/grist-widget-sdk/widgets/board/v2/")
+  // Whatever its number.
+  assert.equal(entry.installUrl, "https://gristwidgets.com/widgets/board/v0/")
+  assert.equal(entry.alternateUrl, "https://arthurblanchon.github.io/grist-widget-sdk/widgets/board/v0/")
   assert.equal(entry.accessNote, "`full`: moving a card writes its Status.")
   assert.equal(entry.changes[0].version, "2.3.1")
 })
@@ -98,12 +98,12 @@ test("drafts and retired widgets are left out, the rest sorted by title", () => 
 test("Grist's list points at the origin serving it", () => {
   const dir = widgetsDir({ board: { status: "beta" } })
   const [entry] = gristWidgetList(readCatalog(dir), "https://arthurblanchon.github.io/grist-widget-sdk/")
-  assert.equal(entry.url, "https://arthurblanchon.github.io/grist-widget-sdk/widgets/board/v1/")
+  assert.equal(entry.url, "https://arthurblanchon.github.io/grist-widget-sdk/widgets/board/v0/")
   assert.equal(entry.accessLevel, "full")
   assert.equal(entry.published, true)
-  assert.equal(entry.widgetId, "@grist-widgets/board/v1")
+  assert.equal(entry.widgetId, "@grist-widgets/board/v0")
   assert.equal(entry.lastUpdatedAt, "2026-11-15T00:00:00.000Z")
-  assert.equal(entry.gristWidgetSdk.channel, "v1")
+  assert.equal(entry.gristWidgetSdk.channel, "v0")
   // As grist.ready() takes them: Grist holds whoever adds the widget to them.
   assert.deepEqual(entry.columns, [
     { name: "Title", type: "Text", optional: false, allowMultiple: false, description: "the card's title" },
@@ -111,47 +111,27 @@ test("Grist's list points at the origin serving it", () => {
     { name: "Value", type: "Numeric,Int", optional: true, allowMultiple: true, description: "summed, a series each" },
   ])
   // The spec may be ahead of the release its URL serves: the release's own win.
-  const released = [{ name: "Title", type: "Text", optional: false, allowMultiple: false, description: "" }]
-  const [served] = gristWidgetList(readCatalog(dir), "https://gristwidgets.com", { board: { v1: "1.2.0" } }, { board: released })
-  assert.deepEqual(served.columns, released)
+  const columns = [{ name: "Title", type: "Text", optional: false, allowMultiple: false, description: "" }]
+  const [served] = gristWidgetList(readCatalog(dir), "https://gristwidgets.com", { board: { version: "1.1.0", columns } })
+  assert.deepEqual(served.columns, columns)
+  assert.equal(served.gristWidgetSdk.version, "1.1.0")
 
   const out = mkdtempSync(join(tmpdir(), "site-"))
   writeSiteCatalog(out, "https://gristwidgets.com", { widgets: readWidgets(dir) })
-  assert.equal(JSON.parse(readFileSync(join(out, "grist-widgets.json"), "utf8"))[0].url, "https://gristwidgets.com/widgets/board/v1/")
+  assert.equal(JSON.parse(readFileSync(join(out, "grist-widgets.json"), "utf8"))[0].url, "https://gristwidgets.com/widgets/board/v0/")
   assert.equal(JSON.parse(readFileSync(join(out, "catalog.json"), "utf8"))[0].slug, "board")
 })
 
 // Grist looks a gallery widget's URL up by its widgetId each time a document
-// loads it: an id that moved to a new major would carry the document onto it.
-test("a new major leaves the documents on the previous one where they are", () => {
-  const dir = widgetsDir({ board: { status: "stable", version: "1.0.0" } })
-  const before = gristWidgetList(readWidgets(dir), "https://gristwidgets.com", { board: { v0: "0.9.0" } })
-  const after = gristWidgetList(readWidgets(dir), "https://gristwidgets.com", { board: { v0: "0.9.0", v1: "1.0.0" } })
-  const v0 = gristWidgetId("board", "v0")
-  assert.equal(before.find((w) => w.widgetId === v0).url, "https://gristwidgets.com/widgets/board/v0/")
-  assert.equal(after.find((w) => w.widgetId === v0).url, "https://gristwidgets.com/widgets/board/v0/")
-  // Still found by its id, but no longer offered in the gallery, named by its
-  // major in the creator panel, and without the new major's columns.
-  const old = after.find((w) => w.widgetId === v0)
-  assert.equal(old.published, false)
-  assert.equal(old.name, "board (v0)")
-  assert.equal(old.gristWidgetSdk.version, "0.9.0")
-  assert.equal(old.columns, undefined)
-  assert.deepEqual(after.filter((w) => w.published).map((w) => w.widgetId), ["@grist-widgets/board/v1"])
-})
-
-test("a retired widget's majors stay in Grist's list, unpublished; a draft never released isn't in it", () => {
-  const dir = widgetsDir({ old: { status: "retired" }, wip: { status: "draft" } })
-  const list = gristWidgetList(readWidgets(dir), "https://gristwidgets.com", { old: { v0: "0.3.0", v1: "1.2.0" } })
-  assert.deepEqual(list.map((w) => [w.widgetId, w.published]), [
-    ["@grist-widgets/old/v0", false],
-    ["@grist-widgets/old/v1", false],
+// loads it: a widget that left the list would show nothing there.
+test("a released widget stays in Grist's list, unpublished once retired; a draft never released isn't in it", () => {
+  const dir = widgetsDir({ old: { status: "retired" }, wip: { status: "draft" }, board: { status: "beta" } })
+  const list = gristWidgetList(readWidgets(dir), "https://gristwidgets.com", { old: { version: "0.3.0" } })
+  assert.deepEqual(list.map((w) => [w.widgetId, w.published, w.gristWidgetSdk.version]), [
+    ["@grist-widgets/board/v0", true, "1.2.0"],
+    ["@grist-widgets/old/v0", false, "0.3.0"],
   ])
-})
-
-test("a released widget whose folder is gone fails the list, rather than orphan its documents", () => {
-  const dir = widgetsDir({ board: { status: "beta" } })
-  assert.throws(() => gristWidgetList(readWidgets(dir), "https://gristwidgets.com", { gone: { v0: "0.1.0" } }), /gone/)
+  assert.throws(() => gristWidgetList(readWidgets(dir), "https://gristwidgets.com", { gone: { version: "0.1.0" } }), /gone/)
 })
 
 test("a folder without a spec isn't a widget", () => {

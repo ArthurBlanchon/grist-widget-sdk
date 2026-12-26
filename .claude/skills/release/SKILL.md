@@ -14,21 +14,20 @@ prepares, merges and launches; the maintainer approves. Never approve,
 reject or cancel a deployment, nor change a repository variable (a hook
 refuses these), never publish by hand, never add a token.
 
-1. **Branch from `main`,** then look for what no changeset tells. The green
-   `ci` run at its tip names the widgets that changed: each `widgets` job's log
-   has them
-   (`gh api repos/ArthurBlanchon/grist-widget-sdk/actions/jobs/<id>/logs | grep -A30 'Unreleased widget'`),
-   a stale demo included. One whose users would notice, with no changeset, gets
-   one, from its commits since its last version. A release of the site alone
-   takes one for `www`.
+1. **Branch from `main`,** then look for what no changeset tells: in the log
+   since the last release, a change of the SDK or of `widgets/_shared/` that a
+   widget's users would notice, and that no changeset names for that widget,
+   gets one. A release of the site alone takes one for `www`.
 2. **Version it all:** `pnpm run version-packages`. Read each entry as the
    person using it: what changed, for a widget's author what to do. A wrong
    one is fixed in its `.changeset/*.md`: reset, fix it, version again. The one
    everybody must read goes first in its section.
 3. **Open the pull request,** its body from
-   `node scripts/release/notes.mjs version-pr`. Add, for each `visual:` line in those logs, whether the diff
-   explains the change on screen; one it doesn't, the maintainer opens in the
-   jobs' screenshots.
+   `node scripts/release/notes.mjs version-pr`. Add, for each `visual:` line in the
+   logs of the `widgets` jobs of `main`'s last green `ci` run
+   (`gh api repos/ArthurBlanchon/grist-widget-sdk/actions/jobs/<id>/logs`),
+   whether the diff explains the change on screen; one it doesn't, the
+   maintainer opens in the jobs' screenshots.
 4. **The release review**
    ([independent-review.md](../../../docs/operations/independent-review.md#the-release-review)):
    bring the branch up to date with `main`; a fresh Opus subagent reads
@@ -66,8 +65,7 @@ refuses these), never publish by hand, never add a token.
 
      ```bash
      node packages/create-grist-widget/bin/create-grist-widget.mjs verify-release \
-       https://gristwidgets.com/widgets/<slug>/<version>/ \
-       --channel https://gristwidgets.com/widgets/<slug>/v0/ --version <version>
+       https://gristwidgets.com/widgets/<slug>/v0/ --version <version>
      ```
 
      and its page shows its entry.

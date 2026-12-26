@@ -11,19 +11,19 @@
 // and scripts/build-site.mjs, through writeSiteCatalog, writes
 // /widgets/catalog.json, the same list for agents and other tools, and
 // /widgets/grist-widgets.json, Grist's widget list, with each origin's install
-// URLs and an id per released major (ADR 0038). Only the site build knows the
-// released majors (from the release branch), so only it writes that list.
+// URLs (ADR 0038). Only the site build knows what is released (from the release
+// branch), so only it writes that list.
 //
 // Drafts and retired widgets are left out of the catalog (they stay in Grist's
-// list, unpublished, once released). The install URL is the newest
-// major's channel on gristwidgets.com, with the github.io copy as the
-// alternative (ADR 0038).
+// list, unpublished, once released). The install URL is on gristwidgets.com,
+// with the github.io copy as the alternative.
 
 import { mkdirSync, readFileSync, existsSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { CATEGORIES, changelogEntries, columnSpec, columnsSection, listWidgets, parseFrontMatter, WIDGETS_DIR } from "./check-widgets.mjs"
+import { ADDRESS } from "./dist.mjs"
 
 // The production origins (ADR 0031, decision 5): a publication passes the
 // repository's variables (publish.yml); unset, this repository's own.
@@ -80,7 +80,6 @@ export function catalogEntry(slug, dir = join(WIDGETS_DIR, slug)) {
   const changelog = join(dir, "CHANGELOG.md")
   const columns = columnRows(body)
   const columnsProse = columnsSection(body).prose
-  const channel = `v${pkg.version.split(".")[0]}`
   const path = `/widgets/${slug}/`
   return {
     slug,
@@ -99,10 +98,9 @@ export function catalogEntry(slug, dir = join(WIDGETS_DIR, slug)) {
     accessNote: section(body, "Access"),
     network: section(body, "Network") || null,
     version: pkg.version,
-    channel,
     path,
-    installUrl: `${ORIGINS.primary}${path}${channel}/`,
-    alternateUrl: `${ORIGINS.alternate}${path}${channel}/`,
+    installUrl: `${ORIGINS.primary}${path}${ADDRESS}/`,
+    alternateUrl: `${ORIGINS.alternate}${path}${ADDRESS}/`,
     source: `${SOURCE_URL}/${slug}`,
     changes: existsSync(changelog) ? recentChanges(readFileSync(changelog, "utf8")) : [],
   }
@@ -122,8 +120,8 @@ export function readCatalog(widgetsDir = WIDGETS_DIR) {
   return readWidgets(widgetsDir).filter((w) => LISTED.has(w.status))
 }
 
-/** The id of a widget's major channel in Grist's widget list (ADR 0038). */
-export const gristWidgetId = (slug, channel) => `@grist-widgets/${slug}/${channel}`
+/** A widget's id in Grist's widget list (ADR 0038). */
+export const gristWidgetId = (slug) => `@grist-widgets/${slug}/${ADDRESS}`
 
 /** A spec's columns in the form `grist.ready()` takes, which Grist's list takes too (ICustomWidget). */
 export const gristColumns = (columns) =>
@@ -135,76 +133,62 @@ export const gristColumns = (columns) =>
  *
  * Grist keeps a gallery widget's `widgetId` in the document, without its URL,
  * and looks the URL up in this list each time the document loads it
- * (grist-core's CustomWidgetGallery and WidgetFrame). So an id is a major
- * channel, never a widget: `@grist-widgets/<slug>/v<major>` (ADR 0038). Every
- * released major stays in the list for the documents that use it; only the
- * newest major of a listed widget is `published` (offered in the gallery).
+ * (grist-core's CustomWidgetGallery and WidgetFrame). So a released widget
+ * stays in the list for good, and only a listed one is `published` (offered in
+ * the gallery). One whose folder is gone fails: its id would vanish, and every
+ * document using it would go blank. A retired widget keeps its folder.
  *
- * `channels` is each widget's released majors, `{ v0: "0.4.2", v1: … }`
- * (majorChannels of the release branch). A widget with no released major is
- * listed on its declared one when it is beta or stable. A released widget
- * whose folder is gone fails: its ids would vanish, and every document using
- * them would go blank. A retired widget keeps its folder.
- *
- * `columns` is each widget's columns as its newest release recorded them
- * (release.json): the spec may be ahead of what its URL serves. The spec's
- * stand in for a release that recorded none.
+ * `released` is what the site serves, `{ slug: { version, columns } }`: the
+ * columns as its release recorded them (release.json), since the spec may be
+ * ahead. The spec's stand in for a release that recorded none. A listed widget
+ * not released yet is there too.
  */
-export function gristWidgetList(widgets, origin, channels = {}, columns = {}) {
+export function gristWidgetList(widgets, origin, released = {}) {
   const base = origin.replace(/\/$/, "")
   const known = new Set(widgets.map((w) => w.slug))
-  const orphans = Object.keys(channels).filter((slug) => !known.has(slug))
+  const orphans = Object.keys(released).filter((slug) => !known.has(slug))
   if (orphans.length) {
     throw new Error(
       `released widgets without a widgets/<slug>/ folder: ${orphans.join(", ")}. ` +
         "Their ids must stay in Grist's list (ADR 0038): keep the folder, with status: retired.",
     )
   }
-  return widgets.flatMap((w) => {
-    const released = channels[w.slug] ?? (LISTED.has(w.status) ? { [w.channel]: w.version } : {})
-    const asks = columns[w.slug] ?? gristColumns(w.columns)
-    const majors = Object.keys(released).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
-    return majors.map((channel) => {
-      const published = LISTED.has(w.status) && channel === majors.at(-1)
+  return widgets
+    .filter((w) => released[w.slug] || LISTED.has(w.status))
+    .map((w) => {
+      const { version = w.version, columns = gristColumns(w.columns) } = released[w.slug] ?? {}
       return {
-        // An older major says so: Grist names the widget a section uses by it.
-        name: published ? w.title : `${w.title} (${channel})`,
-        url: `${base}${w.path}${channel}/`,
-        widgetId: gristWidgetId(w.slug, channel),
-        published,
+        name: w.title,
+        url: `${base}${w.path}${ADDRESS}/`,
+        widgetId: gristWidgetId(w.slug),
+        published: LISTED.has(w.status),
         accessLevel: w.access,
-        // What Grist's AI tools map, before the widget runs. These are the
-        // newest release's: an older major lists none, as its own may differ.
-        ...(published && asks.length ? { columns: asks } : {}),
+        // What Grist's AI tools map, before the widget runs.
+        ...(columns.length ? { columns } : {}),
         // The SDK shows its own connecting screen until Grist is ready
         // (create-grist-widget's manifest says the same).
         renderAfterReady: false,
         description: w.description,
         authors: [{ name: "grist-widget-sdk", url: `${ORIGINS.primary}/widgets/` }],
-        lastUpdatedAt: published && w.changes[0]?.date ? `${w.changes[0].date}T00:00:00.000Z` : undefined,
+        lastUpdatedAt: w.changes[0]?.date ? `${w.changes[0].date}T00:00:00.000Z` : undefined,
         gristWidgetSdk: {
           schema: 1,
-          channel,
-          version: released[channel],
+          channel: ADDRESS,
+          version,
           repository: w.source,
           license: w.license ?? undefined,
         },
       }
     })
-  })
 }
 
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`
 
-/**
- * Writes catalog.json (the listed widgets) and grist-widgets.json (every
- * released major of every widget, see gristWidgetList) into `dir`, for
- * `origin`.
- */
-export function writeSiteCatalog(dir, origin, { widgets = readWidgets(), channels = {}, columns = {} } = {}) {
+/** Writes catalog.json (the listed widgets) and grist-widgets.json (see gristWidgetList) into `dir`, for `origin`. */
+export function writeSiteCatalog(dir, origin, { widgets = readWidgets(), released = {} } = {}) {
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, "catalog.json"), json(widgets.filter((w) => LISTED.has(w.status))))
-  writeFileSync(join(dir, "grist-widgets.json"), json(gristWidgetList(widgets, origin, channels, columns)))
+  writeFileSync(join(dir, "grist-widgets.json"), json(gristWidgetList(widgets, origin, released)))
 }
 
 function main(argv) {

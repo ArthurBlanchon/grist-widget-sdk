@@ -13,7 +13,7 @@ import { InlineText, Prose } from '@/components/catalog/text';
 
 // A page per catalog widget, from its SPEC.md, package.json and CHANGELOG.md
 // (scripts/widgets/catalog.mjs). It is /widgets/<slug>/: the widget's
-// channels, versions and demo are the folders beside it (scripts/build-site.mjs).
+// addresses and demo are the folders beside it (scripts/build-site.mjs).
 
 export const dynamicParams = false;
 
@@ -75,8 +75,8 @@ export default async function CatalogWidgetPage({ params }: Props) {
           </p>
           <CopyUrl url={widget.installUrl} label="Copy the install URL" />
           <p className="text-sm text-muted-foreground">
-            It takes every {widget.channel}.x release, fixes and new features; a breaking change
-            comes as a new major version, at a URL of its own. The same widget is also served at{' '}
+            It always opens the newest version: fixes and new features, and nothing that breaks
+            your document. The same widget is also served at{' '}
             <code className="text-xs">{widget.alternateUrl}</code>.
           </p>
           <div className="flex flex-wrap gap-2 pt-1">

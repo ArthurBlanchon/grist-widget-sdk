@@ -5,9 +5,9 @@ run-name: Publish at ${{ inputs.sha }}
 # (vars.RELEASE_AGENT) or the maintainer, from main, at the commit that
 # raises the site's version (apps/www/package.json), which the
 # publication's review read, once main's ci is green there, whatever merged
-# since. It releases the catalog widget versions that commit raises and the
-# site, at both origins, on the maintainer's approval of the `publication`
-# environment.
+# since. It releases the catalog's widgets and the site, under the one number
+# that commit raises, at both origins, on the maintainer's approval of the
+# `publication` environment.
 # Nothing else reaches the people using the site: `main` is dev, built by
 # its own Cloudflare project (dev.gristwidgets.com, SITE_TARGET=dev), never
 # by this workflow.
@@ -23,16 +23,16 @@ run-name: Publish at ${{ inputs.sha }}
 #     commit raises the site's version. One that doesn't publishes nothing:
 #     the run ends green with a warning, and never names the environment.
 #   - `build`: with read-only tokens and no secret, from the commit's
-#     tree: each widget version widgets-dist doesn't have and its demo
-#     (scripts/widgets/release.mjs, demos.mjs), then the production site
+#     tree: the widgets, unless widgets-dist has them at that number, and
+#     their demos (scripts/widgets/release.mjs, demos.mjs), then the production site
 #     twice (scripts/build-site.mjs, SITE_TARGET=production), github.io's
 #     into docs/ and gristwidgets.com's into root/. Each handed on as an
 #     archive with its sha256.
 #   - `brief`: the approval brief (scripts/release/approval-brief.mjs) in
 #     its summary, which the run page shows above "Review deployments":
-#     from this commit's scripts and a fresh widgets-dist with the
-#     digest-checked archive over it, as `publish` will check it,
-#     installing nothing, so no code the build ran writes it.
+#     from this commit's scripts, a fresh widgets-dist and the
+#     digest-checked archive, installing nothing, so no code the build ran
+#     writes it.
 #   - `publish`: in the `publication` environment, whose only reviewer is
 #     the maintainer and which only main may use, holding the deploy key.
 #     It installs nothing and runs no code of the repository's but the
@@ -167,7 +167,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter grist-widget-sdk build
 
-      - name: Build the widget versions widgets-dist doesn't have, and their demos
+      - name: Build the widgets into a copy of widgets-dist, and their demos
         id: release
         run: |
           set -euo pipefail
@@ -182,8 +182,12 @@ jobs:
           fi
           echo "Released: ${added:-none}. Demos: ${demos:-none}." | tee -a "$GITHUB_STEP_SUMMARY"
           git -C "$dist" add -A
-          git -C "$dist" diff --cached --name-only --no-renames -z > "$RUNNER_TEMP/changed"
-          if [ -s "$RUNNER_TEMP/changed" ]; then
+          if ! git -C "$dist" diff --cached --quiet; then
+            # Each widget's folder whole, since it takes the place of the one before, and what else is new.
+            {
+              git -C "$dist" ls-files -z -- '*/v0/*'
+              git -C "$dist" diff --cached --name-only --no-renames -z -- ':!*/v0/*'
+            } > "$RUNNER_TEMP/changed"
             tar -C "$dist" --null -T "$RUNNER_TEMP/changed" -czf "$RUNNER_TEMP/widgets-release.tgz"
             echo "digest=$(sha256sum "$RUNNER_TEMP/widgets-release.tgz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -234,8 +238,8 @@ jobs:
   # A job of its own: build ran the install, the widgets' builds and their
   # demos, any of which could rewrite the brief's script or its inputs.
   # This one installs nothing, checks out only what the brief reads at
-  # `sha`, and lays the archive over a fresh widgets-dist once its digest
-  # is build's: what `publish` will push.
+  # `sha`, and compares a fresh widgets-dist with the archive, once its
+  # digest is build's: what `publish` will push.
   brief:
     needs: [plan, build]
     runs-on: ubuntu-latest
@@ -281,14 +285,15 @@ jobs:
           path: widgets-dist
           persist-credentials: false
 
-      - name: The new versions over widgets-dist, from the archive build made
+      - name: The new versions, from the archive build made
         run: |
           set -euo pipefail
+          mkdir "$RUNNER_TEMP/new"
           [ "$(git -C widgets-dist rev-parse HEAD)" = "$BASE" ] || echo "::warning::widgets-dist moved since build read it ($BASE): publish will refuse this run" | tee -a "$GITHUB_STEP_SUMMARY"
           [ "$WIDGETS_CHANGED" = true ] || exit 0
           file="$RUNNER_TEMP/in/widgets-release.tgz"
           [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$WIDGETS_DIGEST" ] || { echo "::error::widgets-release.tgz is not the archive build made"; exit 1; }
-          tar -C widgets-dist -xzf "$file" --no-same-owner --no-same-permissions
+          tar -C "$RUNNER_TEMP/new" -xzf "$file" --no-same-owner --no-same-permissions
 
       # What it can't read, it says it couldn't, and never fails on that.
       - name: The approval brief
@@ -297,7 +302,7 @@ jobs:
           MAINTAINER: ${{ vars.MAINTAINER }}
           RELEASE_AGENT: ${{ vars.RELEASE_AGENT }}
           DEV_URL: ${{ vars.DEV_URL }}
-        run: node src/scripts/release/approval-brief.mjs widgets --dist widgets-dist
+        run: node src/scripts/release/approval-brief.mjs widgets --dist widgets-dist --new "$RUNNER_TEMP/new"
 
       - name: A warning, if the brief couldn't be written
         if: failure()
@@ -393,19 +398,21 @@ jobs:
           set -euo pipefail
           [ "$(git -C widgets-dist rev-parse HEAD)" = "$BASE" ] || { echo "::error::widgets-dist moved since build read it ($BASE): re-run all this run's jobs"; exit 1; }
 
-      - name: Add the new widget releases
+      - name: Release the widgets
         id: widgets
         run: |
           set -euo pipefail
           [ "$WIDGETS_CHANGED" = true ] || { echo "No widget version to release."; exit 0; }
-          accepted=$(node src/scripts/widgets/release-check.mjs "$RUNNER_TEMP/new" widgets-dist src/widgets "$SHA")
-          [ -n "$accepted" ] || { echo "The archive adds nothing to widgets-dist."; exit 0; }
+          accepted=$(node src/scripts/widgets/release-check.mjs "$RUNNER_TEMP/new" widgets-dist src "$SHA")
+          [ -n "$accepted" ] || { echo "::error::nothing was checked"; exit 1; }
           cd widgets-dist
+          # The archive holds every widget's, whole: checked above.
+          rm -rf -- */v0
           cp -R "$RUNNER_TEMP/new"/. .
           git add -A
           git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit --no-verify -q -m "Release $(echo $accepted)" -m "From $SHA, site $VERSION."
+            commit --no-verify -q -m "Release the widgets $VERSION" -m "From $SHA."
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "Released: $(echo $accepted)" >> "$GITHUB_STEP_SUMMARY"
 

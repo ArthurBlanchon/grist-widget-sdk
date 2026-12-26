@@ -93,8 +93,8 @@ gh api -X POST repos/ArthurBlanchon/grist-widget-sdk/actions/workflows/real-gris
   -f ref=<branch> -f 'inputs[grist]=stable'
 ```
 
-Whoever launched it reads it. The gallery step fails until a new widget or
-major is published. A failure on the pinned image is a regression. On
+Whoever launched it reads it. The gallery step fails until a new widget is
+published. A failure on the pinned image is a regression. On
 `stable`: read the run's summary and screenshots, reproduce with
 `pnpm e2e:grist widgets/<slug>` and `node scripts/real-grist/record.mjs
 --check` under `GRIST_IMAGE=gristlabs/grist:stable`, and fix before the pin

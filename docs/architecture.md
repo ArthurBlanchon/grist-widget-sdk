@@ -100,13 +100,13 @@ origins, GitHub Pages and Cloudflare Pages
 ([ADR 0001](./decisions/0001-two-site-origins.md),
 [site deploy](./operations/site-deploy.md)). It contains:
 - the docs, from `apps/www`;
-- each catalog widget at `/widgets/<slug>/`, its channels and its demo page;
+- each catalog widget at `/widgets/<slug>/`, with its demo page;
 - grist-static.
 
 `apps/www` does not depend on `grist-widget-sdk`, so an SDK change cannot
 break the docs deploy.
 
-## The catalog, its channels and the template
+## The catalog and the template
 
 - **The catalog** is `widgets/<slug>/`, one `SPEC.md` each, with the shared
   shadcn UI in `widgets/_shared/` ([ADR 0007](./decisions/0007-widget-factory.md),
@@ -119,12 +119,13 @@ break the docs deploy.
   as one shadcn registry item, `/r/grist.json`, for a widget made from the
   template: what `grist/` imports, written by the site's build
   (`scripts/widgets/registry.mjs`).
-- **A release is built once** into the `widgets-dist` branch, which keeps
-  every one. The site, the packages and the widgets share its number. A
-  document installs `/v0/`, the widget's address for good, which serves the
-  newest release; an older one's address leads there, and `/dev/` serves
-  `main` ([ADR 0038](./decisions/0038-one-number-one-address.md)). Each release
-  carries everything it runs, Grist's plugin API included
+- **A release is one build** of every widget, which share their files
+  (`scripts/widgets/build.mjs`), into the `widgets-dist` branch
+  (`scripts/widgets/dist.mjs`). The site, the packages and the widgets have
+  its number. A document installs `/v0/`, the widget's address for good, which
+  serves the newest release; an address of before leads there, and `/dev/`
+  serves `main` ([ADR 0038](./decisions/0038-one-number-one-address.md)). A
+  release carries everything it runs, Grist's plugin API included
   ([ADR 0016](./decisions/0016-widget-csp.md)).
 - **The template is the only external widget the factory checks:**
   `template-canary.yml` scaffolds it from the published CLI and deploys it

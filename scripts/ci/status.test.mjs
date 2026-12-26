@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { auditLines, capped, distVersions, itemLine, raised, releaseWaits as waits, repoFrom, triggers } from "./status.mjs"
+import { auditLines, capped, itemLine, notesByPackage, raised, releaseWaits as waits, repoFrom, triggers } from "./status.mjs"
 
 const SHA = "c77e2dd300550f610537e6d9772ff51f92dd6907"
 // As GitHub reports a dispatched run: its title is its run-name, its commit main's tip at launch.
@@ -55,15 +55,8 @@ test("a workflow only another one calls is told apart by its triggers", () => {
   assert.deepEqual(triggers("on: [push, pull_request]\n"), ["push", "pull_request"])
 })
 
-test("widgets-dist's versions, the repository and the audit, as GitHub, git and pnpm give them", () => {
-  const tree = [
-    { path: "map", type: "tree" },
-    { path: "map/0.3.5", type: "tree" },
-    { path: "map/v0", type: "tree" },
-    { path: "map/0.3.5/index.html", type: "blob" },
-    { path: "gantt/1.0.0-beta.1", type: "tree" },
-  ]
-  assert.deepEqual(distVersions(tree), { map: ["0.3.5"], gantt: ["1.0.0-beta.1"] })
+test("the notes waiting, the repository and the audit, as git, GitHub and pnpm give them", () => {
+  assert.deepEqual(notesByPackage(`"grist-widget-sdk": minor\n"@grist-widgets/gantt": patch\n'@grist-widgets/gantt': patch\nA title: not a patch\n`), ["gantt 2", "grist-widget-sdk 1"])
   assert.equal(repoFrom("https://github.com/o/r.git"), "o/r")
   assert.equal(repoFrom("git@github.com:o/r"), "o/r")
   assert.equal(repoFrom("http://local_proxy@127.0.0.1:1234/git/o/r"), "o/r")

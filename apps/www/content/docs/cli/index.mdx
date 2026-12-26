@@ -348,7 +348,9 @@ a file to copy. It sets up React, Tailwind, the `@` alias and Vitest
   and notice files).
 
 A widget that a Grist document can hold, instead of its address, says so in
-its `SPEC.md`: `saved: on a click`, or `saved: by itself`. The build then also
+its `SPEC.md`: `saved: on a click`, or `saved: by itself`. Its settings then
+offer to save it there, and [bring it up to
+date](/docs/sdk/guide/saved-in-the-document#save-it-there). The build also
 writes `dist/saved.json`: the whole widget in one page, compressed, with its
 `version` and the `sha256` of its `html`. That page has nowhere to fetch a
 file from, so the build stops on a second script (`lazy()`) or an image it

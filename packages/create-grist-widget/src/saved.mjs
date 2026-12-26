@@ -52,6 +52,15 @@ new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip
 })
 `
 
+/**
+ * What only the save knows, for it to fill in (grist-widget-sdk's
+ * packages/core/src/app/saved.ts): the widget's site, which the page asks for
+ * a newer version; and its address, then the time. Outside the script's text,
+ * which its hash fixes.
+ */
+const SITE = "https://site.invalid"
+const SAVED_FROM = 'data-saved=""'
+
 /** What every build writes beside its one script and its one style sheet. */
 const KNOWN = ["index.html", PLUGIN_API_FILE, "licenses.json", "THIRD-PARTY-NOTICES.txt"]
 
@@ -74,11 +83,11 @@ export function savedPage(files, extra = {}) {
     if (!page.includes(tag)) throw new Error(`saved: the built index.html has no ${tag}`)
     page = page.replace(tag, () => by)
   }
-  swap(widgetCsp(extra), savedCsp(extra, `sha256-${sha256(script, "base64")}`))
+  swap(widgetCsp(extra), savedCsp(extra, `sha256-${sha256(script, "base64")}`, SITE))
   swap(`<script type="module" crossorigin src="./${js[0]}"></script>`, "")
   if (css.length) swap(`<link rel="stylesheet" crossorigin href="./${css[0]}">`, "")
   // The page starts where it loaded the plugin API, once its elements are there.
-  swap(`<script src="./${PLUGIN_API_FILE}"></script>`, `<script>${script}</script>`)
+  swap(`<script src="./${PLUGIN_API_FILE}"></script>`, `<script ${SAVED_FROM}>${script}</script>`)
   return page
 }
 

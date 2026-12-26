@@ -139,7 +139,8 @@ export type UseGristResult<TMapped = Record<string, unknown>> = GristApi & {
   optionsIssue: string | null
 }
 
-type GristContextValue = { runtime: GristRuntime; api: GristApi }
+/** @internal */
+export type GristContextValue = { runtime: GristRuntime; api: GristApi }
 
 const GristContext = createContext<GristContextValue | null>(null)
 GristContext.displayName = "GristContext"

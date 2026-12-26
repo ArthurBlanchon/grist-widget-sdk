@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 
 import { useChromeMessages } from "../sdk/chrome-messages"
+import { savedNow } from "./chrome/about-saved"
 import { tokens } from "./chrome/tokens"
 import { afterListeners, submitFormsInBlockedFrame } from "./form-submission"
+import { PAGE, SAVED } from "./saved"
 
-/** What a blocked link says: its address is copied, or is there to copy, or it has none to open elsewhere. */
-type Notice = { said: "linkCopied" | "linkBlocked" } | { said: "linkAddress"; address: string }
+/** What a blocked link says: its address is copied, or is there to copy, or it has none to open elsewhere. Or `text`, first, right after the widget was saved. */
+type Notice = { said: "linkCopied" | "linkBlocked" } | { said: "linkAddress"; address: string } | { text: string }
 
 /**
  * What a widget saved in the document does in the browser's place. Grist
@@ -18,7 +20,8 @@ type Notice = { said: "linkCopied" | "linkBlocked" } | { said: "linkAddress"; ad
  */
 export function BlockedFrame() {
   const { locale, t } = useChromeMessages()
-  const [notice, setNotice] = useState<Notice | null>(null)
+  // Said to whoever opens it within the minute: they saw the widget reload.
+  const [notice, setNotice] = useState<Notice | null>(() => (SAVED && Date.now() - (PAGE.at ?? 0) < 60_000 ? { text: savedNow(locale) } : null))
   const box = useRef<HTMLParagraphElement>(null)
 
   useEffect(() => {
@@ -60,11 +63,11 @@ export function BlockedFrame() {
         boxShadow: "0 4px 12px rgb(0 0 0 / 0.15)",
         fontSize: "0.875rem",
         overflowWrap: "anywhere",
-        // Over a dialog that stops the clicks on the rest of the page.
-        pointerEvents: "auto",
+        // An address can be selected, even over a dialog that stops the clicks on the rest of the page. Else, what is under the notice stays within reach.
+        pointerEvents: "address" in notice ? "auto" : "none",
       }}
     >
-      {t[notice.said]} {notice.said === "linkAddress" ? <span style={{ userSelect: "all" }}>{notice.address}</span> : null}
+      {"text" in notice ? notice.text : t[notice.said]} {"address" in notice ? <span style={{ userSelect: "all" }}>{notice.address}</span> : null}
     </p>,
     document.body
   )

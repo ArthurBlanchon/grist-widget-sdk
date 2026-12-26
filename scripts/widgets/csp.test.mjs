@@ -61,7 +61,7 @@ test("the build and the check read csp: the same way", () => {
   assert.equal(specCsp("\uFEFF---\r\ncsp: connect-src https://api.example.com\r\n---\r\n# A\r\n"), "connect-src https://api.example.com")
 })
 
-test("in a document, a widget reaches only what its spec adds, and a build with a file to fetch is refused", () => {
+test("in a document, a widget reaches its site and what its spec adds, and a build with a file to fetch is refused", () => {
   const files = {
     "index.html": `<meta content="${widgetCsp()}" /><script type="module" crossorigin src="./assets/index.js"></script><script src="./${PLUGIN_API_FILE}"></script>`,
     [PLUGIN_API_FILE]: "var grist",
@@ -71,14 +71,14 @@ test("in a document, a widget reaches only what its spec adds, and a build with 
   const policy = (html) => directives(html.split('"')[1])
   const page = savedPage(files)
   assert.ok(!page.includes("'self'"))
-  assert.deepEqual(policy(page)["connect-src"], ["'none'"])
+  assert.deepEqual(policy(page)["connect-src"], ["https://site.invalid"])
   // One script, the build in it: the hash covers all it runs, so the same script with another build is refused.
   assert.equal(page.split("<script").length, 2)
-  const script = createHash("sha256").update(page.slice(page.indexOf("<script>") + "<script>".length, page.lastIndexOf("</script>"))).digest("base64")
+  const script = createHash("sha256").update(page.slice(page.indexOf(">", page.indexOf("<script")) + 1, page.lastIndexOf("</script>"))).digest("base64")
   assert.deepEqual(policy(page)["script-src"], [`'sha256-${script}'`, "blob:"])
   const { extra } = parseCspExtra("connect-src grist")
   const withGrist = { ...files, "index.html": files["index.html"].replace(widgetCsp(), widgetCsp(extra)) }
-  assert.deepEqual(policy(savedPage(withGrist, extra))["connect-src"], ["https:", "http:"])
+  assert.deepEqual(policy(savedPage(withGrist, extra))["connect-src"], ["https://site.invalid", "https:", "http:"])
   assert.throws(() => savedPage({ ...files, "assets/later.js": "2" }), /later\.js/)
 })
 

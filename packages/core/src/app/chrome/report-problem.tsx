@@ -2,7 +2,9 @@ import { Component, createContext, useContext, useId, type CSSProperties, type R
 
 import { useChromeMessages } from "../../sdk/chrome-messages"
 import { httpUrl } from "../../sdk/helpers/http-url"
-import { pageStyle, tokens } from "./tokens"
+import { PAGE, SAVED } from "../saved"
+import { SavedInDocument } from "./about-saved"
+import { BUTTON_CSS, pageStyle, tokens } from "./tokens"
 
 /**
  * The widget's `reportUrl` (its declaration's), checked: http(s) only. The
@@ -26,17 +28,18 @@ export function ReportProblemLink({ style }: { style?: CSSProperties }) {
   )
 }
 
-/** "About this widget", last in its Settings view: today, where to report a problem. Nothing without a `reportUrl`. */
+/** "About this widget", last in its Settings view: where it lives, when a document can hold it, and where to report a problem. */
 export function AboutWidget() {
   const { t } = useChromeMessages()
   const titleId = useId()
-  if (!useContext(ReportUrlContext)) return null
+  if (!useContext(ReportUrlContext) && !SAVED) return null
   return (
     <section aria-labelledby={titleId} style={ABOUT}>
       <h2 id={titleId} style={ABOUT_TITLE}>
         {t.aboutWidget}
       </h2>
-      <ReportProblemLink style={{ display: "inline-block", lineHeight: "24px" }} />
+      {SAVED ? <SavedInDocument /> : null}
+      <ReportProblemLink style={{ display: "inline-block", marginTop: SAVED ? "0.5rem" : 0, lineHeight: "24px" }} />
     </section>
   )
 }
@@ -53,7 +56,7 @@ type CrashState = { crashed: boolean }
  * outside React (`reportError`), so a test runner (renderWithGrist), the
  * real-Grist check and the browser's console see it as before.
  */
-export class WidgetCrashBoundary extends Component<{ children: ReactNode }, CrashState> {
+export class WidgetCrashBoundary extends Component<{ inSettings?: boolean; children: ReactNode }, CrashState> {
   state: CrashState = { crashed: false }
 
   static getDerivedStateFromError(): CrashState {
@@ -70,11 +73,11 @@ export class WidgetCrashBoundary extends Component<{ children: ReactNode }, Cras
 
   render() {
     if (!this.state.crashed) return this.props.children
-    return <CrashScreen />
+    return <CrashScreen inSettings={this.props.inSettings} />
   }
 }
 
-function CrashScreen() {
+function CrashScreen({ inSettings }: { inSettings?: boolean }) {
   const { locale, t } = useChromeMessages()
   return (
     <div role="alert" lang={locale} style={{ ...pageStyle, padding: "1.5rem", gap: "0.75rem", color: tokens.foreground }}>
@@ -86,6 +89,13 @@ function CrashScreen() {
         </button>
         <ReportProblemLink />
       </div>
+      {/* Its settings can't be opened from here, and no fix reaches a saved widget by itself. In the settings, "About this widget" is just below. */}
+      {SAVED && PAGE.at && !inSettings ? (
+        <div style={{ fontSize: "0.875rem" }}>
+          <style>{BUTTON_CSS}</style>
+          <SavedInDocument />
+        </div>
+      ) : null}
     </div>
   )
 }

@@ -1,10 +1,60 @@
 ---
 title: "A widget saved in the document"
-description: "What the browser refuses a widget whose HTML Grist keeps in the document, and what to do instead."
+description: "Save a widget in the document instead of its address, what the browser then refuses it, and what to do instead."
 ---
 
 Grist 1.7.22 can keep a widget's whole HTML in the document, rather than an
-address to load it from. It then runs in a closed frame
+address to load it from. The widget then works without its site, in every
+copy of the document.
+
+## Save it there
+
+A widget whose `SPEC.md` says `saved: on a click` or `saved: by itself` (see
+[the build](/docs/cli#the-build)) ends its settings with its version, and
+**Save in the document**. Once saved, the same place looks for an update,
+installs it, and returns the widget to its address. Each is one change of the
+document, which one Undo takes back; the mapping, the settings and the access
+stay. It needs full access: a widget that only reads is given it for that, and
+the save lowers it again.
+
+Saving reaches every copy of the widget at its address, on any page of the
+document; updating or returning, those saved together. The screen a widget
+shows when it stops working offers the update and the return too.
+
+- **It keeps its version** until someone installs a newer one, a security fix
+  included. After a new major, its address is that major's: `/v0/` becomes
+  `/v1/`.
+- **Give the widget its own button** to its settings, calling
+  [`w.openConfiguration()`](/docs/sdk/guide/widget-options): in the document,
+  Grist's **Open configuration** does nothing.
+- **An older Grist shows nothing in its place.** Before opening the document
+  in a Grist older than 1.7.22, return the widget to its address.
+- **It weighs in the document:** a few hundred kilobytes, sent at each
+  opening, and as much again in the document's history at each setting saved.
+
+A script or an agent does the same with the document's API. `section` is a
+custom widget's row in `_grist_Views_section`, already added by its address:
+
+```js title="save.mjs"
+const [grist, doc, section] = process.argv.slice(2) // https://docs.getgrist.com <document id> <section>
+const api = async (path, body) => {
+  const headers = { Authorization: `Bearer ${process.env.GRIST_API_KEY}`, "Content-Type": "application/json" }
+  const answer = await fetch(`${grist}/api/docs/${doc}/${path}`, { headers, ...(body && { method: "POST", body: JSON.stringify(body) }) })
+  if (!answer.ok) throw new Error(await answer.text())
+  return answer.json()
+}
+const { records } = await api(`sql?q=${encodeURIComponent(`select options from _grist_Views_section where id = ${Number(section)}`)}`)
+const options = JSON.parse(records[0].fields.options)
+const address = JSON.parse(options.customView).url // ends with "/"
+const { html } = await (await fetch(`${address}saved.json`)).json()
+// The page's room for its site, in its policy, then for its address and the time.
+const page = html.replace("https://site.invalid", new URL(address).origin).replace('data-saved="', `$&${address} ${Date.now()}`)
+await api("apply", [["UpdateRecord", "_grist_Views_section", Number(section), { parentKey: "creator", options: JSON.stringify({ ...options, html: page }) }]])
+```
+
+## What the browser refuses it there
+
+It runs in a closed frame
 (`sandbox="allow-scripts"`), without an origin: it can't read Grist's page,
 nor another widget. The browser also refuses it what is below, often with a
 line in the console only.

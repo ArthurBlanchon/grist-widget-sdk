@@ -20,6 +20,17 @@ export const tokens = {
   radius: token("radius", "0.625rem"),
 } as const
 
+/** The settings view's buttons, and those of "About this widget" on the crash screen. */
+export const BUTTON_CSS = `.gws-settings-button {
+  justify-self: start; white-space: nowrap; padding: 0.375rem 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: ${tokens.radius};
+  background: transparent; color: ${tokens.foreground}; font: inherit; font-weight: 500; cursor: pointer;
+}
+.gws-settings-button:disabled { opacity: 0.5; cursor: default; }
+.gws-settings-button:enabled:hover { background: var(--accent, rgb(0 0 0 / 0.05)); }
+.gws-settings-button:focus-visible { outline: 2px solid var(--ring, ${tokens.foreground}); outline-offset: 2px; }
+`
+
 export const pageStyle: CSSProperties = {
   boxSizing: "border-box",
   display: "flex",

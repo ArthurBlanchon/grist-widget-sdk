@@ -113,7 +113,6 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
 
   /** Puts a picked-up card back where it was picked up. */
   function putBack(card: Card, from: Card) {
-    focusAfterMove.current = { id: card.id, status: from.status }
     const back = t("putBack", { title: card.title, status: from.status || t("noStatus") })
     if (card.status === from.status && card.position === from.position && card.lane === from.lane) return tellPlace(card, back)
     follow(card, from.status, place(card, from.status, from.position, from.lane), back)

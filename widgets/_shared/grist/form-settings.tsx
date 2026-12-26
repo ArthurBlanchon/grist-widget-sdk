@@ -3,7 +3,7 @@ import { useEffect, useState } from "react"
 import { useGrist, useMessages, type GristColumnInfo } from "grist-widget-sdk"
 
 import type { Field } from "./fields"
-import { messages } from "./messages"
+import { formMessages } from "./form-messages"
 
 /**
  * A row's form (form.tsx, record-sheet.tsx) as the widget's settings set it
@@ -48,7 +48,7 @@ export type TableColumns = { columns: ReadonlyMap<string, GristColumnInfo>; read
  * with its first value.
  */
 export function useTableColumns(listColumns: (tableId: string) => Promise<GristColumnInfo[]>, tableId: string | null | undefined, version: unknown = 0): TableColumns {
-  const g = useMessages(messages)
+  const g = useMessages(formMessages)
   const writing = useGrist().actionStatus === "running"
   const [read, setRead] = useState<{ tableId: string; version: unknown; columns: ReadonlyMap<string, GristColumnInfo> } | null>(null)
   useEffect(() => {

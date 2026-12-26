@@ -16,7 +16,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, Di
 
 import type { FieldControlProps } from "./field"
 import { FilePreview, FileThumb, kindOf, sent, useFileNames, useFiles } from "./files"
-import { messages } from "./messages"
+import { filesMessages } from "./files-messages"
 
 /** A cell with more files shows these, and the rest when asked. */
 const SHOWN = 12
@@ -47,7 +47,7 @@ export function FilesField({
   /** Files are on their way that this field didn't start: sent before the row was left. */
   arriving?: boolean
 }) {
-  const t = useMessages(messages)
+  const t = useMessages(filesMessages)
   const { fetchAttachmentBlob, getAttachmentUrl, uploadAttachment } = useGrist()
   const fetchBlob = useCallback(
     async (file: number) => {
@@ -110,8 +110,8 @@ export function FilesField({
     if (--running.current === 0) onBusy?.(false)
   }
 
-  // Files sent before the row was left, still on their way.
-  const waiting = arriving && pending.length === 0
+  // With none sent from here, those sent before the row was left are still on their way: their names went with it.
+  const coming = arriving && pending.length === 0 ? [{ key: 0, name: "" }] : pending
 
   const remove = (gone: number) => onChange(ids.filter((n) => n !== gone).map(String))
 
@@ -159,7 +159,7 @@ export function FilesField({
       onPaste={disabled ? undefined : paste}
       className="@container flex flex-col gap-2 rounded-lg outline-dashed outline-2 outline-offset-4 outline-transparent transition-colors data-over:bg-accent data-over:outline-primary"
     >
-      {ids.length + pending.length > 0 || waiting ? (
+      {ids.length + coming.length > 0 ? (
         <ul className="grid grid-cols-2 gap-2 @3xs:grid-cols-4 @lg:grid-cols-6">
           {shown.map((file) => (
             <li key={file} className="relative min-w-0">
@@ -186,7 +186,7 @@ export function FilesField({
               )}
             </li>
           ))}
-          {pending.map((p) => (
+          {coming.map((p) => (
             <li key={`up-${p.key}`} className="flex min-w-0 flex-col gap-1" aria-busy>
               <span className="flex aspect-square w-full items-center justify-center rounded-md bg-muted">
                 <Loader2Icon className="size-4 animate-spin text-muted-foreground" aria-hidden />
@@ -194,13 +194,6 @@ export function FilesField({
               <span className="truncate text-xs text-muted-foreground">{p.name}</span>
             </li>
           ))}
-          {waiting ? (
-            <li className="flex min-w-0 flex-col gap-1" aria-busy>
-              <span className="flex aspect-square w-full items-center justify-center rounded-md bg-muted">
-                <Loader2Icon className="size-4 animate-spin text-muted-foreground" aria-hidden />
-              </span>
-            </li>
-          ) : null}
         </ul>
       ) : disabled ? (
         <p className="text-sm text-muted-foreground">{labels.none}</p>
@@ -234,7 +227,7 @@ export function FilesField({
       )}
 
       <p role="status" className="sr-only">
-        {pending.length || waiting ? t("filesUploading", { n: pending.length || 1 }) : ""}
+        {coming.length ? t("filesUploading", { n: coming.length }) : ""}
       </p>
       {problems.map((problem) => (
         <p key={problem} role="alert" className="text-xs text-destructive">

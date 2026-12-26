@@ -21,7 +21,7 @@ import { ArrowDownIcon, ArrowUpIcon, SettingsIcon, Undo2Icon } from "lucide-reac
 
 import { fieldOf } from "./fields"
 import { fieldRules, readFormFields, useTableColumns } from "./form-settings"
-import { messages as shared } from "./messages"
+import { settingsMessages } from "./settings-messages"
 import { COLOURS, idsIn, onOff, taken, valuesIn, type AnySetting, type Colour, type LineSetting, type ListItem, type NumberSetting, type Settings, type TextSetting } from "./settings"
 import { useLeaving } from "./use-leaving"
 
@@ -41,7 +41,7 @@ type Drawn = {
   save: (patch: Record<string, unknown>) => void
   refused: string | null
   t: GristTranslate
-  g: GristTranslate<keyof (typeof shared)["en"]>
+  g: GristTranslate<keyof (typeof settingsMessages)["en"]>
 }
 
 /** The widget's `Settings`, to export next to its `App`. */
@@ -49,7 +49,7 @@ export function settingsView<S extends Readonly<Record<string, AnySetting<string
   return function Settings() {
     const w = useGrist()
     const t = useMessages(settings.messages)
-    const g = useMessages(shared)
+    const g = useMessages(settingsMessages)
     const [refused, setRefused] = useState<{ at: string; why: string } | null>(null)
     // What is on its way to Grist shows already: a second change is made over the first.
     const [saving, setSaving] = useState<readonly Record<string, unknown>[]>([])
@@ -95,13 +95,16 @@ export function settingsView<S extends Readonly<Record<string, AnySetting<string
   }
 }
 
+/** The name of a button that is a sign alone, for a screen reader and for the mouse. */
+const named = (name: string) => ({ "aria-label": name, title: name })
+
 /** The widget's own way to its settings, where it has room for one; none in a document open read-only. */
 export function SettingsButton() {
   const w = useGrist()
-  const g = useMessages(shared)
+  const g = useMessages(settingsMessages)
   if (w.readOnly) return null
   return (
-    <Button variant="ghost" size="icon-sm" title={g("settings")} aria-label={g("settings")} aria-expanded={w.configurationOpen} onClick={w.openConfiguration}>
+    <Button variant="ghost" size="icon-sm" {...named(g("settings"))} aria-expanded={w.configurationOpen} onClick={w.openConfiguration}>
       <SettingsIcon aria-hidden="true" />
     </Button>
   )
@@ -159,8 +162,7 @@ function Line({ setting, at, locked, options, save, refused, t, g }: Drawn & { s
           <Button
             size="icon-xs"
             variant="ghost"
-            aria-label={g("settingReset", { name: label })}
-            title={g("settingReset", { name: label })}
+            {...named(g("settingReset", { name: label }))}
             onClick={() => {
               setIssue(null)
               change(setting.default)
@@ -277,16 +279,6 @@ function expected({ whole, min, max }: NumberSetting<string, number | null>, g: 
   return g(whole ? "notInteger" : "notNumber")
 }
 
-const DOTS: Record<Colour, string> = {
-  "category-1": "bg-category-1",
-  "category-2": "bg-category-2",
-  "category-3": "bg-category-3",
-  "category-4": "bg-category-4",
-  "category-5": "bg-category-5",
-  "category-6": "bg-category-6",
-  none: "bg-muted-foreground/50",
-}
-
 function Palette({ name, value, locked, onChange, g }: { name: string; value: Colour | null; locked: boolean; onChange: (value: Colour | null) => void } & Pick<Drawn, "g">) {
   return (
     <div role="group" aria-label={name} className="flex flex-wrap items-center gap-1">
@@ -300,12 +292,11 @@ function Palette({ name, value, locked, onChange, g }: { name: string; value: Co
           variant="outline"
           className="aria-pressed:ring-2 aria-pressed:ring-ring"
           aria-pressed={value === id}
-          aria-label={g(COLOURS[id])}
-          title={g(COLOURS[id])}
+          {...named(g(COLOURS[id][0]))}
           disabled={locked}
           onClick={() => onChange(id)}
         >
-          <span aria-hidden="true" className={cn("size-3 rounded-full", DOTS[id])} />
+          <span aria-hidden="true" className={cn("size-3 rounded-full", COLOURS[id][1])} />
         </Button>
       ))}
     </div>
@@ -392,7 +383,7 @@ function Items({ setting, hint, items, placed = false, locked, options, save, re
         </li>
         {(all ? listed : listed.slice(0, LISTED)).map(({ id, name, dot, fixed }, index) => {
           const shown = placed || !hidden.includes(id)
-          const named = (what: string) => ({ "aria-label": g("itemSetting", { name, setting: what }), title: g("itemSetting", { name, setting: what }) })
+          const control = (setting: string) => named(g("itemSetting", { name, setting }))
           return (
             <li
               key={id}
@@ -410,13 +401,13 @@ function Items({ setting, hint, items, placed = false, locked, options, save, re
                 if (one.kind === "switch") {
                   const always = fixed?.[option]
                   if (always === false) return <span key={option} />
-                  return <Switch key={option} {...named(t(one.label))} size="sm" className="justify-self-center" checked={always || idsIn(options[option]).includes(id)} disabled={locked || always} onCheckedChange={(on) => mark(option, id, on)} />
+                  return <Switch key={option} {...control(t(one.label))} size="sm" className="justify-self-center" checked={always || idsIn(options[option]).includes(id)} disabled={locked || always} onCheckedChange={(on) => mark(option, id, on)} />
                 }
                 const value = taken(one, valuesIn(options[option])[id]) ?? null
                 return one.kind === "number" ? (
                   <Typed
                     key={option}
-                    {...named(t(one.label))}
+                    {...control(t(one.label))}
                     className="h-7 w-12"
                     disabled={locked}
                     setting={one}
@@ -427,7 +418,7 @@ function Items({ setting, hint, items, placed = false, locked, options, save, re
                     g={g}
                   />
                 ) : (
-                  <Button key={option} {...named(t(one.label))} size="icon-xs" variant="outline" className="justify-self-center" disabled={locked} aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>
+                  <Button key={option} {...control(t(one.label))} size="icon-xs" variant="outline" className="justify-self-center" disabled={locked} aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>
                     <span aria-hidden="true" className={cn("size-3 rounded-full", dot?.className)} style={dot?.style} />
                   </Button>
                 )
@@ -435,7 +426,7 @@ function Items({ setting, hint, items, placed = false, locked, options, save, re
               {placed ? null : (
                 <>
                   <Switch
-                    {...named(g("itemShown"))}
+                    {...control(g("itemShown"))}
                     size="sm"
                     className="justify-self-center"
                     checked={shown}
@@ -444,10 +435,10 @@ function Items({ setting, hint, items, placed = false, locked, options, save, re
                   />
                   <span className="flex">
                     {/* Still focused once it is at an end: the other way is one Tab away. */}
-                    <Button size="icon-xs" variant="ghost" className="aria-disabled:opacity-50" aria-label={g("fieldUp", { name })} title={g("fieldUp", { name })} disabled={locked || index === 0} focusableWhenDisabled={!locked} onClick={() => move(id, -1)}>
+                    <Button size="icon-xs" variant="ghost" className="aria-disabled:opacity-50" {...named(g("fieldUp", { name }))} disabled={locked || index === 0} focusableWhenDisabled={!locked} onClick={() => move(id, -1)}>
                       <ArrowUpIcon aria-hidden="true" />
                     </Button>
-                    <Button size="icon-xs" variant="ghost" className="aria-disabled:opacity-50" aria-label={g("fieldDown", { name })} title={g("fieldDown", { name })} disabled={locked || index === listed.length - 1} focusableWhenDisabled={!locked} onClick={() => move(id, 1)}>
+                    <Button size="icon-xs" variant="ghost" className="aria-disabled:opacity-50" {...named(g("fieldDown", { name }))} disabled={locked || index === listed.length - 1} focusableWhenDisabled={!locked} onClick={() => move(id, 1)}>
                       <ArrowDownIcon aria-hidden="true" />
                     </Button>
                   </span>

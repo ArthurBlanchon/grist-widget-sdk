@@ -13,7 +13,7 @@ import { Button } from "@shared/ui/button"
 import { FieldControl, ReadOnlyField } from "./field"
 import { useFileNames } from "./files"
 import { FilesField } from "./files-field"
-import { messages } from "./messages"
+import { formMessages } from "./form-messages"
 import type { GristFieldState, GristForm } from "./use-grist-form"
 
 /**
@@ -23,7 +23,7 @@ import type { GristFieldState, GristForm } from "./use-grist-form"
  * rules hide is a line that says so.
  */
 export function GristField({ form, column }: { form: GristForm; column: GristColumnInfo }) {
-  const t = useMessages(messages)
+  const t = useMessages(formMessages)
   const state = form.field(column.colId)
   if (!state) return null
   const { field, id, is, issue, conflict, files } = state
@@ -98,7 +98,7 @@ export function GristField({ form, column }: { form: GristForm; column: GristCol
 
 /** One of the two values to choose from, in words: a reference by its row's name, files by theirs. */
 function Value({ name, cell, state: { field, options } }: { name: "mine" | "theirs"; cell: GristCell; state: GristFieldState }) {
-  const t = useMessages(messages)
+  const t = useMessages(formMessages)
   const fileName = useFileNames(cell.kind === "refs" ? cell.value : [])
   const text =
     cell.kind === "bool"
@@ -111,7 +111,7 @@ function Value({ name, cell, state: { field, options } }: { name: "mine" | "thei
 
 /** Saves the form: off while there is nothing to save, or something to put right first. When Grist refuses, it says why. `children` is its name, "Save" without. */
 export function GristSave({ form, onSaved, children }: { form: GristForm; onSaved?: (rowId: number) => void; children?: ReactNode }) {
-  const t = useMessages(messages)
+  const t = useMessages(formMessages)
   return (
     <>
       {form.refused ? (

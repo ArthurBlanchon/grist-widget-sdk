@@ -11,7 +11,7 @@ import { useGrist, useMessages, type GristColumnarTable } from "grist-widget-sdk
 import { buttonVariants } from "@shared/ui/button"
 import { FileTextIcon } from "lucide-react"
 
-import { messages } from "./messages"
+import { filesMessages } from "./files-messages"
 
 /** A file as a widget shows it: its object URL and type once fetched, or why not. */
 export type Loaded = { state: "loading" } | { state: "ready"; url: string; type: string; address?: string } | { state: "error" }
@@ -77,7 +77,7 @@ const ASKED_AT_ONCE = 4
  */
 export function useFileNames(ids: readonly number[]): (id: number) => string {
   const { fetchRows, fetchWithAuth } = useGrist()
-  const t = useMessages(messages)
+  const t = useMessages(filesMessages)
   const [names, setNames] = useState<ReadonlyMap<number, string>>(new Map())
   const asked = useRef(new Set<number>())
   const key = ids.join(",")
@@ -108,7 +108,7 @@ export function useFileNames(ids: readonly number[]): (id: number) => string {
 
 /** One file, large: an image, a PDF in the page, or a link to download what can't be shown. */
 export function FilePreview({ file, name }: { file: Loaded | undefined; name: string }) {
-  const t = useMessages(messages)
+  const t = useMessages(filesMessages)
   if (!file || file.state === "loading") return <p className="text-sm text-muted-foreground">{t("loading")}</p>
   if (file.state === "error") return <p className="text-sm text-destructive">{t("fileFailed", { name })}</p>
   const kind = kindOf(file.type)
@@ -134,7 +134,7 @@ export function FilePreview({ file, name }: { file: Loaded | undefined; name: st
 
 /** One file, small and square: the image itself, or what it is in a word. */
 export function FileThumb({ file, name }: { file: Loaded | undefined; name: string }) {
-  const t = useMessages(messages)
+  const t = useMessages(filesMessages)
   const box = "flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-muted"
   if (file?.state === "ready" && kindOf(file.type) === "image") {
     return (

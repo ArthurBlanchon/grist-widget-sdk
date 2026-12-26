@@ -554,6 +554,13 @@ describe("Kanban board", () => {
     fireEvent.keyDown(document.activeElement!, { key: "Escape" })
     await waitFor(() => expect(row(emulator, 3)).toMatchObject({ Status: "To do", Position: 3 }))
     expect(await screen.findByText("Third put back in To do")).toBeInTheDocument()
+    // Put back without a move, it doesn't take the focus at the rows' next change.
+    const first = screen.getByRole("button", { name: /First/ })
+    for (const key of [" ", "Escape"]) fireEvent.keyDown(first, { key })
+    act(() => searchBox().focus())
+    act(() => emulator.mutate.updateRow("Table1", 2, { Title: "Renamed" }))
+    expect(await screen.findByRole("button", { name: /Renamed/ })).toBeInTheDocument()
+    expect(searchBox()).toHaveFocus()
   })
 
   it("AC-29 collapses a column to its name and count, for that person, from what the settings say (#169)", async () => {

@@ -357,8 +357,13 @@ describe("Kanban board", () => {
     fireEvent.keyDown(dialog, { key: "Escape" })
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     expect(row(emulator, 1).Notes).toBeNull()
-    // A double click near the card's top: its second press falls on the actions the first one brought.
+    // A double click on the list is the list's own.
     const menu = screen.getByRole("combobox", { name: /Move Book the room/ })
+    menu.focus()
+    fireEvent.doubleClick(menu)
+    expect(screen.queryByRole("dialog")).toBeNull()
+    menu.blur()
+    // A double click near the card's top: its second press falls on the actions the first one brought.
     expect(fireEvent.mouseDown(menu, { detail: 2 })).toBe(false)
     fireEvent.doubleClick(menu)
     expect(await screen.findByRole("dialog", { name: "Book the room" })).toBeInTheDocument()
@@ -531,6 +536,11 @@ describe("Kanban board", () => {
     // Dropped: the arrow keys move the focus again, not the card.
     fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" })
     expect(row(emulator, 3).Status).toBe("Doing")
+    // Another card's move, not saved yet, holds back no drop.
+    fireEvent.keyDown(screen.getByRole("button", { name: /Third/ }), { key: "ArrowLeft", altKey: true })
+    const first = screen.getByRole("button", { name: /First/ })
+    for (const key of [" ", " "]) fireEvent.keyDown(first, { key })
+    expect(screen.getByText("First dropped in To do")).toBeInTheDocument()
   })
 
   it("AC-28 puts a picked-up card back where it was with Escape (#169)", async () => {
@@ -544,6 +554,13 @@ describe("Kanban board", () => {
     fireEvent.keyDown(document.activeElement!, { key: "Escape" })
     await waitFor(() => expect(row(emulator, 3)).toMatchObject({ Status: "To do", Position: 3 }))
     expect(await screen.findByText("Third put back in To do")).toBeInTheDocument()
+    // Put back without a move, it doesn't take the focus at the rows' next change.
+    const first = screen.getByRole("button", { name: /First/ })
+    for (const key of [" ", "Escape"]) fireEvent.keyDown(first, { key })
+    act(() => searchBox().focus())
+    act(() => emulator.mutate.updateRow("Table1", 2, { Title: "Renamed" }))
+    expect(await screen.findByRole("button", { name: /Renamed/ })).toBeInTheDocument()
+    expect(searchBox()).toHaveFocus()
   })
 
   it("AC-29 collapses a column to its name and count, for that person, from what the settings say (#169)", async () => {

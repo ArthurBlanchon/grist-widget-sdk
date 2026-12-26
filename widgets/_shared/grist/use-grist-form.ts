@@ -170,7 +170,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
     const shown = mapped ? columns : formColumns(new Map(columns.map((column) => [column.colId, column])), settings)
     return new Map(shown.map((column) => [column.colId, { column, field: { ...fieldOf(column), shows: column.shows } }]))
   }, [columns, mapped, settings])
-  const options = useRefOptions(fields)
+  const refs = useRefOptions([...fields.values()].flatMap(({ column, field }) => (field.kind === "ref" ? [column] : [])))
 
   const [drafts, setDrafts] = useState<Readonly<Record<string, Drafts>>>({})
   // The files fields with files on their way, and how many times a row's changes were cancelled: files still on their way then join nothing.
@@ -258,7 +258,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
       text,
       disabled: w.readOnly,
       required,
-      options: field.kind === "ref" ? withOwn(options[refKey(field)], cell, field) : undefined,
+      options: field.kind === "ref" ? withOwn(refs[refKey(field)]?.rows, cell, field) : undefined,
       issue,
       onChange: (next) => {
         const seen = typed?.seen ?? cell
@@ -375,30 +375,26 @@ const withOwn = (rows: readonly RefOption[] = [], cell: GristCell, field: Field)
 /** Where a reference's rows are kept: its table and the column it shows. */
 export const refKey = (field: Field) => `${field.refTable}:${field.visibleCol ?? ""}`
 
+/** A row as a reference shows it, or its number when that says nothing. */
+const refLabel = (id: number, shown: GristCell | undefined, { shows }: GristColumnInfo) => (shown && gristCellText(shown, shows)) || `#${id}`
+
 /**
- * The rows each reference to edit can point to, named by the column it shows;
- * read again with the section's rows, and when `asked` changes. A table that
- * can't be read has none, and `onError` hears why.
+ * The rows each of these Reference columns can point to, by `refKey`, named by
+ * the column it shows; read again with the section's rows, and when `asked`
+ * changes. A table that can't be read says why, and keeps the rows last read.
  */
-export function useRefOptions(
-  fields: ReadonlyMap<string, { column: GristColumnInfo; field: Field }>,
-  asked = 0,
-  onError?: (message: string) => void,
-): Readonly<Record<string, RefOption[]>> {
+export function useRefOptions(columns: readonly GristColumnInfo[], asked = 0, label = refLabel): Readonly<Record<string, { rows?: readonly RefOption[]; error?: string }>> {
   const { fetchRows, records } = useGrist()
-  const [options, setOptions] = useState<Readonly<Record<string, RefOption[]>>>({})
-  const refs = new Map([...fields.values()].filter(({ field }) => field.kind === "ref").map(({ column, field }) => [refKey(field), column] as const))
+  const [read, setRead] = useState<Readonly<Record<string, { rows?: readonly RefOption[]; error?: string }>>>({})
+  const refs = new Map(columns.map((column) => [refKey(fieldOf(column)), column] as const))
   const keys = [...refs.keys()].join("|")
   useEffect(() => {
     let live = true
     for (const [key, column] of refs) {
       const { refTable, visibleCol } = fieldOf(column)
       fetchRows(refTable!).then(
-        (rows) => {
-          const label = (row: GristRow) => (visibleCol ? gristCellText(row.cells[visibleCol] ?? EMPTY, column.shows) : "") || `#${row.id}`
-          if (live) setOptions((was) => ({ ...was, [key]: rows.map((row) => ({ id: row.id, label: label(row) })) }))
-        },
-        (err: unknown) => live && onError?.(err instanceof Error ? err.message : String(err)),
+        (rows) => live && setRead((was) => ({ ...was, [key]: { rows: rows.map(({ id, cells }) => ({ id, label: label(id, visibleCol ? cells[visibleCol] : undefined, column) })) } })),
+        (err: unknown) => live && setRead((was) => ({ ...was, [key]: { rows: was[key]?.rows, error: err instanceof Error ? err.message : String(err) } })),
       )
     }
     return () => {
@@ -407,7 +403,7 @@ export function useRefOptions(
     // `keys` stands for the references: read again when they or the section's rows change.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchRows, keys, records, asked])
-  return options
+  return read
 }
 
 /**

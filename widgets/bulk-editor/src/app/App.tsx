@@ -76,10 +76,9 @@ export default function App() {
 
   // The rows a reference can point to: it is chosen among them, not before they are read.
   const [asked, setAsked] = useState(0)
-  const [unread, setUnread] = useState<string | null>(null)
-  const fields = useMemo(() => new Map(column && field ? [[column.colId, { column, field }]] : []), [column, field])
-  const options = useRefOptions(fields, asked, setUnread)
-  const ready = field?.kind !== "ref" || options[refKey(field)] !== undefined
+  const refs = useRefOptions(column && field?.kind === "ref" ? [column] : [], asked)
+  const refRows = field ? refs[refKey(field)] : undefined
+  const ready = field?.kind !== "ref" || refRows?.rows !== undefined
 
   /** The value to set, as its control holds it and as a cell, or why it can't be one; the rows it would change, and how many are left out for a hidden cell. */
   const { current, next, change, hidden, total } = useMemo(() => {
@@ -157,7 +156,7 @@ export default function App() {
   const label = field.label
   const wrong = typeof next === "string" ? next : null
   // A reference is named by the row it points to, as its list offers it.
-  const row = typeof next !== "string" && next.kind === "ref" ? options[refKey(field)]?.find((o) => o.id === next.value) : undefined
+  const row = typeof next !== "string" && next.kind === "ref" ? refRows?.rows?.find((o) => o.id === next.value) : undefined
   const named = typeof next === "string" || next.kind === "empty" ? t("blank") : (row?.label ?? cellLine(next, column, labels))
 
   return (
@@ -177,7 +176,7 @@ export default function App() {
             field={field}
             value={current}
             id="value"
-            options={options[refKey(field)]}
+            options={refRows?.rows}
             labels={{ none: t("blank"), readOnly: "" }}
             invalid={wrong !== null}
             describedBy="value-error"
@@ -196,9 +195,9 @@ export default function App() {
         </div>
       )}
 
-      {said ?? (!ready && unread ? (
+      {said ?? (!ready && refRows?.error ? (
         <Alert variant="destructive">
-          <AlertDescription>{t("readFailed", { error: unread })}</AlertDescription>
+          <AlertDescription>{t("readFailed", { error: refRows.error })}</AlertDescription>
           <Button size="sm" variant="outline" className="mt-2 justify-self-start" onClick={() => setAsked((n) => n + 1)}>
             {t("retry")}
           </Button>

@@ -743,8 +743,14 @@ describe("in a frame that opens no tab and saves no file (a widget saved in the 
     const links = ["https://example.com/plan", "http://example.com/map", file, file, `${docs}/download/xlsx?tableId=T`, file, "https://example.com/node", "https://example.com/top", viewer, mail]
     expect(copied).toEqual(links)
     // The browser opens these there, whatever the frame may do: left to it.
-    fireEvent.click(screen.getByText("Plan"), { ctrlKey: true })
-    fireEvent.click(screen.getByText("Plan"), { shiftKey: true })
+    const plan = screen.getByText("Plan")
+    for (const click of [{ ctrlKey: true }, { shiftKey: true }]) {
+      fireEvent.click(plan, click)
+      // For WebKit, and for the time of the click only.
+      expect(plan).not.toHaveAttribute("target")
+      await waitFor(() => expect(plan).toHaveAttribute("target", "_blank"))
+    }
+    for (const name of ["Export", "Mail"]) fireEvent.click(screen.getByText(name), { ctrlKey: true })
     // A frame of the widget's own opens there: left to the browser.
     fireEvent.click(screen.getByText("Preview"))
     // Made in the frame, it has no address of its own.

@@ -101,15 +101,16 @@ gives the theme applied.
 
 Upload worked from a **dev URL** (e.g. `localhost:5173`, ngrok) but fails after you **deploy** the widget to another host (GitHub Pages, a static CDN, etc.).
 
-**Cause.** The widget and Grist are on **different origins**. The browser sends a CORS preflight before `POST /attachments`. Your Grist server must allow the **exact widget origin** you configured in the custom widget URL — changing the URL without updating CORS breaks upload (downloads may still work in some setups).
+**Causes.**
 
-**Fix (self-hosted / team admin).**
+1. **The widget's own policy.** A built widget may not call Grist's REST API until its `SPEC.md` declares `csp: connect-src grist` ([The build](/docs/cli#the-build)). The dev server sets no policy, so the upload works there. The error of `uploadAttachment()` says when this is the cause: declare it and build again, there is nothing to change in Grist.
+2. **Grist's CORS settings.** The widget and Grist are on **different origins**. The browser sends a CORS preflight before `POST /attachments`. Your Grist server must allow the **exact widget origin** you configured in the custom widget URL — changing the URL without updating CORS breaks upload (downloads may still work in some setups).
+
+**Fix for CORS (self-hosted / team admin).**
 
 1. Note the widget origin from the browser address bar when embedded in Grist (e.g. `https://abc123.ngrok-free.app` or `https://your-user.github.io`).
 2. Add that origin to Grist CORS settings (`GRIST_ALLOWED_WEBHOOK_DOMAINS` / Traefik `accesscontrolalloworiginlist` / equivalent for your install). Allow headers such as `X-Requested-With` — see [grist-core#2040](https://github.com/gristlabs/grist-core/issues/2040).
 3. Reload the Grist page and retry.
-
-**Not a build regression.** Production `vite build` uses the same `?auth=` upload path as dev; only the **widget origin** changes.
 
 **Grist Cloud.** If you cannot change server CORS, host the widget on an origin Grist already allows for custom widgets, or use a tunnel origin you have allowlisted.
 

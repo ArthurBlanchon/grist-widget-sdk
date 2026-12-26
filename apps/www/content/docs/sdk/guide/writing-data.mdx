@@ -83,7 +83,8 @@ const [invoice] = await w.write(({ add, update, remove }) => {
 
 - All of them are written, or none, and one Undo in Grist takes them back.
 - `add` gives the new row, for a reference to it in the same write: the value of
-  a Ref column to its table. It has no id yet, so a RefList can't take it:
+  a Ref column to its table. It has no id yet, so a RefList can't take it: write
+  the row first, then list its id in a second write, which is a second Undo.
   `w.write()` resolves to the ids of the rows added, in their order.
 - The function makes the changes at once: read what it needs before, and don't
   make it `async`.

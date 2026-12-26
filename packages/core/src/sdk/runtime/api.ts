@@ -28,7 +28,7 @@ import { byRealId } from "./derive"
 import { readWidgetOptions, writeWidgetOptions } from "./options-version"
 import { CELLS, inOrder, oneRow, sectionRows, SHOWN, tableRows, type GristColumnarTable, type GristRow } from "./rows"
 import { stableJson, type GristRuntime } from "./runtime"
-import { changesOf, GristWriteError, storeRecords, storeUpdates, type GristWrites } from "./write-door"
+import { asGiven, changesOf, GristWriteError, seenAsGiven, storeRecords, storeUpdates, type GristWrites } from "./write-door"
 
 export type ListTablesOptions = {
   /** Include Grist's own tables (`_grist_*`, `GristHidden_*`). */
@@ -218,16 +218,17 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       does: "add" | "update" | "upsert"
     ) =>
       write(async () => {
+        const given = asGiven([records].flat() as T[])
+        const were = seen && [seen].flat().map(seenAsGiven)
         const ops = resolve()
         const oneOrAll = (list: T[]) => (Array.isArray(records) ? list : list[0]!)
         const tableId = await ops.getTableId()
         const columns = await columnsOf(tableId, does === "add")
-        const given = [records].flat() as T[]
         if (does !== "update") return to(ops, oneOrAll(storeRecords(given, columns, does === "add")), options)
 
         const rows = given as unknown as GristTableUpdateRecord[]
         const now = await rowsNow(ops, tableId, rows, Boolean(seen) || rows.some(({ fields }) => Object.values(fields).some(isCell)))
-        const stored = storeUpdates(rows, columns, now, seen && [seen].flat().map((row) => seenIn(tableId, row)))
+        const stored = storeUpdates(rows, columns, now, were?.map((row) => seenIn(tableId, row)))
         // Nothing changed: Grist has nothing to do.
         if (!stored.some(({ fields }) => Object.keys(fields).length)) return undefined as R
         return to(ops, oneOrAll(stored as unknown as T[]), options)
@@ -237,7 +238,7 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       create: ((records: GristTableNewRecord | GristTableNewRecord[], opts = {}) => send(records, opts, (ops, stored, options) => ops.create(stored as GristTableNewRecord, options), "add")) as GristTableOperations["create"],
       update: (records, opts = {}) => send(records, opts, (ops, stored, options) => ops.update(stored, options), "update"),
       upsert: (records, opts = {}) => send(records, opts, (ops, stored, options) => ops.upsert(stored, options), "upsert"),
-      destroy: (ids) => write(() => resolve().destroy(ids)),
+      destroy: (ids) => write(() => resolve().destroy(asGiven(ids))),
     }
   }
   const tables = new Map<string, GristTableOperations>()

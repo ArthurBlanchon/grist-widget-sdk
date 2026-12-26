@@ -52,6 +52,22 @@ export class GristWriteError extends Error {
 type Columns = ReadonlyMap<string, ReplicaTableColumnMetaLite>
 type Fields = Record<string, unknown>
 
+/**
+ * @internal What a write is given, as it is at that moment. The door asks Grist before it writes, and a
+ * date, a list or a dict that its owner changes meanwhile, for the next row, is another value.
+ */
+export function asGiven<T>(value: T): T {
+  if (value instanceof Date) return new Date(value) as T
+  if (Array.isArray(value)) return value.map((item: unknown) => asGiven(item)) as T
+  if (typeof value !== "object" || value === null) return value
+  // A new row is itself, and what no cell holds (an event, an element) is refused as it is.
+  const made = Object.getPrototypeOf(value) as object | null
+  return made && Object.getPrototypeOf(made) ? value : (mapKeys(value as Fields, asGiven) as T)
+}
+
+/** @internal A row as it was read, and what it held. */
+export const seenAsGiven = ({ id, cells }: GristSeenRow): GristSeenRow => ({ id, cells: asGiven({ ...cells }) })
+
 /** What `w.write()` gives its function: each names a table by its id, and its columns by theirs. */
 export type GristWrites = {
   /** Adds a row, and gives it for a reference to it in the same write: the value of a Ref column to its table, and of nothing else. */
@@ -64,7 +80,7 @@ export type GristWrites = {
 /** @internal One change that a write asked for. */
 export type GristChange = { tableId: string } & ({ does: "add"; row: GristNewRow; fields: Fields } | { does: "update"; id: number; fields: Fields; seen?: GristSeenRow } | { does: "remove"; id: number })
 
-/** @internal The changes a function asks for, in its order, and as they are when it asks: what it does with the fields later is another change. */
+/** @internal The changes a function asks for, in its order. */
 export function changesOf(make: (writes: GristWrites) => unknown): GristChange[] {
   const changes: GristChange[] = []
   let open = true
@@ -77,10 +93,10 @@ export function changesOf(make: (writes: GristWrites) => unknown): GristChange[]
   const made = make({
     add(tableId, fields) {
       const row = new GristNewRow(tableId, -changes.length - 1)
-      ask({ does: "add", tableId, row, fields: { ...fields } })
+      ask({ does: "add", tableId, row, fields: asGiven({ ...fields }) })
       return row
     },
-    update: (tableId, id, fields, { seen } = {}) => ask({ does: "update", tableId, id, fields: { ...fields }, seen }),
+    update: (tableId, id, fields, { seen } = {}) => ask({ does: "update", tableId, id, fields: asGiven({ ...fields }), seen: seen && seenAsGiven(seen) }),
     remove: (tableId, id) => ask({ does: "remove", tableId, id }),
   })
   open = false

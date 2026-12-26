@@ -52,7 +52,8 @@ access rules doesn't let read it, one file at a time.
   with a message naming it.
 - **AC-5** Given the widget's settings, the accepted types and the size
   limit, typed as the document writes numbers ("1,5" in a French one), are
-  saved in its options, and apply at once.
+  saved in its options as soon as their box or the widget is left, and apply
+  at once.
 - **AC-6** Given a file in the row's list, Remove takes it out of the
   row's cell.
 - **AC-7** Given an upload that fails, the widget shows the error, once, and

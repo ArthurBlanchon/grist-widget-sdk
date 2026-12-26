@@ -67,6 +67,20 @@ describe("a widget's settings", () => {
     expect(options()).toMatchObject({ newer: { kept: true } })
   })
 
+  it("save what is typed when the pointer leaves the widget, and keep it in the box: a click on another page of the document takes the widget away", async () => {
+    const { options } = open()
+    const box = await screen.findByLabelText<HTMLInputElement>("Subject")
+    const type = (value: string) => fireEvent.change(box, { target: { value } })
+    type("Hello ")
+    fireEvent.pointerLeave(document.documentElement)
+    await waitFor(() => expect(options()).toMatchObject({ subject: "Hello" }))
+    expect(box.value).toBe("Hello ")
+    type("Hello you")
+    fireEvent.keyDown(box, { key: "Escape" })
+    await waitFor(() => expect(options().subject).toBeUndefined())
+    expect(box.value).toBe("")
+  })
+
   it("refuse what they don't take, and say what they expect", async () => {
     const { type, options } = open()
     // Said while typing: closing the settings leaves no time to.

@@ -23,6 +23,7 @@ import { fieldOf } from "./fields"
 import { fieldRules, readFormFields, useTableColumns } from "./form-settings"
 import { messages as shared } from "./messages"
 import { COLOURS, idsIn, onOff, taken, valuesIn, type AnySetting, type Colour, type LineSetting, type ListItem, type NumberSetting, type Settings, type TextSetting } from "./settings"
+import { useLeaving } from "./use-leaving"
 
 /** Items of a list drawn at first: the rest shows when asked. */
 const LISTED = 50
@@ -192,7 +193,7 @@ function Line({ setting, at, locked, options, save, refused, t, g }: Drawn & { s
   )
 }
 
-/** A number or a line of text: saved when it is left, or on Enter; one the setting doesn't take stays as typed, refused. */
+/** A number or a line of text: saved when it is left, or the widget, or on Enter; one the setting doesn't take stays as typed, refused. */
 function Typed({
   setting,
   value,
@@ -209,13 +210,15 @@ function Typed({
   Omit<React.ComponentProps<typeof Input>, "value" | "onChange">) {
   const [draft, setDraft] = useState<string | null>(null)
   const [refused, setRefused] = useState(false)
+  /** What was saved when the typing began. */
+  const before = useRef(value)
   const type = { type: "Numeric" }
   const tell = (issue: string | null) => {
     setRefused(issue !== null)
     onIssue(issue)
   }
-  function leave() {
-    if (draft === null) return
+  function save() {
+    if (draft === null) return true
     let next: string | number | null = draft.trim()
     let issue: string | null = null
     if (setting.kind === "number") {
@@ -225,10 +228,13 @@ function Typed({
       if (next === null && draft.trim()) issue = expected(setting, g)
     }
     tell(issue)
-    if (issue) return
-    setDraft(null)
+    if (issue) return false
     if (next !== value) onChange(next)
+    return true
   }
+  const leave = () => save() && setDraft(null)
+  // The box keeps what is typed: the person may not be done.
+  useLeaving(save)
   return (
     <Input
       {...props}
@@ -236,17 +242,19 @@ function Typed({
       inputMode={setting.kind === "text" ? undefined : setting.whole ? "numeric" : "decimal"}
       value={draft ?? (setting.kind === "text" ? String(value) : gristInputText(type, value))}
       onChange={(e) => {
+        if (draft === null) before.current = value
         setDraft(e.target.value)
         tell(setting.kind === "number" && lost(setting, e.target.value) ? expected(setting, g) : null)
       }}
       onBlur={leave}
       onKeyDown={(e) => {
         if (e.key === "Enter") leave()
-        // Escape puts the saved value back; a second one leaves the settings.
+        // Escape puts the value of before back; a second one leaves the settings.
         if (e.key === "Escape" && draft !== null) {
           e.preventDefault()
           setDraft(null)
           tell(null)
+          if (before.current !== value) onChange(before.current)
         }
       }}
     />

@@ -195,7 +195,9 @@ renderWithGrist(<App />, { widget, emulator: { widgetOptions: { columns: "To do,
 
 ## Pitfalls
 
-- **Don't write on every keystroke.** Debounce, or write on blur.
+- **Don't write on every keystroke.** Debounce. On blur alone is late:
+  another page of the document chosen just after typing takes the widget
+  away, and the write with it.
 - **Don't store large data here.** Grist sends the options with every
   `onOptions` event; keep them under a few KB.
 - **Not a secrets store.** Anyone who can open the document can read them.

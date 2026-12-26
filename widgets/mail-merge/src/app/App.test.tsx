@@ -115,7 +115,7 @@ describe("Mail merge", () => {
 
   it("AC-2 says when a placeholder names no column, and keeps it as written", async () => {
     setup({ ...TEMPLATE, subject: "Hi {{Nickname}}" })
-    expect(await screen.findByText("Not a column of this table: Nickname. It is sent as written.")).toBeInTheDocument()
+    expect(await screen.findByText("Not a column of this table, or one hidden from you: Nickname. It is sent as written.")).toBeInTheDocument()
     expect(params((await openLink("zoe@example.org")).getAttribute("href")!).get("subject")).toBe("Hi {{Nickname}}")
   })
 

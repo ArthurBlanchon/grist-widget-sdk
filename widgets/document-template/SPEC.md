@@ -65,8 +65,9 @@ itself, which Grist gives only to a widget with full access. It writes nothing t
 - **AC-2** Given a cell holding HTML, the document shows it as text.
 - **AC-3** Given a template with a script, the document is shown where
   scripts don't run.
-- **AC-4** Given a placeholder that names no column, it stays visible, and
-  the editor lists the columns there are.
+- **AC-4** Given a placeholder that names no column, or one hidden from the
+  person, it stays visible, the widget says it is one or the other, and the
+  editor lists the columns there are.
 - **AC-5** Given the editor, a changed template is previewed, and saved in
   the widget's options with Save.
 - **AC-6** Given Print, the document alone is printed (or saved as PDF by

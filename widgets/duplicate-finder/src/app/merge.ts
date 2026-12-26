@@ -115,14 +115,14 @@ export type ColumnReport = { colId: string; label: string; type: string; blank: 
 
 /**
  * Each column's blank cells, cells that don't fit its type, formula errors,
- * and, for a Ref or RefList column, references to rows that don't exist.
- * A cell the access rules hide is none of them.
+ * and, for a Ref or RefList column, references to rows that Grist doesn't give:
+ * they don't exist, or the access rules hide them. A cell they hide is none of them.
  */
 export async function columnReport(api: Reader, tableId: string): Promise<ColumnReport[]> {
   const [columns, table] = await Promise.all([api.listColumns(tableId), api.fetchTable(tableId)])
   const targetOf = (type = "") => /^Ref(?:List)?:(.+)$/.exec(type)?.[1]
   const targets = new Set(columns.map((c) => targetOf(c.type)).filter((t) => t !== undefined))
-  const rowIds = new Map(await Promise.all([...targets].map(async (t) => [t, new Set(idsOf(await api.fetchTable(t)))] as const)))
+  const rowIds = new Map(await Promise.all([...targets].map(async (t) => [t, await api.fetchTable(t).then((rows) => new Set(idsOf(rows)), () => null)] as const)))
   return columns.map((column) => {
     const { colId, type = "Any" } = column
     const exists = rowIds.get(targetOf(type) ?? "")

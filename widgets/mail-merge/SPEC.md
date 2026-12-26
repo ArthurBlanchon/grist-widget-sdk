@@ -62,8 +62,8 @@ a form's fields among them, and reads a number typed as Grist does.
 - **AC-1** Given a subject and a message with `{{Column}}` placeholders,
   each row's e-mail has that row's cells in them, as the table shows them
   (a link with its address), and the preview shows what is sent, to the character.
-- **AC-2** Given a placeholder that names no column, the widget says so,
-  and it is sent as written. Given one whose cell is hidden or an error, in
+- **AC-2** Given a placeholder that names no column, or one hidden from the
+  person, the widget says it is one or the other, and it is sent as written. Given one whose cell is hidden or an error, in
   the row previewed or the next one, the widget names it before the e-mail
   is opened.
 - **AC-3** Given a row, Open opens its e-mail in the client the widget's

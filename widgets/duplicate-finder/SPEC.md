@@ -23,7 +23,7 @@ action in Grist's undo.
 
 A second tab reports on each column of the table: its blank cells, the
 cells whose value doesn't fit the column's type, formula errors, and
-references to rows that no longer exist.
+references to rows that are missing or hidden from the person.
 
 Grist has no duplicate search beyond a formula column written for the
 purpose, and nothing that merges rows.
@@ -77,7 +77,9 @@ is about 1 KB; budget 135 KB.
   of cells that don't fit its type, and of formula errors. A cell hidden from
   the person counts as none of them.
 - **AC-8** Given a reference column, the report counts the references to
-  rows that don't exist.
+  rows that don't exist or that the access rules hide from the person, which
+  it can't tell apart, and says so. When they hide the whole table, it
+  counts none ("—").
 - **AC-9** Given a write that Grist refuses, the widget shows the error.
 - **AC-10** Given no duplicates, the widget says so.
 - **AC-11** Given a browser that prefers French, the widget's text is in

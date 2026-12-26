@@ -32,7 +32,7 @@ import {
 
 import { fieldOf, sameValue, UNFINISHED, type Field, type FormValue, type InputError } from "./fields"
 import { LINES, type RefOption } from "./field"
-import { formColumns, readFormFields } from "./form-settings"
+import { fieldRules, formColumns, readFormFields } from "./form-settings"
 
 /** What the form uses of `useGrist()`, whose rows are cells here. */
 type Grist = {
@@ -232,7 +232,8 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
   let choosing = false
   for (const [colId, { field: column }] of row ? fields : []) {
     const cell = asColumn(column, cellOf(colId))
-    const is = cell.kind === "hidden" ? "hidden" : column.kind === "readonly" || settings.readOnly.includes(colId) ? "readOnly" : "edited"
+    const { readOnly, mayRequire } = fieldRules(column, settings)
+    const is = cell.kind === "hidden" ? "hidden" : readOnly ? "readOnly" : "edited"
     const text = gristCellText(cell, column)
     const typed = is === "edited" ? own(draft, colId) : undefined
     // The files a formula gives are shown as files; a text of several lines, the cell's or the person's, keeps them.
@@ -243,7 +244,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
     const value = typed?.value ?? held
     // A new row has no value of its own: whatever was drafted is written.
     const changed = typed && (row === "new" || !sameValue(value, held))
-    const required = is === "edited" && field.kind !== "bool" && (settings.required.includes(colId) || Boolean(asks?.includes(colId)))
+    const required = is === "edited" && mayRequire && (settings.required.includes(colId) || Boolean(asks?.includes(colId)))
     const written = changed ? toCell(field, value) : null
     const atFault = own(failed?.cells, colId)
     let issue: GristFieldState["issue"] = null

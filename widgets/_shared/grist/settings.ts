@@ -34,8 +34,8 @@ export type ColourSetting<K> = Words<K> & { kind: "colour"; default: null }
 export const COLOURS = { "category-1": "blue", "category-2": "amber", "category-3": "green", "category-4": "rose", "category-5": "violet", "category-6": "cyan", none: "noColour" } as const
 export type Colour = keyof typeof COLOURS
 
-/** An item of a list: its id, as it is saved, its name, and the dot its colour is. */
-export type ListItem = { id: string; name: string; dot?: { className?: string; style?: CSSProperties } }
+/** An item of a list: its id, as it is saved, its name, the dot its colour is, and, by option, its switches that nothing changes: on for good, or none. */
+export type ListItem = { id: string; name: string; dot?: { className?: string; style?: CSSProperties }; fixed?: Readonly<Record<string, boolean | undefined>> }
 type EachSetting<K> = NumberSetting<K, null> | ColourSetting<K> | SwitchSetting<K>
 /**
  * A list of items: their order, which are shown, and values for each. `order`
@@ -50,7 +50,7 @@ export type ListSetting<K, E> = Words<K> & {
   hidden: string
   each: E
 }
-/** The table's columns, but where the widget maps some to the column `mapped`: there, the mapping decides, and the settings say so (`hint`). */
+/** The table's columns, but where the widget maps some to the column `mapped`: there, the mapping decides which and in what order, and the settings say so (`hint`). */
 type FormItems<K> = { mapped?: string; hint?: K }
 
 /** One of the values `of`, in a list to pick from. */
@@ -73,7 +73,7 @@ export const colour = <const K extends string>(s: Words<K>): ColourSetting<K> =>
 export const list = <const K extends string, const E extends Readonly<Record<string, EachSetting<string>>>>(
   s: Words<K> & { items: () => readonly ListItem[]; order: string; hidden: string; each: E },
 ): ListSetting<K, E> => ({ kind: "list", ...s })
-/** The fields of a row's form (form-settings.tsx): the table's columns, or those mapped to `mapped`. */
+/** The fields of a row's form (form-settings.tsx): their order, and which are shown, required or read-only. They are the table's columns, or those mapped to `mapped`. */
 export const formFields = <const K extends string>(s: Words<K> & { mapped?: string; mappedHint?: K }): ListSetting<K, Record<never, never>> => {
   const { mapped, mappedHint, ...words } = s
   return {

@@ -99,7 +99,8 @@ set by the SDK, about 1 KB.
   `widgets/_shared/i18n.test.ts`)
 - **AC-11** Given a DateTime column, its field shows and writes the time in
   the column's time zone, not the browser's.
-- **AC-12** Given no selected row, the widget says so and offers New.
+- **AC-12** Given no selected row, or an empty table, the widget says so and
+  offers New and its settings.
 - **AC-13** Given no column mapped to Fields, the form shows every column
   of the table, read from the table itself, in the order set in the
   settings and without the fields hidden there; Save writes the cells
@@ -125,12 +126,13 @@ set by the SDK, about 1 KB.
 - **AC-16** Given a cell the document's access rules hide from the person,
   the form says so in place of its field, whatever its column's type; there
   is nothing to edit, and Save never writes it.
-- **AC-17** Given columns set as required (`formRequired`) or read-only
-  (`formReadOnly`) in the widget's options, a required field says so, and a
-  save with it left empty, in a new row or once emptied, writes nothing and
-  goes to it; a read-only field is shown as in AC-3. A field hidden from the
-  form is never asked for, and read-only wins over required. A switch is
-  never empty. Both apply with Fields mapped too.
+- **AC-17** Given columns set as required or read-only in the Settings view
+  (the widget's options `formRequired` and `formReadOnly`), a required field
+  says so, and a save with it left empty, in a new row or once emptied,
+  writes nothing and goes to it; a read-only field is shown as in AC-3. Both
+  apply with Fields mapped too. The settings offer neither where it would do
+  nothing: a field hidden from the form, and, for required, one that is
+  read-only or a switch, which is never empty.
 - **AC-18** Given a field someone else changed in Grist while it was being
   edited, Save writes nothing and the field shows both values, theirs as the
   cell holds it now: the person takes theirs or keeps their own, then saves

@@ -828,7 +828,7 @@ export const GanttToday: FC = () => {
   return (
     <div
       aria-hidden
-      className="absolute inset-y-0 w-0.5 bg-primary"
+      className="absolute inset-y-0 border-l-2 border-primary"
       style={{ left: Math.round((getOffset(gantt, today) + getEnd(gantt, today)) / 2) }}
     />
   );

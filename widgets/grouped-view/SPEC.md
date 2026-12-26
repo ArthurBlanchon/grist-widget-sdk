@@ -4,7 +4,7 @@ title: Grouped view
 category: visualisation
 status: beta
 access: read table
-bundle-kb: 131
+bundle-kb: 132
 ---
 
 # Grouped view

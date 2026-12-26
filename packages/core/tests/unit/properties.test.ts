@@ -145,4 +145,22 @@ describe("Grist's theme stays readable", () => {
       expect(contrast(destructive, tint), "destructive on its tint over card").toBeGreaterThanOrEqual(4.5)
     }))
   })
+
+  it("a pasted colour stays; what was left out, and all of it when asked, reads where it is drawn first", () => {
+    const color = fc.tuple(fc.nat(255), fc.nat(255), fc.nat(255)).map((c) => `rgb(${c.join(" ")})`)
+    const read: ReadColor = (css) => ({ rgb: css.startsWith("#") ? hex(css) : (css.match(/\d+/g)!.map(Number) as unknown as Rgb), alpha: 1 })
+    const own = ["card", "popover", "primary", "secondary", "accent"]
+    const text = [["foreground", "background"], ["muted-foreground", "background"], ["primary", "background"], ["destructive", "background"], ...own.map((name) => [`${name}-foreground`, name])]
+    const names = [...new Set(["input", "ring", "muted", ...text.flat()])].map((name) => `--${name}`)
+    fc.assert(fc.property(fc.constantFrom("light" as const, "dark" as const), fc.dictionary(fc.constantFrom(...names), color), fc.boolean(), (appearance, pasted, adjust) => {
+      const theme = shadcnTheme({ ...GRIST[appearance], primary: "#16b378" }, (css) => (css.startsWith("var") || css === "on" ? null : read(css)), adjust ? { ...pasted, "--adjust-contrast": "on" } : pasted)
+      if (!adjust) expect(theme).toMatchObject(pasted)
+      const moves = (name: string) => adjust || !(`--${name}` in pasted)
+      for (const [name, on] of text) if (moves(name!)) expect(contrast(read(theme[`--${name}`]!)!.rgb, read(theme[`--${on}`]!)!.rgb), `${name} on ${on}`).toBeGreaterThanOrEqual(4.5)
+      for (const name of ["input", "ring"]) if (moves(name)) expect(contrast(read(theme[`--${name}`]!)!.rgb, read(theme["--background"]!)!.rgb), name).toBeGreaterThanOrEqual(3)
+      // Adjusted, a button keeps the main colour that was pasted, under a text that reads.
+      expect(theme["--primary-surface"]).toBe(adjust ? pasted["--primary"] : undefined)
+      if (adjust && pasted["--primary"]) expect(contrast(read(pasted["--primary"])!.rgb, read(theme["--primary-surface-foreground"]!)!.rgb), "a button's text").toBeGreaterThanOrEqual(4.5)
+    }))
+  })
 })

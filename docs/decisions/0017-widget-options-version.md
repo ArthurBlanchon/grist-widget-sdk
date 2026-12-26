@@ -23,6 +23,9 @@ from grist-core shaped the design:
   written under. The SDK hides it from the widget. It is a format stored in
   documents, shared by every widget that declares `optionsVersion`:
   renaming it means migrating every document.
+- **A second one, `__theme`,** holds the document's theme
+  ([ADR 0008](./0008-shared-design-system.md)), in every widget. The SDK
+  hides it too, and every write of the widget keeps it, a reset included.
 - **Migrated on read, never written on load.** Options under an older
   version reach `widgetOptions` through `migrate`, in memory, on every read.
   The widget's own writes carry the current version; a patch merges into
@@ -34,7 +37,7 @@ from grist-core shaped the design:
   object), or a version that isn't an integer from 1. `optionsIssue` says
   why, and the writes reject; `setWidgetOptions({})` resets them.
 - **A widget that declares no version** reads and writes its options
-  untouched, the key included.
+  untouched, `__version` included.
 
 ## Consequences
 

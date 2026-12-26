@@ -93,6 +93,16 @@ describe("writeWidgetOptions", () => {
   })
 })
 
+it("keeps the document's theme out of the widget's sight and in every write, a reset included", () => {
+  const raw = { columns: "A,B", __theme: ":root {}" }
+  for (const versioning of [v2, {}]) {
+    const read = readWidgetOptions(raw, versioning)
+    expect(read.options).not.toHaveProperty("__theme")
+    expect(writeWidgetOptions({ x: 1 }, read, versioning)).toMatchObject({ x: 1, __theme: ":root {}" })
+    expect(writeWidgetOptions({}, read, versioning)).toMatchObject({ __theme: ":root {}" })
+  }
+})
+
 describe("defineGristWidget({ optionsVersion, migrate })", () => {
   const widget = defineGristWidget({ title: "Board", requiredAccess: "full", ...v2 })
 

@@ -130,6 +130,29 @@ it("saves by itself only in the place of a page closed without access, just now,
   expect(twice.applyActions).not.toHaveBeenCalled()
 })
 
+it("gives a theme to the site's widgets in one write, at their address or saved, and touches nothing else of theirs nor of anyone's", async () => {
+  await opened("/widgets/board/v0/")
+  const { applyTheme, documentThemes } = await import("../../src/app/document-theme")
+  const saved = { customView: view(ADDRESS), html: FILE.replace('""', `"${ADDRESS} 1"`), chartType: "bar" }
+  const chart = { customView: view(`http://localhost:3000/widgets/chart/v0/`, { access: "read table", widgetOptions: null }) }
+  const has = { customView: view(ADDRESS, { widgetOptions: { __theme: "T" } }) }
+  const places: [string, object][] = [["record", {}], ["creator", saved], ["custom", chart], ["custom", { customView: view("https://other.example/v0/") }], ["creator", { customView: view(""), html: '<p data-saved="nowhere 1">' }], ["custom", has]]
+  const giving = documentWith(places)
+  // What Grist holds for this widget: settings of its own, not saved yet, then the theme it was just given.
+  const held = { getOptions: vi.fn().mockResolvedValueOnce({ order: [2] }).mockResolvedValue({ __theme: "T" }), setOptions: vi.fn() }
+  Object.assign(grist, held)
+  Object.assign(giving.connection.runtime, { update: vi.fn() })
+  expect((await documentThemes()).map(({ theme, weight }) => [theme, weight > 0])).toEqual([[null, true], [null, false], ["T", false]])
+  await applyTheme(giving.connection, "T")
+  expect(giving.written()).toEqual([
+    ["UpdateRecord", "_grist_Views_section", 2, { options: JSON.stringify({ ...saved, customView: view(ADDRESS, { widgetOptions: { order: [1], __theme: "T" } }) }) }],
+    ["UpdateRecord", "_grist_Views_section", 3, { options: JSON.stringify({ customView: view("http://localhost:3000/widgets/chart/v0/", { access: "read table", widgetOptions: { __theme: "T" } }) }) }],
+  ])
+  // Grist's Save keeps both.
+  await applyTheme(giving.connection, "T")
+  expect(held.setOptions.mock.calls).toEqual([[{ order: [2], __theme: "T" }]])
+})
+
 it("offers the newest version of its major, and another major as such, whose address it then takes", async () => {
   const { newerVersions, save } = await opened("/widgets/board/v0/")
   site({ "versions.json": ["1.0.0", "1.0.0-beta.1", "0.10.0", "0.9.0", "0.2.0"].map((version) => ({ version, path: `${version}/` })), "1.0.0/saved.json": await file("1.0.0") })

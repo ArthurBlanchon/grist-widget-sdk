@@ -128,6 +128,20 @@ describe("inside Grist", () => {
     await waitFor(() => expect(htmlClass()).toBe("dark"))
   })
 
+  it("takes the theme pasted for the document, but for whoever reads Grist in high contrast", async () => {
+    const { emulator } = renderWithGrist(<GristWidgetApp App={Widget} options={{ requiredAccess: "read table" }} />, {
+      emulator: { document: presets.blank(), widgetOptions: { __theme: ":root { --radius: 9px; }" } },
+    })
+    await screen.findByTestId("widget")
+    const radius = () => document.documentElement.style.getPropertyValue("--radius")
+    const grist = (name: string) => act(() => emulator.bus.emit({ type: "theme-change", message: { theme: { appearance: "light", name, colors: {} } } }))
+    await waitFor(() => expect(radius()).toBe("9px"))
+    grist("HighContrastLight")
+    await waitFor(() => expect(radius()).toBe(""))
+    grist("GristLight")
+    await waitFor(() => expect(radius()).toBe("9px"))
+  })
+
   it("ignores the d shortcut: Grist owns the theme", async () => {
     const { emulator } = renderWithGrist(<GristWidgetApp App={Widget} options={{ requiredAccess: "read table" }} />, {
       emulator: { document: presets.blank() },

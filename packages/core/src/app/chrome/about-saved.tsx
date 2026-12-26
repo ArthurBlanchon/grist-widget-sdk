@@ -1,9 +1,10 @@
-import { useState, type CSSProperties } from "react"
+import { useState } from "react"
 
 import { useGristRuntime, useGristState } from "../../sdk/use-grist"
 import { chromeAccessLabel, formatChrome, useChromeMessages, type GristChromeLocale } from "../../sdk/chrome-messages"
 import { leave, newerVersions, PAGE, save, SavedError, VERSION, type Offer } from "../saved"
-import { tokens } from "./tokens"
+import { COLUMN, NOTE, tokens } from "./tokens"
+import { reason, useWork } from "./use-work"
 
 const en = {
   atAddress: "Version {version}. Grist loads it from {site} at each opening.",
@@ -68,28 +69,12 @@ export function SavedInDocument() {
   const { grantedAccess, readOnly } = useGristState(connection)
   const { locale } = useChromeMessages()
   const [offers, setOffers] = useState<Offer[] | null>(null)
-  const [failure, setFailure] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const { button, failure } = useWork()
   const access = connection.runtime.options.requiredAccess ?? "read table"
   const saved = PAGE.at !== null
   const t = (key: keyof typeof en, vars?: Record<string, string>) => say(locale, key, vars)
 
-  const button = (label: string, work: () => Promise<unknown>, writes = true) => (
-    <button
-      type="button"
-      className="gws-settings-button"
-      disabled={busy || (writes && grantedAccess !== "full")}
-      onClick={() => {
-        setBusy(true)
-        setFailure(null)
-        work()
-          .catch((e: unknown) => setFailure(e instanceof SavedError ? t(e.why) : String((e as Error)?.message ?? e)))
-          .finally(() => setBusy(false))
-      }}
-    >
-      {label}
-    </button>
-  )
+  const full = grantedAccess === "full"
 
   return (
     <div style={COLUMN}>
@@ -97,36 +82,33 @@ export function SavedInDocument() {
       {readOnly ? null : (
         <>
           {saved ? null : <p style={NOTE}>{t("saveWhy")}</p>}
-          {grantedAccess === "full" ? null : (
+          {full ? null : (
             <p style={NOTE}>
               {t(saved ? "changeAccess" : "saveAccess", { level: chromeAccessLabel("full", locale) })} {access === "full" ? null : t("accessBack")}
             </p>
           )}
           <p style={NOTE}>{t(saved ? "changeReloads" : "saveReloads")}</p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-            {saved ? button(t("look"), async () => setOffers(await newerVersions()), false) : button(t("save"), () => save(connection))}
-            {saved ? button(t("leave"), () => leave(connection)) : null}
+            {saved ? button(t("look"), async () => setOffers(await newerVersions())) : button(t("save"), () => save(connection), full)}
+            {saved ? button(t("leave"), () => leave(connection), full) : null}
           </div>
           <div role="status" style={COLUMN}>
             {offers?.length === 0 ? t("newest") : null}
             {offers?.map((offer) => (
               <div key={offer.version}>
                 <p style={{ margin: "0 0 0.25rem" }}>{t(offer.major ? "major" : "update", { version: offer.version })}</p>
-                {button(t("install", { version: offer.version }), () => save(connection, offer))}
+                {button(t("install", { version: offer.version }), () => save(connection, offer), full)}
               </div>
             ))}
           </div>
           {failure ? (
             <p role="alert" style={{ margin: 0, color: tokens.destructive }}>
-              {t("failed", { why: failure })}
+              {t("failed", { why: failure instanceof SavedError ? t(failure.why) : reason(failure) })}
             </p>
           ) : null}
-          {grantedAccess === "full" && access !== "full" ? <p style={NOTE}>{t("accessStill", { full: chromeAccessLabel("full", locale), level: chromeAccessLabel(access, locale) })}</p> : null}
+          {full && access !== "full" ? <p style={NOTE}>{t("accessStill", { full: chromeAccessLabel("full", locale), level: chromeAccessLabel(access, locale) })}</p> : null}
         </>
       )}
     </div>
   )
 }
-
-const COLUMN: CSSProperties = { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "0.5rem", overflowWrap: "anywhere" }
-const NOTE: CSSProperties = { margin: 0, color: tokens.mutedForeground }

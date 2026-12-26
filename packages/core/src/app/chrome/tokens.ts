@@ -31,6 +31,13 @@ export const BUTTON_CSS = `.gws-settings-button {
 .gws-settings-button:focus-visible { outline: 2px solid var(--ring, ${tokens.foreground}); outline-offset: 2px; }
 `
 
+/** What the settings view shows after the widget's own settings: the theme, "About this widget". */
+export const SECTION: CSSProperties = { marginTop: "1rem", paddingTop: "0.75rem", borderTop: `1px solid ${tokens.border}` }
+export const SECTION_TITLE: CSSProperties = { margin: "0 0 0.25rem", fontSize: "0.75rem", fontWeight: 500, letterSpacing: "0.025em", textTransform: "uppercase", color: tokens.mutedForeground }
+
+export const COLUMN: CSSProperties = { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "0.5rem", overflowWrap: "anywhere" }
+export const NOTE: CSSProperties = { margin: 0, color: tokens.mutedForeground }
+
 export const pageStyle: CSSProperties = {
   boxSizing: "border-box",
   display: "flex",

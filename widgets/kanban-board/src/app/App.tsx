@@ -359,7 +359,7 @@ export default function App() {
     const shown = isCollapsed ? [] : shownCards(status, lane)
     const stopId = tabStop(shown, w.record?.id)
     const line = dropLine(status, lane, shown)
-    const indicator = <li aria-hidden="true" className="h-0.5 shrink-0 rounded-full bg-primary" />
+    const indicator = <li aria-hidden="true" className="shrink-0 rounded-full border border-primary" />
     return (
       <section
         key={key}

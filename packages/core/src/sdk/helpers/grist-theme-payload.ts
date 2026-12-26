@@ -16,6 +16,9 @@ export function parseGristThemePayload(payload: unknown): GristThemeName | null 
   return null
 }
 
+/** Whether the person chose Grist's high contrast (`HighContrastLight`). */
+export const isHighContrast = (payload: unknown): boolean => /^HighContrast/.test(String((payload as { theme?: { name?: string } }).theme?.name))
+
 /**
  * The theme's CSS values by name (`primary`, `bg-default`…), as the host sends
  * them: `{}` when it sends none.

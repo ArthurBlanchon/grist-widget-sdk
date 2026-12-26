@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 
 import { useNearestGristState } from "../sdk/use-grist"
 import { shadcnTheme, type ReadColor } from "./grist-theme"
+import { readTheme, themeIn } from "./pasted-theme"
 
 /** A theme choice: light, dark, or the system's. */
 export type WidgetTheme = "light" | "dark" | "system"
@@ -46,18 +47,20 @@ export function useTheme(): UseThemeResult {
 const THEME_TIMEOUT_MS = 1000
 
 /**
- * Inside Grist: Grist's theme, its colours included. Grist sends it first,
- * as soon as the widget is ready; until then nothing is drawn, rather than
- * colours that would change. A host that sends none gets the widget's own
- * colours, in the OS setting.
+ * Inside Grist: Grist's theme, its colours included, and over it the one
+ * pasted for the document. Grist sends its own first, as soon as the widget is
+ * ready, then the options, which hold the other; until then nothing is drawn,
+ * rather than colours that would change. A host that sends no theme gets the
+ * widget's own colours, in the OS setting. Whoever chose Grist's high
+ * contrast keeps it: they need it to read.
  */
 export function EmbeddedThemeProvider({ children }: { children: ReactNode }) {
   const { state } = useNearestGristState()
   const system = useSystemTheme(state.theme === null)
   const resolvedTheme = state.theme ?? system
-  const waiting = state.theme === null && state.interaction === null && (state.connection === "connecting" || state.connection === "ready")
+  const waiting = state.interaction === null && (state.connection === "connecting" || state.connection === "ready")
   const [drawn, setDrawn] = useState(false)
-  useApplyTheme(waiting && !drawn ? null : resolvedTheme, state.themeColors)
+  useApplyTheme(waiting && !drawn ? null : resolvedTheme, state.themeColors, state.highContrast ? null : state.ownTheme)
 
   // The widget renders once the theme is on the page: what it reads from there is right the first time.
   useLayoutEffect(() => {
@@ -143,29 +146,29 @@ function useSystemTheme(active: boolean): ResolvedWidgetTheme {
 /**
  * The one place a theme reaches the page: `light` or `dark` on `<html class>`,
  * which Tailwind's dark variant reads, and Grist's colours as shadcn's
- * variables on `<html style>`, over the widget's stylesheet. A person's own
- * theme would go on top of Grist's, here.
+ * variables on `<html style>`, over the widget's stylesheet, with the theme
+ * pasted for the document on top.
  */
-function useApplyTheme(theme: ResolvedWidgetTheme | null, gristColors: Record<string, string> = NONE) {
+function useApplyTheme(theme: ResolvedWidgetTheme | null, gristColors: Record<string, string> = NONE, pasted: string | null = null) {
   useLayoutEffect(() => {
     if (!theme) return
     const root = document.documentElement
     const restoreTransitions = suspendTransitions()
     root.classList.remove(other(theme))
     root.classList.add(theme)
-    const variables = Object.keys(gristColors).length ? withColorReader((read) => shadcnTheme(gristColors, read)) : {}
+    const variables = pasted || Object.keys(gristColors).length ? withColorReader((read) => shadcnTheme(gristColors, read, themeIn(readTheme(pasted ?? ""), theme))) : {}
     for (const [name, value] of Object.entries(variables)) root.style.setProperty(name, value)
     restoreTransitions()
     return () => {
       for (const name of Object.keys(variables)) root.style.removeProperty(name)
     }
-  }, [theme, gristColors])
+  }, [theme, gristColors, pasted])
 }
 
 const NONE: Record<string, string> = {}
 
 /** Any CSS colour, `var()` and `color-mix()` included, as the browser computes it. */
-function withColorReader<T>(body: (read: ReadColor) => T): T {
+export function withColorReader<T>(body: (read: ReadColor) => T): T {
   const probe = document.body.appendChild(document.createElement("span"))
   try {
     return body((css) => {

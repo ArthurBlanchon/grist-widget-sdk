@@ -5,6 +5,7 @@ category: documents
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
+bundle-kb: 134
 ---
 
 # Attachment viewer

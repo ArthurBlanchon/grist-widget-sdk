@@ -10,6 +10,7 @@
  */
 import type { GristContextValue } from "../sdk/use-grist"
 import { parseDeployPath } from "./deploy-path"
+import { folder, SECTIONS, widgetPlaces } from "./places"
 import type { ReleasedVersion } from "./released-versions"
 
 // The build's (create-grist-widget/vite): the `saved:` line of the widget's SPEC.md, and its version.
@@ -33,14 +34,6 @@ export class SavedError extends Error {
 const MARK = 'data-saved=""'
 const mark = (address: string, at: number) => `data-saved="${address} ${at}"`
 const SITE = "https://site.invalid"
-
-/** The folder a page's address is in: `https://site/widget/v0/`, with or without its last slash, `index.html` or parameters. */
-function folder(url: string): string {
-  const at = new URL(url)
-  at.search = at.hash = ""
-  at.pathname = at.pathname.replace(/(\/index\.html|\/)?$/, "/")
-  return at.href
-}
 
 function readPage(): { address: string; at: number | null; from?: string } {
   const [address, at] = document.querySelector<HTMLElement>("[data-saved]")?.dataset.saved?.split(" ") ?? []
@@ -99,10 +92,6 @@ export async function newerVersions(address = PAGE.address, version = VERSION): 
   return [...(same ? [{ ...same, major: false }] : []), ...(next ? [{ ...next, major: true }] : [])]
 }
 
-const SECTIONS = "_grist_Views_section"
-type Options = { customView?: string; html?: string }
-type CustomView = { url?: string | null; widgetDef?: { url?: string } | null; access?: string }
-
 /**
  * Writes `html` in the widget's places in the document, or takes it out of
  * them: every place at this page's address or, once saved, the ones saved with
@@ -111,24 +100,18 @@ type CustomView = { url?: string | null; widgetDef?: { url?: string } | null; ac
  */
 async function rewrite({ runtime, api }: GristContextValue, html?: string, address = PAGE.address, alone = false): Promise<void> {
   const reads = runtime.options.requiredAccess !== "full"
-  const table = await grist.docApi.fetchTable(SECTIONS)
-  const actions = table.id!.flatMap((id, i) => {
-    try {
-      const options = JSON.parse(String(table.options![i])) as Options
-      const view = JSON.parse(options.customView!) as CustomView
-      if (table.parentKey![i] !== (PAGE.at ? "creator" : "custom")) return []
-      if (PAGE.at ? !options.html!.includes(mark(PAGE.address, PAGE.at)) : ![PAGE.address, PAGE.from].includes(folder(view.url || view.widgetDef!.url!))) return []
-      const change = {
-        // A widget that only reads was given full access for this write alone.
-        ...(reads && view.access === "full" ? { access: runtime.options.requiredAccess ?? "read table" } : {}),
-        // As Grist does when someone types an address in the place of a gallery's widget.
-        ...(address === PAGE.address ? {} : { url: address, widgetId: null, pluginId: "", widgetDef: null }),
-      }
-      if (Object.keys(change).length) options.customView = JSON.stringify({ ...view, ...change })
-      return [["UpdateRecord", SECTIONS, id, { parentKey: html ? "creator" : "custom", options: JSON.stringify({ ...options, html }) }]]
-    } catch {
-      return [] // Not a custom widget's options.
+  const actions = (await widgetPlaces()).flatMap((place) => {
+    const { id, options, view } = place
+    if (place.kind !== (PAGE.at ? "creator" : "custom")) return []
+    if (PAGE.at ? !options.html!.includes(mark(PAGE.address, PAGE.at)) : ![PAGE.address, PAGE.from].includes(place.address)) return []
+    const change = {
+      // A widget that only reads was given full access for this write alone.
+      ...(reads && view.access === "full" ? { access: runtime.options.requiredAccess ?? "read table" } : {}),
+      // As Grist does when someone types an address in the place of a gallery's widget.
+      ...(address === PAGE.address ? {} : { url: address, widgetId: null, pluginId: "", widgetDef: null }),
     }
+    if (Object.keys(change).length) options.customView = JSON.stringify({ ...view, ...change })
+    return [["UpdateRecord", SECTIONS, id, { parentKey: html ? "creator" : "custom", options: JSON.stringify({ ...options, html }) }]]
   })
   if (!actions.length || (alone && actions.length > 1)) throw new SavedError("notFound")
   await api.applyActions(actions, { alert: false })

@@ -338,8 +338,9 @@ a file to copy. It sets up React, Tailwind, the `@` alias and Vitest
   the document's Grist, its own site and the hosts you declared. Written in
   another directive, `grist` keeps allowing any server. Nothing is narrowed
   where the widget can't be sure that Grist's files come from the address Grist
-  gives: on a Grist whose API is at another address than its pages, and without
-  full access. Sources can be added to `connect-src`, `img-src`, `font-src`,
+  gives: on a Grist whose API is at another address than its pages, or whose
+  address a policy can't name (IPv6, an underscore), and without full access.
+  Sources can be added to `connect-src`, `img-src`, `font-src`,
   `media-src`, `frame-src`, `style-src` and `object-src`, never to scripts, and a value the build
   can't accept fails it with the reason. The dev server sets no policy, so
   look at the built widget: [`check`](/docs/cli/checking) prints each
@@ -362,6 +363,10 @@ file from, so the build stops on a second script (`lazy()`) or an image it
 would have to load; a file in `public/` is left out, and so are the widget's
 own fonts. [`check`](/docs/cli/checking) runs the widget from the document as
 well.
+
+A widget whose `SPEC.md` says `access: none` or `access: read table` takes the
+[document's theme](/docs/sdk/guide/linking-and-theme#a-theme-for-one-document)
+and can't give it: its build leaves that part of the settings out.
 
 The build needs `index.html` to keep its `<meta charset>` and that script
 tag: without one of them it stops and says which.

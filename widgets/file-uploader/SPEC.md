@@ -5,6 +5,7 @@ category: data-entry
 status: beta
 access: full
 csp: connect-src grist
+bundle-kb: 134
 ---
 
 # File uploader

@@ -4,7 +4,7 @@ import { useChromeMessages } from "../../sdk/chrome-messages"
 import { httpUrl } from "../../sdk/helpers/http-url"
 import { PAGE, SAVED } from "../saved"
 import { SavedInDocument } from "./about-saved"
-import { BUTTON_CSS, pageStyle, tokens } from "./tokens"
+import { BUTTON_CSS, pageStyle, SECTION, SECTION_TITLE, tokens } from "./tokens"
 
 /**
  * The widget's `reportUrl` (its declaration's), checked: http(s) only. The
@@ -34,8 +34,8 @@ export function AboutWidget() {
   const titleId = useId()
   if (!useContext(ReportUrlContext) && !SAVED) return null
   return (
-    <section aria-labelledby={titleId} style={ABOUT}>
-      <h2 id={titleId} style={ABOUT_TITLE}>
+    <section aria-labelledby={titleId} style={SECTION}>
+      <h2 id={titleId} style={SECTION_TITLE}>
         {t.aboutWidget}
       </h2>
       {SAVED ? <SavedInDocument /> : null}
@@ -43,9 +43,6 @@ export function AboutWidget() {
     </section>
   )
 }
-
-const ABOUT: CSSProperties = { marginTop: "1rem", paddingTop: "0.75rem", borderTop: `1px solid ${tokens.border}` }
-const ABOUT_TITLE: CSSProperties = { margin: "0 0 0.25rem", fontSize: "0.75rem", fontWeight: 500, letterSpacing: "0.025em", textTransform: "uppercase", color: tokens.mutedForeground }
 
 type CrashState = { crashed: boolean }
 

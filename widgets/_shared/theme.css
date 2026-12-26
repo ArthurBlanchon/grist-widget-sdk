@@ -61,7 +61,9 @@
     --color-muted: var(--muted);
     --color-secondary-foreground: var(--secondary-foreground);
     --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
+    /* Set when a theme pasted in Grist is adjusted: a button keeps its main colour, and --primary, for text and lines, is moved until it reads. */
+    --color-primary-foreground: var(--primary-surface-foreground, var(--primary-foreground));
+    --background-color-primary: var(--primary-surface, var(--primary));
     --color-primary: var(--primary);
     --color-popover-foreground: var(--popover-foreground);
     --color-popover: var(--popover);

@@ -199,7 +199,13 @@ describe("a record written back", () => {
     await act(() => w().updateRecord(1, first!))
     expect(stored(1)).toMatchObject({ ...values, Title: "Ship" })
     // What can't be read can't be copied, and says so.
-    expect(said(await refused(() => w().addRecord({ ...second! })))).toEqual(["invalid", "Title: not a value: CENSORED; Due: not a value: soon; Cost: not a value: #DIV/0!"])
+    expect(said(await refused(() => w().addRecord({ ...second! })))).toEqual(["invalid", "Title: not a value: CENSORED; Cost: not a value: #DIV/0!"])
+    // A text that a column of dates holds is no date there either.
+    await act(() => w().addRecord({ ...second!, Title: "Copy", Cost: 1 }))
+    expect(stored(4)).toMatchObject({ Title: "Copy", Due: "soon" })
+    // Without it, as the docs say.
+    await act(() => w().table.create({ fields: { ...w().mapBack({ ...second!, Title: "Copy", Cost: 1 }), Due: null } }))
+    expect(stored(5)).toMatchObject({ Title: "Copy", Due: null })
   })
 
   it("leaves a colleague's change where the person changed nothing, with `seen`", async () => {

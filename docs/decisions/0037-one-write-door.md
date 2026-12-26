@@ -25,8 +25,10 @@ each guarded against some of this, in their own way, and lost the rest.
 - **A record can be written back whole,** and loses nothing. A value left as
   it was stands for its cell: over that same cell nothing is written, and
   anywhere else, a new row, another one, the same one since changed, it is
-  written as any value. A hidden cell or an error, `null` in the record, so
-  stays as it is there, and is refused elsewhere, where it would be lost.
+  written as any value. A text that its column doesn't take ("soon" in a date),
+  `null` in the record, is written as that text. A hidden cell or an error,
+  `null` too, stays as it is there, and is refused elsewhere, where it would
+  be lost.
 - **`seen` is optional.** With it, a cell that changed since is a conflict,
   and the error gives its value now, enough to offer "keep mine" or "take
   theirs". Keeping mine is the same call with `seen` brought up to date, never

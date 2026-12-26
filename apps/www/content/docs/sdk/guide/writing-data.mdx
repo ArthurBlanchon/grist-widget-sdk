@@ -110,9 +110,12 @@ try {
 - **A row written whole,** `{ ...row, Title: title }`, writes the title alone:
   what is left as it was seen stays as it is. Without `seen`, what someone
   changed since goes back to what `row` says, as an undo would have it. In a new
-  row, or another, everything is written. A hidden cell or an error is
-  `null` in `row`: it stays as it is, or the write is refused where it would be
-  lost.
+  row, or another, everything is written, and a text its column doesn't take
+  ("soon" in a Date column), `null` in `row`, goes as that text. A hidden
+  cell or an error is `null` too: it stays as it is, or the write is refused
+  where it would be lost. So `null` over such a cell changes nothing. To copy
+  a row without it, empty its column by its id:
+  `w.table.create({ fields: { ...w.mapBack(row), [w.resolveMappedColumnId("Due")]: null } })`.
 - **Take theirs:** write nothing. **Keep mine:** the same call, with what the
   person has now seen: `seen: { id: row.id, cells: { ...row.cells, Title: now } }`.
 - The SDK compares just before it writes; Grist doesn't. A change that lands

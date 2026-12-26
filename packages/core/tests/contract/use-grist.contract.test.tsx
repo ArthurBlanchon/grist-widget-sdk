@@ -429,16 +429,23 @@ describe("listTables", () => {
 })
 
 describe("listColumns", () => {
-  it("lists a table's columns with their types", async () => {
-    const { w } = renderProbe({ requiredAccess: "full" })
+  it("lists a table's columns with their types, in the table's order", async () => {
+    const doc = presets.todoList()
+    // `due` was inserted before `done`: Grist gives it last.
+    doc.tables.Tasks!.columns = {
+      title: { type: "Text", colRef: 2, parentPos: 2 },
+      done: { type: "Bool", colRef: 3, parentPos: 3 },
+      due: { type: "Date", colRef: 4, parentPos: 2.5 },
+    }
+    const { w } = renderProbe({ requiredAccess: "full" }, { emulator: { document: doc } })
     await untilReady(w)
     const cols = await w().listColumns("Tasks")
-    expect(cols.map((c) => [c.colId, c.type])).toEqual(
-      expect.arrayContaining([
-        ["title", "Text"],
-        ["done", "Bool"],
-      ])
-    )
+    expect(cols.map((c) => [c.colId, c.type])).toEqual([
+      ["title", "Text"],
+      ["due", "Date"],
+      ["done", "Bool"],
+      ["priority", "Text"],
+    ])
   })
 
   it("lists a column people fill in though its default is NOW() or the user", async () => {

@@ -302,6 +302,8 @@ export function createGristApi(runtime: GristRuntime): GristApi {
           excludeManualSort: options?.excludeManualSort ?? true,
         }
         return [...meta]
+          // Grist gives them by number, or in any order to someone the access rules hide something from. Its own views go by position.
+          .sort(([, a], [, b]) => (a.parentPos ?? Infinity) - (b.parentPos ?? Infinity))
           .filter(([colId, m]) => options?.includeSystem || !isGristNoiseColumn(colId, m, noise))
           .map(([colId, m]) => {
             const info: GristColumnInfo = { colId, type: m.type, label: m.label, isFormula: m.isFormula, formula: m.formula, description: m.description }

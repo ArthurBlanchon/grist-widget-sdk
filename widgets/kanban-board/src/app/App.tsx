@@ -15,13 +15,14 @@ import { Card, CardContent } from "@shared/ui/card"
 import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { reportUrl } from "@shared/report-url"
+import { messages as shared } from "@shared/grist/messages"
 import { useTableColumns } from "@shared/grist/form-settings"
 import { RecordSheet } from "@shared/grist/record-sheet"
 import { colour, defineSettings, formFields, list, number, onOff, type ListItem } from "@shared/grist/settings"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 import { today } from "@shared/grist/table"
-import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, XIcon } from "lucide-react"
+import { CalendarIcon, ChevronDownIcon, ChevronRightIcon, PlusIcon, XIcon } from "lucide-react"
 
 import { CardList } from "./card-list"
 import { columnPaint } from "./colours"
@@ -31,7 +32,6 @@ import {
   boardColumns,
   inOrder,
   mappingCollisions,
-  moveColumn,
   neighbour,
   positionAt,
 } from "./board"
@@ -94,6 +94,7 @@ const LANES_SHOWN = 20
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
+  const g = useMessages(shared)
   const [dragged, setDragged] = useState<number | null>(null)
   const [newColumn, setNewColumn] = useState("")
   const [error, setError] = useState<string | null>(null)
@@ -264,9 +265,22 @@ export default function App() {
   const inShownColumn = (card: Card) => !hidden.includes(card.status)
   const shownCount = cards.filter((c) => inShownColumn(c) && (!filtering || matches(c))).length
 
+  // A card moved from the keyboard keeps the focus in its new column, and the move is announced.
+  const cardRefs = useRef(new Map<number, HTMLElement>())
+  const focusAfterMove = useRef<{ id: number; status: string } | null>(null)
+
+  const [announcement, setAnnouncement] = useState("")
+  // The last move from the keyboard, until Grist answers.
+  const lastMove = useRef<Promise<boolean> | null>(null)
+  /** Tells a screen reader what a move did, once Grist has taken it: a refused one shows its error. */
+  const say = (text: string) => (done: boolean) => {
+    if (done) setAnnouncement(text)
+  }
+
   /** A write whose failure the board says itself: the SDK's own alert is left out (`alert: false`). */
   async function save(write: () => Promise<unknown>): Promise<boolean> {
     setError(null)
+    setAnnouncement("")
     try {
       await write()
       return true
@@ -288,20 +302,20 @@ export default function App() {
   /**
    * Moves `card` to `status`, before the card `beforeId` (null: the end) when
    * the order is kept in a Position column. A moved card becomes the selected
-   * one: past the 50 a column shows, it stays in view.
+   * one: past the 50 a column shows, it stays in view. False when it didn't move.
    */
-  async function moveCard(card: Card, status: string, beforeId: number | null = null, lane: string | null = laneOf(card)) {
-    if (refPending && status !== card.status) return
+  async function moveCard(card: Card, status: string, beforeId: number | null = null, lane: string | null = laneOf(card)): Promise<boolean> {
+    if (refPending && status !== card.status) return false
     const sameCell = card.status === status && (lane === null || lane === card.lane)
     const cell = columnCards(status).filter((c) => c.id !== card.id && (lane === null || c.lane === lane))
     const position = hasPosition ? positionAt(cell, beforeId) : null
-    if (sameCell && (!hasPosition || position === card.position)) return
-    if (hasPosition && sameCell && beforeId === card.id) return
-    await place(card, status, position, lane)
+    if (sameCell && (!hasPosition || position === card.position)) return false
+    if (hasPosition && sameCell && beforeId === card.id) return false
+    return place(card, status, position, lane)
   }
 
   /** Writes the card's Status, Position and Lane, those that change, showing it there at once and back again if Grist refuses. */
-  async function place(card: Card, status: string, position: number | null, lane: string | null = laneOf(card)) {
+  async function place(card: Card, status: string, position: number | null, lane: string | null = laneOf(card)): Promise<boolean> {
     const toLane = lane ?? card.lane
     setMoving((m) =>
       new Map([...m].filter(([, to]) => to.rows === w.records)).set(card.id, { status, position: hasPosition ? position : card.position, lane: toLane, rows: w.records }),
@@ -315,12 +329,15 @@ export default function App() {
       await w.setCursorPosition({ rowId: card.id })
     })
     if (!done) {
+      // The keyboard goes back with the card; from a collapsed column, which shows none, the page has the focus.
+      if ([cardRefs.current.get(card.id), document.body].includes(document.activeElement as HTMLElement)) focusAfterMove.current = { id: card.id, status: card.status }
       setMoving((m) => {
         const left = new Map(m)
         left.delete(card.id)
         return left
       })
     }
+    return done
   }
   const saveOrder = (next: readonly string[]) => save(() => w.patchWidgetOptions({ columns: next }))
 
@@ -354,12 +371,6 @@ export default function App() {
     void saveOrder([...columns, name])
   }
 
-  // A card moved from the keyboard keeps the focus in its new column, and the move is announced.
-  const cardRefs = useRef(new Map<number, HTMLElement>())
-  const focusAfterMove = useRef<{ id: number; status: string } | null>(null)
-
-  const [announcement, setAnnouncement] = useState("")
-
   /** Selects the card and opens its row in the side panel. */
   function openCard(card: Card) {
     void w.setCursorPosition({ rowId: card.id })
@@ -389,17 +400,14 @@ export default function App() {
     if (!choice) return
     if (choice.startsWith("lane:")) {
       const lane = choice.slice(5)
-      setAnnouncement(t("moved", { title: card.title, status: laneLabel(lane) }))
-      void moveCard(card, card.status, null, lane)
+      void moveCard(card, card.status, null, lane).then(say(t("moved", { title: card.title, status: laneLabel(lane) })))
       return
     }
     const column = shownCards(card.status, laneOf(card))
     const [kind, status] = [choice.slice(0, 4), choice.slice(4)]
     const target = kind === "col:" ? status : card.status
     const beforeId = choice === "top" ? (column[0]?.id ?? null) : null
-    if (refPending && target !== card.status) return
-    setAnnouncement(t("moved", { title: card.title, status: target || t("noStatus") }))
-    void moveCard(card, target, beforeId)
+    void moveCard(card, target, beforeId).then(say(t("moved", { title: card.title, status: target || t("noStatus") })))
   }
 
   // The card picked up from the keyboard (Space), and where it was, to put it back (Escape).
@@ -436,6 +444,21 @@ export default function App() {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [cards])
 
+  /** Tells a move from the keyboard once Grist has taken it. */
+  function tellMove(move: Promise<boolean>, text: string) {
+    lastMove.current = move
+    void move.then((done) => {
+      say(text)(done)
+      if (lastMove.current === move) lastMove.current = null
+    })
+  }
+
+  /** Tells where a card was left: at once, or once Grist has taken the move that brought it there. */
+  function tellPlace(text: string) {
+    if (lastMove.current) void lastMove.current.then(say(text))
+    else setAnnouncement(text)
+  }
+
   /** One step of a card from the keyboard: up or down its column (with Position), left or right a column. */
   function step(card: Card, key: string) {
     if (key === "ArrowUp" || key === "ArrowDown") {
@@ -445,23 +468,21 @@ export default function App() {
       const beforeId = key === "ArrowUp" ? column[i - 1]?.id : i + 1 < column.length ? (column[i + 2]?.id ?? null) : undefined
       if (beforeId === undefined) return
       focusAfterMove.current = { id: card.id, status: card.status }
-      setAnnouncement(t(key === "ArrowUp" ? "movedUp" : "movedDown", { title: card.title }))
-      void moveCard(card, card.status, beforeId)
+      tellMove(moveCard(card, card.status, beforeId), t(key === "ArrowUp" ? "movedUp" : "movedDown", { title: card.title }))
       return
     }
     const target = neighbour(shownColumns, card.status, key === "ArrowLeft" ? -1 : 1)
     if (target === null || refPending) return
     focusAfterMove.current = { id: card.id, status: target }
-    setAnnouncement(t("moved", { title: card.title, status: target || t("noStatus") }))
-    void moveCard(card, target)
+    tellMove(moveCard(card, target), t("moved", { title: card.title, status: target || t("noStatus") }))
   }
 
   /** Puts a picked-up card back where it was picked up. */
   function putBack(card: Card, from: { status: string; position: number | null; lane: string }) {
     focusAfterMove.current = { id: card.id, status: from.status }
-    setAnnouncement(t("putBack", { title: card.title, status: from.status || t("noStatus") }))
-    if (card.status === from.status && card.position === from.position && card.lane === from.lane) return
-    void place(card, from.status, from.position, hasLanes ? from.lane : null)
+    const back = t("putBack", { title: card.title, status: from.status || t("noStatus") })
+    if (card.status === from.status && card.position === from.position && card.lane === from.lane) return tellPlace(back)
+    tellMove(place(card, from.status, from.position, hasLanes ? from.lane : null), back)
   }
 
   function onCardKey(e: KeyboardEvent, card: Card) {
@@ -470,7 +491,7 @@ export default function App() {
       if (ARROWS.includes(e.key)) step(card, e.key)
       else if (e.key === " " || e.key === "Enter") {
         setGrabbed(null)
-        setAnnouncement(t("dropped", { title: card.title, status: card.status || t("noStatus") }))
+        tellPlace(t("dropped", { title: card.title, status: card.status || t("noStatus") }))
       } else if (e.key === "Escape") {
         setGrabbed(null)
         putBack(card, grabbed)
@@ -531,15 +552,15 @@ export default function App() {
     return { className: `${size} ${tint.className ?? ""}`, style: tint.style }
   }
 
-  /** A column's header: collapse, name, count against its limit, and its moves. */
-  function columnHeader(status: string, index: number) {
+  /** A column's header: collapse, name, and count against its limit. */
+  function columnHeader(status: string) {
     const label = status || t("noStatus")
     const isCollapsed = collapsed.includes(status)
     const total = columnCards(status).length
     const limit = limits[status]
     const over = limit !== undefined && total > limit
     return (
-      <header className="group/column flex items-center gap-1">
+      <header className="flex items-center gap-1">
         <Button
           size="icon-xs"
           variant="ghost"
@@ -566,29 +587,6 @@ export default function App() {
         >
           {limit !== undefined ? `${total} / ${limit}` : total}
         </Badge>
-        {isCollapsed ? null : (
-          // The column's moves: shown on hover or focus, always on a touch screen.
-          <div className="flex opacity-0 transition-opacity group-hover/column:opacity-100 group-focus-within/column:opacity-100 pointer-coarse:opacity-100">
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              aria-label={t("moveColumnLeft", { name: label })}
-              disabled={index === 0}
-              onClick={() => void saveOrder(moveColumn(columns, status, -1, hidden))}
-            >
-              <ChevronLeftIcon />
-            </Button>
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              aria-label={t("moveColumnRight", { name: label })}
-              disabled={index === shownColumns.length - 1}
-              onClick={() => void saveOrder(moveColumn(columns, status, 1, hidden))}
-            >
-              <ChevronRightIcon />
-            </Button>
-          </div>
-        )}
       </header>
     )
   }
@@ -598,7 +596,7 @@ export default function App() {
    * none, and the column's header goes in it): a drop target, its cards, and
    * "Add a card".
    */
-  function cellSection(status: string, index: number, lane: string | null) {
+  function cellSection(status: string, lane: string | null) {
     const columnLabel = status || t("noStatus")
     const label = lane === null ? columnLabel : t("cell", { status: columnLabel, lane: lane || t("noLane") })
     const key = cellKey(status, lane)
@@ -631,9 +629,9 @@ export default function App() {
           if (card) void moveCard(card, status, beforeId, lane)
         }}
       >
-        {lane === null ? <div className={`${isCollapsed ? "" : "border-b "}px-2 py-1.5`}>{columnHeader(status, index)}</div> : null}
+        {lane === null ? <div className={`${isCollapsed ? "" : "border-b "}px-2 py-1.5`}>{columnHeader(status)}</div> : null}
         {isCollapsed ? null : (
-          <div className="flex min-h-0 flex-1 flex-col gap-2 p-2">
+          <div className="flex min-h-0 flex-1 flex-col">
             <CardList
               items={listedHere}
               keep={[w.record?.id, stopId, focusTarget].filter((id): id is number => typeof id === "number")}
@@ -648,9 +646,9 @@ export default function App() {
               render={(card, j) => {
                 const shown = listedHere
                 const late = overdue(card)
-                const color = stripe(card)
                 return (
-                  <>
+                  // Here and not on the card: a double click near its top can end on the actions its first press brought.
+                  <div className="contents" onDoubleClick={() => openCard(card)}>
                     {dragged !== null && hasPosition && here(dropAt) && dropAt!.beforeId === card.id ? indicator : null}
                     <Card
                       role="button"
@@ -670,7 +668,6 @@ export default function App() {
                       aria-describedby="card-hint"
                       aria-pressed={w.record?.id === card.id}
                       onClick={() => void w.setCursorPosition({ rowId: card.id })}
-                      onDoubleClick={() => openCard(card)}
                       onKeyDown={(e) => onCardKey(e, card)}
                       onFocus={() => {
                         setFocusedId(card.id)
@@ -703,7 +700,8 @@ export default function App() {
                       className={`cursor-grab gap-0 rounded-lg py-0 shadow-sm transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-primary/40 data-grabbed:shadow-lg data-grabbed:ring-2 data-grabbed:ring-ring`}
                     >
                       <CardContent className="flex flex-col gap-2 p-3">
-                        {color ? <span aria-hidden="true" data-slot="card-colour" className="h-1.5 w-10 rounded-full" style={{ backgroundColor: color }} /> : null}
+                        {/* Without a colour, its room stays: the actions of a chosen card lie there, clear of its title. */}
+                        <span aria-hidden="true" data-slot="card-colour" className="h-1.5 w-10 rounded-full" style={{ backgroundColor: stripe(card) }} />
                         <span className="text-sm leading-snug font-medium">{card.title}</span>
                         {card.notes ? <span className="line-clamp-2 text-xs text-muted-foreground">{card.notes}</span> : null}
                         <CardFields fields={cardFields} cells={card.fields} />
@@ -723,12 +721,19 @@ export default function App() {
                       </CardContent>
                     </Card>
                     {w.record?.id === card.id ? (
-                      <div className="flex gap-2">
+                      // On the card's top edge, over the gap above it and beside its colour: choosing a card moves no other.
+                      <div
+                        className={`absolute -top-2 right-2 flex items-center rounded-lg border bg-background shadow-sm ${dragged === null ? "" : "pointer-events-none"}`}
+                        // A double click's second press would open the list.
+                        onMouseDown={(e) => {
+                          if (e.detail > 1) e.preventDefault()
+                        }}
+                      >
                         {w.readOnly ? null : (
                           <NativeSelect
                             aria-label={t("moveTo", { title: card.title })}
                             value=""
-                            className="h-7 min-w-0 flex-1 text-xs"
+                            className="h-7 w-38 border-0 py-0 pr-6 text-xs dark:bg-transparent"
                             onKeyDown={(e) => e.stopPropagation()}
                             onChange={(e) => moveFromMenu(card, e.target.value)}
                           >
@@ -752,17 +757,17 @@ export default function App() {
                               ))}
                           </NativeSelect>
                         )}
-                        <Button size="sm" variant="outline" aria-label={t("openCard")} onClick={() => openCard(card)}>
+                        <Button size="xs" variant="ghost" aria-label={t("openCard")} onClick={() => openCard(card)}>
                           {t("open")}
                         </Button>
                       </div>
                     ) : null}
-                  </>
+                  </div>
                 )
               }}
             />
             {w.readOnly ? null : addingIn === key ? (
-              <form className="flex gap-2" onSubmit={(e) => addCard(e, status, lane)}>
+              <form className="flex gap-2 px-2 pb-2" onSubmit={(e) => addCard(e, status, lane)}>
                 <Input
                   autoFocus
                   aria-label={t("newCard", { status: label })}
@@ -785,7 +790,7 @@ export default function App() {
               <Button
                 size="sm"
                 variant="ghost"
-                className="justify-start text-muted-foreground"
+                className="mx-2 mb-2 justify-start text-muted-foreground"
                 onClick={() => {
                   setNewTitle("")
                   setAddingIn(key)
@@ -800,6 +805,9 @@ export default function App() {
       </section>
     )
   }
+
+  // Before Grist sends the rows, there is no count to give.
+  if (!w.records) return <WidgetShell><WidgetNote>{g("loading")}</WidgetNote></WidgetShell>
 
   return (
     <WidgetShell bare>
@@ -834,7 +842,7 @@ export default function App() {
             </NativeSelect>
           </div>
         ) : null}
-        {addingColumn ? (
+        {w.readOnly ? null : addingColumn ? (
           <form className="flex gap-2" onSubmit={addColumn}>
             <Input
               autoFocus
@@ -940,14 +948,14 @@ export default function App() {
         // Swimlanes: the columns' headers once, then a row of cells per lane.
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-4">
           <div className="flex gap-3">
-            {visibleColumns.map((status, index) => (
+            {visibleColumns.map((status) => (
               <div
                 key={status}
                 role="group"
                 aria-label={status || t("noStatus")}
                 {...tintProps(status, `${collapsed.includes(status) ? "w-44" : "w-72"} shrink-0 rounded-xl px-2 py-1.5`)}
               >
-                {columnHeader(status, index)}
+                {columnHeader(status)}
               </div>
             ))}
             {shownColumns.length > COLUMNS_SHOWN ? (
@@ -962,7 +970,7 @@ export default function App() {
                 {laneLabel(lane)}
                 <Badge variant="secondary">{cards.filter((c) => c.lane === lane).length}</Badge>
               </h2>
-              <div className="flex gap-3">{visibleColumns.map((status, index) => cellSection(status, index, lane))}</div>
+              <div className="flex gap-3">{visibleColumns.map((status) => cellSection(status, lane))}</div>
             </div>
           ))}
           {lanes.length > LANES_SHOWN ? (
@@ -973,7 +981,7 @@ export default function App() {
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-4">
-          {visibleColumns.map((status, index) => cellSection(status, index, null))}
+          {visibleColumns.map((status) => cellSection(status, null))}
           {shownColumns.length > COLUMNS_SHOWN ? (
             <p role="status" className="w-56 shrink-0 self-start text-xs text-muted-foreground">
               {t("moreColumns", { n: shownColumns.length - COLUMNS_SHOWN })}

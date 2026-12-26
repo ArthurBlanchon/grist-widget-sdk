@@ -4,7 +4,7 @@ import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/rea
 
 /** Cards a column renders in full; past them, only those in view and those kept (#169). */
 export const VIRTUALIZE_AFTER = 50
-/** A card's height before it is measured, and the list's gap (gap-2), in pixels: the virtualizer's arithmetic, not a style. */
+/** A card's height before it is measured, and the list's gap and padding (gap-2, p-2), in pixels: the virtualizer's arithmetic, not a style. */
 const ESTIMATE = 96
 const GAP = 8
 /** Cards rendered while the list has no height yet (a hidden frame): the first ones, and those kept. */
@@ -27,9 +27,10 @@ type Props<T extends { id: number }> = {
 export function CardList<T extends { id: number }>(props: Props<T>) {
   if (props.items.length <= VIRTUALIZE_AFTER)
     return (
-      <ul className="flex min-h-16 flex-col gap-2 overflow-y-auto">
+      // The padding is inside what scrolls, so a card's ring isn't cut.
+      <ul className="flex min-h-16 flex-col gap-2 overflow-y-auto p-2">
         {props.items.map((item, i) => (
-          <li key={item.id} className="flex flex-col gap-2">
+          <li key={item.id} className="relative flex flex-col gap-2">
             {props.render(item, i)}
           </li>
         ))}
@@ -56,6 +57,10 @@ function VirtualList<T extends { id: number }>({ items, keep, render, after, bou
     getScrollElement: () => scroller.current,
     estimateSize: () => ESTIMATE,
     gap: GAP,
+    paddingStart: GAP,
+    paddingEnd: GAP,
+    scrollPaddingStart: GAP,
+    scrollPaddingEnd: GAP,
     overscan: 4,
     getItemKey: (i) => items[i]!.id,
     rangeExtractor,
@@ -78,7 +83,7 @@ function VirtualList<T extends { id: number }>({ items, keep, render, after, bou
       : rangeExtractor({ startIndex: 0, endIndex: Math.min(UNMEASURED, items.length) - 1, overscan: 0, count: items.length }).map((index) => ({
           index,
           key: items[index]!.id,
-          start: index * (ESTIMATE + GAP),
+          start: GAP + index * (ESTIMATE + GAP),
         }))
   return (
     <div ref={scroller} data-virtual-scroll="" className={`${bounded ? "max-h-96 " : ""}min-h-16 overflow-y-auto`}>
@@ -92,14 +97,14 @@ function VirtualList<T extends { id: number }>({ items, keep, render, after, bou
             aria-setsize={items.length}
             aria-posinset={row.index + 1}
             ref={virtualizer.measureElement}
-            className="absolute inset-x-0 top-0 flex flex-col gap-2"
+            className="absolute inset-x-2 top-0 flex flex-col gap-2"
             style={{ transform: `translateY(${row.start}px)` }}
           >
             {render(items[row.index]!, row.index)}
           </li>
         ))}
       </ul>
-      {after ? <ul className="mt-2 flex flex-col gap-2">{after}</ul> : null}
+      {after ? <ul className="flex flex-col gap-2 px-2 pb-2">{after}</ul> : null}
     </div>
   )
 }

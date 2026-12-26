@@ -59,9 +59,9 @@ reads a number typed as Grist does.
   read as spaces), in the theme's next chart colour.
 - **AC-4** Given a chart chosen in the settings, it is drawn as bars, stacked
   bars, lines, areas, bars and lines, a pie or a radar.
-- **AC-5** Given a change of chart or of total in the settings, which Grist's
-  "Open configuration" opens, it shows at once and is saved in the widget's
-  options, the same for everyone.
+- **AC-5** Given a change of chart or of total in the settings, which the
+  widget's settings icon and Grist's "Open configuration" open, it shows at
+  once and is saved in the widget's options, the same for everyone.
 - **AC-6** Given a chart, its data is also a table that screen readers
   read.
 - **AC-7** Given a blank label, its rows are in a "(blank)" point.
@@ -92,6 +92,10 @@ reads a number typed as Grist does.
 - **AC-13** Given an average or a count, each series says so after its name
   ("Revenue, average"), in the legend, the tooltip and the table for screen
   readers, and under a pie, which has no legend. A sum says nothing.
+- **AC-14** The settings icon is over the chart's bottom right corner: it
+  takes no room from the chart, and covers neither what it draws nor its
+  legend, which goes to the line where the panel is narrow.
+  (no test: layout; proof: the real-Grist check's screenshots)
 
 ## Standard criteria
 

@@ -9,7 +9,7 @@ import { Button } from "@shared/ui/button"
 
 import { GristField, GristSave } from "@shared/grist/grist-field"
 import { defineSettings, formFields } from "@shared/grist/settings"
-import { settingsView } from "@shared/grist/settings-view"
+import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { useGristForm, useTableRow } from "@shared/grist/use-grist-form"
 import { reportUrl } from "@shared/report-url"
 import { WidgetShell } from "@shared/grist/shell"
@@ -107,6 +107,7 @@ export default function App() {
           <Button type="button" size="sm" variant="ghost" onClick={() => setAdding(true)} disabled={adding}>
             {t("new")}
           </Button>
+          <SettingsButton />
         </header>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">

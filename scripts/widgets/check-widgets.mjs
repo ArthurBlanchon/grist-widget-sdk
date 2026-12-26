@@ -259,6 +259,8 @@ export function checkStatic(slug, dir = join(WIDGETS_DIR, slug)) {
   if (/@shared\/ui\/map\b/.test(code) && !connect.includes("https://*.basemaps.cartocdn.com")) {
     problems.push("SPEC.md: the code draws a map (@shared/ui/map): csp: needs connect-src https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com")
   }
+  // In a widget saved in the document, Grist's own "Open configuration" does nothing.
+  if (/\bsettingsView\(/.test(code) && !/<SettingsButton\b/.test(code)) problems.push("the widget has settings and no <SettingsButton /> (@shared/grist/settings-view) to open them")
   problems.push(...columnsTableProblems(body))
   // pnpm new-widget's placeholders, which the catalog would publish as written.
   if (data.status !== "draft") {

@@ -1,10 +1,12 @@
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
 import { test } from "node:test"
 
 import { BASE, parseCspExtra, specCsp, widgetCsp } from "../../packages/create-grist-widget/src/csp.mjs"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
+import { savedPage } from "../../packages/create-grist-widget/src/saved.mjs"
 import { checkPluginApi, checkShippedPluginApi, PLUGIN_API_DIR, PLUGIN_API_FILE, PLUGIN_API_GRIST_STATIC, pinnedPluginApi, shippedPluginApi } from "../../packages/create-grist-widget/src/plugin-api.mjs"
 import { GRIST_STATIC_INTEGRITY, gristStaticPackage } from "../site/grist-static.mjs"
 import { listWidgets, parseFrontMatter, WIDGETS_DIR } from "./check-widgets.mjs"
@@ -54,8 +56,30 @@ test("the build and the check read csp: the same way", () => {
   // An empty value is empty, not the next line's key.
   assert.equal(specCsp("---\ncsp:\naccess: full\n---\n"), "")
   assert.equal(specCsp("# no front matter"), "")
+  assert.equal(specCsp('---\ncsp: "connect-src grist"\n---\n'), "connect-src grist")
   // A SPEC.md saved on Windows: a dropped declaration would build, and be refused at run time.
   assert.equal(specCsp("\uFEFF---\r\ncsp: connect-src https://api.example.com\r\n---\r\n# A\r\n"), "connect-src https://api.example.com")
+})
+
+test("in a document, a widget reaches only what its spec adds, and a build with a file to fetch is refused", () => {
+  const files = {
+    "index.html": `<meta content="${widgetCsp()}" /><script type="module" crossorigin src="./assets/index.js"></script><script src="./${PLUGIN_API_FILE}"></script>`,
+    [PLUGIN_API_FILE]: "var grist",
+    "assets/index.js": "1",
+    "THIRD-PARTY-NOTICES.txt": "MIT",
+  }
+  const policy = (html) => directives(html.split('"')[1])
+  const page = savedPage(files)
+  assert.ok(!page.includes("'self'"))
+  assert.deepEqual(policy(page)["connect-src"], ["'none'"])
+  // One script, the build in it: the hash covers all it runs, so the same script with another build is refused.
+  assert.equal(page.split("<script").length, 2)
+  const script = createHash("sha256").update(page.slice(page.indexOf("<script>") + "<script>".length, page.lastIndexOf("</script>"))).digest("base64")
+  assert.deepEqual(policy(page)["script-src"], [`'sha256-${script}'`, "blob:"])
+  const { extra } = parseCspExtra("connect-src grist")
+  const withGrist = { ...files, "index.html": files["index.html"].replace(widgetCsp(), widgetCsp(extra)) }
+  assert.deepEqual(policy(savedPage(withGrist, extra))["connect-src"], ["https:", "http:"])
+  assert.throws(() => savedPage({ ...files, "assets/later.js": "2" }), /later\.js/)
 })
 
 test("the shipped plugin API is pinned: the committed file matches its sha512", () => {

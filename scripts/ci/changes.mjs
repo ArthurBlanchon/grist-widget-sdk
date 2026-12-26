@@ -62,7 +62,7 @@ export const RULES = {
     // The real-Grist check every batch runs on main (pnpm e2e:grist is a
     // wrapper over it).
     "scripts/real-grist/e2e-grist.mjs",
-    // The widgets' build: its configuration, their CSP, the plugin API it ships.
+    // The widgets' build: its configuration, their CSP, the plugin API it ships, the page a document can hold.
     "packages/create-grist-widget/src/vite.mjs",
     "packages/create-grist-widget/src/vite.d.mts",
     ...LINT_RULES,
@@ -71,6 +71,7 @@ export const RULES = {
     "packages/create-grist-widget/src/plugin-api.mjs",
     "packages/create-grist-widget/src/plugin-api.d.mts",
     "packages/create-grist-widget/src/plugin-api/",
+    "packages/create-grist-widget/src/saved.mjs",
     "packages/create-grist-widget/src/check.mjs",
     "packages/create-grist-widget/src/grist-local.mjs",
     "pnpm-workspace.yaml",

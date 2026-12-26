@@ -5,7 +5,8 @@
 - **Amended:** 2026-11-21: scripts from the widget's own files only; each
   build ships a pinned copy of the plugin API (below). 2026-12-21: a widget
   made from the template gets the same build (last point of the decision).
-  2026-12-23: the shipped copy is minified
+  2026-12-23: the shipped copy is minified. 2026-12-26: a widget a document
+  can hold gets the same policy there
 
 ## Context
 
@@ -53,8 +54,19 @@ host, `connect-src` the hosts the spec declares".
   `connect-src grist` from a widget that calls Grist's REST API
   (attachments, `fetchWithAuth`), and CARTO's hosts from one that draws a
   map; and refuses any outside script but the plugin API in the source page.
+- **A widget a document can hold has the same policy there, without its own
+  files.** Its spec says so (`saved:`), and the build writes `saved.json`
+  next to `index.html` (`saved.mjs`): the page in one piece, with the plugin
+  API, the CSS, the JavaScript and their licence notices, compressed. In a
+  document no file is beside the page, so `'self'` is gone from every
+  directive: a widget whose spec adds nothing reaches no server at all. One
+  inline script starts the widget's scripts from `blob:`. The build is
+  written in it, so the hash that allows it covers all it runs: HTML that
+  gets into the page, a frame of its own included, starts no code but the
+  widget's, and only running code can make a `blob:` address.
 - **The e2e check fails on any refusal** in the widget's frames, the ones
-  that inherit its policy (`srcdoc`, `blob:`) included.
+  that inherit its policy (`srcdoc`, `blob:`) included, at the widget's
+  address and, for one a document can hold, from the document.
 - **A widget made from the template gets the same build**
   (`create-grist-widget/vite`): the same policy and the same plugin API
   shipped with it, its additions declared in the `csp:` of a `SPEC.md` at

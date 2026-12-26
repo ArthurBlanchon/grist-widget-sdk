@@ -98,6 +98,7 @@ test("what every widget builds on runs them all; widgets/ files outside a widget
     "oxlint.config.mts",
     "packages/create-grist-widget/src/csp.mjs",
     "packages/create-grist-widget/src/plugin-api.mjs",
+    "packages/create-grist-widget/src/saved.mjs",
     "packages/create-grist-widget/src/plugin-api/grist-plugin-api-0.1.6.js",
     ".github/workflows/ci.yml",
   ]) {

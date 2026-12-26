@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { act, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
+import { act, actionsOf, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
 import App, { widget } from "./App"
@@ -202,6 +202,13 @@ describe("Kanban board", () => {
     expect(within(column("Doing")).queryByText("Not a choice")).not.toBeInTheDocument()
   })
 
+  it("AC-1 keeps a status to the letter, a space at its end included", async () => {
+    const { emulator } = setupChoice([...choiceRows, { id: 5, Title: "Settled", Status: "Paid ", Notes: null }])
+    fireEvent.click(await card(/Ship it/))
+    fireEvent.change(await screen.findByLabelText("Move Ship it to"), { target: { value: "col:Paid " } })
+    await waitFor(() => expect(row(emulator, 2).Status).toBe("Paid "))
+  })
+
   it("AC-4 adds a new column to the Choice column's choices, so its cards hold a valid value (#165)", async () => {
     const { emulator } = setupChoice(choiceRows)
     fireEvent.click(await screen.findByRole("button", { name: "Add column" }))
@@ -233,7 +240,7 @@ describe("Kanban board", () => {
     expect(room.getByText("Ana")).toBeInTheDocument()
     // Each value is named by its column, and the toggle says whether it is on.
     expect(room.getByTitle("Owner")).toHaveTextContent("Léa")
-    expect(room.getByRole("img", { name: "Blocked: yes" })).toBeInTheDocument()
+    expect(room.getByRole("img", { name: "Blocked: Yes" })).toBeInTheDocument()
     const values = [...room.getAllByTitle(/^(Owner|Estimate|Tags|Blocked|Helper)$/)].map((el) => el.getAttribute("title"))
     expect(values).toEqual(["Owner", "Estimate", "Tags", "Blocked", "Helper"])
   })
@@ -256,9 +263,9 @@ describe("Kanban board", () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     vi.setSystemTime(new Date("2026-12-01T10:00:00Z"))
     try {
-      setupFields({ Due: "Due" })
+      setupFields({ Due: "Due" }, false, (doc) => Object.assign(doc.tables.Table1!.columns!.Due!, { widgetOptions: { dateFormat: "DD/MM/YYYY" } }))
       const room = within(await card(/Book the room/))
-      expect(room.getByTitle("Due")).toHaveTextContent(new Date(Date.UTC(2026, 10, 20)).toLocaleDateString("en", { timeZone: "UTC", dateStyle: "medium" }))
+      expect(room.getByTitle("Due")).toHaveTextContent("20/11/2026")
       expect(room.getByText("Overdue")).toBeInTheDocument()
       expect(within(await card(/Send the invitations/)).queryByText("Overdue")).toBeNull()
       // Done is the board's last column: finished work isn't overdue.
@@ -279,8 +286,8 @@ describe("Kanban board", () => {
       for (const r of t.rows!) Object.assign(r, { Due: at, Seen: at })
     })
     const room = within(await card(/Book the room/))
-    expect(room.getByTitle("Due")).toHaveTextContent("Dec 16, 2026, 5:00 AM")
-    expect(room.getByText("Dec 16, 2026, 5:00 AM", { selector: "span:not([title])" })).toBeInTheDocument()
+    expect(room.getByTitle("Due")).toHaveTextContent("2026-12-16 5:00am")
+    expect(room.getByText("2026-12-16 5:00am", { selector: "span:not([title])" })).toBeInTheDocument()
   })
 
   it("AC-20 opens a card's row in a side panel with Enter, every column edited by its type (#167)", async () => {
@@ -304,26 +311,25 @@ describe("Kanban board", () => {
       const t = doc.tables.Table1!
       Object.assign(t.columns!, {
         Ends: { type: "Date", label: "Ends", isFormula: true, formula: "$Due" },
-        Team: { type: "RefList:People", label: "Team", visibleColRef: 90 },
+        Team: { type: "RefList:People", label: "Team", visibleColRef: 90, displayColRef: 91 },
+        // What Grist keeps of the rows a reference points to, for its column to show.
+        gristHelper_Display: { type: "Any", colRef: 91, isFormula: true, formula: "$Team.Name" },
       })
-      Object.assign(t.rows![0]!, { Ends: day(2026, 11, 20), Team: ["L", 1] })
+      Object.assign(t.rows![0]!, { Ends: day(2026, 11, 20), Team: ["L", 1], gristHelper_Display: ["L", "Ana"] })
     })
     fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })
     const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
     await waitFor(() => expect(panel.getByLabelText("Team")).toHaveValue("Ana"))
-    expect(panel.getByLabelText("Ends")).toHaveValue("Nov 20, 2026")
+    expect(panel.getByLabelText("Ends")).toHaveValue("2026-11-20")
   })
 
-  it("AC-20 shows a cell the access rules hide as Grist does, not to edit, and Save leaves it alone", async () => {
+  it("AC-20 says which cells the access rules hide, without a field for them, and Save leaves them alone", async () => {
     // ["C"] is how Grist stores a cell it hides from this person, whatever its column's type.
     const { emulator } = setupFields({}, false, (doc) => Object.assign(doc.tables.Table1!.rows![0]!, { Owner: ["C"], Estimate: ["C"], Blocked: ["C"], Due: ["C"] }))
     fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })
     const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
-    for (const label of ["Owner", "Estimate", "Blocked", "Due"]) {
-      expect(panel.getByLabelText(label), label).toHaveValue("CENSORED")
-      expect(panel.getByLabelText(label), label).toHaveAttribute("readonly")
-      expect(panel.getByLabelText(label), label).toHaveAttribute("title", "Hidden from you by the document's access rules.")
-    }
+    expect(await panel.findAllByText("Hidden from you by the document's access rules.")).toHaveLength(4)
+    for (const label of ["Owner", "Estimate", "Blocked", "Due"]) expect(panel.queryByLabelText(label), label).toBeNull()
     fireEvent.change(panel.getByLabelText("Notes"), { target: { value: "Room 4" } })
     fireEvent.click(panel.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(row(emulator, 1).Notes).toBe("Room 4"))
@@ -629,13 +635,31 @@ describe("Kanban board", () => {
     expect(column("Backlog").className).toMatch(/bg-category-\d/)
   })
 
-  it("AC-34 writes the referenced row when a card moves (#184)", async () => {
+  it("AC-34 writes the referenced row when a card moves, and none for No status (#184)", async () => {
     const { emulator } = setupRef()
     // The columns come from the referenced table, once read: Backlog has no card.
     await screen.findByRole("region", { name: "Backlog" })
     fireEvent.keyDown(screen.getByRole("button", { name: /Sketch the logo/ }), { key: "ArrowRight", altKey: true })
     await waitFor(() => expect(row(emulator, 1).Status).toBe(3))
     expect(await within(column("Shipped")).findByRole("button", { name: /Sketch the logo/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: /Sketch the logo/ }))
+    fireEvent.change(await screen.findByLabelText("Move Sketch the logo to"), { target: { value: "col:" } })
+    await waitFor(() => expect(row(emulator, 1).Status).toBe(0))
+    expect(within(column("No status")).getByRole("button", { name: /Sketch the logo/ })).toBeInTheDocument()
+  })
+
+  it("AC-34 gives a row whose name is hidden one column: by the name its cards still show, or by its number", async () => {
+    const { emulator } = setupRef()
+    await screen.findByRole("region", { name: "Backlog" })
+    // As Grist does it: hidden in its own table, a name still shows in the rows that refer to it.
+    const docApi = emulator.grist!.docApi
+    const { fetchTable } = docApi
+    vi.spyOn(docApi, "fetchTable").mockImplementation(async (id: string) => ({ ...(await fetchTable(id)), ...(id === "Stages" ? { Name: [["C"], ["C"], "Shipped"] } : {}) }))
+    act(() => emulator.mutate.updateRow("Table1", 2, { Notes: "Later" }))
+    await screen.findByRole("region", { name: "#1" })
+    expect(columnNames()).toEqual(["No status", "#1", "Building", "Shipped"])
+    fireEvent.keyDown(screen.getByRole("button", { name: /Print the flyers/ }), { key: "ArrowLeft", altKey: true })
+    await waitFor(() => expect(row(emulator, 3).Status).toBe(2))
   })
 
   it("AC-34 adds a column as a row of the referenced table (#184)", async () => {
@@ -646,6 +670,20 @@ describe("Kanban board", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add" }))
     await waitFor(() => expect(emulator.state.tables.get("Stages")!.rows.map((r) => r.Name)).toEqual(["Backlog", "Building", "Shipped", "Archived"]))
     expect(await screen.findByRole("region", { name: "Archived" })).toBeInTheDocument()
+  })
+
+  it("AC-37 shows a hidden status as Grist does, in a column that gives no card and takes none", async () => {
+    const { emulator } = setupFields({ Fields: ["Owner"] }, false, (doc) => Object.assign(doc.tables.Table1!.rows![1]!, { Status: ["C"], Owner: ["C"] }))
+    const hidden = within(await screen.findByRole("region", { name: "CENSORED" }))
+    expect(hidden.getByRole("button", { name: "Send the invitations, in CENSORED; Owner: CENSORED" })).toBeInTheDocument()
+    fireEvent.click(hidden.getByRole("button", { name: /Send the invitations/ }))
+    fireEvent.change(await screen.findByLabelText("Move Send the invitations to"), { target: { value: "col:Done" } })
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not be saved/)
+    fireEvent.click(await card(/Book the room/))
+    fireEvent.change(await screen.findByLabelText("Move Book the room to"), { target: { value: "col:CENSORED" } })
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("“CENSORED” isn't a value to give a card."))
+    expect(within(column("To do")).getByRole("button", { name: /Book the room/ })).toBeInTheDocument()
+    expect([row(emulator, 1).Status, row(emulator, 2).Status]).toEqual(["To do", ["C"]])
   })
 
   it("AC-35 shows the card form's fields in the settings' order, without the hidden ones", async () => {
@@ -671,7 +709,7 @@ describe("Kanban board", () => {
         })
         Object.assign(t.rows![0]!, { Site: "Grist https://getgrist.com", Doc: "https://example.com/a", Bad: "javascript:alert(1)" })
       })
-      const room = within(await card(/Book the room/))
+      const room = within(await card(/; Site: Grist, Doc: /))
       fireEvent.click(room.getByText("Grist"))
       expect(open).toHaveBeenCalledWith("https://getgrist.com/", "_blank", "noopener,noreferrer")
       fireEvent.click(room.getByText("https://example.com/a"))
@@ -731,6 +769,8 @@ describe("Kanban board", () => {
     third.focus()
     fireEvent.keyDown(third, { key: "ArrowUp", altKey: true })
     await waitFor(() => expect(row(emulator, 3).Position).toBe(1.5))
+    // Its status isn't written with it: that may be one this person can't write.
+    expect(JSON.stringify(actionsOf(emulator))).not.toContain("Status")
     expect(screen.getByText("Third moved up")).toBeInTheDocument()
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /Third/ })))
     fireEvent.keyDown(screen.getByRole("button", { name: /First/ }), { key: "ArrowDown", altKey: true })
@@ -756,6 +796,17 @@ describe("Kanban board", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/could not be saved/)
     await waitFor(() => expect(titlesIn("To do")).toContain("Second"))
     expect(row(emulator, 1).Status).toBe("To do")
+  })
+
+  it("AC-16 puts the card back when a formula of the document puts its status back", async () => {
+    const { emulator } = setupChoice(choiceRows)
+    const written = vi.fn()
+    // What a trigger formula on Status does.
+    Object.defineProperty(row(emulator, 1), "Status", { enumerable: true, get: () => "Doing", set: written })
+    fireEvent.keyDown(await card(/Write the spec/), { key: "ArrowRight", altKey: true })
+    await waitFor(() => expect(within(column("Review")).getByRole("button", { name: /Write the spec/ })).toBeInTheDocument())
+    await waitFor(() => expect(within(column("Doing")).getByRole("button", { name: /Write the spec/ })).toBeInTheDocument())
+    expect(written).toHaveBeenCalledWith("Review")
   })
 
   it("AC-2 a drag carries data, so Chrome on Android starts it (#166)", async () => {

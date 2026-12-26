@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react"
 import { fr } from "date-fns/locale"
 import { Calendar, CalendarDays, CalendarRange } from "lucide-react"
 
-import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
 import { LOCALES } from "@shared/i18n"
 import {
@@ -22,7 +22,7 @@ import {
 } from "@shared/kibo-ui/gantt"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
-import { formColumns, readFormFields, useTableColumns } from "@shared/grist/form-settings"
+import { useTableColumns } from "@shared/grist/form-settings"
 import { RecordSheet } from "@shared/grist/record-sheet"
 import { choice, defineSettings, formFields } from "@shared/grist/settings"
 import { SettingsButton, settingsView, useForNow } from "@shared/grist/settings-view"
@@ -39,6 +39,7 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "full",
+  cells: true,
   // Grist's "Open configuration" opens the widget's configuration view, as its settings icon does.
   hasCustomOptions: true,
   optionsVersion: 1,
@@ -59,7 +60,8 @@ type UpdateRecord = ReturnType<typeof widget.useGrist>["updateRecord"]
 
 /** What moving or resizing a bar writes: the row's Start and End, as the days the bar now covers. */
 export function writeDates(updateRecord: UpdateRecord, rowId: number, startAt: Date, endAt: Date) {
-  return updateRecord(rowId, { Start: toGristDay(startAt), End: toGristDay(endAt) })
+  // The chart says a failure itself.
+  return updateRecord(rowId, { Start: toGristDay(startAt), End: toGristDay(endAt) }, { alert: false })
 }
 
 export default function App() {
@@ -77,7 +79,6 @@ export default function App() {
   // Read again each time a task opens: Grist sends a widget only its mapped columns, so a
   // column added or renamed since shows up in the next panel opened.
   const columns = useTableColumns(w.listColumns, tableId, openId)
-  const formFields = readFormFields(w.widgetOptions)
   const { setCursorPosition } = w
   const openTask = useCallback(
     (id: string) => {
@@ -104,31 +105,26 @@ export default function App() {
   )
 
   const { tasks, skipped } = useMemo(() => {
-    const raw = new Map((w.records ?? []).map((r) => [r.id, r as Record<string, unknown>]))
     const out: Task[] = []
     let missing = 0
     for (const row of w.mappedRecords ?? []) {
-      const start = calendarDay(row.Start)
-      const end = calendarDay(row.End)
-      if (!start || !end) {
+      if (!row.Start || !row.End) {
         missing++
         continue
       }
-      const r: Record<string, unknown> = raw.get(row.id) ?? {}
+      const title = gristCellText(row.cells.Title).trim() || t("untitled")
       out.push({
         id: row.id,
-        title: row.Title?.trim() || t("untitled"),
-        start,
-        end,
-        group: labeled(row.Group, groupCol ? r[`gristHelper_${groupCol}`] : undefined, t("noGroup")),
-        sequence: sequenceCol
-          ? labeled(row.Sequence, r[`gristHelper_${sequenceCol}`], t("noRow"))
-          : { key: `task:${row.id}`, label: row.Title?.trim() || t("untitled") },
-        status: typeof row.Status === "string" && row.Status ? row.Status : null,
+        title,
+        start: calendarDay(row.Start),
+        end: calendarDay(row.End),
+        group: labeled(row.cells.Group, t("noGroup")),
+        sequence: sequenceCol ? labeled(row.cells.Sequence, t("noRow")) : { key: `task:${row.id}`, label: title },
+        status: row.Status || null,
       })
     }
     return { tasks: out, skipped: missing }
-  }, [w.mappedRecords, w.records, groupCol, sequenceCol, t])
+  }, [w.mappedRecords, sequenceCol, t])
 
   // A task gone from the chart (deleted, or its dates cleared) closes its panel, which doesn't come back with it.
   if (openId !== null && !tasks.some((task) => task.id === openId)) setOpenId(null)
@@ -233,16 +229,10 @@ export default function App() {
       {openId !== null ? (
         <RecordSheet
           key={openId}
-          idPrefix="task-field"
           title={tasks.find((task) => task.id === openId)?.title ?? t("untitled")}
           rowId={openId}
-          tableId={tableId}
-          columns={formColumns(columns, formFields)}
-          readOnly={w.readOnly}
-          fetchRows={w.fetchRows}
-          version={w.records}
+          columns={columns}
           onClose={() => setOpenId(null)}
-          onSave={(cells) => w.table.update({ id: openId, fields: cells })}
           onDelete={() => w.table.destroy(openId)}
           t={t}
         />

@@ -5,7 +5,7 @@ category: planning
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
-bundle-kb: 178
+bundle-kb: 179
 ---
 
 # Gantt chart
@@ -54,9 +54,9 @@ widget's only network calls.
 
 ## Size
 
-About 176.2 KB of JavaScript (gzip), of which the settings' view, the
+About 178.0 KB of JavaScript (gzip), of which the settings' view, the
 same in every widget, is about 3 KB, and Grist's theme, set by the SDK,
-about 1 KB; budget 178 KB.
+about 1 KB; budget 179 KB.
 
 ## Acceptance criteria
 
@@ -95,16 +95,13 @@ about 1 KB; budget 178 KB.
   document open read-only, the settings icon isn't shown.
 - **AC-14** Given a bar clicked, or Enter or Space on it, the task's row is
   selected in Grist (linked widgets follow it) and opens in a side panel:
-  the table's columns (read again each time it opens), each edited by its
-  type, a formula shown and not edited, a cell the access rules hide shown
-  as Grist shows it and never written (the Kanban board's AC-20, proved
-  there), a link offered to open, an
-  Attachments column as the Record editor's files field (its AC-15, proved
-  there and in the Kanban board's panel, which is this one). Save writes
-  the cells changed and only them; Delete asks, then removes the row; Escape
-  and Cancel close it without writing. A drag doesn't open it. A task that
-  leaves the chart closes its panel. On a document open read-only, the panel
-  shows the row without letting it change.
+  the table's columns (read again each time it opens) in the Record editor's
+  form, a link offered to open. The panel is the Kanban board's (its AC-20),
+  proved there and in the Record editor. Save writes the cells changed and
+  only them; Delete asks, then removes the row; Escape and Cancel close it
+  without writing. A drag doesn't open it. A task that leaves the chart
+  closes its panel. On a document open read-only, the panel shows the row
+  without letting it change.
 - **AC-15** Given the form's fields set in the Settings view (each shown or
   hidden, in an order), the panel shows them in that order, without the
   hidden ones. They are the widget's options `formOrder` and `formHidden`,

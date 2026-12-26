@@ -5,7 +5,7 @@ category: visualisation
 status: beta
 access: full
 csp: connect-src grist; object-src blob:
-bundle-kb: 170
+bundle-kb: 171
 ---
 
 # Kanban board
@@ -42,12 +42,12 @@ with full access: the widget's only network calls.
 
 ## Size
 
-About 168.3 KB of JavaScript (gzip). The virtualized columns (TanStack
+About 169.5 KB of JavaScript (gzip). The virtualized columns (TanStack
 Virtual, MIT) are about 11 KB of it, the card's side panel (shadcn's
 Sheet, a Base UI Dialog) about 16 KB, the panel's files field about 3 KB,
 reading what is typed in the panel as Grist does about 3 KB, the settings'
 view, the same in every widget, about 3 KB, and Grist's theme, set by the
-SDK, about 1 KB; budget 170 KB.
+SDK, about 1 KB; budget 171 KB.
 
 ## Acceptance criteria
 
@@ -57,6 +57,7 @@ SDK, about 1 KB; budget 170 KB.
   "No status" (when a row has none), then its choices in their order, a
   choice no row uses included, then any status that is not a choice, marked
   "Not a choice"; a saved name that is neither a choice nor used is left out.
+  A status is read and written to the letter, a space at its end included.
 - **AC-2** Given a card, when it is moved to the next column (Alt with the
   right arrow key, Space then the right arrow key, or drag and drop), its
   row's Status becomes that column's. A drag
@@ -107,7 +108,8 @@ SDK, about 1 KB; budget 170 KB.
   order, cards without one last. A card dropped on the upper half of
   another goes just before it, on the lower half just after it, and on a
   column's empty space at its end. It gets a Position between its
-  neighbours', so no other row is rewritten.
+  neighbours', so no other row is rewritten, and its status is written only
+  when it changes.
 - **AC-14** Given a mapped Position and a focused card, Alt with the up or
   down arrow key moves it one place in its column. The keyboard stays on it,
   and a screen reader is told.
@@ -117,20 +119,20 @@ SDK, about 1 KB; budget 170 KB.
   Firefox on Android included. A read-only document has no such menu.
 - **AC-16** Given a move, the card shows in its new place at once. If Grist
   refuses the change, the card goes back where it was and the widget says
-  the change could not be saved.
+  the change could not be saved. If a formula of the document puts the status
+  back, the card goes back too.
 - **AC-17** Given columns mapped to Fields, each card shows their values
-  under its notes, in the order mapped, each by its column's type: a Choice
-  or a Choice List as chips in the choices' colours, a Reference by the text
-  it shows, a Toggle as a box ticked or not, a date as the person's language
-  writes it, a number in that language as its column's format in Grist
-  gives it (separators, a percentage, a currency the column names, its
-  decimals, a negative in parentheses). Each value is named by its column
-  for a screen reader. An empty value takes no room.
-- **AC-18** Given a mapped Due, each card shows its due date; a date and
-  time, there and among the card's fields, reads on its column's time zone,
-  as Grist shows it. A card due
-  before today is marked "Overdue", unless it is in the board's last column,
-  where finished work goes.
+  under its notes, in the order mapped, each as Grist's grid shows it: a
+  Choice or a Choice List as chips in the choices' colours, a Reference by
+  the text it shows, a Toggle as a box ticked or not, a date and a number in
+  their column's format (separators, a percentage, a currency, decimals, a
+  negative in parentheses), a hidden cell as `CENSORED`. Each value is named
+  by its column for a screen reader. An empty value takes no room.
+- **AC-18** Given a mapped Due, each card shows its due date in its column's
+  format; a date and time, there and among the card's fields, reads on its
+  column's time zone, as in Grist. A card due before today is marked
+  "Overdue", unless it is in the board's last column, where finished work
+  goes.
 - **AC-19** Given a Choice Status whose choices have colours, each card has
   a colour bar at its top, in its status's colour. Given a mapped Color, a
   Choice column, the bar takes that column's choice colour instead.
@@ -138,13 +140,11 @@ SDK, about 1 KB; budget 170 KB.
   demo's Color mapped to Priority)
 - **AC-20** Given a card, Enter, a double click or its "Open" button opens a
   side panel with every column of its row the settings don't hide (AC-35),
-  each edited by its type, as the Record editor does; a formula column is
-  shown, not edited, as its column shows it (a date as a date, a reference
-  as the row it points to). A cell the document's access rules hide from
-  the person is shown as Grist shows it, `CENSORED`, not edited and never
-  written. An Attachments column is the Record editor's
-  files field (its AC-15): the row's files, one opened large, files added
-  or removed. Save writes the
+  in the Record editor's form, proved there: each edited by its type, a
+  formula shown and not edited, a cell the access rules hide said to be
+  hidden and never written (its AC-16), an Attachments column as its files
+  (AC-15), required and read-only fields (AC-17), and the choice between two
+  values when a colleague changed the same cell (AC-18). Save writes the
   cells changed, and only them. Escape or Cancel closes it without writing.
 - **AC-21** Given a column, "Add a card" at its foot takes a title and adds
   a row with that title and the column's status, at the column's end when
@@ -199,9 +199,10 @@ SDK, about 1 KB; budget 170 KB.
   its limit, its colour, a switch and its place in the order; all are saved in
   the widget's options, the same for everyone.
 - **AC-34** Given a Reference Status, the columns are the referenced
-  table's rows, in its order, each named by the text the reference shows,
-  "No status" first when a card has none. A move writes the row's
-  reference, and adding a column adds a row to the referenced table. The
+  table's rows, in its order, each named by the text the reference shows, or
+  by its row's number when that is empty or hidden, "No status" first when a
+  card has none. A move writes the row's reference, or none in "No status",
+  and adding a column adds a row to the referenced table. The
   columns take the theme's colours in turn, as a table has no colours.
 - **AC-35** Given the card form's fields in the widget's settings, each with
   a switch and arrows to move it up or down, the panel shows the fields
@@ -217,6 +218,11 @@ SDK, about 1 KB; budget 170 KB.
   card stays one button with nothing focusable in it, so the keyboard
   opens the link from the panel, where each field holding one has an
   "Open the link".
+- **AC-37** Given a card whose status or lane the access rules hide, or whose
+  formula failed, its column or lane is named as Grist shows the cell
+  (`CENSORED`, an error). No other card can be moved or added there, and a
+  hidden status is never written over: the widget says so, and the card stays
+  where it was.
 
 ## Standard criteria
 

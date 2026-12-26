@@ -26,8 +26,7 @@ refuses these), never publish by hand, never add a token.
    one is fixed in its `.changeset/*.md`: reset, fix it, version again. The one
    everybody must read goes first in its section.
 3. **Open the pull request,** its body from
-   `node scripts/release/notes.mjs version-pr`: it says whether npm gets this
-   version. Add, for each `visual:` line in those logs, whether the diff
+   `node scripts/release/notes.mjs version-pr`. Add, for each `visual:` line in those logs, whether the diff
    explains the change on screen; one it doesn't, the maintainer opens in the
    jobs' screenshots.
 4. **The release review**
@@ -46,7 +45,7 @@ refuses these), never publish by hand, never add a token.
    Others then merge, but what would refuse the launch
    ([merging meanwhile](../../../docs/operations/releasing.md#merging-meanwhile)).
 6. **Launch once `main`'s `ci` run on the merge is green** (red: fix or revert,
-   then a new release pull request), npm first, only when it gets this version:
+   then a new release pull request), both, npm first, whatever changed:
 
    ```bash
    gh workflow run release.yml --ref main -f sha=<the merge commit>
@@ -54,13 +53,14 @@ refuses these), never publish by hand, never add a token.
    ```
 
 7. **Hand it to the maintainer** once each `brief` job wrote its brief, in the
-   conversation and on the pull request: each run's link, in the order to
-   approve, npm first; the brief's key lines; what changes for users; the main
-   risk; what to look at. Then wait. npm rejected: don't ask for the site. A
-   failed run is re-run, never launched again; not when only `brief` failed
-   after `publish` succeeded.
+   conversation and on the pull request: the link of each run that waits for
+   them, npm first (`release.yml` ends green, without a brief, when npm needs
+   nothing); the brief's key lines; what changes for users; the main risk; what
+   to look at. Then wait. npm rejected: don't ask for the site. What they reject
+   isn't reverted: the correction takes the next number. A failed run is re-run,
+   never launched again; not when only `brief` failed after `publish` succeeded.
 8. **Check it is live:**
-   - npm: `npm view grist-widget-sdk version`, the CLI's too, the Releases page,
+   - npm, if published: `npm view grist-widget-sdk version`, the CLI's too, the Releases page,
      `template-canary.yml`'s run;
    - each widget that changed, on both origins (site-deploy.md, "Two origins"):
 

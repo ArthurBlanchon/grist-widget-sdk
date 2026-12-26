@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fails if what a release ships (the SDK, the CLI, the template it embeds, a
-# catalog widget) changed against $BASE_REF without a .changeset/*.md file. Single
-# source of truth for this check -- run from two places that must never
+# catalog widget) changed against $BASE_REF without a .changeset/*.md file, or
+# if one names a package that no release versions. Single source of truth for
+# this check -- run from two places that must never
 # drift apart:
 #   - the `changeset` job of .github/workflows/ci.yml (the actual PR gate)
 #   - .githooks/pre-push (a local, best-effort early warning -- CI is what
@@ -24,6 +25,14 @@ changed="$(git diff --name-only "origin/${BASE_REF}...HEAD" | grep -v '/CHANGELO
 widgets="$(echo "$changed" | grep -E '^widgets/(_shared|[^/]+/(src|public))/' | grep -vE '(\.md|\.test\.tsx?)$' || true)"
 echo "Changed files (vs origin/${BASE_REF}):"
 echo "$changed"
+
+# .changeset/config.json's `ignore`: a changeset naming one reaches no changelog,
+# or stops the release (alone, it stays pending; beside another, it can't be mixed).
+ignored="$(awk 'FNR == 1 { dashes = 0 } /^---$/ { dashes++ } dashes == 1 && /^["\047]?(@grist-widgets\/shared|grist-widget-template-vite)["\047]?[ \t]*:/ { print FILENAME }' .changeset/*.md)"
+if [ -n "$ignored" ]; then
+  echo "::error::$(echo "$ignored" | tr '\n' ' ')names a package that no release versions. For @grist-widgets/shared, name each widget whose users would notice; for grist-widget-template-vite, name create-grist-widget, which ships it."
+  exit 1
+fi
 
 if [ -z "$widgets" ] && ! echo "$changed" | grep -qE '^(packages/core/src/|packages/create-grist-widget/(src|bin|scripts)/|templates/grist-widget-template-vite/)'; then
   echo "Nothing a release ships changed -- no changeset required."

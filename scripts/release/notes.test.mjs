@@ -31,17 +31,13 @@ test("a widget's new entry gets the day of the release, once", () => {
   assert.equal(dated(dated(text, "2026-12-27"), "2026-12-28"), dated(text, "2026-12-27"))
 })
 
-test("the release pull request body: what changed in the version, and whether npm gets it", () => {
+test("the release pull request body: what changed in the version, and what only follows it", () => {
   const pkg = (dir, name, changelog) => ({ dir, name, version: "0.9.1", changelog })
   const map = pkg("widgets/map", "@grist-widgets/map", "# Changelog\n\n## 0.9.1 (2026-12-27)\n\n### Patch Changes\n\n- def5678: Countries.\n")
   const same = "## 0.9.1\n\nNo changes in this release.\n"
   const all = versionPrBody([pkg("apps/www", "www", same), pkg("packages/core", "grist-widget-sdk", CHANGELOG), pkg("packages/create-grist-widget", "create-grist-widget", same), map])
-  assert.match(all, /^npm: the SDK and the CLI, together\.$/m)
   assert.match(all, /## grist-widget-sdk\n\n### Patch Changes\n\n- abc1234: A fix\.\n\n## @grist-widgets\/map\n\n### Patch Changes\n\n- def5678: Countries\./)
   assert.match(all, /^Unchanged: www, create-grist-widget\.$/m)
-  const widget = versionPrBody([pkg("apps/www", "www", same), pkg("packages/core", "grist-widget-sdk", same), pkg("packages/create-grist-widget", "create-grist-widget", same), map])
-  assert.match(widget, /^npm: nothing\./m)
-  assert.doesNotMatch(widget, /release\.yml/)
 })
 
 test("a body over GitHub's limit is cut, and says so", () => {

@@ -12,8 +12,8 @@
 //     workflow and the scripts it runs from there (RUNS) are the same at
 //     both. The other scripts run as `sha` has them;
 //   - site: publish.yml builds and publishes `sha` itself. No version `sha`
-//     declares was lowered on main since (a refused publication, or a
-//     widget taken back, is reverted), and the site published isn't newer;
+//     declares was lowered on main since (a release taken back), and the
+//     site published isn't newer;
 //   - npm: release.yml builds, proves and tags the run's own commit, so
 //     what publish-build reads is the same at both: nothing changed but in
 //     OUTSIDE_PACKAGES, where a package.json (`pnpm install` reads each
@@ -47,7 +47,7 @@ export const RUNS = {
 }
 
 /** Where a change reaches neither npm package: anything elsewhere, a new file at the root included, may. */
-export const OUTSIDE_PACKAGES = /^(\.claude|\.github|apps|catalog|docs|scripts|widgets)\/|^[A-Z_]+\.md$/
+export const OUTSIDE_PACKAGES = /^(\.changeset|\.claude|\.github|apps|catalog|docs|scripts|widgets)\/|^[A-Z_]+\.md$/
 
 /** What a refused launch asks for. */
 const AGAIN = "Prepare a new release pull request (docs/operations/releasing.md)"

@@ -40,12 +40,9 @@ export const dated = (changelog, day) => changelog.replace(/^## .*$/m, (heading)
 export function versionPrBody(all) {
   const [{ version }] = all
   const changed = all.filter((p) => lastChanged([p.changelog]) === version)
-  const npm = changed.some((p) => PUBLISHED.includes(p.dir))
   return cap(
     [
-      `This pull request gives the site, the packages and the widgets the version ${version}, from the changesets on \`main\`. Merging it publishes nothing: once \`main\`'s \`ci\` is green on the merge, the agent launches ${npm ? "`release.yml`, then `publish.yml`," : "`publish.yml`"} at that commit, and the maintainer approves ${npm ? "each" : "it"} after reading the run's approval brief (docs/operations/releasing.md).`,
-      "",
-      npm ? "npm: the SDK and the CLI, together." : "npm: nothing. Neither the SDK nor the CLI changed.",
+      `This pull request gives the site, the packages and the widgets the version ${version}, from the changesets on \`main\`. Merging it publishes nothing: once \`main\`'s \`ci\` is green on the merge, the agent launches \`release.yml\`, then \`publish.yml\`, at that commit. The first ends by itself when npm has every change of the SDK and the CLI; the maintainer approves each run that asks for it, after reading its approval brief (docs/operations/releasing.md).`,
       "",
       `# ${version}`,
       "",

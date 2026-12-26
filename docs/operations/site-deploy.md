@@ -63,12 +63,10 @@ launched once the last one ran. `publish.yml` runs:
   declares, each from the tree its review read); then pushes
   `widgets-dist`, then `site`, never an older site.
 
-A version is never rebuilt. A publication refused is
-reverted; one that failed is re-run at the same commit. `widgets-dist`
+A version is never rebuilt. A publication that failed is re-run at the same
+commit; one refused, or bad, is followed by the next
+([releasing.md](./releasing.md#cutting-a-release)). `widgets-dist`
 is recreated from its history if lost, never empty.
-
-**A bad release** is reverted on `main` and followed at once by the next one,
-in a public pull request: a widget's address serves the newest version.
 
 ## Another host
 

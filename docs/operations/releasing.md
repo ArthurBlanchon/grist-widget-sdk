@@ -9,9 +9,8 @@ one number ([ADR 0038](../decisions/0038-one-number-one-address.md),
 `.changeset/config.json`'s `fixed`). A release always publishes the site with
 the widgets (`publish.yml`, [site-deploy.md](./site-deploy.md#the-publication)).
 It goes to npm (`release.yml`) only when the SDK or the CLI changed, both
-then: `create-grist-widget` x.y.z scaffolds with `grist-widget-sdk` x.y.z. So
-npm skips the other numbers, whose changelog entry there says that nothing
-changed.
+then: `create-grist-widget` x.y.z scaffolds with `grist-widget-sdk` x.y.z. npm
+skips the other numbers.
 
 ## A changeset per change
 
@@ -30,21 +29,27 @@ The agent launches, the maintainer approves
 
 1. **The release pull request,** when the maintainer asks (at once for
    a security fix): `pnpm run version-packages`,
-   then `node scripts/release/notes.mjs version-pr` for its body, which says
-   whether npm gets it.
+   then `node scripts/release/notes.mjs version-pr` (its body).
 2. **Its release review** ([independent-review.md](./independent-review.md#the-release-review)),
    posted and answered. The agent merges at the commit the review read.
-3. **Once `main`'s `ci` is green there, the agent launches it,** npm first:
+3. **Once `main`'s `ci` is green there, the agent launches both,** npm first,
+   whatever changed: `release.yml`'s `plan` decides.
 
    ```bash
-   gh workflow run release.yml --ref main -f sha=<the merge commit>   # only if the SDK or the CLI changed
+   gh workflow run release.yml --ref main -f sha=<the merge commit>
    gh workflow run publish.yml --ref main -f sha=<the merge commit>
    ```
 
-4. **The maintainer,** for each run's link: reads the approval brief, on the
-   run's page, then "Review deployments", ticks `npm` or `publication`, and
-   "Approve and deploy", or "Reject". `npm` first: the site documents what npm
-   has.
+4. **The maintainer approves one run, `publication`;** two, `npm` first, when
+   npm lacks a change of the SDK or the CLI (`release.yml` otherwise ends green,
+   asking nothing). On the run's page: the approval brief, "Review
+   deployments", tick the environment, "Approve and deploy", or "Reject". The
+   site documents what npm has.
+
+**A release refused is not reverted:** the correction merges, and the next
+release takes the next number. A revert would bring back one that npm may
+have. For a bad release once live, revert the change at fault, never the
+release's commit, and release again at once.
 
 ## Merging meanwhile
 
@@ -55,10 +60,10 @@ release's own commit. The launch is refused
 - changed the workflow, or a script that `launch.mjs` lists;
 - for npm, changed what its packages are made of: the run's commit, `main`'s
   tip, is the one built, tagged and named by their provenance;
-- for the site, lowered a version (a publication reverted).
+- for the site, lowered a version.
 
-So a change to the SDK, the template, the lockfile or a root file merges
-after npm's launch. A release refused takes a new pull request.
+So the SDK, the template, the lockfile and root files change after npm's
+launch. A launch refused takes a new release pull request.
 
 ## What `release.yml` runs
 

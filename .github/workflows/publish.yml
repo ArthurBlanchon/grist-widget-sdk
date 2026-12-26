@@ -125,7 +125,7 @@ jobs:
             echo "The site's version stays $now: nothing to publish." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          # Only a raise publishes: a refused publication's revert lowers it
+          # Only a raise publishes: a revert of the release's commit lowers it
           # (publication-check.mjs refuses that too).
           if [ "$before" != none ] && [ "$(printf '%s\n%s\n' "$before" "$now" | sort -V | tail -n1)" != "$now" ]; then
             echo "::warning::the site's version goes down, $before -> $now: nothing to publish."
@@ -261,6 +261,7 @@ jobs:
             /widgets/*/SPEC.md
             /widgets/*/CHANGELOG.md
             /apps/www/package.json
+            /apps/www/CHANGELOG.md
           sparse-checkout-cone-mode: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

@@ -372,6 +372,15 @@ describe("recordChosen", () => {
     await untilReady(w)
     await waitFor(() => expect(w().recordChosen).toBe(chosen))
   })
+
+  it("is false on the empty line, where `record` is still the row before", async () => {
+    const linking = { asTarget: "Cursor:Reference", asSource: null }
+    const { w, emulator } = renderProbe({}, { emulator: { widgetInteraction: { access_level: "read table", linking } } })
+    await untilReady(w)
+    await waitFor(() => expect(w().recordChosen).toBe(true))
+    await settle(() => emulator.selectRow("new"))
+    await waitFor(() => expect([w().mode, w().recordChosen]).toEqual(["new-row", false]))
+  })
 })
 
 describe("fetchRows", () => {

@@ -104,7 +104,13 @@ export type UseGristResult<TMapped = Record<string, unknown>> = GristApi & {
   addRecord: (patch: GristRecordPatch<TMapped>, options?: Pick<GristTableOpOptions, "alert">) => Promise<number>
   /** The section's table id. */
   currentTableId: string | null
-  /** `record` is the row someone chose in the section this one follows (Grist's "Select by"). False without one, or when it only filters this section: `record` is then a row of this section's own, the first at the start. Null while Grist doesn't say. */
+  /**
+   * `record` is the row someone chose in the section this one follows (Grist's
+   * "Select by"). False without one, on its empty line (`mode: "new-row"`), or when it only filters
+   * this section: `record` is then a row of this section's own, the first at the start. A widget
+   * that selects several rows there (`setLinkedRowSelection`) filters this section too, and
+   * Grist doesn't tell it apart: it stays true. Null while Grist doesn't say.
+   */
   recordChosen: boolean | null
 
   /**
@@ -244,7 +250,7 @@ function buildResult<TMapped>(
     updateRecord: writes.updateRecord as UseGristResult<TMapped>["updateRecord"],
     addRecord: writes.addRecord as UseGristResult<TMapped>["addRecord"],
     currentTableId: state.currentTableId,
-    recordChosen: link ? link.asTarget?.startsWith("Cursor:") === true : null,
+    recordChosen: link ? !state.isNewRecord && link.asTarget?.startsWith("Cursor:") === true : null,
     readOnly: state.readOnly,
     actionStatus: state.actionStatus,
     actionError: state.actionError,

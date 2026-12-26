@@ -181,7 +181,7 @@ export function declarationChanges(beforeSpec, afterSpec) {
 
 /**
  * The channels a version moves, from the versions released before it
- * (ADR 0013): `latest` when it is the newest of all, `v<major>` when the
+ * (ADR 0038): `latest` when it is the newest of all, `v<major>` when the
  * newest of its major; `isNew` for a major channel that didn't exist.
  */
 export function channelMoves(before, version) {

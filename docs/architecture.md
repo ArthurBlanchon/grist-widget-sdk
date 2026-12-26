@@ -112,18 +112,19 @@ break the docs deploy.
   shadcn UI in `widgets/_shared/` ([ADR 0007](./decisions/0007-widget-factory.md),
   [ADR 0008](./decisions/0008-shared-design-system.md)). The site's lists,
   `/widgets/catalog.json` and Grist's `/widgets/grist-widgets.json`, are
-  generated from the specs ([ADR 0014](./decisions/0014-catalog-lists.md)).
+  generated from the specs
+  ([ADR 0038](./decisions/0038-one-number-one-address.md)).
 - **The shared library**, `widgets/_shared/grist/` (a field and a cell per
   Grist column type, the form, the settings, the page frame), is also served
   as one shadcn registry item, `/r/grist.json`, for a widget made from the
   template: what `grist/` imports, written by the site's build
   (`scripts/widgets/registry.mjs`).
 - **A release is built once** into the `widgets-dist` branch, which keeps
-  every one. A document installs the major's channel, `/v<major>/`; `/dev/`
-  serves `main` ([ADR 0013](./decisions/0013-widget-channels.md)). The site
-  serves each major's newest release, and an older one's address leads to
-  its channel ([ADR 0025](./decisions/0025-widget-hosting-growth.md)). Each release carries
-  everything it runs, Grist's plugin API included
+  every one. The site, the packages and the widgets share its number. A
+  document installs `/v0/`, the widget's address for good, which serves the
+  newest release; an older one's address leads there, and `/dev/` serves
+  `main` ([ADR 0038](./decisions/0038-one-number-one-address.md)). Each release
+  carries everything it runs, Grist's plugin API included
   ([ADR 0016](./decisions/0016-widget-csp.md)).
 - **The template is the only external widget the factory checks:**
   `template-canary.yml` scaffolds it from the published CLI and deploys it

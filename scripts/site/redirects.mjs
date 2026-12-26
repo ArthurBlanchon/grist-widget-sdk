@@ -97,7 +97,7 @@ custom widget's settings.</p>
 }
 
 /**
- * The page at a superseded widget version's address (ADR 0025): it sends a
+ * The page at a superseded widget version's address (ADR 0038): it sends a
  * Grist document's frame on to its major's channel, beside it. By script and
  * not by a refresh: Grist writes in the address what the widget may do
  * (`readonly`) and how to show it, and a refresh would drop it.

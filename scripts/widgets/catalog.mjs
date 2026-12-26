@@ -11,13 +11,13 @@
 // and scripts/build-site.mjs, through writeSiteCatalog, writes
 // /widgets/catalog.json, the same list for agents and other tools, and
 // /widgets/grist-widgets.json, Grist's widget list, with each origin's install
-// URLs and an id per released major (ADR 0014). Only the site build knows the
+// URLs and an id per released major (ADR 0038). Only the site build knows the
 // released majors (from the release branch), so only it writes that list.
 //
 // Drafts and retired widgets are left out of the catalog (they stay in Grist's
 // list, unpublished, once released). The install URL is the newest
-// major's channel (ADR 0013) on gristwidgets.com, with the github.io copy as
-// the alternative (ADR 0009).
+// major's channel on gristwidgets.com, with the github.io copy as the
+// alternative (ADR 0038).
 
 import { mkdirSync, readFileSync, existsSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
@@ -61,12 +61,14 @@ export function columnRows(body) {
   return columnsSection(body).rows.map(columnSpec).map(({ unknown: _, ...c }) => c)
 }
 
-/** The newest entries of a CHANGELOG.md: version, date (when its heading has one), text. */
+/** The newest entries of a CHANGELOG.md that say something of the widget: version, date (when its heading has one), text. */
 export function recentChanges(text, count = RECENT_CHANGES) {
   const dates = new Map(
     [...text.matchAll(/^## (\d+\.\d+\.\d+)\b[^\n]*?\((\d{4}-\d{2}-\d{2})\)/gm)].map((m) => [m[1], m[2]]),
   )
   return changelogEntries(text)
+    // Changesets' words for a widget that only follows the common number.
+    .filter(([, body]) => body !== "No changes in this release.")
     .slice(0, count)
     .map(([version, body]) => ({ version, date: dates.get(version) ?? null, text: body }))
 }
@@ -120,7 +122,7 @@ export function readCatalog(widgetsDir = WIDGETS_DIR) {
   return readWidgets(widgetsDir).filter((w) => LISTED.has(w.status))
 }
 
-/** The id of a widget's major channel in Grist's widget list (ADR 0014). */
+/** The id of a widget's major channel in Grist's widget list (ADR 0038). */
 export const gristWidgetId = (slug, channel) => `@grist-widgets/${slug}/${channel}`
 
 /** A spec's columns in the form `grist.ready()` takes, which Grist's list takes too (ICustomWidget). */
@@ -134,7 +136,7 @@ export const gristColumns = (columns) =>
  * Grist keeps a gallery widget's `widgetId` in the document, without its URL,
  * and looks the URL up in this list each time the document loads it
  * (grist-core's CustomWidgetGallery and WidgetFrame). So an id is a major
- * channel, never a widget: `@grist-widgets/<slug>/v<major>` (ADR 0014). Every
+ * channel, never a widget: `@grist-widgets/<slug>/v<major>` (ADR 0038). Every
  * released major stays in the list for the documents that use it; only the
  * newest major of a listed widget is `published` (offered in the gallery).
  *
@@ -155,7 +157,7 @@ export function gristWidgetList(widgets, origin, channels = {}, columns = {}) {
   if (orphans.length) {
     throw new Error(
       `released widgets without a widgets/<slug>/ folder: ${orphans.join(", ")}. ` +
-        "Their ids must stay in Grist's list (ADR 0014): keep the folder, with status: retired.",
+        "Their ids must stay in Grist's list (ADR 0038): keep the folder, with status: retired.",
     )
   }
   return widgets.flatMap((w) => {

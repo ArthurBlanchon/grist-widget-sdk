@@ -1,0 +1,75 @@
+---
+name: release
+description: Release grist-widget-sdk - the site with the catalog's widgets, and the SDK and the CLI on npm when they changed, under one number - from the waiting changesets to one pull request, its release review, the merge at the reviewed commit, the launch for the maintainer to approve, and the checks once live. Use when the maintainer asks to release, publish or ship the site, a widget, the SDK or the CLI, at once for a security fix.
+---
+
+# A release
+
+Background: [releasing.md](../../../docs/operations/releasing.md),
+[site-deploy.md](../../../docs/operations/site-deploy.md#the-publication),
+[ADR 0038](../../../docs/decisions/0038-one-number-one-address.md).
+
+Only on the maintainer's brief (at once for a security fix). The agent
+prepares, merges and launches; the maintainer approves. Never approve,
+reject or cancel a deployment, nor change a repository variable (a hook
+refuses these), never publish by hand, never add a token.
+
+1. **Branch from `main`,** then look for what no changeset tells. The green
+   `ci` run at its tip names the widgets that changed: each `widgets` job's log
+   has them
+   (`gh api repos/ArthurBlanchon/grist-widget-sdk/actions/jobs/<id>/logs | grep -A30 'Unreleased widget'`),
+   a stale demo included. One whose users would notice, with no changeset, gets
+   one, from its commits since its last version. A release of the site alone
+   takes one for `www`.
+2. **Version it all:** `pnpm run version-packages`. Read each entry as the
+   person using it: what changed, for a widget's author what to do. A wrong
+   one is fixed in its `.changeset/*.md`: reset, fix it, version again. The one
+   everybody must read goes first in its section.
+3. **Open the pull request,** its body from
+   `node scripts/release/notes.mjs version-pr`: it says whether npm gets this
+   version. Add, for each `visual:` line in those logs, whether the diff
+   explains the change on screen; one it doesn't, the maintainer opens in the
+   jobs' screenshots.
+4. **The release review**
+   ([independent-review.md](../../../docs/operations/independent-review.md#the-release-review)):
+   bring the branch up to date with `main`; a fresh Opus subagent reads
+   everything that ships since the last release and names the full head. Post
+   it under `## Release review`; answer every finding. A defect is fixed on
+   `main` in its own pull request, reviewed the same way, then the review runs
+   again.
+5. **Merge at the reviewed commit,** still up to date with `main`:
+
+   ```bash
+   gh api -X PUT repos/ArthurBlanchon/grist-widget-sdk/pulls/<n>/merge -f sha=<reviewed head> -f merge_method=squash
+   ```
+
+   Others then merge, but what would refuse the launch
+   ([merging meanwhile](../../../docs/operations/releasing.md#merging-meanwhile)).
+6. **Launch once `main`'s `ci` run on the merge is green** (red: fix or revert,
+   then a new release pull request), npm first, only when it gets this version:
+
+   ```bash
+   gh workflow run release.yml --ref main -f sha=<the merge commit>
+   gh workflow run publish.yml --ref main -f sha=<the merge commit>
+   ```
+
+7. **Hand it to the maintainer** once each `brief` job wrote its brief, in the
+   conversation and on the pull request: each run's link, in the order to
+   approve, npm first; the brief's key lines; what changes for users; the main
+   risk; what to look at. Then wait. npm rejected: don't ask for the site. A
+   failed run is re-run, never launched again; not when only `brief` failed
+   after `publish` succeeded.
+8. **Check it is live:**
+   - npm: `npm view grist-widget-sdk version`, the CLI's too, the Releases page,
+     `template-canary.yml`'s run;
+   - each widget that changed, on both origins (site-deploy.md, "Two origins"):
+
+     ```bash
+     node packages/create-grist-widget/bin/create-grist-widget.mjs verify-release \
+       https://gristwidgets.com/widgets/<slug>/<version>/ \
+       --channel https://gristwidgets.com/widgets/<slug>/v0/ --version <version>
+     ```
+
+     and its page shows its entry.
+9. **Tell the issues** it ships: each pull request's `Closes #n` gets one
+   comment naming the version.

@@ -9,8 +9,8 @@
 | Run | What | Skill |
 | --- | --- | --- |
 | Dependency updates | The agent's own pull request moving the patch and minor versions old enough to install, the whole catalog checked in a real Grist and compared with its last releases | `catalog-upgrade` |
-| A security fix | A Dependabot alert's fixed version, once 7 days old ([ADR 0006](../decisions/0006-dependency-age.md): sooner is the maintainer's call, never an exclude entry); updated, then released. A vulnerability in our own code goes to a private advisory (`SECURITY.md`) | `catalog-upgrade`, then `release-widgets` |
-| A release | The widgets whose build differs from their release (`scripts/widgets/unreleased.mjs`); the SDK and the CLI | `release-widgets`; `release-train` |
+| A security fix | A Dependabot alert's fixed version, once 7 days old ([ADR 0006](../decisions/0006-dependency-age.md): sooner is the maintainer's call, never an exclude entry); updated, then released. A vulnerability in our own code goes to a private advisory (`SECURITY.md`) | `catalog-upgrade`, then `release` |
+| A release | The site, the widgets, and npm when the SDK or the CLI changed ([releasing.md](./releasing.md)) | `release` |
 | A category's review | A catalog category against the state of the art, findings as issues | `sota-review` |
 | New issues | Labelled, reproduced, criteria proposed | `triage-issue` |
 

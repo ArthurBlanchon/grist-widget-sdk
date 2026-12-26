@@ -14,7 +14,7 @@ Each `widgets/<slug>/` is one widget, a workspace package;
   Acceptance criteria, Standard criteria, Out of scope, Demo data. The
   catalog page publishes Job, Columns, Access and Network as written;
   maintainer notes go in an Implementation section.
-- **`CHANGELOG.md`**: an entry per version, newest first, for its users.
+- **`CHANGELOG.md`**: written by the release, from the changesets.
 - **`src/app/`**: `App.tsx` (the declaration and `App`), `messages.ts`,
   `demo.ts` (demo data, files in `demo/`), and the tests.
 - **`package.json`**: `@grist-widgets/<slug>`, private, MIT.
@@ -75,15 +75,16 @@ Previews: `pnpm preview <slug> [--target local|static|claude-artifact]`, `pnpm p
 
 ## Versions
 
-A merge raises no version (a new widget starts at `0.1.0`):
-`release-widgets` prepares a release on the maintainer's brief. Semver from the person's side: a fix is a patch, a new
-option or behaviour a minor, anything that breaks a document using it (a
-column removed, renamed or retyped, access raised) a major; in doubt, a
-major. A release adds `## x.y.z (date)` on
-top of `CHANGELOG.md` and raises the site's version
-([site-deploy.md](../docs/operations/site-deploy.md)). A version is never
-rebuilt; each major's newest is served, at `/widgets/<slug>/v<major>/`
-(the install URL) and `/<version>/` ([ADR 0013](../docs/decisions/0013-widget-channels.md)).
+Every widget has the number of the site and the SDK, raised by a release
+alone (the `release` skill,
+[ADR 0038](../docs/decisions/0038-one-number-one-address.md)). A change to a
+widget's source or to `_shared/` brings a changeset (`pnpm changeset`): a
+`patch` for each widget whose users would notice, in a sentence or two of
+theirs; none would, an empty front matter and why.
+
+A widget is served at `/widgets/<slug>/v0/`, its install URL for good: a
+change that breaks a document using it (a column removed, renamed or
+retyped, access raised) can't go there. Ask first.
 
 Sensitive (`AGENTS.md`, "Who merges what"), among others: a change to
 `csp:` or to the build (below), a test removed or a skip added.

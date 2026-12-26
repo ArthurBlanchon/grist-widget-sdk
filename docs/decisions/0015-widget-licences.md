@@ -42,7 +42,7 @@ GPL-3.0), through Mermaid 12's default ELK layout.
 - Mermaid diagram 0.2.0 lays every diagram out with Dagre, and elkjs is
   stubbed for every widget (`_shared/lib/no-elk.ts`).
 - Mermaid diagram 0.1.0 stays published with elkjs and no notice: a
-  released version is never rebuilt (ADR 0013). Whether to withdraw it or
+  released version is never rebuilt (ADR 0038). Whether to withdraw it or
   add a notice next to it is the maintainer's call (#287).
 - grist-widget-sdk is listed for its NOTICE, which says whose code it adapts.
   The other workspace packages (`_shared`, MIT, this repository's) aren't,

@@ -8,7 +8,7 @@ name: Real Grist
 # `catalog`: every catalog widget, with axe, both themes and no console
 # error, the template the same way, the widgets again in Firefox (it
 # renders, no console error, axe), then Grist's gallery listing the
-# catalog (ADR 0014).
+# catalog (ADR 0038).
 #
 # A result is read on the run, by whoever launched it: nothing waits on it,
 # nothing writes. It runs the branch's own code, never a pull request's: a
@@ -94,7 +94,7 @@ jobs:
           dirs=$(find widgets -mindepth 1 -maxdepth 1 -type d ! -name '_*' | sort)
           # Headed under a virtual display: headless Firefox has no WebGL2 (map's MapLibre).
           CHECK_HEADED=1 xvfb-run -a pnpm e2e:grist $dirs --browser firefox --axe --strict-console --out "$RUNNER_TEMP/screenshots/firefox"
-      # Grist's gallery lists the catalog (ADR 0014): this Grist, with the
+      # Grist's gallery lists the catalog (ADR 0038): this Grist, with the
       # list the production site serves (vars.SITE_URL, gristwidgets.com
       # when unset) added as a plugin, the way the docs say, serves every
       # id, next to Grist Labs' own widgets. A widget, or a major, the

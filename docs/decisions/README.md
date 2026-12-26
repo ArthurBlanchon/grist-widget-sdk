@@ -4,7 +4,8 @@ One decision per file: its context, the decision and its consequences. A
 decision in force is rewritten in place when it changes, and git keeps its
 history ([ADR 0034](./0034-the-solo-factory.md)). A record whose decision
 no longer holds has its status set to "superseded by NNNN"; the
-superseded process records are in [`docs/history/decisions/`](../history/decisions/).
+superseded records of the process and of the releases are in
+[`docs/history/decisions/`](../history/decisions/).
 
 To add one, copy the shape of the latest file, take the next number, and
 link it from where the decision is applied.
@@ -19,12 +20,12 @@ link it from where the decision is applied.
 | [0006](./0006-dependency-age.md) | A minimum age for every dependency |
 | [0007](./0007-widget-factory.md) | This repository is a widget factory |
 | [0008](./0008-shared-design-system.md) | One design system for every catalog widget |
-| [0009](./0009-install-urls.md) | Install URLs on gristwidgets.com |
+| [0009](../history/decisions/0009-install-urls.md) | Install URLs on gristwidgets.com (superseded by 0038) |
 | [0010](./0010-api-keys.md) | API keys never go in widget options |
 | [0011](./0011-reference-widgets-retired.md) | The six reference widgets are retired, not released again (amended by 0026: deletion set aside for now) (superseded by 0035) |
 | [0012](../history/decisions/0012-merge-authority.md) | Who merges what (amended by 0029: every release is the maintainer's; by #205: a go names the head and lapses on a push; by 0030: the releases and the process are theirs, the rest the agents'; by 0031: warnings, and their approval of each publication) (superseded by 0034) |
-| [0013](./0013-widget-channels.md) | A catalog widget's channels: one per major, and dev (amended by 0031: dev on its own origin; by 0025: older versions aren't served) |
-| [0014](./0014-catalog-lists.md) | The catalog's lists, and an id per major in Grist's |
+| [0013](../history/decisions/0013-widget-channels.md) | A catalog widget's channels: one per major, and dev (superseded by 0038) |
+| [0014](../history/decisions/0014-catalog-lists.md) | The catalog's lists, and an id per major in Grist's (superseded by 0038) |
 | [0015](./0015-widget-licences.md) | The licences a catalog widget may ship |
 | [0016](./0016-widget-csp.md) | A Content Security Policy in every catalog widget's page |
 | [0017](./0017-widget-options-version.md) | Widget options carry the version that wrote them (amended by 0030) |
@@ -35,7 +36,7 @@ link it from where the decision is applied.
 | [0022](./0022-declared-references-read-ids.md) | A declared reference column reads as row ids (superseded by 0036) |
 | [0023](./0023-template-is-the-only-start.md) | The template is the only starting point; examples/ is retired (amended: the shared components are served as a shadcn registry item) |
 | [0024](../history/decisions/0024-release-0.8-before-m5-m7.md) | 0.8.0 ships once the refactoring is done; M5 and M7 follow it (superseded by 0034) |
-| [0025](./0025-widget-hosting-growth.md) | Hosting that holds at 100 widgets: each major's newest version only |
+| [0025](../history/decisions/0025-widget-hosting-growth.md) | Hosting that holds at 100 widgets: each major's newest version only (superseded by 0038) |
 | [0026](../history/decisions/0026-one-maintenance-model.md) | One way to maintain a widget, in the catalog or in its own repository (amended 2026-12-12: no scheduled "Unreleased widget changes" pull request) (superseded by 0034) |
 | [0027](../history/decisions/0027-widget-release-train.md) | Catalog widgets ship by an approved train; `main` is `/dev/` (amended by 0029 and 0030; its train not built, by 0031) (superseded by 0034) |
 | [0028](../history/decisions/0028-continuous-delivery.md) | Continuous delivery: approval by design, not by go (amended by 0029, 0030 and 0031) (superseded by 0034) |
@@ -48,6 +49,7 @@ link it from where the decision is applied.
 | [0035](./0035-template-only-external-widget.md) | The template is the only external widget the factory checks (supersedes 0011) |
 | [0036](./0036-one-cell.md) | One closed type for a cell |
 | [0037](./0037-one-write-door.md) | One door for every write of a record |
+| [0038](./0038-one-number-one-address.md) | One number for everything, one address per widget (supersedes 0009, 0013, 0014 and 0025) |
 
 ## The rules in force
 
@@ -60,8 +62,8 @@ kept current with each record:
 | The objective, a batch, who merges what, a release | [`AGENTS.md`](../../AGENTS.md) |
 | What blocks an install, what holds `main` | [`guardrails.md`](../operations/guardrails.md) |
 | The independent and release reviews | [`independent-review.md`](../operations/independent-review.md) |
-| The publication, the site's origins, dev | [`site-deploy.md`](../operations/site-deploy.md) |
-| The npm release | [`releasing.md`](../operations/releasing.md) |
+| A release: its number, its steps, npm | [`releasing.md`](../operations/releasing.md) |
+| The site: its origins, its publication, dev | [`site-deploy.md`](../operations/site-deploy.md) |
 | What the maintainer set up outside the files | [`maintainer-setup.md`](../operations/maintainer-setup.md) |
 | The catalog widgets | [`widgets/AGENTS.md`](../../widgets/AGENTS.md) |
 | Upkeep, on the maintainer's brief | [`upkeep.md`](../operations/upkeep.md) |

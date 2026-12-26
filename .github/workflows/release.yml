@@ -24,11 +24,12 @@ run-name: release at ${{ inputs.sha }}
 #                  (scripts/release/launch.mjs); and unless main's ci run
 #                  for the push of `sha` concluded success
 #                  (scripts/release/main-ci.mjs). Then reads `sha`
-#                  (scripts/release/release-plan.mjs): a published package
-#                  whose version isn't on npm yet, raised by that very
-#                  commit, with no changeset pending. Nothing to publish:
-#                  the run ends green (a dry dispatch). A version left
-#                  unpublished by another commit fails it.
+#                  (scripts/release/release-plan.mjs): a change of the SDK
+#                  or the CLI that npm lacks, at a version raised by that
+#                  very commit, with no changeset pending. Nothing for npm
+#                  (a version that changed the site and the widgets alone,
+#                  ADR 0038; a dry dispatch): the run ends green. A version
+#                  left unpublished by another commit fails it.
 #   publish-build  The packages packed, with their release notes.
 #   brief          The approval brief (scripts/release/approval-brief.mjs)
 #                  in its summary, which the run page shows above "Review

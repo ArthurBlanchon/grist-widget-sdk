@@ -130,6 +130,8 @@ test("a widget's changelog: an entry per version, newest first, the declared one
   const { join } = await import("node:path")
   const text = "# Changelog\n\n## 0.2.0 (2026-11-20)\n\n- New option.\n\n## 0.1.0 (2026-11-14)\n\nFirst release.\n"
   assert.deepEqual(changelogEntries(text), [["0.2.0", "- New option."], ["0.1.0", "First release."]])
+  // As Changesets writes it: the kind of change and the commit are ours.
+  assert.deepEqual(changelogEntries("## 0.18.0\n\n### Minor Changes\n\n- 2bde6a7: A cell.\n\n  More of it.\n\n### Patch Changes\n\n- 1f0cc3b: A day.\n"), [["0.18.0", "- A cell.\n\n  More of it.\n\n- A day."]])
   const dir = mkdtempSync(join(tmpdir(), "c-"))
   assert.match(checkChangelog(dir, "0.1.0")[0], /CHANGELOG.md is missing/)
   writeFileSync(join(dir, "CHANGELOG.md"), text)

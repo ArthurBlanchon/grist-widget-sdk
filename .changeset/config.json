@@ -1,35 +1,25 @@
 {
   "$schema": "https://unpkg.com/@changesets/config@3.1.4/schema.json",
-  "changelog": "@changesets/cli/changelog",
+  "changelog": "./changelog.mjs",
   "commit": false,
   "fixed": [
     [
       "grist-widget-sdk",
-      "create-grist-widget"
+      "create-grist-widget",
+      "www",
+      "@grist-widgets/*"
     ]
   ],
   "linked": [],
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
+  "privatePackages": {
+    "version": true,
+    "tag": false
+  },
   "ignore": [
     "grist-widget-template-vite",
-    "@grist-widgets/shared",
-    "@grist-widgets/bulk-editor",
-    "@grist-widgets/chart-builder",
-    "@grist-widgets/attachment-viewer",
-    "@grist-widgets/document-template",
-    "@grist-widgets/file-uploader",
-    "@grist-widgets/gantt",
-    "@grist-widgets/grouped-view",
-    "@grist-widgets/kanban-board",
-    "@grist-widgets/map",
-    "@grist-widgets/mermaid-diagram",
-    "@grist-widgets/record-editor",
-    "@grist-widgets/record-selector",
-    "@grist-widgets/signature-pad",
-    "@grist-widgets/duplicate-finder",
-    "@grist-widgets/schema-viewer",
-    "@grist-widgets/mail-merge"
+    "@grist-widgets/shared"
   ]
 }

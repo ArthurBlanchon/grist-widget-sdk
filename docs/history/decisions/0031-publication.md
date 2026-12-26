@@ -19,7 +19,7 @@
     becomes their approval of each publication; what the `guardrails`
     check reports becomes a warning, apart from a weakened install
     defence (decision 4);
-  - [ADR 0013](../../decisions/0013-widget-channels.md): a catalog widget's `/dev/`
+  - [ADR 0013](./0013-widget-channels.md): a catalog widget's `/dev/`
     channel leaves the production origins for the dev origin;
   - [ADR 0027](./0027-widget-release-train.md): its train is not built.
     Its goals are met otherwise (releases on the maintainer's decision,

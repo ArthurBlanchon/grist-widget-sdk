@@ -17,7 +17,7 @@
     "build:www": "pnpm --filter www build",
     "check:agents-md": "node scripts/check-agents-md.mjs",
     "changeset": "changeset",
-    "version-packages": "changeset version",
+    "version-packages": "changeset version && node scripts/release/notes.mjs date",
     "release": "changeset publish",
     "e2e:grist": "node scripts/real-grist/e2e-grist.mjs",
     "typecheck:widgets": "tsc -b widgets/*/tsconfig.json",

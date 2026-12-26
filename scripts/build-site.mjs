@@ -99,8 +99,8 @@ function run(args, env) {
 // The catalog widgets (widgets/<slug>/), from the widgets-dist branch
 // (scripts/widgets/dist.mjs): the newest version of each major at
 // /widgets/<slug>/<version>/ and /widgets/<slug>/v<major>/, the install URL
-// (ADR 0013); the newest of all at /widgets/<slug>/latest/; a page leading to
-// the major's channel at each older version's address (ADR 0025); and the
+// (ADR 0038); the newest of all at /widgets/<slug>/latest/; a page leading to
+// the major's channel at each older version's address (ADR 0038); and the
 // source being built at /widgets/<slug>/dev/: on main, what is merged and not
 // released yet, to check in a real Grist before a release.
 //
@@ -198,12 +198,12 @@ async function buildCatalogWidgets() {
     const { title } = JSON.parse(readFileSync(join(demo, "demo.json"), "utf8"))
     mkdirSync(join(out, slug, "demo"), { recursive: true })
     cpSync(join(demo, "demo.grist"), join(out, slug, "demo", "demo.grist"))
-    // On the newest major's channel, the install URL (ADR 0013).
+    // On the newest major's channel, the install URL (ADR 0038).
     const channel = Object.keys(majorChannels(versions[slug])).at(-1)
     writeFileSync(join(out, slug, "demo", "index.html"), demoPageHtml({ title, widget: `../${channel}/`, gristStatic: gristStaticBase }))
   }
   // Each widget's major channels and the version each serves: Grist's widget
-  // list keeps an id for each (scripts/widgets/catalog.mjs, ADR 0014).
+  // list keeps an id for each (scripts/widgets/catalog.mjs, ADR 0038).
   const channels = Object.fromEntries(Object.entries(versions).map(([slug, list]) => [slug, majorChannels(list)]))
   // The columns its newest release recorded, for the same list; none for a
   // version released before release.json had them, or built here from source.
@@ -337,7 +337,7 @@ for (const slug of readdirSync(catalogOut)) {
 rmSync(dirname(catalogOut), { recursive: true, force: true })
 // The catalog's lists, from the specs (scripts/widgets/catalog.mjs): for
 // agents, and for Grist's widget gallery (GRIST_WIDGET_LIST_URL), with this
-// origin's install URLs and an id per released major (ADR 0014).
+// origin's install URLs and an id per released major (ADR 0038).
 for (const file of ["catalog.json", "grist-widgets.json"]) {
   if (existsSync(join(outDir, "widgets", file))) {
     console.error(`::error::widgets/${file} collides with a page of apps/www. Refusing to publish.`)

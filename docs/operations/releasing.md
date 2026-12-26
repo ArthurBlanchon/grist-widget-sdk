@@ -1,24 +1,27 @@
-# Releasing `grist-widget-sdk` and `create-grist-widget`
+# Releases
 
-> Read this before an npm release, or before touching
+> Read this before a release, or before touching
 > `.github/workflows/release.yml`, `template-canary.yml`, ci.yml's
-> `changeset` job or `.changeset/`. The steps are the `release-train` skill.
+> `changeset` job or `.changeset/`. The steps are the `release` skill.
 
-Both packages are published from `release.yml` over npm's Trusted
-Publishing (OIDC), with no stored token. Their versions are fixed
-together (`.changeset/config.json`'s `fixed`): `create-grist-widget` x.y.z
-scaffolds with `grist-widget-sdk` x.y.z. Every other workspace package is
-private.
+The site, `grist-widget-sdk`, `create-grist-widget` and every widget share
+one number ([ADR 0038](../decisions/0038-one-number-one-address.md),
+`.changeset/config.json`'s `fixed`). A release always publishes the site with
+the widgets (`publish.yml`, [site-deploy.md](./site-deploy.md#the-publication)).
+It goes to npm (`release.yml`) only when the SDK or the CLI changed, both
+then: `create-grist-widget` x.y.z scaffolds with `grist-widget-sdk` x.y.z. So
+npm skips the other numbers, whose changelog entry there says that nothing
+changed.
 
 ## A changeset per change
 
-A pull request that changes what a package ships adds one
-(`pnpm changeset`): during `0.x` a breaking change is a minor, anything
-else a patch, and a template change says what an existing widget has to
-do. ci.yml's `changeset` job fails a pull request touching
-`packages/core/src/`, `packages/create-grist-widget/{src,scripts}/` or
-`templates/grist-widget-template-vite/` without one. They generate the
-packages' `CHANGELOG.md`; the root one is written by hand.
+A pull request that changes what the SDK, the CLI, the template or a widget
+ships adds one (`pnpm changeset`), written for the people who use it: `patch`,
+or `minor` when the SDK breaks something for a widget's author. A template
+change says what an existing widget has to do. ci.yml's `changeset` job
+(`scripts/check-changeset.sh`) asks for it; one with an empty front matter
+says why nobody would notice. They make every `CHANGELOG.md`; the root one is
+written by hand.
 
 ## Cutting a release
 
@@ -27,18 +30,21 @@ The agent launches, the maintainer approves
 
 1. **The release pull request,** when the maintainer asks (at once for
    a security fix): `pnpm run version-packages`,
-   then `node scripts/release/notes.mjs version-pr` for its body.
+   then `node scripts/release/notes.mjs version-pr` for its body, which says
+   whether npm gets it.
 2. **Its release review** ([independent-review.md](./independent-review.md#the-release-review)),
    posted and answered. The agent merges at the commit the review read.
-3. **Once `main`'s `ci` is green there, the agent launches it** and
-   posts the run's link and its summary:
+3. **Once `main`'s `ci` is green there, the agent launches it,** npm first:
 
    ```bash
-   gh workflow run release.yml --ref main -f sha=<the merge commit>
+   gh workflow run release.yml --ref main -f sha=<the merge commit>   # only if the SDK or the CLI changed
+   gh workflow run publish.yml --ref main -f sha=<the merge commit>
    ```
 
-4. **The maintainer reads the run's approval brief,** then approves the
-   `npm` environment or rejects it.
+4. **The maintainer,** for each run's link: reads the approval brief, on the
+   run's page, then "Review deployments", ticks `npm` or `publication`, and
+   "Approve and deploy", or "Reject". `npm` first: the site documents what npm
+   has.
 
 ## Merging meanwhile
 
@@ -47,9 +53,9 @@ release's own commit. The launch is refused
 (`scripts/release/launch.mjs`) only if `main` since:
 
 - changed the workflow, or a script that `launch.mjs` lists;
-- changed what npm's packages are made of: the run's commit, `main`'s tip,
-  is the one built, tagged and named by their provenance;
-- lowered a version of the site's or a widget's (a publication reverted).
+- for npm, changed what its packages are made of: the run's commit, `main`'s
+  tip, is the one built, tagged and named by their provenance;
+- for the site, lowered a version (a publication reverted).
 
 So a change to the SDK, the template, the lockfile or a root file merges
 after npm's launch. A release refused takes a new pull request.
@@ -60,8 +66,8 @@ Credentials never meet the code they publish
 (`scripts/ci/credential-jobs.test.mjs` holds every workflow to it):
 
 - **`plan`**, read-only: who launched it, at which commit, `main`'s `ci`
-  there; then a version not on npm, raised by that commit, no changeset
-  pending. Nothing to publish: green.
+  there; then a change of the SDK or the CLI that npm lacks, a version raised
+  by that commit, no changeset pending. Nothing for npm: green.
 - **`publish-build`**, read-only: install, build, `pnpm pack`.
 - **`brief`**, read-only, installing nothing: the approval brief
   (`approval-brief.mjs`), which `publish` waits for (a ⚠ if it fails).

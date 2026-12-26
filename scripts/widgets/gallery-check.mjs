@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Grist's gallery lists the catalog (plan to 0.8.0, M2's "done when"; ADR
-// 0014): a real Grist (Docker, GRIST_IMAGE) started with the catalog's list
+// 0038): a real Grist (Docker, GRIST_IMAGE) started with the catalog's list
 // as a plugin, the way the docs tell an administrator to add it
 // (apps/www/content/docs/use/self-hosted.mdx), and asked for its widgets
 // (GET /api/widgets, what its gallery reads). It passes when:

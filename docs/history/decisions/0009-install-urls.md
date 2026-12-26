@@ -1,6 +1,6 @@
 # 0009. Install URLs on gristwidgets.com
 
-- **Status:** accepted
+- **Status:** superseded by [0038](../../decisions/0038-one-number-one-address.md) (2026-12-26); before that, accepted
 - **Date:** 2026-11-14
 
 ## Context

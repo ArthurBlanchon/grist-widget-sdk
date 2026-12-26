@@ -45,8 +45,8 @@ in a real Grist judge the update.
   `git ls-remote https://github.com/<owner>/<action> 'refs/tags/<tag>' 'refs/tags/<tag>^{}'`
   (the `^{}` line when there is one). That is a `.github/` change:
   sensitive.
-- **No widget version is raised here.** An update reaches a widget at its
-  release (`release-widgets`).
+- **No version is raised here.** An update reaches the widgets at the next
+  release (`release`).
 
 ## Steps
 

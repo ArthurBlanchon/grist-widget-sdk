@@ -286,12 +286,14 @@ export function checkStatic(slug, dir = join(WIDGETS_DIR, slug)) {
       problems.push(`${relative(dir, file)}:${line}: ${reason}`)
     }
   }
-  problems.push(...checkChangelog(dir, pkg.version))
+  // A widget no release holds yet: its first entry is in its changeset.
+  if (pkg.version !== "0.0.0") problems.push(...checkChangelog(dir, pkg.version))
   return { problems, spec: { data, body, columns: specColumns(body) } }
 }
 
 /**
  * `[version, text]` for each `## <version>` entry of a widget's CHANGELOG.md,
+ * without what Changesets adds for us (the kind of change, the commit),
  * in the order written. Code blocks and HTML comments are left out first, so
  * neither a `## 9.9.9` in a code sample nor a `<!-- todo -->` counts.
  */
@@ -299,7 +301,9 @@ export function changelogEntries(text) {
   const plain = `${text.replace(/```[\s\S]*?```/g, "").replace(/<!--[\s\S]*?-->/g, "")}\n`
   const out = []
   const re = /^## (\d+\.\d+\.\d+)\b[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/gm
-  for (const m of plain.matchAll(re)) out.push([m[1], m[2].trim()])
+  for (const [, version, entry] of plain.matchAll(re)) {
+    out.push([version, entry.replace(/^### (Major|Minor|Patch) Changes\n+/gm, "").replace(/^- [0-9a-f]{7}: /gm, "- ").trim()])
+  }
   return out
 }
 

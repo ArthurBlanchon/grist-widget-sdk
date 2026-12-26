@@ -22,7 +22,7 @@ export function widgetFiles({ slug, title = titleFromSlug(slug), category = "vis
   const pkg = {
     name: `@grist-widgets/${slug}`,
     private: true,
-    version: "0.1.0",
+    version: "0.0.0",
     type: "module",
     description: "TODO: what it does, in one sentence (the spec's Job).",
     license: "MIT",
@@ -41,7 +41,8 @@ export function widgetFiles({ slug, title = titleFromSlug(slug), category = "vis
     ),
     "src/main.tsx": readFileSync(join(WIDGETS_DIR, "kanban-board", "src", "main.tsx"), "utf8"),
     "src/vite-env.d.ts": readFileSync(join(WIDGETS_DIR, "kanban-board", "src", "vite-env.d.ts"), "utf8"),
-    "CHANGELOG.md": `# Changelog\n\nWhat changed in each version, for the people using the widget. Newest first.\n\n## 0.1.0 (${new Date().toISOString().slice(0, 10)})\n\nFirst release.\n`,
+    "CHANGELOG.md": "# Changelog\n",
+    [`../../.changeset/${slug}.md`]: `---\n"@grist-widgets/${slug}": patch\n---\n\nFirst release.\n`,
     "SPEC.md": `---
 slug: ${slug}
 title: ${title}
@@ -187,7 +188,7 @@ function main(argv) {
   3. the code, and the tests that clear the keep bar (docs/operations/testing.md;
      a criterion with no test says "(no test: <why>; proof: <where>)" in the spec), then:
      node scripts/widgets/check-widgets.mjs ${slug}
-  Add @grist-widgets/${slug} to .changeset/config.json's ignore until widgets have their release train (F2).`)
+  .changeset/${slug}.md holds its first changelog entry; the next release gives it its version.`)
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main(process.argv.slice(2))

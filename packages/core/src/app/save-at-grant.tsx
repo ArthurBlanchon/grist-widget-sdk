@@ -15,26 +15,28 @@ import { justGranted, noteClosing, save } from "./saved"
  * the access, and nothing tells them apart. When another writes first, that
  * person's Undo takes back the access and the page with it, and Grist shows an
  * empty widget until the other's Undo.
+ *
+ * `waits`: the widget has a first screen. The save opens the page again, so not
+ * while someone chooses the columns there.
  */
-export function SaveAtGrant() {
+export function SaveAtGrant({ waits }: { waits: boolean }) {
   const connection = useGristRuntime()!
   const { grantedAccess, mappings } = useGristState(connection)
-  // The save opens the page again: not while someone chooses its columns.
   const { ok, pending } = deriveColumnMappingStatus(connection.runtime.options.columns, mappings)
-  const mapped = ok && !pending
+  const later = waits && (pending || !ok)
   const granted = useRef(false)
   useEffect(() => {
     // A widget that only reads would lose the access it was just given.
     if (grantedAccess === null || connection.runtime.options.requiredAccess !== "full") return
     if (grantedAccess === "full") {
       granted.current ||= justGranted()
-      if (!granted.current || !mapped) return
+      if (!granted.current || later) return
       granted.current = false
       save(connection, undefined, true).catch(() => {})
       return
     }
     window.addEventListener("pagehide", noteClosing)
     return () => window.removeEventListener("pagehide", noteClosing)
-  }, [connection, grantedAccess, mapped])
+  }, [connection, grantedAccess, later])
   return null
 }

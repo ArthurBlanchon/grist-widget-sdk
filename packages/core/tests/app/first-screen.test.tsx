@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest"
 
 import { defineFirstScreen, GristWidgetApp, type FirstScreenProps } from "../../src/app"
 import { eventsOf, renderWithGrist } from "../../src/emulator/testing"
-import { useGrist } from "../../src/sdk"
+import { useGrist, type GristWidgetColumnMap } from "../../src/sdk"
 
 const PICKED = { Title: "Name", Tags: ["Kind"] }
 
@@ -16,7 +16,7 @@ function open(App: ComponentType) {
     useEffect(() => void (last = props))
     return <>{props.preview(PICKED)}</>
   })
-  const columns = [{ name: "Title" }, { name: "Tags", allowMultiple: true }]
+  const columns = [{ name: "Title", type: "Text" }, { name: "Tags", allowMultiple: true }]
   const { emulator } = renderWithGrist(<GristWidgetApp App={App} FirstScreen={FirstScreen} options={{ requiredAccess: "full", columns }} />, {
     emulator: {
       document: {
@@ -27,7 +27,7 @@ function open(App: ComponentType) {
       },
     },
   })
-  return { emulator, choose: () => act(() => last.choose(PICKED)) }
+  return { emulator, choose: (columns: GristWidgetColumnMap = PICKED) => act(() => last.choose(columns)) }
 }
 
 afterEach(() => {
@@ -78,7 +78,7 @@ it("keeps the columns chosen in the widget's own place, by their row in Grist, a
   const sections = (options: string[], tables = options.map(() => 2)) => ({ id: options.map((_, i) => i + 1), tableRef: tables, parentKey: options.map(() => "custom"), options })
   const tables: Record<string, Record<string, unknown[]>> = {
     _grist_Tables: { id: [1, 2], tableId: ["Other", "Tasks"] },
-    _grist_Tables_column: { id: [4, 5, 6, 7], parentId: [1, 2, 2, 1], colId: ["Name", "Name", "Kind", "Kind"] },
+    _grist_Tables_column: { id: [4, 5, 6, 7, 8], parentId: [1, 2, 2, 1, 2], colId: ["Name", "Name", "Kind", "Kind", "Count"], type: ["Text", "Text", "Text", "Text", "Int"] },
   }
   vi.spyOn(grist.docApi, "fetchTable").mockImplementation(async (id: string) => tables[id] as never)
   const apply = vi.spyOn(grist.docApi, "applyUserActions").mockResolvedValue({} as never)
@@ -87,7 +87,11 @@ it("keeps the columns chosen in the widget's own place, by their row in Grist, a
   expect(await choose()).toBe(false)
   expect(apply).not.toHaveBeenCalled()
 
-  // Of another table, with columns already, and without its access: none is this one.
+  // Grist would take it for no column at all.
+  await expect(choose({ ...PICKED, Title: "Count" })).rejects.toThrow("Count")
+  expect(apply).not.toHaveBeenCalled()
+
+  // Of another table, with columns already (hidden from this person, maybe), and without its access: none is this one.
   tables._grist_Views_section = sections([place(), place(), place({ columnsMapping: { Title: 6 } }), place({ access: "none" })], [1, 2, 2, 2])
   expect(await choose()).toBe(true)
   expect(apply.mock.calls.map(([actions]) => actions)).toEqual([[["UpdateRecord", "_grist_Views_section", 2, { options: place({ columnsMapping: { Title: 5, Tags: [6] } }) }]]])

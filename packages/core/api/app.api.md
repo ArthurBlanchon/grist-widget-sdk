@@ -36,7 +36,6 @@ export type DeployPath = {
 // @public
 export type FirstScreenProps = {
     preview: (mappings: GristWidgetColumnMap) => ReactNode;
-    mapped: GristWidgetColumnMap;
     full: boolean;
     choose: (mappings: GristWidgetColumnMap) => Promise<boolean>;
     asking: boolean;

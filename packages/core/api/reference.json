@@ -560,7 +560,7 @@
     {
       "name": "defineFirstScreen",
       "kind": "function",
-      "summary": "The screen a widget shows in its place until its required columns are chosen, and where it proposes them: `App.tsx` exports it as `FirstScreen`. What it takes comes with this function, so a widget without one is no larger.",
+      "summary": "The screen a widget shows in its place until it has a first column, and where it proposes them: `App.tsx` exports it as `FirstScreen`. What it takes comes with this function, so a widget without one is no larger.",
       "signatures": [
         "defineFirstScreen(Screen: ComponentType<FirstScreenProps>): GristFirstScreen"
       ]

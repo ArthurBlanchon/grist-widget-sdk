@@ -53,9 +53,9 @@ export type GristWidgetAppProps = {
    */
   Settings?: ComponentType
   /**
-   * Shown in the widget's place until its required columns are chosen, instead
-   * of the page that sends to Grist's panel: it proposes them, on the
-   * person's own rows. Made by `defineFirstScreen()`.
+   * Shown in the widget's place until it has a first column, instead of the
+   * page that sends to Grist's panel: it proposes them, on the person's own
+   * rows. Made by `defineFirstScreen()`.
    */
   FirstScreen?: GristFirstScreen
   /** Shown outside Grist on the local dev server. Defaults to a page pointing at `pnpm test` and the `dev` loop. */
@@ -207,7 +207,7 @@ export function GristWidgetApp({
         <GristChromeLocaleProvider languages={metadata?.languages}>
           <BlockedFrame />
           <LockNetwork />
-          {BY_ITSELF ? <SaveAtGrant /> : null}
+          {BY_ITSELF ? <SaveAtGrant waits={FirstScreen !== undefined} /> : null}
           <EmbeddedThemeProvider>
             <ReportUrlProvider url={metadata?.reportUrl}>
               <Before App={App}>

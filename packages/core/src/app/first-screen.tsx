@@ -1,6 +1,9 @@
 import { Suspense, useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react"
 
 import { createGristApi } from "../sdk/runtime/api"
+import { useChromeMessages } from "../sdk/chrome-messages"
+import { GristBoundaryScreen } from "../sdk/components/grist-boundary"
+import { canBeMapped, pureType } from "../sdk/helpers/grist-mappings"
 import { deriveColumnMappingStatus, deriveStatus } from "../sdk/runtime/derive"
 import { gristColumnsToMap } from "../sdk/runtime/ready"
 import { createRowReader } from "../sdk/runtime/rows"
@@ -15,15 +18,19 @@ import { justGranted, noteClosing, PAGE, pageToSave, SAVED } from "./saved"
 export type FirstScreenProps = {
   /** The widget itself with these columns, on the table's own rows. Nothing in it can be clicked, and it writes nothing. */
   preview: (mappings: GristWidgetColumnMap) => ReactNode
-  /** The columns Grist already has for it. */
-  mapped: GristWidgetColumnMap
-  /** Whether the widget has full access: `listColumns()` then gives the columns' titles and types. */
+  /**
+   * Whether the widget has full access: `listColumns()` then gives the columns' titles and types.
+   * True for one that only reads when its write didn't happen: only a person can lower it again, in Grist's panel.
+   */
   full: boolean
   /**
-   * Keeps these columns in one write, and Grist shows the widget. One that
-   * only reads asks for full access first, for that write alone: `asking`.
-   * False when it can't, because the document has several places this widget
-   * could be: the columns are then for Grist's panel.
+   * Keeps these columns in one write, and Grist shows the widget. It also
+   * saves the widget in the document, when its `SPEC.md` has a `saved:` line and
+   * it is there once. One that only reads asks for full access first, for that
+   * write alone: `asking`. False when several copies of the widget wait for
+   * their columns on this table, and it can't tell which one it is: they are
+   * then for Grist's panel. Rejects, with no alert, when Grist refuses the
+   * write, or for a column of a type the declaration doesn't take.
    */
   choose: (mappings: GristWidgetColumnMap) => Promise<boolean>
   /** Grist's panel asks the person for full access. A refusal looks the same: Grist doesn't tell. */
@@ -41,8 +48,8 @@ export type GristFirstScreen = ComponentType<{ App: ComponentType; children: Rea
 }
 
 /**
- * The screen a widget shows in its place until its required columns are
- * chosen, and where it proposes them: `App.tsx` exports it as `FirstScreen`.
+ * The screen a widget shows in its place until it has a first column, and
+ * where it proposes them: `App.tsx` exports it as `FirstScreen`.
  * What it takes comes with this function, so a widget without one is no larger.
  */
 export function defineFirstScreen(Screen: ComponentType<FirstScreenProps>): GristFirstScreen {
@@ -64,7 +71,8 @@ function FirstScreenOr({ Screen, App, children }: InWidgetProps & { Screen: Comp
   const { columns } = connection.runtime.options
   const { ok, pending } = deriveColumnMappingStatus(columns, state.mappings)
   const known = state.connection === "ready" && !pending
-  // Grist is told that the required columns are, from when they are chosen: its panel then reads as for any widget.
+  // Grist is told that the required columns are, from when they all are there: its panel then reads as for any widget.
+  // Never before: it would hide this page and open it again, which would tell it they are optional, and so on for ever.
   const told = useRef(false)
   useEffect(() => {
     if (!known) told.current = false
@@ -73,13 +81,26 @@ function FirstScreenOr({ Screen, App, children }: InWidgetProps & { Screen: Comp
       void grist.sectionApi?.configure({ columns: gristColumnsToMap(ok ? columns : optional(columns)) })
     }
   }, [known, ok, columns])
-  const first = known && !ok && deriveStatus(state) === "ready"
-  return (
-    <>
-      {first ? <WidgetCrashBoundary><Host key={state.grantedAccess} Screen={Screen} App={App} connection={connection} state={state} /></WidgetCrashBoundary> : null}
-      {first ? null : children}
-    </>
-  )
+  const missing = known && !ok && deriveStatus(state) === "ready"
+  // Grist has never had a column for this widget. One deleted since, of another type now, or hidden from this person is named, with nothing.
+  const first = missing && !Object.keys(state.mappings!).length
+  // Grist's "Open configuration" would open the settings once the widget shows.
+  const { closeConfiguration } = connection.api
+  useEffect(() => {
+    if (first && state.configurationOpen) closeConfiguration()
+  }, [first, state.configurationOpen, closeConfiguration])
+  if (first) return <WidgetCrashBoundary><Host key={state.grantedAccess} Screen={Screen} App={App} connection={connection} state={state} /></WidgetCrashBoundary>
+  return missing ? <MapYourColumns /> : <>{children}</>
+}
+
+/** The boundary's page, and what Grist says itself of a hidden column when it knows which are required. */
+function MapYourColumns() {
+  const { t, locale } = useChromeMessages()
+  const hidden = {
+    en: "If the widget works for other people, the document's access rules hide a column from you: ask its owner, rather than choose another one.",
+    fr: "Si le widget fonctionne pour d'autres personnes, les règles d'accès du document vous cachent une colonne : demandez à son propriétaire, plutôt que d'en choisir une autre.",
+  }
+  return <GristBoundaryScreen title={t.mappingTitle} message={`${t.mappingMessage} ${hidden[locale]}`} lang={locale} />
 }
 
 type HostProps = { Screen: ComponentType<FirstScreenProps>; App: ComponentType; connection: GristContextValue; state: GristRuntimeState }
@@ -120,7 +141,6 @@ function Host({ Screen, App, connection, state }: HostProps) {
   return (
     <Screen
       preview={preview}
-      mapped={state.mappings ?? {}}
       full={full}
       choose={async (mappings) => {
         if (full) return write(connection, mappings, page)
@@ -196,31 +216,33 @@ function previewOf({ runtime }: GristContextValue, mappings: GristWidgetColumnMa
 async function write({ runtime, api }: GristContextValue, mappings: GristWidgetColumnMap, page: Promise<string | undefined> | undefined): Promise<boolean> {
   // Before the rest is read: a change made while the page comes would be written over.
   const html = await Promise.race([page, new Promise<undefined>((late) => setTimeout(late, 5000))])
-  const { currentTableId, mappings: mapped } = runtime.getState()
+  const { options, getState } = runtime
   const [tables, columns, places] = await Promise.all([grist.docApi.fetchTable("_grist_Tables"), grist.docApi.fetchTable("_grist_Tables_column"), widgetPlaces()])
-  const table = tables.id![tables.tableId!.indexOf(currentTableId)]
-  const own = columns.id!.flatMap((ref, i) => (columns.parentId![i] === table ? [[ref, columns.colId![i]] as const] : []))
-  const [ids, refs] = [new Map<unknown, unknown>(own), new Map<unknown, unknown>(own.map(([ref, id]) => [id, ref]))]
-  const each = (of: ReadonlyMap<unknown, unknown>, column: unknown) => (Array.isArray(column) ? column.map((c) => of.get(c)).filter(Boolean) : (of.get(column) ?? null))
-  const same = (a: unknown, b: unknown) => stableJson([a ?? []].flat()) === stableJson([b ?? []].flat())
-  // Grist doesn't say which place this page is: the only one with its table, its access and its columns so far.
-  const here = places.filter(
-    (place) =>
-      place.table === table &&
-      place.kind === (PAGE.at ? "creator" : "custom") &&
-      [PAGE.address || folder(location.href), PAGE.from].includes(place.address) &&
-      place.view.access === "full" &&
-      Object.keys(mappings).every((name) => same(each(ids, place.view.columnsMapping?.[name]), mapped?.[name]))
+  const table = tables.id![tables.tableId!.indexOf(getState().currentTableId)]
+  const columnsMapping = Object.fromEntries(
+    (gristColumnsToMap(options.columns) ?? []).map((declared) => {
+      const name = typeof declared === "string" ? declared : declared.name
+      const row = (colId: string) => {
+        const at = columns.id!.findIndex((_, i) => columns.parentId![i] === table && columns.colId![i] === colId)
+        // Grist would take it for no column, and this screen could no longer choose one.
+        if (at < 0 || !canBeMapped(declared, pureType(String(columns.type![at])))) throw new Error(`The column ${colId} can't be ${name}: it was removed, or isn't of a type the widget takes.`)
+        return columns.id![at]
+      }
+      const chosen = mappings[name]
+      return [name, Array.isArray(chosen) ? chosen.map(row) : chosen ? row(chosen) : undefined]
+    })
   )
+  const addresses = [PAGE.address || folder(location.href), PAGE.from ?? (document.referrer && folder(document.referrer))]
+  const copies = places.filter(({ kind, address }) => kind === (PAGE.at ? "creator" : "custom") && addresses.includes(address))
+  // Grist doesn't say which one this page is: the only one on its table, with its access, that never had a column. Columns hidden from this person are still there.
+  const here = copies.filter((place) => place.table === table && place.view.access === "full" && !place.view.columnsMapping)
   if (here.length !== 1) return false
-  const { id, options, view } = here[0]!
-  const customView = JSON.stringify({
-    ...view,
-    // One that only reads was given full access for this write alone.
-    access: runtime.options.requiredAccess ?? "read table",
-    columnsMapping: { ...view.columnsMapping, ...Object.fromEntries(Object.entries(mappings).map(([name, column]) => [name, each(refs, column)])) },
-  })
-  await api.applyActions([["UpdateRecord", SECTIONS, id, { ...(html ? { parentKey: "creator" } : {}), options: JSON.stringify({ ...options, ...(html ? { html } : {}), customView }) }]], { alert: false })
+  const { id, options: kept, view } = here[0]!
+  // As the save at the grant: never a widget there twice.
+  const saved = html && copies.length === 1 ? { html } : undefined
+  // One that only reads was given full access for this write alone.
+  const customView = JSON.stringify({ ...view, access: options.requiredAccess ?? "read table", columnsMapping })
+  await api.applyActions([["UpdateRecord", SECTIONS, id, { ...(saved && { parentKey: "creator" }), options: JSON.stringify({ ...kept, ...saved, customView }) }]], { alert: false })
   return true
 }
 

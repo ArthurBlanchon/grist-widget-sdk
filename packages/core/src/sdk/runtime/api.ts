@@ -320,11 +320,12 @@ export function createGristApi(runtime: GristRuntime): GristApi {
     applyActions: (actions, { alert, ...options } = {}) => write(() => docApi().applyUserActions(actions, options), alert),
 
     // On the same queue as patches: a set between a patch's read and its
-    // write would be lost.
-    setWidgetOptions: (options) => {
+    // write would be lost. Copied: the caller may change its object before its turn.
+    setWidgetOptions: async (options) => {
+      const given = structuredClone(options)
       const run = patching.then(async () => {
         const current = (await grist.getOptions()) as Record<string, unknown> | null
-        const next = writeWidgetOptions(options, readWidgetOptions(current, runtime.options), runtime.options)
+        const next = writeWidgetOptions(given, readWidgetOptions(current, runtime.options), runtime.options)
         // Before the write: Grist may send the options back during it.
         runtime.update({ optionsWritten: stableJson(next) })
         await grist.setOptions(next).catch((err: unknown) => {
@@ -338,13 +339,14 @@ export function createGristApi(runtime: GristRuntime): GristApi {
     // One patch at a time: each reads the options the previous one wrote, so two patches
     // made together (a chart's kind, then its total) both land instead of the second
     // overwriting the first with options read before it.
-    patchWidgetOptions: (patch) => {
+    patchWidgetOptions: async (patch) => {
+      const given = structuredClone(patch)
       const run = patching.then(async () => {
         // The patch merges into the options as the widget reads them:
         // migrated, under the current version.
         const current = (await grist.getOptions()) as Record<string, unknown> | null
         const read = readWidgetOptions(current, runtime.options)
-        const next = writeWidgetOptions({ ...read.options, ...patch }, read, runtime.options)
+        const next = writeWidgetOptions({ ...read.options, ...given }, read, runtime.options)
         runtime.update({ optionsWritten: stableJson(next) })
         await grist.setOptions(next).catch((err: unknown) => {
           runtime.update({ optionsWritten: null })

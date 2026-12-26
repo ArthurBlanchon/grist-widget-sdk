@@ -628,6 +628,20 @@ describe("patchWidgetOptions", () => {
     expect(emulator.state.widgetOptions).toEqual({ a: 1, b: 2, c: 3 })
   })
 
+  it("writes what it was given, whatever becomes of the object meanwhile", async () => {
+    const { w, emulator } = renderProbe({ requiredAccess: "full" }, { emulator: { document: presets.todoList() } })
+    await untilReady(w)
+    const patch = { order: ["a"] }
+    await settle(() => {
+      const written = [w().setWidgetOptions(patch)]
+      patch.order.push("b")
+      written.push(w().patchWidgetOptions({ first: patch }))
+      patch.order.push("c")
+      return Promise.all(written)
+    })
+    expect(emulator.state.widgetOptions).toEqual({ order: ["a"], first: { order: ["a", "b"] } })
+  })
+
   it("is read by the widget once it is written, before Grist sends the options back", async () => {
     const { w, emulator } = renderProbe({ requiredAccess: "full", optionsVersion: 2, migrate: (o) => o }, {
       emulator: { document: presets.todoList(), widgetOptions: { a: 1, __version: 2 } },

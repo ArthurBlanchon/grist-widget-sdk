@@ -224,7 +224,7 @@ export default function App() {
                       {plan.moved.map((m) => (
                         <p key={m.tableId}>{t("moved", { n: m.count, table: m.tableId, keep: plan.keep })}</p>
                       ))}
-                      {!plan.filled && !plan.moved.length ? <p>{t("nothingElse")}</p> : null}
+                      {plan.partHidden ? <p>{t("partHidden")}</p> : !plan.filled && !plan.moved.length ? <p>{t("nothingElse")}</p> : null}
                       <div className="flex gap-2">
                         <Button size="sm" disabled={busy} onClick={() => void merge(id, plan)}>
                           {busy ? t("merging") : t("yes")}

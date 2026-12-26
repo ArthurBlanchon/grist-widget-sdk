@@ -16,6 +16,8 @@ export type Plan = {
   /** References moved from a deleted row to the kept one, per table. */
   moved: { tableId: string; count: number }[]
   actions: GristUserActionTuple[]
+  /** A table or a column is hidden whole from the person: Grist says neither its name nor whose it is. */
+  partHidden: boolean
   /** What it was made from: another plan with the same one writes and deletes the same. */
   from: string
 }
@@ -108,7 +110,8 @@ export async function planMerge(api: Reader, tableId: string, keep: number, remo
   if (hidden.size) return { refused: "hidden", where: [...hidden] }
   if (errors.size) return { refused: "error", where: [...errors] }
   actions.push(gristBulkRemoveRecordAction(tableId, remove))
-  return { keep, remove, filled, moved, actions, from: JSON.stringify([data, actions]) }
+  const partHidden = (await api.fetchTable("_grist_Tables_column")).colId!.includes("")
+  return { keep, remove, filled, moved, actions, partHidden, from: JSON.stringify([data, actions]) }
 }
 
 export type ColumnReport = { colId: string; label: string; type: string; blank: number; wrongType: number; errors: number; broken: number | null }

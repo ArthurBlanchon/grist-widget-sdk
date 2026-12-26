@@ -98,7 +98,11 @@ is about 1 KB; budget 135 KB.
   delete holds a hidden cell, whatever its column, a key or not; the kept
   row's cell is hidden, so maybe blank, and a row to delete has a value for
   it; or a reference to this table, in any table, is hidden, so maybe to a
-  row to delete.
+  row to delete. A table or a column hidden whole can't be refused on: Grist
+  gives neither its name nor whose it is. The confirmation then says that
+  references there to the deleted rows may be emptied, and these rows' hidden
+  values lost, in place of "no reference to move". A person who sees the whole
+  document never reads it.
 - **AC-15** Given a row to delete with an error in a data column (a trigger
   formula's), the widget refuses the merge and names the column: Grist
   keeps the value behind the error. A formula column's error stops nothing.

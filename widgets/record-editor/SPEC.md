@@ -145,6 +145,11 @@ set by the SDK, about 1 KB.
 - **AC-19** Given a cell that holds what its column doesn't take (a text in a
   date column), its field says what it holds. It stays as it is until the
   field is changed or emptied: a text in a switch isn't "no".
+- **AC-20** Given a row added that the section doesn't show, since it shows
+  those of a client selected beside it, or of a filter, the form stays on that
+  row and says so: Grist fills in the client in its own card only, and doesn't
+  tell a widget which one is selected. Once the section shows the row, it is
+  selected.
 
 ## Standard criteria
 

@@ -280,6 +280,32 @@ describe("Record editor", () => {
     await waitFor(() => expect(emulator.state.selection.rowId).toBe(added.id))
   })
 
+  it("AC-20 keeps a row it added open when the selection beside it doesn't show it, says so, and selects it once it does", async () => {
+    const { emulator } = setup()
+    // The section shows Marc's rows, as a list of technicians beside it filters them.
+    const view = emulator.api.GristView
+    const all = view.fetchSelectedTable.bind(view)
+    vi.spyOn(view, "fetchSelectedTable").mockImplementation(async (options) => {
+      const sent = (await all(options)) as Record<string, unknown[]>
+      const kept = sent.id!.map((id) => row(emulator, id as number)?.Tech === 2)
+      return Object.fromEntries(Object.entries(sent).map(([column, values]) => [column, values.filter((_, i) => kept[i])])) as never
+    })
+    await screen.findByLabelText("Title")
+    fireEvent.click(screen.getByRole("button", { name: "New" }))
+    type("Title", "Check the roof")
+    save()
+    expect(await screen.findByText(/The row is added, but it isn't among the rows of this page/)).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Row 3" })).toBeInTheDocument()
+    expect(await screen.findByLabelText("Title")).toHaveValue("Check the roof")
+    expect(emulator.state.selection.rowId).toBe(1)
+
+    type("Technician", "2")
+    save()
+    await waitFor(() => expect(emulator.state.selection.rowId).toBe(3))
+    expect(row(emulator, 3)).toMatchObject({ Title: "Check the roof", Tech: 2 })
+    await waitFor(() => expect(screen.queryByText(/The row is added/)).not.toBeInTheDocument())
+  })
+
   it("AC-9 says why a save fails, once: under the field at fault, or by Save when Grist refuses the row; the edits stay", async () => {
     const withGhost = document()
     const table = withGhost.tables.Interventions!

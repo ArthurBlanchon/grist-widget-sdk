@@ -261,6 +261,23 @@ describe("Record editor", () => {
     expect(screen.getByText("Not saved")).toBeInTheDocument()
   })
 
+  it("AC-7 saves a row while another one's save is on its way", async () => {
+    const { emulator } = setup()
+    await screen.findByLabelText("Title")
+    const slow = { ...emulator.grist!.selectedTable, update: vi.fn(() => new Promise<void>(() => {})) }
+    vi.spyOn(emulator.grist!, "selectedTable", "get").mockReturnValue(slow)
+    type("Title", "Slow")
+    save()
+    expect(await screen.findByRole("button", { name: "Saving…" })).toBeDisabled()
+    await waitFor(() => expect(slow.update).toHaveBeenCalled())
+    vi.restoreAllMocks()
+    emulator.selectRow(2)
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Paint the hall"))
+    type("Title", "Quick")
+    save()
+    await waitFor(() => expect(row(emulator, 2)).toMatchObject({ Title: "Quick" }))
+  })
+
   it("AC-8 adds a row from an empty form, and selects it", async () => {
     const { emulator } = setup()
     await screen.findByLabelText("Title")

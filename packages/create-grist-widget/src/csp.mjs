@@ -14,8 +14,10 @@
 //   csp: connect-src https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com
 // with several directives separated by ";". `grist` stands for the
 // document's own Grist server, which no build can know: it allows every
-// http(s) origin, and is connect-src's only wildcard (bare https: and http:
-// are refused there). Scripts, eval and inline scripts can't be added.
+// http(s) origin until the widget narrows it to that server as it starts
+// (packages/core/src/app/lock-network.tsx, which looks for these two
+// words), and is connect-src's only wildcard (bare https: and http: are
+// refused there). Scripts, eval and inline scripts can't be added.
 // ADR 0016.
 
 /** Grist's plugin API as a widget's source page loads it, for `pnpm dev`; a build replaces it (plugin-api.mjs). */

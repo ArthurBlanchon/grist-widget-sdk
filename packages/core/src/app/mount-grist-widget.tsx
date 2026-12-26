@@ -13,6 +13,7 @@ import { GristChromeLocaleProvider } from "../sdk/chrome-messages"
 import { WidgetAlerts } from "./chrome/widget-alerts"
 import { WithSettingsView } from "./chrome/settings-view"
 import { parseDeployPath, type DeployChannel } from "./deploy-path"
+import { LockNetwork } from "./lock-network"
 import { SaveAtGrant } from "./save-at-grant"
 import { BY_ITSELF, SAVED } from "./saved"
 import { EmbeddedThemeProvider, StandaloneThemeProvider } from "./widget-theme"
@@ -194,6 +195,7 @@ export function GristWidgetApp({
         <PageMetadata metadata={metadata} />
         <GristChromeLocaleProvider languages={metadata?.languages}>
           <BlockedFrame />
+          <LockNetwork />
           {BY_ITSELF ? <SaveAtGrant /> : null}
           <EmbeddedThemeProvider>
             <GristBoundary>

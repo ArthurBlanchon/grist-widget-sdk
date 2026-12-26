@@ -16,7 +16,6 @@
     "@grist-widgets/shared": "workspace:*",
     "date-fns": "catalog:",
     "grist-widget-sdk": "workspace:^",
-    "lucide-react": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },

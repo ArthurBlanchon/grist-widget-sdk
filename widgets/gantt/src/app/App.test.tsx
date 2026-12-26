@@ -155,18 +155,19 @@ describe("Gantt chart", () => {
   it("AC-16 opens on the task nearest to today, in a panel shown once mounted too", async () => {
     // Grist mounts a page's panels with no width on a phone, and nothing scrolls until they are shown.
     let width = 0
-    let scrolled = 0
     const resized: ResizeObserverCallback[] = []
     vi.stubGlobal("ResizeObserver", class { constructor(callback: ResizeObserverCallback) { resized.push(callback) } observe() {} unobserve() {} disconnect() {} })
     vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(() => width)
-    vi.spyOn(Element.prototype, "scrollLeft", "get").mockImplementation(() => scrolled)
-    vi.spyOn(Element.prototype, "scrollLeft", "set").mockImplementation((x) => void (scrolled = width && x))
-    // Every task is over: the last to end is the nearest.
-    setup(ALL, ROWS.map((row) => ({ ...row, Start: day(3, 2) - 1e8, End: day(3, 6) - 1e8 })))
+    const scroll = Object.getOwnPropertyDescriptor(Element.prototype, "scrollLeft")!.set!
+    vi.spyOn(Element.prototype, "scrollLeft", "set").mockImplementation(function (this: Element, x) { if (width) scroll.call(this, x) })
+    // No task today: the last one ended 20 days ago, the next starts in 60.
+    const from = (days: number) => (Math.floor(Date.now() / 86_400_000) + days) * 86_400
+    setup(ALL, [{ ...ROWS[0]!, Start: from(-30), End: from(-20) }, { ...ROWS[1]!, Start: from(60), End: from(70) }])
     await findBar("Survey")
     width = 900
     act(() => resized.forEach((callback) => callback([], {} as ResizeObserver)))
     // In view: past the list (300 px), before the right edge.
+    const scrolled = document.querySelector(".gantt")!.scrollLeft
     expect(left()).toBeGreaterThan(scrolled)
     expect(left()).toBeLessThan(scrolled + 600)
   })

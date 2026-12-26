@@ -441,6 +441,13 @@ const GanttFeatureItemCard: FC<GanttFeatureItemCardProps> = ({ id, name, status,
   );
 };
 
+/**
+ * One measure for every bar and end. dnd-kit measures the dragged element again when its size
+ * changes, and takes the element's own move off the mouse's: a bar that follows the mouse
+ * flickered, and landed on another day.
+ */
+const STILL = { draggable: { measure: () => ({ top: 0, left: 0, bottom: 0, right: 0, width: 0, height: 0 }) } };
+
 type GanttFeatureItemProps = GanttFeature & {
   /** When the next bar on the same line starts. */
   nextAt?: Date;
@@ -488,6 +495,7 @@ const GanttFeatureItem: FC<GanttFeatureItemProps> = ({ onMove, onOpen, nextAt, .
     // dnd-kit says each drag aloud, in English: the bar's name says its dates.
     accessibility: { announcements: { onDragStart: () => undefined, onDragOver: () => undefined, onDragEnd: () => undefined, onDragCancel: () => undefined } },
     autoScroll: false,
+    measuring: STILL,
     modifiers: [restrictToHorizontalAxis],
     onDragStart: handleDragStart,
     onDragEnd: () => onMove(feature.id, startAt, endAt),
@@ -700,20 +708,22 @@ export const GanttVirtualRows: FC<GanttVirtualRowsProps> = ({ rows, children }) 
 
 export type GanttProviderProps = {
   range: Range;
-  /** The first day of the tasks, and the last: the timeline holds them, and opens near them. */
+  /** The first day of the tasks, and the last: the timeline holds them. */
   from: Date;
   to: Date;
+  /** The day the timeline opens on. */
+  opensOn: Date;
   locale?: Locale;
   labels: GanttLabels;
   children: ReactNode;
 };
 
-/** Where the timeline opens: today, a quarter of the way into the view. */
+/** Where today is when the timeline goes to it: a quarter of the way into the view. */
 const OPENS_AT = 1 / 4;
 /** The years around this one the timeline can hold: a date past them is a typo. */
 const YEARS = 100;
 
-export const GanttProvider: FC<GanttProviderProps> = ({ range, from, to, locale, labels, children }) => {
+export const GanttProvider: FC<GanttProviderProps> = ({ range, from, to, opensOn, locale, labels, children }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [, setScrollX] = useGanttScrollX();
   const [width, setWidth] = useState(0);
@@ -728,10 +738,10 @@ export const GanttProvider: FC<GanttProviderProps> = ({ range, from, to, locale,
   const lastYear = Math.min(thisYear + YEARS, Math.max(thisYear, to.getFullYear()) + 1);
   const scale = useMemo<Scale>(() => ({ range, years: [firstYear, lastYear], columnWidth: columnWidths[range] }), [range, firstYear, lastYear]);
 
-  // The day kept at a part of the view when the scale, the years or the chart's size change: today
-  // at first, or the task nearest to it (upstream opened on today, on an empty chart when no task
-  // is near). `left` is the scroll position that puts it there: moved from it, the person scrolled.
-  const kept = useRef({ date: max([from, min([to, today])]), part: today > to ? 1 - OPENS_AT : OPENS_AT, left: 0 });
+  // The day kept at a part of the view when the scale, the years or the chart's size change: at first
+  // the one the timeline opens on, further right when it is past, to show what led to it. `left` is
+  // the scroll position that puts it there: moved from it, the person scrolled.
+  const kept = useRef({ date: opensOn, part: differenceInCalendarDays(opensOn, today) < 0 ? 1 - OPENS_AT : OPENS_AT, left: 0 });
   const place = useCallback(() => {
     const element = ref.current!;
     const { date, part } = kept.current;

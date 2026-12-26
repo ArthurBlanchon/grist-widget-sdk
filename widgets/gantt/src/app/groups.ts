@@ -30,11 +30,16 @@ export function labeled(cell: GristCell | undefined, empty: string): Labeled {
   return { key: label, label: label || empty }
 }
 
-/** The first day of the tasks, and the last. */
-export const span = (tasks: readonly Task[]) => ({
-  from: new Date(Math.min(...tasks.map((task) => task.start.getTime()))),
-  to: new Date(Math.max(...tasks.map((task) => task.end.getTime()))),
-})
+/** The first day of the tasks, the last, and the day to open on: the nearest to today that a task covers, today when one is running. */
+export function span(tasks: readonly Task[]) {
+  const today = new Date().setHours(0, 0, 0, 0)
+  const covered = tasks.map((task) => Math.max(task.start.getTime(), Math.min(task.end.getTime(), today)))
+  return {
+    from: new Date(Math.min(...tasks.map((task) => task.start.getTime()))),
+    to: new Date(Math.max(...tasks.map((task) => task.end.getTime()))),
+    opensOn: new Date(covered.reduce((near, day) => (Math.abs(day - today) < Math.abs(near - today) ? day : near))),
+  }
+}
 
 /**
  * Tasks in groups, then sequences (a row of the timeline each), in the

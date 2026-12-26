@@ -273,8 +273,9 @@ function selfDescribing(value: unknown): unknown {
       return cell.table ? ["r", cell.table, held] : ["L", ...cell.value]
     case "empty":
       return null
-    case "hidden":
     case "misfit":
+      return cell.text
+    case "hidden":
     case "error":
     case "pending":
       return undefined
@@ -309,6 +310,8 @@ export function storeGristValue(value: unknown, type?: string): GristStored {
   }
   let given = value
   if (isCell(value)) {
+    // The text that a column of this kind holds already: Grist keeps it here as it did there.
+    if (value.kind === "misfit") return stored(value.text)
     if (!("value" in value) && value.kind !== "empty") return refused(`not a value: ${plainText(value)}`)
     if ("table" in value && value.table && table && value.table !== table) return refused(`a row of ${value.table}, not of ${table}`)
     given = value.kind === "list" ? value.value.map((item) => ("value" in item ? item.value : null)) : "value" in value ? value.value : null

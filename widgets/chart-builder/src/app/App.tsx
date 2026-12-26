@@ -7,7 +7,7 @@ import { reportUrl } from "@shared/report-url"
 import { ChartView } from "@shared/grist/chart-view"
 import { kitMessages } from "@shared/grist/kit-messages"
 import { NotCounted } from "@shared/grist/not-counted"
-import { AGGREGATES, KINDS, ORDERED_KINDS, buildData } from "@shared/grist/series"
+import { AGGREGATES, KINDS, buildData } from "@shared/grist/series"
 import { choice, defineSettings } from "@shared/grist/settings"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
@@ -20,8 +20,8 @@ export const widget = defineGristWidget({
   reportUrl: reportUrl(),
   languages: LOCALES,
   requiredAccess: "read table",
-  // Reading the columns' labels is refused below full access, as expected: nothing to tell the person.
-  suppressAlerts: ["access-insufficient"],
+  // Reading the columns' labels is refused below full access, as expected; what isn't a number is said over the chart.
+  suppressAlerts: ["access-insufficient", "cell-issues"],
   // Options carry their version (ADR 0017): version 1, read as before.
   optionsVersion: 1,
   columns: [
@@ -69,26 +69,23 @@ export default function App() {
   const series = valueCols.map((col, i) => ({ key: `s${i}`, name: (labels.get(col) ?? col.replaceAll("_", " ")) + computed }))
   // The React compiler memoizes this; the rows are a section's, so it stays light.
   const rows = (w.mappedRecords ?? []).map((r) => ({ label: r.cells.Label, values: r.cells.Values }))
-  const data = buildData(rows, seriesCount, fn, g("blank"), g("other"), ORDERED_KINDS.includes(kind))
-  const number = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), [locale])
+  const data = buildData(rows, seriesCount, fn, g, kind)
+  const text = useMemo(() => {
+    const [number, small] = [new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), new Intl.NumberFormat(locale, { maximumSignificantDigits: 3 })]
+    return (value: number) => (Math.abs(value) < 1 ? small : number).format(value)
+  }, [locale])
 
   return (
     <WidgetShell>
-      {data.length === 0 || series.length === 0 ? (
-        <WidgetNote>{t("empty")}</WidgetNote>
-      ) : (
-        <>
-          <NotCounted cells={rows.flatMap((r) => r.values)} />
-          <div className="relative flex min-h-0 flex-1 flex-col">
-            <ChartView kind={kind} data={data} series={series} text={number.format} className="min-h-0 w-full flex-1" />
-            <div className="absolute right-0 -bottom-1">
-              <SettingsButton />
-            </div>
-          </div>
-          {/* A pie's legend would be its slices: nothing else names its series. */}
-          {kind === "pie" && computed ? <p className="text-center text-xs">{series[0]!.name}</p> : null}
-        </>
-      )}
+      <NotCounted cells={rows.flatMap((r) => r.values)} />
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {data.length === 0 || series.length === 0 ? <WidgetNote>{t("empty")}</WidgetNote> : <ChartView kind={kind} data={data} series={series} text={text} className="min-h-0 w-full flex-1" />}
+        <div className="absolute right-0 -bottom-1">
+          <SettingsButton />
+        </div>
+      </div>
+      {/* A pie's legend is its slices: nothing else names its series. */}
+      {kind === "pie" && computed && series[0] ? <p className="text-center text-xs">{series[0].name}</p> : null}
     </WidgetShell>
   )
 }

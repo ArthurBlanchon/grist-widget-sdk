@@ -44,6 +44,8 @@ function setup({ rows, options, values = ["Revenue", "Costs"], access = "read ta
 /** A row as Grist sends it: a label, in a column of this type, and numbers. */
 const row = (label: unknown, values: unknown[], type?: string) => ({ label: readGristCell(label, type), values: values.map((value) => readGristCell(value)) })
 
+const words = (key: "blank" | "other" | "negative") => ({ blank: "(blank)", other: "Other", negative: "Negative" })[key]
+
 /** The chart's data, as the screen-reader table gives it: label → cells. */
 async function table() {
   const t = await screen.findByRole("table", { name: "The chart's data" })
@@ -101,14 +103,16 @@ describe("Chart builder", () => {
   })
 
   it("AC-4 draws bars, stacked bars, lines, areas, bars and lines, a pie or a radar", async () => {
-    // jsdom can't measure the chart, so Recharts draws no SVG here: the test reads the kind the
-    // widget asks Recharts for; CI's real-Grist check draws it in Chromium.
+    // jsdom measures nothing, and Recharts draws only in a chart that has a size.
+    const sizes = [vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(400), vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(300)]
     const { container } = setup()
     await table()
+    const drawn = () => ["bar", "line", "area", "pie", "radar"].filter((mark) => container.querySelector(`.recharts-${mark}`))
     for (const kind of KINDS) {
       choose("Chart", kind)
-      await waitFor(() => expect(container.querySelector("[data-slot=chart]")).toHaveAttribute("data-kind", kind))
+      await waitFor(() => expect(drawn()).toEqual({ stacked: ["bar"], combined: ["bar", "line"] }[kind as string] ?? [kind]))
     }
+    for (const size of sizes) size.mockRestore()
   })
 
   it("AC-5 saves the chart and the total in the widget's options", async () => {
@@ -157,6 +161,7 @@ describe("Chart builder", () => {
   it("AC-8 says what to map when there is nothing to chart", async () => {
     setup({ rows: [] })
     expect(await screen.findByText(/Nothing to chart yet/)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument()
   })
 
   it("AC-10 shows an HTML label as text", async () => {
@@ -169,19 +174,19 @@ describe("Chart builder", () => {
 it("AC-1 groups a date and time by its day on its column's clock", () => {
   // 11:30 pm on January 5 in New York, the 6th in UTC.
   const late = row(Date.UTC(2026, 0, 6, 4, 30) / 1000, [1], "DateTime:America/New_York")
-  expect(buildData([late], 1, "sum", "(blank)")).toEqual([{ label: "2026-01-05", s0: 1 }])
+  expect(buildData([late], 1, "sum", words)).toEqual([{ label: "2026-01-05", s0: 1 }])
 })
 
 it("AC-11 shows the largest 29 categories and the others as one Other", () => {
   // 40 customers, customer i with i + 1 rows of 10.
   const rows = Array.from({ length: 40 }, (_, i) => Array.from({ length: i + 1 }, () => row(`C${i}`, [10]))).flat()
-  const sum = buildData(rows, 1, "sum", "(blank)", "Other")
+  const sum = buildData(rows, 1, "sum", words)
   expect(sum).toHaveLength(MAX_CATEGORIES)
   expect(sum.at(-1)).toEqual({ label: "Other", s0: [...Array(11).keys()].reduce((a, i) => a + (i + 1) * 10, 0) })
   expect(sum.map((d) => d.label)).toContain("C39")
   expect(sum.map((d) => d.label)).not.toContain("C0")
   // An average stays one of the rows' numbers, not of the totals.
-  expect(buildData(rows, 1, "average", "(blank)", "Other").at(-1)).toMatchObject({ label: "Other", s0: 10 })
+  expect(buildData(rows, 1, "average", words).at(-1)).toMatchObject({ label: "Other", s0: 10 })
 })
 
 it("AC-11 ranks by value sign aside, and puts a category named Other in the Other", () => {
@@ -191,26 +196,30 @@ it("AC-11 ranks by value sign aside, and puts a category named Other in the Othe
     row("Other", [500]),
     ...Array.from({ length: 40 }, (_, i) => row(`C${i}`, [i + 1])),
   ]
-  const data = buildData(rows, 1, "sum", "(blank)", "Other")
+  const data = buildData(rows, 1, "sum", words)
   expect(data.map((d) => d.label)).toContain("Loss")
   expect(data.filter((d) => d.label === "Other")).toHaveLength(1)
   // Other: the 500, and C0 to C11 (1 + … + 12).
   expect(data.at(-1)).toEqual({ label: "Other", s0: 500 + 78 })
+  // A pie: the five largest, Other, and the loss apart, which is no part of the whole.
+  const pie = buildData(rows, 1, "sum", words, "pie")
+  expect(pie.map((d) => d.label)).toEqual(["C35", "C36", "C37", "C38", "C39", "Other", "Negative"])
+  expect(pie.slice(-2).map((d) => d.s0)).toEqual([500 + 630, -1000])
 })
 
 it("AC-11 puts ordered categories together with their neighbours, in order, every row counted", () => {
   const days = Array.from({ length: 365 }, (_, i) => row(`Day ${String(i + 1).padStart(3, "0")}`, [1]))
-  const line = buildData(days, 1, "sum", "(blank)", "Other", true)
+  const line = buildData(days, 1, "sum", words, "line")
   expect(line.length).toBeLessThanOrEqual(MAX_POINTS)
   expect(line[0]!.label).toBe("Day 001 – Day 004")
   expect(line.reduce((a, d) => a + Number(d.s0), 0)).toBe(365)
   // Dates as labels are ordered whatever the chart, a hidden one among them.
   const dates = days.map((_, i) => row(Date.UTC(2026, 0, 1 + i) / 1000, [1], "Date"))
-  const bar = buildData([...dates, row(["C"], [1])], 1, "sum", "(blank)", "Other")
+  const bar = buildData([...dates, row(["C"], [1])], 1, "sum", words)
   expect(bar[0]!.label).toBe("2026-01-01 – 2026-01-04")
   expect(bar.map((d) => d.label)).not.toContain("Other")
   // Under the limit, nothing changes.
-  expect(buildData(days.slice(0, 100), 1, "sum", "(blank)", "Other", true)).toHaveLength(100)
+  expect(buildData(days.slice(0, 100), 1, "sum", words, "line")).toHaveLength(100)
 })
 
 it("AC-volume renders 5,000 rows within the DOM budget", () => expectVolume(<App />, widget, demo), VOLUME_TIMEOUT_MS)
@@ -225,7 +234,7 @@ it("AC-volume holds with a distinct category for every row, in a combined chart"
 
 describe('a choice "L" (#133)', () => {
   it("AC-1 groups by a list label with its first \"L\"", () => {
-    const data = buildData([row(["L", "L", "M"], [1], "ChoiceList")], 1, "sum", "(blank)")
+    const data = buildData([row(["L", "L", "M"], [1], "ChoiceList")], 1, "sum", words)
     expect(data.map((d) => d.label)).toEqual(["L, M"])
   })
 })

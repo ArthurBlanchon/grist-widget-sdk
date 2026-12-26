@@ -15,6 +15,7 @@ export const kitMessages = defineMessages({
     // A chart.
     blank: "(blank)",
     other: "Other",
+    negative: "Negative totals, not drawn",
     chartCategory: "Category",
     chartData: "The chart's data",
     chartCount: "Number of rows",
@@ -29,6 +30,7 @@ export const kitMessages = defineMessages({
     openRow: "Ouvrir {name}",
     blank: "(vide)",
     other: "Autres",
+    negative: "Totaux négatifs, non dessinés",
     chartCategory: "Catégorie",
     chartData: "Les données du graphique",
     chartCount: "Nombre de lignes",

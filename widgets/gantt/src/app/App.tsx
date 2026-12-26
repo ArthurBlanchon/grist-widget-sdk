@@ -56,13 +56,9 @@ export const widget = defineGristWidget({
 const SCALES = ["daily", "weekly", "monthly"] as const satisfies readonly Range[]
 type Scale = (typeof SCALES)[number]
 
-type UpdateRecord = ReturnType<typeof widget.useGrist>["updateRecord"]
-
-/** What moving or resizing a bar writes: the row's Start and End, as the days the bar now covers. */
-export function writeDates(updateRecord: UpdateRecord, rowId: number, startAt: Date, endAt: Date) {
-  // The chart says a failure itself.
-  return updateRecord(rowId, { Start: toGristDay(startAt), End: toGristDay(endAt) }, { alert: false })
-}
+/** The days a bar was dropped on, as its row's Start and End. */
+type Days = { Start: string; End: string }
+const NONE: ReadonlyMap<number, Days> = new Map()
 
 export default function App() {
   const w = widget.useGrist()
@@ -104,11 +100,17 @@ export default function App() {
     [columns, groupCol, statusCol],
   )
 
+  // A bar stays where it is dropped until Grist answers: once it refuses, or sends the rows again
+  // (`w.records`, new each time), the row says where the bar is.
+  const [dropped, setDropped] = useState({ rows: w.records, days: NONE })
+  const held = dropped.rows === w.records ? dropped.days : NONE
+
   const { tasks, skipped } = useMemo(() => {
     const out: Task[] = []
     let missing = 0
     for (const row of w.mappedRecords ?? []) {
-      if (!row.Start || !row.End) {
+      const { Start, End } = held.get(row.id) ?? row
+      if (!Start || !End) {
         missing++
         continue
       }
@@ -116,15 +118,15 @@ export default function App() {
       out.push({
         id: row.id,
         title,
-        start: calendarDay(row.Start),
-        end: calendarDay(row.End),
+        start: calendarDay(Start),
+        end: calendarDay(End),
         group: labeled(row.cells.Group, t("noGroup")),
         sequence: sequenceCol ? labeled(row.cells.Sequence, t("noRow")) : { key: `task:${row.id}`, label: title },
         status: row.Status || null,
       })
     }
     return { tasks: out, skipped: missing }
-  }, [w.mappedRecords, sequenceCol, t])
+  }, [w.mappedRecords, held, sequenceCol, t])
 
   // A task gone from the chart (deleted, or its dates cleared) closes its panel, which doesn't come back with it.
   if (openId !== null && !tasks.some((task) => task.id === openId)) setOpenId(null)
@@ -134,19 +136,21 @@ export default function App() {
   const rows = useMemo(() => chartRows(groups), [groups])
   const virtualRows = useMemo<GanttVirtualRow[]>(() => rows.map(({ key, units, gapBefore }) => ({ key, units, gapBefore })), [rows])
 
-  const { updateRecord } = w
-  const move = useCallback(
-    async (id: string, startAt: Date, endAt: Date | null) => {
-      if (!endAt) return
-      setError(null)
-      try {
-        await writeDates(updateRecord, Number(id), startAt, endAt)
-      } catch (err) {
-        setError(t("saveFailed", { error: err instanceof Error ? err.message : String(err) }))
-      }
-    },
-    [updateRecord, t],
-  )
+  /** A bar moved or resized: its row's Start and End, as the days it now covers. */
+  async function move(id: string, startAt: Date, endAt: Date | null) {
+    if (!endAt) return
+    const rowId = Number(id)
+    const days = { Start: toGristDay(startAt), End: toGristDay(endAt) }
+    setError(null)
+    setDropped({ rows: w.records, days: new Map(held).set(rowId, days) })
+    try {
+      // The chart says a failure itself.
+      await w.updateRecord(rowId, days, { alert: false })
+    } catch (err) {
+      setError(t("saveFailed", { error: err instanceof Error ? err.message : String(err) }))
+      setDropped((was) => ({ ...was, days: new Map([...was.days].filter(([, one]) => one !== days)) }))
+    }
+  }
 
   if (tasks.length === 0) {
     return <WidgetShell><WidgetNote>{t("empty")}</WidgetNote></WidgetShell>

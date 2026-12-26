@@ -14,7 +14,8 @@ function strict(name: string, part: object): object {
       const value: unknown = Reflect.get(target, key)
       // What the compiled imports ask first: a module's default export is then its "default".
       if (key === "__esModule") return true
-      if (value !== undefined || typeof key === "symbol") return value
+      // What a promise asks of what it gives, for a part loaded with `import()`.
+      if (value !== undefined || typeof key === "symbol" || key === "then") return value
       throw new Error(`"${name}" has no ${key === "default" ? "default export" : `"${key}"`}. It has: ${Object.keys(target).join(", ")}.`)
     },
   })

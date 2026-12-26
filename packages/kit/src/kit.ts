@@ -13,11 +13,15 @@ const FILES = "@@FILES@@"
 const here = new URL(/* @vite-ignore */ ".", import.meta.url).href
 const at = (file: string) => new URL(file, here).href
 
-/** The Grist the page is in: a widget kept in the document has its address as its base; another, as its parent. */
+/**
+ * The Grist the page is in: what holds its frame, whether the page is kept in
+ * the document or at an address of its own. Only Firefox before 148 doesn't
+ * say it. There, it is where the page was opened from; and for a page kept in
+ * the document that has no such address, its base, which is where Grist's own
+ * files are: another server on getgrist.com, the same one by default.
+ */
 function gristOrigin(): string {
-  if (location.protocol === "about:") return new URL(document.baseURI).origin
-  const parent = location.ancestorOrigins?.[0] ?? document.referrer
-  return new URL(parent || document.baseURI).origin
+  return new URL(location.ancestorOrigins?.[0] ?? (document.referrer || document.baseURI)).origin
 }
 
 /**

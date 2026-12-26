@@ -9,7 +9,7 @@ import { afterEach, expect, it } from "vitest"
 
 import * as kit from "@shared/kit"
 
-import { compileCode } from "./src/compile"
+import { compileCode, compileStyle } from "./src/compile"
 import { partsFor } from "./src/parts"
 
 afterEach(cleanup)
@@ -36,6 +36,13 @@ it("the page's own code draws a table's first column", async () => {
   const document = { generatedAt: "1970-01-01T00:00:00.000Z", docName: "Doc", mode: "schema+data", tables: { Table1: { columns: { A: { type: "Text" } }, rows: [{ id: 1, A: "first" }] } }, selection: { tableId: "Table1", rowId: 1 } } as unknown as GristReplicaDocument
   renderWithGrist(<App />, { widget: defineGristWidget({ requiredAccess: "full", cells: true }), emulator: { document, widgetInteraction: { access_level: "full" } } })
   expect((await screen.findByRole("listitem")).textContent).toBe("first")
+})
+
+it("puts the widget's classes among the parts', in Tailwind's order: one of them changes no part", async () => {
+  const css = await compileStyle('<p className="hidden p-4">', ".hidden{}.md\\:block{}.\\32 xl\\:p-2{}")
+  const at = [".hidden", ".p-4", ".md\\:block", ".\\32 xl\\:p-2"].map((name) => css.indexOf(name))
+  expect(at).not.toContain(-1)
+  expect(at).toEqual([...at].sort((a, b) => a - b))
 })
 
 it("is short: it is read, and written again, whole", () => {

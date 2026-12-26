@@ -98,5 +98,6 @@ export default {
       output: { entryFileNames: ({ name }) => (name === "kit" ? "kit.js" : "c/[name]-[hash].js"), chunkFileNames: "c/[name]-[hash].js" },
     },
   },
-  test: { environment: "jsdom" },
+  // The compiler reads the theme's sheets, which Vitest empties without this.
+  test: { environment: "jsdom", css: true },
 } satisfies ViteUserConfig

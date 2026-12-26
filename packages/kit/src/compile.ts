@@ -22,11 +22,19 @@ export function compileCode(source: string): string {
 
 const SHEETS: Record<string, string> = { theme, tailwindcss: tailwind, "tw-animate-css": animate, "shadcn/tailwind.css": shadcn }
 
-/** The CSS of the classes the code writes. Those of the parts are in the kit's own sheet, with the theme. */
-export async function compileStyle(source: string): Promise<string> {
+/** The classes a sheet has: `.md\\:flex` is `md:flex`, `.\\32 xl\\:flex` is `2xl:flex`. */
+const classesOf = (sheet: string): string[] =>
+  [...sheet.matchAll(/\.((?:\\[0-9a-f]+ |\\.|[\w-])+)/g)].map(([, name]) => name!.replace(/\\(?:([0-9a-f]+) |(.))/g, (_, code: string | undefined, sign: string) => (code ? String.fromCodePoint(parseInt(code, 16)) : sign)))
+
+/**
+ * The CSS of the classes the code writes, and of the parts' again (`sheet`):
+ * of two classes on one element, the later one wins, and only one sheet has
+ * them all in Tailwind's order, as in a widget that is built.
+ */
+export async function compileStyle(source: string, sheet: string): Promise<string> {
   const { build } = await compile('@reference "theme";\n@layer utilities { @tailwind utilities; }', {
     // The theme's font isn't the kit's: a widget has Grist's.
     loadStylesheet: async (id) => ({ base: "", path: id, content: SHEETS[id] ?? "" }),
   })
-  return build(source.split(/[\s"'`]+/))
+  return build([...classesOf(sheet), ...source.split(/[\s"'`]+/)])
 }

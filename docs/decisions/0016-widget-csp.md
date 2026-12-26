@@ -68,7 +68,9 @@ host, `connect-src` the hosts the spec declares".
   Requests and images go to the page's own Grist, whose address is known by
   then, and to no other server. The page names one file,
   `kit.js`, with its hash; `kit.js` holds the hash of every other, and the
-  browser refuses one that changed.
+  browser refuses one that changed, from Chrome and Edge 133, Safari 18.4
+  and Firefox 162 (8 December 2026). An older one still checks `kit.js` and
+  Grist's plugin API, and loads the others unchecked.
 - **A policy limits mistakes and chatty libraries; it doesn't contain a
   hostile page.** In a built widget as in this one, code can still leave for
   another address (`location.href`) with data in it: no policy forbids it,

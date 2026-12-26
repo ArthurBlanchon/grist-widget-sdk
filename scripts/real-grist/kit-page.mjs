@@ -68,6 +68,7 @@ import { cn } from "@/lib/utils"
 
 export const widget = defineGristWidget({ title: "Orders", requiredAccess: "full", cells: true })
 type Total = { name: string; total: number }
+const Late = React.lazy(() => import("@/components/ui/badge").then(({ Badge }) => ({ default: () => <Badge>Late</Badge> })))
 
 export default function App() {
   const { rows } = useTable()
@@ -82,6 +83,7 @@ export default function App() {
             <GristValue row={r} column="Price" label />
             <span className={cn("rounded-full px-2", r.Price > 100 ? "bg-chart-1/20" : "bg-emerald-200 dark:bg-emerald-900")}>{format(addDays(new Date(r.Due ?? "2026-01-01"), 1), "yyyy-MM-dd")}</span>
             <GristButton row={r} set={{ Tags: add("Urgent") }}><AlertTriangle /> Urgent</GristButton>
+            <React.Suspense fallback={null}><Late /></React.Suspense>
           </>
         )}
       </GristList>
@@ -110,6 +112,19 @@ export default function App() {
   return <GristPage title="Other">{rows.map((r) => <p key={r.id}>{r.A}</p>)}</GristPage>
 }`
 
+/** A call to the document's own Grist, whatever address Grist's own files come from. */
+const OWN_GRIST = `
+import { useEffect, useState } from "react"
+import { useGrist } from "grist-widget-sdk"
+import { GristPage } from "grist-widget-sdk/kit"
+export default function App() {
+  const w = useGrist()
+  const [said, setSaid] = useState("")
+  const from = document.baseURI.startsWith(location.ancestorOrigins[0]) ? "its own address" : "another address"
+  useEffect(() => void w.fetchWithAuth("/tables").then((r) => setSaid("answered " + r.status), (e) => setSaid(e.message)), [])
+  return <GristPage title="Own">{said}, with files from {from}</GristPage>
+}`
+
 const alert = /** What the page says went wrong. */ (text) => ({ alert: text })
 const USES_BUTTON = `import { Button } from "@/components/ui/button"\nimport { Calendar } from "@/components/ui/calendar"\nexport default function App() { return <Button>{typeof Calendar}</Button> }`
 /** The start page, for the column this document has. */
@@ -117,10 +132,11 @@ const ofClients = start.replaceAll('column="A"', 'column="Client"')
 /** Each page, and what it shows. */
 const PAGES = {
   "the start page": [ofClients, "Durand"],
-  "a page of many parts": [code(RICH), "Bernard"],
+  "a page of many parts": [code(RICH), "Late"],
   "with Grist's own plugin file": [`<script src="grist-plugin-api.js"></script>\n${ofClients}`, "Durand"],
   "another table, written through useGrist()": [code(WAY_OUT), "added"],
   "what the page may reach": [code(PROBE), "2 rows"],
+  "its own Grist, whose files come from another address": [code(OWN_GRIST), "answered 200, with files from another address"],
   "a column that isn't there": [start, alert('There is no column "A"')],
   "a part that isn't there": [code('import { Foo } from "@/components/ui/foo"\nexport default () => <Foo />'), alert('"@/components/ui/foo" isn\'t in the kit.')],
   "a mistake in the code": [code("export default function App() {\n  return <p>{a b}</p>\n}"), alert("The widget's code has a mistake.")],
@@ -148,6 +164,16 @@ try {
     const [{ viewRef, sectionRef }] = await apply(["CreateViewSection", orders, 0, "creator", null, null])
     await apply(["UpdateRecord", "_grist_Views_section", sectionRef, { options: JSON.stringify({ html, customView: JSON.stringify({ mode: "url", url: null, access: "full", renderAfterReady: false }) }) }])
     const page = await browser.newPage({ viewport: { width: 1200, height: 900 } })
+    // What APP_STATIC_URL does to Grist's page, as on getgrist.com: its base is where its files are, not where the document is.
+    if (html.includes("answered "))
+      await page.addInitScript((files) => {
+        new MutationObserver((_, watch) => {
+          const base = parent === window && document.querySelector("base")
+          if (!base) return
+          watch.disconnect()
+          base.href = files + new URL(base.href).pathname
+        }).observe(document, { childList: true, subtree: true })
+      }, grist.replace("localhost", "127.0.0.1"))
     await page.goto(openUrl(grist, docId, viewRef))
     const read = () =>
       Promise.all(

@@ -32,8 +32,19 @@ export const RULES = {
   // The docs' tsx snippets are compiled by the SDK's tests, and the API
   // coverage check counts them: a docs-only change must compile them too.
   // The SDK's kit is built from the catalog's shared components, and the page
-  // without a build (packages/kit) from the SDK's.
-  core: ["packages/core/", "packages/kit/", "widgets/_shared/", "apps/www/content/docs/", "scripts/extract-doc-snippets.mjs", ...LINT_RULES, LOCKFILE],
+  // without a build (packages/kit) from the SDK's, with the CLI's build modules.
+  core: [
+    "packages/core/",
+    "packages/kit/",
+    "packages/create-grist-widget/src/plugin-api.mjs",
+    "packages/create-grist-widget/src/plugin-api/",
+    "packages/create-grist-widget/src/vite.mjs",
+    "widgets/_shared/",
+    "apps/www/content/docs/",
+    "scripts/extract-doc-snippets.mjs",
+    ...LINT_RULES,
+    LOCKFILE,
+  ],
   cli: ["packages/create-grist-widget/", ...LINT_RULES, LOCKFILE],
   // The site also reads the SDK's source (its type tables), its reference,
   // the CLI's help and the catalog (each widget's SPEC.md, package.json and

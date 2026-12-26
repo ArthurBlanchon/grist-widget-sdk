@@ -9,7 +9,7 @@ moving code between packages. The decisions behind it are in
 ## The pieces
 
 ```text
-packages/core/                  grist-widget-sdk (npm): the SDK, the app chrome, the kit, the emulator
+packages/core/                  grist-widget-sdk (npm): the SDK, the app chrome, the emulator
 packages/create-grist-widget/   create-grist-widget (npm): scaffold, upgrade, demo, release, protect, deploy
 templates/grist-widget-template-vite/   the template the CLI embeds and scaffolds
 widgets/                        the catalog widgets (SPEC.md, code, tests), released to widgets-dist
@@ -118,10 +118,6 @@ break the docs deploy.
   as one shadcn registry item, `/r/grist.json`, for a widget made from the
   template: what `grist/` imports, written by the site's build
   (`scripts/widgets/registry.mjs`).
-- **The kit**, `grist-widget-sdk/kit`, is the part of it a widget imports
-  (`widgets/_shared/kit.ts`, and `kit-settings.ts` for `/kit/settings`),
-  built into the npm package from the same files
-  (`packages/core/tsup.kit.config.ts`).
 - **A release is built once** into the `widgets-dist` branch, which keeps
   every one. A document installs the major's channel, `/v<major>/`; `/dev/`
   serves `main` ([ADR 0013](./decisions/0013-widget-channels.md)). The site
@@ -170,8 +166,7 @@ record.
 9. **Types are API.** A type-only change is an API change, versioned like
    behaviour ([versioning policy](https://gristwidgets.com/docs/sdk/api/versioning)).
 10. **One package, a few entry points:** `grist-widget-sdk`, `/app`,
-    `/actions`, `/kit` (with `/kit/settings`, and shadcn's components under
-    `/kit/ui/`), `/emulator`, `/emulator/testing`, and the TypeScript
+    `/actions`, `/emulator`, `/emulator/testing`, and the TypeScript
     configurations `/tsconfig/app.json` and `/tsconfig/node.json`. A
     widget's runtime path has no validation library: extra rules come
     through Standard Schema, from the library the widget already uses.

@@ -213,10 +213,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: node scripts/ci/use-react-18.mjs
-      # Not frozen: the lockfile is React 19's. Only the SDK, what it depends
-      # on and the components its kit is built from are installed;
-      # minimumReleaseAge still applies.
-      - run: pnpm install --no-frozen-lockfile --filter grist-widget-sdk... --filter @grist-widgets/shared
+      # Not frozen: the lockfile is React 19's. Only the SDK and what it
+      # depends on are installed; minimumReleaseAge still applies.
+      - run: pnpm install --no-frozen-lockfile --filter grist-widget-sdk...
       - run: node -e "for (const p of ['react','@types/react']) { const v=require('./packages/core/node_modules/'+p+'/package.json').version; if(!v.startsWith('18.')) throw new Error(p+' '+v+', not 18'); console.log(p, v) }"
       - run: pnpm --filter grist-widget-sdk build
       - run: pnpm --filter grist-widget-sdk run typecheck

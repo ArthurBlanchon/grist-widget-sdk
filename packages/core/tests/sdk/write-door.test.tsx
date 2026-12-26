@@ -1,5 +1,5 @@
 // The door every record goes through on its way to Grist (ADR 0037): what the
-// kit used to lose, a date out of range, a number typed as text, a colleague's
+// widgets used to lose, a date out of range, a number typed as text, a colleague's
 // change, a hidden cell, is refused before it leaves, and says why.
 import { act, waitFor } from "@testing-library/react"
 import { describe, expect, it } from "vitest"

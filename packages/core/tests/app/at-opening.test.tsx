@@ -61,6 +61,8 @@ it("tells who can install a newer version, once, from one request that says noth
   expect(w().updateAvailable).toBe(true)
   act(() => w().openConfiguration())
   const settings = within(await screen.findByRole("dialog"))
+  // A widget that crashed under its settings shows the same part, before them.
+  document.body.insertAdjacentHTML("afterbegin", `<div class="gws-settings-offers" tabindex="-1"></div>`)
   fireEvent.click(settings.getByRole("button", { name: "See the update" }))
   expect(document.activeElement).toHaveTextContent("Version 0.3.0 is out.")
   expect(within(document.activeElement as HTMLElement).getByRole("button", { name: "Install 0.3.0" })).toBeEnabled()
@@ -87,9 +89,9 @@ it("asks nothing where it is turned off", async () => {
   expect((await opened({ options: { __updates: false } })).asked).not.toHaveBeenCalled()
 })
 
-it("knows as it opens who can only read, and asks nothing for them", async () => {
+it("asks nothing for someone whose token only reads, and lets them write: a template's visitor has the same, and a copy of their own", async () => {
   const { w, asked } = await opened({ token: VIEWER })
-  expect([w().readOnly, w().updateAvailable]).toEqual([true, false])
+  expect([w().readOnly, w().updateAvailable]).toEqual([false, false])
   expect(asked).not.toHaveBeenCalled()
 })
 

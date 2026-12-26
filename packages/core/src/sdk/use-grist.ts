@@ -115,8 +115,7 @@ export type UseGristResult<TMapped = Record<string, unknown>> = GristApi & {
   /**
    * The document is open read-only (a viewer, a snapshot, view mode): writes
    * are refused, and the SDK's alerts say so. Disable what would write. A
-   * widget saved in the document learns it just after it opens, with full
-   * access, or from the first write Grist refuses.
+   * widget saved in the document learns it from the first write Grist refuses.
    */
   readOnly: boolean
   /**

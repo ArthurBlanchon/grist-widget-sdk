@@ -68,9 +68,10 @@ version is out. If one is, `w.updateAvailable` turns `true`, and the first line
 of its settings leads to the update. Nothing shows over the data. Without an
 answer, nothing is said.
 
-- **Only someone who can install it is told.** A widget that needs no full
-  access can't know who that is: it tells everyone, and says that someone who
-  can edit the document can install it.
+- **Only someone who can install it is told.** Grist's access token says who
+  that is, and the SDK keeps nothing of it. A widget that needs no full access
+  can't know: it tells everyone, and says that someone who can edit the document
+  can install it.
 - **Nothing of the document leaves it.** The request is for the widget's
   `versions.json`, without a cookie or the page it comes from. The site sees the
   person's IP address and which widget it is, as when it serves the widget.
@@ -95,7 +96,7 @@ line in the console only.
 | A link to `#part` | Leaves the widget. Use `element.scrollIntoView()`. |
 | `new URL(path, location.href)` | Throws: the page's address is `about:srcdoc`. |
 | Grist's **Open configuration** | Does nothing. Give the widget its own button, which calls [`w.openConfiguration()`](/docs/sdk/guide/widget-options). |
-| `w.readOnly` | With full access, known just after the widget opens: Grist's access token says whether the person can only read, and the SDK keeps nothing of it. `false` for someone who may write and opened the document in view mode, or without full access, until the first write or upload Grist refuses, with the alert that says why. |
+| `w.readOnly` | `false` until a write, even in a document open read-only. The first write or upload Grist refuses makes it `true`, and the alert says why. |
 | The document's locale and currency, to read [typed text](/docs/sdk/api/helpers#text-typed-for-a-cell) | Known once `listColumns()` has answered, which needs full access. |
 
 Grist 1.7.23 gives forms, downloads and dialogs back, not new tabs nor a

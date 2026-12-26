@@ -4,12 +4,13 @@ import { useGristRuntime, useGristState } from "../sdk/use-grist"
 import { newerVersions } from "./saved"
 
 /**
- * Whether this person can only read the document. Grist says it in the address
- * it opens a widget at, so not to a page the document holds. The token it
- * gives for its API says it too: read here, and kept nowhere. What a token
- * holds isn't documented: one that can't be read rejects.
+ * Whether Grist's token says that this person can only read the document: read
+ * here, and kept nowhere. It says so too of someone who can write, in a document
+ * that opens as a copy of their own (a template, `/m/fork`): never take from it
+ * that the widget is read-only. What a token holds isn't documented: one that
+ * can't be read rejects.
  */
-export async function onlyReads(): Promise<boolean> {
+async function onlyReads(): Promise<boolean> {
   const { token } = await grist.docApi.getAccessToken!({ readOnly: false })
   return (JSON.parse(atob(token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as { readOnly?: unknown }).readOnly === true
 }
@@ -18,25 +19,23 @@ export async function onlyReads(): Promise<boolean> {
 const DRAWN = 2000
 
 /**
- * What a page the document holds asks once, when it opens: Grist, whether this
- * person can only read, then the widget's site, whether a newer version is out.
- * Only someone who can install it is told. Without full access, Grist doesn't
- * say who that is: a widget that needs none tells everyone. No answer: nothing
- * is said.
+ * A page the document holds asks its site once, when it opens, whether a newer
+ * version is out. Only someone who can install it is told. Without full access,
+ * Grist doesn't say who that is: a widget that needs none tells everyone. No
+ * answer: nothing is said.
  */
 export function AtOpening() {
   const connection = useGristRuntime()!
   const { runtime } = connection
-  const { grantedAccess, readOnly, updatesOff } = useGristState(connection)
-  const [asked, setAsked] = useState(false)
+  const { grantedAccess, updatesOff } = useGristState(connection)
+  const [installs, setInstalls] = useState(false)
   useEffect(() => {
     if (grantedAccess !== "full") return
     onlyReads()
-      .then((only) => (only ? runtime.update({ readOnly: true }) : undefined))
-      .catch(() => {})
-      .finally(() => setAsked(true))
-  }, [runtime, grantedAccess])
-  const tells = !readOnly && !updatesOff && (grantedAccess === "full" ? asked : grantedAccess !== null && runtime.options.requiredAccess !== "full")
+      .catch(() => false)
+      .then((only) => setInstalls(!only))
+  }, [grantedAccess])
+  const tells = !updatesOff && (grantedAccess === "full" ? installs : grantedAccess !== null && runtime.options.requiredAccess !== "full")
   useEffect(() => {
     if (!tells) return
     const look = setTimeout(() => {

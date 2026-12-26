@@ -72,7 +72,7 @@ const say = (locale: GristChromeLocale, key: keyof typeof en, vars: Record<strin
 /** What the widget says once, right after it was saved. */
 export const savedNow = (locale: GristChromeLocale) => say(locale, "now")
 
-/** What a newer version is said in: the line at the top of the settings leads there. */
+/** What a newer version is said in: the line at the top of the settings leads there. A widget that crashed under them has another. */
 const OFFERS = "gws-settings-offers"
 
 /** At the top of the settings, whose button bears the mark: what it is about is at their end. */
@@ -82,7 +82,7 @@ export function UpdateLine() {
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }}>
       {say(locale, "update", { version: offers![0]!.version })}
-      <button type="button" className="gws-settings-button" onClick={() => document.getElementById(OFFERS)!.focus()}>
+      <button type="button" className="gws-settings-button" onClick={(e) => e.currentTarget.closest("[role=dialog]")!.querySelector<HTMLElement>(`.${OFFERS}`)!.focus()}>
         {say(locale, "see")}
       </button>
     </div>
@@ -118,7 +118,7 @@ export function SavedInDocument() {
             {saved ? button(t("look"), async () => connection.runtime.update({ offers: await newerVersions(true) })) : button(t("save"), () => save(connection), full)}
             {saved ? button(t("leave"), () => leave(connection), full) : null}
           </div>
-          <div id={OFFERS} role="status" tabIndex={-1} style={COLUMN}>
+          <div className={OFFERS} role="status" tabIndex={-1} style={COLUMN}>
             {offers?.length === 0 ? t("newest") : null}
             {offers?.map((offer) => (
               <div key={offer.version}>

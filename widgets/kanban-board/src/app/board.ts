@@ -10,22 +10,6 @@ export function boardColumns(order: readonly string[], statuses: readonly string
   return columns
 }
 
-/**
- * `columns` with `status` moved one place left (-1) or right (1) among those
- * the board shows, over any `hidden` ones on the way, kept within the board.
- */
-export function moveColumn(columns: readonly string[], status: string, delta: -1 | 1, hidden: readonly string[] = []): string[] {
-  const from = columns.indexOf(status)
-  if (from < 0) return [...columns]
-  let to = from + delta
-  while (to >= 0 && to < columns.length && hidden.includes(columns[to]!)) to += delta
-  if (to < 0 || to >= columns.length) return [...columns]
-  const next = [...columns]
-  next.splice(from, 1)
-  next.splice(to, 0, status)
-  return next
-}
-
 /** The column next to `status` in direction `delta`, or null at the edge. */
 export function neighbour(columns: readonly string[], status: string, delta: -1 | 1): string | null {
   const i = columns.indexOf(status) + delta

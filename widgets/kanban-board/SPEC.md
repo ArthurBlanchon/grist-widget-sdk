@@ -69,8 +69,9 @@ SDK, about 1 KB; budget 176 KB.
   that name appears, and the order is saved in the widget's options. Given a
   Choice Status, the name is added to its choices, the colours already set
   kept, so the cards moved there hold a valid value.
-- **AC-5** Given two columns, when one is moved right, the saved order
-  changes and the board follows it.
+- **AC-5** Given the columns put in another order in the widget's settings,
+  by touch, by mouse or with the keyboard, the board follows it, for
+  everyone. The board itself has no button for it.
 - **AC-6** Given a browser that prefers French, the widget's text is in
   French. (no test: the language is picked once for every widget, and a
   French dictionary missing a key fails the typecheck; proof:
@@ -88,9 +89,9 @@ SDK, about 1 KB; budget 176 KB.
   Given more than 20 statuses, the board shows the first 20 columns and says
   how many more there are.
 - **AC-10** Given a card moved with the arrow keys, the keyboard stays on it
-  in its new column, and a screen reader is told where it went. A card's
-  name, as a screen reader reads it, holds its title, its notes and its
-  column.
+  in its new column, and a screen reader is told where it went once Grist
+  has taken the move. A card's name, as a screen reader reads it, holds its
+  title, its notes and its column.
 - **AC-11** Given a Choice Status whose choices have colours in Grist, each
   column is tinted with its choice's fill, with a dot by its name in the
   choice's text colour (its fill when it sets none); a choice without a
@@ -113,14 +114,15 @@ SDK, about 1 KB; budget 176 KB.
 - **AC-14** Given a mapped Position and a focused card, Alt with the up or
   down arrow key moves it one place in its column. The keyboard stays on it,
   and a screen reader is told.
-- **AC-15** Given the selected card, a "Move to…" menu under it moves it to
-  another column, or to the top or bottom of its own when Position is
-  mapped. It needs no dragging, so it works with a finger on any browser,
-  Firefox on Android included. A read-only document has no such menu.
+- **AC-15** Given the selected card, a "Move to…" menu on its top edge moves
+  it to another column, or to the top or bottom of its own when Position is
+  mapped. Selecting a card moves no other. It needs no dragging, so it works
+  with a finger on any browser, Firefox on Android included. A read-only
+  document has no such menu.
 - **AC-16** Given a move, the card shows in its new place at once. If Grist
-  refuses the change, the card goes back where it was and the widget says
-  the change could not be saved. If a formula of the document puts the status
-  back, the card goes back too.
+  refuses the change, the card goes back where it was, the keyboard with it,
+  and the widget says the change could not be saved, never that it was made.
+  If a formula of the document puts the status back, the card goes back too.
 - **AC-17** Given columns mapped to Fields, each card shows their values
   under its notes, in the order mapped, each as Grist's grid shows it: a
   Choice or a Choice List as chips in the choices' colours, a Reference by
@@ -196,10 +198,9 @@ SDK, about 1 KB; budget 176 KB.
   column's status. "Add a card" in a lane's column adds the row with both.
 - **AC-33** Given columns hidden in the widget's settings, the board shows
   neither them nor their cards, and the header says how many cards it shows
-  of how many. "Move to…" and the keyboard's moves skip them, and moving a
-  column left or right steps over them. The settings list every column with
-  its limit, its colour, a switch and its place in the order; all are saved in
-  the widget's options, the same for everyone.
+  of how many. "Move to…" and the keyboard's moves skip them. The settings
+  list every column with its limit, its colour, a switch and its place in
+  the order; all are saved in the widget's options, the same for everyone.
 - **AC-34** Given a Reference Status, the columns are the referenced
   table's rows, in its order, each named by the text the reference shows, or
   by its row's number when that is empty or hidden, "No status" first when a

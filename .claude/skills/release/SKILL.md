@@ -15,7 +15,7 @@ reject or cancel a deployment, nor change a repository variable (a hook
 refuses these), never publish by hand, never add a token.
 
 1. **Branch from `main`,** then read the log since the last release: a change of
-   the SDK, of `widgets/_shared/` or of the page a document saves (`saved.mjs`,
+   the SDK, `widgets/_shared/` or the page a document saves (`saved.mjs`,
    `csp.mjs` in `packages/create-grist-widget/src/`) that a widget's users would
    notice, and that no changeset names for it, gets one, a security fix above
    all: no saved copy is told otherwise. A release of the site alone takes one
@@ -58,12 +58,13 @@ refuses these), never publish by hand, never add a token.
    them, npm first (`release.yml` ends green, without a brief, when npm needs
    nothing); the brief's key lines; what changes for users; the main risk; what
    to look at. Then wait. npm rejected: don't ask for the site. What they reject
-   isn't reverted: the correction takes the next number. A failed run is re-run,
+   isn't reverted: the correction takes the next number. A failed run is re-run
+   ([which jobs](../../../docs/operations/site-deploy.md#the-publication)),
    never launched again; not when only `brief` failed after `publish` succeeded.
 8. **Check it is live:**
-   - npm, if published: `npm view grist-widget-sdk version`, the CLI's too, the Releases page,
+   - npm, if published: `npm view grist-widget-sdk version`, the CLI's, the Releases page,
      `template-canary.yml`'s run;
-   - each widget that changed, on both origins (site-deploy.md, "Two origins"):
+   - each widget that changed, one if none did, on both origins (site-deploy.md, "Two origins"):
 
      ```bash
      node packages/create-grist-widget/bin/create-grist-widget.mjs verify-release \

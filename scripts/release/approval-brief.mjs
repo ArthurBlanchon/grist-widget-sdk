@@ -132,7 +132,7 @@ export function policyChanges(before, after) {
 function specDeclaration(text) {
   const { data, body } = parseFrontMatter(String(text ?? ""))
   const columns = new Map(columnsSection(body).rows.map(columnSpec).map((c) => [c.name, c]))
-  return { access: data?.access ?? "read table", columns }
+  return { access: data?.access ?? "read table", saved: data?.saved, columns }
 }
 
 /**
@@ -151,6 +151,7 @@ export function declarationChanges(beforeSpec, afterSpec) {
     const raised = ACCESS.indexOf(b.access) > ACCESS.indexOf(a.access)
     ;(raised ? breaking : notes).push(`access ${raised ? "raised" : "lowered"}: \`${a.access}\` → \`${b.access}\``)
   }
+  if (a.saved !== b.saved) notes.push(b.saved ? `a document can now hold the widget, saved ${b.saved}: an update then reaches it when someone installs it` : "a document no longer holds the widget")
   const accepts = (c, type) => c.types.includes("Any") || c.types.includes(type)
   for (const [name, old] of a.columns) {
     const now = b.columns.get(name)
@@ -308,6 +309,8 @@ export function sameEntries(site, widgets) {
 export function widgetsBrief({ sha, site, widgets, origin, devUrl }) {
   const head = widgets.length
     ? [
+        "Most of each widget's JavaScript is the same files for all of them, which a browser downloads once.",
+        "",
         "| Widget | Version | JavaScript (gzip) | Try it on dev |",
         "| --- | --- | --- | --- |",
         ...widgets.map((w) => {
@@ -321,15 +324,17 @@ export function widgetsBrief({ sha, site, widgets, origin, devUrl }) {
   // widgets-dist is pushed before the site: a run that stopped between them left there what no one was served.
   const unseen = [...new Set(widgets.filter((w) => w.atAddress && site.from && w.from !== site.from).map((w) => w.from))]
   if (unseen.length) risks.push(`⚠ **The widgets of ${unseen.join(", ")} were never served**: the site is at ${site.from}. What they changed reaches people with this one: read that run's brief too`)
+  // The same line for several widgets is one line.
+  const lines = new Map()
+  const say = (line, { slug }) => lines.set(line, [...(lines.get(line) ?? []), slug])
   for (const w of widgets) {
     const breaking = w.declaration?.breaking ?? []
-    if (breaking.length) risks.push(`**${w.slug}**: ⚠ **breaks documents**: every document that opens it at its address gets it`)
-    for (const line of [...breaking, ...(w.declaration?.notes ?? [])]) risks.push(`**${w.slug}**: ${line}`)
-    if (w.declaration === null) risks.push(`**${w.slug}**: its last release's SPEC.md couldn't be read: compare its declaration by hand`)
-    for (const line of w.policy ?? []) risks.push(`**${w.slug}** policy (CSP): ${line}`)
-    const size = sizeChange(w.bundle?.from, w.bundle?.to)
-    if (size.notable) risks.push(`**${w.slug}** JavaScript ${size.text}`)
+    if (breaking.length) say("⚠ **breaks documents**: every document that opens it at its address gets it", w)
+    for (const line of [...breaking, ...(w.declaration?.notes ?? [])]) say(line, w)
+    if (w.declaration === null) say("its last release's SPEC.md couldn't be read: compare its declaration by hand", w)
+    for (const line of w.policy ?? []) say(`policy (CSP): ${line}`, w)
   }
+  for (const [line, slugs] of lines) risks.push(`**${slugs.join(", ")}**: ${line}`)
   const quiet = widgets.filter((w) => w.untold)
   const rebuilt = quiet.filter((w) => w.rebuilt).map((w) => w.slug)
   if (rebuilt.length) risks.push(`⚠ **${rebuilt.join(", ")}: what a document saves changed, and the changelog doesn't say so.** Their saved copies aren't told. Right for what nobody notices; a fix that reaches them, a security one above all, needs its changeset to name them`)
@@ -575,10 +580,17 @@ function bundleBytes(dirs, dir) {
   }
 }
 
-/** `version`'s entry in `dir`'s CHANGELOG.md at `sha`; null when it has none, or can't be read. */
-function entryAt(io, sha, dir, version) {
+/**
+ * What `dir`'s CHANGELOG.md at `sha` says of `to`, and of each version after
+ * `from`: what a refused release changed reaches people with the next one.
+ * Null when `to` has no entry, or it can't be read.
+ */
+function entriesAt(io, sha, dir, from, to) {
   try {
-    return changelogEntries(io.readAt(sha, `${dir}/CHANGELOG.md`)).find(([v]) => v === version)?.[1] ?? null
+    const all = changelogEntries(io.readAt(sha, `${dir}/CHANGELOG.md`))
+    const unread = all.filter(([v]) => v === to || (from && compareVersions(v, from) > 0 && compareVersions(v, to) < 0))
+    if (unread.length < 2) return unread[0]?.[1] ?? null
+    return unread.map(([v, entry]) => `**${v}**\n\n${entry}`).join("\n\n")
   } catch {
     return null
   }
@@ -588,7 +600,7 @@ function entryAt(io, sha, dir, version) {
 export function gatherWidgets(io, sha, distDir, newDir, served) {
   const before = releasedWidgets(distDir)
   return Object.entries(releasedWidgets(newDir)).map(([slug, { version: to, dir }]) => {
-    const w = { slug, to, from: null, bundle: { from: null, to: bundleBytes([newDir, distDir], dir) }, declaration: { breaking: [], notes: [] }, policy: [], changelog: entryAt(io, sha, `widgets/${slug}`, to) }
+    const w = { slug, to, from: null, bundle: { from: null, to: bundleBytes([newDir, distDir], dir) }, declaration: { breaking: [], notes: [] }, policy: [], changelog: entriesAt(io, sha, `widgets/${slug}`, before[slug]?.version, to) }
     if (!before[slug]) return w
     const { version, dir: old } = before[slug]
     w.from = version
@@ -616,13 +628,13 @@ export function gatherWidgets(io, sha, distDir, newDir, served) {
 /** The site's version at `sha`, its changelog entry, and the version the `site` branch publishes. */
 export function gatherSite(io, sha) {
   const to = JSON.parse(io.readAt(sha, "apps/www/package.json")).version
-  const changelog = entryAt(io, sha, "apps/www", to)
+  const changelog = (from) => entriesAt(io, sha, "apps/www", from, to)
   try {
     const message = io.api(`repos/${io.repo}/commits?sha=site&per_page=1`)[0].commit.message
     const from = /^Publish the site (\S+)/.exec(message)?.[1] ?? null
-    return { to, from, changelog, fromSource: from ? "the `site` branch" : "nowhere (the `site` branch names none)" }
+    return { to, from, changelog: changelog(from), fromSource: from ? "the `site` branch" : "nowhere (the `site` branch names none)" }
   } catch (e) {
-    return { to, from: null, changelog, fromSource: `nowhere (${reason(e)})` }
+    return { to, from: null, changelog: changelog(null), fromSource: `nowhere (${reason(e)})` }
   }
 }
 

@@ -94,13 +94,10 @@ Without the version bump nothing is published.
 
 A few things to know:
 
-- **`create-grist-widget` gets a pull request of its own.** Merging it
-  updates the deploy command; the template's other files come with
-  [`upgrade`](#template-changes), which you run on `dev` once it's merged.
 - **`grist-widget-sdk` is still 0.x**, where a minor bump (0.3 → 0.4) may
-  break things. Dependabot widens your `^0.3.x` range for it, so read the
+  break things: read the
   [SDK changelog](https://github.com/ArthurBlanchon/grist-widget-sdk/blob/main/packages/core/CHANGELOG.md)
-  before merging that one.
+  before you release its update.
 - **Security updates target `main`.** GitHub ignores `target-branch` for
   them. After merging one, merge `main` back into `dev` (`git switch dev && git merge main`)
   and release it with your next version bump.

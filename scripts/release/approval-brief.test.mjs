@@ -96,6 +96,9 @@ test("a declaration change that breaks a document using the widget, and one that
   assert.deepEqual(notes, ["column **Due** added"])
   // Lowering access, widening a type: nothing breaks.
   assert.deepEqual(declarationChanges(spec("full", ["| A | Text | yes | a |"]), spec("read table", ["| A | Text, Any | yes | a |"])), { breaking: [], notes: ["access lowered: `full` → `read table`"] })
+  const held = (text) => text.replace("title: W\n", "title: W\nsaved: by itself\n")
+  assert.deepEqual(declarationChanges(after, held(after)), { breaking: [], notes: ["a document can now hold the widget, saved by itself: an update then reaches it when someone installs it"] })
+  assert.deepEqual(declarationChanges(held(after), held(after)), { breaking: [], notes: [] })
 })
 
 test("a widget page's policy, directive by directive", () => {
@@ -155,7 +158,7 @@ test("the widgets brief: a break is called out, a long entry folded", () => {
     widgets: [
       w(),
       w({ slug: "map", from: "0.3.5", to: "0.4.0", declaration: { breaking: ["column **Lat** removed or renamed: x"], notes: [] }, policy: ["`connect-src` adds `grist`"], changelog: Array.from({ length: 20 }, (_, i) => `- line ${i}`).join("\n") }),
-      w({ slug: "gantt", from: "0.5.3", to: "1.0.0", bundle: { from: 100_000, to: 130_000 } }),
+      w({ slug: "gantt", from: "0.5.3", to: "1.0.0", bundle: { from: 100_000, to: 130_000 }, policy: ["`connect-src` adds `grist`"] }),
     ],
     origin: { ...ORIGIN, review: { ...ORIGIN.review, namesHead: false } },
     devUrl: "https://dev.example.com",
@@ -164,8 +167,8 @@ test("the widgets brief: a break is called out, a long entry folded", () => {
   assert.match(brief, /\| kanban-board \| 0\.15\.0 → \*\*0\.15\.1\*\* \| 143\.1 KB \(\+0\.1 %, was 143\.0 KB\) \| \[build\]\(https:\/\/dev\.example\.com\/widgets\/kanban-board\/dev\/\)/)
   assert.match(brief, /\*\*map\*\*: ⚠ \*\*breaks documents\*\*: every document that opens it at its address gets it/)
   assert.match(brief, /\*\*map\*\*: column \*\*Lat\*\* removed or renamed/)
-  assert.match(brief, /\*\*map\*\* policy \(CSP\): `connect-src` adds `grist`/)
-  assert.match(brief, /\*\*gantt\*\* JavaScript 130\.0 KB \(\+30\.0 %/)
+  assert.match(brief, /\*\*map, gantt\*\*: policy \(CSP\): `connect-src` adds `grist`/)
+  assert.match(brief, /\| 130\.0 KB \(\+30\.0 %, was 100\.0 KB\) \|/)
   assert.equal(brief.match(/breaks documents/g).length, 1)
   assert.match(brief, /<details><summary><b>map 0\.4\.0<\/b> \(20 lines\)<\/summary>/)
   assert.match(brief, /\*\*The site 0\.0\.12\*\*\n\n> - A page\./)
@@ -282,6 +285,9 @@ test("gathering the widgets: the archive's, each next to its release before, who
   // What its page loads, a file released before included; Grist's plugin API, the same in every build, isn't counted.
   const size = (...texts) => texts.reduce((total, text) => total + gzipSync(text, { level: 9 }).length, 0)
   assert.deepEqual(w.bundle, { from: size("a"), to: size("kit", "map") })
+  // A release refused after 0.3.5: what it changed comes with this one.
+  const refused = { readAt: (ref, path) => (path.endsWith("CHANGELOG.md") ? "## 0.18.0\n\nNo changes in this release.\n\n## 0.17.0\n\n- Latitude.\n\n## 0.3.5\n\n- Old.\n" : specs[ref]) }
+  assert.equal(gatherWidgets(refused, SHA, join(root, "dist"), join(root, "new"))[0].changelog, "**0.18.0**\n\nNo changes in this release.\n\n**0.17.0**\n\n- Latitude.")
   // A file nobody holds: the size is unknown, never wrong.
   rmSync(join(root, "dist/a/kit-1.js"))
   assert.equal(gather()[0].bundle.to, null)

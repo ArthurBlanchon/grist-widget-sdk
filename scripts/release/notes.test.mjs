@@ -37,7 +37,8 @@ test("the release pull request body: what changed in the version, and what only 
   const same = "## 0.9.1\n\nNo changes in this release.\n"
   const all = versionPrBody([pkg("apps/www", "www", same), pkg("packages/core", "grist-widget-sdk", CHANGELOG), pkg("packages/create-grist-widget", "create-grist-widget", same), map])
   assert.match(all, /## grist-widget-sdk\n\n### Patch Changes\n\n- abc1234: A fix\.\n\n## @grist-widgets\/map\n\n### Patch Changes\n\n- def5678: Countries\./)
-  assert.match(all, /^Unchanged: www, create-grist-widget\.$/m)
+  assert.match(all, /^Unchanged: www, create-grist-widget\. A document that holds one of these widgets isn't told of 0\.9\.1: /m)
+  assert.match(versionPrBody([map]), /^Unchanged: none\.$/m)
 })
 
 test("a body over GitHub's limit is cut, and says so", () => {

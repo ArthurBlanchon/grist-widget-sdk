@@ -23,7 +23,7 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { CATEGORIES, changelogEntries, columnSpec, columnsSection, listWidgets, parseFrontMatter, WIDGETS_DIR } from "./check-widgets.mjs"
-import { ADDRESS } from "./dist.mjs"
+import { ADDRESS, UNCHANGED } from "./dist.mjs"
 
 // The production origins (ADR 0031, decision 5): a publication passes the
 // repository's variables (publish.yml); unset, this repository's own.
@@ -67,8 +67,7 @@ export function recentChanges(text, count = RECENT_CHANGES) {
     [...text.matchAll(/^## (\d+\.\d+\.\d+)\b[^\n]*?\((\d{4}-\d{2}-\d{2})\)/gm)].map((m) => [m[1], m[2]]),
   )
   return changelogEntries(text)
-    // Changesets' words for a widget that only follows the common number.
-    .filter(([, body]) => body !== "No changes in this release.")
+    .filter(([, body]) => body !== UNCHANGED)
     .slice(0, count)
     .map(([version, body]) => ({ version, date: dates.get(version) ?? null, text: body }))
 }

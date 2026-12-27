@@ -40,6 +40,7 @@ export const dated = (changelog, day) => changelog.replace(/^## .*$/m, (heading)
 export function versionPrBody(all) {
   const [{ version }] = all
   const changed = all.filter((p) => lastChanged([p.changelog]) === version)
+  const unchanged = all.filter((p) => !changed.includes(p)).map((p) => p.name.replace("@grist-widgets/", ""))
   return cap(
     [
       `This pull request gives the site, the packages and the widgets the version ${version}, from the changesets on \`main\`. Merging it publishes nothing: once \`main\`'s \`ci\` is green on the merge, the agent launches \`release.yml\`, then \`publish.yml\`, at that commit. The first ends by itself when npm has every change of the SDK and the CLI; the maintainer approves each run that asks for it, after reading its approval brief (docs/operations/releasing.md).`,
@@ -47,7 +48,9 @@ export function versionPrBody(all) {
       `# ${version}`,
       "",
       ...changed.map((p) => `## ${p.name}\n\n${changelogSection(p.changelog, version)}\n`),
-      `Unchanged: ${all.filter((p) => !changed.includes(p)).map((p) => p.name.replace("@grist-widgets/", "")).join(", ") || "none"}.`,
+      unchanged.length
+        ? `Unchanged: ${unchanged.join(", ")}. A document that holds one of these widgets isn't told of ${version}: a fix that reaches it, a security one above all, needs its changeset to name it.`
+        : "Unchanged: none.",
     ].join("\n"),
   )
 }

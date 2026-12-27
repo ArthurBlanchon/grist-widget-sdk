@@ -171,10 +171,10 @@ async function buildCatalogWidgets() {
 
   for (const [slug, widget] of Object.entries(widgets)) {
     const recorded = join(out, slug, ADDRESS, "release.json")
-    const { released = new Date().toISOString(), columns } = existsSync(recorded) ? JSON.parse(readFileSync(recorded, "utf8")) : {}
+    const { released = new Date().toISOString(), changed, columns } = existsSync(recorded) ? JSON.parse(readFileSync(recorded, "utf8")) : {}
     // Grist's widget list gives the columns its release recorded: none for a widget built here from source.
     widget.columns = columns
-    write(`${slug}/versions.json`, versionsList({ version: widget.version, released }))
+    write(`${slug}/versions.json`, versionsList({ version: widget.version, released, changed }))
     // Its changelog names every version it had. One that left the repository
     // has none: writeSiteCatalog refuses it.
     const changelog = join(widgetsDir, slug, "CHANGELOG.md")

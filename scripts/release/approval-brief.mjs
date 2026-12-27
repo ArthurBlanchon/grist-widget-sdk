@@ -330,6 +330,9 @@ export function widgetsBrief({ sha, site, widgets, origin, devUrl }) {
     const size = sizeChange(w.bundle?.from, w.bundle?.to)
     if (size.notable) risks.push(`**${w.slug}** JavaScript ${size.text}`)
   }
+  const quiet = widgets.filter((w) => w.untold)
+  const rebuilt = quiet.filter((w) => w.rebuilt).map((w) => w.slug)
+  if (rebuilt.length) risks.push(`⚠ **${rebuilt.join(", ")}: other code, and nothing in the changelog.** Their copies saved in a document aren't told. Right for what nobody notices; a fix that reaches them, a security one above all, needs its changeset to name them`)
   const siteFrom = site.from ? `${site.from} → ` : ""
   return [
     `## Approve or reject: publication of the site ${site.to} at ${short(sha)}`,
@@ -337,6 +340,7 @@ export function widgetsBrief({ sha, site, widgets, origin, devUrl }) {
     ...head,
     "",
     `The site: ${siteFrom}**${site.to}** (previous from ${site.fromSource}). A version is never built again. Every document that opens a widget at its address gets the new one; a document that holds its widget doesn't.`,
+    ...(quiet.length ? ["", `Nothing changed for these widgets, so their copies saved in a document aren't told of it: ${quiet.map((w) => w.slug).join(", ")}.`] : []),
     "",
     originSection(origin),
     irreversibleSection(risks),
@@ -525,6 +529,15 @@ export function gatherNpm(io, sha, packedDir) {
   })
 }
 
+/** The release.json in a released widget's folder; empty when it can't be read. */
+function recorded(root, dir) {
+  try {
+    return JSON.parse(readFileSync(join(root, dir, "release.json"), "utf8"))
+  } catch {
+    return {}
+  }
+}
+
 /**
  * A released widget's JavaScript, gzipped, without Grist's plugin API it ships
  * (check-widgets' measure): the files its page loads, each in the first of
@@ -560,6 +573,10 @@ export function gatherWidgets(io, sha, distDir, newDir) {
     w.from = version
     w.atAddress = old.endsWith(`/${ADDRESS}`)
     w.bundle.from = bundleBytes([distDir], old)
+    // A copy saved from the one before is told only of a version whose changelog says something of the widget (dist.mjs's lastChange).
+    const [was, is] = [recorded(distDir, old), recorded(newDir, dir)]
+    w.untold = SEMVER.test(is.changed ?? "") && compareVersions(is.changed, version) <= 0
+    w.rebuilt = String(is.files) !== String(was.files)
     const page = (path) => (existsSync(path) ? pagePolicy(readFileSync(path, "utf8")) : null)
     const [policyBefore, policyAfter] = [page(join(distDir, old, "index.html")), page(join(newDir, dir, "index.html"))]
     w.policy = policyBefore && policyAfter ? policyChanges(policyBefore, policyAfter) : ["one of the two pages has no policy: compare them by hand"]

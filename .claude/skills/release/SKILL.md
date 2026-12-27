@@ -17,7 +17,8 @@ refuses these), never publish by hand, never add a token.
 1. **Branch from `main`,** then look for what no changeset tells: in the log
    since the last release, a change of the SDK or of `widgets/_shared/` that a
    widget's users would notice, and that no changeset names for that widget,
-   gets one. A release of the site alone takes one for `www`.
+   gets one, a security fix above all: no saved copy is told otherwise. A
+   release of the site alone takes one for `www`.
 2. **Version it all:** `pnpm run version-packages`. Read each entry as the
    person using it: what changed, for a widget's author what to do. A wrong
    one is fixed in its `.changeset/*.md`: reset, fix it, version again. The one

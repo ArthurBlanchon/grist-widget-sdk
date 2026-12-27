@@ -1,6 +1,6 @@
 # Releases
 
-> Read this before a release, or before touching
+> Read this before a release, or touching
 > `.github/workflows/release.yml`, `template-canary.yml`, ci.yml's
 > `changeset` job or `.changeset/`. The steps are the `release` skill.
 
@@ -9,18 +9,18 @@ one number ([ADR 0038](../decisions/0038-one-number-one-address.md),
 `.changeset/config.json`'s `fixed`). A release always publishes the site with
 the widgets (`publish.yml`, [site-deploy.md](./site-deploy.md#the-publication)).
 It goes to npm (`release.yml`) only when the SDK or the CLI changed, both
-then: `create-grist-widget` x.y.z scaffolds with `grist-widget-sdk` x.y.z. npm
-skips the other numbers.
+then: `create-grist-widget` x.y.z scaffolds with `grist-widget-sdk` x.y.z.
 
 ## A changeset per change
 
 A pull request that changes what the SDK, the CLI, the template or a widget
-ships adds one (`pnpm changeset`), written for the people who use it: `patch`,
+ships adds one (`pnpm changeset`), written for its users: `patch`,
 or `minor` when the SDK breaks something for a widget's author. A template
-change says what an existing widget has to do. ci.yml's `changeset` job
-(`scripts/check-changeset.sh`) asks for it; one with an empty front matter
-says why nobody would notice. They make every `CHANGELOG.md`; the root one is
-written by hand.
+change says what an existing widget has to do. A shared fix, a security one
+above all, names each widget it reaches: no saved copy is told otherwise.
+ci.yml's `changeset` job (`scripts/check-changeset.sh`) asks for it; one with
+an empty front matter says why nobody would notice. They make every
+`CHANGELOG.md` but the root one.
 
 ## Cutting a release
 
@@ -86,8 +86,7 @@ second identity able to change what CI runs.
 
 ## After a release
 
-`template-canary.yml` scaffolds from npm, with no credential, and pushes
-the scaffold to
+`template-canary.yml` scaffolds from npm, with no credential, and pushes to
 [`grist-widget-template`](https://github.com/ArthurBlanchon/grist-widget-template)
 with `TEMPLATE_CANARY_DEPLOY_KEY`, a deploy key of that repository only.
 
@@ -99,7 +98,7 @@ pnpm --filter grist-widget-sdk build
 pnpm add /tmp/grist-widget-sdk-<version>.tgz   # in the widget, on a throwaway branch
 ```
 
-Never commit that dependency. There is no pre-release channel.
+Never commit that dependency.
 
 ## A new published package
 

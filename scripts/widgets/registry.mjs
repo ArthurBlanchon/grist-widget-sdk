@@ -22,7 +22,8 @@
 //   node scripts/widgets/registry.mjs --into <project>
 //
 // its files where `shadcn add` puts them in a widget. The template's are
-// written so before each build of it, and git ignores them.
+// written so before each build of it, and git ignores them. `--sources`
+// lists the files of _shared/ they come from (scripts/check-changeset.sh).
 
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join, posix, resolve } from "node:path"
@@ -187,11 +188,18 @@ export function writeInto(project, options) {
   }
 }
 
+/** The files of widgets/_shared/ the item is made of. */
+export const sources = (options) => registryItem(options).files.map(({ path }) => `widgets/_shared/${path.slice(BASE.length + 1).replace(/^(components|lib\/grist)\//, "")}`)
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [out, project] = process.argv.slice(2)
   if (!out || (out === "--into" && !project)) {
-    console.error("usage: node scripts/widgets/registry.mjs <file> | --into <project>")
+    console.error("usage: node scripts/widgets/registry.mjs <file> | --into <project> | --sources")
     process.exit(2)
+  }
+  if (out === "--sources") {
+    console.log(sources().join("\n"))
+    process.exit(0)
   }
   if (out === "--into") {
     writeInto(resolve(project))

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Fails if what a release ships (the SDK, the CLI, the template it embeds, a
-# catalog widget) changed against $BASE_REF without a .changeset/*.md file, or
-# if one names a package that no release versions. Single source of truth for
+# catalog widget) changed against $BASE_REF without a .changeset/*.md file, if
+# a component a new widget starts with changed and none names
+# create-grist-widget, whose release alone gives it to npm, or if one names a
+# package that no release versions. Single source of truth for
 # this check -- run from two places that must never
 # drift apart:
 #   - the `changeset` job of .github/workflows/ci.yml (the actual PR gate)
@@ -42,6 +44,14 @@ fi
 new_changesets="$(echo "$changed" | grep -E '^\.changeset/.+\.md$' | grep -v '^\.changeset/README\.md$' || true)"
 if [ -z "$new_changesets" ]; then
   echo "::error::This change touches what a release ships (packages/core, packages/create-grist-widget, the template it embeds, or a catalog widget) but adds no .changeset/*.md file. Run 'pnpm changeset' and commit the result, written for the people who use it -- otherwise it publishes nothing, or ships without its changelog entry. Nothing they would notice: a changeset with an empty front matter that says why."
+  exit 1
+fi
+
+# The components a new widget starts with, among what the widgets share.
+components="$(node scripts/widgets/registry.mjs --sources)"
+components="$(echo "$changed" | grep -Fx "$components" || true)"
+if [ -n "$components" ] && ! grep -qsE "^[\"']?create-grist-widget[\"']?[[:blank:]]*:" $new_changesets; then
+  echo "::error::A new widget starts with a copy of $(echo "$components" | tr '\n' ' ')and npm gets it only when create-grist-widget changes: name it in a changeset too, for who starts a widget."
   exit 1
 fi
 

@@ -98,7 +98,7 @@ export type Table = {
   rowFor: (cells: Values) => Row
   /**
    * Gives the row once it is saved, or null when it isn't. The section's opens in its form first, where there is one.
-   * A function is given the rows as they are in the document at that moment, and nothing is added when it gives none.
+   * A function is given the rows as they are in the document at that moment, and nothing is added when it gives none; the form asks it again before it saves.
    */
   add: (values?: Values | ((rows: readonly Row[]) => Values | false | null | undefined)) => Promise<Row | null>
   /** Changes a row, never over what someone changed since `row` was read; done once the page shows it. False when it wasn't written: the page says why. */
@@ -166,7 +166,7 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
   const [note, setNote] = useState<Note | null>(null)
   const [questions, setQuestions] = useState<Readonly<Record<string, Note>>>({})
   const ask = useCallback((who: string, question: Note | null) => setQuestions((all) => Object.fromEntries([...Object.entries(all).filter(([other]) => other !== who), ...(question ? [[who, question] as const] : [])])), [])
-  const [opened, setOpened] = useState<{ id: number | "new"; given?: Readonly<Record<string, GristCell>>; done?: (id: number | null) => void } | null>(null)
+  const [opened, setOpened] = useState<{ id: number | "new"; given?: Readonly<Record<string, GristCell>>; still?: () => Promise<unknown>; done?: (id: number | null) => void } | null>(null)
   const [tools, setTools] = useState<HTMLElement | null>(null)
   const [held, setHeld] = useState<readonly Held[]>([])
   const { read, follow, again } = useTables()
@@ -364,8 +364,8 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
       let id: number | null
       if (Form && source.tableId === own) {
         const values = await decide()
-        // The form asks the rule itself.
-        id = values ? await new Promise<number | null>((done) => setOpened({ id: "new", given: byId(source, cellsOf(source, values)), done })) : null
+        // The form asks the rule itself, and once more whether to add it: a colleague may have, while it was filled in.
+        id = values ? await new Promise<number | null>((done) => setOpened({ id: "new", given: byId(source, cellsOf(source, values)), still: decide, done })) : null
       } else if (typeof given !== "function") {
         const cells = checked(given)
         id = await make(source, cells, () => create(source, cells))
@@ -395,7 +395,8 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
   const open = (row: Row) => {
     const id = select(row)
     if (id && Form) void Promise.resolve(id).then((id) => setOpened({ id }), () => {})
-    else if (id === 0) void add(main.source, madeWith(row))
+    // Not there yet, unless someone has made it since.
+    else if (id === 0) void add(main.source, (now) => !holding(now, Object.keys(madeWith(row)!), row) && madeWith(row))
   }
   const close = (id: number | null) => {
     opened?.done?.(id)
@@ -426,9 +427,9 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
     remove: (row) => change(async () => Boolean(row.id) && (await take(row, nameOf(row)), true)).then(Boolean),
   })
 
-  // The lists a Box chooses a reference in: each table is read once for all of them.
+  // The lists a Box chooses a reference in: each table is read once for all of them, and again as those the heart follows change: it may have added the row to choose.
   const [lists, setLists] = useState<readonly GristColumnInfo[]>([])
-  const refs = useRefOptions(lists, entered)
+  const refs = useRefOptions(lists, useMemo(() => [entered, read], [entered, read]))
   const list = useCallback((column: GristColumnInfo) => setLists((all) => (all.some((one) => one.colId === column.colId && one.type === column.type) ? all : [...all, column])), [])
 
   const absent = [...missed].flatMap((key) => {
@@ -509,7 +510,7 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
             }}
             // A row that the section doesn't show any more can still be deleted.
             onDelete={(name) => new Promise<void>((gone, refused) => void take(openedRow || rowAs(opened.id as number, {}), name, gone).catch(refused))}
-            refuse={(row, cells) => rule?.(row === "new" ? none() : rowAs(row.id, row.cells), rowAs(0, cells), knownOf(own))}
+            refuse={(row, cells) => rule?.(row === "new" ? none() : rowAs(row.id, row.cells), rowAs(0, cells), knownOf(own)) || opened.still?.().then((yes) => !yes && t("tooLate"))}
             controls={Object.fromEntries(Object.entries(controls).map(([name, control]) => [idOf(main.source, name), control]))}
             t={t}
           />

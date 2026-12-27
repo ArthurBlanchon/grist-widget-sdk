@@ -10,7 +10,8 @@
 // names a *forbidden* path like `grist-widget-sdk/src/…`) is prose, not a
 // claim of what exists, and checking it would produce false failures.
 //
-// It also holds the word budgets below.
+// It also holds the word budgets below, and first writes the components the
+// template starts with, which its AGENTS.md names and git ignores.
 //
 // Usage: node scripts/check-agents-md.mjs [agentsMdPath...]
 // Defaults to every AGENTS.md in the repository.
@@ -19,7 +20,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { writeInto } from "./widgets/registry.mjs"
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..")
+writeInto(join(repoRoot, "templates/grist-widget-template-vite"))
 
 /** Every AGENTS.md in the repository, outside dependencies, builds and the CLI's embedded template copy. */
 function findAgentsFiles(root) {

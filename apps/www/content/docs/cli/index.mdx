@@ -479,9 +479,10 @@ goes on working, and it uses the components it wants. Before the command:
 
 - **The widget is on the template's Base UI components**: `"style":
   "base-nova"` in `components.json`, and `@base-ui/react` in `package.json`.
-  The item installs no package, because a widget made from that template has
-  them all; one made before the charts adds `recharts`. A widget made from an
-  earlier one (`radix-nova`)
+  The item installs no package, because a new widget has them all. One made
+  with `create-grist-widget` 0.18.0 or before adds `date-fns`
+  (`pnpm add date-fns`), or its build can't find it; one made before the
+  charts, `recharts` too. A widget made from an earlier template (`radix-nova`)
   [moves first](/docs/cli/upgrading#the-templates-files): on it, the command stops where a
   component differs, and what it wrote doesn't compile.
 - **`grist-widget-sdk` and `create-grist-widget` are up to date**

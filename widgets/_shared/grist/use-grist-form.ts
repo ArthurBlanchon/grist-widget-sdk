@@ -156,8 +156,9 @@ export type GristFieldState = {
   files: { key: string; arriving: boolean; onBusy: (busy: boolean) => void; onAdd: (ids: string[], held: string[]) => void }
 }
 
-/** Why the widget's own rule refuses these cells of a row, if it does. */
-export type Refuse = (row: GristRow | "new", cells: GristRow["cells"]) => string | false | null | undefined
+/** Why the widget's own rule refuses these cells of a row, if it does: said at once, or once it has looked in the document. */
+export type Refuse = (row: GristRow | "new", cells: GristRow["cells"]) => Refusal | Promise<Refusal>
+type Refusal = string | false | null | undefined
 
 export type GristForm = {
   /** The columns to draw a `GristField` for, as the widget's settings choose and order them; none until the row is read. */
@@ -342,15 +343,15 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
       return null
     }
     const cells = Object.fromEntries(Object.entries(changes).map(([colId, change]) => [colId, change.cell]))
-    const why = refuse?.(row, row === "new" ? { ...given, ...cells } : cells)
-    if (why) {
-      setFailure({ form: name, reason: "rule", message: why, cells: {} })
-      return null
-    }
+    const byRule = (message: string) => (setFailure({ form: name, reason: "rule", message, cells: {} }), null)
+    const asking = refuse?.(row, row === "new" ? { ...given, ...cells } : cells)
+    if (typeof asking === "string" && asking) return byRule(asking)
     setSaving((was) => ({ ...was, [name]: true }))
     setFailure(null)
     // The form says itself why a save fails: no alert above it.
     try {
+      const why = await asking
+      if (why) return byRule(why)
       let id: number
       if (row === "new") {
         const made = await w.table.create({ fields: { ...given, ...cells } }, { alert: false })
@@ -428,10 +429,10 @@ const refLabel = (id: number, shown: GristCell | undefined, { shows }: GristText
 
 /**
  * The rows each of these Reference columns can point to, by `refKey`, named by
- * the column it shows; read again with the section's rows, and when `asked`
- * changes. A table that can't be read says why, and keeps the rows last read.
+ * the column it shows; read again with the section's rows, and when `asked`,
+ * whatever it is, changes. A table that can't be read says why, and keeps the rows last read.
  */
-export function useRefOptions(columns: readonly GristColumnInfo[], asked = 0, label = refLabel): Readonly<Record<string, { rows?: readonly RefOption[]; error?: string }>> {
+export function useRefOptions(columns: readonly GristColumnInfo[], asked?: unknown, label = refLabel): Readonly<Record<string, { rows?: readonly RefOption[]; error?: string }>> {
   const { fetchRows, records } = useGrist()
   const [read, setRead] = useState<Readonly<Record<string, { rows?: readonly RefOption[]; error?: string }>>>({})
   const refs = new Map(columns.map((column) => [refKey(fieldOf(column)), column] as const))

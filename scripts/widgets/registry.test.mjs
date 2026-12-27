@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { test } from "node:test"
 
-import { placeOf, registryItem } from "./registry.mjs"
+import { placeOf, registryItem, sources } from "./registry.mjs"
 
 function tree(files) {
   const dir = mkdtempSync(join(tmpdir(), "registry-"))
@@ -69,6 +69,8 @@ test("a file goes where shadcn's layout puts its kind, a test stays out, and an 
       ["registry/grist/ui/button.tsx", "registry:ui"],
     ]
   )
+  // By which check-changeset.sh knows a change that npm gives a new widget.
+  assert.deepEqual(sources({ shared, templateDir }), ["grist/field.tsx", "grist/messages.ts", "stored.ts", "ui/button.tsx"].map((file) => `widgets/_shared/${file}`))
   assert.deepEqual(specifiers(item.files[0].content), [
     "@/registry/grist/ui/button",
     "@/registry/grist/lib/utils",

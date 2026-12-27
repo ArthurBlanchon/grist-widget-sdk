@@ -46,8 +46,11 @@ export const RUNS = {
   ],
 }
 
-/** Where a change reaches neither npm package: anything elsewhere, a new file at the root included, may. */
-export const OUTSIDE_PACKAGES = /^(\.changeset|\.claude|\.github|apps|catalog|docs|scripts|widgets)\/|^[A-Z_]+\.md$/
+/**
+ * Where a change reaches neither npm package: anything elsewhere, a new file at the root included, may.
+ * So may widgets/_shared/: scripts/widgets/registry.mjs writes a new widget's components from it.
+ */
+export const OUTSIDE_PACKAGES = /^(\.changeset|\.claude|\.github|apps|catalog|docs|scripts(?!\/widgets\/registry\.mjs$)|widgets(?!\/_shared\/))\/|^[A-Z_]+\.md$/
 
 /** What a refused launch asks for. */
 const AGAIN = "Prepare a new release pull request (docs/operations/releasing.md)"

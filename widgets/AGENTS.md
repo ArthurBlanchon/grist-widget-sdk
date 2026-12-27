@@ -76,19 +76,19 @@ Previews: `pnpm preview <slug> [--target local|static|claude-artifact]`, `pnpm p
 
 ## Versions
 
-Every widget has the number of the site and the SDK, raised by a release
-alone (the `release` skill,
-[ADR 0038](../docs/decisions/0038-one-number-one-address.md)). A change to a
+Every widget has the site's and the SDK's number, raised by a release alone
+([ADR 0038](../docs/decisions/0038-one-number-one-address.md)). A change to a
 widget or to `_shared/` brings a changeset (`pnpm changeset`): a
-`patch` for each widget whose users would notice, in a sentence or two of
-theirs; none, an empty front matter and why.
+`patch` for each widget whose users would notice, in their words, and for
+`create-grist-widget` when a component that new widgets start with changes
+(CI asks); none, an empty front matter and why.
 
 A widget is served at `/widgets/<slug>/v0/`, its install URL for good: a
 change that breaks a document using it (a column removed, renamed or
 retyped, access raised) can't go there. Ask first.
 
-Sensitive (`AGENTS.md`, "Who merges what"), among others: a change to
-`csp:` or to the build (below), a test removed or a skip added.
+Sensitive (`AGENTS.md`), among others: a change to `csp:` or the build, a
+test removed or a skip added.
 
 ## Commands
 

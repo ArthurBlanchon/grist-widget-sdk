@@ -106,7 +106,13 @@ custom widget's settings.</p>
  */
 export function oldAddressPage() {
   const to = `../${ADDRESS}/`
-  const script = `location.replace("${to}" + location.search + location.hash)`
+  // Once it has a size: what Chromium goes to before the page around the frame is
+  // laid out can stay blank for good.
+  const script = `new ResizeObserver(([{ contentRect }], size) => {
+  if (!contentRect.width) return
+  size.disconnect()
+  location.replace("${to}" + location.search + location.hash)
+}).observe(document.documentElement)`
   const hash = createHash("sha256").update(script).digest("base64")
   return `<!doctype html>
 <html lang="en">
@@ -117,7 +123,7 @@ export function oldAddressPage() {
 <meta name="robots" content="noindex">
 <script>${script}</script>
 </head>
-<body><p>This widget is now <a href="${to}">at one address</a>.</p></body>
+<body><noscript><p>This widget is now <a href="${to}">at one address</a>.</p></noscript></body>
 </html>
 `
 }

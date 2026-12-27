@@ -55,9 +55,28 @@ test("a target inside the site's own routes is a real route", () => {
 test("an address a widget had before sends the frame to the one it has, with what Grist wrote in the address", () => {
   const page = oldAddressPage()
   const script = page.split("<script>")[1].split("</script>")[0]
-  let sentTo
-  runInNewContext(script, { location: { search: "?access=full&readonly=true", hash: "#a", replace: (url) => (sentTo = url) } })
-  assert.equal(sentTo, "../v0/?access=full&readonly=true#a")
+  const sentTo = []
+  let watching
+  class ResizeObserver {
+    constructor(sized) {
+      this.sized = sized
+    }
+    observe(element) {
+      watching = { element, width: (width) => this.sized([{ contentRect: { width } }], this) }
+    }
+    disconnect() {
+      watching = null
+    }
+  }
+  const document = { documentElement: {} }
+  runInNewContext(script, { document, ResizeObserver, location: { search: "?access=full&readonly=true", hash: "#a", replace: (url) => sentTo.push(url) } })
+  // Not before: Chromium could leave the widget blank for good.
+  assert.equal(watching?.element, document.documentElement)
+  watching.width(0)
+  assert.deepEqual(sentTo, [], "it waits until the frame has a size")
+  watching.width(800)
+  assert.deepEqual(sentTo, ["../v0/?access=full&readonly=true#a"])
+  assert.equal(watching, null, "it goes once")
   // Its policy lets that script run, and nothing else.
   assert.ok(page.includes(`default-src 'none'; script-src 'sha256-${createHash("sha256").update(script).digest("base64")}'`))
 })

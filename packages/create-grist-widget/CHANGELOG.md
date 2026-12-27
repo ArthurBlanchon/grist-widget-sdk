@@ -1,5 +1,46 @@
 # create-grist-widget
 
+## 0.18.0
+
+### Minor Changes
+
+- d75f818: `create-grist-widget upgrade` lists, by file and line, each name that this release of `grist-widget-sdk` removes, and what takes its place. 0.13.4's doesn't: begin with `pnpm exec create-grist-widget update`, which installs a release once it is 7 days old and runs its `upgrade`. This release changes how a widget reads a cell and writes a record: read [its notes](https://github.com/ArthurBlanchon/grist-widget-sdk/blob/main/packages/core/CHANGELOG.md) first.
+- 68df2bc: A widget is linted by Oxlint and type-checked by TypeScript 7, both many times faster. `create-grist-widget/oxlint` replaces `create-grist-widget/eslint`, which is gone. It refuses the same things, and React's rules find a few places more.
+  
+  In an existing widget, `pnpm exec create-grist-widget update` writes `oxlint.config.ts`, deletes `eslint.config.js`, changes the `lint` script and moves TypeScript to 7. Then, by hand:
+  
+  - `pnpm remove eslint @eslint/js eslint-plugin-react-hooks globals typescript-eslint`;
+  - in each line `pnpm lint` names, `eslint-disable-next-line no-restricted-syntax` becomes `oxlint-disable-next-line grist/http-url` (`grist/no-html` for `srcDoc` and `dangerouslySetInnerHTML`);
+  - a line a `react/…` rule names is fixed, or exempted with its reason: `// oxlint-disable-next-line react/<rule> -- <why>`.
+- d75f818: A widget that holds [the catalog's components](https://gristwidgets.com/docs/cli#the-catalogs-components) takes them again with this release: the copies made before it use names that `grist-widget-sdk` no longer has. After `pnpm exec create-grist-widget update`, which adds `recharts` for the chart they now have, run `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, which also undoes the widget's own changes to them. Then:
+  
+  - delete the five files they no longer have, which would break the type check: `form.tsx`, `form-state.ts`, `number.ts` and `settings.tsx` in `src/components/grist/`, and `stored.ts` in `src/lib/grist/`. `useGristForm()` draws a form, `defineSettings()` the settings, and the SDK reads and writes a cell;
+  - `useTableColumns()` gives `{ columns, reading, error }`: the columns are in `columns`, and `RecordSheet` takes that whole answer as its `columns`. They are read again after each write of the widget, since Grist gives a new column its type with its first value.
+- b030caf: A widget's lint refuses a cell converted by hand (`grist/no-hand-parsing`): `Number(row.Price)`, `new Date(row.Due)`, `new Date(seconds * 1000)`, `cell[0] === "L"`. The SDK has read the cell already, and `Number(null)` turns an amount that is hidden or in error into 0.
+- d75f818: A new widget looks like a part of Grist: its colours and its font, no white or black page before them, and the density of its panels. With a mouse, a field is 28 px high and its text 13 px. On a touch screen, shadcn's sizes stay, with 16 px in a field, below which iOS zooms.
+  
+  An existing widget gets Grist's colours from `grist-widget-sdk` alone. The rest is in files that are yours, to change as in the template:
+  
+  - `index.html`: remove the two `@media (prefers-color-scheme: …)` blocks, and the `font-family` line, which hides Grist's font.
+  - `src/index.css`, the font: `--font-sans: var(--font-sans);` in `@theme inline`, and its name in `:root` (`--font-sans: 'Geist Variable', sans-serif;`).
+  - `src/index.css`, the first paint: `:root` has `color-scheme: light dark;`, a `.light { color-scheme: light; }` block goes before `.dark`, and `html { @apply font-sans; }` and `:is(.light, .dark), :is(.light, .dark) body { @apply bg-background text-foreground; }` replace the base layer's `html`, `body` and `#root` rules.
+  - `src/index.css`, the density: add `@media (pointer: fine) { --spacing: 0.21875rem; --text-sm: 0.8125rem; --text-base: 0.875rem; }` to that `html` rule.
+  - `src/index.css`, a button in the colour of the document's theme: in `@theme inline`, `--color-primary-foreground: var(--primary-foreground);` becomes `--color-primary-foreground: var(--primary-surface-foreground, var(--primary-foreground));`, and the line after it is `--background-color-primary: var(--primary-surface, var(--primary));`. Without them, a button takes the colour adjusted for links when the theme is made readable.
+  - `src/components/ui/button.tsx`: `min-h-[24px] min-w-[24px]` among the button's first classes, `hover:bg-primary/80` becomes `hover:bg-[color-mix(in_oklch,var(--background-color-primary,var(--primary)),var(--foreground)_15%)]`, and `dark:bg-destructive/20 dark:hover:bg-destructive/30` goes.
+  - `src/components/ui/tabs.tsx`: `min-h-[24px]` after the trigger's `h-[calc(100%-1px)]`, and `text-foreground/60` becomes `text-muted-foreground`.
+  - `src/components/ui/input.tsx`: `text-base` becomes `text-sm`, and `md:text-sm` becomes `pointer-coarse:text-base`: a narrow panel isn't a phone.
+
+### Patch Changes
+
+- 66b9df8: Demo data can say how a number or a date is written: `formats: { Price: { numMode: "currency", currency: "EUR" }, Due: { dateFormat: "MMMM D, YYYY" } }` on a table of `GristWidgetDemo` gives those columns that cell format in the document `pnpm demo` and the demo page open. A column it names that isn't a number or a date stops `demo` with the reason.
+- 21777db: `create-grist-widget demo` and `create-grist-widget check` run Grist 1.7.23 (1.7.22 before).
+- 25bf96d: `create-grist-widget check --standard` no longer says now and then that "Tab is stuck in a loop" in a widget where it isn't. It pressed Tab again before a busy Grist had taken the focus from the widget; it now waits for it.
+- 219a37b: A widget's build is 0.3 KB lighter (gzipped): it leaves out Vite's polyfill for `modulepreload`, a hint to load files early. A browser from before autumn 2023 loads the same files without it, at most a little later.
+- 2a4ce66: A widget that a Grist document can hold, instead of its address, declares it in its `SPEC.md`: `saved: on a click` or `saved: by itself` (what each does is in `grist-widget-sdk`'s notes). Its build then also writes `dist/saved.json`, the whole widget in one page, and `create-grist-widget check` opens the widget from a document that holds it as well. That page can't fetch a file: a script loaded later (`lazy()`) or an image stops the build. It keeps the widget's Content Security Policy, without `'self'`: it reaches its site, to ask for a newer version, and what the `SPEC.md` adds. A widget that declares nothing builds as before.
+  
+  Quotes around a `csp:` value in `SPEC.md` are now read as YAML reads them.
+- 5d3b457: A widget's build lists `grist-widget-sdk` in `licenses.json` and `THIRD-PARTY-NOTICES.txt` wherever the SDK comes from, a workspace included: its notice says whose code it adapts.
+
 ## 0.13.4
 
 ### Patch Changes

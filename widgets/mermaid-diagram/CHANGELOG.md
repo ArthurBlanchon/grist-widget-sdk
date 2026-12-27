@@ -2,6 +2,16 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.18.0 (2026-12-27)
+
+### Patch Changes
+
+- d75f818: A diagram with a link or a line break in a label is drawn: it stayed blank, without a word. A link opens in a new tab.
+- d75f818: A cell hidden from you, or in error, is said to be so, where the widget called it empty or left out its arrow. A date and time is written on its column's time zone.
+- 2d069f7: After a click on a client who has no row yet, the widget says that no row is selected: it went on showing the previous client's diagram.
+- 0f4ac2a: The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under "Theme", in the Kanban board's settings for example.
+- d75f818: A message at the top no longer pushes the widget's bottom out of view.
+
 ## 0.4.3 (2026-12-25)
 
 - Its parts are 4 px further apart, the spacing every widget of the catalog now has. Nothing else changes.

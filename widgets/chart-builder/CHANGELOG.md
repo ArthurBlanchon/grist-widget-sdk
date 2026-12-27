@@ -2,6 +2,21 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.18.0 (2026-12-27)
+
+### Patch Changes
+
+- d75f818: The type of chart and its total are chosen in the settings: the gear at the bottom right of the chart, or "Open configuration" in Grist's panel. The buttons above the chart are gone, and what you had chosen stays. An average or a count is now said after each series' name.
+- d75f818: A chart that you add proposes its columns. It finds numbers in your table, and what to group them by, and shows the chart they make, with your own rows. If one is wrong, pick another in its list: the chart follows. "Use these columns" asks for full access, in Grist's panel, to keep them: the widget writes once, then only reads its table again. If you refuse, choose the same columns in that panel. A chart that already has its columns doesn't change.
+- d75f818: From Grist 1.7.22 on, the same write saves the chart in your document, and the chart says so. One Undo right after takes back the columns and the save, a second one the access. The chart works without our site, and keeps its version until someone installs a newer one; a dot on its gear says when one changes something in it. Its settings return it to its address. A chart installed before, or whose columns you chose in Grist's panel, stays at its address: to save it, give it full access for a moment, then click "Save in the document" in its settings. [More](https://gristwidgets.com/docs/use#saved-in-your-document).
+- d75f818: Click a bar, a slice or a point to show its rows alone in the other views of the page: in Grist's panel, choose the chart in each view's "Select by". The same click again, or Escape, brings every row back; the arrow keys and Enter do it too. A chart of a summary table can't.
+- d75f818: A cell that holds no number (hidden from you, in error, a text) no longer counts as 0: a line above the chart says how many the totals leave out. A category without any number has no total, and a line shows where numbers are missing, however long it is.
+- d75f818: Two clients of the same name are two bars, "Dupont" and "Dupont (2)": their amounts were added up. By a column of files, a category is a number of files ("2 files"), no longer the files' internal numbers. A date and time counts on the day that its column shows.
+- d75f818: A pie can be read: its five largest slices and "Other", each with its name and its number in the legend, and the sum of the negative totals, which a pie can't draw, under them. On every chart, names no longer overlap, numbers have their separators, and a stack puts its negative numbers under the axis.
+- 0f4ac2a: The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under "Theme", in the Kanban board's settings for example.
+- d75f818: The widget's settings open from its gear too. Each can go back to its default, says why it refuses a value, and keeps what you type when you click elsewhere. They end with "Report a problem".
+- d75f818: A message at the top no longer pushes the widget's bottom out of view.
+
 ## 0.5.2 (2026-12-25)
 
 - Its parts are 4 px further apart, the spacing every widget of the catalog now has. Nothing else changes.

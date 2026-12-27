@@ -116,10 +116,11 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
 - **AC-14** Given a mapped Position and a focused card, Alt with the up or
   down arrow key moves it one place in its column. The keyboard stays on it,
   and a screen reader is told.
-- **AC-15** Given the selected card, a "Move to…" menu on its top edge moves
+- **AC-15** Given the selected card, a "Move to…" menu in its top corner moves
   it to another column, or to the top or bottom of its own when Position is
   mapped. Selecting a card moves no other, and the menu covers no title,
-  whether the cards have colours or not. It needs no dragging, so it works
+  whether the cards have colours or not, nor the middle of the card's top, so
+  the card can be picked up from there. It needs no dragging, so it works
   with a finger on any browser, Firefox on Android included. A read-only
   document has no such menu.
 - **AC-16** Given a move, the card shows in its new place at once. If Grist
@@ -198,7 +199,9 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   opens, for everyone; when that changes, each board follows it.
 - **AC-30** Given a limit set for a column in the widget's settings, its
   count shows as "n / limit", flagged once there are more cards than the
-  limit. A move into it is never blocked.
+  limit. A move into it is never blocked. Given a search or a filter that
+  leaves some of a column's or a lane's cards out, its count says how many it
+  shows before all it holds: "1 of 6", or "1 of 6 / 8" with a limit.
 - **AC-31** Given a mapped Lane, the cards are grouped in rows across the
   columns, one row per lane: a Choice column's choices in their order, else
   the values in the order rows use them, "No lane" first when a row has

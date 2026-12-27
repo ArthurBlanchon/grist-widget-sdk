@@ -135,9 +135,13 @@ export async function save(connection: GristContextValue, offer?: Offer, alone?:
   await rewrite(connection, marked(page.html, address), address, alone)
 }
 
-/** Before 1.7.22, Grist shows nothing in the place of a page it holds. */
+/**
+ * Before 1.7.22, Grist shows nothing in the place of a page it holds. Its own
+ * tables have the columns of the Grist that runs, and `locked` came with
+ * 1.7.22; the document's `schemaVersion` is that of the newest it went through.
+ */
 async function canHold(): Promise<void> {
-  if (Number((await grist.docApi.fetchTable("_grist_DocInfo")).schemaVersion![0]) < 47) throw new SavedError("oldGrist")
+  if (!("locked" in (await grist.docApi.fetchTable("_grist_Tables")))) throw new SavedError("oldGrist")
 }
 
 const marked = (html: string, address: string) => html.replace(SITE, new URL(address).origin).replace(MARK, () => mark(address, Date.now()))

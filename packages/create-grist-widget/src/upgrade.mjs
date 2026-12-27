@@ -126,7 +126,7 @@ export function mainFingerprint(text) {
  */
 export const TEMPLATE_FILE_SINCE = {
   ...Object.fromEntries(TEMPLATE_FILES.map((file) => [file, "0.0.0"])),
-  "oxlint.config.ts": "0.14.0",
+  "oxlint.config.ts": "0.18.0",
 }
 
 // ---------------------------------------------------------------------------

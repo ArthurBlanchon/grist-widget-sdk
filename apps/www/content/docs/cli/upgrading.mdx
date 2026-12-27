@@ -152,8 +152,10 @@ version your widget depends on, and leaves the widget's own files alone.
 <Steps>
 <Step>
 **Update `create-grist-widget`** on `dev`: [`create-grist-widget update`](#sdk-updates)
-does it, with the next step, in one pull request. By hand: run
-`pnpm update grist-widget-sdk create-grist-widget` and commit.
+does it, with the next step, in one pull request. By hand, run
+`pnpm add grist-widget-sdk@<version>` and
+`pnpm add -D create-grist-widget@<version>`, and commit. `pnpm update` stops
+before the next minor version.
 </Step>
 <Step>
 **Run the upgrade** on `dev`, with nothing uncommitted:

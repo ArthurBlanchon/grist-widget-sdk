@@ -1,5 +1,78 @@
 # grist-widget-sdk
 
+## 0.18.0
+
+### Minor Changes
+
+- 2bde6a7: **A cell reads one way, whatever read it, and every write of a record goes through one door.**
+  
+  What a widget gains:
+  
+  - **A cell says what it holds.** `row.cells.Due` has a `kind`: a value of its type, or `empty`, `hidden` (by the access rules), `error`, `misfit` ("soon" in a Date column) or `pending`. Only a value has a `value`, so none of the others passes for data. `gristCellText(cell, column)` writes it as Grist's grid does (files as "2 files"), `gristCellValue(cell, type)` gives its plain value, and `readGristCell(raw, type)` reads one that came another way.
+  - **A day is a day.** A Date column gives `"2026-01-05"`: no time zone can move it to the day before.
+  - **A reference is its row's id, always,** and `gristCellText(row.cells.Owner)` is what its column shows.
+  - **A write loses nothing.** `w.updateRecord`, `w.addRecord`, `w.table` and `w.getTable(id)` refuse a value that the column doesn't take, a column that a formula computes and a hidden cell, where Grist would store text, an error, or write over what nobody saw. A row copied whole, `w.addRecord({ ...row })`, keeps the texts it already had. With `{ seen: row }`, an update also refuses to replace a cell that someone changed since.
+  - **A write fails one way:** the promise rejects with a `GristWriteError`, whose `reason` is `"invalid"`, `"hidden"`, `"conflict"` or `"refused"`. `gristErrorText(error)` says why to a person, in their language. `alert: false`, which every write, `applyActions()` and `uploadAttachment()` take, leaves it to the widget to say so.
+  
+  What to change. Begin with `pnpm exec create-grist-widget update`, which takes a release once it is 7 days old: its pull request lists the removed names, by file and line, and `pnpm typecheck` finds most of the rest. Three changes, marked "no error", it can't see:
+  
+  - **A Date column's value** is text, not a `Date`: `Due.toLocaleDateString(…)` becomes `gristCellText(row.cells.Due)`, and a write takes `"2026-01-05"`. A DateTime column still reads and writes a `Date`.
+  - **`w.record`, `w.records` and `fetchRows()`** give `{ id, cells }`: `record.Price` becomes `gristCellValue(record.cells.Price)`. `mappedRecord` and `mappedRecords` stay plain values, with `cells` beside them. `fetchRows(tableId, { columnar: true })` still gives Grist's columns; the other options are gone.
+  - **A column declared `"Text,Ref"`** gives the row's id when the person maps a reference (no error). For the name it gave: `gristCellText(row.cells.Owner)`.
+  - **A reference is emptied with `null`.** `0`, which Grist stores for none, is refused, and the error says so.
+  - **An empty Choice** is `null`, not `""` (no error).
+  - **A list is written as a list:** `["urgent"]`, never `["L", "urgent"]`, which now writes two choices (no error). A number is written as a number: `"12"` is refused.
+  - **What `mapBack()` returns goes to `w.table` or `w.getTable(id)`,** which store it. Given to `applyActions()`, a list would become an error cell: `upgrade` lists a file that calls both.
+  - **`w.getTable("_grist_…")`** no longer updates Grist's own tables: `update()` and `upsert()` are refused. The schema is changed with `applyActions()`.
+  - **No column can be declared as `"id"` or `"cells"`,** the row's own names: the widget says so when it loads. Give the column another name; its `title` is what Grist shows.
+  - **An `allowMultiple` column** takes a list with a value for each mapped column, as it gives them. Another list leaves the cells as they are, and an alert names the column.
+  - **Removed:** `checkGristCell`, `decodeGristValue`, `isGristCellError` and `cellText` (use `readGristCell`, `gristCellValue` and `gristCellText`), `encodeGristCell` and `encodeGristValue` (give the value to a write), `tableDataToRows` (use `fetchRows`), the types `GristRowRecord` (now `GristRow`), `GristCellCheck`, `GristDecodedValue`, `GristEncodedError` and `FetchRowsOptions`, and the first of the two types that `useGrist<Row, Mapped>()`, `useGristOptional()` and `UseGristResult` took.
+- 8c5e9b6: An attachment's id is a number everywhere, as its cell holds it: `uploadAttachment()` gives `{ ids, firstId }` as numbers (they were text), and `getAttachmentUrl()` and `fetchAttachmentBlob()` take one. A `Number(firstId)` you wrote can go.
+  
+  An Attachments cell holds the list of its files' ids, read and written as it is: `w.updateRecord(row.id, { Photos: [...(row.Photos ?? []), firstId] })` in place of `mergeGristAttachmentCellValue(row.Photos, [firstId])`. The helpers that did it by hand are gone: `extractGristAttachmentId`, `extractGristAttachmentIdsFromCell`, `gristAttachmentCellValue`, `gristAttachmentCellValues`, `mergeGristAttachmentCellValue`, and the type `GristEncodedAttachmentList`. `upgrade` lists each use, by file and line. In `applyActions()` alone, write `["L", ...ids]`: Grist stores a bare list as an error.
+- 6432c3a: The emulator answers a widget as a real Grist does, and its tests compare the two at every change. Your tests may see:
+  
+  - **A value written is converted to its column's type**, as Grist stores it: `"12"` in a Numeric column is `12`, `"2026-11-12"` in a Date one is that day, a bare array given to `applyActions()` is an error cell (write `["L", …]`, or use `w.table`, which takes the list).
+  - **A new row** has its type's empty cell: `""` in a Text or Choice column, `0` in a Numeric, Int or Ref one, `false` in a Bool one, `null` elsewhere.
+  - **`grist.selectedTable` and `grist.getTable()`** need full access to write, take and return what Grist's do, and `upsert` updates the first row that matches, not every one, unless `onMany: "all"`.
+  - **A refusal** has Grist's message (`Invalid column "ghost"` from a table, `[Sandbox] KeyError 'ghost'` from `applyUserActions`), and changes nothing: not the actions before the refused one either.
+  - **Columns that have a `colRef` and no `parentPos`** may come in another order from `listColumns()`: give them a `parentPos`.
+  
+  What the emulator doesn't model, it says: an error that starts with `Not modelled by the emulator`.
+- 70a2f5f: Inside Grist, a widget mounted with `mountGristWidget()` takes Grist's colours, font and corner radius, with nothing to set up, and those of an organisation that styles its Grist with a `custom.css` (from a Grist that passes them to widgets: 1.7.22 does, 1.7.10 doesn't). The SDK sets them as shadcn's variables (`--primary`, `--background`, `--border`, `--radius`, `--font-sans`, `--chart-1`…) on `<html>`, over the widget's stylesheet, and moves each colour as far as it takes for text to reach 4.5:1 and controls 3:1. Outside Grist, the widget keeps its own theme.
+  
+  A widget that styles with those variables changes look inside Grist with this release: check it in light and in dark. A colour written in its code (`bg-white`) doesn't follow: use the variable. To keep a colour of your own inside Grist, mark it `!important` in `src/index.css`. The variables hold whole colours: a widget that keeps bare channels in them (`--background: 0 0% 100%`, read as `hsl(var(--background))`) has to change its variables to whole colours, and `hsl(var(--background))` to `var(--background)`.
+  
+  Nothing is drawn until Grist has sent its theme, a few milliseconds after the widget is ready, so no other colour shows first. A widget made before this release changes two of its files to take Grist's font and to show no white page first: see `create-grist-widget`'s notes. The emulator sends its theme before the options, as Grist does.
+- 5a648f8: A widget built with `csp: connect-src grist` holds itself, as it starts, to the document's Grist, its own site and the hosts its `SPEC.md` names: until now its policy allowed any server. It does so with full access, where Grist's API is at the address of its pages; elsewhere nothing changes. A widget that used `grist` to reach another server must now name that server in `csp:`.
+- d75f818: A widget no longer shows, nor writes to, the previous row when no row is selected. Linked to a list of clients, it kept the last client's row after a click on one who has no row yet, and `updateRecord(patch)` wrote to it. Now `w.record` and `w.mappedRecord` are `null` there, and whenever the section has no row to show (a summary table's too), and `updateRecord(patch)` without a row id refuses.
+  
+  A widget that shows something while `record` is null has nothing to change. One that read `record` on Grist's empty line has to keep the row itself.
+- b030caf: `listColumns()` gives every column a person can fill in: one whose default is `NOW()` or `user.Name` was left out, so a widget that looked it up found no type, no label and no choices. Columns that only record who made a row, and when, are written the same way in Grist, so they come too: a list that shouldn't offer them passes `{ excludeLoggingColumns: true }`.
+  
+  The columns come in the order Grist gives them in a new view of the table, the same for everyone: someone from whom the access rules hide something could get another. `shows` has the type and the settings of the column that a reference shows.
+
+### Patch Changes
+
+- d75f818: A widget can be saved in the document from its own settings, and then works without its site (Grist 1.7.22 and later). When its `SPEC.md` declares `saved:` (see `create-grist-widget`'s notes), "About this widget" shows its version and saves it there; once saved, it looks for an update, installs it, and returns the widget to its address. Each is one change that one Undo takes back, and the mapping, the settings and the access stay. A widget without `saved:` carries none of it.
+  
+  - **By itself.** With `saved: by itself`, a widget that needs full access is saved when someone gives it that access, and says so. A widget with a first screen (below) is saved as it keeps its columns, whichever of the two lines it has. Opening a document never saves it, and a widget that is in the document twice is left to the button. With several people on the page, the save can be another's: if the person who gave the access then clicks Undo, the widget is empty until the other one does too.
+  - **A newer version.** Once it has drawn, a saved widget asks its site for its versions, and nothing of the document leaves with the request. If there is a newer one, `useGrist().updateAvailable` turns `true`, for a mark on the widget's settings button. Widgets that share one number, as this catalog's do, can name in `versions.json` the version that last changed each of them (`changed`): a copy that has that version isn't told of a later one. Someone who looks for an update finds the newest all the same. Someone who can't install it isn't told, except by a widget without full access, which can't know. A switch in the settings turns it off.
+  - **What a saved widget can't do.** Its frame submits no form, opens no tab and, in Grist 1.7.22, saves no file. `mountGristWidget()` submits the form there as the browser would, and gives a link's or a download's address to paste in a new tab. A link to a `blob:` needs that address in `data-address`: `fetchAttachmentBlob()` returns it as `address`. `w.readOnly` turns `true` there at the first write Grist refuses. The rest is in [A widget saved in the document](https://gristwidgets.com/docs/sdk/guide/saved-in-the-document).
+- d75f818: A widget can propose its columns itself. `App.tsx` exports a `FirstScreen`, made by `defineFirstScreen()` from `grist-widget-sdk/app`, which shows until the widget has a first column, in the place of Grist's grey page. It gets a preview of the widget on the person's own rows, which can't write, and a function that keeps the columns in one write, which one Undo takes back. A widget that only reads asks for full access for that write alone. If its `SPEC.md` has a `saved:` line, the same write saves the widget in the document. A widget without a `FirstScreen` is as it was. [How to write one](https://gristwidgets.com/docs/sdk/guide/column-mapping#a-first-screen-of-your-own).
+- d75f818: A document can have its own theme. In the settings of a widget with full access, **Theme** takes a theme made for shadcn, pasted as the sites give it, and applies it to every widget of the document that comes from the same site, in one change that one Undo takes back. It goes over Grist's colours, in the light and in the dark, but not over its high contrast. Only colours, `--radius` and `--font-sans` are taken, never an address. The settings name the colours that are hard to read, and a switch, off by default, makes text, links and outlines lighter or darker where they need it.
+  
+  A widget has nothing to do. `__theme` is now a reserved key of its options, which it never sees.
+- 1fd137e: `w.write()` makes several changes as one, in one table or more: an invoice and its lines. All of them are written, or none, and one Undo in Grist takes them back; a row it adds can be referred to in the same write.
+- d75f818: A widget can write, and read, numbers and days as the document does. `gristDocumentSettings()` gives its language, currency and time zone: today is the document's day, not the browser's. `parseGristInput(column, text)` reads what a person types as Grist itself reads it: `"1,234"` is 1234 in an English document and 1.234 in a French one. `gristInputText(column, value)` gives the text to put in the box, which reads back as the same value.
+  
+  `w.recordChosen` says whether `record` is the row someone chose in the section this one follows, and `fetchRows(null, { includeColumns: "normal" })` reads the section's rows with the columns it doesn't show.
+- 67a88a9: A widget's Settings view says that the settings are for everyone who uses the section, and ends with "About this widget", which links "Report a problem" when the declaration has a `reportUrl`: a person finds it without waiting for a failure. Its text follows the widget's own sizes (`--text-sm`, `--text-base`). A widget has nothing to do.
+- 66b9df8: Demo data can say how a number or a date is written: `formats: { Price: { numMode: "currency", currency: "EUR" }, Due: { dateFormat: "MMMM D, YYYY" } }` on a table of `GristWidgetDemo` gives those columns that cell format in the document `pnpm demo` and the demo page open. A column it names that isn't a number or a date stops `demo` with the reason.
+- fe9d444: `setWidgetOptions` and `patchWidgetOptions` write what they were given, even when the caller changes its object before they do, and `widgetOptions` has the new values as soon as they are written: a setting just changed could show its old value for a moment.
+- 38beeef: The SDK's alerts say why in the widget's language, English or French: a write that Grist refused, a value that its column shouldn't hold. `error.message` and `cellIssues` don't change. `uploadAttachment()` says so when the widget's own Content Security Policy refused the upload, and what to declare, instead of blaming Grist's CORS settings. A visitor trying a copy of a document can upload a file before any other change: Grist refused it until their copy existed.
+- f0b90e7: `renderWithGrist(<App />, { widget, emulator: { widgetOptions } })` type-checks without a `document`, as the docs write it: the table is made from the widget's declaration. The emulator's `grist.fetchSelectedTable({ format: "rows" })` is typed as rows.
+
 ## 0.13.4
 
 ### Patch Changes

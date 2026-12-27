@@ -2,6 +2,20 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.18.0 (2026-12-27)
+
+### Patch Changes
+
+- d75f818: "Open the next one" opens the e-mail of the person it names. It opened the next person's, and marked the one it named as sent: if you used it, look for people marked as sent whose e-mail was never opened.
+- d75f818: A placeholder is written as the table shows its cell: `€1,200.50`, `02/02/2026`, Yes or No for a toggle. Look at your saved templates: "{{Fee}} EUR" now gives "€1,200.50 EUR", so take "EUR" out. A column without a format gives `1200.5` and `2026-02-02`: choose its format in Grist.
+- d75f818: The widget warns you before an e-mail leaves with a hidden cell or an error in it. A "Sent" that the access rules hide from you, or that someone else has just written, is never written over: the widget says that you can't see it, or that a colleague opened the same e-mail.
+- d75f818: Where e-mails open (your mail app, Gmail, Outlook) is chosen in the widget's settings (the gear). "Save the template" saves the subject and the message only.
+- 0f4ac2a: The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under "Theme", in the Kanban board's settings for example.
+- d75f818: The widget's settings open from its gear too. Each can go back to its default, says why it refuses a value, and keeps what you type when you click elsewhere. They end with "Report a problem".
+- d75f818: When Grist refuses a change, the reason is in your language: a read-only document, a hidden cell, a cell changed meanwhile, a row that is gone. It no longer pushes the widget's bottom out of view.
+- 2d069f7: The columns that Grist fills in by itself, such as "Created by", are no longer left out, and everyone sees the columns in the order of a new view of the table.
+- 2d069f7: A very long text in a link or an e-mail address no longer freezes the widget.
+
 ## 0.4.4 (2026-12-25)
 
 - A cell the document's access rules hide from you is written `CENSORED`, as Grist's cell shows it, where it was written `C`.

@@ -2,6 +2,16 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.18.0 (2026-12-27)
+
+### Patch Changes
+
+- 42c61cd: A gear opens the widget's settings, which end with its version and "Report a problem". They were only in Grist's creator panel.
+- 42c61cd: From Grist 1.7.22 on, the widget saves itself in your document when you give it full access, and says so. It then works without our site, and keeps its version until someone installs a newer one; a dot on its gear says when one changes something in it. Its settings return it to its address, as does one Undo right after. A widget installed before stays at its address until you click "Save in the document" in its settings. [More](https://gristwidgets.com/docs/use#saved-in-your-document).
+- 0f4ac2a: The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under "Theme", in the Kanban board's settings for example.
+- d75f818: A message at the top no longer pushes the widget's bottom out of view.
+- 2d069f7: The columns that Grist fills in by itself, such as "Created by", are no longer left out, and everyone sees the columns in the order of a new view of the table.
+
 ## 0.3.3 (2026-12-25)
 
 - Its parts are 4 px further apart, the spacing every widget of the catalog now has. Nothing else changes.

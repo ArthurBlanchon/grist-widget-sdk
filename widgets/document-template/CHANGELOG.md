@@ -2,6 +2,17 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.18.0 (2026-12-27)
+
+### Patch Changes
+
+- d75f818: A placeholder is written as the table shows its cell: `€1,234.50`, `02/02/2026`, Yes or No for a toggle. Look at your saved templates: "{{Amount}} EUR" now gives "€1,234.50 EUR", so take "EUR" out. A column without a format gives `1234.5` and `2026-02-02`: choose its format in Grist.
+- d75f818: A placeholder for a column that the section doesn't show is filled in: it was left blank, without a word. The widget also says when the table can't be read, and that a column it doesn't find may be one hidden from you.
+- d75f818: The document shown before you write a template lists "Created by" and "Created at" too, and the other columns that Grist fills in by itself. A template that you saved doesn't change.
+- 0f4ac2a: The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under "Theme", in the Kanban board's settings for example.
+- d75f818: When Grist refuses a change, the reason is in your language: a read-only document, a hidden cell, a cell changed meanwhile, a row that is gone. It no longer pushes the widget's bottom out of view.
+- d75f818: Everyone sees the table's columns in the order of a new view of the table. Someone from whom the access rules hide something could see another.
+
 ## 0.4.2 (2026-12-25)
 
 - Its parts are 4 px further apart, the spacing every widget of the catalog now has. Nothing else changes on screen.

@@ -155,8 +155,9 @@ version your widget depends on, and leaves the widget's own files alone.
 does it, with the next step, in one pull request. By hand, run
 `pnpm add grist-widget-sdk@<version>` and
 `pnpm add -D create-grist-widget@<version>`, and commit. Take a version at
-least a day old: pnpm doesn't wait for one it is given. `pnpm update` stops
-before the next minor version.
+least 7 days old, as `update` does: a compromised release is usually found and
+pulled before then, and pnpm doesn't wait for a version it is given.
+`pnpm update` stops before the next minor version.
 </Step>
 <Step>
 **Run the upgrade** on `dev`, with nothing uncommitted:

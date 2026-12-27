@@ -655,11 +655,13 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     expect(row(emulator, 2)!.Files).toEqual(["L", 13])
   })
 
-  it("AC-15 adds a file that arrives to its row's files as they are then: the row left, come back to, a file removed meanwhile", async () => {
-    const release = holdUploads(attachments([14]))
+  it("AC-15 adds a file that arrives to its row's files as they are then: the row left, come back to, a file removed and another added meanwhile", async () => {
+    const fetched = attachments([15], [14])
+    const answer = fetched.getMockImplementation()!
+    const release = holdUploads(fetched)
     const { emulator } = setupFiles(false, (doc) => {
       doc.tables.Interventions!.rows![1]!.Files = ["L", 13]
-      doc.tables._grist_Attachments!.rows!.push({ id: 13, fileName: "site.png" }, { id: 14, fileName: "plan.png" })
+      doc.tables._grist_Attachments!.rows!.push({ id: 13, fileName: "site.png" }, { id: 14, fileName: "plan.png" }, { id: 15, fileName: "photo.png" })
     })
     await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
     dropOnFiles("plan.png")
@@ -668,14 +670,18 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     act(() => emulator.selectRow(1))
     await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
     fireEvent.click(screen.getByRole("button", { name: "Remove quote.pdf" }))
-    // Back on the row, its file is still on its way: said, and Save waits for it.
+    // A lighter one, sent after it, lands first.
+    fetched.mockImplementation(answer)
+    dropOnFiles("photo.png")
+    await waitFor(() => expect(fileNames()).toEqual(["boiler.jpg", "photo.png"]))
+    // The first is still on its way: said, and Save waits for it.
     expect(screen.getByRole("status")).toHaveTextContent("1 file")
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
     await release()
-    await waitFor(() => expect(fileNames()).toEqual(["boiler.jpg", "plan.png"]))
+    await waitFor(() => expect(fileNames()).toEqual(["boiler.jpg", "photo.png", "plan.png"]))
     await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled())
     save()
-    await waitFor(() => expect(row(emulator, 1)!.Files).toEqual(["L", 12, 14]))
+    await waitFor(() => expect(row(emulator, 1)!.Files).toEqual(["L", 12, 15, 14]))
   })
 
   it("AC-15 Cancel drops the files on their way with the rest: they join neither the row nor the next new one", async () => {

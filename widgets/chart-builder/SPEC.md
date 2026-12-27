@@ -4,7 +4,7 @@ title: Chart builder
 category: visualisation
 status: beta
 access: read table
-bundle-kb: 272
+bundle-kb: 279
 ---
 
 # Chart builder
@@ -39,13 +39,18 @@ after its column's id (`Net_revenue` reads "Net revenue"): Grist gives a
 column's label only to a widget with full access. Where someone gives it
 that access, the names are the labels.
 
+To keep the columns it proposes at first, it asks for full access once, in
+Grist's panel: that one write sets its access back to `read table`. Refused, the
+same columns can be chosen in that panel, just below.
+
 ## Size
 
-About 268 KB of JavaScript (gzip), budget 270 KB: Recharts is half of it.
+About 278 KB of JavaScript (gzip), budget 279 KB: Recharts is half of it.
 3.11 added 16 KB: its store now always loads the zoom reducers, and it adds
 a theme and a fill layer, for every chart. The settings' view, the same in
 every widget, is about 10 KB: it draws and checks any kind of setting, and
-reads a number typed as Grist does.
+reads a number typed as Grist does. The screen that proposes its columns is
+about 6 KB.
 
 ## Acceptance criteria
 
@@ -128,6 +133,13 @@ reads a number typed as Grist does.
 - **AC-19** Given a chart of a summary table, a category can't be chosen:
   Grist would take its rows' ids for those of the linked view's table, and
   show other rows.
+- **AC-20** Given a table whose columns aren't chosen yet, the widget proposes
+  numbers worth adding up and what to group them by, above the chart they
+  make, as the Kanban board does (its AC-38). "Use these columns" asks for full
+  access in Grist's panel, and says why and what to click there. Once given, the
+  columns are kept with no other click, and the widget has `read table` again.
+  "Change the columns" takes the request away. When they can't be kept even
+  then, the widget says that it still has full access, and where to lower it.
 
 ## Standard criteria
 

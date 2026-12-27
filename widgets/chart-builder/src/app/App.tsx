@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react"
 
 import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
+import { firstScreen } from "@shared/grist/first-screen"
+import { guess } from "./guess"
 import { LOCALES } from "@shared/i18n"
 import { reportUrl } from "@shared/report-url"
 import { ChartView } from "@shared/grist/chart-view"
@@ -38,6 +40,8 @@ export const settings = defineSettings(messages, {
 })
 
 export const Settings = settingsView(settings)
+
+export const FirstScreen = firstScreen(widget, messages, { Label: "pickLabel", Values: "pickValues" }, guess)
 
 export default function App() {
   const w = widget.useGrist()

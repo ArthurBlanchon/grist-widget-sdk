@@ -5,7 +5,7 @@ category: visualisation
 status: beta
 access: read table
 saved: on a click
-bundle-kb: 299
+bundle-kb: 330
 ---
 
 # Chart builder

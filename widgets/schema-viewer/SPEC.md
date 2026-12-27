@@ -5,7 +5,7 @@ category: visualisation
 status: beta
 access: full
 saved: by itself
-bundle-kb: 173
+bundle-kb: 190
 ---
 
 # Schema viewer

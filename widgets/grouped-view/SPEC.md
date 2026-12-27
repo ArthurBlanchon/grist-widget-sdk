@@ -5,7 +5,7 @@ category: visualisation
 status: beta
 access: read table
 saved: on a click
-bundle-kb: 151
+bundle-kb: 170
 ---
 
 # Grouped view

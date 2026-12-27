@@ -6,7 +6,7 @@ status: beta
 access: full
 saved: by itself
 csp: connect-src grist; object-src blob:
-bundle-kb: 168
+bundle-kb: 185
 ---
 
 # Record editor

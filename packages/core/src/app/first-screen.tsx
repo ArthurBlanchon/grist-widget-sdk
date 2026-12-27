@@ -220,7 +220,7 @@ type Agreed = { mappings: GristWidgetColumnMap; where: string }
  * save with them. Each column by its row in Grist, which a renamed one keeps.
  * `where` they were agreed to, when it was before full access was given.
  */
-async function write({ runtime, api }: GristContextValue, mappings: GristWidgetColumnMap, page: Promise<string | undefined> | undefined, where?: string): Promise<boolean> {
+async function write({ runtime, api }: GristContextValue, mappings: GristWidgetColumnMap, page: Promise<(() => string) | undefined> | undefined, where?: string): Promise<boolean> {
   // Before the rest is read: a change made while the page comes would be written over.
   const html = await Promise.race([page, new Promise<undefined>((late) => setTimeout(late, 5000))])
   const { options, getState } = runtime
@@ -249,7 +249,7 @@ async function write({ runtime, api }: GristContextValue, mappings: GristWidgetC
   if (where && (waiting.some((place) => place.page !== here[0]!.page) || where !== (await whereIs(getState())))) return false
   const { id, options: kept, view } = here[0]!
   // As the save at the grant: never a widget there twice.
-  const saved = html && copies.length === 1 ? { html } : undefined
+  const saved = html && copies.length === 1 ? { html: html() } : undefined
   // One that only reads was given full access for this write alone.
   const customView = JSON.stringify({ ...view, access: options.requiredAccess ?? "read table", columnsMapping })
   await api.applyActions([["UpdateRecord", SECTIONS, id, { ...(saved && { parentKey: "creator" }), options: JSON.stringify({ ...kept, ...saved, customView }) }]], { alert: false })

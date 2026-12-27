@@ -255,6 +255,15 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   wins: from the first one, the widget asks for the others there, and the lists
   don't come back for one that is gone or hidden from the person. Someone who
   can only read is told that a person who can edit has to choose.
+- **AC-39** Given a move of a card whose column or lane, the one it changes,
+  someone else has just changed without the board showing it yet, nothing is
+  written: the card shows where they put it, the keyboard with it and no
+  longer picked up, and a line under the board says so, with "Keep mine". That
+  makes the person's move over what the board now shows, and is refused the
+  same way if it has changed again. It isn't offered once the card is gone. A
+  change of the order alone is written over without a question; so is one that
+  reaches Grist once the move has been checked, on its way there: Grist keeps
+  the last to arrive.
 
 ## Standard criteria
 

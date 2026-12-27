@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react"
 
-import { defineGristWidget, gristCellText, gristErrorText, type GristCell, type GristColumnInfo, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, gristErrorText, type GristCell, type GristColumnInfo, type GristSeenRow, GristWriteError, readGristCell, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 import { gristModifyColumnAction } from "grist-widget-sdk/actions"
 import { ChevronDownIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
 
@@ -24,7 +24,7 @@ import { Badge } from "@shared/ui/badge"
 import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
 import { reportUrl } from "@shared/report-url"
-import { messages as shared } from "@shared/grist/messages"
+import { formMessages as shared } from "@shared/grist/form-messages"
 import { fieldOf } from "@shared/grist/fields"
 import { useTableColumns } from "@shared/grist/form-settings"
 import { RecordSheet } from "@shared/grist/record-sheet"
@@ -70,12 +70,19 @@ const COLUMNS_SHOWN = 20
 /** Lanes a board shows. */
 const LANES_SHOWN = 20
 type Named = Pick<Card, "id" | "title">
+/** A row's cells, by their columns in Grist: a column can be the status and one of the card's fields at once. */
+type Cells = GristSeenRow["cells"]
+/** What someone else has just made of the cells a move writes; null when it was refused for another reason. */
+const changedIn = (err: unknown): Cells | null =>
+  err instanceof GristWriteError && err.reason === "conflict" ? Object.fromEntries(err.cells.map(({ column, now }) => [column, now])) : null
+/** A move that someone else's change stopped: the column and the lane, those it changes. */
+type Kept = { id: number; status?: string; position: number | null; lane?: string }
 
 export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const g = useMessages(shared)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ text: string; keep?: Kept } | null>(null)
   // The card open in the side panel, wherever Grist's cursor goes meanwhile: what is typed there is this card's.
   const [opened, setOpened] = useState<Named | null>(null)
   // The last card added, when the section doesn't show it: Grist's own views fill in what links a new row to the
@@ -105,18 +112,20 @@ export default function App() {
     () => new Set((w.mappedRecords ?? []).flatMap(({ cells }) => [cells.Status, cells.Lane].filter(isUnreadable).map((cell) => groupText(cell)))),
     [w.mappedRecords],
   )
-  // A move shows at once, before Grist confirms it; a refused one goes back where it was. A move
-  // holds only over the rows it was made on: once Grist sends the rows again, they say where the card is
+  // A move shows at once, before Grist confirms it; a refused one goes back where it was. Once Grist has
+  // answered, it holds only over the rows it was made on: those sent since say where the card is
   // (`w.records`, new each time: `mappedRecords` stays the same when a formula put the status back).
-  type Moving = { status: string; position: number | null; lane: string; rows: typeof w.records }
+  // `left`: the row's cells once Grist has answered: while the board shows the move, the next one is made over them.
+  type Moving = { status: string; position: number | null; lane: string; rows: typeof w.records; waiting: boolean; left: Promise<Cells> }
   const [moving, setMoving] = useState<ReadonlyMap<number, Moving>>(new Map())
+  const held = useMemo(() => new Map([...moving].filter(([, to]) => to.waiting || to.rows === w.records)), [moving, w.records])
   const cards = useMemo(
     () =>
       fromRows.map((c) => {
-        const to = moving.get(c.id)
-        return to && to.rows === w.records ? { ...c, status: to.status, position: to.position, lane: to.lane } : c
+        const to = held.get(c.id)
+        return to ? { ...c, status: to.status, position: to.position, lane: to.lane } : c
       }),
-    [fromRows, moving, w.records],
+    [fromRows, held],
   )
   const hasPosition = colOf(w.mappings, "Position") !== null
 
@@ -195,7 +204,7 @@ export default function App() {
       await write()
       return true
     } catch (err) {
-      setError(t("saveFailed", { error: gristErrorText(err) }))
+      setError({ text: t("saveFailed", { error: gristErrorText(err) }) })
       return false
     }
   }
@@ -203,11 +212,11 @@ export default function App() {
   const apart = added && !fromRows.some((c) => c.id === added.id) ? added : null
   /** What went wrong: the last change, a table without which the board isn't whole, a column mapped twice. */
   const said = [
-    error,
+    error?.text,
     table.error,
     refUnread && t("statusesUnread", { error: refUnread }),
     ...mappingCollisions(w.mappings).map(({ column, fields }) => t("mappingCollision", { column, fields: fields.join(", ") })),
-  ].filter((why) => why !== null)
+  ].filter((why) => typeof why === "string")
 
   /** A column's cards, in the order the board shows them. */
   const columnCards = (status: string) => {
@@ -229,29 +238,82 @@ export default function App() {
     return place(card, status, position, lane)
   }
 
-  /** Writes the card's Status, Position and Lane, those that change, showing it there at once and back again if Grist refuses. */
+  /**
+   * Writes a move over the cells as this person has `seen` them, and gives them as it leaves them. Refused over someone
+   * else's column or lane; not over their order alone, or two people who sort one column would be asked all the time.
+   */
+  async function write(id: number, fields: Record<string, unknown>, seen: Cells): Promise<Cells> {
+    try {
+      await w.table.update({ id, fields }, { seen: { id, cells: seen }, alert: false })
+      return { ...seen, ...Object.fromEntries(Object.entries(fields).map(([column, value]) => [column, readGristCell(value, table.columns.get(column)?.type)])) }
+    } catch (err) {
+      const now = changedIn(err)
+      if (now && Object.keys(now).every((column) => column === colOf(w.mappings, "Position"))) return write(id, fields, { ...seen, ...now })
+      throw err
+    }
+  }
+
+  /** The column and the lane that these cells put a card in, those they say. */
+  const placeIn = (cells: Cells) => {
+    const [status, lane] = ["Status", "Lane"].map((field) => cells[colOf(w.mappings, field) ?? ""] as GristCell | undefined)
+    return {
+      ...(status && { status: (status.kind === "ref" && refRows?.find(({ id }) => id === status.value)?.label) || groupText(status, statusColumn) }),
+      ...(lane && { lane: groupText(lane) }),
+    }
+  }
+
+  /**
+   * Writes the card's Status, Position and Lane, those that change, showing it there at once and back again if Grist
+   * refuses: where someone else has just put it, if they did.
+   */
   async function place(card: Card, status: string, position: number | null, lane: string | null = laneOf(card)): Promise<boolean> {
     const toLane = lane ?? card.lane
-    setMoving((m) =>
-      new Map([...m].filter(([, to]) => to.rows === w.records)).set(card.id, { status, position: hasPosition ? position : card.position, lane: toLane, rows: w.records }),
-    )
-    const done = await save(async () => {
-      await w.updateRecord(card.id, {
+    const shown = w.records?.find(({ id }) => id === card.id)?.cells ?? {}
+    const last = held.get(card.id)
+    let left: Cells = shown
+    let theirs = null as Cells | null
+    const saving = save(async () => {
+      left = (await last?.left) ?? shown
+      const fields = w.mapBack({
         ...(status !== card.status ? { Status: statusValue(status) } : {}),
         ...(hasPosition ? { Position: position } : {}),
         ...(hasLanes && toLane !== card.lane ? { Lane: written(toLane) } : {}),
-      }, { alert: false })
+      })
+      try {
+        left = await write(card.id, fields, left)
+      } catch (err) {
+        theirs = changedIn(err)
+        if (!theirs) throw err
+        return
+      }
       await w.setCursorPosition({ rowId: card.id })
     })
-    if (!done) {
-      comeBack(card)
-      setMoving((m) => {
-        const left = new Map(m)
-        left.delete(card.id)
-        return left
-      })
+    const move: Moving = { status, position: hasPosition ? position : card.position, lane: toLane, rows: w.records, waiting: true, left: saving.then(() => left) }
+    setMoving((m) => new Map(m).set(card.id, move))
+    const saved = await saving
+    // Its next move, made meanwhile, shows in place of this one.
+    const answered = (to: Partial<Moving>) => setMoving((m) => (m.get(card.id) === move ? new Map(m).set(card.id, { ...move, waiting: false, ...to }) : m))
+    if (saved && !theirs) {
+      answered({})
+      return true
     }
-    return done
+    const at = { ...card, ...placeIn(theirs ?? shown) }
+    comeBack(at)
+    if (theirs) {
+      answered({ status: at.status, position: at.position, lane: at.lane, left: Promise.resolve({ ...shown, ...theirs }) })
+      setError({
+        text: t("changed", { title: card.title }),
+        keep: { id: card.id, position, ...(status !== card.status && { status }), ...(toLane !== card.lane && { lane: toLane }) },
+      })
+    } else answered({ rows: null })
+    return false
+  }
+
+  /** The move that someone else's change stopped, made over that change; none once the card is gone. */
+  const kept = error?.keep && cards.find(({ id }) => id === error.keep!.id)
+  function keepMine(card: Card, { status, position, lane = card.lane }: Kept) {
+    const to = status ?? card.status
+    follow(card, to, place(card, to, position, lane), t("moved", { title: card.title, status: status === undefined ? laneLabel(lane) : status || t("noStatus") }))
   }
 
   function addColumn(name: string) {
@@ -319,7 +381,7 @@ export default function App() {
   }
 
   const { dragged, dropProps, dragProps, dropLine } = useDrag(cards, hasPosition, moveCard)
-  const { focusTarget, tabStop, comeBack, keyProps } = useKeyboard({ cards, around, moveCard, place, openCard, tell: setAnnouncement })
+  const { focusTarget, tabStop, comeBack, follow, keyProps } = useKeyboard({ cards, around, moveCard, place, openCard, tell: setAnnouncement })
 
   const toggleCollapsed = (status: string) =>
     setView({ ...view, folded: { from: opensFolded, now: collapsed.includes(status) ? collapsed.filter((c) => c !== status) : [...collapsed, status] } })
@@ -546,7 +608,14 @@ export default function App() {
           ) : null}
           {said.map((why) => (
             <Alert key={why} variant="destructive">
-              <AlertDescription>{why}</AlertDescription>
+              <AlertDescription className="flex flex-wrap items-center gap-2">
+                <span className="flex-1 basis-60">{why}</span>
+                {why === error?.text && kept ? (
+                  <Button size="sm" variant="outline" className="text-foreground" onClick={() => keepMine(kept, error.keep!)}>
+                    {g("keepMine")}
+                  </Button>
+                ) : null}
+              </AlertDescription>
             </Alert>
           ))}
         </div>

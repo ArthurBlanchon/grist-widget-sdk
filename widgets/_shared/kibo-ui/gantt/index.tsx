@@ -472,12 +472,12 @@ const GanttFeatureItem: FC<GanttFeatureItemProps> = ({ onMove, onOpen, nextAt, .
     },
   });
 
-  // Where the mouse took the bar on the timeline, in pixels, and the bar's dates then.
-  const grabbed = useRef({ x: 0, startAt, endAt });
+  // Where the mouse took the bar on the timeline, in pixels, and the bar's dates then; `held` until it lets go.
+  const grabbed = useRef({ x: 0, startAt, endAt, held: false });
   const handleDragStart = ({ activatorEvent }: DragStartEvent) => {
     const chart = gantt.ref.current!;
     const x = (activatorEvent as MouseEvent).clientX - chart.getBoundingClientRect().left + chart.scrollLeft - gantt.sidebarWidth;
-    grabbed.current = { x, startAt, endAt };
+    grabbed.current = { x, startAt, endAt, held: true };
   };
   /** The days between the one the mouse took and the one under it now. */
   const daysMoved = ({ delta }: DragMoveEvent) => {
@@ -492,12 +492,33 @@ const GanttFeatureItem: FC<GanttFeatureItemProps> = ({ onMove, onOpen, nextAt, .
     measuring: STILL,
     modifiers: [restrictToHorizontalAxis],
     onDragStart: handleDragStart,
-    onDragEnd: () => onMove(feature.id, startAt, endAt),
     onDragCancel: () => {
+      grabbed.current.held = false;
       setStartAt(grabbed.current.startAt);
       setEndAt(grabbed.current.endAt);
     },
     sensors: [mouseSensor],
+  };
+  /**
+   * The bar follows the mouse: `to` gives its dates, so many days after those it was taken at.
+   * kibo-ui writes the dates last drawn, but dnd-kit may tell of the last movement after the drop,
+   * or after Escape: the bar then showed dates that weren't written. Here the drop's own place is
+   * written, and a movement told after it is left out.
+   */
+  const follow = (to: (from: { startAt: Date; endAt: Date }, days: number) => [Date, Date]) => {
+    const show = (event: DragMoveEvent) => {
+      const dates = to(grabbed.current, daysMoved(event));
+      setStartAt(dates[0]);
+      setEndAt(dates[1]);
+      return dates;
+    };
+    return {
+      onDragMove: (event: DragMoveEvent) => void (grabbed.current.held && show(event)),
+      onDragEnd: (event: DragMoveEvent) => {
+        grabbed.current.held = false;
+        onMove(feature.id, ...show(event));
+      },
+    };
   };
 
   return (
@@ -510,17 +531,10 @@ const GanttFeatureItem: FC<GanttFeatureItemProps> = ({ onMove, onOpen, nextAt, .
       }}
     >
       {/* An end dragged past the other one stops there. */}
-      <DndContext {...drag} onDragMove={(event) => setStartAt(min([addDays(grabbed.current.startAt, daysMoved(event)), endAt]))}>
+      <DndContext {...drag} {...follow((from, days) => [min([addDays(from.startAt, days), endAt]), endAt])}>
         <GanttFeatureDragHelper date={startAt} direction="left" featureId={feature.id} />
       </DndContext>
-      <DndContext
-        {...drag}
-        onDragMove={(event) => {
-          const days = daysMoved(event);
-          setStartAt(addDays(grabbed.current.startAt, days));
-          setEndAt(addDays(grabbed.current.endAt, days));
-        }}
-      >
+      <DndContext {...drag} {...follow((from, days) => [addDays(from.startAt, days), addDays(from.endAt, days)])}>
         <GanttFeatureItemCard
           dates={(isSameDay(startAt, endAt) ? [startAt] : [startAt, endAt]).map((day) => format(day, "PP", { locale: gantt.locale })).join(" – ")}
           id={feature.id}
@@ -531,7 +545,7 @@ const GanttFeatureItem: FC<GanttFeatureItemProps> = ({ onMove, onOpen, nextAt, .
           width={end - offset}
         />
       </DndContext>
-      <DndContext {...drag} onDragMove={(event) => setEndAt(max([addDays(grabbed.current.endAt, daysMoved(event)), startAt]))}>
+      <DndContext {...drag} {...follow((from, days) => [startAt, max([addDays(from.endAt, days), startAt])])}>
         <GanttFeatureDragHelper date={endAt} direction="right" featureId={feature.id} />
       </DndContext>
     </div>

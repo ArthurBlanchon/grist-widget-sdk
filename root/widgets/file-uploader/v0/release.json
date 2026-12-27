@@ -1,8 +1,31 @@
 {
   "slug": "file-uploader",
-  "version": "0.3.3",
-  "commit": "39054023b9d3a776c22baeb0a010a706340cc693",
-  "released": "2026-12-25T09:22:03.245Z",
-  "changes": "- Nothing changes on screen.",
-  "changelog": "CHANGELOG.md"
+  "version": "0.18.0",
+  "commit": "52e3dfa00193c4e69d882065de568e15945e5f43",
+  "released": "2026-12-27T08:59:21.246Z",
+  "changes": "- A file is no longer added to another client's row. On a page where you choose a client in a list, the widget stayed on the previous client's row when the one you chose had none yet. It now says that no row is selected. If you have such a page, check its files.\n- No file is lost any more when two changes meet: a colleague's file added during your upload stays, and so does the result of two quick removals. Files that the access rules hide from you can't be replaced.\n- The accepted types and the largest size are in the widget's settings (the gear), no longer in a form under the files. What you had set stays.\n- From Grist 1.7.22 on, the widget saves itself in your document when you give it full access, and says so. It then works without our site, and keeps its version until someone installs a newer one; a dot on its gear says when one changes something in it. Its settings return it to its address, as does one Undo right after. A widget installed before stays at its address until you click \"Save in the document\" in its settings. [More](https://gristwidgets.com/docs/use#saved-in-your-document).\n- The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under \"Theme\", in the Kanban board's settings for example.\n- The widget's settings open from its gear too. Each can go back to its default, says why it refuses a value, and keeps what you type when you click elsewhere. They end with \"Report a problem\".\n- When Grist refuses a change, the reason is in your language: a read-only document, a hidden cell, a cell changed meanwhile, a row that is gone. It no longer pushes the widget's bottom out of view.\n- In a document with access rules, everyone who can open a file sees its name. Only an owner did: the others read `#7`.\n- The widget works at once in an unsaved copy of a document. Grist refused a file there until something else had changed.\n- Once the widget has full access, its page can reach only your document's Grist server and the site it comes from. It could reach any server until now, and still can on a Grist whose API and pages have two addresses.",
+  "changed": "0.18.0",
+  "changelog": "CHANGELOG.md",
+  "columns": [
+    {
+      "name": "Files",
+      "type": "Attachments",
+      "optional": false,
+      "allowMultiple": false,
+      "description": "the cell the files are added to"
+    }
+  ],
+  "files": [
+    "a/file-uploader-Bwddf41b.js",
+    "a/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2",
+    "a/geist-cyrillic-wght-normal-BEAKL7Jp.woff2",
+    "a/geist-latin-ext-wght-normal-DC-KSUi6.woff2",
+    "a/geist-latin-wght-normal-BgDaEnEv.woff2",
+    "a/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
+    "a/grist-plugin-api-0.1.6-805b172e.js",
+    "a/kit-BJpYdR7a.js",
+    "a/libs-YahGsZ_j.js",
+    "a/rolldown-runtime-BLXQ4ufn.js",
+    "a/theme-D3KriPpN.css"
+  ]
 }

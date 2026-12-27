@@ -70,7 +70,7 @@ example.
 
 <File name="SPEC.md" />
 
-<File name="eslint.config.js" />
+<File name="oxlint.config.ts" />
 
 <File name=".prettierrc" />
 
@@ -102,7 +102,7 @@ example.
   belong to the template: their changes ship with new CLI releases
   ([Upgrading a widget](/docs/cli/upgrading) lists them).
 - Tailwind preconfigured for theme-aware widgets (light / dark / system).
-- Prettier + ESLint with project-wide rules.
+- Prettier and [Oxlint](#the-lint-rules).
 - `tsconfig.app.json` and `tsconfig.node.json` extend the TypeScript settings
   `grist-widget-sdk` ships, so compiler-setting changes arrive with SDK
   updates. Each keeps only the widget's own files, paths and types.
@@ -210,8 +210,9 @@ columns. Export `demo` from `src/app/demo.ts` (a `GristWidgetDemo` from
 `grist-widget-sdk`) and they open your data instead: its tables with typed
 columns (references, lists of references and attachments included), the
 rows, the choices and their colours, the Text columns Grist shows as links
-(`hyperlinks`, a cell being its label then its URL), which column each
-declared one maps to, and the widget's options. An attachments cell names files of
+(`hyperlinks`, a cell being its label then its URL), the format of a
+number or a date (`formats`), which column each declared one maps to, and
+the widget's options. An attachments cell names files of
 `src/app/demo/`, which `pnpm demo`'s document gets as attachments (the
 demo page's doesn't: grist-static has none).
 
@@ -418,9 +419,15 @@ a file to copy. It sets up React, Tailwind, the `@` alias and Vitest
 
   `grist` stands for the document's own Grist server, which no build can
   know: `csp: connect-src grist` for a widget that calls
-  [`fetchWithAuth()`](/docs/sdk/guide/attachments-and-rest). Sources can be
-  added to `connect-src`, `img-src`, `font-src`, `media-src`, `frame-src`,
-  `style-src` and `object-src`, never to scripts, and a value the build
+  [`fetchWithAuth()`](/docs/sdk/guide/attachments-and-rest). The policy then
+  allows any server, and the widget narrows its `connect-src` as it starts, to
+  the document's Grist, its own site and the hosts you declared. Written in
+  another directive, `grist` keeps allowing any server. Nothing is narrowed
+  where the widget can't be sure that Grist's files come from the address Grist
+  gives: on a Grist whose API is at another address than its pages, or whose
+  address a policy can't name (IPv6, an underscore), and without full access.
+  Sources can be added to `connect-src`, `img-src`, `font-src`,
+  `media-src`, `frame-src`, `style-src` and `object-src`, never to scripts, and a value the build
   can't accept fails it with the reason. The dev server sets no policy, so
   look at the built widget: [`check`](/docs/cli/checking) prints each
   request its policy refused.
@@ -432,30 +439,51 @@ a file to copy. It sets up React, Tailwind, the `@` alias and Vitest
   SPDX licence) and `dist/THIRD-PARTY-NOTICES.txt` (each package's licence
   and notice files).
 
+A widget that a Grist document can hold, instead of its address, says so in
+its `SPEC.md`: `saved: on a click`, or `saved: by itself`. Its settings then
+offer to save it there, and [bring it up to
+date](/docs/sdk/guide/saved-in-the-document#save-it-there). The build also
+writes `dist/saved.json`: the whole widget in one page, compressed, with its
+`version` and the `sha256` of its `html`. That page has nowhere to fetch a
+file from, so the build stops on a script loaded later (`lazy()`) or an image it
+would have to load; a file in `public/` is left out, and so are the widget's
+own fonts. [`check`](/docs/cli/checking) runs the widget from the document as
+well.
+
+A widget whose `SPEC.md` says `access: none` or `access: read table` takes the
+[document's theme](/docs/sdk/guide/linking-and-theme#a-theme-for-one-document)
+and can't give it: its build leaves that part of the settings out.
+
 The build needs `index.html` to keep its `<meta charset>` and that script
 tag: without one of them it stops and says which.
 
 ## The lint rules [#the-lint-rules]
 
-`eslint.config.js` re-exports `create-grist-widget/eslint`, the rules the
-catalog's widgets pass too. Besides ESLint's, typescript-eslint's and React
-Hooks' recommended rules, `pnpm lint` refuses what lets a document's content
-attack the person reading it:
+`pnpm lint` runs [Oxlint](https://oxc.rs/docs/guide/usage/linter).
+`oxlint.config.ts` re-exports `create-grist-widget/oxlint`, the rules the
+catalog's widgets pass too. Besides what is wrong or useless in JavaScript,
+TypeScript and React (its hooks included), they refuse what lets a document's
+content attack the person reading it:
 
-- `dangerouslySetInnerHTML` and `srcDoc`: data is never rendered as HTML.
+- `dangerouslySetInnerHTML` and `srcDoc` (`grist/no-html`): data is never
+  rendered as HTML.
 - `eval`, which the built widget's policy refuses as well.
 - A computed `href`, `src`, `srcSet`, `action`, `formAction`, `poster`,
   `data` or `xlinkHref` on an HTML element that doesn't go through
-  [`httpUrl()`](/docs/sdk/api/helpers#httpurlvalue): a link from a cell can
+  [`httpUrl()`](/docs/sdk/api/helpers#httpurlvalue) (`grist/http-url`): a link from a cell can
   be `javascript:`, and `httpUrl()` keeps `http(s)` only.
 - The `grist` global: a widget reads Grist through the SDK.
+
+They also refuse a cell converted by hand (`grist/no-hand-parsing`), such as
+`Number(row.Price)`, `new Date(row.Due)` or `cell[0] === "L"`: the SDK has
+read it already, and `Number(null)` turns a hidden amount into 0.
 
 A URL the widget made itself (a `blob:` of an attachment it fetched, a
 `mailto:`) says so on the line, for whoever reviews it:
 
 ```tsx
 export function Preview({ blobUrl, name }: { blobUrl: string; name: string }) {
-  // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment this widget fetched
+  // oxlint-disable-next-line grist/http-url -- a blob: URL of the attachment this widget fetched
   return <img src={blobUrl} alt={name} />
 }
 ```
@@ -484,28 +512,36 @@ lockfile holds.)
 It writes into the widget, where its `components.json` says:
 
 - `src/components/grist/`: the components.
-  - `field.tsx`, `fields.ts`: `GristField`, an input for each Grist column
-    type (text, number, toggle, date, choice, choice list, reference), and
-    what turns a column into a field and a cell into the form's value and
-    back.
-  - `cell.tsx`: `GristCell`, a cell drawn as its column's type reads, and
-    `valueShown()`, the same as text.
+  - `field.tsx`, `fields.ts`: `FieldControl`, the input each Grist column
+    type takes (text, number, toggle, date, choice, choice list, reference),
+    for a value that isn't a record's: one to set on many rows, a filter.
+  - `cell.tsx`: `CellView`, a cell drawn as Grist's grid shows it, and
+    `cellLine()`, the same as text.
+  - `chart-view.tsx`, `series.ts`: a chart, and the totals it draws.
   - `files.tsx`, `files-field.tsx`: an attachment's preview and thumbnail,
     and `FilesField`, which lists a cell's files, adds one by a button or a
     drop, and removes one.
-  - `form.tsx`, `form-state.ts`, `record-sheet.tsx`, `form-settings.tsx`:
-    `GristForm`, a record's fields with their validation; `RecordSheet`, the
-    side panel that edits one record; `FormFieldsSettings`, where a person
-    chooses the fields and their order.
-  - `settings.tsx`: `useSettings()`, `SettingsPanel`, `SettingsSection` and
-    `SettingSelect`, for the widget's own settings.
+  - `use-grist-form.ts`, `grist-field.tsx`: `useGristForm()`, a record's form,
+    with the `GristField` and `GristSave` that draw it. A field says itself
+    what it holds, why it can't be saved, that it is hidden, or that a
+    colleague changed it meanwhile, with the choice between the two values:
+    it takes no value, no error and no handler. The columns' order, and the
+    ones hidden, required or read-only, come from the widget's options.
+  - `record-sheet.tsx`, `form-settings.tsx`: `RecordSheet`, the side panel
+    that edits one record with that form; `readFormFields()`, the fields a
+    person chose and their order.
+  - `settings.ts`, `settings-view.tsx`: `defineSettings()`, the widget's
+    settings, and `settingsView()`, which draws and saves them
+    ([below](#a-widgets-settings)).
   - `shell.tsx`: `WidgetShell`, the widget's page, and `WidgetNote`, its few
     words when there is nothing to show.
-  - `messages.ts`: the components' words, in English and French.
+  - `messages.ts`, `form-messages.ts`, `files-messages.ts`,
+    `settings-messages.ts`, `chart-messages.ts`: the components' words, in
+    English and French.
 - `src/components/ui/`: the shadcn components they use, the catalog's copies
   (the template's are the same: `shadcn add` skips an identical file and
   asks before it overwrites another).
-- `src/lib/grist/`: translations, link and stored-value helpers.
+- `src/lib/grist/`: translations and link helpers.
 - `src/index.css`: the theme tokens the catalog adds to shadcn's (a warning
   tint, category colours, a scale) and the `bg-data` utility.
 
@@ -514,12 +550,14 @@ Before the command:
 - **The widget is on the template's Base UI components**: `"style":
   "base-nova"` in `components.json`, and `@base-ui/react` in `package.json`.
   The item installs no package, because a widget made from that template has
-  them all. A widget made from an earlier one (`radix-nova`)
+  them all; one made before the charts adds `recharts`. A widget made from an
+  earlier one (`radix-nova`)
   [moves first](/docs/cli/upgrading#the-templates-files): on it, the command stops where a
   component differs, and what it wrote doesn't compile.
-- **`grist-widget-sdk` is up to date**
+- **`grist-widget-sdk` and `create-grist-widget` are up to date**
   ([`create-grist-widget update`](/docs/cli/upgrading#sdk-updates)): the
-  components follow the catalog, which uses the current SDK.
+  components follow the catalog, which uses the current SDK, and `pnpm lint`
+  accepts them from `create-grist-widget` 0.18.0.
 
 A form or a cell that shows attachments reads them from the document's Grist
 server, and adds them there. The built widget's Content Security Policy
@@ -537,7 +575,12 @@ The files are the widget's own from then on, linted and built with it. The
 library has no version of its own: it is what the catalog uses at the site's
 last publication. Run the command again with `--overwrite` to take the
 current files, and read the difference in `git diff`; a theme token already
-in `src/index.css` keeps its value. How each component is
+in `src/index.css` keeps its value. A widget that has
+`src/components/grist/settings.tsx`, from before `defineSettings()`, deletes
+that file and [declares its settings](#a-widgets-settings) instead. One that
+has `form.tsx`, `form-state.ts` or `number.ts` there, or
+`src/lib/grist/stored.ts`, deletes them: `useGristForm()` draws a form, and
+the SDK reads and writes a cell. How each component is
 used is in the catalog:
 [`widgets/_shared/grist/`](https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/_shared/grist)
 is its source, and the Record editor, the Kanban board and the Gantt chart
@@ -548,6 +591,38 @@ in `src/app/` on the same components and
 [open an issue](https://github.com/ArthurBlanchon/grist-widget-sdk/issues/new?template=improvement.yml)
 titled `Component: <what it is>`, saying what was missing and what you built:
 that is how it joins the library. Report a fault in a component the same way.
+
+### A widget's settings [#a-widgets-settings]
+
+A widget lists its settings, and exports the view made from the list. The
+view draws them, saves them, refuses what a setting doesn't take beside it,
+locks them in a document open read-only, and puts each back to its default:
+
+```ts title="src/app/App.tsx"
+import { choice, defineSettings, formFields, number } from "@/components/grist/settings"
+import { settingsView } from "@/components/grist/settings-view"
+
+export const settings = defineSettings(messages, {
+  defaultScale: choice({ label: "defaultScale", of: ["daily", "weekly", "monthly"], default: "weekly" }),
+  limit: number({ label: "limit", hint: "limitHint", whole: true, min: 1 }),
+  form: formFields({ label: "formTitle" }),
+})
+export const Settings = settingsView(settings)
+
+// In the App:
+const { defaultScale, limit } = settings.read(w.widgetOptions)
+```
+
+- **Each key is the option's name** in people's documents: keep it once the
+  widget is out. `read()` always gives a value the setting takes, its default
+  when the document holds none, or one this version doesn't know, which stays
+  there.
+- **Every word is a key of the widget's messages**, a choice's values too: a
+  missing one fails the typecheck.
+- The settings are `choice`, `onOff`, `number`, `text`, `colour`, `list`
+  (items to put in order and to show or hide, each with a number, a colour or
+  a switch) and `formFields` (a form's fields: which are shown, required or
+  read-only, and their order).
 
 ## The bundled deploy pipeline [#the-bundled-deploy-pipeline]
 

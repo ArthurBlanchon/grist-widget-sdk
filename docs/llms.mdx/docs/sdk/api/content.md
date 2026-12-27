@@ -1,14 +1,14 @@
 # API reference (/docs/sdk/api)
 
 The complete public surface. Anything not listed here is internal. The list
-is pinned by `packages/core/tests/sdk/public-api.test.ts`: a name can't be
-added or removed without changing it.
+is pinned by the reports in `packages/core/api/`: a name can't be added or
+removed without changing them.
 
 ## Entry points [#entry-points]
 
 | Import path | Use for |
 | --- | --- |
-| `grist-widget-sdk` | The hooks, the provider and boundary, cell and attachment helpers, types. |
+| `grist-widget-sdk` | The hooks, the provider and boundary, cell helpers, types. |
 | `grist-widget-sdk/actions` | [User actions](/docs/sdk/api/helpers#user-actions) for `applyActions()`: schema changes and batches. |
 | `grist-widget-sdk/app` | [`mountGristWidget()`](/docs/sdk/api/app): what `src/main.tsx` wires (inside- and outside-Grist pages, theme), plus `useTheme()` and the deploy channel helpers. |
 | `grist-widget-sdk/emulator` | The emulator, the engine of the testing helpers. |
@@ -31,65 +31,64 @@ attachment [helpers](/docs/sdk/api/helpers), and the [types](/docs/sdk/api/types
 
 | Name | Kind | What it is |
 | --- | --- | --- |
-| `cellText` | function | A decoded cell as text in `locale`: numbers and dates as the language writes them, a list joined with commas, a boolean as a check mark or nothing, an empty cell as "", a formula's error or a cell the access rules hide as Grist shows it, a formula's dict as JSON. A date that carries a `timezone` (a DateTime) is written with its time, on that clock. For a card's line, a merged letter, a search: wherever a cell is read rather than edited.<br/>`cellText(value: unknown, locale: string): string` |
-| `checkGristCell` | function | Checks one value against a Grist column type (`"Numeric"`, `"Ref:People"`, `"Text,Ref"`), as typed reads do: the value the type promises, or why it doesn't fit.<br/>`checkGristCell(type: string \| undefined, value: unknown, options?: { encoded?: boolean; }): GristCellCheck` |
-| `decodeGristValue` | function | Decodes a Grist cell value into an idiomatic JS value.<br/>`decodeGristValue(value: unknown, column?: GristReplicaColumn): GristDecodedValue` |
 | `defineGristWidget` | function | Declares a widget. The `const` type parameter keeps the column names and types literal, so the mapped record is typed with no annotation, no `as const` and no generics.<br/>`defineGristWidget<const D extends GristWidgetDefinition>(definition: D): GristWidget<D>` |
 | `defineMessages` | function | A widget's messages, keyed by language tag (`en`, `fr`, `pt-BR`). Every language must have exactly the same keys.<br/>`defineMessages<L extends string, K extends string>(messages: { readonly [P in L]: { readonly [Q in K]: GristMessage; }; }): Readonly<Record<L, GristMessages<K>>>` |
-| `encodeGristCell` | function | A value as Grist stores it in a column of the declared `type`: the reverse of what typed reads give. Lists become `["L", ...]` (a RefList's `Reference` items become their row ids), a `Date` for a Date or DateTime column becomes seconds since the epoch, a `Reference` for a Ref column its row id. A RefList or Attachments list already encoded (`["L", ...]`, as the attachment helpers return it) and every other value pass through, so it is safe to call twice on those. A ChoiceList value is always a list of choices: a first choice `"L"` is kept, so give it as the choices (`["L", "M"]` writes the sizes L and M), never encoded.<br/>`encodeGristCell(type: string \| undefined, value: unknown): unknown` |
-| `encodeGristValue` | function | Encodes a JS value into Grist's expected wire form for a given column type.<br/>`encodeGristValue(value: unknown, column?: GristReplicaColumn): unknown` |
-| `extractGristAttachmentId` | function | First attachment id in the cell, if any (see `extractGristAttachmentIdsFromCell`).<br/>`extractGristAttachmentId(value: unknown): string \| undefined` |
-| `extractGristAttachmentIdsFromCell` | function | All attachment ids found in a Grist attachment cell value (ordered, deduped). Attachment columns are usually an **array** of file refs; a single id or one JSON object is also supported.<br/>`extractGristAttachmentIdsFromCell(value: unknown): string[]` |
-| `FetchRows` | type | A table's rows, each `{ id, ...cells }` under real column ids. Without a table id, the widget's own table as its section shows it (filters and sort applied); with one, any table (full access), in Grist's row order. `{ columnar: true }` gives Grist's columns instead. |
-| `FetchRowsOptions` | type | `fetchRows()` options: rows (the default) or Grist's columns. |
+| `FetchRows` | type | A table's rows, `{ id, cells }`, its cells under their real column ids. Without a table id, the widget's own table as its section shows it (its filters and sort applied); with one, any table (full access), in Grist's row order. |
 | `GristApi` | type | The methods `useGrist()` returns next to its state: reads, writes, attachments and the cursor. |
 | `GristApplyUserActionsOptions` | type | Optional second argument to `docApi.applyUserActions`. |
-| `gristAttachmentCellValue` | function | Wire value for a single-file Attachments cell.<br/>`gristAttachmentCellValue(attachmentId: string \| number): GristEncodedAttachmentList` |
-| `gristAttachmentCellValues` | function | Wire value for an Attachments cell (Grist list encoding).<br/>`gristAttachmentCellValues(attachmentIds: (string \| number)[]): GristEncodedAttachmentList` |
-| `GristAttachmentUploadResult` | type | The attachment ids an upload created. |
+| `GristAttachmentUploadResult` | type | The attachments an upload created, by id: what an Attachments cell holds. |
 | `GristBoundary` | function | Renders the widget once Grist is connected, has granted the access it declares, and every required declared column is mapped; until then, a screen that says what is missing (with a retry where one can help). Requires `<GristWidgetProvider>`; `mountGristWidget()` renders both.<br/>`GristBoundary(input: GristBoundaryProps): react.JSX.Element` |
 | `GristBoundaryProps` | type | The widget, shown once it is connected, has its access and its required columns mapped. |
-| `GristCellCheck` | type | What `checkGristCell` returns: the cell's value, or why it doesn't match its declared type. |
-| `GristCellIssue` | type | A mapped cell that didn't match its declared type, or a rule of the widget's schema. |
+| `GristCell` | type | A cell. `kind` says what it holds, and only a value has a `value`: |
+| `GristCellIssue` | type | A mapped cell that holds no value of its declared type, or breaks a rule of the widget's schema. |
+| `gristCellText` | function | A cell as Grist's grid writes it, for a card, a list, a search, a letter.<br/>`gristCellText(cell: GristCell, column?: GristTextColumn, settings?: GristDocumentSettings \| null): string` |
+| `gristCellValue` | function | A cell's plain value, as `mappedRecord` gives it: a text, a number, a day (`"2026-01-05"`), a `Date`, a list, a reference's row id. An empty cell is its column's empty value (`""`, `false`, `[]`), or null. So is a cell that holds no value: hidden, in error, or not of its column's type. The cell itself says which.<br/>`gristCellValue(cell: GristCell, type?: string): unknown` |
 | `GristChoiceListEntry` | type | One selectable choice for UI (value stored in the cell is `value`). |
-| `GristColumnarTable` | type | Column-oriented table payload, as Grist's `grist.docApi.fetchTable` and `grist.fetchSelectedTable` send it: `{ id: [...], Name: [...] }`. |
+| `GristColumnarTable` | type | A table as a list per column, `{ id: [...], Name: [...] }`: what `fetchRows(tableId, { columnar: true })` gives. |
 | `GristColumnExcludeContext` | type | What `extraExcludeColumn` is given for each column. |
 | `GristColumnInfo` | type | One column of a table, as `listColumns()` gives it. |
 | `GristColumnsToMap` | type | Argument shape for `grist.ready({ columns })`. |
 | `GristColumnToMap` | type | Single-column declaration in `grist.ready({ columns })`. Mirrors Grist `ColumnToMap`. See https://support.getgrist.com/code/interfaces/grist_plugin_api.ColumnToMap/ |
 | `GristCursorPos` | type | Argument to `grist.setCursorPos` (subset of Grist `CursorPos`). |
-| `GristDecodedValue` | type | A cell as `decodeGristValue` returns it: plain values, `Date`s, lists and a formula's dict, or the marker of an error, a reference or a cell the access rules hide. |
 | `GristDocumentMode` | type | How row bodies were populated when the replica document was built (hint only). Loaders should still treat omitted `rows` like `[]` via `normalizeReplicaTableInput`. |
-| `GristEncodedAttachmentList` | type | An Attachments cell as Grist writes it: `["L", ...ids]`. |
-| `GristEncodedError` | type | `["E", "ErrorClass", "message", traceback?]` — Grist error sentinel. |
-| `GristFetchedAttachmentBlob` | type | An attachment's bytes, and their content type. |
+| `gristDocumentSettings` | function | How the document writes numbers and on what clock it lives, for a widget that writes its own: its language and region, its currency, its time zone. Grist's formulas have that day, which may not be this computer's. Null outside Grist, and in a widget saved in the document until its first `listColumns()`, or if it hasn't full access.<br/>`gristDocumentSettings(): Required<GristDocumentSettings> \| null` |
+| `GristDocumentSettings` | type | How the document writes numbers: its locale (`"fr-FR"`), and its currency when it names one. `timezone` is its clock, `"Europe/Paris"`. |
+| `gristErrorText` | function | Why a call to Grist failed, for a person to read, in the widget's language: the document is open read-only, someone changed the cell meanwhile, the row is gone, or the access rules refuse it. Anything else is in Grist's own words, which are in English, as `error.message` always is.<br/>`gristErrorText(error: unknown): string` |
+| `GristFetchedAttachmentBlob` | type | An attachment's bytes, their content type, and its address. |
 | `GristFetchSelectedOptions` | type | Options for Grist's own `grist.fetchSelectedTable` / `grist.fetchSelectedRecord` (GristView). |
 | `GristFormulaKind` | type | How Grist treats the column (from `_grist_Tables_column` `isFormula` + `formula`). `empty_slot` is Grist's "empty column" state: `isFormula` true with no formula text. |
-| `GristMappedRow` | type | The mapped record a declaration's columns give: `{ id }` and each declared column, typed from its Grist type. `widget.useGrist()` uses it, and `GristWidgetRow<typeof widget>` names it for a component's props. |
+| `GristInputColumn` | type | The column text is typed for, as `listColumns()` gives it: its type, and the currency and date format of its settings. |
+| `GristInputIssue` | type | Why typed text isn't a value of its column. `unsupported`: a reference or a list, which isn't typed. |
+| `GristInputResult` | type | What `parseGristInput` returns: the value (a Date column's is its day, `"2026-03-16"`; a DateTime's a `Date`), or why there is none. |
+| `gristInputText` | function | A cell's value as the text to put in a box, which `parseGristInput` reads back as the same value: a number in the document's locale, without thousands separators, a percentage or a currency, as Grist's own cell opens it; a date as the browser's date boxes take it (`2026-03-16`, `2026-03-16T14:30` on the column's clock). `value` is a cell's `value`, or one `parseGristInput` read. A list isn't for a box. For a cell without a value, `gristCellText` says what it shows.<br/>`gristInputText(column: GristInputColumn, value: unknown, settings?: GristDocumentSettings \| null): string` |
+| `GristMappedRow` | type | The mapped record a declaration's columns give: `{ id }`, each declared column's plain value, typed from its Grist type, and the `cells` behind them. `widget.useGrist()` uses it, and `GristWidgetRow<typeof widget>` names it for a component's props. |
 | `GristMessage` | type | A message: a string, or its plural forms. `{name}` stands for a value given at the call. |
 | `GristMessages` | type | One language's messages. |
 | `GristMinimalRecord` | type | The least a record has: its row id. |
 | `GristNoiseColumnsOptions` | type | Which of Grist's bookkeeping columns to leave out: the row id, helper columns, logging columns, `manualSort`. |
 | `GristPluralMessage` | type | A message with a form per plural category of its language, chosen by the number `n` it is given: English and French use `one` and `other` (French says `one` for 0 too), other languages `zero`, `two`, `few` and `many` as well. `{n}` is written as the language writes numbers (`1,234`, `1 234`). |
 | `GristReadyOptions` | type | Arguments accepted by `grist.ready` for custom widgets. |
-| `GristRecordPatch` | type | A write under declared names: any of the mapped record's fields but its `id`. |
+| `GristRecordPatch` | type | A write under declared names: any of the mapped record's fields, but not the row's own `id` and `cells`. |
 | `GristReplicaColumn` | type | Column metadata in replica JSON: Grist-native fields only (no samples / scan stats). `formulaKind` is optional UI convenience; use `resolveGristFormulaKind` when missing. |
 | `GristReplicaDocument` | type | Canonical Grist replica document: one JSON type for `getDocumentJson`, fixtures, and `createGristEmulator({ document })`. |
-| `GristReplicaRow` | type | Decoded row in replica JSON (`id` + fields). Same as wire `fetchTable` row objects, but **not** columnar `Record<colId, unknown[]>` — that shape is only on `docApi.fetchTable`. |
+| `GristReplicaRow` | type | A row of a replica document: its id, and its cells' plain values (`gristCellValue`). |
 | `GristReplicaSelection` | type | Selection slice persisted on replica fixtures (emulator / widget). |
 | `GristReplicaTable` | type | One table of a replica document: its columns and, optionally, its rows. |
 | `GristRequiredAccess` | type | Access level passed to `grist.ready({ requiredAccess })`. |
-| `GristRowRecord` | type | A row from `grist.onRecord` or `fetchTable`. Always carries a numeric `id`. |
+| `GristRow` | type | A row: its id, and its cells under their real column ids. |
 | `GristSchemaTableView` | type | Selected table slice with `tableId` for consumers that expect it on the object. |
 | `GristSdkAlertKind` | type | The alerts `mountGristWidget()` shows above a running widget: what needs the user's attention in Grist (column mapping, access, a failed write, an unlinked section). The blocking states (not connected, access refused, required columns unmapped) are `<GristBoundary>`'s, not alerts. |
+| `GristSeenRow` | type | A row as a widget read it: `w.record`, `w.mappedRecord`, one of `w.records`, `w.mappedRecords` or `fetchRows()`. |
 | `GristTableNewRecord` | type | Record for `create` (no id needed). |
 | `GristTableOperations` | type | Wraps `grist.getTable(...)` / `grist.selectedTable`. |
 | `GristTableOpOptions` | type | Options accepted by `TableOperations.create / update`. |
 | `GristTableUpdateRecord` | type | `TableOperations`-style record for `update`. Must include `id`; other fields are partial. |
 | `GristTableUpsertOptions` | type | Options accepted by `TableOperations.upsert`. |
 | `GristTableUpsertRecord` | type | Record for `upsert`: `require` is the match key set, `fields` is what to write. |
+| `GristTextColumn` | type | How a column writes its cells, as `listColumns()` gives it: its type and settings and, for a reference, those of the column it shows. |
 | `GristTheme` | type | The widget's connection to Grist: one store, one `connect()`. |
 | `GristTranslate` | type | `t(key, vars?)`: the message in the person's language, `{name}` replaced by `vars.name`. |
+| `GristUpdateOptions` | type | What the person had on screen when they made the change, for `table.update` and `updateRecord`. |
 | `GristUserActionTuple` | type | Grist `docApi.applyUserActions` payloads are arrays of user-action tuples. |
 | `GristWidget` | type | A declared widget. Pass it to `mountGristWidget()` (as `widget`, exported from `src/app/App.tsx`). |
 | `GristWidgetActionStatus` | type | A write's status: none running, one running, or the last one failed (`actionError` says why). |
@@ -106,19 +105,21 @@ attachment [helpers](/docs/sdk/api/helpers), and the [types](/docs/sdk/api/types
 | `GristWidgetProviderProps` | type | What the provider connects with, and the widgets below it. |
 | `GristWidgetRow` | type | The widget's mapped record type, from its declaration. |
 | `GristWidgetStatus` | type | The widget's connection to Grist, as `useGrist().status` reports it. |
+| `GristWriteCell` | type | A cell that a write was refused for. |
+| `GristWriteError` | class | A write that didn't happen: nothing was written, not even the part that could be. `reason` says why: |
+| `GristWrites` | type | What `w.write()` gives its function: each names a table by its id, and its columns by theirs. |
 | `httpUrl` | function | `value` as a URL a widget may link to or load from: an absolute `http:` or `https:` URL, normalised, or `undefined`. Use it on every link or source that comes from a document's data, before it reaches an `href` or a `src`.<br/>`httpUrl(value: unknown): string \| undefined` |
-| `isGristCellError` | function | Convenience: true when the cell is a Grist error sentinel.<br/>`isGristCellError(value: unknown): value is GristEncodedError` |
-| `ListColumnsOptions` | type | `listColumns()`'s options: which columns to leave out. |
+| `ListColumnsOptions` | type | `listColumns()`'s options: which columns to leave out. By default the row id, `manualSort` and Grist's helper columns. |
 | `ListTablesOptions` | type | `useGrist()`'s methods, created once per runtime: every one is referentially stable for the widget's lifetime, and reads `grist` when called (the emulator installs and removes it in tests). |
-| `mergeGristAttachmentCellValue` | function | Merge new attachment ids into an existing Attachments cell value (deduped, order preserved).<br/>`mergeGristAttachmentCellValue(existingCell: unknown, newIds: (string \| number)[]): GristEncodedAttachmentList` |
 | `MigrateWidgetOptions` | type | Brings options written under `fromVersion` (lower than the widget's `optionsVersion`) to the current version. Return a new plain object; options it can't migrate: throw, and they are left as they are. Check the options' shape rather than trust `fromVersion` alone: options without a version count as version 1, and may already be in a later shape. |
 | `normalizeGristChoiceListEntries` | function | Normalizes Grist Choice / ChoiceList widgetOptions into a flat list for dropdowns. `choices` entries are string labels (the stored cell value). Per-choice styling lives in `choiceOptions[label]`.<br/>`normalizeGristChoiceListEntries(widgetOptions: Record<string, unknown> \| undefined): GristChoiceListEntry[]` |
+| `parseGristInput` | function | Text a person typed for a column, read as Grist's own cell would read it: the value to write, or why it isn't one. In an English document `"1,234"` is 1234, in a French one 1.234; `"$1,234"`, `"26%"` and `"(12)"` are numbers; a date is read in the column's format and is its day (`"2026-03-16"`), a date and time on its time zone's clock and is a `Date`.<br/>`parseGristInput(column: GristInputColumn, text: string, settings?: GristDocumentSettings \| null): GristInputResult` |
+| `readGristCell` | function | The cell that a raw value is, in a column of this type.<br/>`readGristCell(raw: unknown, type?: string): GristCell` |
 | `ReplicaDocumentJsonOptions` | type | Options for `getDocumentJson` / `buildDocumentJson` on the return value of `useGristSchema`. |
 | `resolveGristFormulaKind` | function | Use when `formulaKind` may be missing (e.g. older document builds).<br/>`resolveGristFormulaKind(col: GristReplicaColumn): GristFormulaKind` |
 | `StandardSchema` | type | Minimal Standard Schema (https://standardschema.dev): zod 4, valibot, arktype implement it. |
-| `tableDataToRows` | function | Turn `fetchTable` output into row objects (order follows the `id` column).<br/>`tableDataToRows<T = Record<string, unknown>>(data: GristColumnarTable): GristRowRecord<T>[]` |
-| `useGrist` | function | The widget's Grist state and API, from the nearest `<GristWidgetProvider>`: `mountGristWidget()` renders one inside Grist, and `renderWithGrist(<App />, { widget })` in a test. Throws outside one; a component that also runs outside Grist calls `useGristOptional()`.<br/>`useGrist<TRow = Record<string, unknown>, TMapped = Record<string, unknown>>(): UseGristResult<TRow, TMapped>` |
-| `useGristOptional` | function | `useGrist()` inside a provider, or null outside one: for components that also work without Grist.<br/>`useGristOptional<TRow = Record<string, unknown>, TMapped = Record<string, unknown>>(): UseGristResult<TRow, TMapped> \| null` |
+| `useGrist` | function | The widget's Grist state and API, from the nearest `<GristWidgetProvider>`: `mountGristWidget()` renders one inside Grist, and `renderWithGrist(<App />, { widget })` in a test. Throws outside one; a component that also runs outside Grist calls `useGristOptional()`.<br/>`useGrist<TMapped = Record<string, unknown>>(): UseGristResult<TMapped>` |
+| `useGristOptional` | function | `useGrist()` inside a provider, or null outside one: for components that also work without Grist.<br/>`useGristOptional<TMapped = Record<string, unknown>>(): UseGristResult<TMapped> \| null` |
 | `UseGristOptions` | type | What the widget asks Grist for: access, columns to map, and the alerts it doesn't want. |
 | `UseGristResult` | type | The widget's Grist state and API. Every method is referentially stable for the widget's lifetime: safe in effect dependencies. The object itself is new whenever a value changes; depend on the members you use, not on it. |
 | `useGristSchema` | function | Grist replica-document hook: metadata + optional decoded `rows` per table.<br/>`useGristSchema(options?: UseGristSchemaOptions): UseGristSchemaResult` |
@@ -137,12 +138,15 @@ the deploy channels.
 
 | Name | Kind | What it is |
 | --- | --- | --- |
+| `defineFirstScreen` | function | The screen a widget shows in its place until it has a first column, and where it proposes them: `App.tsx` exports it as `FirstScreen`. What it takes comes with this function, so a widget without one is no larger.<br/>`defineFirstScreen(Screen: ComponentType<FirstScreenProps>): GristFirstScreen` |
 | `DeployChannel` | type | Where a deployed build is being served from. |
 | `deployChannelLabel` | function | `"latest"`, `"dev"`, `"v1"` (a major's channel) or `"v1.2.0"`.<br/>`deployChannelLabel(channel: DeployChannel): string` |
 | `DeployPath` | type | A served URL's channel, and the base path its channels share: what `parseDeployPath` returns. |
+| `FirstScreenProps` | type | What a widget's first screen gets, beside `useGrist()`. |
+| `GristFirstScreen` | type | What a widget exports as `FirstScreen`: `defineFirstScreen()` makes it. |
 | `GristWidgetApp` | function | The tree `mountGristWidget` renders, as a component: for a test, or for a page that manages its own React root.<br/>`GristWidgetApp(input: GristWidgetAppProps): react.JSX.Element` |
 | `GristWidgetAppProps` | type | What renders a widget: the component, what it asks Grist for, and the pages and alerts around it. |
-| `GristWidgetEntry` | type | A widget's entry module, `src/app/App.tsx`, as `import * as entry` gives it: the widget as its default export, its declaration as `widget`, and optionally its `Settings`, and its own `Alerts`, `LocalDevPage` and `ReleasePage`. |
+| `GristWidgetEntry` | type | A widget's entry module, `src/app/App.tsx`, as `import * as entry` gives it: the widget as its default export, its declaration as `widget`, and optionally its `Settings`, its `FirstScreen`, and its own `Alerts`, `LocalDevPage` and `ReleasePage`. |
 | `MountedGristWidget` | type | A mounted widget: `unmount()` removes it and its React root. |
 | `mountGristWidget` | function | Render a widget into the page: everything `src/main.tsx` used to wire by hand.<br/>`mountGristWidget(entry: GristWidgetEntry, options?: { dev?: boolean; root?: Element \| string; }): MountedGristWidget`<br/>`mountGristWidget(config: MountGristWidgetConfig): MountedGristWidget` |
 | `MountGristWidgetConfig` | type | `mountGristWidget()`'s older form: the widget's props, and where to render. |
@@ -185,7 +189,7 @@ The [emulator](/docs/emulator/api), the engine of the testing helpers.
 | `CreateDocumentTableInput` | type | Replica table for `createDocument`; columns may include `formulaFn` / `inferredFormula` (emulator-only). |
 | `createGristEmulator` | function | Creates an emulator for a replica document: it checks the document, installs the `grist` global (inline transport) and answers the widget as Grist does. Tests usually go through `renderWithGrist()`.<br/>`createGristEmulator(options: CreateGristEmulatorOptions): GristEmulator` |
 | `CreateGristEmulatorOptions` | type | Top-level emulator factory. Produces a fully-wired emulator instance: |
-| `EmulatorActionError` | class | A user action the emulator could not apply (a missing row, an action it does not support): the action, and why. |
+| `EmulatorActionError` | class | A user action the emulator refused: as Grist does, in its words, or because it doesn't model it. |
 | `EmulatorApiBundle` | type | Bundles the six host-side Grist API implementations into one record so inline transport can wire them up. |
 | `EmulatorColumn` | type | Column metadata for the emulator: `GristReplicaColumn` plus in-process `formulaFn` (never serialized in replica JSON). |
 | `EmulatorDocumentState` | type | The emulator's document: its tables, the widget's selection and options. |

@@ -6,10 +6,10 @@ generated from the real exported type in `packages/core/src/sdk` — see
 
 ## Core results [#core-results]
 
-<AutoTypeTable path="../../packages/core/src/sdk/types.ts" name="GristRowRecord" />
+<AutoTypeTable path="../../packages/core/src/sdk/runtime/rows.ts" name="GristRow" />
 
-`GristRowRecord<T = Record<string, unknown>>` defaults its generic to a plain record —
-`T` itself only shows once you pass a concrete row type.
+`GristCell` is what `cells` holds, told apart by its `kind`: see
+[`readGristCell`](/docs/sdk/api/helpers#readgristcellraw-type).
 
 <AutoTypeTable path="../../packages/core/src/sdk/use-grist.ts" name="GristWidgetMode" />
 
@@ -37,7 +37,7 @@ generated from the real exported type in `packages/core/src/sdk` — see
 
 ## Result types [#result-types]
 
-`UseGristResult<TRow, TMapped>` is the return type of [`useGrist()`](/docs/sdk/api/use-grist) —
+`UseGristResult<TMapped>` is the return type of [`useGrist()`](/docs/sdk/api/use-grist) —
 see that page for the full, per-member table (connection, selection and
 mapping, reads, writes, options, linking, attachments and REST).
 
@@ -54,10 +54,6 @@ mapping, reads, writes, options, linking, attachments and REST).
 <AutoTypeTable path="../../packages/core/src/sdk/types.ts" name="GristTableOperations" />
 
 <AutoTypeTable path="../../packages/core/src/sdk/types.ts" name="GristTableUpsertOptions" />
-
-## Reads [#reads]
-
-<AutoTypeTable path="../../packages/core/src/sdk/helpers/grist-table-data.ts" name="FetchGristTableRowsOptions" />
 
 ## Attachments / REST [#attachments--rest]
 

@@ -30,6 +30,7 @@ own file, so `src/main.tsx` is the same in every widget and
 | `default` | required | The widget component. `React.lazy()` works. |
 | `widget` | required | The declaration, from [`defineGristWidget()`](/docs/sdk/guide/typing#declare-once): access, columns, title and description (the page's title and meta tags), `reportUrl` (see [When something goes wrong](#when-something-goes-wrong)) and `languages` (see [In the widget's language](#in-the-widgets-language)). |
 | `Settings` | optional | The widget's settings fields. With it, Grist shows "Open configuration" for the widget, and `mountGristWidget()` draws a full-panel Settings view while the configuration is open ([Widget options](/docs/sdk/guide/widget-options#a-settings-view)). |
+| `FirstScreen` | optional | What the widget shows until it has a first column, made by `defineFirstScreen()` ([A first screen of your own](/docs/sdk/guide/column-mapping#a-first-screen-of-your-own)). |
 | `Alerts`, `LocalDevPage`, `ReleasePage` | optional | Replace the SDK's alerts or pages (see the options below). `export const Alerts = null` renders the widget alone. |
 
 ## `mountGristWidget(config)` [#mountgristwidgetconfig]
@@ -65,6 +66,7 @@ mountGristWidget({ App, options, dev: false })
 | `dev` | `false` | Pass `import.meta.env.DEV`. Outside Grist, it picks `LocalDevPage` over `ReleasePage`. |
 | `Alerts` | the SDK's alerts | Wraps the widget inside Grist, under the boundary. The default lists what needs the user's attention (column mapping, access level, failed writes, an unlinked section) above the widget. `null` renders the widget alone. |
 | `Settings` | none | The widget's settings fields, drawn in the SDK's Settings view while the configuration is open; `hasCustomOptions` then defaults to `true`. |
+| `FirstScreen` | none | Shown until the widget has a first column, instead of "Map your columns". |
 | `LocalDevPage` | the SDK's page | Shown outside Grist on the dev server: it points at `pnpm test` and the `dev` loop. |
 | `ReleasePage` | the SDK's page | Shown outside Grist on a deployed URL: links to every channel and version, and the URL to paste into Grist. Receives `{ channel }`. |
 | `root` | `"#root"` | The element to render into, or its selector. |
@@ -75,7 +77,9 @@ The default pages and alerts name the widget after the page's `<title>`, and
 style themselves with shadcn's CSS variables (`--background`, `--foreground`,
 `--border`, `--radius`, …) with neutral fallbacks, so they follow the widget's
 theme without depending on its Tailwind config. They only surround the
-widget: nothing inside `App` is styled by the SDK.
+widget: inside `App`, the SDK sets those variables from
+[Grist's theme](/docs/sdk/guide/linking-and-theme#theme) and styles nothing
+else.
 
 ## When something goes wrong [#when-something-goes-wrong]
 
@@ -87,8 +91,9 @@ Inside Grist, two things show when the widget has a problem:
   error stays uncaught: the console shows it, and a `renderWithGrist` test
   of a widget that throws still fails.
 
-Both link "Report a problem" when the declaration has a `reportUrl`, an http
-or https URL that opens in a new tab: an issue form, say, prefilled with the
+Both link "Report a problem" when the declaration has a `reportUrl`, and so
+does "About this widget", under the settings of a widget that has some. It is
+an http or https URL that opens in a new tab: an issue form, say, prefilled with the
 widget and its version.
 
 ```ts
@@ -206,8 +211,10 @@ await screen.findByText("Hello from Grist")
 The page keeps `light` or `dark` on `<html class>`, which Tailwind's `dark:`
 variant (and shadcn's tokens) read.
 
-- **Inside Grist**, the widget follows Grist's theme. Until Grist has sent
-  it, the OS setting applies.
+- **Inside Grist**, the widget follows Grist's theme, its colours included,
+  set as shadcn's variables on `<html style>`: see
+  [Theme](/docs/sdk/guide/linking-and-theme#theme). Nothing is drawn until
+  Grist has sent it; a host that sends none gets the OS setting.
 - **Outside Grist**, the OS setting applies by default. A choice made with
   `setTheme()` is saved in `localStorage`, and the `d` key switches between
   light and dark (except while typing in a field).
@@ -242,9 +249,9 @@ the system theme instead of throwing.
 
 A widget's deploy pipeline publishes the same build at its root and at
 `/latest/`, a preview at `/dev/`, and each release at `/v<version>/`, with a
-`versions.json` listing the releases. The widget catalog serves the newest
-release of each major, at `/<version>/` and at `/v<major>/`, its install
-URL. These helpers serve a page shown outside Grist, such as a custom
+`versions.json` listing the releases. The widget catalog serves a widget's
+newest release at `/v0/`, its install URL for good.
+These helpers serve a page shown outside Grist, such as a custom
 `ReleasePage`. The default one says, on `/dev/`, not to paste that URL into
 a document: it follows every change before its release.
 

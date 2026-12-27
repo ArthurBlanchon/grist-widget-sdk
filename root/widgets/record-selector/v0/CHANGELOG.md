@@ -2,6 +2,16 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.18.0 (2026-12-27)
+
+### Patch Changes
+
+- d75f818: A title and a subtitle are written as Grist writes them: `2026-11-04`, no longer "Nov 4, 2026", and the search looks for that. A cell hidden from you or in error is shown as such, no longer as "Untitled".
+- 42c61cd: A gear opens the widget's settings, which end with its version and "Report a problem". They were only in Grist's creator panel.
+- d75f818: From Grist 1.7.22 on, the widget can be saved in your document: give it full access for a moment, then click "Save in the document" in its settings. It gives the access back, works without our site, and keeps its version until someone installs a newer one; a dot on its gear says when one changes something in it. Its settings return it to its address. [More](https://gristwidgets.com/docs/use#saved-in-your-document).
+- 0f4ac2a: The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under "Theme", in the Kanban board's settings for example.
+- d75f818: A message at the top no longer pushes the widget's bottom out of view.
+
 ## 0.4.0 (2026-12-25)
 
 - A row's title and subtitle are written as you read them: a date in your language, a toggle as Yes or No, a number with your decimal mark and no thousands separator, a list's items with commas.

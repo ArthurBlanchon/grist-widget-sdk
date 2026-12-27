@@ -2,10 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-z/DDRGyTbXGWcyOMZ9nafjO97JWObun2n6iT/yAp93g='; base-uri 'none'; form-action 'none'">
-<title>Newer version</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RZCKbuMNapjY0nNV9YGyu+aH6X1sBllZEVpfO7c4H4o='; base-uri 'none'; form-action 'none'">
+<title>Moved</title>
 <meta name="robots" content="noindex">
-<script>location.replace("../v0/" + location.search + location.hash)</script>
+<script>new ResizeObserver(([{ contentRect }], size) => {
+  if (!contentRect.width) return
+  size.disconnect()
+  location.replace("../v0/" + location.search + location.hash)
+}).observe(document.documentElement)</script>
 </head>
-<body><p>A newer version replaced this one: <a href="../v0/">open it</a>.</p></body>
+<body><noscript><p>This widget is now <a href="../v0/">at one address</a>.</p></noscript></body>
 </html>

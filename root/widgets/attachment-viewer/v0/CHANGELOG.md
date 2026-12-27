@@ -2,6 +2,19 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.18.0 (2026-12-27)
+
+### Patch Changes
+
+- d75f818: After a click on a client who has no row yet, the widget says that no row is selected: it went on showing the previous client's files. Linked to the Chart builder, it shows the files of the first row of the bar that you click.
+- d75f818: The "Viewer" and "Gallery" buttons change the view for you only, and for now. What the widget opens on, for everyone, is in its settings (the gear).
+- d75f818: Files that the access rules hide from you are said to be hidden, where the widget said that the row had none.
+- 0f4ac2a: The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under "Theme", in the Kanban board's settings for example.
+- d75f818: The widget's settings open from its gear too. Each can go back to its default, says why it refuses a value, and keeps what you type when you click elsewhere. They end with "Report a problem".
+- d75f818: A message at the top no longer pushes the widget's bottom out of view.
+- d75f818: In a document with access rules, everyone who can open a file sees its name. Only an owner did: the others read `#7`.
+- d75f818: Once the widget has full access, its page can reach only your document's Grist server and the site it comes from. It could reach any server until now, and still can on a Grist whose API and pages have two addresses.
+
 ## 0.3.3 (2026-12-25)
 
 - In the gallery, a file that isn't an image shows an icon and its type (PDF, XLSX), where its tile said "File". Nothing else changes: the tiles and the previews are now the catalog's shared components, the ones the Record editor's files field uses.

@@ -2,6 +2,19 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.18.0 (2026-12-27)
+
+### Patch Changes
+
+- d75f818: A merge no longer loses data without a word. It is refused when a cell it would delete is hidden from you or in error, and shown again when someone changed the rows while you were confirming. An empty reference in the row kept is filled from the deleted one, as its other blank cells are. When a whole part of the document is hidden from you, the confirmation says that something there may be lost.
+- d75f818: Rows that aren't duplicates are no longer offered as such: 50 and -50, two cells hidden from you, two errors. Numbers, dates and toggles are compared exactly, in Approximate too; case, accents and punctuation still don't count in a text.
+- d75f818: The column report no longer calls a reference broken when its row is only hidden from you: it counts "References to a missing or hidden row". A number or a date is written as its column shows it in the table.
+- 42c61cd: A gear opens the widget's settings, which end with its version and "Report a problem". They were only in Grist's creator panel.
+- 42c61cd: From Grist 1.7.22 on, the widget saves itself in your document when you give it full access, and says so. It then works without our site, and keeps its version until someone installs a newer one; a dot on its gear says when one changes something in it. Its settings return it to its address, as does one Undo right after. A widget installed before stays at its address until you click "Save in the document" in its settings. [More](https://gristwidgets.com/docs/use#saved-in-your-document).
+- 0f4ac2a: The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under "Theme", in the Kanban board's settings for example.
+- d75f818: When Grist refuses a change, the reason is in your language: a read-only document, a hidden cell, a cell changed meanwhile, a row that is gone. It no longer pushes the widget's bottom out of view.
+- 2d069f7: The columns that Grist fills in by itself, such as "Created by", are no longer left out, and everyone sees the columns in the order of a new view of the table.
+
 ## 0.5.0 (2026-12-25)
 
 - In a group, each row's keys are written as you read them: a date in your language, a toggle as Yes or No, a number with your decimal mark, a list's items with commas, and "(blank)" for an empty one.

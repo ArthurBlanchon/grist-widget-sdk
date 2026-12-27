@@ -5,109 +5,90 @@ Pure functions, exported from `grist-widget-sdk` (the user actions from
 
 ## Cells [#cells]
 
-### `tableDataToRows(columnar)` [#tabledatatorowscolumnar]
+### `readGristCell(raw, type?)` [#readgristcellraw-type]
 
-Turns a column-oriented payload (`fetchRows({ columnar: true })`:
-`{ id: [1, 2], Name: ["a", "b"] }`) into rows (`[{ id: 1, Name: "a" }, …]`),
-in the order of the `id` column.
+What a cell holds, whichever way Grist sent it: as it is stored (the REST API),
+or encoded with its kind (`cellFormat: "typed"`). `type`
+is its column's, as `listColumns()` gives it. It returns a `GristCell`, told
+apart by its `kind`:
 
-```tsx
-import { tableDataToRows } from "grist-widget-sdk"
+| `kind` | What it has |
+| --- | --- |
+| `text`, `number`, `bool` | `value` |
+| `date` | `value`: the day, `"2026-01-05"` |
+| `datetime` | `value`: a `Date`; `timezone`: its column's |
+| `list`, `dict` | `value`: an array, or an object, of cells |
+| `ref`, `refs` | `value`: the row's id, or an array of them; `table`, `""` where Grist before 1.7.12 doesn't say it; `shown`: what the column shows for them, when it was read (for `refs` an array, of one item when the whole list is an error or hidden) |
+| `empty` | nothing: an empty text or list, no row |
+| `hidden` | nothing: the access rules hide the cell |
+| `misfit` | `text`: what the column doesn't take, `"soon"` in a Date column |
+| `error` | `name` and `message`: its formula failed |
+| `pending` | nothing: Grist hasn't computed it yet |
 
-const rows = tableDataToRows<{ Name: string }>({ id: [1, 2], Name: ["Ada", "Grace"] })
-// [{ id: 1, Name: "Ada" }, { id: 2, Name: "Grace" }]
-console.log(rows[0]?.Name)
-```
-
-### `decodeGristValue(value, column?)` [#decodegristvaluevalue-column]
-
-Decode a single cell from its wire format into a JS value.
-
-```tsx
-import { decodeGristValue } from "grist-widget-sdk"
-
-decodeGristValue(1717599600, { type: "DateTime:Europe/Paris" })
-// → a Date, with the column's time zone: date.timezone === "Europe/Paris"
-
-decodeGristValue(["L", 1, 2], { type: "RefList:Tasks" })
-// → [1, 2]
-
-decodeGristValue(["E", "TypeError", "expected number"], { type: "Numeric" })
-// → { __error: true, type: "TypeError", message: "expected number" }
-
-decodeGristValue(["O", { n: 3, day: ["d", 0] }])
-// → { day: a Date, n: 3 }, a formula's dict
-
-decodeGristValue(["C"], { type: "Text" })
-// → { __censored: true }, a cell the document's access rules hide
-```
-
-If `column` is omitted, the codec applies type-inference based on the tag.
-
-Give it a cell as Grist stores it (from `docApi.fetchTable`, or a read with
-`keepEncoded`), not one the plugin API already decoded: a decoded list of one
-choice, `["C"]`, would read as a hidden cell. Tell a marker by what it has
-(`"__ref" in value`), not by what it lacks: an object can also be a formula's
-dict.
-
-### `encodeGristValue(value, column)` [#encodegristvaluevalue-column]
-
-Inverse — turn a JS value into the wire format Grist expects.
+Only a value has a `value`, so a hidden cell or an error is never taken for
+data:
 
 ```tsx
-import { encodeGristValue } from "grist-widget-sdk"
+import { readGristCell } from "grist-widget-sdk"
 
-encodeGristValue(new Date(), { type: "DateTime:UTC" }) // → epoch seconds
-encodeGristValue([1, 2], { type: "RefList:Tasks" })    // → ["L", 1, 2]
+const due = readGristCell(1767571200, "Date") // { kind: "date", value: "2026-01-05" }
+const late = due.kind === "date" && due.value < "2026-02-01" // true
+
+readGristCell("soon", "Date")                 // { kind: "misfit", text: "soon" }
+readGristCell(["L", "Red"], "ChoiceList")     // { kind: "list", value: [{ kind: "text", value: "Red" }] }
+readGristCell(["C"], "ChoiceList")            // { kind: "hidden" }
+console.log(late)
 ```
 
-### `isGristCellError(value)` [#isgristcellerrorvalue]
+The rows of `useGrist()` are read already: use it for what comes another way,
+the REST API or a user action. A cell as it is
+stored needs its column's own type, from `listColumns()`: a type as a widget
+declares it, `"Date,DateTime"` or `"DateTime"`, doesn't say whether
+`1767571200` is a day or an instant, nor in which time zone.
 
-True when `value` is a formula error in Grist's stored form, the
-`["E", type, message?]` tuple that `fetchRows(tableId)` gives. In the
-section's decoded rows (`w.record`, `w.records`), a formula error is a
-`RaisedException` and a list can start with `"E"`: use
-`checkGristCell(type, value, { encoded: false })` there.
+### `gristCellText(cell, column?, settings?)` [#gristcelltextcell-column-settings]
+
+A cell as Grist's own grid writes it, for a card's line, a list, a search, a
+letter. `column` says how its column writes numbers and dates, as
+`listColumns()` gives it: `{ type, widgetOptions }`, and in `shows` the same of
+the column a reference shows. Without it, a number is `1234.5` (`1234,5` in a
+French document), a date `2026-01-05`, a date and time `2026-01-05 2:30pm` on
+its column's clock. A hidden cell is `CENSORED`, an error `#ValueError`, an
+empty cell `""`.
+
+A reference that shows no column is `People[2]`, which takes `column` too:
+without it, a row of the widget's section may read `2`. Attachments, which the
+grid draws, are `2 files`, in the widget's language.
 
 ```tsx
-import { isGristCellError } from "grist-widget-sdk"
+import { gristCellText, readGristCell } from "grist-widget-sdk"
 
-function Total({ value }: { value: unknown }) {
-  return <span>{isGristCellError(value) ? "#ERROR" : String(value)}</span>
-}
+const column = { type: "Date", widgetOptions: { dateFormat: "DD/MM/YYYY" } }
+gristCellText(readGristCell(1767571200, column.type), column) // "05/01/2026"
 ```
 
-### `cellText(value, locale)` [#celltextvalue-locale]
+The document's locale and currency come from Grist, as for
+[typed text](#text-typed-for-a-cell); `settings` replaces them.
 
-A decoded cell as text, for wherever a cell is read rather than edited: a
-card's line, a merged letter, a search. A number and a date are written as
-`locale` writes them (the date on its UTC day), a list is joined with
-commas, `true` is "✓", and an empty cell or `false` is `""`. A formula's
-error (`#DIV/0!`) and a cell the access rules hide (`CENSORED`) are written
-as Grist's cell shows them, a formula's dict as JSON.
+A custom date format is written as Grist writes it, but for these tokens,
+which are left as they are typed: a locale's formats and weeks (`L`, `LT`,
+`w`, `gg`; the ISO weeks `W` and `GG` are written), ordinals other than `Do`,
+fractions of a second other than `SSS`, `k`, `X`, `x`, `zz`, eras (`N`, `y`),
+`YYYYY`, and a `\` escape. Some time zones have another short name than in
+Grist: `GMT+9` for `JST`.
 
-A date and time needs its column's time zone: a `Date` that carries a
-`timezone` is written with its time, on that clock
-(`11/30/2026, 9:30 PM`). `checkGristCell(type, value)` and
-`decodeGristValue(value, column)` add it from the column's type
-(`"DateTime:America/New_York"`), UTC when it names none; the dates Grist sends
-for a mapped column carry their column's. A `Date` without one is written as
-its UTC day.
+### `gristCellValue(cell, type?)` [#gristcellvaluecell-type]
+
+A cell's plain value, as `w.mappedRecord` gives it: a text, a number, a day, a
+`Date`, a list, a row's id. With its column's `type`, an empty cell is the
+column's empty value (`""`, `false`, `[]`). A cell that holds no value is `null`.
 
 ```tsx
-import { cellText, useWidgetLanguage } from "grist-widget-sdk"
+import { gristCellValue, readGristCell } from "grist-widget-sdk"
 
-function Line({ value }: { value: unknown }) {
-  const locale = useWidgetLanguage()
-  return <span>{cellText(value, locale)}</span> // 1234.5 → "1,234.5", or "1 234,5" in French
-}
+gristCellValue(readGristCell(["L", "Red"], "ChoiceList")) // ["Red"]
+gristCellValue(readGristCell(null, "ChoiceList"), "ChoiceList") // []
 ```
-
-It takes the section's decoded rows (`w.record`, `w.mappedRecords`), not the
-stored form `fetchRows(tableId)` gives: decode that first with
-`decodeGristValue(value, column)`. The column matters: without it a stored
-date is a number, and is written as one. A reference decoded this way is an
-object naming a row, not text: look that row up, and write its cell.
 
 ### `normalizeGristChoiceListEntries(widgetOptions)` [#normalizegristchoicelistentrieswidgetoptions]
 
@@ -125,6 +106,31 @@ import { resolveGristFormulaKind } from "grist-widget-sdk"
 
 resolveGristFormulaKind({ type: "Numeric", isFormula: true, formula: "$Price * $Qty" }) // "computed"
 resolveGristFormulaKind({ type: "Text", isFormula: false })                              // "none"
+```
+
+## A failed call [#a-failed-call]
+
+### `gristErrorText(error)` [#gristerrortexterror]
+
+Why a call to Grist failed, for a person to read, in the widget's language:
+
+- "This document is open read-only.";
+- "Someone changed it meanwhile (Status).", for a write given `seen`;
+- "The row isn't in the table any more.";
+- "The document's access rules hide it from you (Status).", or "don't allow
+  it".
+
+Anything else is in Grist's words, which are in English. `error.message` is
+always in English, with more detail: what the cell holds now, the row's number,
+the kind of rule that refused.
+
+```tsx
+import { gristErrorText, useGrist } from "grist-widget-sdk"
+
+export function useSave(show: (problem: string) => void) {
+  const w = useGrist()
+  return (id: number) => w.table.update({ id, fields: { Done: true } }, { alert: false }).catch((err) => show(gristErrorText(err)))
+}
 ```
 
 ## Links [#links]
@@ -148,37 +154,6 @@ import { httpUrl } from "grist-widget-sdk"
 httpUrl(" https://example.com/a b ") // "https://example.com/a%20b"
 httpUrl("javascript:alert(1)")       // undefined
 ```
-
-## Attachments [#attachments]
-
-| Symbol | Purpose |
-| --- | --- |
-| `extractGristAttachmentIdsFromCell(cell)` | Every attachment id in an Attachments cell. |
-| `extractGristAttachmentId(cell)` | The first one. |
-| `gristAttachmentCellValue(id)` | The cell value for one file, `["L", id]`. |
-| `gristAttachmentCellValues(ids)` | The cell value for several, `["L", ...ids]`. |
-| `mergeGristAttachmentCellValue(cell, newIds)` | The cell with `newIds` added, without duplicates. |
-
-```tsx
-import {
-  extractGristAttachmentId,
-  extractGristAttachmentIdsFromCell,
-  gristAttachmentCellValue,
-  gristAttachmentCellValues,
-  mergeGristAttachmentCellValue,
-} from "grist-widget-sdk"
-
-const cell = ["L", 12, 13]
-const ids = extractGristAttachmentIdsFromCell(cell)  // ["12", "13"]
-const cover = extractGristAttachmentId(cell)          // "12": the first file
-const one = gristAttachmentCellValue(14)              // ["L", 14]
-const both = gristAttachmentCellValues([12, 13])      // ["L", 12, 13], ready to write
-const more = mergeGristAttachmentCellValue(cell, [13, 14]) // ["L", 12, 13, 14]
-console.log(ids, cover, one, both, more)
-```
-
-Downloading and uploading need the document's REST API: `useGrist()`'s
-`getAttachmentUrl`, `fetchAttachmentBlob` and `uploadAttachment`.
 
 ## User actions [#user-actions]
 
@@ -235,38 +210,90 @@ async function reorganise(w: UseGristResult) {
 For other actions, write the tuple: `applyActions` takes any
 `GristUserActionTuple`.
 
-## Typed reads [#typed-reads]
+## Text typed for a cell [#text-typed-for-a-cell]
 
-### `checkGristCell(type, value, options?)` [#checkgristcelltype-value-options]
+### `parseGristInput(column, text, settings?)` [#parsegristinputcolumn-text-settings]
 
-`{ ok: true, value }`, the value a Grist type promises (`"Numeric"`,
-`"Ref:Tasks"`, `"Text,Ref"`…), or `{ ok: false, message }`. `useGrist()`
-checks the mapped cells with it; use it for data read another way. See
-[Typed reads](/docs/sdk/guide/typing).
+What a person typed in a box, read as Grist's own cell would read it:
+`{ ok: true, value }`, the value to write, or `{ ok: false, issue }`. `column`
+is one `listColumns()` gives; only its type, and the currency and date format
+of its settings, are read.
 
-`options.encoded` says which form a list is in, since a ChoiceList's first
-choice can be `"L"`, the tag of an encoded list:
-- `false`: decoded, as `w.record`, `w.records`, `fetchRows()` and
-  `fetchRows(tableId, { columns })` give it. A formula error is then a
-  `RaisedException` (or, with `columns`, `{ __error: true, type }`), and a
-  list starting with `"E"` is a list;
-- `true`: Grist's stored form, as `fetchRows(tableId)` gives it without
-  `columns`;
-- omitted: a list starting with `"L"` is taken as encoded, and one
-  starting with `"E"` as an encoded formula error.
+```tsx
+import { parseGristInput } from "grist-widget-sdk"
 
-In a type that accepts both a ChoiceList and a RefList, `encodeGristCell`
-wraps an empty `["L"]`: it can't be told from the one choice `"L"`.
+const amount = { type: "Numeric" }
+parseGristInput(amount, "1,234") // { ok: true, value: 1234 } in an English document, 1.234 in a French one
+parseGristInput(amount, "26%") // { ok: true, value: 0.26 }
+parseGristInput({ type: "Int" }, "1.5") // { ok: false, issue: "notInteger" }
+parseGristInput({ type: "Date" }, "March 16, 2026") // { ok: true, value: "2026-03-16" }
+parseGristInput({ type: "DateTime:Europe/Paris" }, "2026-03-16 14:30") // a Date, 13:30 UTC
+```
 
-### `encodeGristCell(type, value)` [#encodegristcelltype-value]
+- **A number** has the document's separators, digits, percent sign and
+  parentheses, and the currency of the column or the document. Grist gives a
+  widget US dollars both for a document set to them and for one that names no
+  currency: the locale's currency is read then. To read dollars in another
+  country's locale, set them on the column.
+- **A date** is read as the browser's date box gives it (`2026-03-16`), then in
+  the column's format, then with its month in English words. `3/4/2026` in a
+  column with no format of its own isn't guessed: `notDate`. Its value is the
+  day, `"2026-03-16"`. A date and time is read on its column's time zone's clock
+  (UTC when it names none), and is a `Date`. A time followed by its zone's
+  abbreviation (`14:30 CET`) and a column format with a weekday are `notDate`.
+- **Nothing typed** is `null`, an empty cell (`false` in a Bool column). A
+  Text, Choice or Any column takes the text as it is. A reference, a list or
+  an attachment isn't typed: `unsupported`.
 
-The reverse: a value as Grist stores it in a column of that type. Lists
-become `["L", ...]`, a `Date` for a Date or DateTime column becomes seconds, a
-`Reference` for a Ref column its row id; anything else, or a RefList or
-Attachments list already encoded, passes through. A ChoiceList value is
-always read as its choices, so a first choice `"L"` is kept:
-`encodeGristCell("ChoiceList", ["L", "M"])` gives `["L", "L", "M"]`. Give
-it the choices, never a list already encoded. `mapBack` encodes with it;
-use it for a write that doesn't go through `mapBack`, since Grist stores a
-bare list as an error cell.
-See [Write data](/docs/sdk/guide/writing-data#any-table-under-its-own-column-ids).
+`issue` is `notNumber`, `notInteger`, `notDate`, `notBool` or `unsupported`, or
+says that Grist would store the value but not as one its formulas can use:
+`integerOutOfRange` past 32 bits, `dateOutOfRange` before the year 1 or after 9999.
+
+Grist writes the document's locale and currency in the widget's address, so
+they are known at once, at any access level. A widget [saved in the
+document](/docs/sdk/guide/saved-in-the-document) has no address:
+`listColumns()` reads them there, with the columns. Give `settings`
+(`{ locale: "fr-FR", currency: "EUR" }`) to read text for another document.
+Where they aren't known (outside Grist, or `settings` is `null`), only a
+number as code writes it is read, `1234.5`: a separator is refused, never
+guessed.
+
+### `gristInputText(column, value, settings?)` [#gristinputtextcolumn-value-settings]
+
+The reverse: a cell's value as the text to put in the box, which
+`parseGristInput` reads back as the same value. A number is written with the
+document's decimal sign and nothing else (`1234,5` in French), as Grist's own
+cell opens it. A date is written as the browser's date boxes take it:
+`2026-03-16`, or `2026-03-16T14:30` on its column's clock. The hour a clock
+repeats when it goes back is read as its first: write only the boxes a person
+changed.
+
+`value` is a cell's `value`, or one `parseGristInput` read. A list isn't for a
+box. To show any cell rather than edit it, use `gristCellText`.
+
+```tsx
+import { gristInputText } from "grist-widget-sdk"
+
+gristInputText({ type: "Numeric" }, 1234.5) // "1234.5", or "1234,5" in a French document
+```
+
+## The document's language, currency and clock [#the-documents-language-currency-and-clock]
+
+### `gristDocumentSettings()` [#gristdocumentsettings]
+
+For a widget that writes its own numbers and days: `{ locale, currency,
+timezone }`, such as `"th-TH"`, `"THB"` and `"Asia/Bangkok"`. The browser's
+language and clock may be others: today there isn't always the day Grist's
+`TODAY()` gives.
+
+```tsx
+import { gristDocumentSettings } from "grist-widget-sdk"
+
+const { locale, timezone } = gristDocumentSettings() ?? {}
+const today = new Intl.DateTimeFormat(locale, { timeZone: timezone, dateStyle: "long" }).format(new Date())
+```
+
+When the document names no currency, or US dollars, `currency` is the
+locale's own: Grist tells a widget the same for both. The function gives
+`null` outside Grist, and in a widget [saved in the document](/docs/sdk/guide/saved-in-the-document) until
+its first `listColumns()`, which takes full access.

@@ -2,7 +2,7 @@
 
 
 - **Use widgets**
-- [Install a widget](/docs/use): Add a catalog widget to a Grist document: its install URL, its columns, the versions it follows, and what it does with your data.
+- [Install a widget](/docs/use): Add a catalog widget to a Grist document: its install URL, its columns, the version it opens, and what it does with your data.
 - [A self-hosted Grist](/docs/use/self-hosted): Offer the catalog's widgets in a self-hosted Grist's custom widget gallery, next to Grist Labs' own.
 - [For organisations](/docs/use/organisations): What an organisation running Grist needs to know before offering these widgets: where they are served from, what they do with data, what keeps them available.
 
@@ -13,13 +13,14 @@
 - **Build: guides**
 - [SDK](/docs/sdk): Add grist-widget-sdk to an existing Vite or Next.js project, then the core hooks every widget uses.
 - [Declare and map columns](/docs/sdk/guide/column-mapping): Name the columns a widget needs in its declaration, let the person map their own columns to them, then read and write under your names.
-- [Typed reads](/docs/sdk/guide/typing): Mapped records typed from the widget's declaration and checked cell by cell, with read-only access.
+- [Typed reads](/docs/sdk/guide/typing): Mapped records typed from the widget's declaration, and the cell behind each value, with read-only access.
 - [Read data](/docs/sdk/guide/reading-data): Read the selected row and the section's rows as Grist updates them, and fetch other tables when the widget needs them.
 - [Write data](/docs/sdk/guide/writing-data): Write rows under the declared names, write any table under its own column ids, change the schema, and show the write's status.
 - [Errors and alerts](/docs/sdk/guide/error-handling): Where a widget's problems show: the screens before it renders, the alerts above it, a failed call, a cell that doesn't fit, and a widget that stops working.
 - [Attachments & REST](/docs/sdk/guide/attachments-and-rest): Reach data the plugin API withholds directly -- attachment bytes, SQL, REST -- via a pre-authenticated fetch.
 - [Widget options](/docs/sdk/guide/widget-options): Persisting per-section settings -- filters, view modes, preferences -- in a Grist widget's own JSON store.
 - [Widget linking & theme](/docs/sdk/guide/linking-and-theme): How a selector widget drives another widget's cursor, and how a widget adopts the document's theme.
+- [A widget saved in the document](/docs/sdk/guide/saved-in-the-document): Save a widget in the document instead of its address, what the browser then refuses it, and what to do instead.
 - [Emulator](/docs/emulator): Test widgets without a live Grist document: the emulator behind renderWithGrist and smokeTestWidget.
 - [Test a widget](/docs/emulator/testing): Run widget tests against an in-process plugin-API emulator, with no live Grist document needed.
 - [Performance](/docs/sdk/guide/performance): How useGrist() re-renders, and how to keep a widget fast.
@@ -34,7 +35,7 @@
 - [useGrist](/docs/sdk/api/use-grist): The widget's one object for Grist: connection, records, mapping, writes, options, linking and REST.
 - [useGristSchema](/docs/sdk/api/use-grist-schema): Reference for the hook that snapshots a Grist document's schema, and optionally its data.
 - [`<GristWidgetProvider>` and `<GristBoundary>`](/docs/sdk/api/provider-boundary): The two components at a widget's root: the connection to Grist, and what shows until the widget can run.
-- [Helpers](/docs/sdk/api/helpers): The SDK's pure functions: cells, links, attachments, user actions, typed reads, page metadata.
+- [Helpers](/docs/sdk/api/helpers): The SDK's pure functions: cells, links, user actions, typed text.
 - [Types](/docs/sdk/api/types): Index of every TypeScript type `grist-widget-sdk` exports, organized by area.
 - [Mounting a widget](/docs/sdk/api/app): Reference for grist-widget-sdk/app: mountGristWidget(), the inside- and outside-Grist pages, the light/dark theme, and the deploy channel helpers.
 - [Emulator & testing](/docs/emulator/api): Reference for the emulator's public and testing subpaths, used to run widgets without a real Grist document.

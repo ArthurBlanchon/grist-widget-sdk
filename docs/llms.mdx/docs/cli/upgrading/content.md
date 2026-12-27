@@ -9,7 +9,7 @@ four groups:
 | The SDK | `grist-widget-sdk`, `create-grist-widget` (the deploy command) | [`create-grist-widget update`](#sdk-updates): one pull request into `dev` |
 | Other dependencies and workflow actions | React, Vite, `actions/checkout` | [Dependabot pull requests](#dependency-updates), on `dev` |
 | Compiler settings | what `tsconfig.app.json` and `tsconfig.node.json` extend from `grist-widget-sdk` | With `grist-widget-sdk`'s own updates |
-| [The template's files](#the-templates-files) | `src/main.tsx`, `.github/workflows/*.yml`, `vite.config.ts`, `eslint.config.js` | [`create-grist-widget upgrade`](#template-changes), on `dev` |
+| [The template's files](#the-templates-files) | `src/main.tsx`, `.github/workflows/*.yml`, `vite.config.ts`, `oxlint.config.ts` | [`create-grist-widget upgrade`](#template-changes), on `dev` |
 | Your widget | `src/app/`, `src/components/ui/`, `src/index.css`, and everything else you add | Never touched, except the [renamed SDK names](#renamed-sdk-names) `upgrade` rewrites |
 
 ## SDK updates [#sdk-updates]
@@ -68,9 +68,6 @@ against `dev`:
   `@vitejs/plugin-react` only builds against its own Vite major),
 - one for the GitHub Actions your workflows use.
 
-TypeScript 7 is held back: `typescript-eslint` doesn't support it yet, so
-`pnpm lint` would fail on every pull request proposing it.
-
 A version is only proposed once it is a week old, which leaves time for a
 broken or compromised release to be pulled. Each pull request runs
 `.github/workflows/ci.yml` (`pnpm lint`, `pnpm test`, `pnpm build`), so you
@@ -95,13 +92,10 @@ Without the version bump nothing is published.
 
 A few things to know:
 
-- **`create-grist-widget` gets a pull request of its own.** Merging it
-  updates the deploy command; the template's other files come with
-  [`upgrade`](#template-changes), which you run on `dev` once it's merged.
 - **`grist-widget-sdk` is still 0.x**, where a minor bump (0.3 → 0.4) may
-  break things. Dependabot widens your `^0.3.x` range for it, so read the
+  break things: read the
   [SDK changelog](https://github.com/ArthurBlanchon/grist-widget-sdk/blob/main/packages/core/CHANGELOG.md)
-  before merging that one.
+  before you release its update.
 - **Security updates target `main`.** GitHub ignores `target-branch` for
   them. After merging one, merge `main` back into `dev` (`git switch dev && git merge main`)
   and release it with your next version bump.
@@ -122,7 +116,7 @@ them as they are: [`upgrade`](#template-changes) rewrites them.
   rulesets `protect` applies:
   `.github/rulesets/main.json`, `.github/rulesets/dev.json`,
   `.github/rulesets/tags.json`
-- `vite.config.ts`, `tsconfig.json`, `eslint.config.js`, `.prettierrc`,
+- `vite.config.ts`, `tsconfig.json`, `oxlint.config.ts`, `.prettierrc`,
   `.prettierignore`
 - `AGENTS.md`, `CLAUDE.md`
 
@@ -156,8 +150,11 @@ version your widget depends on, and leaves the widget's own files alone.
 <Steps>
 <Step>
 **Update `create-grist-widget`** on `dev`: [`create-grist-widget update`](#sdk-updates)
-does it, with the next step, in one pull request. By hand: run
-`pnpm update grist-widget-sdk create-grist-widget` and commit.
+does it, with the next step, in one pull request. By hand, run
+`pnpm add grist-widget-sdk@<version>` and
+`pnpm add -D create-grist-widget@<version>`, and commit. Take a version at
+least a day old: pnpm doesn't wait for one it is given. `pnpm update` stops
+before the next minor version.
 </Step>
 
 <Step>
@@ -170,8 +167,7 @@ pnpm typecheck && pnpm lint && pnpm test
 git diff
 ```
 
-`pnpm exec` runs the version your widget depends on, which pnpm only
-installed once it was a day old. `upgrade` refuses to run on `main`, with
+`pnpm exec` runs the version your widget depends on. `upgrade` refuses to run on `main`, with
 uncommitted changes, or on a widget [still in `src/App.tsx`](#widgets-scaffolded-before-srcapp).
 It also refuses to overwrite something of the widget's own:
 
@@ -230,19 +226,17 @@ same:
 | --- | --- |
 | `useGristContext()` | `useGrist()` |
 | `w.isReady`, `!w.isReady` | `w.status === "ready"`, `w.status !== "ready"` |
-| `fetchTableRows(tableId, options)` | `fetchRows(tableId, options)` |
-| `fetchSelectedTable()` | `fetchRows({ columnar: true })` |
 | `fetchTable(tableId)` | `fetchRows(tableId, { columnar: true })` |
 | `import { gristAddColumnAction, … } from "grist-widget-sdk"` | `… from "grist-widget-sdk/actions"` |
 
 It only rewrites files that import `grist-widget-sdk`, and not comments.
 What it can't rewrite safely it lists by file and line, to change by hand:
 `isAvailable` (read `status`), a flag taken out by destructuring
-(`const { isReady } = w`), a reader called with options, `useGrist(options)`
+(`const { isReady } = w`), `fetchTable()` called with options, `useGrist(options)`
 (declare the options with `defineGristWidget()` and call `widget.useGrist()`),
 `useGristSchema()` given connection options, and `renderWithGrist(ui)`
 without `widget` (in any file importing the SDK, test files included).
-It also lists the names 0.8 took out of the public API, with what to do:
+It also lists the names taken out of the public API since, with what to do:
 
 | Name | Instead |
 | --- | --- |
@@ -250,6 +244,11 @@ It also lists the names 0.8 took out of the public API, with what to do:
 | `entryProps` (`grist-widget-sdk/app`) | Pass the entry module to `mountGristWidget(entry)` or `smokeTestWidget(entry)` |
 | `resolveMappings` (`grist-widget-sdk/emulator`) | Read the widget's mappings with `w.mappings` |
 | `enrichEmulatorColumnMetadata` (`grist-widget-sdk/emulator`) | Nothing: `createGristEmulator()` completes each column's metadata |
+| `extractGristAttachmentId`, `extractGristAttachmentIdsFromCell`, `gristAttachmentCellValue`, `gristAttachmentCellValues`, `mergeGristAttachmentCellValue`, `GristEncodedAttachmentList` | An Attachments cell holds the list of its files' ids: read it in `w.mappedRecord` or a row's `cells`, and give the list, `[...Photos, firstId]`, to `w.updateRecord` or `w.table`. In `applyActions` alone, write `["L", ...ids]`: a bare list would be stored as an error |
+| `fetchTableRows(tableId)`, `fetchSelectedTable()`, `tableDataToRows(…)`, `GristRowRecord`, `FetchRowsOptions` | `fetchRows(tableId)`, `fetchRows()`: each row is a `GristRow`, `{ id, cells }` |
+| `checkGristCell`, `decodeGristValue`, `isGristCellError`, `cellText`, and the types `GristCellCheck`, `GristDecodedValue`, `GristEncodedError` | [`readGristCell`](/docs/sdk/api/helpers#cells) says what a cell holds, `gristCellValue` its value, `gristCellText` its text |
+| `encodeGristCell`, `encodeGristValue` | Give the value to `w.updateRecord` or `w.table`, which store it for its column's type |
+| `mapBack(…)`, in a file that calls `applyActions` | Give what it returns to `w.table`: `applyActions` would store a list as an error |
 
 `pnpm typecheck` afterwards checks the result.
 
@@ -265,7 +264,7 @@ with one declaration, when convenient:
 export const widget = defineGristWidget({ ...GRIST_OPTIONS, ...WIDGET_METADATA })
 ```
 
-then use `widget.useGrist()` where the widget called `useGrist<TRow, TMapped>()`.
+then use `widget.useGrist()` where the widget called `useGrist<…>()`.
 
 ### Widgets without `create-grist-widget` in their dependencies [#widgets-without-create-grist-widget-in-their-dependencies]
 

@@ -28,9 +28,9 @@ emulator.dispose()
 `document` must be a complete `GristReplicaDocument` (see
 [Replica document](/docs/sdk/design/replica-document)). Validate untrusted
 input first with `parseDocument(json)` (throws) or `safeParseDocument(json)`.
-An action on a row that doesn't exist, or one the emulator doesn't support,
-throws an `EmulatorActionError` carrying the action. An unknown table or
-malformed arguments throw a plain `Error`.
+An action Grist would refuse (a row, a column or a table that doesn't exist,
+a formula's cell) throws an `EmulatorActionError` carrying the action, with
+Grist's own message.
 
 ```tsx
 import { createGristEmulator, EmulatorActionError, parseDocument, presets, safeParseDocument } from "grist-widget-sdk/emulator"
@@ -48,6 +48,21 @@ try {
 }
 emulator.dispose()
 ```
+
+## How close to Grist it is [#how-close-to-grist-it-is]
+
+A cell goes through what Grist does to it: a value written is converted to
+its column's type (`"12"` in a Numeric column is `12`; `"soon"` in a Date one
+stays that text), a new row has each type's empty cell, and a widget reads
+what Grist's plugin API gives it. The SDK's tests compare this with the
+answers recorded from a real Grist, at every change.
+
+What it doesn't model, it refuses with an error that starts with `Not modelled by the
+emulator`: `parseStrings` on a text for a number, a date, a list or a
+reference, a change of a column's type, and the user actions it doesn't
+know. A write that is refused changes nothing, as in Grist. It has no access rules, so
+every row and column is there, and it computes no formula but `formulaFn`
+and what a reference shows. Check these in a real Grist (`pnpm e2e:grist`).
 
 ## Driving it [#driving-it]
 
@@ -106,11 +121,12 @@ A thin wrapper over `@testing-library/react`'s `render`. Adds:
 type RenderWithGristOptions = RenderOptions & {
   /** The widget's declaration: rendered as mountGristWidget() does, every declared column mapped. */
   widget?: GristWidget
-  /** With widget: the rows, under the declared names, as typed reads give them. The first is selected. */
+  /** With widget: the rows, under the declared names, as mappedRecord gives them. The first is selected. */
   rows?: ReadonlyArray<Record<string, unknown>>
   /** The document open read-only, as for a viewer: writes fail as in Grist. */
   readOnly?: boolean
-  emulator?: CreateGristEmulatorOptions
+  /** The emulator's options. Without a `document`: a table made for `widget`, or else a blank one. */
+  emulator?: Partial<CreateGristEmulatorOptions>
   existing?: GristEmulator
 }
 ```

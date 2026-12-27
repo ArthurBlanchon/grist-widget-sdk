@@ -70,7 +70,7 @@ export default function App() {
     <header>
       Board
       {/* The widget's own way in; hidden on a read-only document. */}
-      {w.readOnly ? null : <button onClick={w.openConfiguration}>Settings</button>}
+      {w.readOnly ? null : <button onClick={w.openConfiguration}>Settings{w.updateAvailable ? " (update available)" : null}</button>}
     </header>
   )
 }
@@ -97,8 +97,11 @@ export function Settings() {
   the widget's own button calls `w.openConfiguration()`. Both set
   `w.configurationOpen`.
 - **The view fills the widget's panel,** which is often small: a
-  header with "Back to widget" on the left and "Settings" in the middle, then the fields,
-  scrolling. Escape goes back, the first field takes the focus, and the
+  header with "Back to widget" on the left, "Settings" in the middle and a line
+  that says they are for everyone who uses the section, then the fields,
+  scrolling, and last "About this widget", which links "Report a problem"
+  when the declaration has a
+  [`reportUrl`](/docs/sdk/api/app#when-something-goes-wrong). Escape goes back, the first field takes the focus, and the
   widget stays mounted under the view, so it keeps its state.
 - **Grist's Save.** Grist keeps what a widget writes to its options as a
   draft of the section, as it does for sort and filters: only its Save, at
@@ -158,7 +161,11 @@ export const widget = defineGristWidget({
 ```
 
 - The SDK keeps the version with the options, under `__version`, a
-  reserved key the widget never sees.
+  reserved key the widget never sees. So are `__theme`, the
+  [document's theme](/docs/sdk/guide/linking-and-theme#a-theme-for-one-document),
+  and `__updates`, whether to say when
+  [a newer version](/docs/sdk/guide/saved-in-the-document#a-newer-version) is
+  out, in every widget.
 - Options written under an older version reach `widgetOptions` migrated,
   each time they are read. Nothing is written on load.
 - The widget's writes (`setWidgetOptions`, `patchWidgetOptions`) carry the
@@ -187,7 +194,9 @@ renderWithGrist(<App />, { widget, emulator: { widgetOptions: { columns: "To do,
 
 ## Pitfalls [#pitfalls]
 
-- **Don't write on every keystroke.** Debounce, or write on blur.
+- **Don't write on every keystroke.** Debounce. On blur alone is late:
+  another page of the document chosen just after typing takes the widget
+  away, and the write with it.
 - **Don't store large data here.** Grist sends the options with every
   `onOptions` event; keep them under a few KB.
 - **Not a secrets store.** Anyone who can open the document can read them.

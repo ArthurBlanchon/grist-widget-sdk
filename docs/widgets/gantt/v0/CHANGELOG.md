@@ -2,6 +2,29 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.18.0 (2026-12-27)
+
+### Patch Changes
+
+- d75f818: Moving a bar writes the dates it shows. In Weeks, the scale the chart opens on unless you chose another, a moved bar could write dates a week off, and a bar resized after its dates had changed elsewhere put the old ones back: check the tasks that were moved with the mouse before this version. A bar now follows its row when the dates change in the table, and goes back when Grist refuses its new dates.
+- d75f818: A chart that you add proposes its columns. It finds a title, a start and an end in your table, and shows the chart they make, with your own rows. If one is wrong, pick another in its list: the chart follows. "Use these columns" keeps them, in one change that one Undo takes back, and nothing is written before it. A chart that already has its columns doesn't change.
+- d75f818: From Grist 1.7.22 on, the chart saves itself in your document as it keeps its columns, in the same change, and says so. It then works without our site, and keeps its version until someone installs a newer one; a dot on its gear says when one changes something in it. Its settings return it to its address. A chart installed before stays at its address until you click "Save in the document" in its settings. [More](https://gristwidgets.com/docs/use#saved-in-your-document).
+- d75f818: Every bar can be clicked and moved. On a line with several tasks, only the last one's could; a short bar couldn't, even alone. The panel that a click opens stays on its task, with what you typed, when another row is selected on the page, and the files in it are large enough to recognise.
+- d75f818: The chart opens on today, or on the task nearest to it, where it could open on an empty stretch, and a "Today" button brings you back. In a narrow panel, the list takes a third of the width at most. Its dates and week numbers are in your language, and Tab stops once at each bar.
+- d75f818: A task that ends before it starts is left out, and counted at the top with the others "without usable dates". It was drawn as a one-day task, and moving its bar replaced its real end.
+- d75f818: A bar covers its last day on every scale, and a duration counts it: Monday to Friday is five days. Two tasks that share a day are no longer drawn one over the other.
+- d75f818: When a colleague changed a field that you are changing too, Save no longer writes over theirs: the form shows the two values, and you choose. A field that you didn't touch takes theirs.
+- d75f818: A number is read as Grist's own cell reads it, in the document's language: in an English document, `1,234` is 1234. It was saved as 1.234: numbers typed so in the widget are worth checking.
+- 2d069f7: A text of several lines keeps its line breaks when you change it in the form, even if its column doesn't wrap its text.
+- 0f4ac2a: The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under "Theme", in the Kanban board's settings for example.
+- d75f818: In the settings, a field of the form can be "Required" or "Read-only". The form now also shows the columns that Grist fills in by itself, such as "Created by" and "Created at": hide them there if you don't want them.
+- d75f818: The widget's settings open from its gear too. Each can go back to its default, says why it refuses a value, and keeps what you type when you click elsewhere. They end with "Report a problem".
+- d75f818: When Grist refuses a change, the reason is in your language: a read-only document, a hidden cell, a cell changed meanwhile, a row that is gone. It no longer pushes the widget's bottom out of view.
+- d75f818: In a document with access rules, everyone who can open a file sees its name: only an owner did, the others read `#7`. Everyone sees the table's columns in the same order, unless the settings give another. In a list of rows to choose from, a row whose name is hidden from you is shown by its number, `#2`.
+- 2d069f7: A very long text in a link or an e-mail address no longer freezes the widget.
+- d75f818: Once the widget has full access, its page can reach only your document's Grist server and the site it comes from. It could reach any server until now, and still can on a Grist whose API and pages have two addresses.
+- d75f818: About 206 KB to download when the widget opens, from 168 in 0.8.0; most of it is shared with the other widgets, and downloaded once.
+
 ## 0.8.0 (2026-12-25)
 
 - In a task's panel, an Attachments column is a files field: the row's files with their names, an image as its thumbnail; a file opens large (an image or a PDF, each with its download, another type as a link to download), the next and the previous a key away; files are added by a button, a drop or a paste, and removed by their button. The cell changes on Save, with the other fields. A document open read-only shows the files, with nothing to add or remove.

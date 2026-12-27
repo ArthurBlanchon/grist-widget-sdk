@@ -1,0 +1,1 @@
+import{Et as e,Ot as t}from"./kit-BJpYdR7a.js";var n=e=>[String(e.getFullYear()).padStart(4,`0`),...[e.getMonth()+1,e.getDate()].map(e=>String(e).padStart(2,`0`))].join(`-`);function r(){let{timezone:r}=t()??{},i=new Date;return r?e({kind:`datetime`,value:i,timezone:r},{widgetOptions:{dateFormat:`YYYY-MM-DD`,timeFormat:``}}).trim():n(i)}export{r as n,n as t};

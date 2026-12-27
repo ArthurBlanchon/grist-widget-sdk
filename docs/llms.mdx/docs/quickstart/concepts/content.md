@@ -39,7 +39,7 @@ type GristWidgetMode = "empty" | "row" | "new-row"
 | --- | --- |
 | `empty` | No row selected (or section is empty). |
 | `row` | A real row is selected. `w.record` is non-null. |
-| `new-row` | The user is on the blank "create" row. |
+| `new-row` | The user is on the blank "create" row, or the section has no row to show. `w.record` is null. |
 
 Render branches against `mode` instead of combining `record == null` with other flags yourself.
 
@@ -50,7 +50,7 @@ Widgets declare **logical** column names (the names *your code* uses). The user 
 The SDK exposes:
 
 - `w.mappings` — `{ logicalName → realColId }`, as Grist reports it.
-- `w.mappedRecord` — `w.record` rewritten under logical names, or `null` when required mappings are missing.
+- `w.mappedRecord` — the selected row under logical names, each cell a plain value, or `null` when required mappings are missing.
 - `w.columnMappingStatus` — `{ ok, pending?, missing, emptyMultiples }` to gate UI.
 - `w.mapBack(patch)` — reverse-map a logical patch to a real-column patch ready for writes.
 
@@ -58,19 +58,15 @@ Once a widget declares columns and the user maps them, Grist sends it only the m
 
 See [Declare and map columns](/docs/sdk/guide/column-mapping).
 
-## Decoded vs encoded [#decoded-vs-encoded]
+## Values and cells [#values-and-cells]
 
-Grist sometimes sends cell values as marshalled tuples: dates as `["D", epochSeconds, tz]`, errors as `["E", ...]`, references as `["R", tableId, rowId]`, lists as `["L", ...]`.
+Grist sends cells in its own form: a day as a number of seconds, a list as `["L", ...]`, an error as `["E", ...]`, a cell the access rules hide as `["C"]`. A widget never sees it:
 
-The SDK **pins decoding on**:
+- `w.mappedRecord` and `w.mappedRecords` hold plain values: `Due` is `"2026-01-05"`, `Tags` is `["home"]`, and a reference is its row's id. A cell that has no value (hidden, in error) is `null`.
+- `.cells`, on any row, holds the cells themselves, which say what a `null` was. `gristCellText(cell, column)` writes one as Grist does: an amount in its currency, a person's name rather than their row id.
+- A write takes the same plain values, and the SDK stores them as Grist does.
 
-- `w.record` / `w.records` (event streams) — decoded.
-- `w.fetchRows()` — the section's decoded rows.
-- `w.fetchRows(tableId, { columns })` — another table's rows, decoded with its column metadata.
-
-A reference arrives in `w.record` and `w.records` as the text its column shows (a person's name, not their row id), and a RefList as the list of those. A widget that declares a column as a reference (`Ref:People`, with no `Text` alternative) gets the row ids instead, in every reference: see [Typed reads](/docs/sdk/guide/typing#what-a-cell-becomes). `w.fetchRows(tableId)` always keeps the ids, and needs full access.
-
-`w.fetchRows(tableId)` without `columns` gives another table's cells as Grist sends them. Use `decodeGristValue(value, column)` to decode one, or pass `columns`. The mapped records go further: each cell is checked against its declared type ([Typed reads](/docs/sdk/guide/typing)).
+See [Typed reads](/docs/sdk/guide/typing).
 
 ## Reads vs writes [#reads-vs-writes]
 

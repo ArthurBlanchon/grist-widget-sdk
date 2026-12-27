@@ -5,6 +5,22 @@
     "widgetId": "@grist-widgets/attachment-viewer/v0",
     "published": true,
     "accessLevel": "full",
+    "columns": [
+      {
+        "name": "Files",
+        "type": "Attachments",
+        "optional": false,
+        "allowMultiple": false,
+        "description": "the files shown"
+      },
+      {
+        "name": "Caption",
+        "type": "Any",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "a row's caption in the gallery"
+      }
+    ],
     "renderAfterReady": false,
     "description": "The selected row's files shown large, images and PDFs in the widget; or every row's files in a gallery.",
     "authors": [
@@ -13,11 +29,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-25T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-27T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.3",
+      "version": "0.18.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/attachment-viewer",
       "license": "MIT"
     }
@@ -28,6 +44,15 @@
     "widgetId": "@grist-widgets/bulk-editor/v0",
     "published": true,
     "accessLevel": "full",
+    "columns": [
+      {
+        "name": "Target",
+        "type": "Any",
+        "optional": false,
+        "allowMultiple": false,
+        "description": "the column to set; its field is typed by the column (choices, a switch, a date…)"
+      }
+    ],
     "renderAfterReady": false,
     "description": "Set one column to one value on every row the section shows, after a confirmation, in one action you can undo.",
     "authors": [
@@ -36,11 +61,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-25T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-27T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.0",
+      "version": "0.18.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/bulk-editor",
       "license": "MIT"
     }
@@ -51,6 +76,22 @@
     "widgetId": "@grist-widgets/chart-builder/v0",
     "published": true,
     "accessLevel": "read table",
+    "columns": [
+      {
+        "name": "Label",
+        "type": "Any",
+        "optional": false,
+        "allowMultiple": false,
+        "description": "the categories: rows with the same label are one point of the chart"
+      },
+      {
+        "name": "Values",
+        "type": "Numeric,Int",
+        "optional": false,
+        "allowMultiple": true,
+        "description": "the numbers charted, a series each, named after their column"
+      }
+    ],
     "renderAfterReady": false,
     "description": "Bar, line, area, pie, radar or combined charts of a table, grouped by a column, in the theme's colours.",
     "authors": [
@@ -59,11 +100,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-25T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-27T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.5.2",
+      "version": "0.18.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/chart-builder",
       "license": "MIT"
     }
@@ -82,11 +123,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-25T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-27T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.2",
+      "version": "0.18.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/document-template",
       "license": "MIT"
     }
@@ -97,6 +138,15 @@
     "widgetId": "@grist-widgets/duplicate-finder/v0",
     "published": true,
     "accessLevel": "full",
+    "columns": [
+      {
+        "name": "Keys",
+        "type": "Any",
+        "optional": false,
+        "allowMultiple": true,
+        "description": "the columns that say two rows are the same (a name, an e-mail…)"
+      }
+    ],
     "renderAfterReady": false,
     "description": "Find the rows that are the same on key columns, exactly or approximately, and merge them; with a data-quality report per column.",
     "authors": [
@@ -105,11 +155,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-25T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-27T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.5.0",
+      "version": "0.18.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/duplicate-finder",
       "license": "MIT"
     }
@@ -120,6 +170,15 @@
     "widgetId": "@grist-widgets/file-uploader/v0",
     "published": true,
     "accessLevel": "full",
+    "columns": [
+      {
+        "name": "Files",
+        "type": "Attachments",
+        "optional": false,
+        "allowMultiple": false,
+        "description": "the cell the files are added to"
+      }
+    ],
     "renderAfterReady": false,
     "description": "Drop files onto the selected row's attachments, within the types and size its owner allows.",
     "authors": [
@@ -128,11 +187,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-25T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-27T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.3",
+      "version": "0.18.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/file-uploader",
       "license": "MIT"
     }
@@ -143,6 +202,50 @@
     "widgetId": "@grist-widgets/gantt/v0",
     "published": true,
     "accessLevel": "full",
+    "columns": [
+      {
+        "name": "Title",
+        "type": "Text",
+        "optional": false,
+        "allowMultiple": false,
+        "description": "the task's name, on its bar"
+      },
+      {
+        "name": "Start",
+        "type": "Date",
+        "optional": false,
+        "allowMultiple": false,
+        "description": "the first day of the task"
+      },
+      {
+        "name": "End",
+        "type": "Date",
+        "optional": false,
+        "allowMultiple": false,
+        "description": "its last day"
+      },
+      {
+        "name": "Group",
+        "type": "Text,Choice,Ref",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "a section of the sidebar; a Choice column gives the group its colour"
+      },
+      {
+        "name": "Sequence",
+        "type": "Text,Choice,Ref",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "tasks with the same value share a timeline row (a person, a machine, a room); without it, each task has its row"
+      },
+      {
+        "name": "Status",
+        "type": "Choice",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "the bar's colour, from the choice's colour in Grist"
+      }
+    ],
     "renderAfterReady": false,
     "description": "Tasks on a timeline, grouped and in rows; drag a bar to move it, or its ends to change its dates.",
     "authors": [
@@ -151,11 +254,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-25T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-27T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.8.0",
+      "version": "0.18.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/gantt",
       "license": "MIT"
     }
@@ -166,6 +269,36 @@
     "widgetId": "@grist-widgets/grouped-view/v0",
     "published": true,
     "accessLevel": "read table",
+    "columns": [
+      {
+        "name": "Group",
+        "type": "Any",
+        "optional": false,
+        "allowMultiple": false,
+        "description": "the value rows are grouped by, down the side; a list cell counts under each of its values"
+      },
+      {
+        "name": "Label",
+        "type": "Any",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "what each row shows inside its group"
+      },
+      {
+        "name": "Across",
+        "type": "Any",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "mapped, the view is a pivot table: this column's values across the top"
+      },
+      {
+        "name": "Value",
+        "type": "Numeric,Int",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "the number totalled in each group or cell; without it, rows are counted"
+      }
+    ],
     "renderAfterReady": false,
     "description": "Rows grouped by a column, with counts and totals; with a second column, a pivot table. Clicking a group filters the linked widgets.",
     "authors": [
@@ -174,11 +307,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-25T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-27T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.6.0",
+      "version": "0.18.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/grouped-view",
       "license": "MIT"
     }
@@ -189,6 +322,64 @@
     "widgetId": "@grist-widgets/kanban-board/v0",
     "published": true,
     "accessLevel": "full",
+    "columns": [
+      {
+        "name": "Title",
+        "type": "Text",
+        "optional": false,
+        "allowMultiple": false,
+        "description": "the card's title"
+      },
+      {
+        "name": "Status",
+        "type": "Choice,Text,Ref",
+        "optional": false,
+        "allowMultiple": false,
+        "description": "the card's column; moving a card writes it. A Choice column's choices are the columns, in their order and colours; a Reference column's table gives them, one per row"
+      },
+      {
+        "name": "Notes",
+        "type": "Text",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "a few lines under the title"
+      },
+      {
+        "name": "Position",
+        "type": "Numeric",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "the card's place in its column, smallest first; moving a card writes it"
+      },
+      {
+        "name": "Fields",
+        "type": "Any",
+        "optional": true,
+        "allowMultiple": true,
+        "description": "more of the row on the card, each shown by its type"
+      },
+      {
+        "name": "Due",
+        "type": "Date,DateTime",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "the card's due date; a card past it is marked overdue"
+      },
+      {
+        "name": "Color",
+        "type": "Choice",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "the card's colour, from this column's choice; without it, from its Status choice"
+      },
+      {
+        "name": "Lane",
+        "type": "Choice,Text",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "a second grouping: the cards in rows (swimlanes) across the columns; moving a card to another lane writes it"
+      }
+    ],
     "renderAfterReady": false,
     "description": "Move cards between status columns by dragging, or with the arrow keys.",
     "authors": [
@@ -197,11 +388,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-25T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-27T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.17.0",
+      "version": "0.18.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/kanban-board",
       "license": "MIT"
     }
@@ -212,6 +403,22 @@
     "widgetId": "@grist-widgets/mail-merge/v0",
     "published": true,
     "accessLevel": "full",
+    "columns": [
+      {
+        "name": "Email",
+        "type": "Any",
+        "optional": false,
+        "allowMultiple": false,
+        "description": "the row's address; several, separated by commas or semicolons, all receive it"
+      },
+      {
+        "name": "Sent",
+        "type": "DateTime,Date,Bool",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "set when the row's e-mail is opened: the time, the day, or true"
+      }
+    ],
     "renderAfterReady": false,
     "description": "A personal e-mail for each row the section shows, from a subject and a body with the row's columns in them, opened in the person's own mail app, Gmail or Outlook.",
     "authors": [
@@ -220,11 +427,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-25T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-27T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.4",
+      "version": "0.18.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/mail-merge",
       "license": "MIT"
     }
@@ -235,6 +442,50 @@
     "widgetId": "@grist-widgets/map/v0",
     "published": true,
     "accessLevel": "read table",
+    "columns": [
+      {
+        "name": "Latitude",
+        "type": "Numeric",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "with Longitude, places a row as a point"
+      },
+      {
+        "name": "Longitude",
+        "type": "Numeric",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "with Latitude"
+      },
+      {
+        "name": "Label",
+        "type": "Any",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "a point's name, in its card"
+      },
+      {
+        "name": "Category",
+        "type": "Any",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "a point's colour, with a legend"
+      },
+      {
+        "name": "Country",
+        "type": "Text",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "without coordinates: the row's country, as an ISO code (`FR` or `FRA`)"
+      },
+      {
+        "name": "Value",
+        "type": "Numeric,Int",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "the number summed per country; without it, rows are counted"
+      }
+    ],
     "renderAfterReady": false,
     "description": "Rows as points by their coordinates, coloured by category and clustered; or countries coloured by a value. Clicking a point selects its row.",
     "authors": [
@@ -243,11 +494,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-25T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-27T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.5.2",
+      "version": "0.18.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/map",
       "license": "MIT"
     }
@@ -258,6 +509,36 @@
     "widgetId": "@grist-widgets/mermaid-diagram/v0",
     "published": true,
     "accessLevel": "read table",
+    "columns": [
+      {
+        "name": "Diagram",
+        "type": "Text",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "cell mode: the Mermaid code"
+      },
+      {
+        "name": "From",
+        "type": "Any",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "rows mode, with To: where each row's arrow starts"
+      },
+      {
+        "name": "To",
+        "type": "Any",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "where it ends"
+      },
+      {
+        "name": "Label",
+        "type": "Any",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "the arrow's label"
+      }
+    ],
     "renderAfterReady": false,
     "description": "A Mermaid diagram written in the selected row's cell, or a flowchart drawn from the rows' From and To columns.",
     "authors": [
@@ -266,11 +547,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-25T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-27T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.3",
+      "version": "0.18.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/mermaid-diagram",
       "license": "MIT"
     }
@@ -281,6 +562,15 @@
     "widgetId": "@grist-widgets/record-editor/v0",
     "published": true,
     "accessLevel": "full",
+    "columns": [
+      {
+        "name": "Fields",
+        "type": "Any",
+        "optional": true,
+        "allowMultiple": true,
+        "description": "the columns the form shows, in this order. Up to version 0.3.0, map at least one; from 0.4.0, with none mapped, the form shows every column of the table, chosen and ordered in the widget's settings"
+      }
+    ],
     "renderAfterReady": false,
     "description": "Edit the selected row in a form, each field typed by its column, with Save and Cancel; or add a row.",
     "authors": [
@@ -289,11 +579,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-25T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-27T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.5.0",
+      "version": "0.18.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-editor",
       "license": "MIT"
     }
@@ -304,6 +594,29 @@
     "widgetId": "@grist-widgets/record-selector/v0",
     "published": true,
     "accessLevel": "read table",
+    "columns": [
+      {
+        "name": "Title",
+        "type": "Any",
+        "optional": false,
+        "allowMultiple": false,
+        "description": "what each result shows first, and what is searched"
+      },
+      {
+        "name": "Subtitle",
+        "type": "Any",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "a second line under the title, searched too"
+      },
+      {
+        "name": "Search",
+        "type": "Any",
+        "optional": true,
+        "allowMultiple": true,
+        "description": "more columns the search looks in, not shown"
+      }
+    ],
     "renderAfterReady": false,
     "description": "Find a row by typing part of its name, and pick it: linked widgets follow.",
     "authors": [
@@ -312,11 +625,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-25T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-27T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.4.0",
+      "version": "0.18.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-selector",
       "license": "MIT"
     }
@@ -335,11 +648,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-25T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-27T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.3",
+      "version": "0.18.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/schema-viewer",
       "license": "MIT"
     }
@@ -350,6 +663,29 @@
     "widgetId": "@grist-widgets/signature-pad/v0",
     "published": true,
     "accessLevel": "full",
+    "columns": [
+      {
+        "name": "Signature",
+        "type": "Attachments",
+        "optional": false,
+        "allowMultiple": false,
+        "description": "where the signature's image is saved"
+      },
+      {
+        "name": "SignedBy",
+        "type": "Text",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "the name the signer types"
+      },
+      {
+        "name": "SignedAt",
+        "type": "DateTime,Date",
+        "optional": true,
+        "allowMultiple": false,
+        "description": "when the row was signed"
+      }
+    ],
     "renderAfterReady": false,
     "description": "Have the selected row signed on a tablet, a phone or with a mouse; the signature is saved as an image with the signer's name and the time.",
     "authors": [
@@ -358,11 +694,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-25T00:00:00.000Z",
+    "lastUpdatedAt": "2026-12-27T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.3.3",
+      "version": "0.18.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/signature-pad",
       "license": "MIT"
     }

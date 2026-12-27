@@ -45,6 +45,11 @@
     "license": "Apache-2.0"
   },
   {
+    "name": "grist-widget-sdk",
+    "version": "0.18.0",
+    "license": "MIT"
+  },
+  {
     "name": "lucide-react",
     "version": "1.88.0",
     "license": "ISC"

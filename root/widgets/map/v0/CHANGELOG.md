@@ -2,6 +2,14 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.18.0 (2026-12-27)
+
+### Patch Changes
+
+- d75f818: A value hidden from you, in error or that isn't a number no longer counts as 0 in its country's colour: it is left out, and the widget says how many are.
+- 0f4ac2a: The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under "Theme", in the Kanban board's settings for example.
+- d75f818: A message at the top no longer pushes the widget's bottom out of view.
+
 ## 0.5.2 (2026-12-25)
 
 - Nothing changes on screen: the widget draws in the catalog's common page frame.

@@ -20,7 +20,10 @@ the widget's declaration (its demo data from `src/app/demo.ts` when it has
 some, sample rows otherwise), adds the widget with its columns mapped, and
 opens it in Chromium. It passes when the widget renders past the SDK's
 connecting, mapping and error screens, with no uncaught error. A
-screenshot of each run goes to `grist-check-output/`.
+screenshot of each run goes to `grist-check-output/`. A widget that
+[a document can hold](/docs/cli#the-build) (`saved:` in its `SPEC.md`) is
+opened a second time from a document that holds it, with nothing at its
+address, and has to pass too.
 
 It needs Docker, Playwright and axe-core in the widget's devDependencies
 (the template has both; an older widget gets them from `upgrade`), and
@@ -134,7 +137,7 @@ example.
 
 <File name="SPEC.md" />
 
-<File name="eslint.config.js" />
+<File name="oxlint.config.ts" />
 
 <File name=".prettierrc" />
 
@@ -166,7 +169,7 @@ example.
   belong to the template: their changes ship with new CLI releases
   ([Upgrading a widget](/docs/cli/upgrading) lists them).
 - Tailwind preconfigured for theme-aware widgets (light / dark / system).
-- Prettier + ESLint with project-wide rules.
+- Prettier and [Oxlint](#the-lint-rules).
 - `tsconfig.app.json` and `tsconfig.node.json` extend the TypeScript settings
   `grist-widget-sdk` ships, so compiler-setting changes arrive with SDK
   updates. Each keeps only the widget's own files, paths and types.
@@ -274,8 +277,9 @@ columns. Export `demo` from `src/app/demo.ts` (a `GristWidgetDemo` from
 `grist-widget-sdk`) and they open your data instead: its tables with typed
 columns (references, lists of references and attachments included), the
 rows, the choices and their colours, the Text columns Grist shows as links
-(`hyperlinks`, a cell being its label then its URL), which column each
-declared one maps to, and the widget's options. An attachments cell names files of
+(`hyperlinks`, a cell being its label then its URL), the format of a
+number or a date (`formats`), which column each declared one maps to, and
+the widget's options. An attachments cell names files of
 `src/app/demo/`, which `pnpm demo`'s document gets as attachments (the
 demo page's doesn't: grist-static has none).
 
@@ -482,9 +486,15 @@ a file to copy. It sets up React, Tailwind, the `@` alias and Vitest
 
   `grist` stands for the document's own Grist server, which no build can
   know: `csp: connect-src grist` for a widget that calls
-  [`fetchWithAuth()`](/docs/sdk/guide/attachments-and-rest). Sources can be
-  added to `connect-src`, `img-src`, `font-src`, `media-src`, `frame-src`,
-  `style-src` and `object-src`, never to scripts, and a value the build
+  [`fetchWithAuth()`](/docs/sdk/guide/attachments-and-rest). The policy then
+  allows any server, and the widget narrows its `connect-src` as it starts, to
+  the document's Grist, its own site and the hosts you declared. Written in
+  another directive, `grist` keeps allowing any server. Nothing is narrowed
+  where the widget can't be sure that Grist's files come from the address Grist
+  gives: on a Grist whose API is at another address than its pages, or whose
+  address a policy can't name (IPv6, an underscore), and without full access.
+  Sources can be added to `connect-src`, `img-src`, `font-src`,
+  `media-src`, `frame-src`, `style-src` and `object-src`, never to scripts, and a value the build
   can't accept fails it with the reason. The dev server sets no policy, so
   look at the built widget: [`check`](/docs/cli/checking) prints each
   request its policy refused.
@@ -496,30 +506,51 @@ a file to copy. It sets up React, Tailwind, the `@` alias and Vitest
   SPDX licence) and `dist/THIRD-PARTY-NOTICES.txt` (each package's licence
   and notice files).
 
+A widget that a Grist document can hold, instead of its address, says so in
+its `SPEC.md`: `saved: on a click`, or `saved: by itself`. Its settings then
+offer to save it there, and [bring it up to
+date](/docs/sdk/guide/saved-in-the-document#save-it-there). The build also
+writes `dist/saved.json`: the whole widget in one page, compressed, with its
+`version` and the `sha256` of its `html`. That page has nowhere to fetch a
+file from, so the build stops on a script loaded later (`lazy()`) or an image it
+would have to load; a file in `public/` is left out, and so are the widget's
+own fonts. [`check`](/docs/cli/checking) runs the widget from the document as
+well.
+
+A widget whose `SPEC.md` says `access: none` or `access: read table` takes the
+[document's theme](/docs/sdk/guide/linking-and-theme#a-theme-for-one-document)
+and can't give it: its build leaves that part of the settings out.
+
 The build needs `index.html` to keep its `<meta charset>` and that script
 tag: without one of them it stops and says which.
 
 ## The lint rules [#the-lint-rules]
 
-`eslint.config.js` re-exports `create-grist-widget/eslint`, the rules the
-catalog's widgets pass too. Besides ESLint's, typescript-eslint's and React
-Hooks' recommended rules, `pnpm lint` refuses what lets a document's content
-attack the person reading it:
+`pnpm lint` runs [Oxlint](https://oxc.rs/docs/guide/usage/linter).
+`oxlint.config.ts` re-exports `create-grist-widget/oxlint`, the rules the
+catalog's widgets pass too. Besides what is wrong or useless in JavaScript,
+TypeScript and React (its hooks included), they refuse what lets a document's
+content attack the person reading it:
 
-- `dangerouslySetInnerHTML` and `srcDoc`: data is never rendered as HTML.
+- `dangerouslySetInnerHTML` and `srcDoc` (`grist/no-html`): data is never
+  rendered as HTML.
 - `eval`, which the built widget's policy refuses as well.
 - A computed `href`, `src`, `srcSet`, `action`, `formAction`, `poster`,
   `data` or `xlinkHref` on an HTML element that doesn't go through
-  [`httpUrl()`](/docs/sdk/api/helpers#httpurlvalue): a link from a cell can
+  [`httpUrl()`](/docs/sdk/api/helpers#httpurlvalue) (`grist/http-url`): a link from a cell can
   be `javascript:`, and `httpUrl()` keeps `http(s)` only.
 - The `grist` global: a widget reads Grist through the SDK.
+
+They also refuse a cell converted by hand (`grist/no-hand-parsing`), such as
+`Number(row.Price)`, `new Date(row.Due)` or `cell[0] === "L"`: the SDK has
+read it already, and `Number(null)` turns a hidden amount into 0.
 
 A URL the widget made itself (a `blob:` of an attachment it fetched, a
 `mailto:`) says so on the line, for whoever reviews it:
 
 ```tsx
 export function Preview({ blobUrl, name }: { blobUrl: string; name: string }) {
-  // eslint-disable-next-line no-restricted-syntax -- a blob: URL of the attachment this widget fetched
+  // oxlint-disable-next-line grist/http-url -- a blob: URL of the attachment this widget fetched
   return <img src={blobUrl} alt={name} />
 }
 ```
@@ -548,28 +579,36 @@ lockfile holds.)
 It writes into the widget, where its `components.json` says:
 
 - `src/components/grist/`: the components.
-  - `field.tsx`, `fields.ts`: `GristField`, an input for each Grist column
-    type (text, number, toggle, date, choice, choice list, reference), and
-    what turns a column into a field and a cell into the form's value and
-    back.
-  - `cell.tsx`: `GristCell`, a cell drawn as its column's type reads, and
-    `valueShown()`, the same as text.
+  - `field.tsx`, `fields.ts`: `FieldControl`, the input each Grist column
+    type takes (text, number, toggle, date, choice, choice list, reference),
+    for a value that isn't a record's: one to set on many rows, a filter.
+  - `cell.tsx`: `CellView`, a cell drawn as Grist's grid shows it, and
+    `cellLine()`, the same as text.
+  - `chart-view.tsx`, `series.ts`: a chart, and the totals it draws.
   - `files.tsx`, `files-field.tsx`: an attachment's preview and thumbnail,
     and `FilesField`, which lists a cell's files, adds one by a button or a
     drop, and removes one.
-  - `form.tsx`, `form-state.ts`, `record-sheet.tsx`, `form-settings.tsx`:
-    `GristForm`, a record's fields with their validation; `RecordSheet`, the
-    side panel that edits one record; `FormFieldsSettings`, where a person
-    chooses the fields and their order.
-  - `settings.tsx`: `useSettings()`, `SettingsPanel`, `SettingsSection` and
-    `SettingSelect`, for the widget's own settings.
+  - `use-grist-form.ts`, `grist-field.tsx`: `useGristForm()`, a record's form,
+    with the `GristField` and `GristSave` that draw it. A field says itself
+    what it holds, why it can't be saved, that it is hidden, or that a
+    colleague changed it meanwhile, with the choice between the two values:
+    it takes no value, no error and no handler. The columns' order, and the
+    ones hidden, required or read-only, come from the widget's options.
+  - `record-sheet.tsx`, `form-settings.tsx`: `RecordSheet`, the side panel
+    that edits one record with that form; `readFormFields()`, the fields a
+    person chose and their order.
+  - `settings.ts`, `settings-view.tsx`: `defineSettings()`, the widget's
+    settings, and `settingsView()`, which draws and saves them
+    ([below](#a-widgets-settings)).
   - `shell.tsx`: `WidgetShell`, the widget's page, and `WidgetNote`, its few
     words when there is nothing to show.
-  - `messages.ts`: the components' words, in English and French.
+  - `messages.ts`, `form-messages.ts`, `files-messages.ts`,
+    `settings-messages.ts`, `chart-messages.ts`: the components' words, in
+    English and French.
 - `src/components/ui/`: the shadcn components they use, the catalog's copies
   (the template's are the same: `shadcn add` skips an identical file and
   asks before it overwrites another).
-- `src/lib/grist/`: translations, link and stored-value helpers.
+- `src/lib/grist/`: translations and link helpers.
 - `src/index.css`: the theme tokens the catalog adds to shadcn's (a warning
   tint, category colours, a scale) and the `bg-data` utility.
 
@@ -578,12 +617,14 @@ Before the command:
 - **The widget is on the template's Base UI components**: `"style":
   "base-nova"` in `components.json`, and `@base-ui/react` in `package.json`.
   The item installs no package, because a widget made from that template has
-  them all. A widget made from an earlier one (`radix-nova`)
+  them all; one made before the charts adds `recharts`. A widget made from an
+  earlier one (`radix-nova`)
   [moves first](/docs/cli/upgrading#the-templates-files): on it, the command stops where a
   component differs, and what it wrote doesn't compile.
-- **`grist-widget-sdk` is up to date**
+- **`grist-widget-sdk` and `create-grist-widget` are up to date**
   ([`create-grist-widget update`](/docs/cli/upgrading#sdk-updates)): the
-  components follow the catalog, which uses the current SDK.
+  components follow the catalog, which uses the current SDK, and `pnpm lint`
+  accepts them from `create-grist-widget` 0.18.0.
 
 A form or a cell that shows attachments reads them from the document's Grist
 server, and adds them there. The built widget's Content Security Policy
@@ -601,7 +642,12 @@ The files are the widget's own from then on, linted and built with it. The
 library has no version of its own: it is what the catalog uses at the site's
 last publication. Run the command again with `--overwrite` to take the
 current files, and read the difference in `git diff`; a theme token already
-in `src/index.css` keeps its value. How each component is
+in `src/index.css` keeps its value. A widget that has
+`src/components/grist/settings.tsx`, from before `defineSettings()`, deletes
+that file and [declares its settings](#a-widgets-settings) instead. One that
+has `form.tsx`, `form-state.ts` or `number.ts` there, or
+`src/lib/grist/stored.ts`, deletes them: `useGristForm()` draws a form, and
+the SDK reads and writes a cell. How each component is
 used is in the catalog:
 [`widgets/_shared/grist/`](https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/_shared/grist)
 is its source, and the Record editor, the Kanban board and the Gantt chart
@@ -612,6 +658,38 @@ in `src/app/` on the same components and
 [open an issue](https://github.com/ArthurBlanchon/grist-widget-sdk/issues/new?template=improvement.yml)
 titled `Component: <what it is>`, saying what was missing and what you built:
 that is how it joins the library. Report a fault in a component the same way.
+
+### A widget's settings [#a-widgets-settings]
+
+A widget lists its settings, and exports the view made from the list. The
+view draws them, saves them, refuses what a setting doesn't take beside it,
+locks them in a document open read-only, and puts each back to its default:
+
+```ts title="src/app/App.tsx"
+import { choice, defineSettings, formFields, number } from "@/components/grist/settings"
+import { settingsView } from "@/components/grist/settings-view"
+
+export const settings = defineSettings(messages, {
+  defaultScale: choice({ label: "defaultScale", of: ["daily", "weekly", "monthly"], default: "weekly" }),
+  limit: number({ label: "limit", hint: "limitHint", whole: true, min: 1 }),
+  form: formFields({ label: "formTitle" }),
+})
+export const Settings = settingsView(settings)
+
+// In the App:
+const { defaultScale, limit } = settings.read(w.widgetOptions)
+```
+
+- **Each key is the option's name** in people's documents: keep it once the
+  widget is out. `read()` always gives a value the setting takes, its default
+  when the document holds none, or one this version doesn't know, which stays
+  there.
+- **Every word is a key of the widget's messages**, a choice's values too: a
+  missing one fails the typecheck.
+- The settings are `choice`, `onOff`, `number`, `text`, `colour`, `list`
+  (items to put in order and to show or hide, each with a number, a colour or
+  a switch) and `formFields` (a form's fields: which are shown, required or
+  read-only, and their order).
 
 ## The bundled deploy pipeline [#the-bundled-deploy-pipeline]
 
@@ -832,7 +910,7 @@ four groups:
 | The SDK | `grist-widget-sdk`, `create-grist-widget` (the deploy command) | [`create-grist-widget update`](#sdk-updates): one pull request into `dev` |
 | Other dependencies and workflow actions | React, Vite, `actions/checkout` | [Dependabot pull requests](#dependency-updates), on `dev` |
 | Compiler settings | what `tsconfig.app.json` and `tsconfig.node.json` extend from `grist-widget-sdk` | With `grist-widget-sdk`'s own updates |
-| [The template's files](#the-templates-files) | `src/main.tsx`, `.github/workflows/*.yml`, `vite.config.ts`, `eslint.config.js` | [`create-grist-widget upgrade`](#template-changes), on `dev` |
+| [The template's files](#the-templates-files) | `src/main.tsx`, `.github/workflows/*.yml`, `vite.config.ts`, `oxlint.config.ts` | [`create-grist-widget upgrade`](#template-changes), on `dev` |
 | Your widget | `src/app/`, `src/components/ui/`, `src/index.css`, and everything else you add | Never touched, except the [renamed SDK names](#renamed-sdk-names) `upgrade` rewrites |
 
 ## SDK updates [#sdk-updates]
@@ -891,9 +969,6 @@ against `dev`:
   `@vitejs/plugin-react` only builds against its own Vite major),
 - one for the GitHub Actions your workflows use.
 
-TypeScript 7 is held back: `typescript-eslint` doesn't support it yet, so
-`pnpm lint` would fail on every pull request proposing it.
-
 A version is only proposed once it is a week old, which leaves time for a
 broken or compromised release to be pulled. Each pull request runs
 `.github/workflows/ci.yml` (`pnpm lint`, `pnpm test`, `pnpm build`), so you
@@ -918,13 +993,10 @@ Without the version bump nothing is published.
 
 A few things to know:
 
-- **`create-grist-widget` gets a pull request of its own.** Merging it
-  updates the deploy command; the template's other files come with
-  [`upgrade`](#template-changes), which you run on `dev` once it's merged.
 - **`grist-widget-sdk` is still 0.x**, where a minor bump (0.3 → 0.4) may
-  break things. Dependabot widens your `^0.3.x` range for it, so read the
+  break things: read the
   [SDK changelog](https://github.com/ArthurBlanchon/grist-widget-sdk/blob/main/packages/core/CHANGELOG.md)
-  before merging that one.
+  before you release its update.
 - **Security updates target `main`.** GitHub ignores `target-branch` for
   them. After merging one, merge `main` back into `dev` (`git switch dev && git merge main`)
   and release it with your next version bump.
@@ -945,7 +1017,7 @@ them as they are: [`upgrade`](#template-changes) rewrites them.
   rulesets `protect` applies:
   `.github/rulesets/main.json`, `.github/rulesets/dev.json`,
   `.github/rulesets/tags.json`
-- `vite.config.ts`, `tsconfig.json`, `eslint.config.js`, `.prettierrc`,
+- `vite.config.ts`, `tsconfig.json`, `oxlint.config.ts`, `.prettierrc`,
   `.prettierignore`
 - `AGENTS.md`, `CLAUDE.md`
 
@@ -979,8 +1051,11 @@ version your widget depends on, and leaves the widget's own files alone.
 <Steps>
 <Step>
 **Update `create-grist-widget`** on `dev`: [`create-grist-widget update`](#sdk-updates)
-does it, with the next step, in one pull request. By hand: run
-`pnpm update grist-widget-sdk create-grist-widget` and commit.
+does it, with the next step, in one pull request. By hand, run
+`pnpm add grist-widget-sdk@<version>` and
+`pnpm add -D create-grist-widget@<version>`, and commit. Take a version at
+least a day old: pnpm doesn't wait for one it is given. `pnpm update` stops
+before the next minor version.
 </Step>
 
 <Step>
@@ -993,8 +1068,7 @@ pnpm typecheck && pnpm lint && pnpm test
 git diff
 ```
 
-`pnpm exec` runs the version your widget depends on, which pnpm only
-installed once it was a day old. `upgrade` refuses to run on `main`, with
+`pnpm exec` runs the version your widget depends on. `upgrade` refuses to run on `main`, with
 uncommitted changes, or on a widget [still in `src/App.tsx`](#widgets-scaffolded-before-srcapp).
 It also refuses to overwrite something of the widget's own:
 
@@ -1053,19 +1127,17 @@ same:
 | --- | --- |
 | `useGristContext()` | `useGrist()` |
 | `w.isReady`, `!w.isReady` | `w.status === "ready"`, `w.status !== "ready"` |
-| `fetchTableRows(tableId, options)` | `fetchRows(tableId, options)` |
-| `fetchSelectedTable()` | `fetchRows({ columnar: true })` |
 | `fetchTable(tableId)` | `fetchRows(tableId, { columnar: true })` |
 | `import { gristAddColumnAction, … } from "grist-widget-sdk"` | `… from "grist-widget-sdk/actions"` |
 
 It only rewrites files that import `grist-widget-sdk`, and not comments.
 What it can't rewrite safely it lists by file and line, to change by hand:
 `isAvailable` (read `status`), a flag taken out by destructuring
-(`const { isReady } = w`), a reader called with options, `useGrist(options)`
+(`const { isReady } = w`), `fetchTable()` called with options, `useGrist(options)`
 (declare the options with `defineGristWidget()` and call `widget.useGrist()`),
 `useGristSchema()` given connection options, and `renderWithGrist(ui)`
 without `widget` (in any file importing the SDK, test files included).
-It also lists the names 0.8 took out of the public API, with what to do:
+It also lists the names taken out of the public API since, with what to do:
 
 | Name | Instead |
 | --- | --- |
@@ -1073,6 +1145,11 @@ It also lists the names 0.8 took out of the public API, with what to do:
 | `entryProps` (`grist-widget-sdk/app`) | Pass the entry module to `mountGristWidget(entry)` or `smokeTestWidget(entry)` |
 | `resolveMappings` (`grist-widget-sdk/emulator`) | Read the widget's mappings with `w.mappings` |
 | `enrichEmulatorColumnMetadata` (`grist-widget-sdk/emulator`) | Nothing: `createGristEmulator()` completes each column's metadata |
+| `extractGristAttachmentId`, `extractGristAttachmentIdsFromCell`, `gristAttachmentCellValue`, `gristAttachmentCellValues`, `mergeGristAttachmentCellValue`, `GristEncodedAttachmentList` | An Attachments cell holds the list of its files' ids: read it in `w.mappedRecord` or a row's `cells`, and give the list, `[...Photos, firstId]`, to `w.updateRecord` or `w.table`. In `applyActions` alone, write `["L", ...ids]`: a bare list would be stored as an error |
+| `fetchTableRows(tableId)`, `fetchSelectedTable()`, `tableDataToRows(…)`, `GristRowRecord`, `FetchRowsOptions` | `fetchRows(tableId)`, `fetchRows()`: each row is a `GristRow`, `{ id, cells }` |
+| `checkGristCell`, `decodeGristValue`, `isGristCellError`, `cellText`, and the types `GristCellCheck`, `GristDecodedValue`, `GristEncodedError` | [`readGristCell`](/docs/sdk/api/helpers#cells) says what a cell holds, `gristCellValue` its value, `gristCellText` its text |
+| `encodeGristCell`, `encodeGristValue` | Give the value to `w.updateRecord` or `w.table`, which store it for its column's type |
+| `mapBack(…)`, in a file that calls `applyActions` | Give what it returns to `w.table`: `applyActions` would store a list as an error |
 
 `pnpm typecheck` afterwards checks the result.
 
@@ -1088,7 +1165,7 @@ with one declaration, when convenient:
 export const widget = defineGristWidget({ ...GRIST_OPTIONS, ...WIDGET_METADATA })
 ```
 
-then use `widget.useGrist()` where the widget called `useGrist<TRow, TMapped>()`.
+then use `widget.useGrist()` where the widget called `useGrist<…>()`.
 
 ### Widgets without `create-grist-widget` in their dependencies [#widgets-without-create-grist-widget-in-their-dependencies]
 
@@ -1163,9 +1240,9 @@ emulator.dispose()
 `document` must be a complete `GristReplicaDocument` (see
 [Replica document](/docs/sdk/design/replica-document)). Validate untrusted
 input first with `parseDocument(json)` (throws) or `safeParseDocument(json)`.
-An action on a row that doesn't exist, or one the emulator doesn't support,
-throws an `EmulatorActionError` carrying the action. An unknown table or
-malformed arguments throw a plain `Error`.
+An action Grist would refuse (a row, a column or a table that doesn't exist,
+a formula's cell) throws an `EmulatorActionError` carrying the action, with
+Grist's own message.
 
 ```tsx
 import { createGristEmulator, EmulatorActionError, parseDocument, presets, safeParseDocument } from "grist-widget-sdk/emulator"
@@ -1183,6 +1260,21 @@ try {
 }
 emulator.dispose()
 ```
+
+## How close to Grist it is [#how-close-to-grist-it-is]
+
+A cell goes through what Grist does to it: a value written is converted to
+its column's type (`"12"` in a Numeric column is `12`; `"soon"` in a Date one
+stays that text), a new row has each type's empty cell, and a widget reads
+what Grist's plugin API gives it. The SDK's tests compare this with the
+answers recorded from a real Grist, at every change.
+
+What it doesn't model, it refuses with an error that starts with `Not modelled by the
+emulator`: `parseStrings` on a text for a number, a date, a list or a
+reference, a change of a column's type, and the user actions it doesn't
+know. A write that is refused changes nothing, as in Grist. It has no access rules, so
+every row and column is there, and it computes no formula but `formulaFn`
+and what a reference shows. Check these in a real Grist (`pnpm e2e:grist`).
 
 ## Driving it [#driving-it]
 
@@ -1241,11 +1333,12 @@ A thin wrapper over `@testing-library/react`'s `render`. Adds:
 type RenderWithGristOptions = RenderOptions & {
   /** The widget's declaration: rendered as mountGristWidget() does, every declared column mapped. */
   widget?: GristWidget
-  /** With widget: the rows, under the declared names, as typed reads give them. The first is selected. */
+  /** With widget: the rows, under the declared names, as mappedRecord gives them. The first is selected. */
   rows?: ReadonlyArray<Record<string, unknown>>
   /** The document open read-only, as for a viewer: writes fail as in Grist. */
   readOnly?: boolean
-  emulator?: CreateGristEmulatorOptions
+  /** The emulator's options. Without a `document`: a table made for `widget`, or else a blank one. */
+  emulator?: Partial<CreateGristEmulatorOptions>
   existing?: GristEmulator
 }
 ```
@@ -1352,7 +1445,7 @@ With `widget` (the declaration from `defineGristWidget()`),
 `renderWithGrist` runs the widget as `mountGristWidget()` does inside Grist
 (provider, boundary, alerts), against one table, `Table1`, with a column per
 declared column, every one mapped, and the access the widget asks for. `rows`
-are under the declared names, as typed reads give them (a `Date`, a
+are under the declared names, as `mappedRecord` gives them (a day, a
 `string[]`); the first is selected. Without `widget`, it renders `ui` as
 given against `emulator: { document }` (a preset by default), for tests that
 set up the document and mappings themselves. `readOnly: true` opens the
@@ -1644,8 +1737,7 @@ From that, the SDK:
 - **shows the waiting screens** (connecting, access, columns to map)
   until the widget can render, and an alert when a write fails;
 - **gives typed records:** `w.mappedRecord` has `Title: string | null` and
-  `Done: boolean | null`, decoded from Grist's wire format and checked
-  against the declared types;
+  `Done: boolean | null`, plain values of the declared types;
 - **writes back** under the declared names (`w.updateRecord`,
   `w.addRecord`), in the column the person mapped;
 - **runs the same code in tests:** `renderWithGrist(<App />, { widget,
@@ -1729,7 +1821,7 @@ type GristWidgetMode = "empty" | "row" | "new-row"
 | --- | --- |
 | `empty` | No row selected (or section is empty). |
 | `row` | A real row is selected. `w.record` is non-null. |
-| `new-row` | The user is on the blank "create" row. |
+| `new-row` | The user is on the blank "create" row, or the section has no row to show. `w.record` is null. |
 
 Render branches against `mode` instead of combining `record == null` with other flags yourself.
 
@@ -1740,7 +1832,7 @@ Widgets declare **logical** column names (the names *your code* uses). The user 
 The SDK exposes:
 
 - `w.mappings` — `{ logicalName → realColId }`, as Grist reports it.
-- `w.mappedRecord` — `w.record` rewritten under logical names, or `null` when required mappings are missing.
+- `w.mappedRecord` — the selected row under logical names, each cell a plain value, or `null` when required mappings are missing.
 - `w.columnMappingStatus` — `{ ok, pending?, missing, emptyMultiples }` to gate UI.
 - `w.mapBack(patch)` — reverse-map a logical patch to a real-column patch ready for writes.
 
@@ -1748,19 +1840,15 @@ Once a widget declares columns and the user maps them, Grist sends it only the m
 
 See [Declare and map columns](/docs/sdk/guide/column-mapping).
 
-## Decoded vs encoded [#decoded-vs-encoded]
+## Values and cells [#values-and-cells]
 
-Grist sometimes sends cell values as marshalled tuples: dates as `["D", epochSeconds, tz]`, errors as `["E", ...]`, references as `["R", tableId, rowId]`, lists as `["L", ...]`.
+Grist sends cells in its own form: a day as a number of seconds, a list as `["L", ...]`, an error as `["E", ...]`, a cell the access rules hide as `["C"]`. A widget never sees it:
 
-The SDK **pins decoding on**:
+- `w.mappedRecord` and `w.mappedRecords` hold plain values: `Due` is `"2026-01-05"`, `Tags` is `["home"]`, and a reference is its row's id. A cell that has no value (hidden, in error) is `null`.
+- `.cells`, on any row, holds the cells themselves, which say what a `null` was. `gristCellText(cell, column)` writes one as Grist does: an amount in its currency, a person's name rather than their row id.
+- A write takes the same plain values, and the SDK stores them as Grist does.
 
-- `w.record` / `w.records` (event streams) — decoded.
-- `w.fetchRows()` — the section's decoded rows.
-- `w.fetchRows(tableId, { columns })` — another table's rows, decoded with its column metadata.
-
-A reference arrives in `w.record` and `w.records` as the text its column shows (a person's name, not their row id), and a RefList as the list of those. A widget that declares a column as a reference (`Ref:People`, with no `Text` alternative) gets the row ids instead, in every reference: see [Typed reads](/docs/sdk/guide/typing#what-a-cell-becomes). `w.fetchRows(tableId)` always keeps the ids, and needs full access.
-
-`w.fetchRows(tableId)` without `columns` gives another table's cells as Grist sends them. Use `decodeGristValue(value, column)` to decode one, or pass `columns`. The mapped records go further: each cell is checked against its declared type ([Typed reads](/docs/sdk/guide/typing)).
+See [Typed reads](/docs/sdk/guide/typing).
 
 ## Reads vs writes [#reads-vs-writes]
 
@@ -1885,13 +1973,13 @@ and, in `App`, read it with the others and show it under the title:
 const { Title, Done, Due } = w.mappedRecord
 // …
 <h1 className="text-base font-medium">{Title || "Untitled"}</h1>
-{Due ? <p>Due {Due.toLocaleDateString(undefined, { timeZone: "UTC" })}</p> : null}
+{Due ? <p>Due {Due}</p> : null}
 ```
 
-`Due` is a `Date`, or nothing when the cell is empty or the column isn't
-mapped: being optional, it doesn't stop the widget from rendering. Grist
-stores a date at midnight UTC, hence `timeZone: "UTC"`: without it, a
-reader west of UTC sees the day before. If you have Docker,
+`Due` is a day, `"2026-03-16"`, or nothing when the cell is empty or the
+column isn't mapped: being optional, it doesn't stop the widget from
+rendering. [Typed reads](/docs/sdk/guide/typing) says what each type gives,
+and how to write a cell in its column's format. If you have Docker,
 `pnpm demo --save` regenerates the demo page's document with the new
 column; without it, the demo page simply lacks `Due`.
 
@@ -1905,9 +1993,9 @@ test next to the ones already there, named for the criterion it proves:
 it("AC-3 shows the due date", async () => {
   renderWithGrist(<App />, {
     widget,
-    rows: [{ Title: "Buy milk", Done: false, Due: new Date("2026-03-16") }],
+    rows: [{ Title: "Buy milk", Done: false, Due: "2026-03-16" }],
   })
-  expect(await screen.findByText(`Due ${new Date("2026-03-16").toLocaleDateString(undefined, { timeZone: "UTC" })}`)).toBeInTheDocument()
+  expect(await screen.findByText("Due 2026-03-16")).toBeInTheDocument()
 })
 ```
 
@@ -2006,6 +2094,7 @@ own file, so `src/main.tsx` is the same in every widget and
 | `default` | required | The widget component. `React.lazy()` works. |
 | `widget` | required | The declaration, from [`defineGristWidget()`](/docs/sdk/guide/typing#declare-once): access, columns, title and description (the page's title and meta tags), `reportUrl` (see [When something goes wrong](#when-something-goes-wrong)) and `languages` (see [In the widget's language](#in-the-widgets-language)). |
 | `Settings` | optional | The widget's settings fields. With it, Grist shows "Open configuration" for the widget, and `mountGristWidget()` draws a full-panel Settings view while the configuration is open ([Widget options](/docs/sdk/guide/widget-options#a-settings-view)). |
+| `FirstScreen` | optional | What the widget shows until it has a first column, made by `defineFirstScreen()` ([A first screen of your own](/docs/sdk/guide/column-mapping#a-first-screen-of-your-own)). |
 | `Alerts`, `LocalDevPage`, `ReleasePage` | optional | Replace the SDK's alerts or pages (see the options below). `export const Alerts = null` renders the widget alone. |
 
 ## `mountGristWidget(config)` [#mountgristwidgetconfig]
@@ -2041,6 +2130,7 @@ mountGristWidget({ App, options, dev: false })
 | `dev` | `false` | Pass `import.meta.env.DEV`. Outside Grist, it picks `LocalDevPage` over `ReleasePage`. |
 | `Alerts` | the SDK's alerts | Wraps the widget inside Grist, under the boundary. The default lists what needs the user's attention (column mapping, access level, failed writes, an unlinked section) above the widget. `null` renders the widget alone. |
 | `Settings` | none | The widget's settings fields, drawn in the SDK's Settings view while the configuration is open; `hasCustomOptions` then defaults to `true`. |
+| `FirstScreen` | none | Shown until the widget has a first column, instead of "Map your columns". |
 | `LocalDevPage` | the SDK's page | Shown outside Grist on the dev server: it points at `pnpm test` and the `dev` loop. |
 | `ReleasePage` | the SDK's page | Shown outside Grist on a deployed URL: links to every channel and version, and the URL to paste into Grist. Receives `{ channel }`. |
 | `root` | `"#root"` | The element to render into, or its selector. |
@@ -2051,7 +2141,9 @@ The default pages and alerts name the widget after the page's `<title>`, and
 style themselves with shadcn's CSS variables (`--background`, `--foreground`,
 `--border`, `--radius`, …) with neutral fallbacks, so they follow the widget's
 theme without depending on its Tailwind config. They only surround the
-widget: nothing inside `App` is styled by the SDK.
+widget: inside `App`, the SDK sets those variables from
+[Grist's theme](/docs/sdk/guide/linking-and-theme#theme) and styles nothing
+else.
 
 ## When something goes wrong [#when-something-goes-wrong]
 
@@ -2063,8 +2155,9 @@ Inside Grist, two things show when the widget has a problem:
   error stays uncaught: the console shows it, and a `renderWithGrist` test
   of a widget that throws still fails.
 
-Both link "Report a problem" when the declaration has a `reportUrl`, an http
-or https URL that opens in a new tab: an issue form, say, prefilled with the
+Both link "Report a problem" when the declaration has a `reportUrl`, and so
+does "About this widget", under the settings of a widget that has some. It is
+an http or https URL that opens in a new tab: an issue form, say, prefilled with the
 widget and its version.
 
 ```ts
@@ -2182,8 +2275,10 @@ await screen.findByText("Hello from Grist")
 The page keeps `light` or `dark` on `<html class>`, which Tailwind's `dark:`
 variant (and shadcn's tokens) read.
 
-- **Inside Grist**, the widget follows Grist's theme. Until Grist has sent
-  it, the OS setting applies.
+- **Inside Grist**, the widget follows Grist's theme, its colours included,
+  set as shadcn's variables on `<html style>`: see
+  [Theme](/docs/sdk/guide/linking-and-theme#theme). Nothing is drawn until
+  Grist has sent it; a host that sends none gets the OS setting.
 - **Outside Grist**, the OS setting applies by default. A choice made with
   `setTheme()` is saved in `localStorage`, and the `d` key switches between
   light and dark (except while typing in a field).
@@ -2218,9 +2313,9 @@ the system theme instead of throwing.
 
 A widget's deploy pipeline publishes the same build at its root and at
 `/latest/`, a preview at `/dev/`, and each release at `/v<version>/`, with a
-`versions.json` listing the releases. The widget catalog serves the newest
-release of each major, at `/<version>/` and at `/v<major>/`, its install
-URL. These helpers serve a page shown outside Grist, such as a custom
+`versions.json` listing the releases. The widget catalog serves a widget's
+newest release at `/v0/`, its install URL for good.
+These helpers serve a page shown outside Grist, such as a custom
 `ReleasePage`. The default one says, on `/dev/`, not to paste that URL into
 a document: it follows every change before its release.
 
@@ -2279,109 +2374,90 @@ Pure functions, exported from `grist-widget-sdk` (the user actions from
 
 ## Cells [#cells]
 
-### `tableDataToRows(columnar)` [#tabledatatorowscolumnar]
+### `readGristCell(raw, type?)` [#readgristcellraw-type]
 
-Turns a column-oriented payload (`fetchRows({ columnar: true })`:
-`{ id: [1, 2], Name: ["a", "b"] }`) into rows (`[{ id: 1, Name: "a" }, …]`),
-in the order of the `id` column.
+What a cell holds, whichever way Grist sent it: as it is stored (the REST API),
+or encoded with its kind (`cellFormat: "typed"`). `type`
+is its column's, as `listColumns()` gives it. It returns a `GristCell`, told
+apart by its `kind`:
 
-```tsx
-import { tableDataToRows } from "grist-widget-sdk"
+| `kind` | What it has |
+| --- | --- |
+| `text`, `number`, `bool` | `value` |
+| `date` | `value`: the day, `"2026-01-05"` |
+| `datetime` | `value`: a `Date`; `timezone`: its column's |
+| `list`, `dict` | `value`: an array, or an object, of cells |
+| `ref`, `refs` | `value`: the row's id, or an array of them; `table`, `""` where Grist before 1.7.12 doesn't say it; `shown`: what the column shows for them, when it was read (for `refs` an array, of one item when the whole list is an error or hidden) |
+| `empty` | nothing: an empty text or list, no row |
+| `hidden` | nothing: the access rules hide the cell |
+| `misfit` | `text`: what the column doesn't take, `"soon"` in a Date column |
+| `error` | `name` and `message`: its formula failed |
+| `pending` | nothing: Grist hasn't computed it yet |
 
-const rows = tableDataToRows<{ Name: string }>({ id: [1, 2], Name: ["Ada", "Grace"] })
-// [{ id: 1, Name: "Ada" }, { id: 2, Name: "Grace" }]
-console.log(rows[0]?.Name)
-```
-
-### `decodeGristValue(value, column?)` [#decodegristvaluevalue-column]
-
-Decode a single cell from its wire format into a JS value.
-
-```tsx
-import { decodeGristValue } from "grist-widget-sdk"
-
-decodeGristValue(1717599600, { type: "DateTime:Europe/Paris" })
-// → a Date, with the column's time zone: date.timezone === "Europe/Paris"
-
-decodeGristValue(["L", 1, 2], { type: "RefList:Tasks" })
-// → [1, 2]
-
-decodeGristValue(["E", "TypeError", "expected number"], { type: "Numeric" })
-// → { __error: true, type: "TypeError", message: "expected number" }
-
-decodeGristValue(["O", { n: 3, day: ["d", 0] }])
-// → { day: a Date, n: 3 }, a formula's dict
-
-decodeGristValue(["C"], { type: "Text" })
-// → { __censored: true }, a cell the document's access rules hide
-```
-
-If `column` is omitted, the codec applies type-inference based on the tag.
-
-Give it a cell as Grist stores it (from `docApi.fetchTable`, or a read with
-`keepEncoded`), not one the plugin API already decoded: a decoded list of one
-choice, `["C"]`, would read as a hidden cell. Tell a marker by what it has
-(`"__ref" in value`), not by what it lacks: an object can also be a formula's
-dict.
-
-### `encodeGristValue(value, column)` [#encodegristvaluevalue-column]
-
-Inverse — turn a JS value into the wire format Grist expects.
+Only a value has a `value`, so a hidden cell or an error is never taken for
+data:
 
 ```tsx
-import { encodeGristValue } from "grist-widget-sdk"
+import { readGristCell } from "grist-widget-sdk"
 
-encodeGristValue(new Date(), { type: "DateTime:UTC" }) // → epoch seconds
-encodeGristValue([1, 2], { type: "RefList:Tasks" })    // → ["L", 1, 2]
+const due = readGristCell(1767571200, "Date") // { kind: "date", value: "2026-01-05" }
+const late = due.kind === "date" && due.value < "2026-02-01" // true
+
+readGristCell("soon", "Date")                 // { kind: "misfit", text: "soon" }
+readGristCell(["L", "Red"], "ChoiceList")     // { kind: "list", value: [{ kind: "text", value: "Red" }] }
+readGristCell(["C"], "ChoiceList")            // { kind: "hidden" }
+console.log(late)
 ```
 
-### `isGristCellError(value)` [#isgristcellerrorvalue]
+The rows of `useGrist()` are read already: use it for what comes another way,
+the REST API or a user action. A cell as it is
+stored needs its column's own type, from `listColumns()`: a type as a widget
+declares it, `"Date,DateTime"` or `"DateTime"`, doesn't say whether
+`1767571200` is a day or an instant, nor in which time zone.
 
-True when `value` is a formula error in Grist's stored form, the
-`["E", type, message?]` tuple that `fetchRows(tableId)` gives. In the
-section's decoded rows (`w.record`, `w.records`), a formula error is a
-`RaisedException` and a list can start with `"E"`: use
-`checkGristCell(type, value, { encoded: false })` there.
+### `gristCellText(cell, column?, settings?)` [#gristcelltextcell-column-settings]
+
+A cell as Grist's own grid writes it, for a card's line, a list, a search, a
+letter. `column` says how its column writes numbers and dates, as
+`listColumns()` gives it: `{ type, widgetOptions }`, and in `shows` the same of
+the column a reference shows. Without it, a number is `1234.5` (`1234,5` in a
+French document), a date `2026-01-05`, a date and time `2026-01-05 2:30pm` on
+its column's clock. A hidden cell is `CENSORED`, an error `#ValueError`, an
+empty cell `""`.
+
+A reference that shows no column is `People[2]`, which takes `column` too:
+without it, a row of the widget's section may read `2`. Attachments, which the
+grid draws, are `2 files`, in the widget's language.
 
 ```tsx
-import { isGristCellError } from "grist-widget-sdk"
+import { gristCellText, readGristCell } from "grist-widget-sdk"
 
-function Total({ value }: { value: unknown }) {
-  return <span>{isGristCellError(value) ? "#ERROR" : String(value)}</span>
-}
+const column = { type: "Date", widgetOptions: { dateFormat: "DD/MM/YYYY" } }
+gristCellText(readGristCell(1767571200, column.type), column) // "05/01/2026"
 ```
 
-### `cellText(value, locale)` [#celltextvalue-locale]
+The document's locale and currency come from Grist, as for
+[typed text](#text-typed-for-a-cell); `settings` replaces them.
 
-A decoded cell as text, for wherever a cell is read rather than edited: a
-card's line, a merged letter, a search. A number and a date are written as
-`locale` writes them (the date on its UTC day), a list is joined with
-commas, `true` is "✓", and an empty cell or `false` is `""`. A formula's
-error (`#DIV/0!`) and a cell the access rules hide (`CENSORED`) are written
-as Grist's cell shows them, a formula's dict as JSON.
+A custom date format is written as Grist writes it, but for these tokens,
+which are left as they are typed: a locale's formats and weeks (`L`, `LT`,
+`w`, `gg`; the ISO weeks `W` and `GG` are written), ordinals other than `Do`,
+fractions of a second other than `SSS`, `k`, `X`, `x`, `zz`, eras (`N`, `y`),
+`YYYYY`, and a `\` escape. Some time zones have another short name than in
+Grist: `GMT+9` for `JST`.
 
-A date and time needs its column's time zone: a `Date` that carries a
-`timezone` is written with its time, on that clock
-(`11/30/2026, 9:30 PM`). `checkGristCell(type, value)` and
-`decodeGristValue(value, column)` add it from the column's type
-(`"DateTime:America/New_York"`), UTC when it names none; the dates Grist sends
-for a mapped column carry their column's. A `Date` without one is written as
-its UTC day.
+### `gristCellValue(cell, type?)` [#gristcellvaluecell-type]
+
+A cell's plain value, as `w.mappedRecord` gives it: a text, a number, a day, a
+`Date`, a list, a row's id. With its column's `type`, an empty cell is the
+column's empty value (`""`, `false`, `[]`). A cell that holds no value is `null`.
 
 ```tsx
-import { cellText, useWidgetLanguage } from "grist-widget-sdk"
+import { gristCellValue, readGristCell } from "grist-widget-sdk"
 
-function Line({ value }: { value: unknown }) {
-  const locale = useWidgetLanguage()
-  return <span>{cellText(value, locale)}</span> // 1234.5 → "1,234.5", or "1 234,5" in French
-}
+gristCellValue(readGristCell(["L", "Red"], "ChoiceList")) // ["Red"]
+gristCellValue(readGristCell(null, "ChoiceList"), "ChoiceList") // []
 ```
-
-It takes the section's decoded rows (`w.record`, `w.mappedRecords`), not the
-stored form `fetchRows(tableId)` gives: decode that first with
-`decodeGristValue(value, column)`. The column matters: without it a stored
-date is a number, and is written as one. A reference decoded this way is an
-object naming a row, not text: look that row up, and write its cell.
 
 ### `normalizeGristChoiceListEntries(widgetOptions)` [#normalizegristchoicelistentrieswidgetoptions]
 
@@ -2399,6 +2475,31 @@ import { resolveGristFormulaKind } from "grist-widget-sdk"
 
 resolveGristFormulaKind({ type: "Numeric", isFormula: true, formula: "$Price * $Qty" }) // "computed"
 resolveGristFormulaKind({ type: "Text", isFormula: false })                              // "none"
+```
+
+## A failed call [#a-failed-call]
+
+### `gristErrorText(error)` [#gristerrortexterror]
+
+Why a call to Grist failed, for a person to read, in the widget's language:
+
+- "This document is open read-only.";
+- "Someone changed it meanwhile (Status).", for a write given `seen`;
+- "The row isn't in the table any more.";
+- "The document's access rules hide it from you (Status).", or "don't allow
+  it".
+
+Anything else is in Grist's words, which are in English. `error.message` is
+always in English, with more detail: what the cell holds now, the row's number,
+the kind of rule that refused.
+
+```tsx
+import { gristErrorText, useGrist } from "grist-widget-sdk"
+
+export function useSave(show: (problem: string) => void) {
+  const w = useGrist()
+  return (id: number) => w.table.update({ id, fields: { Done: true } }, { alert: false }).catch((err) => show(gristErrorText(err)))
+}
 ```
 
 ## Links [#links]
@@ -2422,37 +2523,6 @@ import { httpUrl } from "grist-widget-sdk"
 httpUrl(" https://example.com/a b ") // "https://example.com/a%20b"
 httpUrl("javascript:alert(1)")       // undefined
 ```
-
-## Attachments [#attachments]
-
-| Symbol | Purpose |
-| --- | --- |
-| `extractGristAttachmentIdsFromCell(cell)` | Every attachment id in an Attachments cell. |
-| `extractGristAttachmentId(cell)` | The first one. |
-| `gristAttachmentCellValue(id)` | The cell value for one file, `["L", id]`. |
-| `gristAttachmentCellValues(ids)` | The cell value for several, `["L", ...ids]`. |
-| `mergeGristAttachmentCellValue(cell, newIds)` | The cell with `newIds` added, without duplicates. |
-
-```tsx
-import {
-  extractGristAttachmentId,
-  extractGristAttachmentIdsFromCell,
-  gristAttachmentCellValue,
-  gristAttachmentCellValues,
-  mergeGristAttachmentCellValue,
-} from "grist-widget-sdk"
-
-const cell = ["L", 12, 13]
-const ids = extractGristAttachmentIdsFromCell(cell)  // ["12", "13"]
-const cover = extractGristAttachmentId(cell)          // "12": the first file
-const one = gristAttachmentCellValue(14)              // ["L", 14]
-const both = gristAttachmentCellValues([12, 13])      // ["L", 12, 13], ready to write
-const more = mergeGristAttachmentCellValue(cell, [13, 14]) // ["L", 12, 13, 14]
-console.log(ids, cover, one, both, more)
-```
-
-Downloading and uploading need the document's REST API: `useGrist()`'s
-`getAttachmentUrl`, `fetchAttachmentBlob` and `uploadAttachment`.
 
 ## User actions [#user-actions]
 
@@ -2509,53 +2579,105 @@ async function reorganise(w: UseGristResult) {
 For other actions, write the tuple: `applyActions` takes any
 `GristUserActionTuple`.
 
-## Typed reads [#typed-reads]
+## Text typed for a cell [#text-typed-for-a-cell]
 
-### `checkGristCell(type, value, options?)` [#checkgristcelltype-value-options]
+### `parseGristInput(column, text, settings?)` [#parsegristinputcolumn-text-settings]
 
-`{ ok: true, value }`, the value a Grist type promises (`"Numeric"`,
-`"Ref:Tasks"`, `"Text,Ref"`…), or `{ ok: false, message }`. `useGrist()`
-checks the mapped cells with it; use it for data read another way. See
-[Typed reads](/docs/sdk/guide/typing).
+What a person typed in a box, read as Grist's own cell would read it:
+`{ ok: true, value }`, the value to write, or `{ ok: false, issue }`. `column`
+is one `listColumns()` gives; only its type, and the currency and date format
+of its settings, are read.
 
-`options.encoded` says which form a list is in, since a ChoiceList's first
-choice can be `"L"`, the tag of an encoded list:
-- `false`: decoded, as `w.record`, `w.records`, `fetchRows()` and
-  `fetchRows(tableId, { columns })` give it. A formula error is then a
-  `RaisedException` (or, with `columns`, `{ __error: true, type }`), and a
-  list starting with `"E"` is a list;
-- `true`: Grist's stored form, as `fetchRows(tableId)` gives it without
-  `columns`;
-- omitted: a list starting with `"L"` is taken as encoded, and one
-  starting with `"E"` as an encoded formula error.
+```tsx
+import { parseGristInput } from "grist-widget-sdk"
 
-In a type that accepts both a ChoiceList and a RefList, `encodeGristCell`
-wraps an empty `["L"]`: it can't be told from the one choice `"L"`.
+const amount = { type: "Numeric" }
+parseGristInput(amount, "1,234") // { ok: true, value: 1234 } in an English document, 1.234 in a French one
+parseGristInput(amount, "26%") // { ok: true, value: 0.26 }
+parseGristInput({ type: "Int" }, "1.5") // { ok: false, issue: "notInteger" }
+parseGristInput({ type: "Date" }, "March 16, 2026") // { ok: true, value: "2026-03-16" }
+parseGristInput({ type: "DateTime:Europe/Paris" }, "2026-03-16 14:30") // a Date, 13:30 UTC
+```
 
-### `encodeGristCell(type, value)` [#encodegristcelltype-value]
+- **A number** has the document's separators, digits, percent sign and
+  parentheses, and the currency of the column or the document. Grist gives a
+  widget US dollars both for a document set to them and for one that names no
+  currency: the locale's currency is read then. To read dollars in another
+  country's locale, set them on the column.
+- **A date** is read as the browser's date box gives it (`2026-03-16`), then in
+  the column's format, then with its month in English words. `3/4/2026` in a
+  column with no format of its own isn't guessed: `notDate`. Its value is the
+  day, `"2026-03-16"`. A date and time is read on its column's time zone's clock
+  (UTC when it names none), and is a `Date`. A time followed by its zone's
+  abbreviation (`14:30 CET`) and a column format with a weekday are `notDate`.
+- **Nothing typed** is `null`, an empty cell (`false` in a Bool column). A
+  Text, Choice or Any column takes the text as it is. A reference, a list or
+  an attachment isn't typed: `unsupported`.
 
-The reverse: a value as Grist stores it in a column of that type. Lists
-become `["L", ...]`, a `Date` for a Date or DateTime column becomes seconds, a
-`Reference` for a Ref column its row id; anything else, or a RefList or
-Attachments list already encoded, passes through. A ChoiceList value is
-always read as its choices, so a first choice `"L"` is kept:
-`encodeGristCell("ChoiceList", ["L", "M"])` gives `["L", "L", "M"]`. Give
-it the choices, never a list already encoded. `mapBack` encodes with it;
-use it for a write that doesn't go through `mapBack`, since Grist stores a
-bare list as an error cell.
-See [Write data](/docs/sdk/guide/writing-data#any-table-under-its-own-column-ids).
+`issue` is `notNumber`, `notInteger`, `notDate`, `notBool` or `unsupported`, or
+says that Grist would store the value but not as one its formulas can use:
+`integerOutOfRange` past 32 bits, `dateOutOfRange` before the year 1 or after 9999.
+
+Grist writes the document's locale and currency in the widget's address, so
+they are known at once, at any access level. A widget [saved in the
+document](/docs/sdk/guide/saved-in-the-document) has no address:
+`listColumns()` reads them there, with the columns. Give `settings`
+(`{ locale: "fr-FR", currency: "EUR" }`) to read text for another document.
+Where they aren't known (outside Grist, or `settings` is `null`), only a
+number as code writes it is read, `1234.5`: a separator is refused, never
+guessed.
+
+### `gristInputText(column, value, settings?)` [#gristinputtextcolumn-value-settings]
+
+The reverse: a cell's value as the text to put in the box, which
+`parseGristInput` reads back as the same value. A number is written with the
+document's decimal sign and nothing else (`1234,5` in French), as Grist's own
+cell opens it. A date is written as the browser's date boxes take it:
+`2026-03-16`, or `2026-03-16T14:30` on its column's clock. The hour a clock
+repeats when it goes back is read as its first: write only the boxes a person
+changed.
+
+`value` is a cell's `value`, or one `parseGristInput` read. A list isn't for a
+box. To show any cell rather than edit it, use `gristCellText`.
+
+```tsx
+import { gristInputText } from "grist-widget-sdk"
+
+gristInputText({ type: "Numeric" }, 1234.5) // "1234.5", or "1234,5" in a French document
+```
+
+## The document's language, currency and clock [#the-documents-language-currency-and-clock]
+
+### `gristDocumentSettings()` [#gristdocumentsettings]
+
+For a widget that writes its own numbers and days: `{ locale, currency,
+timezone }`, such as `"th-TH"`, `"THB"` and `"Asia/Bangkok"`. The browser's
+language and clock may be others: today there isn't always the day Grist's
+`TODAY()` gives.
+
+```tsx
+import { gristDocumentSettings } from "grist-widget-sdk"
+
+const { locale, timezone } = gristDocumentSettings() ?? {}
+const today = new Intl.DateTimeFormat(locale, { timeZone: timezone, dateStyle: "long" }).format(new Date())
+```
+
+When the document names no currency, or US dollars, `currency` is the
+locale's own: Grist tells a widget the same for both. The function gives
+`null` outside Grist, and in a widget [saved in the document](/docs/sdk/guide/saved-in-the-document) until
+its first `listColumns()`, which takes full access.
 
 # API reference (/docs/sdk/api)
 
 The complete public surface. Anything not listed here is internal. The list
-is pinned by `packages/core/tests/sdk/public-api.test.ts`: a name can't be
-added or removed without changing it.
+is pinned by the reports in `packages/core/api/`: a name can't be added or
+removed without changing them.
 
 ## Entry points [#entry-points]
 
 | Import path | Use for |
 | --- | --- |
-| `grist-widget-sdk` | The hooks, the provider and boundary, cell and attachment helpers, types. |
+| `grist-widget-sdk` | The hooks, the provider and boundary, cell helpers, types. |
 | `grist-widget-sdk/actions` | [User actions](/docs/sdk/api/helpers#user-actions) for `applyActions()`: schema changes and batches. |
 | `grist-widget-sdk/app` | [`mountGristWidget()`](/docs/sdk/api/app): what `src/main.tsx` wires (inside- and outside-Grist pages, theme), plus `useTheme()` and the deploy channel helpers. |
 | `grist-widget-sdk/emulator` | The emulator, the engine of the testing helpers. |
@@ -2578,65 +2700,64 @@ attachment [helpers](/docs/sdk/api/helpers), and the [types](/docs/sdk/api/types
 
 | Name | Kind | What it is |
 | --- | --- | --- |
-| `cellText` | function | A decoded cell as text in `locale`: numbers and dates as the language writes them, a list joined with commas, a boolean as a check mark or nothing, an empty cell as "", a formula's error or a cell the access rules hide as Grist shows it, a formula's dict as JSON. A date that carries a `timezone` (a DateTime) is written with its time, on that clock. For a card's line, a merged letter, a search: wherever a cell is read rather than edited.<br/>`cellText(value: unknown, locale: string): string` |
-| `checkGristCell` | function | Checks one value against a Grist column type (`"Numeric"`, `"Ref:People"`, `"Text,Ref"`), as typed reads do: the value the type promises, or why it doesn't fit.<br/>`checkGristCell(type: string \| undefined, value: unknown, options?: { encoded?: boolean; }): GristCellCheck` |
-| `decodeGristValue` | function | Decodes a Grist cell value into an idiomatic JS value.<br/>`decodeGristValue(value: unknown, column?: GristReplicaColumn): GristDecodedValue` |
 | `defineGristWidget` | function | Declares a widget. The `const` type parameter keeps the column names and types literal, so the mapped record is typed with no annotation, no `as const` and no generics.<br/>`defineGristWidget<const D extends GristWidgetDefinition>(definition: D): GristWidget<D>` |
 | `defineMessages` | function | A widget's messages, keyed by language tag (`en`, `fr`, `pt-BR`). Every language must have exactly the same keys.<br/>`defineMessages<L extends string, K extends string>(messages: { readonly [P in L]: { readonly [Q in K]: GristMessage; }; }): Readonly<Record<L, GristMessages<K>>>` |
-| `encodeGristCell` | function | A value as Grist stores it in a column of the declared `type`: the reverse of what typed reads give. Lists become `["L", ...]` (a RefList's `Reference` items become their row ids), a `Date` for a Date or DateTime column becomes seconds since the epoch, a `Reference` for a Ref column its row id. A RefList or Attachments list already encoded (`["L", ...]`, as the attachment helpers return it) and every other value pass through, so it is safe to call twice on those. A ChoiceList value is always a list of choices: a first choice `"L"` is kept, so give it as the choices (`["L", "M"]` writes the sizes L and M), never encoded.<br/>`encodeGristCell(type: string \| undefined, value: unknown): unknown` |
-| `encodeGristValue` | function | Encodes a JS value into Grist's expected wire form for a given column type.<br/>`encodeGristValue(value: unknown, column?: GristReplicaColumn): unknown` |
-| `extractGristAttachmentId` | function | First attachment id in the cell, if any (see `extractGristAttachmentIdsFromCell`).<br/>`extractGristAttachmentId(value: unknown): string \| undefined` |
-| `extractGristAttachmentIdsFromCell` | function | All attachment ids found in a Grist attachment cell value (ordered, deduped). Attachment columns are usually an **array** of file refs; a single id or one JSON object is also supported.<br/>`extractGristAttachmentIdsFromCell(value: unknown): string[]` |
-| `FetchRows` | type | A table's rows, each `{ id, ...cells }` under real column ids. Without a table id, the widget's own table as its section shows it (filters and sort applied); with one, any table (full access), in Grist's row order. `{ columnar: true }` gives Grist's columns instead. |
-| `FetchRowsOptions` | type | `fetchRows()` options: rows (the default) or Grist's columns. |
+| `FetchRows` | type | A table's rows, `{ id, cells }`, its cells under their real column ids. Without a table id, the widget's own table as its section shows it (its filters and sort applied); with one, any table (full access), in Grist's row order. |
 | `GristApi` | type | The methods `useGrist()` returns next to its state: reads, writes, attachments and the cursor. |
 | `GristApplyUserActionsOptions` | type | Optional second argument to `docApi.applyUserActions`. |
-| `gristAttachmentCellValue` | function | Wire value for a single-file Attachments cell.<br/>`gristAttachmentCellValue(attachmentId: string \| number): GristEncodedAttachmentList` |
-| `gristAttachmentCellValues` | function | Wire value for an Attachments cell (Grist list encoding).<br/>`gristAttachmentCellValues(attachmentIds: (string \| number)[]): GristEncodedAttachmentList` |
-| `GristAttachmentUploadResult` | type | The attachment ids an upload created. |
+| `GristAttachmentUploadResult` | type | The attachments an upload created, by id: what an Attachments cell holds. |
 | `GristBoundary` | function | Renders the widget once Grist is connected, has granted the access it declares, and every required declared column is mapped; until then, a screen that says what is missing (with a retry where one can help). Requires `<GristWidgetProvider>`; `mountGristWidget()` renders both.<br/>`GristBoundary(input: GristBoundaryProps): react.JSX.Element` |
 | `GristBoundaryProps` | type | The widget, shown once it is connected, has its access and its required columns mapped. |
-| `GristCellCheck` | type | What `checkGristCell` returns: the cell's value, or why it doesn't match its declared type. |
-| `GristCellIssue` | type | A mapped cell that didn't match its declared type, or a rule of the widget's schema. |
+| `GristCell` | type | A cell. `kind` says what it holds, and only a value has a `value`: |
+| `GristCellIssue` | type | A mapped cell that holds no value of its declared type, or breaks a rule of the widget's schema. |
+| `gristCellText` | function | A cell as Grist's grid writes it, for a card, a list, a search, a letter.<br/>`gristCellText(cell: GristCell, column?: GristTextColumn, settings?: GristDocumentSettings \| null): string` |
+| `gristCellValue` | function | A cell's plain value, as `mappedRecord` gives it: a text, a number, a day (`"2026-01-05"`), a `Date`, a list, a reference's row id. An empty cell is its column's empty value (`""`, `false`, `[]`), or null. So is a cell that holds no value: hidden, in error, or not of its column's type. The cell itself says which.<br/>`gristCellValue(cell: GristCell, type?: string): unknown` |
 | `GristChoiceListEntry` | type | One selectable choice for UI (value stored in the cell is `value`). |
-| `GristColumnarTable` | type | Column-oriented table payload, as Grist's `grist.docApi.fetchTable` and `grist.fetchSelectedTable` send it: `{ id: [...], Name: [...] }`. |
+| `GristColumnarTable` | type | A table as a list per column, `{ id: [...], Name: [...] }`: what `fetchRows(tableId, { columnar: true })` gives. |
 | `GristColumnExcludeContext` | type | What `extraExcludeColumn` is given for each column. |
 | `GristColumnInfo` | type | One column of a table, as `listColumns()` gives it. |
 | `GristColumnsToMap` | type | Argument shape for `grist.ready({ columns })`. |
 | `GristColumnToMap` | type | Single-column declaration in `grist.ready({ columns })`. Mirrors Grist `ColumnToMap`. See https://support.getgrist.com/code/interfaces/grist_plugin_api.ColumnToMap/ |
 | `GristCursorPos` | type | Argument to `grist.setCursorPos` (subset of Grist `CursorPos`). |
-| `GristDecodedValue` | type | A cell as `decodeGristValue` returns it: plain values, `Date`s, lists and a formula's dict, or the marker of an error, a reference or a cell the access rules hide. |
 | `GristDocumentMode` | type | How row bodies were populated when the replica document was built (hint only). Loaders should still treat omitted `rows` like `[]` via `normalizeReplicaTableInput`. |
-| `GristEncodedAttachmentList` | type | An Attachments cell as Grist writes it: `["L", ...ids]`. |
-| `GristEncodedError` | type | `["E", "ErrorClass", "message", traceback?]` — Grist error sentinel. |
-| `GristFetchedAttachmentBlob` | type | An attachment's bytes, and their content type. |
+| `gristDocumentSettings` | function | How the document writes numbers and on what clock it lives, for a widget that writes its own: its language and region, its currency, its time zone. Grist's formulas have that day, which may not be this computer's. Null outside Grist, and in a widget saved in the document until its first `listColumns()`, or if it hasn't full access.<br/>`gristDocumentSettings(): Required<GristDocumentSettings> \| null` |
+| `GristDocumentSettings` | type | How the document writes numbers: its locale (`"fr-FR"`), and its currency when it names one. `timezone` is its clock, `"Europe/Paris"`. |
+| `gristErrorText` | function | Why a call to Grist failed, for a person to read, in the widget's language: the document is open read-only, someone changed the cell meanwhile, the row is gone, or the access rules refuse it. Anything else is in Grist's own words, which are in English, as `error.message` always is.<br/>`gristErrorText(error: unknown): string` |
+| `GristFetchedAttachmentBlob` | type | An attachment's bytes, their content type, and its address. |
 | `GristFetchSelectedOptions` | type | Options for Grist's own `grist.fetchSelectedTable` / `grist.fetchSelectedRecord` (GristView). |
 | `GristFormulaKind` | type | How Grist treats the column (from `_grist_Tables_column` `isFormula` + `formula`). `empty_slot` is Grist's "empty column" state: `isFormula` true with no formula text. |
-| `GristMappedRow` | type | The mapped record a declaration's columns give: `{ id }` and each declared column, typed from its Grist type. `widget.useGrist()` uses it, and `GristWidgetRow<typeof widget>` names it for a component's props. |
+| `GristInputColumn` | type | The column text is typed for, as `listColumns()` gives it: its type, and the currency and date format of its settings. |
+| `GristInputIssue` | type | Why typed text isn't a value of its column. `unsupported`: a reference or a list, which isn't typed. |
+| `GristInputResult` | type | What `parseGristInput` returns: the value (a Date column's is its day, `"2026-03-16"`; a DateTime's a `Date`), or why there is none. |
+| `gristInputText` | function | A cell's value as the text to put in a box, which `parseGristInput` reads back as the same value: a number in the document's locale, without thousands separators, a percentage or a currency, as Grist's own cell opens it; a date as the browser's date boxes take it (`2026-03-16`, `2026-03-16T14:30` on the column's clock). `value` is a cell's `value`, or one `parseGristInput` read. A list isn't for a box. For a cell without a value, `gristCellText` says what it shows.<br/>`gristInputText(column: GristInputColumn, value: unknown, settings?: GristDocumentSettings \| null): string` |
+| `GristMappedRow` | type | The mapped record a declaration's columns give: `{ id }`, each declared column's plain value, typed from its Grist type, and the `cells` behind them. `widget.useGrist()` uses it, and `GristWidgetRow<typeof widget>` names it for a component's props. |
 | `GristMessage` | type | A message: a string, or its plural forms. `{name}` stands for a value given at the call. |
 | `GristMessages` | type | One language's messages. |
 | `GristMinimalRecord` | type | The least a record has: its row id. |
 | `GristNoiseColumnsOptions` | type | Which of Grist's bookkeeping columns to leave out: the row id, helper columns, logging columns, `manualSort`. |
 | `GristPluralMessage` | type | A message with a form per plural category of its language, chosen by the number `n` it is given: English and French use `one` and `other` (French says `one` for 0 too), other languages `zero`, `two`, `few` and `many` as well. `{n}` is written as the language writes numbers (`1,234`, `1 234`). |
 | `GristReadyOptions` | type | Arguments accepted by `grist.ready` for custom widgets. |
-| `GristRecordPatch` | type | A write under declared names: any of the mapped record's fields but its `id`. |
+| `GristRecordPatch` | type | A write under declared names: any of the mapped record's fields, but not the row's own `id` and `cells`. |
 | `GristReplicaColumn` | type | Column metadata in replica JSON: Grist-native fields only (no samples / scan stats). `formulaKind` is optional UI convenience; use `resolveGristFormulaKind` when missing. |
 | `GristReplicaDocument` | type | Canonical Grist replica document: one JSON type for `getDocumentJson`, fixtures, and `createGristEmulator({ document })`. |
-| `GristReplicaRow` | type | Decoded row in replica JSON (`id` + fields). Same as wire `fetchTable` row objects, but **not** columnar `Record<colId, unknown[]>` — that shape is only on `docApi.fetchTable`. |
+| `GristReplicaRow` | type | A row of a replica document: its id, and its cells' plain values (`gristCellValue`). |
 | `GristReplicaSelection` | type | Selection slice persisted on replica fixtures (emulator / widget). |
 | `GristReplicaTable` | type | One table of a replica document: its columns and, optionally, its rows. |
 | `GristRequiredAccess` | type | Access level passed to `grist.ready({ requiredAccess })`. |
-| `GristRowRecord` | type | A row from `grist.onRecord` or `fetchTable`. Always carries a numeric `id`. |
+| `GristRow` | type | A row: its id, and its cells under their real column ids. |
 | `GristSchemaTableView` | type | Selected table slice with `tableId` for consumers that expect it on the object. |
 | `GristSdkAlertKind` | type | The alerts `mountGristWidget()` shows above a running widget: what needs the user's attention in Grist (column mapping, access, a failed write, an unlinked section). The blocking states (not connected, access refused, required columns unmapped) are `<GristBoundary>`'s, not alerts. |
+| `GristSeenRow` | type | A row as a widget read it: `w.record`, `w.mappedRecord`, one of `w.records`, `w.mappedRecords` or `fetchRows()`. |
 | `GristTableNewRecord` | type | Record for `create` (no id needed). |
 | `GristTableOperations` | type | Wraps `grist.getTable(...)` / `grist.selectedTable`. |
 | `GristTableOpOptions` | type | Options accepted by `TableOperations.create / update`. |
 | `GristTableUpdateRecord` | type | `TableOperations`-style record for `update`. Must include `id`; other fields are partial. |
 | `GristTableUpsertOptions` | type | Options accepted by `TableOperations.upsert`. |
 | `GristTableUpsertRecord` | type | Record for `upsert`: `require` is the match key set, `fields` is what to write. |
+| `GristTextColumn` | type | How a column writes its cells, as `listColumns()` gives it: its type and settings and, for a reference, those of the column it shows. |
 | `GristTheme` | type | The widget's connection to Grist: one store, one `connect()`. |
 | `GristTranslate` | type | `t(key, vars?)`: the message in the person's language, `{name}` replaced by `vars.name`. |
+| `GristUpdateOptions` | type | What the person had on screen when they made the change, for `table.update` and `updateRecord`. |
 | `GristUserActionTuple` | type | Grist `docApi.applyUserActions` payloads are arrays of user-action tuples. |
 | `GristWidget` | type | A declared widget. Pass it to `mountGristWidget()` (as `widget`, exported from `src/app/App.tsx`). |
 | `GristWidgetActionStatus` | type | A write's status: none running, one running, or the last one failed (`actionError` says why). |
@@ -2653,19 +2774,21 @@ attachment [helpers](/docs/sdk/api/helpers), and the [types](/docs/sdk/api/types
 | `GristWidgetProviderProps` | type | What the provider connects with, and the widgets below it. |
 | `GristWidgetRow` | type | The widget's mapped record type, from its declaration. |
 | `GristWidgetStatus` | type | The widget's connection to Grist, as `useGrist().status` reports it. |
+| `GristWriteCell` | type | A cell that a write was refused for. |
+| `GristWriteError` | class | A write that didn't happen: nothing was written, not even the part that could be. `reason` says why: |
+| `GristWrites` | type | What `w.write()` gives its function: each names a table by its id, and its columns by theirs. |
 | `httpUrl` | function | `value` as a URL a widget may link to or load from: an absolute `http:` or `https:` URL, normalised, or `undefined`. Use it on every link or source that comes from a document's data, before it reaches an `href` or a `src`.<br/>`httpUrl(value: unknown): string \| undefined` |
-| `isGristCellError` | function | Convenience: true when the cell is a Grist error sentinel.<br/>`isGristCellError(value: unknown): value is GristEncodedError` |
-| `ListColumnsOptions` | type | `listColumns()`'s options: which columns to leave out. |
+| `ListColumnsOptions` | type | `listColumns()`'s options: which columns to leave out. By default the row id, `manualSort` and Grist's helper columns. |
 | `ListTablesOptions` | type | `useGrist()`'s methods, created once per runtime: every one is referentially stable for the widget's lifetime, and reads `grist` when called (the emulator installs and removes it in tests). |
-| `mergeGristAttachmentCellValue` | function | Merge new attachment ids into an existing Attachments cell value (deduped, order preserved).<br/>`mergeGristAttachmentCellValue(existingCell: unknown, newIds: (string \| number)[]): GristEncodedAttachmentList` |
 | `MigrateWidgetOptions` | type | Brings options written under `fromVersion` (lower than the widget's `optionsVersion`) to the current version. Return a new plain object; options it can't migrate: throw, and they are left as they are. Check the options' shape rather than trust `fromVersion` alone: options without a version count as version 1, and may already be in a later shape. |
 | `normalizeGristChoiceListEntries` | function | Normalizes Grist Choice / ChoiceList widgetOptions into a flat list for dropdowns. `choices` entries are string labels (the stored cell value). Per-choice styling lives in `choiceOptions[label]`.<br/>`normalizeGristChoiceListEntries(widgetOptions: Record<string, unknown> \| undefined): GristChoiceListEntry[]` |
+| `parseGristInput` | function | Text a person typed for a column, read as Grist's own cell would read it: the value to write, or why it isn't one. In an English document `"1,234"` is 1234, in a French one 1.234; `"$1,234"`, `"26%"` and `"(12)"` are numbers; a date is read in the column's format and is its day (`"2026-03-16"`), a date and time on its time zone's clock and is a `Date`.<br/>`parseGristInput(column: GristInputColumn, text: string, settings?: GristDocumentSettings \| null): GristInputResult` |
+| `readGristCell` | function | The cell that a raw value is, in a column of this type.<br/>`readGristCell(raw: unknown, type?: string): GristCell` |
 | `ReplicaDocumentJsonOptions` | type | Options for `getDocumentJson` / `buildDocumentJson` on the return value of `useGristSchema`. |
 | `resolveGristFormulaKind` | function | Use when `formulaKind` may be missing (e.g. older document builds).<br/>`resolveGristFormulaKind(col: GristReplicaColumn): GristFormulaKind` |
 | `StandardSchema` | type | Minimal Standard Schema (https://standardschema.dev): zod 4, valibot, arktype implement it. |
-| `tableDataToRows` | function | Turn `fetchTable` output into row objects (order follows the `id` column).<br/>`tableDataToRows<T = Record<string, unknown>>(data: GristColumnarTable): GristRowRecord<T>[]` |
-| `useGrist` | function | The widget's Grist state and API, from the nearest `<GristWidgetProvider>`: `mountGristWidget()` renders one inside Grist, and `renderWithGrist(<App />, { widget })` in a test. Throws outside one; a component that also runs outside Grist calls `useGristOptional()`.<br/>`useGrist<TRow = Record<string, unknown>, TMapped = Record<string, unknown>>(): UseGristResult<TRow, TMapped>` |
-| `useGristOptional` | function | `useGrist()` inside a provider, or null outside one: for components that also work without Grist.<br/>`useGristOptional<TRow = Record<string, unknown>, TMapped = Record<string, unknown>>(): UseGristResult<TRow, TMapped> \| null` |
+| `useGrist` | function | The widget's Grist state and API, from the nearest `<GristWidgetProvider>`: `mountGristWidget()` renders one inside Grist, and `renderWithGrist(<App />, { widget })` in a test. Throws outside one; a component that also runs outside Grist calls `useGristOptional()`.<br/>`useGrist<TMapped = Record<string, unknown>>(): UseGristResult<TMapped>` |
+| `useGristOptional` | function | `useGrist()` inside a provider, or null outside one: for components that also work without Grist.<br/>`useGristOptional<TMapped = Record<string, unknown>>(): UseGristResult<TMapped> \| null` |
 | `UseGristOptions` | type | What the widget asks Grist for: access, columns to map, and the alerts it doesn't want. |
 | `UseGristResult` | type | The widget's Grist state and API. Every method is referentially stable for the widget's lifetime: safe in effect dependencies. The object itself is new whenever a value changes; depend on the members you use, not on it. |
 | `useGristSchema` | function | Grist replica-document hook: metadata + optional decoded `rows` per table.<br/>`useGristSchema(options?: UseGristSchemaOptions): UseGristSchemaResult` |
@@ -2684,12 +2807,15 @@ the deploy channels.
 
 | Name | Kind | What it is |
 | --- | --- | --- |
+| `defineFirstScreen` | function | The screen a widget shows in its place until it has a first column, and where it proposes them: `App.tsx` exports it as `FirstScreen`. What it takes comes with this function, so a widget without one is no larger.<br/>`defineFirstScreen(Screen: ComponentType<FirstScreenProps>): GristFirstScreen` |
 | `DeployChannel` | type | Where a deployed build is being served from. |
 | `deployChannelLabel` | function | `"latest"`, `"dev"`, `"v1"` (a major's channel) or `"v1.2.0"`.<br/>`deployChannelLabel(channel: DeployChannel): string` |
 | `DeployPath` | type | A served URL's channel, and the base path its channels share: what `parseDeployPath` returns. |
+| `FirstScreenProps` | type | What a widget's first screen gets, beside `useGrist()`. |
+| `GristFirstScreen` | type | What a widget exports as `FirstScreen`: `defineFirstScreen()` makes it. |
 | `GristWidgetApp` | function | The tree `mountGristWidget` renders, as a component: for a test, or for a page that manages its own React root.<br/>`GristWidgetApp(input: GristWidgetAppProps): react.JSX.Element` |
 | `GristWidgetAppProps` | type | What renders a widget: the component, what it asks Grist for, and the pages and alerts around it. |
-| `GristWidgetEntry` | type | A widget's entry module, `src/app/App.tsx`, as `import * as entry` gives it: the widget as its default export, its declaration as `widget`, and optionally its `Settings`, and its own `Alerts`, `LocalDevPage` and `ReleasePage`. |
+| `GristWidgetEntry` | type | A widget's entry module, `src/app/App.tsx`, as `import * as entry` gives it: the widget as its default export, its declaration as `widget`, and optionally its `Settings`, its `FirstScreen`, and its own `Alerts`, `LocalDevPage` and `ReleasePage`. |
 | `MountedGristWidget` | type | A mounted widget: `unmount()` removes it and its React root. |
 | `mountGristWidget` | function | Render a widget into the page: everything `src/main.tsx` used to wire by hand.<br/>`mountGristWidget(entry: GristWidgetEntry, options?: { dev?: boolean; root?: Element \| string; }): MountedGristWidget`<br/>`mountGristWidget(config: MountGristWidgetConfig): MountedGristWidget` |
 | `MountGristWidgetConfig` | type | `mountGristWidget()`'s older form: the widget's props, and where to render. |
@@ -2732,7 +2858,7 @@ The [emulator](/docs/emulator/api), the engine of the testing helpers.
 | `CreateDocumentTableInput` | type | Replica table for `createDocument`; columns may include `formulaFn` / `inferredFormula` (emulator-only). |
 | `createGristEmulator` | function | Creates an emulator for a replica document: it checks the document, installs the `grist` global (inline transport) and answers the widget as Grist does. Tests usually go through `renderWithGrist()`.<br/>`createGristEmulator(options: CreateGristEmulatorOptions): GristEmulator` |
 | `CreateGristEmulatorOptions` | type | Top-level emulator factory. Produces a fully-wired emulator instance: |
-| `EmulatorActionError` | class | A user action the emulator could not apply (a missing row, an action it does not support): the action, and why. |
+| `EmulatorActionError` | class | A user action the emulator refused: as Grist does, in its words, or because it doesn't model it. |
 | `EmulatorApiBundle` | type | Bundles the six host-side Grist API implementations into one record so inline transport can wire them up. |
 | `EmulatorColumn` | type | Column metadata for the emulator: `GristReplicaColumn` plus in-process `formulaFn` (never serialized in replica JSON). |
 | `EmulatorDocumentState` | type | The emulator's document: its tables, the widget's selection and options. |
@@ -2889,10 +3015,10 @@ generated from the real exported type in `packages/core/src/sdk` — see
 
 ## Core results [#core-results]
 
-<AutoTypeTable path="../../packages/core/src/sdk/types.ts" name="GristRowRecord" />
+<AutoTypeTable path="../../packages/core/src/sdk/runtime/rows.ts" name="GristRow" />
 
-`GristRowRecord<T = Record<string, unknown>>` defaults its generic to a plain record —
-`T` itself only shows once you pass a concrete row type.
+`GristCell` is what `cells` holds, told apart by its `kind`: see
+[`readGristCell`](/docs/sdk/api/helpers#readgristcellraw-type).
 
 <AutoTypeTable path="../../packages/core/src/sdk/use-grist.ts" name="GristWidgetMode" />
 
@@ -2920,7 +3046,7 @@ generated from the real exported type in `packages/core/src/sdk` — see
 
 ## Result types [#result-types]
 
-`UseGristResult<TRow, TMapped>` is the return type of [`useGrist()`](/docs/sdk/api/use-grist) —
+`UseGristResult<TMapped>` is the return type of [`useGrist()`](/docs/sdk/api/use-grist) —
 see that page for the full, per-member table (connection, selection and
 mapping, reads, writes, options, linking, attachments and REST).
 
@@ -2937,10 +3063,6 @@ mapping, reads, writes, options, linking, attachments and REST).
 <AutoTypeTable path="../../packages/core/src/sdk/types.ts" name="GristTableOperations" />
 
 <AutoTypeTable path="../../packages/core/src/sdk/types.ts" name="GristTableUpsertOptions" />
-
-## Reads [#reads]
-
-<AutoTypeTable path="../../packages/core/src/sdk/helpers/grist-table-data.ts" name="FetchGristTableRowsOptions" />
 
 ## Attachments / REST [#attachments--rest]
 
@@ -3124,7 +3246,7 @@ type UseGristOptions = GristReadyOptions & {
 `hasCustomOptions`, `onEditOptions`. See
 [Provider & boundary](/docs/sdk/api/provider-boundary).
 
-## `UseGristResult<TRow, TMapped>` [#usegristresulttrow-tmapped]
+## `UseGristResult<TMapped>` [#usegristresulttmapped]
 
 The access column is the least access a member needs. A member that needs
 `"full"` fails in a widget that asked for less, and the alert above the
@@ -3143,38 +3265,43 @@ widget says what to change in Grist.
 
 | Member | Type | Notes |
 | --- | --- | --- |
-| `record` | `GristRowRecord<TRow> \| null` | The selected row, raw column ids. |
-| `records` | `GristRowRecord<TRow>[] \| null` | The section's rows (what its filters show). |
+| `record` | `GristRow \| null` | The selected row, `{ id, cells }`: its [cells](/docs/sdk/api/helpers#readgristcellraw-type) under their real column ids. `null` when Grist's cursor is on no row: on the empty line at the end of a table (`"new-row"`), or when a filter or a link leaves the section without a row, as a client who has no order yet does. |
+| `records` | `GristRow[] \| null` | The section's rows (what its filters show). A new array each time Grist sends them again, even for a column that isn't mapped: an effect on it can read the table again. |
 | `mode` | `"empty" \| "row" \| "new-row"` | No row, a row, or the add-row placeholder. |
 | `currentTableId` | `string \| null` | The section's table. |
+| `recordChosen` | `boolean \| null` | Whether `record` is the row someone chose in the section this one follows (Grist's **Select by**). `false` without such a link, or when it only filters this section, as a project does for its tasks: `record` is then a row of this section's own, the first at the start; and `false` when no row is selected. A widget that selects several rows there (`setLinkedRowSelection`) filters this section too, and Grist doesn't tell it apart: it stays `true`, with the first of them as `record`. `null` while Grist doesn't say, and in a Grist too old to (1.7.10). |
 | `mappings` | `GristWidgetColumnMap` | Declared name → the Grist column id(s) mapped to it. |
 | `columnMappingStatus` | `{ ok, pending?, missing, emptyMultiples }` | `pending` until Grist reports mappings; `ok` once every required column is mapped. |
-| `mappedRecord` | `TMapped \| null` | The selected row under declared names, as Grist's `mapColumnNames` builds it (`id`, each mapped column, a list for `allowMultiple`), each cell the value its declared type promises; `null` while a required column isn't mapped. See [Typed reads](/docs/sdk/guide/typing). |
+| `mappedRecord` | `TMapped \| null` | The selected row under declared names: `id`, each mapped column's plain value (a list of them for `allowMultiple`), and the `cells` behind them; `null` while a required column isn't mapped. See [Typed reads](/docs/sdk/guide/typing). |
 | `mappedRecords` | `TMapped[] \| null` | Every row of the section, like `mappedRecord`. |
-| `cellIssues` | `readonly GristCellIssue[]` | The mapped cells that don't match their declared type (or `schema`): `{ rowId, column, message, value }`. Such a cell is `null` in the mapped records. |
+| `cellIssues` | `readonly GristCellIssue[]` | The mapped cells in error, or that don't fit their declared type (or `schema`): `{ rowId, column, message, value }`. Such a cell is `null` in the mapped records. |
 | `resolveMappedColumnId(name)` | `(name: string) => string` | The Grist column id mapped to `name`, or `name`. |
-| `mapBack(patch)` | `(patch: Partial<TMapped>) => Record<string, unknown>` | A patch under declared names as real column ids, each value encoded for its declared type (a list to `["L", ...]`, a `Date` to seconds); `allowMultiple` columns can't be written back and are skipped (an alert names them). |
-| `updateRecord(patch)`, `updateRecord(rowId, patch)` | `Promise<void>` | Writes a patch under declared names to the selected row (or to `rowId`): `mapBack` and `table.update` in one call. Rejects when no row is selected and none is given. |
+| `mapBack(patch)` | `(patch: Partial<TMapped>) => Record<string, unknown>` | A patch under declared names as real column ids, for `w.table`, which stores each value for its column. It only renames: `applyActions` would store a list as an error. An `allowMultiple` name takes a value for each of its columns; another list is skipped, and an alert names it. |
+| `updateRecord(patch)`, `updateRecord(rowId, patch)` | `Promise<void>` | Writes a patch under declared names to the selected row (or to `rowId`): `mapBack` and `table.update` in one call. Rejects when no row is selected and none is given. A last argument, `{ seen: row }`, [refuses to write over a change](/docs/sdk/guide/writing-data#without-writing-over-someone-elses-change). |
 | `addRecord(patch)` | `Promise<number>` | Adds a row to the section's table from a patch under declared names; resolves to its row id. |
 
 ### Reads [#reads]
 
 | Member | Access | Notes |
 | --- | --- | --- |
-| `fetchRows(options?)` | `"read table"` | The section's rows (what its filters show, in its order), each `{ id, ...cells }` under real column ids. |
-| `fetchRows(tableId, options?)` | `"full"` | Any table's rows, in Grist's order (`order: "id"` or `"none"` to change it; `columns` to decode with the [replica's column metadata](/docs/sdk/design/replica-document)). |
-| `fetchRows(…, { columnar: true })` | as above | Grist's column-oriented payload (`{ id: [...], Name: [...] }`) instead. |
+| `fetchRows()` | `"read table"` | The section's rows (what its filters show, in its order), each `{ id, cells }` under real column ids. |
+| `fetchRows(null, { includeColumns: "normal" })` | `"full"` | The same rows with every column of the table, those the section doesn't show too. A widget that maps its columns gets the mapped ones only. |
+| `fetchRows(tableId)` | `"full"` | Any table's rows, the same way, in Grist's order. |
+| `fetchRows(tableId, { columnar: true })` | `"full"` | The table as Grist stores it, a list per column (`{ id: [...], Name: [...] }`): what `applyActions` copies from one row to another. |
 | `listTables(options?)` | `"full"` | Table ids; Grist's own tables only with `{ includeSystem: true }`. |
-| `listColumns(tableId, options?)` | `"full"` | Column ids, types, labels, formulas; each column's settings (`widgetOptions`, such as a Choice column's `choices`), and for a Ref or RefList column the referenced table's column it shows (`visibleCol`). |
+| `listColumns(tableId, options?)` | `"full"` | Every column but the row id, `manualSort` and Grist's helper columns, in the order of a new view of the table in Grist: ids, types, labels, formulas; each column's settings (`widgetOptions`, such as a Choice column's `choices`), and for a Ref or RefList column the referenced table's column it shows (`visibleCol`), with that column's type and settings (`shows`; when the access rules hide that column, `{}` and no `visibleCol`). |
 
 ### Writes (`"full"`) [#writes-full]
 
+Each one that fails rejects with a [`GristWriteError`](/docs/sdk/guide/error-handling#a-failed-call), and nothing was written, but for an [`upsert` in Grist 1.7.10](/docs/sdk/guide/writing-data#any-table-under-its-own-column-ids).
+
 | Member | Notes |
 | --- | --- |
-| `table` | `create`, `update`, `upsert`, `destroy` on the section's table (single or bulk). |
+| `table` | `create`, `update`, `upsert`, `destroy` on the section's table (single or bulk). `update` takes `{ seen }`, the row or rows as they were read. |
 | `getTable(tableId)` | The same, on any table. |
+| `write(make, options?)` | [Several changes as one](/docs/sdk/guide/writing-data#several-changes-as-one), in one table or more: `make` gets `add(tableId, fields)`, `update(tableId, rowId, fields, { seen })` and `remove(tableId, rowId)`. All or nothing, one Undo. Resolves to the ids of the rows added. |
 | `applyActions(actions, options?)` | User actions applied together, e.g. schema changes with the [user action builders](/docs/sdk/api/helpers#user-actions). |
-| `readOnly` | `true` when Grist opened the document read-only (a viewer, view mode, a snapshot): every write above is refused without reaching Grist ("No write access"), and the `read-only` alert says so. Disable what would write. Widget options still save. It tells the interface what to offer; Grist itself enforces who may write. |
+| `readOnly` | `true` when Grist opened the document read-only (a viewer, view mode, a snapshot): every write above is refused without reaching Grist ("No write access"), and the `read-only` alert says so. A widget [saved in the document](/docs/sdk/guide/saved-in-the-document) learns it from the first write or upload Grist refuses. Disable what would write. Widget options still save. It tells the interface what to offer; Grist itself enforces who may write. |
 | `actionStatus` | `"idle" \| "running" \| "error"`: the last write. |
 | `actionError` | The last failed write's message, else `null`. |
 
@@ -3190,6 +3317,7 @@ widget says what to change in Grist.
 | `optionsDraft` | `"none"` | `true` once the widget's own write to its options comes back: Grist holds it as a draft of the section until its Save. `false` again on Grist's Revert, and when the configuration opens or closes (Grist tells a widget nothing on Save). |
 | `openConfiguration()` | `"none"` | Opens it from the widget, as Grist's button does. |
 | `closeConfiguration()` | `"none"` | Closes it: the view's close button, Escape, Cancel, or once its settings are saved. |
+| `updateAvailable` | `"none"` | `true` once a newer version of a widget [saved in the document](/docs/sdk/guide/saved-in-the-document#a-newer-version) is out: mark the button that opens its settings, where it is installed. |
 
 ### Linking (`"read table"`) [#linking-read-table]
 
@@ -3203,8 +3331,8 @@ widget says what to change in Grist.
 | Member | Notes |
 | --- | --- |
 | `getAttachmentUrl(id, options?)` | A download URL carrying an access token. |
-| `fetchAttachmentBlob(id, options?)` | `{ blob, contentType }`. |
-| `uploadAttachment(file, options?)` | `{ ids, firstId }`: put them in an Attachments cell with `gristAttachmentCellValue()`. |
+| `fetchAttachmentBlob(id, options?)` | `{ blob, contentType, address }`: the address is the file's own, without a token. |
+| `uploadAttachment(file, options?)` | `{ ids, firstId }`: the new files' ids, which an Attachments cell holds as a list ([example](/docs/sdk/guide/attachments-and-rest#upload)). |
 | `fetchWithAuth(path, init?)` | `fetch()` against the document's REST API (`/records`, `/sql`, …) with an access token. Only the document's own Grist instance gets the token: another origin throws. |
 
 `options.readOnly` asks for a read-only token on the download and REST
@@ -3294,7 +3422,9 @@ const data = await r.json()
 
 `grist-widget-sdk` and `create-grist-widget` always carry the same version
 number: `create-grist-widget` x.y.z scaffolds and upgrades widgets on
-`grist-widget-sdk` x.y.z.
+`grist-widget-sdk` x.y.z. This site and the catalog's widgets carry it too. A
+release that changes neither package isn't published on npm, so npm skips some
+numbers: their changelog entry says "No changes in this release."
 
 ## What a version promises [#what-a-version-promises]
 
@@ -3420,12 +3550,10 @@ type GristReplicaSelection = {
 Rows are **row-shaped**, not columnar:
 
 ```ts
-{ id: 1, Title: "Buy milk", Done: false, CreatedAt: "2026-01-01T00:00:00Z" }
+{ id: 1, Title: "Buy milk", Done: false, Due: "2026-01-05", Owner: 2 }
 ```
 
-Date/Time columns are serialised as ISO strings. Ref columns are serialised as row ids (not `{ __ref, rowId }` objects). The replica is a **JSON-safe** projection; the live decoder (`decodeGristValue`) produces richer types that aren't JSON-safe.
-
-When you need to round-trip a replica through the live API, decode it manually with `decodeColumnarToReplicaRows` or build it from `docApi.fetchTable` directly.
+Each cell is its plain value, as [`gristCellValue`](/docs/sdk/api/helpers#gristcellvaluecell-type) gives it: a day, a row's id, a list, `null` for a cell that holds no value. In JSON, a date and time is an ISO string. The emulator reads the same values back.
 
 ## Building a replica [#building-a-replica]
 
@@ -3542,33 +3670,45 @@ await w.fetchWithAuth("/tables/Tasks/records", { readOnly: true })
 
 ## Attachments [#attachments]
 
-Grist attachment columns store an array of file refs. The SDK handles extracting ids and downloading bytes.
+A column of type `Attachments` holds its files' ids: `w.mappedRecord.Photos`
+is a list of numbers, `[12, 13]`.
 
-### Upload (write access) [#upload-write-access]
+### Upload [#upload]
 
-Requires `requiredAccess: "full"`. Prefer the built-in helper:
+With `requiredAccess: "full"`. Uploading stores the file in the document;
+its id then goes in a cell:
 
-```ts
-const { ids, firstId } = await w.uploadAttachment(file)
-```
+```tsx
+import { defineGristWidget } from "grist-widget-sdk"
 
-This performs `POST /attachments` with `multipart/form-data` field `upload`, header `X-Requested-With: XMLHttpRequest`, and a write token as `?auth=`. Grist returns a **JSON array of ids**, e.g. `[42]` — see `parseGristAttachmentUploadResponseIds` if you call `fetchWithAuth` yourself.
-
-Uploading only stores the file on the document; you still **link the id to a row**:
-
-```ts
-const { firstId } = await w.uploadAttachment(file)
-
-// New row: single attachment
-const fields = w.mapBack({ Photos: gristAttachmentCellValue(firstId) })
-await w.table.create({ fields })
-
-// Existing row: append to the cell
-const fields = w.mapBack({
-  Photos: mergeGristAttachmentCellValue(row.Photos, [firstId]),
+const widget = defineGristWidget({
+  requiredAccess: "full",
+  columns: [{ name: "Photos", type: "Attachments" }],
 })
-await w.table.update({ id: row.id, fields })
+
+export function AddPhoto() {
+  const w = widget.useGrist()
+  const row = w.mappedRecord
+  if (!row) return <p>Select a row.</p>
+
+  const add = async (file: File) => {
+    const { firstId } = await w.uploadAttachment(file)
+    await w.updateRecord(row.id, { Photos: [...(row.Photos ?? []), firstId] })
+  }
+
+  return <input type="file" disabled={w.actionStatus === "running"} onChange={(e) => e.target.files?.[0] && add(e.target.files[0])} />
+}
 ```
+
+Name the row, `row.id`: by the time the file is uploaded, the person may have
+selected another. Take no other file meanwhile: it would be added to the list
+as it was before the first.
+
+#### A built widget's policy [#a-built-widgets-policy]
+
+A built widget may call Grist's REST API only once its `SPEC.md` says so, with
+`csp: connect-src grist` ([The build](/docs/cli#the-build)). `pnpm dev` works
+without it.
 
 #### Cross-origin widgets (CORS) [#cross-origin-widgets-cors]
 
@@ -3577,27 +3717,16 @@ If the widget is hosted on a different origin than Grist (e.g. `localhost:5173`,
 ### Signed URL only [#signed-url-only]
 
 ```ts
-const url = await w.getAttachmentUrl("123", { readOnly: true })
+const url = await w.getAttachmentUrl(12, { readOnly: true })
 // Use the URL directly in <img src={url} />, <a download href={url} />, etc.
 ```
 
 ### Blob (preferred for large files) [#blob-preferred-for-large-files]
 
 ```ts
-const { blob, contentType } = await w.fetchAttachmentBlob("123")
+const { blob, contentType } = await w.fetchAttachmentBlob(12)
 const objectUrl = URL.createObjectURL(blob)
 // remember to URL.revokeObjectURL(objectUrl) when unmounting
-```
-
-### Working with cells [#working-with-cells]
-
-Attachment columns hold arrays of file refs. Use the helpers from the package root:
-
-```ts
-import { extractGristAttachmentIdsFromCell } from "grist-widget-sdk"
-
-const ids = extractGristAttachmentIdsFromCell(row.Photos)
-const urls = await Promise.all(ids.map((id) => w.getAttachmentUrl(id)))
 ```
 
 ## Required access level [#required-access-level]
@@ -3658,6 +3787,62 @@ Until every required column is mapped, a widget mounted with
 renders once they are mapped. Mappings can change at any time: the widget
 re-renders with the new ones, nothing to reload. The declared columns
 themselves are read once, when the widget starts.
+
+### A first screen of your own [#a-first-screen-of-your-own]
+
+Until it has a first column, a widget can propose them itself, in the place
+of that page: `App.tsx` exports a `FirstScreen`, made by `defineFirstScreen()`.
+
+```tsx
+import { useState } from "react"
+import { gristErrorText, useGrist } from "grist-widget-sdk"
+import { defineFirstScreen } from "grist-widget-sdk/app"
+
+export const FirstScreen = defineFirstScreen(({ preview, choose, asking, full, writing }) => {
+  const w = useGrist()
+  const [Title, setTitle] = useState("")
+  const [problem, setProblem] = useState("")
+  if (w.readOnly) return <p>Someone who can edit this document has to choose the columns.</p>
+  if (asking) return <p>Click Accept in Grist's panel.</p>
+  const keep = () =>
+    choose({ Title }).then(
+      (kept) => setProblem(kept ? "" : "Choose the column in Grist's panel."),
+      (err) => setProblem(gristErrorText(err))
+    )
+  return (
+    <>
+      <select aria-label="Title" value={Title} onChange={(e) => setTitle(e.target.value)}>
+        <option value="" disabled>Choose a column</option>
+        {Object.keys(w.records?.[0]?.cells ?? {}).map((id) => <option key={id}>{id}</option>)}
+      </select>
+      <button disabled={!Title} onClick={keep}>Use this column</button>
+      {problem ? <p role="alert">{problem}</p> : null}
+      {/* Only in a widget that only reads: it was given full access, and its columns weren't kept. */}
+      {full && !writing ? <p>This widget still has full access. Choose again, or lower it in Grist's panel.</p> : null}
+      {Title ? preview({ Title }) : null}
+    </>
+  )
+})
+```
+
+- **`preview(mappings)`** is the widget itself with these columns, on the
+  person's own rows. Nothing in it can be clicked, and the SDK refuses all
+  it would write.
+- **`choose(mappings)`** writes them, once, and the widget opens. When it can be
+  [saved in the document](/docs/sdk/guide/saved-in-the-document) and is there
+  once, the same write saves it too. The screen can't know beforehand: say there
+  that it may also save it. `choose()` resolves to `false` when several
+  copies of the widget wait for their columns on the same table: the person then
+  chooses in Grist's panel. It rejects, and no alert shows, when Grist refuses the
+  write, or for a column of a type the declaration doesn't take.
+- **A widget that only reads** asks for full access in Grist's panel, for that
+  write alone, which sets it back. The screen says so while `asking`, and
+  `stopAsking()` takes the request away. If the write then can't be made, the
+  screen shows again with `full`: ask the person to choose again, or to lower
+  the access in that panel.
+- **Columns chosen in Grist's panel always win.** From the first one,
+  "Map your columns" asks for the others. It also shows when the widget is given
+  another table: its columns are then chosen in that panel.
 
 ## Read under your names [#read-under-your-names]
 
@@ -3725,10 +3910,9 @@ export default function App() {
 ```
 
 `w.updateRecord` writes the selected row, and `w.addRecord` a new one,
-under your names: the SDK writes each into the column mapped to it, and
-encodes the value for its declared type. A name mapped to several columns
-(`allowMultiple`) isn't written, since nothing says which of them should
-change; the "Write skipped" alert names it. See
+under your names: the SDK writes each value into the column mapped to it, and
+stores it as Grist does there. A name mapped to several columns
+(`allowMultiple`) takes a list, a value for each. See
 [Write data](/docs/sdk/guide/writing-data).
 
 ## Several columns under one name [#several-columns-under-one-name]
@@ -3798,7 +3982,7 @@ export function Save() {
   const w = widget.useGrist()
   return (
     <button disabled={w.actionStatus === "running"} onClick={() => w.updateRecord({ Done: true })}>
-      {w.actionStatus === "error" ? `Try again (${w.actionError})` : "Mark done"}
+      {w.actionStatus === "error" ? "Try again" : "Mark done"}
     </button>
   )
 }
@@ -3807,19 +3991,52 @@ export function Save() {
 A write nobody awaits, as here, logs nothing more: the alert already says
 it failed. Await it (and catch) when the widget does something next.
 
+A write fails in one way: its promise rejects with a `GristWriteError`, and
+nothing was written, but for an [`upsert` in Grist 1.7.10](/docs/sdk/guide/writing-data#any-table-under-its-own-column-ids).
+
+```tsx
+import { GristWriteError } from "grist-widget-sdk"
+
+export async function save(write: () => Promise<void>) {
+  try {
+    await write()
+    return "Saved"
+  } catch (err) {
+    return err instanceof GristWriteError && err.reason === "conflict" ? "Someone changed it meanwhile" : "Not saved"
+  }
+}
+```
+
+| `reason` | Why |
+| --- | --- |
+| `"invalid"` | The column doesn't take the value, a formula computes it, or there is no such column that this person can see (`applyActions` can update one they can't) |
+| `"hidden"` | The access rules hide the cell from this person |
+| `"conflict"` | The cell isn't as `seen` says ([Write data](/docs/sdk/guide/writing-data#without-writing-over-someone-elses-change)) |
+| `"refused"` | Grist said no: `message` has its words |
+
+`cells` lists each cell at fault, `{ rowId, column, message, now }`: `now` is
+what it holds, for a conflict or a hidden cell. It is empty for `"refused"`.
+
+To show the failure, write [`gristErrorText(err)`](/docs/sdk/api/helpers#gristerrortexterror),
+as the alert does: in the widget's language for the common reasons, else in
+Grist's words, which are in English. `err.message` and `w.actionError` are
+always in English, to log or compare.
+
+A form that words the failure beside its own button passes `alert: false`,
+as in `w.updateRecord(patch, { alert: false })`: no alert shows, and
+`w.actionStatus` goes back to `"idle"`. `applyActions`, `uploadAttachment`
+and `table.destroy` take it too. Then nothing but your code tells the person.
+
 ## A cell that doesn't fit [#a-cell-that-doesnt-fit]
 
-In the mapped records, a cell that doesn't match its declared type, a
-formula error included, is `null`, and `w.cellIssues` lists which and why:
-the row, the column, the value and a message. The `cell-issues` alert
-shows the count. See [Typed reads](/docs/sdk/guide/typing).
+In the mapped records, a cell in error, or that doesn't fit its declared type,
+is `null`, and `w.cellIssues` lists which and why: the row, the column, a
+message and the cell. The `cell-issues` alert shows the count.
 
-Outside the mapped records, a formula error comes in the form of what was
-read. In `w.record` and `w.records`, Grist sends it decoded, a
-`RaisedException`: check the cell with
-`checkGristCell(type, value, { encoded: false })`. In `fetchRows(tableId)`,
-Grist's stored form, it is `["E", name, …]`: `isGristCellError(value)`
-tests for that form only.
+`row.cells.Amount` says what a `null` was, in any row: `kind` is `"error"`,
+`"misfit"`, `"hidden"` or `"empty"`. To show a cell, write
+`gristCellText(cell)`: `#DIV/0!`, `CENSORED`. See
+[Typed reads](/docs/sdk/guide/typing).
 
 ## A widget that stops working [#a-widget-that-stops-working]
 
@@ -3893,49 +4110,166 @@ Sets the rows visible in a linked target widget. Pass `null` to clear:
 await w.setLinkedRowSelection(null)
 ```
 
+Not from a widget on a summary table: a view of its source would show the rows that have the same ids there, which are others. `setCursorPosition` shows the right ones.
+
 Both methods throw if the Grist version doesn't expose them. Guard accordingly when supporting older hosts.
 
 ## Theme [#theme]
 
-`useGrist()` exposes `w.theme` which reflects the host theme:
+Inside Grist, a widget mounted with
+[`mountGristWidget()`](/docs/sdk/api/app) takes Grist's look, with nothing
+to set up: light or dark, its colours, font and corner radius, and the
+colours of an organisation that styles its Grist with a `custom.css`.
+Outside Grist, the widget keeps the theme of its own `src/index.css`.
 
-```ts
-type GristTheme = "light" | "dark"
-w.theme  // GristTheme | null   (null until the host emits the first event)
-```
-
-Use this to set up a class on your root element:
-
-```tsx
-<div className={w.theme === "dark" ? "dark" : ""}>
-  <YourWidget />
-</div>
-```
-
-### How it works [#how-it-works]
-
-The SDK listens on `grist.on("message")` for host theme updates (`msg.theme`, with
-`appearance: "light" | "dark"` in production Grist). The latest parsed value is
-stored and surfaced. If the host never sends a theme message, `w.theme` stays
-`null` — fall back to `prefers-color-scheme` or a stored option.
-
-## Combined example [#combined-example]
+Style with shadcn's variables, or the Tailwind classes that read them, and
+the widget follows:
 
 ```tsx
-function App() {
-  const w = useGrist()
-
-  if (w.mode === "empty") return <p>Select a row.</p>
-
+export function Total({ label, value }: { label: string; value: string }) {
   return (
-    <div data-theme={w.theme ?? "light"}>
-      <button onClick={() => w.setCursorPosition({ rowId: w.record!.id })}>
-        Re-center cursor
-      </button>
+    <div className="rounded-lg border bg-card p-4 text-card-foreground">
+      <p className="text-muted-foreground">{label}</p>
+      <p className="font-semibold text-primary">{value}</p>
     </div>
   )
 }
 ```
+
+A colour written in the code (`#fff`, `bg-white`) stays the same in every
+Grist, dark ones included.
+
+### What Grist's theme sets [#what-grists-theme-sets]
+
+| Variables | From Grist |
+| --- | --- |
+| `--background`, `--foreground`, `--muted-foreground` | the page, its text, its secondary text |
+| `--card`, `--popover` | the page, slightly raised in the dark |
+| `--muted`, `--secondary`, `--sidebar` | the side panels |
+| `--primary`, `--ring`, `--accent` | the main colour: buttons and links, the focus ring, a selection's tint |
+| `--border`, `--input` | the lines; a control's edge |
+| `--destructive` | the error colour |
+| `--chart-1` to `--chart-5` | the main colour, then the widget's own chart colours without the one closest to it |
+| `--radius`, `--font-sans` | the controls' corners; the font |
+
+Grist's colours aren't copied as they are: white on Grist's green is only
+2.7:1. Each one is moved, no further than needed, until text reaches 4.5:1
+and controls 3:1 (WCAG AA), whatever colour an organisation picks. A value
+a Grist doesn't send leaves the widget's own.
+
+The variables are set on `<html>` while the page is open, over the
+stylesheet. To keep a colour of your own inside Grist, say so in
+`src/index.css`:
+
+```css
+:root {
+  --primary: oklch(0.55 0.2 290) !important;
+  --primary-foreground: white !important;
+}
+```
+
+Under [a document's own theme](#a-theme-for-one-document) that was adjusted, a
+button's colours are `--primary-surface` and `--primary-surface-foreground`:
+set them too.
+
+A choice's colours come from the document, not from the theme: read them
+with the column's options.
+
+### A theme for one document [#a-theme-for-one-document]
+
+Whoever edits a document can give its widgets another theme than Grist's. The
+settings of any widget with full access have **Theme**, where to paste a theme
+made for shadcn as [ui.shadcn.com/themes](https://ui.shadcn.com/themes) and
+others give it: a `:root` and a `.dark` block.
+
+- **It reaches every widget of the document that comes from the same site,**
+  those that only read included, at once and for everyone, in one change that
+  one Undo takes back. A widget from another site is left alone. One added
+  later, with full access, offers the theme in its own settings.
+- **It goes over Grist's,** by the same variables: what it leaves out stays
+  Grist's. **Return to Grist's colours** takes it away.
+- **Only its colours, `--radius` and `--font-sans` are kept:** no other
+  variable, no `var()`, no address. A font isn't loaded: it shows on the
+  computers that have it.
+- **A pasted colour is kept as it is,** hard to read or not: it is a choice.
+  A variable left out goes with the others, moved until it reads as Grist's
+  are.
+- **The settings name the colours that are hard to read,** in the light and in
+  the dark. Every theme of shadcn's has some: the outline of its fields, and
+  often a main colour made for a button, too dark or too light for a link.
+  Beside them, **Adjust the colours that are hard to read** makes text, links
+  and outlines lighter or darker, as far as it takes. It is off until someone
+  turns it on, and goes with the theme (`--adjust-contrast: on` in its text).
+- **Adjusted, a button keeps the pasted main colour** (`bg-primary`), and what
+  is written or outlined in it takes the one that was moved (`text-primary`,
+  `border-primary`, `--primary`). Draw a line with `border-primary`, not with
+  `bg-primary`.
+- **Whoever reads Grist in high contrast keeps it.**
+
+A widget made before `src/index.css` had `--primary-surface` takes the moved
+colour on its buttons too. The
+[CLI's changelog](https://github.com/ArthurBlanchon/grist-widget-sdk/blob/main/packages/create-grist-widget/CHANGELOG.md)
+gives the three lines to change.
+
+A widget has nothing to do to take the theme, which is kept with its
+[options](/docs/sdk/guide/widget-options), out of its sight. To offer it, it
+needs full access, and a Settings view or to be one
+[a document can hold](/docs/sdk/guide/saved-in-the-document).
+
+### Sizes [#sizes]
+
+Grist's own panels are compact: text of 13 px, fields 28 px high. A widget
+made from the template has the same sizes with a mouse, and shadcn's larger
+ones on a touch screen. They are three variables in `src/index.css`, and
+the margins, heights and text follow them:
+
+```css
+@layer base {
+  html {
+    @media (pointer: fine) {
+      --spacing: 0.21875rem;
+      --text-sm: 0.8125rem;
+      --text-base: 0.875rem;
+    }
+  }
+}
+```
+
+Remove them for a roomier widget. Two things to keep in a field or a button
+of your own: 16 px of text in a field on a touch screen
+(`text-sm pointer-coarse:text-base`), or iOS zooms in on it, and at least
+24 by 24 px for a button (`min-h-[24px] min-w-[24px]`).
+
+### Until Grist has sent it [#until-grist-has-sent-it]
+
+Grist sends its theme as soon as the widget is ready. Until then the widget
+draws nothing, and Grist's page shows through, so no other colour flashes
+first. A host that sends no theme gets the widget's own, in the OS setting.
+
+An organisation's colours need a Grist that passes them to widgets: Grist
+1.7.22 does, with `APP_STATIC_INCLUDE_CUSTOM_CSS=true` and a `custom.css`
+that sets Grist's `--grist-theme-*` variables. Grist 1.7.10 styles its own
+page and sends widgets plain Grist's colours.
+
+### In JavaScript [#in-javascript]
+
+A canvas, a map or a chart library that wants colours as values reads them
+from the page, and reads them again when they change:
+
+```ts
+function onThemeChange(draw: () => void) {
+  draw()
+  const observer = new MutationObserver(draw)
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style"] })
+  return () => observer.disconnect()
+}
+
+const primary = () => getComputedStyle(document.documentElement).getPropertyValue("--primary")
+```
+
+[`useTheme()`](/docs/sdk/api/app) says whether the page is light or dark,
+and `useGrist().theme` what Grist sent: `"light"`, `"dark"`, or `null`
+until then.
 
 # Performance (/docs/sdk/guide/performance)
 
@@ -3981,8 +4315,7 @@ contents in state; revoke the URL when the component unmounts.
 A widget reads two ways:
 - **what the section shows,** kept up to date: the selected row and the
   section's rows re-render the widget whenever Grist changes them;
-- **anything else, on demand:** another table, the section's rows in
-  Grist's raw form, the document's schema.
+- **anything else, on demand:** another table, the document's schema.
 
 Use the first for the widget's view; the second for what it fetches when
 something happens.
@@ -4013,13 +4346,13 @@ export default function App() {
 | --- | --- |
 | `w.mappedRecord` | The selected row under your declared names, typed, or `null` ([Declare and map columns](/docs/sdk/guide/column-mapping)). |
 | `w.mappedRecords` | The section's rows (its filters, its order) the same way. |
-| `w.mode` | `"row"` when a row is selected, `"empty"` when none is, `"new-row"` on the blank line Grist adds at the end. |
-| `w.record`, `w.records` | The same rows under the table's own column ids, decoded but unchecked. |
+| `w.mode` | `"row"` when a row is selected, `"empty"` when none is, `"new-row"` on the blank line Grist adds at the end, where Grist also is when the section shows no row. `w.record` is null in both. |
+| `w.record`, `w.records` | The same rows as cells, `{ id, cells }`, under the table's own column ids. |
 | `w.widgetOptions` | The widget's saved options ([Widget options](/docs/sdk/guide/widget-options)). |
 
-Values arrive decoded: a `Date` is a `Date`, a list a list, never Grist's
-wire tuples. The mapped rows go further: each cell is checked against its
-declared type, and one that doesn't fit is `null` with a cell issue
+The mapped rows hold plain values: a text, a number, a day (`"2026-01-05"`), a
+list, a reference's row id. A cell that has none, hidden or in error, is
+`null`, and `w.mappedRecord.cells` says why
 ([Typed reads](/docs/sdk/guide/typing)).
 
 ## On demand [#on-demand]
@@ -4029,16 +4362,11 @@ once it is connected, so they can be called from any handler or effect.
 
 | Method | Returns |
 | --- | --- |
-| `w.fetchRows()` | The section's rows, as Grist sends them now. |
-| `w.fetchRows(tableId)` | Any table's rows, in Grist's order. Needs full access. |
-| `w.fetchRows(…, { columnar: true })` | Grist's own payload, column by column. |
+| `w.fetchRows()` | The section's rows as they are now, like `w.records`. |
+| `w.fetchRows(null, { includeColumns: "normal" })` | The same rows with the columns the section doesn't show too. Needs full access. |
+| `w.fetchRows(tableId)` | Any table's rows, `{ id, cells }`, in Grist's order. Needs full access. |
 | `w.listTables()` | The document's tables (pass `{ includeSystem: true }` for Grist's own). |
 | `w.listColumns(tableId)` | A table's columns (`colId`, `type`, `label`…), without its rows. |
-
-`fetchRows(tableId)` gives each cell as Grist sends it. Pass the table's
-column metadata (`columns`, from `listColumns` or `useGristSchema`) to have
-it decoded by type, and `order` to sort by `"grist"` (the table's own
-order, the default), `"id"` or `"none"`.
 
 ### Watching another table [#watching-another-table]
 
@@ -4047,13 +4375,13 @@ another table changes. Fetch it again on a timer:
 
 ```tsx
 import { useEffect, useState } from "react"
-import { defineGristWidget, type GristRowRecord } from "grist-widget-sdk"
+import { defineGristWidget, type GristRow } from "grist-widget-sdk"
 
 export const widget = defineGristWidget({ requiredAccess: "full" })
 
 export function useReports() {
   const { fetchRows } = widget.useGrist()
-  const [rows, setRows] = useState<GristRowRecord[]>([])
+  const [rows, setRows] = useState<GristRow[]>([])
   useEffect(() => {
     const load = () => void fetchRows("Reports").then(setRows, () => {})
     load()
@@ -4077,19 +4405,164 @@ schema.documentJson // a JSON string of the document's shape
 
 See [`useGristSchema`](/docs/sdk/api/use-grist-schema).
 
-## A raw cell [#a-raw-cell]
+## A cell read some other way [#a-cell-read-some-other-way]
 
-To decode a cell you got some other way, or encode one to write it:
+The REST API and a user action give cells as Grist stores them.
+[`readGristCell`](/docs/sdk/api/helpers#readgristcellraw-type) reads one:
 
 ```ts no-check
-import { decodeGristValue, encodeGristValue } from "grist-widget-sdk"
+import { readGristCell } from "grist-widget-sdk"
 
-decodeGristValue(["D", 1773619200, "UTC"], { type: "Date" }) // a Date
-encodeGristValue(new Date("2026-03-16"), { type: "Date" }) // 1773619200
+readGristCell(1773619200, "Date") // { kind: "date", value: "2026-03-16" }
 ```
 
-To check a value against a Grist type, use
-[`checkGristCell`](/docs/sdk/api/helpers#typed-reads).
+# A widget saved in the document (/docs/sdk/guide/saved-in-the-document)
+
+Grist 1.7.22 can keep a widget's whole HTML in the document, rather than an
+address to load it from. The widget then works without its site, in every
+copy of the document.
+
+## Save it there [#save-it-there]
+
+A widget whose `SPEC.md` says `saved: on a click` or `saved: by itself` (see
+[the build](/docs/cli#the-build)) ends its settings with its version, and
+**Save in the document**. Once saved, the same place looks for an update,
+installs it, and returns the widget to its address. Each is one change of the
+document, which one Undo takes back; the mapping, the settings and the access
+stay. It needs full access: a widget that only reads is given it for that, and
+the save lowers it again.
+
+Saving reaches every copy of the widget at its address, on any page of the
+document; updating or returning, those saved together. The screen a widget
+shows when it stops working offers the update and the return too.
+
+With `saved: by itself`, a widget that needs full access also saves itself the
+moment someone gives it that access. It then says so, once. It never does on
+opening a document, nor when the widget is there twice, nor when it was added
+with its access already given, as a script or Grist's assistant may do: the
+button remains.
+
+A widget with [a first screen of its
+own](/docs/sdk/guide/column-mapping#a-first-screen-of-your-own) waits for its
+columns. The click that keeps them saves it too, in one change, whichever of the
+two lines its `SPEC.md` has, and also when it only reads; not when it is there
+twice.
+
+With several people on the page, the save can come from another's browser. If
+the person who gave the access then clicks Undo, the widget is left empty. The
+other person's Undo brings it back.
+
+- **It keeps its version** until someone installs a newer one, a security fix
+  included.
+- **Give the widget its own button** to its settings, calling
+  [`w.openConfiguration()`](/docs/sdk/guide/widget-options): in the document,
+  Grist's **Open configuration** does nothing. Mark it while
+  `w.updateAvailable` is `true` ([below](#a-newer-version)).
+- **An older Grist shows nothing in its place.** Before opening the document
+  in a Grist older than 1.7.22, return the widget to its address.
+- **It weighs in the document:** a few hundred kilobytes, sent at each
+  opening, and twice as much in the document's history. Each **Save** of its
+  settings, however many changed, then adds three times as much to the history,
+  and so does each change of [theme](/docs/sdk/guide/linking-and-theme#a-theme-for-one-document).
+  Grist keeps about the last 1,000 changes, up to 1 GB, and leaves them out of
+  the document's data size and of what an opening sends.
+
+A script or an agent does the same with the document's API. `section` is a
+custom widget's row in `_grist_Views_section`, already added by its address:
+
+```js title="save.mjs"
+const [grist, doc, section] = process.argv.slice(2) // https://docs.getgrist.com <document id> <section>
+const api = async (path, body) => {
+  const headers = { Authorization: `Bearer ${process.env.GRIST_API_KEY}`, "Content-Type": "application/json" }
+  const answer = await fetch(`${grist}/api/docs/${doc}/${path}`, { headers, ...(body && { method: "POST", body: JSON.stringify(body) }) })
+  if (!answer.ok) throw new Error(await answer.text())
+  return answer.json()
+}
+const { records } = await api(`sql?q=${encodeURIComponent(`select options from _grist_Views_section where id = ${Number(section)}`)}`)
+const options = JSON.parse(records[0].fields.options)
+const address = JSON.parse(options.customView).url // ends with "/"
+const { html } = await (await fetch(`${address}saved.json`)).json()
+// The page's room for its site, in its policy, then for its address and the time.
+const page = html.replace("https://site.invalid", new URL(address).origin).replace('data-saved="', `$&${address} ${Date.now()}`)
+await api("apply", [["UpdateRecord", "_grist_Views_section", Number(section), { parentKey: "creator", options: JSON.stringify({ ...options, html: page }) }]])
+```
+
+## A newer version [#a-newer-version]
+
+Two seconds after it opens, a saved widget asks its site whether a newer
+version is out. If one is, `w.updateAvailable` turns `true`, and the first line
+of its settings leads to the update. Nothing shows over the data. Without an
+answer, nothing is said.
+
+- **Only someone who can install it is told.** Grist's access token says who
+  that is, and the SDK keeps nothing of it. A widget that needs no full access
+  can't know: it tells everyone, and says that someone who can edit the document
+  can install it.
+- **Widgets that share a number** can say which release changed them: with
+  `"changed": "1.4.0"` in its entry of `versions.json`, a release `1.4.2` is told
+  to copies older than `1.4.0` only. Someone who looks for an update finds it.
+- **Nothing of the document leaves it.** The request is for the widget's
+  `versions.json`, without a cookie or the page it comes from. The site sees the
+  person's IP address and which widget it is, as when it serves the widget.
+- **The site must let any page read it,** with `Access-Control-Allow-Origin: *`,
+  as GitHub Pages and Cloudflare Pages do: the saved widget has no origin.
+- **Its settings turn it off** for everyone, once kept with Grist's **Save**. The
+  widget then asks its site nothing until someone looks for an update.
+
+## What the browser refuses it there [#what-the-browser-refuses-it-there]
+
+It runs in a closed frame
+(`sandbox="allow-scripts"`), without an origin: it can't read Grist's page,
+nor another widget. The browser also refuses it what is below, often with a
+line in the console only.
+
+| In that frame | |
+| --- | --- |
+| A form | Works: `mountGristWidget()` submits it as the browser would. Only the CSS `:user-invalid` ignores a refused submit. |
+| A link to a new tab, `window.open()` | Nothing opens. `mountGristWidget()` copies the address, and says to paste it in a new tab. In Firefox, and on a Grist served over plain `http`, it shows the address, to copy. Ctrl+click (⌘ on a Mac), Shift+click and the middle button open a link, a `mailto:` or `tel:` one too, as anywhere. |
+| A download | A click saves nothing: the link's address is copied, without its token. Ctrl+click (⌘ on a Mac), Shift+click and the middle button are left to the browser, which asks for the file in a new tab. A `blob:` link has no address that works elsewhere: give the link the file's, in `data-address`, which any of these clicks copies. Without one, the widget says it can't. In WebKit (Safari's engine), on Grist 1.7.22, a click on a download says nothing, and a `blob:` link's address is never copied. |
+| A PDF in a frame | Not shown. Offer it as a download. |
+| `alert()`, `confirm()`, `prompt()`, `print()` | Nothing shows, and `confirm()` returns `false`. Draw the dialog in the widget. |
+| `localStorage`, `sessionStorage`, cookies, IndexedDB | Throws. Catch it, or use the [widget's options](/docs/sdk/guide/widget-options). |
+| A link to `#part` | Leaves the widget. Use `element.scrollIntoView()`. |
+| `new URL(path, location.href)` | Throws: the page's address is `about:srcdoc`. |
+| Grist's **Open configuration** | Does nothing. Give the widget its own button, which calls [`w.openConfiguration()`](/docs/sdk/guide/widget-options). |
+| `w.readOnly` | `false` until a write, even in a document open read-only. The first write or upload Grist refuses makes it `true`, and the alert says why. |
+| The document's locale and currency, to read [typed text](/docs/sdk/api/helpers#text-typed-for-a-cell) | Known once `listColumns()` has answered, which needs full access. |
+
+Grist 1.7.23 gives forms, downloads and dialogs back, not new tabs nor a
+PDF in a frame.
+
+An attachment's address comes with its bytes:
+
+```tsx
+import { useState } from "react"
+import { useGrist } from "grist-widget-sdk"
+
+export function Download({ id, name }: { id: number; name: string }) {
+  const w = useGrist()
+  const [file, setFile] = useState<{ url: string; address: string } | null>(null)
+
+  async function load() {
+    const { blob, address } = await w.fetchAttachmentBlob(id)
+    setFile({ url: URL.createObjectURL(blob), address })
+  }
+
+  if (!file) return <button onClick={load}>Get {name}</button>
+  return (
+    <a href={file.url} download={name} data-address={file.address}>
+      Download {name}
+    </a>
+  )
+}
+```
+
+It holds no token: it works in the browser of a person signed in to Grist
+who may read the document.
+
+File inputs, drag and drop, `navigator.clipboard.writeText()`,
+`crypto.subtle`, attachments and `fetchWithAuth()` work as they do from an
+address.
 
 # Troubleshooting (/docs/sdk/guide/troubleshooting)
 
@@ -4139,8 +4612,8 @@ if (!w.columnMappingStatus.ok) {
 ```
 
 If `columnMappingStatus.ok === true` and a write leaves a field
-unchanged, check the `map-back-skip` alert: `mapBack` can't write an
-`allowMultiple` column (it maps to several real columns) and skips it.
+unchanged, check the `map-back-skip` alert: an `allowMultiple` name takes a
+value for each column mapped to it, and is skipped otherwise.
 
 ## `table.update` silently does nothing [#tableupdate-silently-does-nothing]
 
@@ -4183,26 +4656,24 @@ You call `useGristSchema()` and `result.replicaDocument` stays `null`.
 configured to receive them. Pre-Grist-1.6 widgets never see a theme
 update.
 
-**Fix.** Treat `null` as "use system theme" rather than an error
-state. The pattern is:
-
-```tsx
-<div data-theme={w.theme ?? "light"} />
-```
+**Fix.** None needed in a widget mounted with `mountGristWidget()`: it
+shows in its own colours, in the OS setting. [`useTheme()`](/docs/sdk/api/app)
+gives the theme applied.
 
 ## Attachment upload: `Failed to fetch` / CORS [#attachment-upload-failed-to-fetch--cors]
 
 Upload worked from a **dev URL** (e.g. `localhost:5173`, ngrok) but fails after you **deploy** the widget to another host (GitHub Pages, a static CDN, etc.).
 
-**Cause.** The widget and Grist are on **different origins**. The browser sends a CORS preflight before `POST /attachments`. Your Grist server must allow the **exact widget origin** you configured in the custom widget URL — changing the URL without updating CORS breaks upload (downloads may still work in some setups).
+**Causes.**
 
-**Fix (self-hosted / team admin).**
+1. **The widget's own policy.** A built widget may not call Grist's REST API until its `SPEC.md` declares `csp: connect-src grist` ([The build](/docs/cli#the-build)). The dev server sets no policy, so the upload works there. The error of `uploadAttachment()` says when this is the cause: declare it and build again, there is nothing to change in Grist.
+2. **Grist's CORS settings.** The widget and Grist are on **different origins**. The browser sends a CORS preflight before `POST /attachments`. Your Grist server must allow the **exact widget origin** you configured in the custom widget URL — changing the URL without updating CORS breaks upload (downloads may still work in some setups).
+
+**Fix for CORS (self-hosted / team admin).**
 
 1. Note the widget origin from the browser address bar when embedded in Grist (e.g. `https://abc123.ngrok-free.app` or `https://your-user.github.io`).
 2. Add that origin to Grist CORS settings (`GRIST_ALLOWED_WEBHOOK_DOMAINS` / Traefik `accesscontrolalloworiginlist` / equivalent for your install). Allow headers such as `X-Requested-With` — see [grist-core#2040](https://github.com/gristlabs/grist-core/issues/2040).
 3. Reload the Grist page and retry.
-
-**Not a build regression.** Production `vite build` uses the same `?auth=` upload path as dev; only the **widget origin** changes.
 
 **Grist Cloud.** If you cannot change server CORS, host the widget on an origin Grist already allows for custom widgets, or use a tunnel origin you have allowlisted.
 
@@ -4255,7 +4726,7 @@ records, checked at runtime, with no schema to fetch and no full access.
 ## Declare once [#declare-once]
 
 ```tsx
-import { defineGristWidget } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText } from "grist-widget-sdk"
 
 export const widget = defineGristWidget({
   title: "Tasks",
@@ -4269,11 +4740,14 @@ export const widget = defineGristWidget({
 
 function Tasks() {
   const w = widget.useGrist()
-  // w.mappedRecords: { id: number; Title: string | null; Owner: number | null; Due?: Date | null }[] | null
+  // w.mappedRecords: { id: number; Title: string | null; Owner: number | null; Due?: string | null; cells }[] | null
+  const late = (w.mappedRecords ?? []).filter((t) => t.Due && t.Due < "2026-02-01")
   return (
     <ul>
-      {(w.mappedRecords ?? []).map((t) => (
-        <li key={t.id}>{t.Title}{t.Due ? ` — ${t.Due.toLocaleDateString(undefined, { timeZone: "UTC" })}` : ""}</li>
+      {late.map((t) => (
+        <li key={t.id}>
+          {t.Title}, {gristCellText(t.cells.Owner)}
+        </li>
       ))}
     </ul>
   )
@@ -4288,71 +4762,70 @@ reads it (with the title, for the page).
 
 ## What a cell becomes [#what-a-cell-becomes]
 
-Grist's mapping panel only offers the columns of the declared type, and the
-plugin API's values already say what they are, so each mapped cell is turned
-into the value its type promises:
+Each mapped cell is the plain value its declared type promises:
 
 | Declared type | Value | Empty cell |
 | --- | --- | --- |
 | `Text` | `string` | `""` |
 | `Numeric`, `Int` | `number` | `null` |
 | `Bool` | `boolean` | `false` |
-| `Date`, `DateTime` | `Date` | `null` |
+| `Date` | the day, `"2026-01-05"` | `null` |
+| `DateTime` | `Date` | `null` |
 | `Choice` | `string` | `null` |
 | `ChoiceList` | `string[]` | `[]` |
-| `Ref` | the row id, `number` | `null` |
+| `Ref` | the row's id, `number` | `null` |
 | `RefList`, `Attachments` | row ids, `number[]` | `[]` |
-| `Any`, or no type | as Grist sends it | — |
+| `Any`, or no type | the value of what it holds | `null` |
 
-A `Date` cell is its day at midnight UTC: show it in UTC
-(`toLocaleDateString(undefined, { timeZone: "UTC" })`), or a reader west of
-UTC sees the day before. A `DateTime` is an instant: show it in the
-person's time zone, or the column's.
+A day is text: it compares and sorts as it is, and no time zone can move it. A
+`DateTime` is an instant: show it on the person's clock, or its column's.
 
-A declared `Ref` or `RefList` column reads as row ids, whatever its column
-shows. Grist sends a reference as the text its column shows (a person's
-name, or a number that isn't the row id), so a widget that declares one asks
-Grist for the ids instead: `w.record` and `w.records` then hold row ids for
-every reference, not only the declared one, and an empty reference is `0`
-there (`null` in the mapped records); `w.fetchRows()` gives the same ids. To
-read the name, declare the column `"Text,Ref"`, and no column a pure `Ref`:
-Grist sends either the ids or the names, for every column at once, so next to
-a `Ref` column a `"Text,Ref"` one reads the id too (the SDK warns about it in
-the console). To show a referenced row's name next to its id, read its table
-with `w.fetchRows(tableId)` (full access).
+A column that accepts several types (`"Text,Ref"`) gives the value of the
+column the person mapped. An `allowMultiple` column is a list, one value per
+mapped column. Grist offers a column for mapping by its base type: a declared
+`Ref:People` accepts any reference column, `DateTime:Europe/Paris` any date
+and time column. Neither Grist nor the SDK checks what follows the colon: the
+cell says it, in `table` and `timezone`.
 
-A column that accepts several types (`"Text,Ref"`) takes the first that
-matches. An `allowMultiple` column is a list, one value per mapped column.
-Grist offers a column for mapping by its base type: a declared `Ref:People`
-accepts any reference column, `DateTime:Europe/Paris` any date and time
-column. Neither Grist nor the SDK checks what follows the colon: a widget
-that follows the ids into a table should check the mapped column's type
-first (`w.listColumns()`).
+## The cell behind the value [#the-cell-behind-the-value]
 
-## Cells that don't match [#cells-that-dont-match]
+`null` says that there is no value, not why. `t.cells.Due` is the cell, told
+apart by its `kind`: a value of its type, or `empty`, `hidden` (the access
+rules hide it), `error` (its formula failed), `misfit` ("soon" in a Date
+column) or `pending`. Each one is described in
+[`readGristCell`](/docs/sdk/api/helpers#readgristcellraw-type).
 
-A cell that doesn't match its declared type is `null` in `mappedRecord` /
-`mappedRecords`, and listed in `w.cellIssues`. That is why the record type
-gives every declared column its value or `null`, `Text` and `Bool`
-included:
+- **To show a cell,** write `gristCellText(cell, column)`: an error or a
+  hidden cell then says what it is, as in Grist. `{t.Amount ?? 0}` would show
+  an amount nobody can see as zero.
+- **A reference** is its row's id, and its cell also has what the column
+  shows: `gristCellText(t.cells.Owner)` is the person's name.
+
+`w.record`, `w.records` and `w.fetchRows()` give cells too, under the table's
+own column ids: `row.cells.Due_date`. `gristCellValue(cell, type)` is a cell's
+plain value.
+
+## Cells that don't fit [#cells-that-dont-fit]
+
+An error, or a cell that holds something else than its declared type, is
+listed in `w.cellIssues`, for the document's owner to fix:
 
 ```ts
 type GristCellIssue = { rowId: number; column: string; message: string; value: unknown }
-// { rowId: 4, column: "Amount", message: "not a number", value: "n/a" }
+// { rowId: 4, column: "Amount", message: '"n/a" doesn\'t fit a Numeric column', value: { kind: "misfit", text: "n/a" } }
 ```
 
-This happens when a Numeric cell holds text Grist couldn't parse (Grist
-keeps the text), a formula fails (`formula error (ZeroDivisionError)`), or an
-`Any` column holds a value of another type. (A column whose type changes to
-one the declaration doesn't accept is unmapped instead.) `mountGristWidget()` shows an
-alert above the widget naming the first one (`cell-issues`).
+`mountGristWidget()` shows an alert above the widget naming the first one
+(`cell-issues`). A hidden cell isn't one: count it with
+`t.cells.Amount.kind === "hidden"`. (A column whose type changes to one the
+declaration doesn't accept is unmapped instead.)
 
 ## More rules: a Standard Schema [#more-rules-a-standard-schema]
 
 For rules beyond the type (a range, an email format), pass any
 [Standard Schema](https://standardschema.dev) validator as `schema` in the
 declaration: zod 4, valibot and arktype all implement it. It runs on each
-mapped record after the type checks; its issues join `cellIssues`, and its
+mapped record, `cells` included; its issues join `cellIssues`, and its
 output (coercions, defaults) becomes the record. The SDK depends on none of
 these libraries: a widget ships one only if it uses it.
 
@@ -4371,27 +4844,13 @@ Only synchronous validators: an asynchronous one is reported as an issue.
 
 ## Any table [#any-table]
 
-`checkGristCell(type, value)` checks one value against a Grist type, for data
-read some other way (`fetchRows(tableId)`, with the types from `listColumns`):
+`w.fetchRows(tableId)` gives any table's rows as cells, each read by its
+column's own type (full access), with no declaration:
 
-```ts
-import { checkGristCell } from "grist-widget-sdk"
-
-const check = checkGristCell("Numeric", row.Amount)
-if (!check.ok) console.warn(check.message)
+```tsx no-check
+const people = await w.fetchRows("People")
+const names = people.map((person) => gristCellText(person.cells.Name))
 ```
-
-Without `columns`, `fetchRows(tableId)` gives Grist's stored form, where a
-list starts with `"L"`: pass `{ encoded: true }`. The section's rows, and a
-`fetchRows(tableId, { columns })`, are decoded: pass `{ encoded: false }`,
-so a choice `"L"` stays a choice.
-
-## The raw rows [#the-raw-rows]
-
-`w.record` and `w.records` hold the same rows under the table's own column
-ids, decoded but unchecked: Grist doesn't type them, so neither does the
-SDK (`id` is always a `number`, the rest `unknown`). Prefer the mapped
-records, which are checked.
 
 # Widget options (/docs/sdk/guide/widget-options)
 
@@ -4465,7 +4924,7 @@ export default function App() {
     <header>
       Board
       {/* The widget's own way in; hidden on a read-only document. */}
-      {w.readOnly ? null : <button onClick={w.openConfiguration}>Settings</button>}
+      {w.readOnly ? null : <button onClick={w.openConfiguration}>Settings{w.updateAvailable ? " (update available)" : null}</button>}
     </header>
   )
 }
@@ -4492,8 +4951,11 @@ export function Settings() {
   the widget's own button calls `w.openConfiguration()`. Both set
   `w.configurationOpen`.
 - **The view fills the widget's panel,** which is often small: a
-  header with "Back to widget" on the left and "Settings" in the middle, then the fields,
-  scrolling. Escape goes back, the first field takes the focus, and the
+  header with "Back to widget" on the left, "Settings" in the middle and a line
+  that says they are for everyone who uses the section, then the fields,
+  scrolling, and last "About this widget", which links "Report a problem"
+  when the declaration has a
+  [`reportUrl`](/docs/sdk/api/app#when-something-goes-wrong). Escape goes back, the first field takes the focus, and the
   widget stays mounted under the view, so it keeps its state.
 - **Grist's Save.** Grist keeps what a widget writes to its options as a
   draft of the section, as it does for sort and filters: only its Save, at
@@ -4553,7 +5015,11 @@ export const widget = defineGristWidget({
 ```
 
 - The SDK keeps the version with the options, under `__version`, a
-  reserved key the widget never sees.
+  reserved key the widget never sees. So are `__theme`, the
+  [document's theme](/docs/sdk/guide/linking-and-theme#a-theme-for-one-document),
+  and `__updates`, whether to say when
+  [a newer version](/docs/sdk/guide/saved-in-the-document#a-newer-version) is
+  out, in every widget.
 - Options written under an older version reach `widgetOptions` migrated,
   each time they are read. Nothing is written on load.
 - The widget's writes (`setWidgetOptions`, `patchWidgetOptions`) carry the
@@ -4582,19 +5048,22 @@ renderWithGrist(<App />, { widget, emulator: { widgetOptions: { columns: "To do,
 
 ## Pitfalls [#pitfalls]
 
-- **Don't write on every keystroke.** Debounce, or write on blur.
+- **Don't write on every keystroke.** Debounce. On blur alone is late:
+  another page of the document chosen just after typing takes the widget
+  away, and the write with it.
 - **Don't store large data here.** Grist sends the options with every
   `onOptions` event; keep them under a few KB.
 - **Not a secrets store.** Anyone who can open the document can read them.
 
 # Write data (/docs/sdk/guide/writing-data)
 
-A widget writes three ways, from the simplest:
+A widget writes four ways, from the simplest:
 - **under your declared names:** `updateRecord` and `addRecord`;
 - **any table, under its own column ids:** `w.getTable(tableId)`;
+- **several changes as one:** `w.write()`;
 - **anything else Grist does,** the schema included: `applyActions`.
 
-All three need `requiredAccess: "full"`.
+All four need `requiredAccess: "full"`.
 
 ## Under your declared names [#under-your-declared-names]
 
@@ -4624,48 +5093,98 @@ export function Actions() {
 - **`w.updateRecord(patch)`** writes the selected row; **`w.updateRecord(rowId,
   patch)`** any row of the table.
 - **`w.addRecord(patch)`** adds a row and resolves to its id.
-- Each name is written into the column the person mapped to it, and each
-  value is encoded for its declared type. What `w.mappedRecord` gives can be
-  written back as is: a `string[]` to a ChoiceList, a `Date` to a Date column.
-- A name mapped to several columns (`allowMultiple`) isn't written: the
-  "Write skipped" alert names it.
+- Each name is written into the column the person mapped to it, and stored as
+  Grist stores it there. What `w.mappedRecord` gives can be written back as it
+  is: a list to a ChoiceList, a day (`"2026-01-05"`) to a Date column, a row's
+  id to a Ref one. A value the column doesn't take is refused, and nothing is
+  written.
+- A name mapped to several columns (`allowMultiple`) takes a value for each, as
+  it gave them. Another list leaves them as they are, and the "Write skipped"
+  alert names it.
 
 ## Any table, under its own column ids [#any-table-under-its-own-column-ids]
 
 ```ts no-check
 const tasks = w.getTable("Tasks")
 await tasks.create([{ fields: { Title: "Buy milk" } }, { fields: { Title: "Walk the dog" } }])
-await tasks.update({ id: 42, fields: { Done: true } })
+await tasks.update({ id: 42, fields: { Done: true, Tags: ["home", "today"], Due: "2026-03-16" } })
 await tasks.upsert({ require: { Email: "alice@example.com" }, fields: { Name: "Alice" } })
 await tasks.destroy([1, 2, 3])
 ```
 
 `w.table` is the same for the section's table. Each method takes one
 record or a list. `create` resolves to the new id (or ids); `upsert`
-updates the rows matching `require`, or adds one (its options: `add`,
-`update`, `onMany`).
+updates the first row matching `require` (every one with
+`onMany: "all"`, none of several with `"none"`), or adds one. Its other
+options, `add: false` and `update: false`, leave out either. In Grist
+1.7.10, an `upsert` is written, then rejects; not in 1.7.23.
 
-These write values as given, as Grist's plugin API does: a bare list
-written to a ChoiceList, RefList or Attachments column is stored as an
-**error cell**. Encode such values for the column's type:
+The values are the ones a widget reads, never Grist's own form: `["L", "home"]`
+would be two choices, and `null` empties a reference, not `0`. A cell can be given as it was read, `row.cells.Tags`.
+`w.mapBack(patch)` gives `fields` from a patch under your declared names, for
+several rows at once.
+
+## Several changes as one [#several-changes-as-one]
 
 ```ts no-check
-import { encodeGristCell } from "grist-widget-sdk"
-
-encodeGristCell("ChoiceList", ["a", "b"]) // ["L", "a", "b"]
-encodeGristCell("ChoiceList", ["L", "M"]) // ["L", "L", "M"]: the sizes L and M
-encodeGristCell("RefList:Tasks", [1, 2, 3]) // ["L", 1, 2, 3]
-encodeGristCell("Date", new Date("2026-03-16")) // 1773619200
+const [invoice] = await w.write(({ add, update, remove }) => {
+  const invoice = add("Invoices", { Client: 12, Date: "2026-03-16" })
+  for (const line of lines) add("Lines", { Invoice: invoice, Label: line.label, Amount: line.amount })
+  update("Quotes", quote.id, { Status: "Invoiced" }, { seen: quote })
+  remove("Drafts", 7)
+})
 ```
 
-The emulator stores a bare list the way Grist does, so `pnpm test` shows
-the mistake: an error cell, listed in `w.cellIssues`.
+- All of them are written, or none, and one Undo in Grist takes them back.
+- `add` gives the new row, for a reference to it in the same write: the value of
+  a Ref column to its table. It has no id yet, so a RefList can't take it: write
+  the row first, then list its id in a second write, which is a second Undo.
+  `w.write()` resolves to the ids of the rows added, in their order.
+- The function makes the changes at once: read what it needs before, and don't
+  make it `async`.
+- The values, and `seen`, are as above and below.
+
+## Without writing over someone else's change [#without-writing-over-someone-elses-change]
+
+By default, the last to write wins. Pass the row as the person had it on
+screen, and a cell that changed since is not written over:
+
+```ts no-check
+try {
+  await w.updateRecord(row.id, { Title: title }, { seen: row, alert: false })
+} catch (err) {
+  if (!(err instanceof GristWriteError) || err.reason !== "conflict") throw err
+  setTheirs(err.cells[0].now) // what the cell holds now, to show beside the person's own
+}
+```
+
+- `row` is the record, kept from when the person began to edit. Only the
+  columns written are compared. `w.table.update` and `w.getTable(id).update`
+  take `seen` too: a row, or a list matched by id. So does `update` in `w.write()`.
+- **A row written whole,** `{ ...row, Title: title }`, writes the title alone:
+  what is left as it was seen stays as it is. Without `seen`, what someone
+  changed since goes back to what `row` says, as an undo would have it. In a new
+  row, or another, everything is written, and a text its column doesn't take
+  ("soon" in a Date column), `null` in `row`, goes as that text. A hidden
+  cell or an error is `null` too: it stays as it is, or the write is refused
+  where it would be lost. So `null` over such a cell changes nothing. To copy
+  a row without it, empty its column by its id:
+  `w.table.create({ fields: { ...w.mapBack(row), [w.resolveMappedColumnId("Due")]: null } })`.
+- **Take theirs:** write nothing. **Keep mine:** the same call, with what the
+  person has now seen: `seen: { id: row.id, cells: { ...row.cells, Title: now } }`.
+- The SDK compares just before it writes; Grist doesn't. A change that lands
+  in between, about a tenth of a second, is still written over.
+- Await a write before another that depends on it: two at once can land in
+  either order.
 
 ## The schema, and several actions as one [#the-schema-and-several-actions-as-one]
 
 `w.applyActions(actions, { desc })` applies Grist user actions as one step
-of the document's undo. The builders in `grist-widget-sdk/actions` write
-them for you:
+of the document's undo. They go to Grist as they are: no value is checked
+or encoded and nothing is compared, so a list would be stored as an error
+cell. Write records with the methods above. Only an
+update of a column that the access rules hide whole needs them. The builders in
+`grist-widget-sdk/actions` write them for you:
 
 ```ts no-check
 import { gristAddColumnAction, gristAddTableAction } from "grist-widget-sdk/actions"
@@ -4699,7 +5218,7 @@ in `w.actionError`:
 A failed write also shows as an alert above the widget, with Grist's
 message, or as an access alert when the widget wasn't granted full access
 ([Errors and alerts](/docs/sdk/guide/error-handling)). A write's promise
-rejects for whoever awaits it; one nobody awaits (`onClick={() =>
+rejects with a `GristWriteError` for whoever awaits it; one nobody awaits (`onClick={() =>
 w.updateRecord(…)}`) logs nothing more: the alert is enough.
 
 On a document open read-only, `w.readOnly` is `true` and writes fail: a
@@ -4812,23 +5331,23 @@ section has no rows.
 Your component therefore starts connected, with the access it declared and
 its columns mapped, and it doesn't guard against any of that. Around it
 come the alerts (a failed write, a cell that doesn't fit its type) and
-Grist's light or dark theme. See [Errors and alerts](/docs/sdk/guide/error-handling).
+Grist's theme. See [Errors and alerts](/docs/sdk/guide/error-handling).
 
 ## Values, in and out [#values-in-and-out]
 
-Grist sends some cells in a wire format: a date as a tagged tuple, an error
-as another. The SDK decodes them, so a read gives JavaScript values. The
-mapped records go one step further: each cell is checked against its
-declared type, and a cell that doesn't fit is `null`, with its reason in
-`w.cellIssues` ([Typed reads](/docs/sdk/guide/typing)).
+Grist sends cells in its own form: a day as a number of seconds, an error as
+a tagged list. The SDK reads each into a cell that says what it holds, and
+the mapped records into plain values: one that has none, hidden, in error or
+not of its declared type, is `null`, and `cells` says why
+([Typed reads](/docs/sdk/guide/typing)).
 
 Writes take the reverse path, and there are only two:
 - `updateRecord` and `addRecord`, under your column names, or `w.table` for
   any table;
 - `applyActions`, for the schema.
 
-Before a value reaches Grist, the SDK encodes it for its declared type and
-maps your names back to the real columns
+Before a value reaches Grist, the SDK maps your names back to the real
+columns, and refuses what a column doesn't take, or stores it as Grist does
 ([Write data](/docs/sdk/guide/writing-data)).
 
 ## Tests run the same code [#tests-run-the-same-code]
@@ -4998,7 +5517,7 @@ rows as one action, and `w.applyActions([...])` changes the schema.
 
 <Card title="Robust handshake" description="Provider, boundary, and modes for clean errors and status management within your app." href="/docs/sdk/api/provider-boundary" />
 
-<Card title="Decoded values" description="Mapped records typed from the declaration and checked cell by cell, read-only." href="/docs/sdk/guide/reading-data" />
+<Card title="Plain values" description="Plain values typed from the declaration, and the cell behind each one." href="/docs/sdk/guide/reading-data" />
 
 <Card title="Mapped columns" description="mappedRecord, updateRecord and addRecord under your own column names." href="/docs/sdk/guide/column-mapping" />
 
@@ -5016,7 +5535,8 @@ rows as one action, and `w.applyActions([...])` changes the schema.
 | [Widget options](/docs/sdk/guide/widget-options) | Persisting per-section settings in Grist's own store |
 | [Attachments & REST](/docs/sdk/guide/attachments-and-rest) | Attachment bytes, SQL, and the REST API via pre-authenticated fetch |
 | [Widget linking & theme](/docs/sdk/guide/linking-and-theme) | Driving another widget's cursor; adopting the document theme |
-| [Typed reads](/docs/sdk/guide/typing) | Records typed from the declaration, checked cell by cell |
+| [Saved in the document](/docs/sdk/guide/saved-in-the-document) | What the browser refuses a widget Grist keeps in the document |
+| [Typed reads](/docs/sdk/guide/typing) | Records typed from the declaration, and the cell behind each value |
 | [Errors and alerts](/docs/sdk/guide/error-handling) | Where a widget's problems show |
 | [Performance](/docs/sdk/guide/performance) | How `useGrist()` re-renders, and keeping large widgets fast |
 | [Troubleshooting](/docs/sdk/guide/troubleshooting) | Symptom-first fixes |
@@ -5039,7 +5559,9 @@ document is reduced to for tests and tooling.
 
 A custom widget is a web page Grist shows in a section of your document.
 Every widget in the [catalog](/widgets) installs the same way, in any
-Grist: docs.getgrist.com, a self-hosted one, or Grist Desktop.
+Grist: docs.getgrist.com, a self-hosted one, or Grist Desktop. The oldest
+Grist supported is 1.7.10 (January 2026): there, a widget that needs a
+link to another section can't tell you when it is missing.
 
 ## Add it to a document [#add-it-to-a-document]
 
@@ -5051,39 +5573,72 @@ Grist: docs.getgrist.com, a self-hosted one, or Grist Desktop.
 3. Grist asks you to allow the access the widget declares: none, read its
    table, or full access to the document. The widget's page says which,
    and why.
-4. In the creator panel, map your columns to the ones the widget asks for.
-   Until the required ones are mapped, the widget asks you to map them;
-   the creator panel marks which are required.
+4. Choose its columns. The Kanban board, the Gantt chart and the Chart builder
+   propose them, on your own rows: check them, pick another where it is wrong,
+   then click **Use these columns**. The Chart builder then asks for full
+   access, for that one write, and gives it back. For another widget, map your
+   columns in the creator panel, which marks the required ones.
 
-A widget with settings has an **Open configuration** button in the creator
-panel: the settings are saved with the section.
+A widget with settings has a gear, and an **Open configuration** button in
+Grist's creator panel, which does nothing for a widget saved in the document.
+The settings are saved with the section.
 
 ## Which URL, which version [#which-url-which-version]
 
-| URL | What it serves |
-| --- | --- |
-| `/widgets/<slug>/v<major>/` | **The install URL.** The newest release of that major version: every fix and feature, and no breaking change unless a security fix requires one |
-| `/widgets/<slug>/<version>/` | The newest release, by its number. Once a newer one of the same major is out, this address opens `/v<major>/` |
+A widget has one install URL, for good: `/widgets/<slug>/v0/`. It always
+opens the newest version, with every fix and feature. Nothing in a new version
+breaks your document (a column removed or retyped, more access asked), unless
+a security fix requires it. Each widget's page lists its changes, and says so
+when a fix takes something away: Document template 0.4.0 stopped loading
+images from the web.
 
-A breaking change (a column removed or retyped, more access asked) comes as
-a new major version, at a URL of its own. A document keeps the major it
-was set up with until you paste the new URL; Grist then asks for the
-columns and options again. Each widget's page lists its changes, and says
-so when a security fix takes something away: Document template 0.4.0 stopped
-loading images from the web.
+A document may still have an address of before, with a version in it
+(`/widgets/<slug>/0.5.2/`) or `latest`. It opens the same newest version, with
+its columns and settings: there is nothing to change.
 
-A document that must stay on one release needs a copy of it on your own
-server: [host the widgets yourself](/docs/use/organisations#host-the-widgets-yourself).
+## Saved in your document [#saved-in-your-document]
+
+From Grist 1.7.22 on, a document can keep the widget itself, and not only its
+address. The widget then works without our site.
+
+- **Most widgets with full access save themselves** the moment you allow it, and
+  say so. Those that propose their columns do it when you click **Use these
+  columns**, the Chart builder included.
+- **The Grouped view and the Record selector only read,** and so does a Chart
+  builder set up in Grist's panel. Give them full access for a moment, and click
+  **Save in the document** in their settings. They give it back.
+- **A widget you installed before stays at its address** until you click that
+  button. The end of its settings says where it is.
+- **You choose its updates.** As it opens, it asks our site whether a newer
+  version changes something in it. If so, a dot marks its gear, and the first line of its settings
+  leads to the update. A switch in the settings turns this off.
+- **To take it out of the document,** click **Return to its address** in the
+  settings. Just after the save, Grist's Undo does it too. Do it before opening
+  the document in an older Grist, which shows nothing in the widget's place.
+- **It adds 300 to 500 KB to the document,** and up to three times that to its
+  history, then again each time you save its settings. Change several settings,
+  then save once.
+- **Some things work differently there.** Its frame opens no tab: a click on
+  a link copies its address, to paste in a new one. It also remembers nothing
+  for you: the Kanban board opens each time without your search, your filter and
+  the columns you collapsed. Its settings still say which are collapsed for
+  everyone.
+
+To keep a document on one release, choose **Save in the document** in the
+widget's settings. It keeps that release without our site, and gets no fix,
+security included, until someone installs a newer one. An organisation can also
+[host its own copy](/docs/use/organisations#host-the-widgets-yourself).
 
 ## Your data [#your-data]
 
 - A widget reads only what Grist gives it for the access you allowed, and
   writes only through Grist, as you would.
 - **No telemetry.** Each widget ships a Content Security Policy, and its
-  page says which hosts, if any, it contacts (a map's tiles, for example).
+  page says which hosts, if any, it contacts (a map's tiles, for example). Saved
+  in your document, it also asks our site for its newest version.
 - **"Report a problem"** appears when a write fails or the widget stops
-  working. It opens a prefilled issue in a new tab; nothing is sent until
-  you write and submit it yourself.
+  working, and under the widget's settings. It opens a prefilled issue in a
+  new tab; nothing is sent until you write and submit it yourself.
 
 ## Next [#next]
 
@@ -5105,37 +5660,51 @@ answers for a Grist in an organisation.
 Each user's browser loads a widget's files from `gristwidgets.com`, or
 from `arthurblanchon.github.io/grist-widget-sdk`, another host that serves
 the same files under the same `/widgets/…` paths. Your Grist's server
-contacts neither.
+contacts neither. If it has no internet access, its widget gallery needs
+[one more setting](/docs/use/self-hosted#when-grists-server-has-no-internet-access).
+
+A widget [saved in its document](/docs/use#saved-in-your-document) comes with
+it, from your Grist. The browser then only asks that host for the widget's
+newest version, and the widget works without an answer.
 
 If your network reaches neither, or your policy wants every script served
 from your own servers, host the widgets yourself.
 
 ## Host the widgets yourself [#host-the-widgets-yourself]
 
-The newest release of every widget is a folder of static files that
-depends on nothing outside it: its paths are relative, and it holds its own
-copy of Grist's plugin API, its fonts and its Content Security Policy. The
-`widgets-dist` branch of the repository keeps every release, as
-`<slug>/<version>/`. Host the newest version of each widget: some early
-versions load Grist's plugin API from `docs.getgrist.com`, and the first
-ones have no Content Security Policy.
+The `widgets-dist` branch of the repository holds the newest release of every
+widget: static files that depend on nothing outside the branch. Their paths are
+relative, and Grist's plugin API, the fonts and each page's Content Security
+Policy are in them.
 
-1. Copy the releases (about 330 MB on disk, every version of every widget):
+1. Copy the branch:
    ```bash
    git clone --depth 1 --branch widgets-dist https://github.com/ArthurBlanchon/grist-widget-sdk.git grist-widgets
    ```
-   For one widget, keep its folder alone.
 2. Serve the folder with any static web server, over HTTPS when your Grist
-   is.
-3. A widget's URL is then `https://widgets.example.org/<slug>/<version>/`.
+   is. Have it send `Access-Control-Allow-Origin: *` with every file (in nginx,
+   `add_header Access-Control-Allow-Origin *;`): without it, a widget saved in
+   its document can't read your copy, so it never learns of a newer release.
+3. A widget's URL is then `https://widgets.example.org/<slug>/v0/`.
    Paste it as a custom widget's URL, or put it in the list of
    [your Grist's gallery](/docs/use/self-hosted) in place of each `url`.
 
-Your copy changes only when you change it. To take a fix, run `git pull`,
-try the new version, then point your documents to it. A folder name of
-your own, such as `gantt/current/`, holding a copy of the version you
-approved, moves every document that uses it at once: the same thing the
-catalog's `/v<major>/` URLs do.
+| In the folder | What it is |
+| --- | --- |
+| `<slug>/v0/` | A widget's page: its newest release, which the next one replaces |
+| `a/` | The scripts, styles and fonts the widgets share. Every page loads its own from there, as `../../a/…`: keep it beside the widgets' folders, even to host one widget |
+| `<slug>/<version>/` | The releases before 0.18.0, about 330 MB in all. Only a document that names one needs it |
+
+Your copy changes only when you change it. `git pull` brings the newest
+release, and every document at a `v0/` address opens it from then on. A widget
+[saved in its document](/docs/use#saved-in-your-document) from your copy asks
+your server, and nobody else: once you have pulled a release, it tells whoever
+can install it. To try a release first, pull in a second copy. To go back to the
+one you had:
+
+```bash
+git reset --keep ORIG_HEAD
+```
 
 Some requests still leave your servers, each from the user's browser:
 
@@ -5146,30 +5715,58 @@ Some requests still leave your servers, each from the user's browser:
 | Kanban board, Gantt chart | A link held in a cell opens in a new tab, when the user clicks it |
 | Every widget | "Report a problem" opens a prefilled GitHub issue in a new tab, when the user clicks it |
 
+### If your copy is from before 0.18.0 [#if-your-copy-is-from-before-0180]
+
+Each release then had a folder of its own, and your documents name one:
+`https://widgets.example.org/gantt/0.8.0/`. That folder stays as it is, and so do
+your documents, without any later fix. The first releases also load Grist's
+plugin API from `docs.getgrist.com`, and have no Content Security Policy.
+
+To have those documents follow the newest release:
+
+1. Run `git pull`, and check that your server gives the files of `a/`.
+2. For each folder a document names, put a link to `v0` in its place:
+   ```bash
+   rm -r gantt/0.8.0 && ln -s v0 gantt/0.8.0
+   ```
+   The documents keep their address, their columns and their settings. Without
+   links on your server, copy `gantt/v0/` there, again after each pull. A
+   folder with a name of your own, such as `gantt/current/`, takes the same.
+
+Pasting the new address in a document works too, but Grist then asks for its
+columns and its settings again.
+
 ## What a widget does with data [#what-a-widget-does-with-data]
 
 - **It runs in the browser.** A widget reads what Grist gives it for the
   access level the user allowed (none, the section's table, or the whole
   document), and writes only through Grist, with that user's rights. Each
   widget's [catalog page](/widgets) says the access it asks for.
-- **No telemetry,** no analytics and no account: the project receives
-  nothing from a widget.
+- **No telemetry,** no analytics and no account: a widget asks the project's
+  site for its own files and its list of versions, and sends it nothing.
 - **A Content Security Policy in each current release** keeps the page to
-  its own files. Two needs go further: the map's tiles; your Grist's own
-  API for the attachment viewer, the file uploader, the signature pad, and
-  a row's files in the record editor, the Kanban board and the Gantt.
+  its own files. Two needs go further. The map loads its tiles from
+  CARTO. The attachment viewer, the file uploader, the signature pad, the
+  record editor, the Kanban board and the Gantt read or add a row's files
+  through your Grist's API. For these six, the policy allows any web
+  server, because no build can know your Grist's address; the widget calls
+  only your Grist. Saved in its document, any widget also calls the site it
+  came from, for its list of versions and its updates.
 - **Nothing is fetched from a third party to run:** fonts and Grist's
   plugin API are in the release.
 
 ## What keeps them available [#what-keeps-them-available]
 
-- **A release never changes.** Each one is built once. The catalog serves the
-  newest of each major version: a fix is a new version; a breaking change is a new major version, at a
-  URL of its own ([Which URL, which version](/docs/use#which-url-which-version)).
-- **Every release is kept** in the `widgets-dist` branch, to host yourself
-  if a document must stay on one. A current one
-  comes with its changelog, the commit it was built from (`release.json`)
-  and the notices of what it ships (`THIRD-PARTY-NOTICES.txt`).
+- **One address per widget, for good.** It serves the newest release: a fix
+  reaches every document that opens it, and nothing breaks one unless a security
+  fix requires it ([Which URL, which version](/docs/use#which-url-which-version)).
+  A widget [saved in its document](/docs/use#saved-in-your-document) keeps its
+  version until someone updates it.
+- **Every release is kept** in the history of the `widgets-dist` branch, one
+  commit each. A document that must stay on one can hold the widget itself, or
+  open it from a copy you host. A widget comes
+  with its changelog, the commit it was built from (`release.json`) and the
+  notices of what it ships (`THIRD-PARTY-NOTICES.txt`).
 - **Two hosts** serve the catalog, Cloudflare Pages and GitHub Pages: a
   widget installed from one works from the other, at the same path there.
 - **MIT, source included.** Every widget is MIT-licensed, and its current
@@ -5190,7 +5787,8 @@ custom widgets.
 
 # A self-hosted Grist (/docs/use/self-hosted)
 
-Any Grist can use a catalog widget by its URL ([Install a widget](/docs/use)).
+Any Grist from 1.7.10 on can use a catalog widget by its URL
+([Install a widget](/docs/use)).
 A self-hosted Grist can also list the whole catalog in its custom widget
 gallery.
 
@@ -5213,15 +5811,16 @@ next to Grist Labs' own widgets. Add it as a plugin:
    ```
 4. Restart Grist.
 
-Each widget in the list is at its install URL,
-`/widgets/<slug>/v<major>/`: it takes that major version's fixes and
-features, and no breaking change unless a security fix requires one. Your copy of the list never goes stale
-for the documents that use it; download it again to offer a widget's new
-major version, or a new widget.
+Each widget in the list is at its install URL, `/widgets/<slug>/v0/`, which
+always opens [the newest version](/docs/use#which-url-which-version). Your copy
+of the list never goes stale for the documents that use it; download it again
+to offer a new widget.
 
-A document that added a widget from the gallery stays on its major version.
-To move it to a new one, pick the widget again in the gallery: Grist then
-asks for its columns and options again.
+The list also says which columns each widget needs, and their types. In
+Grist's full edition, the Assistant and the AI tools connected to its MCP
+server read them, to add a widget and map its columns. An older copy of
+the list may lack them: download it again to get them, and whenever a
+widget's columns change.
 
 <Callout type="warn">
 `GRIST_WIDGET_LIST_URL` also takes a list, but it **replaces** Grist Labs'
@@ -5232,3 +5831,30 @@ id in that list.
 
 The same list, with the github.io install URLs, is at
 `https://arthurblanchon.github.io/grist-widget-sdk/widgets/grist-widgets.json`.
+
+## When Grist's server has no internet access [#when-grists-server-has-no-internet-access]
+
+Grist's server also reads Grist Labs' own list, from GitHub. When it can't,
+the gallery shows an error and no widget, not even the catalog's, and every
+section that uses a widget from the gallery stays empty. Set this variable
+(Grist 1.1.10 or later), and restart Grist:
+
+```bash
+GRIST_WIDGET_LIST_URL_OPTIONAL=true
+```
+
+Grist then does without the list it can't read: the gallery offers the
+catalog, and its widgets work. Only Grist Labs' own are missing.
+
+Some firewalls drop a request without an answer. Grist then waits for more
+than two minutes, again and again, and the widgets wait with it. In that
+case, set the list's address to nothing instead: Grist no longer looks for
+it.
+
+```bash
+GRIST_WIDGET_LIST_URL=
+```
+
+Each user's browser still loads a widget's files from its URL in the list.
+If your users can't reach `gristwidgets.com` either,
+[host the widgets yourself](/docs/use/organisations#host-the-widgets-yourself).

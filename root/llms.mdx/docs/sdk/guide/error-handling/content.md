@@ -59,7 +59,7 @@ export function Save() {
   const w = widget.useGrist()
   return (
     <button disabled={w.actionStatus === "running"} onClick={() => w.updateRecord({ Done: true })}>
-      {w.actionStatus === "error" ? `Try again (${w.actionError})` : "Mark done"}
+      {w.actionStatus === "error" ? "Try again" : "Mark done"}
     </button>
   )
 }
@@ -68,19 +68,52 @@ export function Save() {
 A write nobody awaits, as here, logs nothing more: the alert already says
 it failed. Await it (and catch) when the widget does something next.
 
+A write fails in one way: its promise rejects with a `GristWriteError`, and
+nothing was written, but for an [`upsert` in Grist 1.7.10](/docs/sdk/guide/writing-data#any-table-under-its-own-column-ids).
+
+```tsx
+import { GristWriteError } from "grist-widget-sdk"
+
+export async function save(write: () => Promise<void>) {
+  try {
+    await write()
+    return "Saved"
+  } catch (err) {
+    return err instanceof GristWriteError && err.reason === "conflict" ? "Someone changed it meanwhile" : "Not saved"
+  }
+}
+```
+
+| `reason` | Why |
+| --- | --- |
+| `"invalid"` | The column doesn't take the value, a formula computes it, or there is no such column that this person can see (`applyActions` can update one they can't) |
+| `"hidden"` | The access rules hide the cell from this person |
+| `"conflict"` | The cell isn't as `seen` says ([Write data](/docs/sdk/guide/writing-data#without-writing-over-someone-elses-change)) |
+| `"refused"` | Grist said no: `message` has its words |
+
+`cells` lists each cell at fault, `{ rowId, column, message, now }`: `now` is
+what it holds, for a conflict or a hidden cell. It is empty for `"refused"`.
+
+To show the failure, write [`gristErrorText(err)`](/docs/sdk/api/helpers#gristerrortexterror),
+as the alert does: in the widget's language for the common reasons, else in
+Grist's words, which are in English. `err.message` and `w.actionError` are
+always in English, to log or compare.
+
+A form that words the failure beside its own button passes `alert: false`,
+as in `w.updateRecord(patch, { alert: false })`: no alert shows, and
+`w.actionStatus` goes back to `"idle"`. `applyActions`, `uploadAttachment`
+and `table.destroy` take it too. Then nothing but your code tells the person.
+
 ## A cell that doesn't fit [#a-cell-that-doesnt-fit]
 
-In the mapped records, a cell that doesn't match its declared type, a
-formula error included, is `null`, and `w.cellIssues` lists which and why:
-the row, the column, the value and a message. The `cell-issues` alert
-shows the count. See [Typed reads](/docs/sdk/guide/typing).
+In the mapped records, a cell in error, or that doesn't fit its declared type,
+is `null`, and `w.cellIssues` lists which and why: the row, the column, a
+message and the cell. The `cell-issues` alert shows the count.
 
-Outside the mapped records, a formula error comes in the form of what was
-read. In `w.record` and `w.records`, Grist sends it decoded, a
-`RaisedException`: check the cell with
-`checkGristCell(type, value, { encoded: false })`. In `fetchRows(tableId)`,
-Grist's stored form, it is `["E", name, …]`: `isGristCellError(value)`
-tests for that form only.
+`row.cells.Amount` says what a `null` was, in any row: `kind` is `"error"`,
+`"misfit"`, `"hidden"` or `"empty"`. To show a cell, write
+`gristCellText(cell)`: `#DIV/0!`, `CENSORED`. See
+[Typed reads](/docs/sdk/guide/typing).
 
 ## A widget that stops working [#a-widget-that-stops-working]
 

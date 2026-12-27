@@ -78,8 +78,12 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
     if (!done) return
     focusAfterMove.current = { id, status }
     lastMove.current = { id, done }
-    void done.then((taken) => taken && tell(text)).then(() => {
-      if (lastMove.current?.done === done) lastMove.current = null
+    void done.then((taken) => {
+      if (taken) tell(text)
+      if (lastMove.current?.done !== done) return
+      lastMove.current = null
+      // An earlier move's rows can still show for an instant: the focus then goes back to the card with this one's.
+      if (taken && document.activeElement === cardRefs.current.get(id)) focusAfterMove.current = { id, status }
     })
   }
 
@@ -176,5 +180,5 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
     "data-grabbed": grabbed?.id === card.id ? "" : undefined,
   })
 
-  return { focusTarget, tabStop, comeBack, keyProps }
+  return { focusTarget, tabStop, comeBack, follow, keyProps }
 }

@@ -947,6 +947,35 @@ describe("Kanban board", () => {
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull())
   })
 
+  it("AC-39 shows a card where someone else has just put it, and one click makes the person's move over that one, never over a newer", async () => {
+    const { emulator } = setupPlaced()
+    const third = await screen.findByRole("button", { name: /Third/ })
+    const keep = () => screen.findByRole("button", { name: "Keep mine" })
+    // The page isn't told: their change is on its way.
+    const theirs = (cells: Record<string, unknown>) => Object.assign(row(emulator, 3), cells)
+    theirs({ Status: "Done", Position: 7 })
+    third.focus()
+    fireEvent.keyDown(third, { key: "ArrowRight", altKey: true })
+    await keep()
+    expect(screen.getByRole("alert")).toHaveTextContent("Someone else has just changed “Third”: this is their version.")
+    expect(titlesIn("Done")).toEqual(["Third"])
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Third/ }))
+    theirs({ Status: "Review" })
+    fireEvent.click(await keep())
+    expect(screen.queryByRole("alert")).toBeNull()
+    await keep()
+    expect(titlesIn("Review")).toEqual(["Third"])
+    expect(row(emulator, 3)).toMatchObject({ Status: "Review", Position: 7 })
+    // Their order alone is no question.
+    theirs({ Position: 9 })
+    fireEvent.click(await keep())
+    await waitFor(() => expect(row(emulator, 3)).toMatchObject({ Status: "Doing", Position: 2 }))
+    // Nor are the person's own moves, one after another.
+    for (const _ of [1, 2]) fireEvent.keyDown(screen.getByRole("button", { name: /Third/ }), { key: "ArrowRight", altKey: true })
+    await waitFor(() => expect(row(emulator, 3).Status).toBe("Done"))
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
   it("AC-16 puts the card back when a formula of the document puts its status back", async () => {
     const { emulator } = setupChoice(choiceRows)
     const written = vi.fn()

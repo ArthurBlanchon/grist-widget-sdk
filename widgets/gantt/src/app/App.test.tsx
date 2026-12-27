@@ -1,11 +1,11 @@
 import "@testing-library/jest-dom/vitest"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { act, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_NODES, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
+import { act, actionsOf, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_NODES, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
 
 import { GristWidgetApp } from "grist-widget-sdk/app"
 
-import App, { Settings, settings, widget } from "./App"
+import App, { FirstScreen, Settings, settings, widget } from "./App"
 import { demo } from "./demo"
 
 beforeAll(installJsdomStubs)
@@ -459,3 +459,25 @@ it("AC-volume holds with 1,000 tasks one after another on one row", async () => 
 }, VOLUME_TIMEOUT_MS)
 
 it("AC-volume holds on the day scale", () => expectVolume(<App />, widget, demo, { widgetOptions: { defaultScale: "daily" } }), VOLUME_TIMEOUT_MS)
+
+it("AC-19 proposes its columns, over the chart they make on the table's rows, and writes nothing", async () => {
+  const date = { type: "Date" }
+  const document: GristReplicaDocument = {
+    ...doc(),
+    tables: {
+      Travaux: {
+        columns: { Fin_prevue: date, Saisi_le: date, Debut: date, Objet: { type: "Text" } },
+        rows: [
+          { id: 1, Fin_prevue: day(3, 6), Saisi_le: day(1, 5), Debut: day(3, 2), Objet: "Trottoir rue Pasteur" },
+          { id: 2, Fin_prevue: day(3, 20), Saisi_le: day(1, 5), Debut: day(3, 9), Objet: "Fuite au gymnase" },
+        ],
+      },
+    },
+  }
+  const { emulator } = renderWithGrist(<GristWidgetApp App={App} FirstScreen={FirstScreen} {...widget} />, { emulator: { document } })
+  expect(await screen.findByLabelText("Tasks")).toHaveValue("Objet")
+  expect(screen.getByLabelText("Start")).toHaveValue("Debut")
+  expect(screen.getByLabelText("End")).toHaveValue("Fin_prevue")
+  expect(screen.getAllByText("Fuite au gymnase")).not.toHaveLength(0)
+  expect(actionsOf(emulator)).toEqual([])
+})

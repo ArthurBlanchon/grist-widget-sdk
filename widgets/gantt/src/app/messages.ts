@@ -2,6 +2,9 @@ import { defineMessages } from "@shared/i18n"
 
 export const messages = defineMessages({
   en: {
+    pickTitle: "Tasks",
+    pickStart: "Start",
+    pickEnd: "End",
     title: "Gantt chart",
     duration: "Duration",
     statTasks: { one: "{n} task", other: "{n} tasks" },
@@ -29,6 +32,9 @@ export const messages = defineMessages({
     formHint: "The fields of a task's panel, opened from its bar.",
   },
   fr: {
+    pickTitle: "Tâches",
+    pickStart: "Début",
+    pickEnd: "Fin",
     title: "Diagramme de Gantt",
     duration: "Durée",
     statTasks: { one: "{n} tâche", other: "{n} tâches" },

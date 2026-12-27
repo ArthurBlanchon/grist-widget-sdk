@@ -175,6 +175,19 @@ it("offers the newest version of its major, and another major as such; an exact 
   // The catalog's: one address, whatever the number.
   site({ "versions.json": [{ version: "0.3.0", path: "v0/" }] })
   expect(await newerVersions(true)).toEqual([{ version: "0.3.0", at: ADDRESS, major: false }])
+  // One number for all of them: told only when it changed this widget, and offered the newest. Who asks is.
+  const told = (changed?: unknown, mine = "0.18.0") => {
+    site({ "versions.json": [{ version: "0.18.2", path: "v0/", changed }] })
+    return newerVersions(false, ADDRESS, mine)
+  }
+  const newest = [{ version: "0.18.2", at: ADDRESS, major: false }]
+  expect(await told("0.18.0")).toEqual([])
+  expect(await newerVersions(true, ADDRESS, "0.18.0")).toEqual(newest)
+  expect(await told("0.18.1")).toEqual(newest)
+  expect(await told("0.18.2")).toEqual(newest)
+  expect(await told("0.18.2", "0.18.2")).toEqual([])
+  // A site that doesn't say, or says what can't be.
+  for (const wrong of [undefined, null, "", 0, {}, "0.18", "none", "0.18.3"]) expect(await told(wrong)).toEqual(newest)
   // A folder hosted alone: what it serves now, a whole page, that only someone who asks waits for.
   site({ "v0/saved.json": await file("0.3.0") })
   expect(await newerVersions(false)).toEqual([])

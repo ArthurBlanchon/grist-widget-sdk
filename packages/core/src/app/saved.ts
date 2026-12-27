@@ -73,20 +73,25 @@ async function pageAt(at: string, signal?: AbortSignal): Promise<SavedPage> {
 const major = (version: string) => version.split(".")[0]
 const newerFirst = (a: string, b: string) => b.localeCompare(a, "en", { numeric: true })
 
+/** The number that says whether a release has something for this widget: the last that changed it, or the release's own when the site doesn't say, or says it wrong. */
+const lastChange = ({ version, changed }: ReleasedVersion) => (/^\d+\.\d+\.\d+$/.test(changed!) && newerFirst(changed!, version) >= 0 ? changed! : version)
+
 /**
  * The final versions newer than this one: the newest of its major, then the
  * newest of all when that is another major. From the site's `versions.json`; a copy
  * hosted without one has what its own address serves, a whole page that only
- * someone who `asks` waits for.
+ * someone who `asks` waits for. Who doesn't ask is told of a release only if it
+ * changed the widget.
  */
 export async function newerVersions(asks: boolean, address = PAGE.address, version = VERSION): Promise<Offer[]> {
   const base = new URL(parseDeployPath(new URL(address).pathname).basePath, address).href
+  const [numbers, unfinished] = version.split("-")
+  const isNewer = (v: string) => !v.includes("-") && newerFirst(v, numbers!) < (unfinished ? 1 : 0)
   const served = await read<ReleasedVersion[]>(`${base}versions.json`).then(
-    (list) => list.map((v) => ({ version: v.version, at: `${base}${v.path ?? `v${v.version}/`}` })),
+    (list) => list.filter((v) => asks || isNewer(lastChange(v))).map((v) => ({ version: v.version, at: `${base}${v.path ?? `v${v.version}/`}` })),
     async () => (asks ? [{ version: (await pageAt(address)).version, at: address }] : [])
   )
-  const [numbers, unfinished] = version.split("-")
-  const newer = served.filter((v) => !v.version.includes("-") && newerFirst(v.version, numbers!) < (unfinished ? 1 : 0)).sort((a, b) => newerFirst(a.version, b.version))
+  const newer = served.filter((v) => isNewer(v.version)).sort((a, b) => newerFirst(a.version, b.version))
   const same = newer.find((v) => major(v.version) === major(version))
   const next = newer.find((v) => major(v.version) !== major(version))
   return [...(same ? [{ ...same, major: false }] : []), ...(next ? [{ ...next, major: true }] : [])]

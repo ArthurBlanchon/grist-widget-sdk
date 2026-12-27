@@ -111,6 +111,7 @@ export type ReleasedVersion = {
     version: string;
     publishedAt: string;
     path?: string;
+    changed?: string;
 };
 
 // @public

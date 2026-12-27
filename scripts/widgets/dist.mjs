@@ -7,8 +7,8 @@
 //   <slug>/v0/         the widget's newest version, in place of the one before:
 //                      its page, its CHANGELOG.md, and release.json (slug,
 //                      version, commit, released, this version's changelog
-//                      entry as `changes`, the `columns` it maps, and the
-//                      `files` of a/ it loads)
+//                      entry as `changes`, the last version that `changed` it,
+//                      the `columns` it maps, and the `files` of a/ it loads)
 //   <slug>/versions.json    that version alone (versionsList)
 //   <slug>/demo/       its demo document (demos.mjs)
 //   <slug>/<x.y.z>/    a version from before the widgets shared the site's
@@ -66,12 +66,19 @@ export function releasedWidgets(distDir) {
   return out
 }
 
+/** Changesets' whole entry for a widget that only follows the common number. */
+export const UNCHANGED = "No changes in this release."
+
+/** The newest version whose entry in a CHANGELOG.md says something of its widget. */
+export const lastChange = (changelog) => changelog.split(/^## /m).slice(1).find((entry) => !entry.includes(UNCHANGED))?.split(/\s/)[0]
+
 /**
  * `<slug>/versions.json`, beside a widget's address: what it reads, saved in a
  * document or opened outside Grist, to know the newest version. In widgets-dist
  * too, so that a copy an organisation hosts tells its documents of a release.
+ * `changed` (lastChange): a saved copy that has it isn't told of the version.
  */
-export const versionsList = ({ version, released }) => `${JSON.stringify([{ version, publishedAt: released, path: `${ADDRESS}/` }], null, 2)}\n`
+export const versionsList = ({ version, released, changed }) => `${JSON.stringify([{ version, publishedAt: released, path: `${ADDRESS}/`, changed }], null, 2)}\n`
 
 /** `{ slug: version }` the widgets in `widgetsDir` declare in their package.json. */
 export function declaredVersions(widgetsDir) {

@@ -80,6 +80,9 @@ answer, nothing is said.
   that is, and the SDK keeps nothing of it. A widget that needs no full access
   can't know: it tells everyone, and says that someone who can edit the document
   can install it.
+- **Widgets that share a number** can say which release changed them: with
+  `"changed": "1.4.0"` in its entry of `versions.json`, a release `1.4.2` is told
+  to copies older than `1.4.0` only. Someone who looks for an update finds it.
 - **Nothing of the document leaves it.** The request is for the widget's
   `versions.json`, without a cookie or the page it comes from. The site sees the
   person's IP address and which widget it is, as when it serves the widget.

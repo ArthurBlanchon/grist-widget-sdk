@@ -115,10 +115,11 @@ break the docs deploy.
   generated from the specs
   ([ADR 0038](./decisions/0038-one-number-one-address.md)).
 - **The shared library**, `widgets/_shared/grist/` (a field and a cell per
-  Grist column type, the form, the settings, the page frame), is also served
-  as one shadcn registry item, `/r/grist.json`, for a widget made from the
-  template: what `grist/` imports, written by the site's build
-  (`scripts/widgets/registry.mjs`).
+  Grist column type, the form, the settings, the page frame), is what a new
+  widget starts with: a copy of `grist/` and of what it imports, written into
+  the template before each build of it. The site serves the same files as one
+  shadcn registry item, `/r/grist.json`, for a widget to take their current
+  version (`scripts/widgets/registry.mjs`).
 - **A release is one build** of every widget, which share their files
   (`scripts/widgets/build.mjs`), into the `widgets-dist` branch
   (`scripts/widgets/dist.mjs`). The site, the packages and the widgets have

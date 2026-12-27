@@ -47,7 +47,7 @@ import { assess, measure } from "./site/budget.mjs"
 import { buildWidgets } from "./widgets/build.mjs"
 import { writeSiteCatalog } from "./widgets/catalog.mjs"
 import { changelogEntries } from "./widgets/check-widgets.mjs"
-import { writeRegistry } from "./widgets/registry.mjs"
+import { writeInto, writeRegistry } from "./widgets/registry.mjs"
 import { ADDRESS, declaredVersions, RELEASE_BRANCH, releasedWidgets, versionsList } from "./widgets/dist.mjs"
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..")
@@ -226,6 +226,7 @@ function buildTemplatePreview() {
   const scratchDir = mkdtempSync(join(tmpdir(), "grist-widget-template-preview-"))
   const outDir = join(scratchDir, "out")
 
+  writeInto(join(repoRoot, "templates/grist-widget-template-vite"))
   execFileSync(
     "pnpm",
     [

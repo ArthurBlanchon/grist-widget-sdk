@@ -1,5 +1,6 @@
 // The template's built JavaScript, gzipped, against a budget: every widget
-// starts from the template, so this is the SDK's weight in every widget. It
+// starts from the template, so this is the least a new widget weighs: the
+// SDK and the catalog's frame, form and settings. It
 // fails when the build grows past the budget, so a dependency or a feature
 // can't add weight unnoticed (zod once added 23 KB to every widget).
 //
@@ -22,9 +23,11 @@ import { gzipSync } from "node:zlib"
  * 109.3 KB. 116 KB: the document's own theme (ADR 0008), its part of the
  * settings for 3 KB, brought it to 115.5 KB. Loaded only with the settings, that
  * part adds 1.6 KB in all, and is missing once the site has a newer version.
+ * 172 KB: the template starts with the catalog's frame, its settings and its
+ * form, which brought it to 167.8 KB.
  * Little headroom on purpose: the next weight is seen when it comes.
  */
-export const SIZE_BUDGET_GZIP_BYTES = 116_000
+export const SIZE_BUDGET_GZIP_BYTES = 172_000
 
 /** Grist's plugin API as a build ships it (create-grist-widget's src/plugin-api.mjs): Grist's code at a fixed size, not the widget's. */
 export const PLUGIN_API = /^grist-plugin-api-.*\.js$/

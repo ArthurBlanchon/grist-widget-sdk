@@ -1,0 +1,213 @@
+import type { ReactNode } from "react"
+
+import { afterEach, beforeAll, expect, it } from "vitest"
+
+import { act, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor } from "grist-widget-sdk/emulator/testing"
+import { defineGristWidget } from "grist-widget-sdk"
+
+import { Box, NotCounted, useTable, WidgetFrame, type Heart } from "./grist/frame"
+import { RecordSheet } from "./grist/record-sheet"
+import { defineSettings, formFields } from "./grist/settings"
+
+beforeAll(installJsdomStubs)
+afterEach(cleanup)
+
+const widget = defineGristWidget({ name: "frame-test", requiredAccess: "full" })
+const settings = defineSettings({})
+const document = () => ({
+  generatedAt: "",
+  docName: "D",
+  mode: "schema+data" as const,
+  tables: {
+    Presences: {
+      columns: { Person: { type: "Text" }, State: { type: "Choice" }, Hours: { type: "Numeric" } },
+      rows: [
+        { id: 1, Person: "Ana", State: "Present", Hours: 8 },
+        { id: 2, Person: "Bea", State: ["C"], Hours: 7 },
+      ],
+    },
+  },
+})
+
+function framed(heart: (props: Heart) => ReactNode) {
+  const { emulator } = renderWithGrist(<WidgetFrame title="Presences" settings={settings} rowName="Person" heart={heart} />, { widget, emulator: { document: document(), widgetInteraction: { access_level: "full" } } })
+  /** The document's own: the page isn't told when a test changes them. */
+  const rows = () => emulator.state.tables.get("Presences")!.rows
+  return { emulator, rows }
+}
+
+const Cid = ({ rowFor, write }: Heart) => {
+  const row = rowFor({ Person: "Cid" })
+  return <button onClick={() => void write(row, { State: row.State === "Present" ? "Absent" : "Present" })}>Cid {row.State ?? "none"}</button>
+}
+
+it("makes one row for a person, however fast the clicks, and shows each at once", async () => {
+  const { rows } = framed(Cid)
+  const button = await screen.findByText("Cid none")
+  for (const next of ["Present", "Absent", "Present"]) {
+    fireEvent.click(button)
+    expect(button.textContent).toBe(`Cid ${next}`)
+  }
+  await waitFor(() => expect(rows().slice(2)).toEqual([expect.objectContaining({ Person: "Cid", State: "Present" })]))
+  // Nothing more comes after it.
+  await new Promise((go) => setTimeout(go, 300))
+  expect(rows()).toHaveLength(3)
+})
+
+it("changes the row someone else made for that person meanwhile", async () => {
+  const { rows } = framed(Cid)
+  const button = await screen.findByText("Cid none")
+  // The page doesn't know of it yet when it is clicked.
+  rows().push({ id: 9, Person: "Cid", State: "", Hours: 3 })
+  fireEvent.click(button)
+  await waitFor(() => expect(rows().slice(2)).toEqual([{ id: 9, Person: "Cid", State: "Present", Hours: 3 }]))
+})
+
+/** Types `value` over the first row's hours, and leaves the box; `meanwhile` comes between the two. */
+async function typed(value: string, meanwhile?: () => void) {
+  const box = await screen.findByLabelText(/^Hours/)
+  fireEvent.focus(box)
+  fireEvent.change(box, { target: { value } })
+  act(() => meanwhile?.())
+  fireEvent.blur(box)
+  return box as HTMLInputElement
+}
+
+it("asks before it writes over someone else's value, and one click takes theirs", async () => {
+  const { emulator, rows } = framed(({ rows }) => <Box row={rows[0]!} column="Hours" />)
+  const box = await typed("5", () => emulator.mutate.updateRow("Presences", 1, { Hours: 6 }))
+  const theirs = await screen.findByRole("button", { name: /theirs/ })
+  // The mouse going down on the button leaves the box, once more.
+  fireEvent.blur(box)
+  await Promise.resolve()
+  fireEvent.click(theirs)
+  await waitFor(() => expect(box.value).toBe("6"))
+  await new Promise((go) => setTimeout(go, 300))
+  expect(screen.queryByRole("button", { name: /theirs/ })).toBeNull()
+  expect(rows()[0]!.Hours).toBe(6)
+})
+
+it("writes nothing before the answer to the heart's question", async () => {
+  const { rows } = framed(({ rows }) => <Box row={rows[0]!} column="Hours" ask={(hours) => Number(hours) > 12 && "More than twelve?"} />)
+  const box = await typed("13")
+  await screen.findByText("More than twelve?")
+  fireEvent.blur(box)
+  await new Promise((go) => setTimeout(go, 300))
+  expect(rows()[0]!.Hours).toBe(8)
+  fireEvent.click(screen.getByRole("button", { name: "Save" }))
+  await waitFor(() => expect(rows()[0]!.Hours).toBe(13))
+})
+
+it("selects no row when the one selected goes, and Grist another in its place", async () => {
+  const { emulator } = framed(({ rows, current }) => <p>{`${rows.length} rows, ${current?.id ?? "none"}`}</p>)
+  await screen.findByText("2 rows, 1")
+  act(() => emulator.selectRow(2))
+  await screen.findByText("2 rows, 2")
+  // As Grist does: its cursor first, the rows a moment later.
+  act(() => emulator.selectRow(1))
+  act(() => void emulator.apply([["RemoveRecord", "Presences", 2]]))
+  await screen.findByText("1 rows, none")
+  await new Promise((go) => setTimeout(go, 400))
+  screen.getByText("1 rows, none")
+})
+
+it("names the rows a total leaves out: a hidden cell, and one empty beside another", async () => {
+  const { emulator } = framed(({ rows }) => <NotCounted rows={rows} columns={["State", "Hours"]} />)
+  await screen.findByText("Not counted: Bea (Hidden)")
+  act(() => emulator.mutate.updateRow("Presences", 1, { Hours: null }))
+  await screen.findByText("Not counted: Ana (no Hours), Bea (Hidden)")
+})
+
+it("writes a choice made by the keyboard once the list is left, not those passed over", async () => {
+  const { rows } = framed(({ rows }) => <Box row={rows[0]!} column="State" />)
+  const box = await screen.findByLabelText(/^State/)
+  fireEvent.keyDown(box, { key: "ArrowDown" })
+  fireEvent.change(box, { target: { value: "" } })
+  await new Promise((go) => setTimeout(go, 1000))
+  expect(rows()[0]!.State).toBe("Present")
+  fireEvent.blur(box)
+  await waitFor(() => expect(rows()[0]!.State).not.toBe("Present"))
+})
+
+it("adds one row for two clicks when what it adds is decided on the rows of that moment", async () => {
+  const { rows } = framed(({ add }) => <button onClick={() => void add((now) => !now.some((row) => row.Person === "Cid") && { Person: "Cid" })}>add</button>)
+  const button = await screen.findByText("add")
+  fireEvent.click(button)
+  fireEvent.click(button)
+  await waitFor(() => expect(rows()).toHaveLength(3))
+  await new Promise((go) => setTimeout(go, 300))
+  expect(rows()).toHaveLength(3)
+})
+
+// A widget that declares its columns: Kind is optional, nobody mapped it, and the table has a column of that name.
+const declared = defineGristWidget({ name: "frame-test", requiredAccess: "full", columns: [{ name: "Title", type: "Text" }, { name: "Kind", type: "Text", optional: true }, { name: "Who", type: "Text", optional: true }] })
+const forms = defineSettings({ form: formFields({ label: "Form", without: ["Kind"] }) })
+async function mapped(heart: (props: Heart) => ReactNode, mappings: Record<string, string> = { Title: "Task" }) {
+  const { emulator } = renderWithGrist(<WidgetFrame title="Tasks" settings={forms} form={RecordSheet} heart={heart as never} />, {
+    widget: declared,
+    emulator: {
+      document: { ...document(), tables: { Tasks: { columns: { Kind: { type: "Text" }, Notes: { type: "Text" }, Owner: { type: "Text" }, Task: { type: "Text" } }, rows: [{ id: 1, Kind: "Not it", Notes: "", Owner: "Ana", Task: "Survey" }] } } },
+      widgetInteraction: { access_level: "full" },
+    },
+  })
+  emulator.setColumnMappings(mappings)
+  return { rows: () => emulator.state.tables.get("Tasks")!.rows }
+}
+
+it("never takes a column of the table for the declared one of that name that nobody mapped", async () => {
+  const { rows } = await mapped(({ rows, columns, write }) => {
+    const all = useTable("Tasks").rows
+    return <button onClick={() => void write(rows[0]!, { Kind: "x" })}>{`${rows[0]!.Title}, ${rows[0]!.Kind ?? "none"}, ${all?.[0]?.Kind ?? "none"}, ${[...columns.keys()]}, ${all ? "read" : ""}`}</button>
+  })
+  const button = await screen.findByText("Survey, none, none, Title, read")
+  await new Promise((go) => setTimeout(go, 100))
+  expect(screen.queryByRole("alert")).toBeNull()
+  // Written to, it says where to choose one.
+  fireEvent.click(button)
+  await screen.findByText(/needs the column “Kind”: choose/)
+  expect(rows()[0]).toMatchObject({ Kind: "Not it", Task: "Survey" })
+})
+
+it("calls a row by the first column the widget declares, and leaves the table's own in its form", async () => {
+  await mapped(({ rows, open }) => <button onClick={() => open(rows[0]!)}>open</button>, { Title: "Task", Who: "Owner" })
+  fireEvent.click(await screen.findByText("open"))
+  await screen.findByRole("dialog", { name: "Survey" })
+  expect(await screen.findByLabelText("Kind")).toHaveProperty("value", "Not it")
+  // Grist sends a widget the columns it maps alone: the page doesn't ask for the others.
+  expect(screen.queryByText(/needs the column/)).toBeNull()
+})
+
+it("gives a column mapped to two names under both", async () => {
+  await mapped(({ rows }) => <p>{`${rows[0]!.Title}, ${rows[0]!.Kind}`}</p>, { Title: "Task", Kind: "Task" })
+  await screen.findByText("Survey, Survey")
+})
+
+it("asks the widget's rule before a write, and before the form saves", async () => {
+  const { emulator } = renderWithGrist(
+    <WidgetFrame
+      settings={forms}
+      form={RecordSheet}
+      refuse={(row, to) => to.Hours > row.Hours && `No more than ${row.Hours} for ${row.Person}.`}
+      heart={({ rows, open, write }) => (
+        <>
+          <button onClick={() => void write(rows[0]!, { Hours: 9 })}>write</button>
+          <button onClick={() => open(rows[0]!)}>open</button>
+        </>
+      )}
+    />,
+    { widget, emulator: { document: document(), widgetInteraction: { access_level: "full" } } },
+  )
+  const hours = () => emulator.state.tables.get("Presences")!.rows[0]!.Hours
+  fireEvent.click(await screen.findByText("write"))
+  await screen.findByText("No more than 8 for Ana.")
+  fireEvent.click(screen.getByText("open"))
+  const box = await screen.findByLabelText("Hours")
+  await waitFor(() => expect(screen.queryByText("No more than 8 for Ana.")).toBeNull())
+  fireEvent.change(box, { target: { value: "10" } })
+  fireEvent.click(screen.getByRole("button", { name: "Save" }))
+  await screen.findByText("No more than 8 for Ana.")
+  expect(hours()).toBe(8)
+  fireEvent.change(box, { target: { value: "7" } })
+  fireEvent.click(screen.getByRole("button", { name: "Save" }))
+  await waitFor(() => expect(hours()).toBe(7))
+})

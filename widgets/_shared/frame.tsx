@@ -1,11 +1,10 @@
 /**
- * The page around a widget that shows a section's rows and opens one in its
- * form (the Gantt chart): its header, the panel, what it says before the rows
- * come and when Grist refuses a change. What is inside, the heart, is given
- * the rows and what it may do with them.
+ * The Gantt chart's page, and no other widget's: a new one, here or made from
+ * the template, takes grist/frame.tsx.
  *
- * Outside grist/, which every widget made from the template can install
- * (scripts/widgets/registry.mjs): one widget is on it, and it may still change.
+ * Its header, the panel a row opens in, what it says before the rows come and
+ * when Grist refuses a change. What is inside, the heart, is given the rows
+ * and what it may do with them.
  */
 import { createContext, use, useMemo, useState, type ComponentType, type ReactNode } from "react"
 import { createPortal } from "react-dom"

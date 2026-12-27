@@ -660,6 +660,9 @@ describe("Kanban board", () => {
     fireEvent.keyDown(await screen.findByRole("button", { name: /Elsewhere/ }), { key: "ArrowLeft", altKey: true })
     await waitFor(() => expect(row(emulator, 4).Status).toBe("To do"))
     expect(within(column("To do")).getByText("4 / 2")).toBeInTheDocument()
+    // What a search leaves out still counts against the limit, and a column says how many of its cards are left.
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "first" } })
+    expect(column("To do")).toHaveTextContent("1 of4 / 2")
   })
 
   it("AC-31 groups the cards in a row per lane across the columns, the column headers once (#169)", async () => {

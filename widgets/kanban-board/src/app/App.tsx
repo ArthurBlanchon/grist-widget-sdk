@@ -177,7 +177,12 @@ export default function App() {
   /** The columns in a card's lane, each with the cards it lists: none when it is collapsed, or past those the board shows. */
   const around = (card: Card) =>
     shownColumns.map((status) => ({ status, cards: visibleColumns.includes(status) && !collapsed.includes(status) ? shownCards(status, laneOf(card)) : [] }))
-  const shownCount = cards.filter((c) => !hidden.includes(c.status) && filter.matches(c)).length
+  const seen = cards.filter((c) => !hidden.includes(c.status) && filter.matches(c))
+  /** Before the count of these cards, how many of them are seen, when not all are. */
+  const seenOf = (is: (card: Card) => boolean, total: number) => {
+    const n = seen.filter(is).length
+    return n < total ? <span className="shrink-0 text-xs text-muted-foreground">{t("seenOf", { n })}</span> : null
+  }
 
   const [announcement, setAnnouncement] = useState("")
 
@@ -354,6 +359,7 @@ export default function App() {
             </Badge>
           ) : null}
         </h2>
+        {seenOf((c) => c.status === status, total)}
         <Badge
           variant={over ? "outline" : "secondary"}
           className={over ? "border-destructive text-destructive" : undefined}
@@ -455,7 +461,7 @@ export default function App() {
         <div className="mr-auto flex items-baseline gap-2">
           <h1 className="text-base font-medium">{t("title")}</h1>
           <span className="text-xs text-muted-foreground">
-            {shownCount < cards.length ? t("shownOf", { shown: number.format(shownCount), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}
+            {seen.length < cards.length ? t("shownOf", { shown: number.format(seen.length), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}
           </span>
         </div>
         <SearchAndFilter filter={filter} view={view} setView={setView} />
@@ -500,15 +506,19 @@ export default function App() {
             ))}
             {moreColumns}
           </div>
-          {lanes.slice(0, LANES_SHOWN).map((lane) => (
-            <div key={lane} role="group" aria-label={laneLabel(lane)} className="flex flex-col gap-2">
-              <h2 className="flex items-center gap-2 text-sm font-semibold">
-                {laneLabel(lane)}
-                <Badge variant="secondary">{cards.filter((c) => c.lane === lane).length}</Badge>
-              </h2>
-              <div className="flex gap-3">{visibleColumns.map((status) => cellSection(status, lane))}</div>
-            </div>
-          ))}
+          {lanes.slice(0, LANES_SHOWN).map((lane) => {
+            const total = cards.filter((c) => c.lane === lane).length
+            return (
+              <div key={lane} role="group" aria-label={laneLabel(lane)} className="flex flex-col gap-2">
+                <h2 className="flex items-center gap-2 text-sm font-semibold">
+                  {laneLabel(lane)}
+                  {seenOf((c) => c.lane === lane, total)}
+                  <Badge variant="secondary">{total}</Badge>
+                </h2>
+                <div className="flex gap-3">{visibleColumns.map((status) => cellSection(status, lane))}</div>
+              </div>
+            )
+          })}
           {lanes.length > LANES_SHOWN ? (
             <p role="status" className="text-xs text-muted-foreground">
               {t("moreLanes", { n: lanes.length - LANES_SHOWN })}

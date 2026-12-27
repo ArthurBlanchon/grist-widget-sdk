@@ -47,7 +47,7 @@ function readPage(): { address: string; at: number | null; from?: string } {
  * one (ADR 0038). Read before the widget draws anything: a
  * document's text can hold HTML.
  */
-export const PAGE: ReturnType<typeof readPage> = SAVED ? readPage() : { address: "", at: null }
+export const PAGE: ReturnType<typeof readPage> = SAVED && typeof document !== "undefined" ? readPage() : { address: "", at: null }
 
 async function read<T>(url: string, signal?: AbortSignal): Promise<T> {
   const answer = await fetch(url, { cache: "no-store", signal }).catch(() => null)

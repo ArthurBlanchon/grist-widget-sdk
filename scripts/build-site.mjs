@@ -48,7 +48,7 @@ import { buildWidgets } from "./widgets/build.mjs"
 import { writeSiteCatalog } from "./widgets/catalog.mjs"
 import { changelogEntries } from "./widgets/check-widgets.mjs"
 import { writeRegistry } from "./widgets/registry.mjs"
-import { ADDRESS, declaredVersions, RELEASE_BRANCH, releasedWidgets } from "./widgets/dist.mjs"
+import { ADDRESS, declaredVersions, RELEASE_BRANCH, releasedWidgets, versionsList } from "./widgets/dist.mjs"
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -174,8 +174,7 @@ async function buildCatalogWidgets() {
     const { released = new Date().toISOString(), columns } = existsSync(recorded) ? JSON.parse(readFileSync(recorded, "utf8")) : {}
     // Grist's widget list gives the columns its release recorded: none for a widget built here from source.
     widget.columns = columns
-    // What a widget reads, saved in a document or opened outside Grist, to know the newest version.
-    write(`${slug}/versions.json`, `${JSON.stringify([{ version: widget.version, publishedAt: released, path: `${ADDRESS}/` }], null, 2)}\n`)
+    write(`${slug}/versions.json`, versionsList({ version: widget.version, released }))
     // Its changelog names every version it had. One that left the repository
     // has none: writeSiteCatalog refuses it.
     const changelog = join(widgetsDir, slug, "CHANGELOG.md")

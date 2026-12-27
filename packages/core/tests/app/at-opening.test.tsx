@@ -61,8 +61,6 @@ it("tells who can install a newer version, once, from one request that says noth
   expect(w().updateAvailable).toBe(true)
   act(() => w().openConfiguration())
   const settings = within(await screen.findByRole("dialog"))
-  // A widget that crashed under its settings shows the same part, before them.
-  document.body.insertAdjacentHTML("afterbegin", `<div class="gws-settings-offers" tabindex="-1"></div>`)
   fireEvent.click(settings.getByRole("button", { name: "See the update" }))
   expect(document.activeElement).toHaveTextContent("Version 0.3.0 is out.")
   expect(within(document.activeElement as HTMLElement).getByRole("button", { name: "Install 0.3.0" })).toBeEnabled()

@@ -49,6 +49,7 @@ title: ${title}
 category: ${category}
 status: draft
 access: read table
+bundle-kb: 150
 ---
 
 # ${title}

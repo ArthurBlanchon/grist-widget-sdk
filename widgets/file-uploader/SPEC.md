@@ -4,8 +4,9 @@ title: File uploader
 category: data-entry
 status: beta
 access: full
+saved: by itself
 csp: connect-src grist
-bundle-kb: 135
+bundle-kb: 150
 ---
 
 # File uploader

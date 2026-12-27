@@ -65,6 +65,7 @@ export async function buildWidgets({ outDir, widgetsDir = WIDGETS_DIR }) {
   const apiFile = `a/${PLUGIN_API_FILE.replace(/\.js$/, "")}-${sha256(pluginApi.bytes, "hex").slice(0, 8)}.js`
   const pages = Object.entries(declaredVersions(widgetsDir)).map(([slug, version]) => {
     const dir = join(widgetsDir, slug)
+    if (savedWhen(dir) && existsSync(join(dir, "public"))) throw new Error(`${dir}/SPEC.md: saved: a page in a document can't fetch what public/ holds`)
     return { slug, version, dir, folder: `${slug}/${ADDRESS}/`, id: join(dir, ADDRESS, "index.html").replace(/\\/g, "/") }
   })
   const { plugins, resolve: { alias, dedupe }, build: options } = widgetViteConfig(pages[0].dir)

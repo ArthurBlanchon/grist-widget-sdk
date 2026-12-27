@@ -4,8 +4,9 @@ title: Kanban board
 category: visualisation
 status: beta
 access: full
+saved: by itself
 csp: connect-src grist; object-src blob:
-bundle-kb: 188
+bundle-kb: 199
 ---
 
 # Kanban board
@@ -42,13 +43,12 @@ with full access: the widget's only network calls.
 
 ## Size
 
-About 187 KB of JavaScript (gzip). The virtualized columns (TanStack
-Virtual, MIT) are about 11 KB of it, the card's side panel (shadcn's
+Of its JavaScript (gzip), the virtualized columns (TanStack
+Virtual, MIT) are about 11 KB, the card's side panel (shadcn's
 Sheet, a Base UI Dialog) about 16 KB, the panel's files field about 3 KB,
 reading what is typed in the panel as Grist does about 3 KB, the settings'
 view, the same in every widget, about 3 KB, the screen that proposes its
-columns about 5 KB, and Grist's theme, set by the SDK, about 1 KB; budget
-188 KB.
+columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
 
 ## Acceptance criteria
 

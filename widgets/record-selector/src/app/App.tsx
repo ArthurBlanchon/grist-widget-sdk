@@ -8,6 +8,7 @@ import { reportUrl } from "@shared/report-url"
 
 import { messages } from "./messages"
 import { cellLine, useCellLabels } from "@shared/grist/cell"
+import { SettingsButton } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 import { matches, normalize } from "./search"
 
@@ -72,21 +73,24 @@ export default function App() {
 
   return (
     <WidgetShell>
-      <Input
-        type="search"
-        role="combobox"
-        aria-label={t("search")}
-        aria-controls="results"
-        aria-expanded={shown.length > 0}
-        aria-activedescendant={shown[current] ? `result-${shown[current].id}` : undefined}
-        placeholder={t("searchPlaceholder")}
-        value={query}
-        onChange={(e) => {
-          setQuery(e.target.value)
-          setActive(0)
-        }}
-        onKeyDown={onKey}
-      />
+      <div className="flex items-center gap-2">
+        <Input
+          type="search"
+          role="combobox"
+          aria-label={t("search")}
+          aria-controls="results"
+          aria-expanded={shown.length > 0}
+          aria-activedescendant={shown[current] ? `result-${shown[current].id}` : undefined}
+          placeholder={t("searchPlaceholder")}
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            setActive(0)
+          }}
+          onKeyDown={onKey}
+        />
+        <SettingsButton />
+      </div>
       <p className="text-xs text-muted-foreground" aria-live="polite">
         {q ? t("matches", { n: number.format(matching.length), total: number.format(rows.length) }) : t("count", { n: rows.length })}
       </p>

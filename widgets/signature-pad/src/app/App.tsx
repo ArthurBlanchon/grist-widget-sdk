@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
 import { reportUrl } from "@shared/report-url"
+import { SettingsButton } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 import { dayOf } from "@shared/grist/days"
 
@@ -81,16 +82,18 @@ function Row({ draft, change }: DraftProps) {
         {by ? t("signedBy", { name: by }) : t("signed")}
         {at ? ` · ${at}` : ""}
       </p>
-      <Button
-        variant="outline"
-        className="self-start"
-        onClick={() => {
-          change(() => undefined)
-          setSigning(true)
-        }}
-      >
-        {t("again")}
-      </Button>
+      <footer className="flex items-center justify-between gap-2">
+        <Button
+          variant="outline"
+          onClick={() => {
+            change(() => undefined)
+            setSigning(true)
+          }}
+        >
+          {t("again")}
+        </Button>
+        <SettingsButton />
+      </footer>
     </WidgetShell>
   )
 }
@@ -201,6 +204,7 @@ function Pad({ draft = BLANK, change, onSaved }: DraftProps & { onSaved: () => v
         <Button disabled={!hasSignature || saving} onClick={() => void save()}>
           {saving ? t("saving") : t("save")}
         </Button>
+        <SettingsButton />
       </footer>
     </WidgetShell>
   )

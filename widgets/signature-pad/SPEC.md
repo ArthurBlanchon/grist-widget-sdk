@@ -4,7 +4,9 @@ title: Signature pad
 category: data-entry
 status: beta
 access: full
+saved: by itself
 csp: connect-src grist
+bundle-kb: 151
 ---
 
 # Signature pad

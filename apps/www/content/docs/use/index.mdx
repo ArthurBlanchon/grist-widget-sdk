@@ -42,15 +42,40 @@ A document may still have an address of before, with a version in it
 (`/widgets/<slug>/0.5.2/`) or `latest`. It opens the same newest version, with
 its columns and settings: there is nothing to change.
 
-A document that must stay on one release needs a copy of it on your own
-server: [host the widgets yourself](/docs/use/organisations#host-the-widgets-yourself).
+## Saved in your document
+
+From Grist 1.7.22 on, a document can keep the widget itself, and not only its
+address. The widget then works without our site.
+
+- **Most widgets with full access save themselves** the moment you allow it, and
+  say so. Those that propose their columns do it when you click **Use these
+  columns**, the Chart builder included.
+- **The Grouped view and the Record selector only read,** and so does a Chart
+  builder set up in Grist's panel. Give them full access for a moment, and click
+  **Save in the document** in their settings. They give it back.
+- **A widget you installed before stays at its address** until you click that
+  button. The end of its settings says where it is.
+- **You choose its updates.** As it opens, it asks our site whether a newer
+  version is out. If so, a dot marks its gear, and the first line of its settings
+  leads to the update. A switch in the settings turns this off.
+- **To take it out of the document,** click **Return to its address** in the
+  settings. Just after the save, Grist's Undo does it too. Do it before opening
+  the document in an older Grist, which shows nothing in the widget's place.
+- **It adds 300 to 500 KB to the document.** Its frame opens no tab: a click on
+  a link copies its address, to paste in a new one.
+
+To keep a document on one release, choose **Save in the document** in the
+widget's settings. It keeps that release without our site, and gets no fix,
+security included, until someone installs a newer one. An organisation can also
+[host its own copy](/docs/use/organisations#host-the-widgets-yourself).
 
 ## Your data
 
 - A widget reads only what Grist gives it for the access you allowed, and
   writes only through Grist, as you would.
 - **No telemetry.** Each widget ships a Content Security Policy, and its
-  page says which hosts, if any, it contacts (a map's tiles, for example).
+  page says which hosts, if any, it contacts (a map's tiles, for example). Saved
+  in your document, it also asks our site for its newest version.
 - **"Report a problem"** appears when a write fails or the widget stops
   working, and under the widget's settings. It opens a prefilled issue in a
   new tab; nothing is sent until you write and submit it yourself.

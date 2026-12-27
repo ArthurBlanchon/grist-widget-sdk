@@ -48,6 +48,14 @@ version by hand: it doesn't need an address to stay on a version.
    document, without the address, and looks it up in the list at each load. So
    an id stays in the list for good, and a retired widget keeps its folder
    (`status: retired`): without them its documents show nothing.
+8. **A document holds its widget when it can** (`saved:` in the `SPEC.md`): one
+   that needs full access saves itself when it is given it, one that only reads
+   on a click, and one that proposes its columns as it keeps them. So nothing
+   changes in a document until someone there asks for it, a security fix
+   included, and the widget says when a version is out. Five stay at their
+   address: what they do is refused in a document's frame (Attachment viewer's
+   PDF, Document template's print, Mail merge's window), or their page loads
+   parts later (Map, Mermaid diagram).
 
 Not taken:
 - **a number per widget:** it says at a glance which one changed, as its

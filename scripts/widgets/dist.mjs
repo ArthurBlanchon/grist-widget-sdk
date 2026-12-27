@@ -9,6 +9,7 @@
 //                      version, commit, released, this version's changelog
 //                      entry as `changes`, the `columns` it maps, and the
 //                      `files` of a/ it loads)
+//   <slug>/versions.json    that version alone (versionsList)
 //   <slug>/demo/       its demo document (demos.mjs)
 //   <slug>/<x.y.z>/    a version from before the widgets shared the site's
 //                      number, whole. Nothing is added there
@@ -64,6 +65,13 @@ export function releasedWidgets(distDir) {
   }
   return out
 }
+
+/**
+ * `<slug>/versions.json`, beside a widget's address: what it reads, saved in a
+ * document or opened outside Grist, to know the newest version. In widgets-dist
+ * too, so that a copy an organisation hosts tells its documents of a release.
+ */
+export const versionsList = ({ version, released }) => `${JSON.stringify([{ version, publishedAt: released, path: `${ADDRESS}/` }], null, 2)}\n`
 
 /** `{ slug: version }` the widgets in `widgetsDir` declare in their package.json. */
 export function declaredVersions(widgetsDir) {

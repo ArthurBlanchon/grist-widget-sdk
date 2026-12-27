@@ -288,7 +288,7 @@ describe("AC-13 the default scale, set in the Settings view", () => {
     await screen.findByText("Survey")
     fireEvent.click(screen.getByRole("button", { name: "Settings" }))
     await screen.findByRole("dialog", { name: "Settings" })
-    expect(screen.queryByRole("button", { name: /apply|^save|cancel/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /apply|^save$|cancel/i })).not.toBeInTheDocument()
     expect(reminder()).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText("Default scale"), { target: { value: "daily" } })
     await waitFor(() => expect(emulator.state.widgetOptions).toMatchObject({ defaultScale: "daily" }))

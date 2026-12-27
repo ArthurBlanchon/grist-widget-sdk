@@ -4,6 +4,7 @@ title: Document template
 category: documents
 status: beta
 access: full
+bundle-kb: 150
 ---
 
 # Document template

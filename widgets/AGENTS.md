@@ -8,7 +8,7 @@ Each `widgets/<slug>/` is one widget, a workspace package;
 
 - **`SPEC.md`**, the source of truth. Front matter: `slug`, `title`,
   `category`, `status` (`draft`, `beta`, `stable`, `retired`), `access`
-  (`none`, `read table`, `full`), and when needed `csp:`, `bundle-kb:`
+  (`none`, `read table`, `full`), `bundle-kb`, and when needed `csp:`
   or `saved:`.
   Sections: Job, Columns (a table: Column, Type, Required, Use), Access,
   Acceptance criteria, Standard criteria, Out of scope, Demo data. The
@@ -61,12 +61,12 @@ Start with `pnpm new-widget <slug>`; write `SPEC.md` before code.
 - **Dependencies:** `catalog:` versions, or the widget's own
   `package.json` when only it needs one; licences on the allow list
   ([ADR 0015](../docs/decisions/0015-widget-licences.md)).
-- **Size:** `bundle-kb` (130 KB gzipped by default); draw an SVG as a
+- **Size:** `bundle-kb`, what the page loads (gzipped); draw an SVG as a
   component, never a file.
 
 ## Checking
 
-`pnpm check:widgets` (`--sizes` after a build), `pnpm typecheck:widgets`,
+`pnpm check:widgets` (`--sizes` after `node scripts/widgets/build.mjs`), `pnpm typecheck:widgets`,
 `pnpm lint` and `pnpm test:widgets` (one run) enforce most.
 In a real Grist: `pnpm e2e:grist widgets/<slug> --build --axe --themes --standard`.
 On `main`, CI compares each widget with its last release: when pixels

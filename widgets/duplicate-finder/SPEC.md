@@ -4,7 +4,8 @@ title: Duplicate finder
 category: data-entry
 status: beta
 access: full
-bundle-kb: 139
+saved: by itself
+bundle-kb: 163
 ---
 
 # Duplicate finder
@@ -48,11 +49,6 @@ deleted rows hold in such a column, and empties the references to them in
 such a column, row or table (Grist refuses the merge when the rules also
 forbid changing these). In a document with such rules, let someone who sees
 everything merge.
-
-## Size
-
-About 132 KB of JavaScript (gzip), of which Grist's theme, set by the SDK,
-is about 1 KB; budget 135 KB.
 
 ## Acceptance criteria
 

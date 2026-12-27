@@ -44,7 +44,8 @@ never goes into the spec, the code or the changelog unrewritten.
    spec's Demo data says. It feeds the demo page, the volume test and the
    real-Grist check.
 6. **The checks:** the widget's `test`, `typecheck`, `lint`, `build`;
-   `node scripts/widgets/check-widgets.mjs <slug>` and `--sizes`; and in a
+   `node scripts/widgets/check-widgets.mjs <slug>`, then `node
+   scripts/widgets/build.mjs` and `check-widgets.mjs --sizes`; and in a
    real Grist, `pnpm e2e:grist widgets/<slug> --build --axe --themes
    --strict-console --standard`. Look at the screenshots, light and dark,
    at 320 and 1,280 px.

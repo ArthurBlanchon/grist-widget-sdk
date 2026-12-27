@@ -9,6 +9,7 @@ import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@shared/ui/tabs"
 import { Textarea } from "@shared/ui/textarea"
 import { reportUrl } from "@shared/report-url"
+import { SettingsButton } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { messages } from "./messages"
@@ -100,6 +101,7 @@ export default function App() {
             {t("refresh")}
           </Button>
           <p className="flex-1 text-right text-xs text-muted-foreground">{t("summary", { tables: t("summaryTables", { n: shown.tables.length }), links: t("summaryLinks", { n: shown.links.length }) })}</p>
+          <SettingsButton />
         </div>
 
         <TabsContent value="diagram" className="flex min-h-0 flex-1 flex-col gap-2">

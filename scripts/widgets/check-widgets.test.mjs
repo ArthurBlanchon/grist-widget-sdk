@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { changelogEntries, checkChangelog, checkDocuments, checkLicences, licenceAllowed, checkStatic, columnsSection, criteria, declarationProblems, designViolations, listWidgets, parseFrontMatter, specColumns, STANDARD_CRITERIA, namesTest, standardCriteria, untestedCriteria } from "./check-widgets.mjs"
+import { changelogEntries, checkChangelog, checkDocuments, checkLicences, checkSize, licenceAllowed, checkStatic, columnsSection, criteria, declarationProblems, designViolations, listWidgets, parseFrontMatter, specColumns, STANDARD_CRITERIA, namesTest, standardCriteria, untestedCriteria } from "./check-widgets.mjs"
 
 test("front matter is key: value lines", () => {
   const { data, body } = parseFrontMatter("---\nslug: a\naccess: read table\n---\n# A\n")
@@ -180,6 +180,25 @@ test("a built widget's shipped licences are checked from dist/licenses.json", as
     { name: "elkjs", version: "0.12.0", license: "EPL-2.0 OR GPL-3.0-or-later" },
   ]))
   assert.deepEqual(checkLicences(dir).map((p) => p.split(" is ")[0]), ["licence: elkjs@0.12.0"])
+})
+
+test("a page's budget is held to what the one build serves, the files it shares included", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs")
+  const { tmpdir } = await import("node:os")
+  const { join } = await import("node:path")
+  const { randomBytes } = await import("node:crypto")
+  const { shippedPluginApi } = await import("../../packages/create-grist-widget/src/plugin-api.mjs")
+  const dir = mkdtempSync(join(tmpdir(), "size-"))
+  const size = (kb) => checkSize("x", { data: { "bundle-kb": kb } }, dir)
+  mkdirSync(join(dir, "dist", "assets"), { recursive: true })
+  assert.match((await size("9"))[0], /build\.mjs/)
+  mkdirSync(join(dir, "dist", "a"))
+  writeFileSync(join(dir, "dist", "a", "grist-plugin-api-0.1.6-ab.js"), (await shippedPluginApi()).bytes)
+  writeFileSync(join(dir, "dist", "a", "x-ab.js"), randomBytes(5000))
+  assert.deepEqual(await size("6"), [])
+  writeFileSync(join(dir, "dist", "a", "kit-ab.js"), randomBytes(2000))
+  assert.match((await size("6"))[0], /7\.0 KB gzipped, over its 6 KB budget/)
+  assert.match((await size(undefined))[0], /bundle-kb must be a positive number: the page loads 7\.0 KB/)
 })
 
 test("a built widget ships its index.html and the listed types, and no link", async () => {

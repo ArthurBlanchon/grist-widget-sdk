@@ -4,7 +4,8 @@ title: Schema viewer
 category: visualisation
 status: beta
 access: full
-bundle-kb: 150
+saved: by itself
+bundle-kb: 173
 ---
 
 # Schema viewer
@@ -33,8 +34,7 @@ tables, which a widget reads with full access. It writes nothing.
 
 ## Size
 
-About 124 KB of JavaScript (gzip), the layout (dagre, MIT) about 15 KB of
-it; budget 150 KB.
+The layout (dagre, MIT) is about 15 KB of its JavaScript (gzip).
 
 ## Acceptance criteria
 

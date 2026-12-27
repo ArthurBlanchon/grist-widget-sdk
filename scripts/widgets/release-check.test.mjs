@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { test } from "node:test"
 
+import { versionsList } from "./dist.mjs"
 import { checkRelease } from "./release-check.mjs"
 
 const COMMIT = "a".repeat(40)
@@ -16,11 +17,13 @@ const ARCHIVE = {
   "map/v0/index.html": "",
   "map/v0/saved.json": "{}",
   "map/v0/release.json": release("map"),
+  "map/versions.json": versionsList({ version: "0.18.1" }),
   "map/demo/demo.grist": "",
   "map/demo/demo.json": "{}",
   "gantt/v0/index.html": "",
   "gantt/v0/tiles/world.json": "{}",
   "gantt/v0/release.json": release("gantt"),
+  "gantt/versions.json": versionsList({ version: "0.18.1" }),
 }
 const DIST = {
   "a/gantt-1.js": "gantt",
@@ -62,6 +65,13 @@ test("a shared file is never changed, and a page never names one that isn't ther
 test("a widget missing, or in part, is refused: its folder takes the place of the one there", (t) => {
   assert.match(check(t, { archive: { "gantt/v0/index.html": null } }).problems, /^gantt\/v0: no index\.html/)
   assert.match(check(t, { archive: { "gantt/v0/release.json": null } }).problems, /^gantt\/v0\/release\.json: missing or not JSON/)
+})
+
+test("each widget's list of versions names the one released, and nothing else", (t) => {
+  assert.equal(versionsList({ version: "0.18.1", released: "2026-12-26" }), '[\n  {\n    "version": "0.18.1",\n    "publishedAt": "2026-12-26",\n    "path": "v0/"\n  }\n]\n')
+  assert.match(check(t, { archive: { "map/versions.json": null } }).problems, /^map\/versions\.json: missing/)
+  assert.match(check(t, { archive: { "map/versions.json": versionsList({ version: "0.18.2" }) } }).problems, /^map\/versions\.json: missing, or it doesn't name 0\.18\.1 alone/)
+  assert.match(check(t, { archive: { "other/versions.json": "[]" } }).problems, /^other\/versions\.json: other is not a declared widget/)
 })
 
 test("a version that isn't the site's, isn't above the one released, or was built from elsewhere is refused", (t) => {

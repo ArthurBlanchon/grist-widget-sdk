@@ -71,8 +71,8 @@ Credentials never meet the code they publish
 (`scripts/ci/credential-jobs.test.mjs` holds every workflow to it):
 
 - **`plan`**, read-only: who launched it, at which commit, `main`'s `ci`
-  there; then a change of the SDK or the CLI that npm lacks, a version raised
-  by that commit, no changeset pending. Nothing for npm: green.
+  there; then an SDK or CLI change that npm lacks, a version raised by that
+  commit, no changeset pending. Nothing for npm: green.
 - **`publish-build`**, read-only: install, build, `pnpm pack`.
 - **`brief`**, read-only, installing nothing: the approval brief
   (`approval-brief.mjs`), which `publish` waits for (a ⚠ if it fails).
@@ -88,7 +88,7 @@ second identity able to change what CI runs.
 
 `template-canary.yml` scaffolds from npm, with no credential, and pushes to
 [`grist-widget-template`](https://github.com/ArthurBlanchon/grist-widget-template)
-with `TEMPLATE_CANARY_DEPLOY_KEY`, a deploy key of that repository only.
+with `TEMPLATE_CANARY_DEPLOY_KEY`, that repository's deploy key.
 
 ## Trying an unreleased SDK
 
@@ -98,7 +98,7 @@ pnpm --filter grist-widget-sdk build
 pnpm add /tmp/grist-widget-sdk-<version>.tgz   # in the widget, on a throwaway branch
 ```
 
-Never commit that dependency.
+Never commit that dependency. There is no pre-release channel.
 
 ## A new published package
 

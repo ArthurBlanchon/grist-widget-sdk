@@ -969,7 +969,7 @@ describe("Kanban board", () => {
     await keep()
     expect(screen.getByRole("alert")).toHaveTextContent("Someone else has just changed “Third”: this is their version.")
     expect(titlesIn("Done")).toEqual(["Third"])
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Third/ }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /Third/ })))
     // No longer picked up: there is nothing to put back.
     press(/Third/, "Escape", false)
     await keep()

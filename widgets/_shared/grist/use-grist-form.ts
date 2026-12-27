@@ -172,8 +172,9 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
   const refs = useRefOptions([...fields.values()].flatMap(({ column, field }) => (field.kind === "ref" ? [column] : [])))
 
   const [drafts, setDrafts] = useState<Readonly<Record<string, Drafts>>>({})
-  // The files fields with files on their way, and how many times a row's changes were cancelled: files still on their way then join nothing.
-  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
+  // How many times each files field has files on their way (a row left and come back to draws it again: it can send more meanwhile),
+  // and how many times a row's changes were cancelled: files still on their way then join nothing.
+  const [busy, setBusy] = useState<Readonly<Record<string, number>>>({})
   const [dropped, setDropped] = useState<Readonly<Record<string, number>>>({})
   // What cells hold that `row` doesn't say yet: just saved, or a colleague's, told by a save refused.
   const [ahead, setAhead] = useState<{ row: GristRow; cells: GristRow["cells"] } | null>(null)
@@ -190,7 +191,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
   const draft = drafts[name] ?? NOTHING
   const failed = failure?.form === name ? failure : null
   const isSaving = name in saving
-  const uploading = [...busy].some((key) => key.startsWith(`${name}:`))
+  const uploading = Object.entries(busy).some(([key, times]) => times > 0 && key.startsWith(`${name}:`))
 
   const cellOf = (colId: string): GristCell => (row === "new" || !row ? EMPTY : (own(ahead?.row === row ? ahead.cells : undefined, colId) ?? own(row.cells, colId) ?? EMPTY))
   const learn = (cells: GristRow["cells"]) =>
@@ -285,14 +286,8 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
       files: {
         // A row's files are its own, and so are a draft's: the field starts afresh with either.
         key,
-        arriving: busy.has(key),
-        onBusy: (on) =>
-          setBusy((was) => {
-            const now = new Set(was)
-            if (on) now.add(key)
-            else now.delete(key)
-            return now
-          }),
+        arriving: Boolean(busy[key]),
+        onBusy: (on) => setBusy((was) => ({ ...was, [key]: (was[key] ?? 0) + (on ? 1 : -1) })),
         // They join the row's list as it is then: its files may have changed meanwhile.
         onAdd: (ids, before) =>
           setDraft(colId, (now) => {

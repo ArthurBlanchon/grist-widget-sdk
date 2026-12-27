@@ -7,7 +7,8 @@
 
 import { describe, expect, it } from "vitest"
 
-import { canBeMapped, resolveMappings } from "../../src/emulator/core/mappings"
+import { resolveMappings } from "../../src/emulator/core/mappings"
+import { canBeMapped } from "../../src/sdk/helpers/grist-mappings"
 import { createGristEmulator } from "../../src/emulator"
 import type { GristReplicaDocument } from "../../src/sdk"
 

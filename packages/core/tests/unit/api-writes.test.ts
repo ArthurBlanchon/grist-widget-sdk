@@ -26,6 +26,7 @@ function fakeRuntime() {
     start: () => () => {},
     reload: async () => {},
     update: (patch) => void (state = { ...state, ...patch }),
+    askShown: () => {},
   }
   return runtime
 }

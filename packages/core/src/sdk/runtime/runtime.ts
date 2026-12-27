@@ -16,6 +16,7 @@ import { isHighContrast, parseGristThemeColors, parseGristThemePayload } from ".
 import type { GristSdkAlertKind } from "../helpers/grist-sdk-alerts"
 import type { StandardSchema } from "./cells"
 import type {
+  GristColumnsToMap,
   GristReadyOptions,
   GristRequiredAccess,
   GristWidgetColumnMap,
@@ -115,6 +116,8 @@ export type GristRuntimeOptions = GristReadyOptions & OptionsVersioning & {
    * that fails keeps its typed values; its issues go to `cellIssues`.
    */
   schema?: StandardSchema
+  /** @internal The columns as Grist is told of them when the page opens, for a widget whose first screen asks for them itself (app/first-screen.tsx). */
+  toldColumns?: GristColumnsToMap
 }
 
 export type GristRuntime = {
@@ -128,6 +131,8 @@ export type GristRuntime = {
   /** Re-runs `grist.ready()` and re-reads mappings and the table. */
   reload(): Promise<void>
   update(patch: Partial<GristRuntimeState>): void
+  /** From the first call on, reads what references show as well. */
+  askShown(): void
 }
 
 const READY_TIMEOUT_MS = 30_000
@@ -201,7 +206,7 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
 
   const payload: GristReadyOptions = {
     requiredAccess: options.requiredAccess ?? "read table",
-    columns: options.columns ?? [],
+    columns: options.toldColumns ?? options.columns ?? [],
     ...(options.allowSelectBy !== undefined ? { allowSelectBy: options.allowSelectBy } : {}),
     ...(options.hasCustomOptions !== undefined ? { hasCustomOptions: options.hasCustomOptions } : {}),
     // Grist's "Open configuration" opens the widget's configuration view
@@ -303,7 +308,7 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
       (records) => update({ records, ...mapped })
     )
   }
-  const ask = () => {
+  const askShown = () => {
     if (showing) return
     showing = true
     const [record, records] = [recordStream.peek(), recordsStream.peek()]
@@ -371,7 +376,7 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
 
   return {
     options,
-    rows: createRowReader(options.columns, options.schema, ask),
+    rows: createRowReader(options.columns, options.schema, askShown),
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener)
@@ -395,6 +400,7 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
       await connect()
     },
     update,
+    askShown,
   }
 }
 

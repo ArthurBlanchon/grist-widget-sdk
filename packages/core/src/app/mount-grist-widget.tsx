@@ -14,6 +14,7 @@ import { WidgetAlerts } from "./chrome/widget-alerts"
 import { WithSettingsView } from "./chrome/settings-view"
 import { parseDeployPath, type DeployChannel } from "./deploy-path"
 import { AtOpening } from "./at-opening"
+import type { GristFirstScreen } from "./first-screen"
 import { LockNetwork } from "./lock-network"
 import { SaveAtGrant } from "./save-at-grant"
 import { BY_ITSELF, PAGE, SAVED } from "./saved"
@@ -52,6 +53,12 @@ export type GristWidgetAppProps = {
    * while the new options are a draft, then these fields, scrolling.
    */
   Settings?: ComponentType
+  /**
+   * Shown in the widget's place until it has a first column, instead of the
+   * page that sends to Grist's panel: it proposes them, on the person's own
+   * rows. Made by `defineFirstScreen()`.
+   */
+  FirstScreen?: GristFirstScreen
   /** Shown outside Grist on the local dev server. Defaults to a page pointing at `pnpm test` and the `dev` loop. */
   LocalDevPage?: ComponentType
   /**
@@ -71,8 +78,8 @@ export type MountGristWidgetConfig = GristWidgetAppProps & {
 /**
  * A widget's entry module, `src/app/App.tsx`, as `import * as entry` gives
  * it: the widget as its default export, its declaration as `widget`, and
- * optionally its `Settings`, and its own `Alerts`, `LocalDevPage` and
- * `ReleasePage`.
+ * optionally its `Settings`, its `FirstScreen`, and its own `Alerts`,
+ * `LocalDevPage` and `ReleasePage`.
  *
  * Everything a widget customises lives there, in its own file: the
  * template's `src/main.tsx` stays the same in every widget, and
@@ -87,6 +94,7 @@ export type GristWidgetEntry = {
   WIDGET_METADATA?: GristWidgetMetadata
   Alerts?: GristWidgetAppProps["Alerts"]
   Settings?: GristWidgetAppProps["Settings"]
+  FirstScreen?: GristWidgetAppProps["FirstScreen"]
   LocalDevPage?: GristWidgetAppProps["LocalDevPage"]
   ReleasePage?: GristWidgetAppProps["ReleasePage"]
 }
@@ -117,6 +125,7 @@ export function entryProps(entry: GristWidgetEntry, dev = false): GristWidgetApp
   }
   if ("Alerts" in entry) props.Alerts = entry.Alerts
   if (entry.Settings) props.Settings = entry.Settings
+  if (entry.FirstScreen) props.FirstScreen = entry.FirstScreen
   if (entry.LocalDevPage) props.LocalDevPage = entry.LocalDevPage
   if (entry.ReleasePage) props.ReleasePage = entry.ReleasePage
   return props
@@ -184,37 +193,41 @@ export function GristWidgetApp({
   Alerts = WidgetAlerts,
   // A widget a document can hold needs the view for its "About this widget", settings or not.
   Settings = SAVED ? NoSettings : undefined,
+  FirstScreen,
   LocalDevPage = DefaultLocalDevPage,
   ReleasePage = DefaultReleasePage,
 }: GristWidgetAppProps) {
   const Wrap = Alerts ?? PassThrough
+  const Before: ComponentType<{ App: ComponentType; children: ReactNode }> = FirstScreen ?? PassThrough
   if (isEmbedded()) {
     // A widget with Settings gets Grist's "Open configuration" unless it says otherwise.
     const ready = Settings && options.hasCustomOptions === undefined ? { ...options, hasCustomOptions: true } : options
     return (
-      <GristWidgetProvider options={ready}>
+      <GristWidgetProvider options={FirstScreen ? { ...ready, toldColumns: FirstScreen.told(ready.columns) } : ready}>
         <PageMetadata metadata={metadata} />
         <GristChromeLocaleProvider languages={metadata?.languages}>
           <BlockedFrame />
           <LockNetwork />
-          {BY_ITSELF ? <SaveAtGrant /> : null}
+          {BY_ITSELF ? <SaveAtGrant waits={FirstScreen !== undefined} /> : null}
           {SAVED && PAGE.at ? <AtOpening /> : null}
           <EmbeddedThemeProvider>
-            <GristBoundary>
-              <ReportUrlProvider url={metadata?.reportUrl}>
-                <div style={FILL}>
-                  <MaybeSettings Settings={Settings}>
-                    <Wrap>
-                      <WidgetCrashBoundary>
-                        <Suspense fallback={null}>
-                          <App />
-                        </Suspense>
-                      </WidgetCrashBoundary>
-                    </Wrap>
-                  </MaybeSettings>
-                </div>
-              </ReportUrlProvider>
-            </GristBoundary>
+            <ReportUrlProvider url={metadata?.reportUrl}>
+              <Before App={App}>
+                <GristBoundary>
+                  <div style={FILL}>
+                    <MaybeSettings Settings={Settings}>
+                      <Wrap>
+                        <WidgetCrashBoundary>
+                          <Suspense fallback={null}>
+                            <App />
+                          </Suspense>
+                        </WidgetCrashBoundary>
+                      </Wrap>
+                    </MaybeSettings>
+                  </div>
+                </GristBoundary>
+              </Before>
+            </ReportUrlProvider>
           </EmbeddedThemeProvider>
         </GristChromeLocaleProvider>
       </GristWidgetProvider>

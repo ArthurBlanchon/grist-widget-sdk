@@ -14,26 +14,9 @@
  * declares `"Ref"`.
  */
 
-import type { GristColumnToMap, GristWidgetColumnMap } from "../../sdk/types"
+import { canBeMapped, pureType } from "../../sdk/helpers/grist-mappings"
+import type { GristWidgetColumnMap } from "../../sdk/types"
 import type { EmulatorDocumentState } from "./types"
-
-/** A column's type without its argument (`Ref:People` → `Ref`), as Grist's `extractTypeFromColType`. */
-function pureType(type: string | undefined): string {
-  if (!type) return "Any"
-  const colon = type.indexOf(":")
-  return colon === -1 ? type : type.slice(0, colon)
-}
-
-/** Grist's `ColumnToMapImpl.canByMapped`: whether a declared column accepts a column of this base type. */
-export function canBeMapped(declared: string | GristColumnToMap, columnPureType: string): boolean {
-  const def = typeof declared === "string" ? { type: "Any", strictType: false } : declared
-  const types = (def.type ?? "Any")
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean)
-  const isAny = columnPureType === "Any" || types.join(",") === "Any"
-  return types.includes(columnPureType) || (isAny && !def.strictType)
-}
 
 export function resolveMappings(state: EmulatorDocumentState): GristWidgetColumnMap | null {
   const mapping = state.selection.mappings

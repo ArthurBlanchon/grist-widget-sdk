@@ -85,3 +85,21 @@ export const pendingColumnMappingStatus: ValidateColumnMappingsResult = {
   missing: [],
   emptyMultiples: [],
 }
+
+/** @internal A column's type without its argument (`Ref:People` → `Ref`), as Grist's `extractTypeFromColType`. */
+export function pureType(type: string | undefined): string {
+  if (!type) return "Any"
+  const colon = type.indexOf(":")
+  return colon === -1 ? type : type.slice(0, colon)
+}
+
+/** @internal Grist's `ColumnToMapImpl.canByMapped`: whether a declared column accepts a column of this base type. */
+export function canBeMapped(declared: string | GristColumnToMap, columnPureType: string): boolean {
+  const def = typeof declared === "string" ? { type: "Any", strictType: false } : declared
+  const types = (def.type ?? "Any")
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean)
+  const isAny = columnPureType === "Any" || types.join(",") === "Any"
+  return types.includes(columnPureType) || (isAny && !def.strictType)
+}

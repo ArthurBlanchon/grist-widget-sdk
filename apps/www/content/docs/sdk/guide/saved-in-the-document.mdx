@@ -45,11 +45,13 @@ other person's Undo brings it back.
   `w.updateAvailable` is `true` ([below](#a-newer-version)).
 - **An older Grist shows nothing in its place.** Before opening the document
   in a Grist older than 1.7.22, return the widget to its address.
-- **A widget that only reads keeps the names and formats of its columns of
-  numbers** in its options, which Grist sends to everyone who can open the
-  document. A column that an access rule can hide from someone is left out. If
-  you add such a rule later, return the widget to its address, or save it
-  again: until then the column's name can still be read there, never its values.
+- **A widget that only reads keeps its columns' names and number formats** in
+  its options. Everyone who can open the document can read those, and so can
+  anyone with the link of a form it publishes. So it keeps none that an access
+  rule can hide from someone, and none at all while a form is published. After
+  adding a rule or a form, save it again or return it to its address: until the
+  next save, the ids of the table and the column, the label and the number
+  format stay readable, never the values.
 - **It weighs in the document:** a few hundred kilobytes, sent at each
   opening, and twice as much in the document's history. Each **Save** of its
   settings, however many changed, then adds three times as much to the history,

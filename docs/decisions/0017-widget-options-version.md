@@ -29,16 +29,16 @@ from grist-core shaped the design:
 - **A third, `__updates`,** is `false` once someone asks that a widget saved in
   the document doesn't say when a newer version is out. Hidden and kept in the
   same way.
-- **A fourth, `__columns`,** holds, for a widget that only reads, the labels
-  and formats of its columns of numbers, which Grist tells only to full
-  access. The writes that take that access for a moment keep them: the columns
-  proposed at first, the save in the document, the return to the address.
-  Hidden and kept in the same way. Grist sends a widget's options to everyone
-  who can open the document, even someone its page and its table are hidden
-  from. So a column that an access rule can hide from anyone isn't kept, nor
-  any column when the person who writes isn't shown the rules. One case
-  remains: a rule added later. The id, label and format of the column it hides
-  can be read in the options until the next of these writes, never its values.
+- **A fourth, `__columns`,** holds the labels and number formats of the columns
+  mapped to a widget that only reads: Grist tells them only to full access,
+  which its first choice of columns, its save and its return take for a moment.
+  Hidden and kept in the same way. Everyone who can open the document can read
+  a widget's options, and so can anyone with the link of a form it publishes.
+  So a column that an access rule can hide from someone isn't kept, nor any
+  while a form is published or when the person who saves isn't shown the rules.
+  After a rule or a form is added, until the next save, the ids of the table
+  and the column, the label and the number format stay readable, never the
+  values.
 - **Migrated on read, never written on load.** Options under an older
   version reach `widgetOptions` through `migrate`, in memory, on every read.
   The widget's own writes carry the current version; a patch merges into

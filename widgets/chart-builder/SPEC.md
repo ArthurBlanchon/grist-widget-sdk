@@ -37,18 +37,21 @@ Charts use shadcn's chart component (Recharts, MIT) in
 saved in the widget's options, and a click filters the linked views, which
 needs no more.
 
-The names of its series and the format of their numbers (`18 400 €`, `12 %`)
-are those its columns had the last time the chart kept its columns, was saved
-in the document or left it: Grist tells them only to a widget with full access,
-which these take for a moment. To refresh them after a change, or for columns
-chosen in Grist's panel, give it that access and click **Save in the document**,
-or **Return to its address**, in its settings.
+Grist tells the names of its columns and their number formats (`18 400 €`,
+`12 %`) only to a widget with full access. The chart keeps both with its
+settings when it has that access for a moment: for the columns it proposes at
+first, and at a click on **Save in the document** or **Return to its address**.
+After a change, or for columns chosen in Grist's panel, give it that access and
+click the one its settings end with.
 
-They are kept with the chart's settings, which Grist sends to everyone who can
-open the document. So a column that an access rule can hide from someone has
-its id for a name (`Net_revenue` is "Net revenue"), and plain numbers. After
-adding such a rule, click the same button again: until then the column's name
-and format can still be read in those settings, never its values.
+Everyone who can open the document can read those settings, and so can anyone
+with the link of a form it publishes. So a column that an access rule can hide
+from someone has its id for a name (`Net_revenue` is "Net revenue") and plain
+numbers, and so has every column while a form is published, or once someone who
+isn't shown the rules has saved the chart. To have the names all the same, leave
+the chart full access: it then reads them itself. After a rule or a form is
+added, until the next save, the ids of the table and the column, the label and
+the number format stay readable, never the values.
 
 To keep the columns it proposes at first, it asks for full access once, in
 Grist's panel: that one write also saves it in the document, and sets its access

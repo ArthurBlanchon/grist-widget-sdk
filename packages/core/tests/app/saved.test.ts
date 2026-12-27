@@ -39,9 +39,10 @@ type Written = [string, string, number, { parentKey: string; options: string }][
 
 type Rule = [tableId: string, colIds: string, permissionsText: string]
 
-/** The document's sections, as `[parentKey, options]`, their row ids from 1, and a widget there that needs `requiredAccess`. `rules`: its access rules, null for someone they are hidden from. `written()`: the one write it made. */
-function documentWith(sections: [string, object][], requiredAccess: "full" | "read table" = "full", grist: "1.7.22" | "1.7.10" = "1.7.22", rules: Rule[] | null = []) {
-  // Every document has an empty one.
+/** The document's sections, as `[parentKey, options]`, their row ids from 1, and a widget there that needs `requiredAccess`. `access`: its access rules, null for someone they are hidden from, and whether its forms are published. `written()`: the one write it made. */
+function documentWith(sections: [string, object][], requiredAccess: "full" | "read table" = "full", grist: "1.7.22" | "1.7.10" = "1.7.22", access: { rules?: Rule[] | null; forms?: boolean[] } = {}) {
+  const { rules = [], forms = [] } = access
+  // Every document has a resource, and an empty rule until its rules are turned off in Grist.
   const all = rules && ([["", "", ""], ...rules] as Rule[])
   const tables: Record<string, Record<string, unknown[]>> = {
     _grist_Views_section: { id: sections.map((_, i) => i + 1), parentKey: sections.map(([kind]) => kind), options: sections.map(([, options]) => JSON.stringify(options)) },
@@ -52,12 +53,13 @@ function documentWith(sections: [string, object][], requiredAccess: "full" | "re
       parentId: [2, 2, 2],
       colId: ["Spent", "Rate", "Service"],
       label: ["Dépensé", "Rate", "Service"],
-      type: ["Numeric", "Int", "Text"],
+      type: ["Numeric", "Any", "Text"],
       formula: ["", "$formula", ""],
       widgetOptions: ['{"numMode":"currency","decimals":0,"alignment":"right"}', '{"numMode":"currency","currency":"USD"}', ""],
     },
     _grist_ACLResources: all ? { id: all.map((_, i) => i + 1), tableId: all.map(([table]) => table), colIds: all.map(([, ids]) => ids) } : { id: [] },
-    _grist_ACLRules: all ? { id: all.map((_, i) => i + 1), resource: all.map((_, i) => i + 1), permissionsText: all.map(([, , says]) => says) } : { id: [] },
+    _grist_ACLRules: rules?.length ? { id: all!.map((_, i) => i + 1), resource: all!.map((_, i) => i + 1), permissionsText: all!.map(([, , says]) => says) } : { id: [] },
+    _grist_Shares: { id: forms.map((_, i) => i + 1), options: forms.map((publish) => JSON.stringify({ publish })) },
     _grist_Tables: { id: [1, 2], tableId: ["Other", "Table1"], ...(grist === "1.7.22" ? { locked: [false, false] } : {}) },
   }
   vi.stubGlobal("grist", { docApi: { fetchTable: async (id: string) => tables[id] } })
@@ -115,22 +117,25 @@ it("lowers the access a widget that only reads was given to save itself, raises 
     // The document's currency, and nothing else of the column: not its choices, nor its formula.
     { access: "read table", widgetOptions: { order: [1], __columns: { "Table1.Spent": { label: "Dépensé", type: "Numeric", widgetOptions: { numMode: "currency", currency: "EUR", decimals: 0 } } } } },
     // Text has no format to keep, and 9 is hidden from this person.
-    { access: "none", widgetOptions: { __columns: { "Table1.Rate": { label: "Rate", type: "Int", widgetOptions: { numMode: "currency", currency: "USD" } } } } },
+    { access: "none", widgetOptions: { __columns: { "Table1.Rate": { label: "Rate", type: "Any", widgetOptions: { numMode: "currency", currency: "USD" } } } } },
   ])
   expect(saving.written().map(([, , , row]) => row.options).join()).not.toMatch(/formula|alignment|Service/)
 })
 
-it.each<[what: string, rules: Rule[] | null, kept: string[]]>([
+it.each<[what: string, rules: Rule[] | null, kept: string[], forms?: boolean[]]>([
   ["a column", [["Table1", "Service,Rate", "-R"]], ["Table1.Spent"]],
   ["a column, with other permissions", [["Table1", "Spent", "+U-CRD"]], ["Table1.Rate"]],
   ["the table", [["Table1", "*", "none"]], []],
   ["every table", [["*", "*", "-CRUDS"]], []],
   ["nothing: they take only writing away, or are on another table, or on no table", [["Table1", "*", "+R-CUD"], ["Table1", "Spent", "-U"], ["Other", "*", "none"], ["*SPECIAL", "AccessRules", "-R"]], ["Table1.Spent", "Table1.Rate"]],
   ["what this person isn't told", null, []],
-])("keeps no column that the access rules can hide from someone: %s", async (_, rules, kept) => {
+  ["nothing: they were turned off", [], ["Table1.Spent", "Table1.Rate"]],
+  ["nothing, but a form is published", [], [], [false, true]],
+  ["nothing: the form isn't published any more", [], ["Table1.Spent", "Table1.Rate"], [false]],
+])("keeps no column that the access rules can hide from someone: %s", async (_, rules, kept, forms) => {
   site({ "v0/saved.json": await file("0.2.0") })
   const before = { __columns: { "Table1.Spent": { label: "Before the rule" } } }
-  const saving = documentWith([["custom", { customView: view(ADDRESS, { columnsMapping: { Values: [3, 4] }, widgetOptions: before }) }]], "read table", "1.7.22", rules)
+  const saving = documentWith([["custom", { customView: view(ADDRESS, { columnsMapping: { Values: [3, 4] }, widgetOptions: before }) }]], "read table", "1.7.22", { rules, forms })
   await (await opened("/widgets/board/v0/")).save(saving.connection)
   const { widgetOptions } = JSON.parse((JSON.parse(saving.written()[0]![3].options) as { customView: string }).customView) as { widgetOptions: { __columns: object } }
   expect(Object.keys(widgetOptions.__columns)).toEqual(kept)

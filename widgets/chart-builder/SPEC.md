@@ -35,10 +35,14 @@ Charts use shadcn's chart component (Recharts, MIT) in
 
 `read table`: it only reads the rows. The kind of chart and the total are
 saved in the widget's options, and a click filters the linked views, which
-needs no more. A series is named
-after its column's id (`Net_revenue` reads "Net revenue"): Grist gives a
-column's label only to a widget with full access. Where someone gives it
-that access, the names are the labels.
+needs no more.
+
+The names of its series and the format of their numbers (`18 400 €`, `12 %`)
+are those its columns had the last time the chart kept its columns, was saved
+in the document or left it: Grist tells them only to a widget with full access,
+which these take for a moment. To refresh them after a change, or for columns
+chosen in Grist's panel, give it that access and click **Save in the document**,
+or **Return to its address**, in its settings.
 
 To keep the columns it proposes at first, it asks for full access once, in
 Grist's panel: that one write also saves it in the document, and sets its access
@@ -64,9 +68,11 @@ about 6 KB.
 - **AC-2** Given a total chosen in the settings, a series is the average or
   the count of its numbers instead of their sum.
 - **AC-3** Given several Values columns, each is a series named after its
-  column (its label in Grist with full access, else its id, underscores
-  read as spaces), in the theme's next chart colour, and in the columns'
-  order in the legend and the tooltip.
+  column (its label in Grist with full access, else the one kept with the
+  widget's settings the last time it had that access, else its id,
+  underscores read as spaces: `Net_revenue` is "Net revenue"), in the
+  theme's next chart colour, and in the columns' order in the legend and the
+  tooltip.
 - **AC-4** Given a chart chosen in the settings, it is drawn as bars, stacked
   bars, lines, areas, bars and lines, a pie or a radar. A stack puts its
   negative numbers under the axis.
@@ -118,8 +124,11 @@ about 6 KB.
   side by side where all fit, on two lines if need be, else slanted, else one
   in so many; a name
   past 24 letters lays the bars down, their names beside them. A radar
-  shows 12 at most, 8 when one takes two lines. The tooltip and the table have each one whole, and
-  numbers have their language's separators everywhere.
+  shows 12 at most, 8 when one takes two lines. The tooltip and the table have each one whole.
+  Numbers have their language's separators everywhere, and the format of
+  their column (currency, percent, decimals), known and kept as its label is,
+  under the column's id: one renamed since has neither. The axis has it when every series does, without decimals that say nothing. A
+  count, and a column without a format, are plain numbers.
   (no test: layout; proof: the real-Grist check's screenshots)
 
 - **AC-16** Given views linked to the chart, which Grist offers in "Select

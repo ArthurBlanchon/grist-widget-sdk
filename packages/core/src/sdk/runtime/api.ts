@@ -25,6 +25,7 @@ import type {
   GristUpdateOptions,
 } from "../types"
 import { byRealId } from "./derive"
+import { keptColumns } from "./kept-columns"
 import { readWidgetOptions, writeWidgetOptions } from "./options-version"
 import { CELLS, inOrder, oneRow, sectionRows, SHOWN, tableRows, type GristColumnarTable, type GristRow } from "./rows"
 import { stableJson, type GristRuntime } from "./runtime"
@@ -288,7 +289,9 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       }),
     listColumns: (tableId, options) =>
       read(async () => {
-        const all: Awaited<ReturnType<typeof allColumns>> = await allColumns().catch(() => new Map())
+        const all = await allColumns().catch(() => null)
+        const { currentTableId, columnsKept, mappings } = runtime.getState()
+        if (!all) return tableId === currentTableId ? keptColumns(columnsKept, mappings) : []
         const meta = all.get(tableId)
         if (!meta) return []
         // A Ref's visible column is a column of the referenced table: colRefs are document-wide.

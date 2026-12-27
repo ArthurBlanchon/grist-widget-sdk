@@ -112,7 +112,7 @@ it("keeps those agreed to before the access was given in that document only, and
     const tables: Record<string, Record<string, unknown[]>> = { _grist_Tables: { id: [1, 2], tableId: ["Other", "Tasks"] }, _grist_Tables_column: COLUMNS, _grist_Views_section: copyOn ? sections([place(), place({ access: "read table" })], [2, 2], [1, copyOn]) : sections([place()]) }
     const read = vi.spyOn(grist.docApi, "fetchTable").mockImplementation(async (id: string) => tables[id] as never)
     const apply = vi.spyOn(grist.docApi, "applyUserActions").mockResolvedValue({} as never)
-    await waitFor(() => expect(read).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(read).toHaveBeenCalledWith("_grist_Views_section"))
     await act(async () => {})
     cleanup()
     vi.restoreAllMocks()

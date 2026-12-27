@@ -42,7 +42,15 @@ function documentWith(sections: [string, object][], requiredAccess: "full" | "re
   const tables: Record<string, Record<string, unknown[]>> = {
     _grist_Views_section: { id: sections.map((_, i) => i + 1), parentKey: sections.map(([kind]) => kind), options: sections.map(([, options]) => JSON.stringify(options)) },
     // The document's own number, and the columns of the Grist that runs: a document may have been through a newer one.
-    _grist_DocInfo: { id: [1], schemaVersion: [48] },
+    _grist_DocInfo: { id: [1], schemaVersion: [48], documentSettings: ['{"locale":"fr-FR","currency":"EUR"}'] },
+    _grist_Tables_column: {
+      id: [3, 4],
+      colId: ["Spent", "Rate"],
+      label: ["Dépensé", "Rate"],
+      type: ["Numeric", "Numeric"],
+      formula: ["", "$formula"],
+      widgetOptions: ['{"numMode":"currency","decimals":0,"alignment":"right"}', '{"numMode":"currency","currency":"USD"}'],
+    },
     _grist_Tables: { id: [1], tableId: ["Table1"], ...(grist === "1.7.22" ? { locked: [false] } : {}) },
   }
   vi.stubGlobal("grist", { docApi: { fetchTable: async (id: string) => tables[id] } })
@@ -92,11 +100,17 @@ it("leaves a copy set to an older version alone, unless the site sends that one 
   expect(sentOn.written().map(([, , id]) => id)).toEqual([1, 2])
 })
 
-it("lowers the access a widget that only reads was given to save itself, and raises none", async () => {
+it("lowers the access a widget that only reads was given to save itself, raises none, and keeps what it won't be told of its columns", async () => {
   site({ "v0/saved.json": await file("0.2.0") })
-  const saving = documentWith([["custom", { customView: view(ADDRESS) }], ["custom", { customView: view(ADDRESS, { access: "none" }) }]], "read table")
+  const saving = documentWith([["custom", { customView: view(ADDRESS) }], ["custom", { customView: view(ADDRESS, { access: "none", columnsMapping: { Title: null, Tags: [4, 9] }, widgetOptions: null }) }]], "read table")
   await (await opened("/widgets/board/v0/")).save(saving.connection)
-  expect(saving.written().map(([, , , row]) => (JSON.parse(row.options) as { customView: string }).customView)).toEqual([view(ADDRESS, { access: "read table" }), view(ADDRESS, { access: "none" })])
+  expect(saving.written().map(([, , , row]) => JSON.parse((JSON.parse(row.options) as { customView: string }).customView))).toMatchObject([
+    // The document's currency, and nothing else of the column: not its choices, nor its formula.
+    { access: "read table", widgetOptions: { order: [1], __columns: { Spent: { label: "Dépensé", type: "Numeric", widgetOptions: { numMode: "currency", currency: "EUR", decimals: 0 } } } } },
+    // A column hidden from this person, 9, is left out.
+    { access: "none", widgetOptions: { __columns: { Rate: { label: "Rate", type: "Numeric", widgetOptions: { numMode: "currency", currency: "USD" } } } } },
+  ])
+  expect(saving.written()[0]![3].options).not.toMatch(/formula|alignment/)
 })
 
 it("writes nothing from a damaged file, nor in a Grist that couldn't show it", async () => {

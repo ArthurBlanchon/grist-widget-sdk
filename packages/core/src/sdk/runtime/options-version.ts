@@ -6,7 +6,7 @@
  * widget changes. A widget that declares `optionsVersion` keeps the version
  * it wrote them under with them, under OPTIONS_VERSION_KEY, which it never
  * sees. A widget that declares none reads and writes its options untouched,
- * the SDK's own aside (THEME_KEY, UPDATES_KEY).
+ * the SDK's own aside (THEME_KEY, UPDATES_KEY, COLUMNS_KEY).
  *
  * Reading: options written under an older version reach the widget
  * migrated, every time, in memory. Nothing is written on load: in Grist, a
@@ -34,6 +34,9 @@ export const THEME_KEY = "__theme"
 
 /** The options' key that is `false` where nobody wants to be told of a newer version (app/at-opening.tsx): reserved in the same way. */
 export const UPDATES_KEY = "__updates"
+
+/** The options' key for what a widget that only reads is told of its columns (kept-columns.ts): reserved in the same way. */
+export const COLUMNS_KEY = "__columns"
 
 /**
  * Brings options written under `fromVersion` (lower than the widget's
@@ -72,6 +75,8 @@ export type ReadOptions = {
   theme?: unknown
   /** Whether to tell of a newer version, as it is kept there. */
   updates?: unknown
+  /** The columns kept there. */
+  columns?: unknown
 }
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
@@ -90,8 +95,8 @@ function warnOnce(message: string, error: unknown) {
 /** Options as the widget reads them: migrated in memory, the version and the SDK's own hidden. */
 export function readWidgetOptions(raw: Record<string, unknown> | null, versioning: OptionsVersioning): ReadOptions {
   if (!raw) return readVersion(raw, versioning)
-  const { [THEME_KEY]: theme, [UPDATES_KEY]: updates, ...own } = raw
-  return { ...readVersion(own, versioning), theme, updates }
+  const { [THEME_KEY]: theme, [UPDATES_KEY]: updates, [COLUMNS_KEY]: columns, ...own } = raw
+  return { ...readVersion(own, versioning), theme, updates, columns }
 }
 
 function readVersion(raw: Record<string, unknown> | null, { optionsVersion, migrate }: OptionsVersioning): ReadOptions {
@@ -130,5 +135,6 @@ export function writeWidgetOptions(next: Record<string, unknown>, read: ReadOpti
     ...next,
     ...(optionsVersion ? { [OPTIONS_VERSION_KEY]: optionsVersion } : {}),
     ...(read.theme === undefined ? {} : { [THEME_KEY]: read.theme }),
+    ...(read.columns === undefined ? {} : { [COLUMNS_KEY]: read.columns }),
   }
 }

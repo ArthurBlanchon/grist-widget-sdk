@@ -8,6 +8,7 @@
  * address, kept in the options with the access, the mapping and the settings,
  * while they hold a page: going back only takes the page out.
  */
+import { columnKeeper } from "../sdk/runtime/kept-columns"
 import type { Offer } from "../sdk/runtime/runtime"
 import type { GristContextValue } from "../sdk/use-grist"
 import { parseDeployPath } from "./deploy-path"
@@ -105,6 +106,7 @@ export async function newerVersions(asks: boolean, address = PAGE.address, versi
  */
 async function rewrite({ runtime, api }: GristContextValue, html?: string, address = PAGE.address, alone = false): Promise<void> {
   const reads = runtime.options.requiredAccess !== "full"
+  const kept = reads ? await columnKeeper() : null
   const actions = (await widgetPlaces()).flatMap((place) => {
     const { id, options, view } = place
     if (place.kind !== (PAGE.at ? "creator" : "custom")) return []
@@ -112,6 +114,7 @@ async function rewrite({ runtime, api }: GristContextValue, html?: string, addre
     const change = {
       // A widget that only reads was given full access for this write alone.
       ...(reads && view.access === "full" ? { access: runtime.options.requiredAccess ?? "read table" } : {}),
+      ...(kept ? { widgetOptions: kept(view.widgetOptions, view.columnsMapping) } : {}),
       // As Grist does when someone types an address in the place of a gallery's widget.
       ...(address === PAGE.address ? {} : { url: address, widgetId: null, pluginId: "", widgetDef: null }),
     }

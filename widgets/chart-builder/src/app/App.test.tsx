@@ -110,6 +110,25 @@ describe("Chart builder", () => {
     await waitFor(() => expect(byLabel()).toBe("Net revenue (€)"))
   })
 
+  it("AC-3, AC-15 has its columns' labels and number formats below full access, as they were kept with its settings", async () => {
+    const said = async (options: Record<string, unknown>) => {
+      cleanup()
+      setup({ options })
+      const t = await screen.findByRole("table", { name: "The chart's data" })
+      return () => [...within(t).getAllByRole("columnheader").slice(1).map((h) => h.textContent), ...within(t).getAllByRole("cell").slice(0, 2).map((c) => c.textContent)]
+    }
+    const Revenue = { label: "Revenue (net)", type: "Numeric", widgetOptions: { numMode: "currency", currency: "EUR", decimals: 0 } }
+    const Costs = { label: "Costs", type: "Numeric", widgetOptions: { numMode: "percent" } }
+    const kept = await said({ __columns: { Revenue, Costs } })
+    await waitFor(() => expect(kept()).toEqual(["Revenue (net)", "Costs", "€150", "6,000%"]))
+    // A count of its cells is no amount.
+    const count = await said({ aggregate: "count", __columns: { Revenue, Costs } })
+    await waitFor(() => expect(count()).toEqual(["Revenue (net), count", "Costs, count", "2", "1"]))
+    // One that is damaged, a currency without its name, is as if it had not been kept.
+    const damaged = await said({ __columns: { Revenue: { ...Revenue, widgetOptions: { numMode: "currency" } }, Costs } })
+    await waitFor(() => expect(damaged()).toEqual(["Revenue", "Costs", "150", "6,000%"]))
+  })
+
   it("AC-4 draws bars, stacked bars, lines, areas, bars and lines, a pie or a radar", async () => {
     withSize()
     const { container } = setup()

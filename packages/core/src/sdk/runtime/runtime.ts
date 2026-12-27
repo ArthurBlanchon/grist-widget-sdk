@@ -85,6 +85,8 @@ export type GristRuntimeState = {
   offers: readonly Offer[] | null
   /** Someone asked that this widget doesn't tell of a newer version. */
   updatesOff: boolean
+  /** What the widget's options keep of its columns, for one that only reads (kept-columns.ts). */
+  columnsKept: unknown
   /** The widget's configuration view is open: Grist's "Open configuration", or `openConfiguration()`. */
   configurationOpen: boolean
   /**
@@ -169,6 +171,7 @@ export function initialRuntimeState(options: GristReadyOptions = {}): GristRunti
     readOnlyRefused: false,
     offers: null,
     updatesOff: false,
+    columnsKept: null,
     configurationOpen: false,
     optionsDraft: false,
     optionsWritten: null,
@@ -338,6 +341,7 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
           optionsIssue: read.issue,
           ownTheme: typeof read.theme === "string" ? read.theme : null,
           updatesOff: read.updates === false,
+          columnsKept: read.columns,
           interaction,
           grantedAccess: parseAccess(interaction?.access_level) ?? state.grantedAccess,
         })

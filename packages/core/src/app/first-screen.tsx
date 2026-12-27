@@ -5,6 +5,7 @@ import { useChromeMessages } from "../sdk/chrome-messages"
 import { GristBoundaryScreen } from "../sdk/components/grist-boundary"
 import { canBeMapped, pureType } from "../sdk/helpers/grist-mappings"
 import { deriveColumnMappingStatus, deriveStatus } from "../sdk/runtime/derive"
+import { columnKeeper } from "../sdk/runtime/kept-columns"
 import { gristColumnsToMap } from "../sdk/runtime/ready"
 import { createRowReader } from "../sdk/runtime/rows"
 import { stableJson, type GristRuntimeState } from "../sdk/runtime/runtime"
@@ -251,7 +252,8 @@ async function write({ runtime, api }: GristContextValue, mappings: GristWidgetC
   // As the save at the grant: never a widget there twice.
   const saved = html && copies.length === 1 ? { html: html() } : undefined
   // One that only reads was given full access for this write alone.
-  const customView = JSON.stringify({ ...view, access: options.requiredAccess ?? "read table", columnsMapping })
+  const reads = options.requiredAccess !== "full" ? { widgetOptions: (await columnKeeper(columns))(view.widgetOptions, columnsMapping) } : {}
+  const customView = JSON.stringify({ ...view, access: options.requiredAccess ?? "read table", columnsMapping, ...reads })
   await api.applyActions([["UpdateRecord", SECTIONS, id, { ...(saved && { parentKey: "creator" }), options: JSON.stringify({ ...kept, ...saved, customView }) }]], { alert: false })
   return true
 }

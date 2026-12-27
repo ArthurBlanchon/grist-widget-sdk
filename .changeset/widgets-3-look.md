@@ -17,4 +17,4 @@
 "@grist-widgets/signature-pad": patch
 ---
 
-The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme, for all its widgets from this site: paste it under "Theme", in the Kanban board's settings for example.
+The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under "Theme", in the Kanban board's settings for example.

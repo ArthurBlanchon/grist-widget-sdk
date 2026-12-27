@@ -21,7 +21,7 @@ import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 /** `R`: a row, `GristWidgetRow<typeof widget>`. `S`: the settings, `typeof settings.all`. */
 export type Heart<R, S> = {
-  /** The section's, under the names the widget declares. A change shows before Grist has answered. */
+  /** The section's, under the names the widget declares. A change shows before Grist has answered: in `row.Start`, not yet in `row.cells.Start`. */
   rows: readonly R[]
   /** The mapped ones, by the same names. What Grist says of them (label, choices) comes a moment after the rows. */
   columns: ReadonlyMap<string, GristColumnInfo>
@@ -66,11 +66,13 @@ export function WidgetFrame<R extends { id: number }, S>({
     [w.mappings, table.columns],
   )
 
-  // A change stays until Grist answers: once it refuses, or sends the rows again
-  // (`w.records`, new each time), the row says what it holds.
-  const [changed, setChanged] = useState({ rows: w.records, by: NONE })
-  const held = changed.rows === w.records ? changed.by : NONE
-  const rows = useMemo(() => (w.mappedRecords ?? []).map((row) => (held.has(row.id) ? { ...row, ...held.get(row.id) } : row)), [w.mappedRecords, held])
+  // The changes shown before Grist holds them, oldest first. One goes when Grist refuses it, or,
+  // once taken (`over`), when Grist sends the rows again (`w.records`, new each time).
+  const [changes, setChanges] = useState<readonly { id: number; values: object; over?: unknown }[]>([])
+  const rows = useMemo(() => {
+    const held = changes.filter(({ over }) => !over || over === w.records)
+    return (w.mappedRecords ?? []).map((row) => held.reduce((now, { id, values }) => (id === row.id ? { ...now, ...values } : now), row))
+  }, [w.mappedRecords, w.records, changes])
 
   function open({ id }: R, name: string) {
     setError(null)
@@ -79,13 +81,15 @@ export function WidgetFrame<R extends { id: number }, S>({
   }
   async function write({ id }: R, values: GristRecordPatch<R>) {
     setError(null)
-    setChanged({ rows: w.records, by: new Map(held).set(id, values) })
+    const change = { id, values }
+    setChanges((all) => [...all.filter(({ over }) => !over || over === w.records), change])
     try {
       // The page says a failure itself.
       await w.updateRecord(id, values, { alert: false })
+      setChanges((all) => all.map((one) => (one === change ? { ...one, over: w.records } : one)))
     } catch (err) {
       setError(t("saveFailed", { error: gristErrorText(err) }))
-      setChanged((was) => ({ ...was, by: new Map([...was.by].filter(([, one]) => one !== values)) }))
+      setChanges((all) => all.filter((one) => one !== change))
     }
   }
 
@@ -121,5 +125,3 @@ export function WidgetFrame<R extends { id: number }, S>({
     </WidgetShell>
   )
 }
-
-const NONE: ReadonlyMap<number, object> = new Map()

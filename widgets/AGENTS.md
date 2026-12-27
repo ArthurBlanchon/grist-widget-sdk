@@ -38,8 +38,8 @@ Start with `pnpm new-widget <slug>`; write `SPEC.md` before code.
 
 ## Code rules
 
-- **UI from `@shared/ui/*` and `@shared/grist/*` only.** A missing
-  component goes in `_shared/` (`pnpm dlx shadcn add <name>`, there).
+- **UI from `@shared/ui/*`, `@shared/grist/*` and `@shared/frame` only.**
+  A missing component goes in `_shared/` (`pnpm dlx shadcn add <name>`, there).
 - **No colour, pixel size or arbitrary Tailwind value** outside tests and
   `demo.ts`: the theme (`@shared/theme.css`) holds them.
 - **English and French** through `useMessages(messages)`.
@@ -67,8 +67,8 @@ Start with `pnpm new-widget <slug>`; write `SPEC.md` before code.
 ## Checking
 
 `pnpm check:widgets` (`--sizes` after `node scripts/widgets/build.mjs`), `pnpm typecheck:widgets`,
-`pnpm lint` and `pnpm test:widgets` (one run) enforce most.
-In a real Grist: `pnpm e2e:grist widgets/<slug> --build --axe --themes --standard`.
+`pnpm lint` and `pnpm test:widgets` enforce most.
+Real Grist: `pnpm e2e:grist widgets/<slug> --build --axe --themes --standard`.
 On `main`, CI compares each widget with its last release: when pixels
 changed, open `<slug>-diff.png`; fix it before release unless intended.
 Previews: `pnpm preview <slug> [--target local|static|claude-artifact]`, `pnpm preview:shots` (`scripts/preview/README.md`).
@@ -102,6 +102,6 @@ From the repository root.
 
 | Concept | Path |
 | --- | --- |
-| Shared components, theme, translations | `_shared/ui/`, `_shared/grist/`, `_shared/theme.css`, `_shared/i18n.ts` |
+| Shared components, page frame, theme, translations | `_shared/ui/`, `_shared/grist/`, `_shared/frame.tsx`, `_shared/theme.css`, `_shared/i18n.ts` |
 | The build and its CSP | `../packages/create-grist-widget/src/vite.mjs`, `../packages/create-grist-widget/src/csp.mjs`; `_shared/vite.ts` |
 | The real-Grist check | `../scripts/real-grist/e2e-grist.mjs` |

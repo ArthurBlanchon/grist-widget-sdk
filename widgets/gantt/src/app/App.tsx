@@ -69,14 +69,9 @@ function Chart({ rows: records, columns, options, open, write }: Heart<Row, type
 
   const grouped = columns.has("Group")
   const sequenced = columns.has("Sequence")
-  // The Choice colours, from their columns' settings in Grist.
-  const styles = useMemo(
-    () => ({
-      group: choiceStyles(columns.get("Group")?.widgetOptions),
-      status: choiceStyles(columns.get("Status")?.widgetOptions),
-    }),
-    [columns],
-  )
+  // The Choice colours, from their columns' settings in Grist: `columns` is new each time a row is selected, they aren't.
+  const [ofGroup, ofStatus] = [columns.get("Group")?.widgetOptions, columns.get("Status")?.widgetOptions]
+  const styles = useMemo(() => ({ group: choiceStyles(ofGroup), status: choiceStyles(ofStatus) }), [ofGroup, ofStatus])
 
   const nameOf = useCallback((row: Row) => gristCellText(row.cells.Title).trim() || t("untitled"), [t])
   const { tasks, skipped } = useMemo(() => {

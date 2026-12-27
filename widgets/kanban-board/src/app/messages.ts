@@ -2,6 +2,8 @@ import { defineMessages } from "@shared/i18n"
 
 export const messages = defineMessages({
   en: {
+    pickTitle: "Card title",
+    pickStatus: "Board columns",
     title: "Board",
     cardCount: { one: "{n} card", other: "{n} cards" },
     empty: "No rows yet. Add rows to the table and they appear here, grouped by status.",
@@ -70,6 +72,8 @@ export const messages = defineMessages({
     mappingCollision: "{fields} are mapped to the same column, {column}: Grist can't tell which one a change is for, and drops it. Map each to a column of its own (Creator panel, Widget).",
   },
   fr: {
+    pickTitle: "Titre des cartes",
+    pickStatus: "Colonnes du tableau",
     title: "Tableau",
     cardCount: { one: "{n} carte", other: "{n} cartes" },
     empty: "Aucune ligne pour l'instant. Ajoutez des lignes à la table : elles apparaissent ici, groupées par statut.",

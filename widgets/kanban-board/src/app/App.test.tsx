@@ -2,8 +2,9 @@ import "@testing-library/jest-dom/vitest"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { act, actionsOf, cleanup, fireEvent, installJsdomStubs, renderWithGrist, screen, waitFor, within, expectVolume, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 import type { GristReplicaDocument, GristReplicaRow } from "grist-widget-sdk"
+import { GristWidgetApp } from "grist-widget-sdk/app"
 
-import App, { widget } from "./App"
+import App, { FirstScreen, widget } from "./App"
 import { demo } from "./demo"
 
 // Radix measures with ResizeObserver, which jsdom lacks.
@@ -1088,3 +1089,28 @@ it(
   () => expectVolume(<App />, widget, { ...demo, mapping: { ...demo.mapping, Lane: "Owner" } }, { unique: ["Owner"] }),
   VOLUME_TIMEOUT_MS,
 )
+
+it("AC-38 proposes its columns, over the board they make on the table's rows, and writes nothing", async () => {
+  const document: GristReplicaDocument = {
+    generatedAt: "1970-01-01T00:00:00.000Z",
+    docName: "Requests",
+    mode: "schema+data",
+    tables: {
+      Demandes: {
+        columns: { Suivi_par: { type: "Text" }, Objet: { type: "Text" }, Service: { type: "Text" }, Etat: { type: "Text" } },
+        rows: [
+          { id: 1, Suivi_par: "Léa", Objet: "Porte bloquée", Service: "Écoles", Etat: "En cours" },
+          { id: 2, Suivi_par: "Léa", Objet: "Feu en panne", Service: "Voirie", Etat: "Traité" },
+          { id: 3, Suivi_par: "Marc", Objet: "Banc cassé", Service: "Voirie", Etat: "En cours" },
+        ],
+      },
+    },
+  }
+  const { emulator } = renderWithGrist(<GristWidgetApp App={App} FirstScreen={FirstScreen} {...widget} />, { emulator: { document } })
+  expect(await screen.findByLabelText("Card title")).toHaveValue("Objet")
+  expect(screen.getByLabelText("Board columns")).toHaveValue("Etat")
+  expect(within(column("En cours")).getByText("Banc cassé")).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText("Board columns"), { target: { value: "Service" } })
+  expect(within(column("Voirie")).getByText("Banc cassé")).toBeInTheDocument()
+  expect(actionsOf(emulator)).toEqual([])
+})

@@ -3,6 +3,7 @@
 "@grist-widgets/bulk-editor": patch
 "@grist-widgets/document-template": patch
 "@grist-widgets/duplicate-finder": patch
+"@grist-widgets/gantt": patch
 "@grist-widgets/kanban-board": patch
 "@grist-widgets/mail-merge": patch
 "@grist-widgets/record-editor": patch

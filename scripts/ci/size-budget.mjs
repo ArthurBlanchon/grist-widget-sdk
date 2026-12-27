@@ -24,7 +24,7 @@ import { gzipSync } from "node:zlib"
  * settings for 3 KB, brought it to 115.5 KB. Loaded only with the settings, that
  * part adds 1.6 KB in all, and is missing once the site has a newer version.
  * 172 KB: the template starts with the catalog's frame, its settings and its
- * form, which brought it to 167.9 KB.
+ * form, which brought it to 168.0 KB.
  * Little headroom on purpose: the next weight is seen when it comes.
  */
 export const SIZE_BUDGET_GZIP_BYTES = 172_000

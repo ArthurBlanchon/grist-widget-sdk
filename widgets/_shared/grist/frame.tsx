@@ -45,7 +45,8 @@ THE HEART GETS
   columns.get("Status"): label, type, widgetOptions.choices
   current: the row selected, or null. select(r), or open(r) for its form too
   add({ Status: "Open" }): a new row, in its form if any; gives it once saved, or null
-    add((rows) => !rows.some((o) => o.Product === 3) && { Product: 3 }): only one, though a colleague just made it
+    add((rows) => !rows.some((o) => o.Product === 3) && { Product: 3 }): only one, though a colleague just made it.
+    With a form, Save asks again, for yes or no alone: a number counted from the rows may be taken by then
   rowFor({ Person: 3, Day: 12 }): the one row with both; empty until write or <Box> makes it
   write(r, { Status: "Done", Owner: null }): never over a change since r was read: keep r from when typing, or a drag, began
   remove(r): Grist's Undo brings it back
@@ -98,7 +99,7 @@ export type Table = {
   rowFor: (cells: Values) => Row
   /**
    * Gives the row once it is saved, or null when it isn't. The section's opens in its form first, where there is one.
-   * A function is given the rows as they are in the document at that moment, and nothing is added when it gives none; the form asks it again before it saves.
+   * A function is given the rows as they are in the document at that moment, and nothing is added when it gives none. Before the form saves, it is asked again whether to add the row, not with what.
    */
   add: (values?: Values | ((rows: readonly Row[]) => Values | false | null | undefined)) => Promise<Row | null>
   /** Changes a row, never over what someone changed since `row` was read; done once the page shows it. False when it wasn't written: the page says why. */
@@ -394,9 +395,16 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
   }
   const open = (row: Row) => {
     const id = select(row)
+    const like = madeWith(row)
     if (id && Form) void Promise.resolve(id).then((id) => setOpened({ id }), () => {})
-    // Not there yet, unless someone has made it since.
-    else if (id === 0) void add(main.source, (now) => !holding(now, Object.keys(madeWith(row)!), row) && madeWith(row))
+    else if (id === 0 && like)
+      void change(async () => {
+        const there = (now: readonly Row[]) => holding(now, Object.keys(like), row)
+        // Someone has made it since, or the section's filter hides it.
+        const made = there(rowsOf(await w.fetchRows(own), main.source, [], () => {}))
+        if (made && Form) setOpened({ id: made.id })
+        else if (!made) void add(main.source, (now) => !there(now) && like)
+      })
   }
   const close = (id: number | null) => {
     opened?.done?.(id)

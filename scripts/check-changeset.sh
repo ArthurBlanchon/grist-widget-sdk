@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Fails if what a release ships (the SDK, the CLI, the template it embeds, a
 # catalog widget) changed against $BASE_REF without a .changeset/*.md file, if
-# a component a new widget starts with changed and none names
-# create-grist-widget, whose release alone gives it to npm, or if one names a
-# package that no release versions. Single source of truth for
+# a component a new widget starts with, or registry.mjs, which copies them,
+# changed and none names create-grist-widget, whose release alone gives them to
+# npm, or if one names a package that no release versions. Single source of truth for
 # this check -- run from two places that must never
 # drift apart:
 #   - the `changeset` job of .github/workflows/ci.yml (the actual PR gate)
@@ -36,7 +36,7 @@ if [ -n "$ignored" ]; then
   exit 1
 fi
 
-if [ -z "$widgets" ] && ! echo "$changed" | grep -qE '^(packages/core/src/|packages/create-grist-widget/(src|bin|scripts)/|templates/grist-widget-template-vite/)'; then
+if [ -z "$widgets" ] && ! echo "$changed" | grep -qE '^(packages/core/src/|packages/create-grist-widget/(src|bin|scripts)/|templates/grist-widget-template-vite/|scripts/widgets/registry\.mjs$)'; then
   echo "Nothing a release ships changed -- no changeset required."
   exit 0
 fi
@@ -47,11 +47,11 @@ if [ -z "$new_changesets" ]; then
   exit 1
 fi
 
-# The components a new widget starts with, among what the widgets share.
+# The components a new widget starts with, among what the widgets share, and what copies them.
 components="$(node scripts/widgets/registry.mjs --sources)"
-components="$(echo "$changed" | grep -Fx "$components" || true)"
+components="$(echo "$changed" | grep -Fx -e "$components" -e scripts/widgets/registry.mjs || true)"
 if [ -n "$components" ] && ! grep -qsE "^[\"']?create-grist-widget[\"']?[[:blank:]]*:" $new_changesets; then
-  echo "::error::A new widget starts with a copy of $(echo "$components" | tr '\n' ' ')and npm gets it only when create-grist-widget changes: name it in a changeset too, for who starts a widget."
+  echo "::error::What a new widget starts with changed ($(echo $components)), and npm gets it only when create-grist-widget does: name it in a changeset too, for who starts a widget. Nothing they would notice: \"create-grist-widget\": none, and why."
   exit 1
 fi
 

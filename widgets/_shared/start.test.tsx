@@ -146,10 +146,10 @@ it("adds one row for two clicks when what it adds is decided on the rows of that
   expect(rows()).toHaveLength(3)
 })
 
-it.each<[string, (props: Heart) => ReactNode]>([
+it.each<[string, (props: Heart) => ReactNode, theirs?: string]>([
   ["one the heart decides to add", ({ add }) => <button onClick={() => void add((now) => !now.some((row) => row.Person === "Cid") && { Person: "Cid" })}>add</button>],
-  ["an empty one, opened", ({ rowFor, open }) => <button onClick={() => open(rowFor({ Person: "Cid" }))}>add</button>],
-])("adds nothing from the form once someone else has made the row meanwhile: %s", async (_, heart) => {
+  ["an empty one, opened", ({ rowFor, open }) => <button onClick={() => open(rowFor({ Person: "Cid" }))}>add</button>, "3"],
+])("adds nothing from the form once someone else has made the row meanwhile: %s", async (_, heart, theirs) => {
   const { emulator } = renderWithGrist(<WidgetFrame settings={forms} form={RecordSheet} heart={heart as never} />, { widget, emulator: { document: document(), widgetInteraction: { access_level: "full" } } })
   const { rows } = emulator.state.tables.get("Presences")!
   fireEvent.click(await screen.findByText("add"))
@@ -158,6 +158,11 @@ it.each<[string, (props: Heart) => ReactNode]>([
   fireEvent.click(save)
   await screen.findByText(/^Not added/)
   expect(rows).toHaveLength(3)
+  if (!theirs) return
+  // The section still doesn't show it, as when its filter hides it: opened again, it is in its form.
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+  fireEvent.click(screen.getByText("add"))
+  await waitFor(() => expect(screen.getByLabelText("Hours")).toHaveProperty("value", theirs))
 })
 
 it("offers in a reference's list the row added since to a table the heart follows", async () => {

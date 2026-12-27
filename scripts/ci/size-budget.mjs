@@ -22,9 +22,11 @@ import { gzipSync } from "node:zlib"
  * 109.3 KB. 116 KB: the document's own theme (ADR 0008), its part of the
  * settings for 3 KB, brought it to 115.5 KB. Loaded only with the settings, that
  * part adds 1.6 KB in all, and is missing once the site has a newer version.
+ * 116.3 KB: `listColumns()` answers a widget that only reads, from its options,
+ * for 0.2 KB, which brought it to 116.1 KB.
  * Little headroom on purpose: the next weight is seen when it comes.
  */
-export const SIZE_BUDGET_GZIP_BYTES = 116_000
+export const SIZE_BUDGET_GZIP_BYTES = 116_300
 
 /** Grist's plugin API as a build ships it (create-grist-widget's src/plugin-api.mjs): Grist's code at a fixed size, not the widget's. */
 export const PLUGIN_API = /^grist-plugin-api-.*\.js$/

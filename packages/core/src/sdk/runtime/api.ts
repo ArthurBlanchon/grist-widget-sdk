@@ -291,7 +291,7 @@ export function createGristApi(runtime: GristRuntime): GristApi {
       read(async () => {
         const all = await allColumns().catch(() => null)
         const { currentTableId, columnsKept, mappings } = runtime.getState()
-        if (!all) return tableId === currentTableId ? keptColumns(columnsKept, mappings) : []
+        if (!all) return tableId === currentTableId ? keptColumns(columnsKept, tableId, mappings) : []
         const meta = all.get(tableId)
         if (!meta) return []
         // A Ref's visible column is a column of the referenced table: colRefs are document-wide.

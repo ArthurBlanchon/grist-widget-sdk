@@ -44,6 +44,12 @@ which these take for a moment. To refresh them after a change, or for columns
 chosen in Grist's panel, give it that access and click **Save in the document**,
 or **Return to its address**, in its settings.
 
+They are kept with the chart's settings, which Grist sends to everyone who can
+open the document. So a column that an access rule can hide from someone has
+its id for a name (`Net_revenue` is "Net revenue"), and plain numbers. After
+adding such a rule, click the same button again: until then the column's name
+and format can still be read in those settings, never its values.
+
 To keep the columns it proposes at first, it asks for full access once, in
 Grist's panel: that one write also saves it in the document, and sets its access
 back to `read table`. Refused, the same columns can be chosen in that panel,
@@ -127,7 +133,7 @@ about 6 KB.
   shows 12 at most, 8 when one takes two lines. The tooltip and the table have each one whole.
   Numbers have their language's separators everywhere, and the format of
   their column (currency, percent, decimals), known and kept as its label is,
-  under the column's id: one renamed since has neither. The axis has it when every series does, without decimals that say nothing. A
+  under the ids of the table and the column: one renamed since has neither. The axis has it when every series does, without decimals that say nothing. A
   count, and a column without a format, are plain numbers.
   (no test: layout; proof: the real-Grist check's screenshots)
 

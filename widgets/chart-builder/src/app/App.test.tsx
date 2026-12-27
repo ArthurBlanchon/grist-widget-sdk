@@ -119,13 +119,16 @@ describe("Chart builder", () => {
     }
     const Revenue = { label: "Revenue (net)", type: "Numeric", widgetOptions: { numMode: "currency", currency: "EUR", decimals: 0 } }
     const Costs = { label: "Costs", type: "Numeric", widgetOptions: { numMode: "percent" } }
-    const kept = await said({ __columns: { Revenue, Costs } })
+    const kept = await said({ __columns: { "Sales.Revenue": Revenue, "Sales.Costs": Costs } })
     await waitFor(() => expect(kept()).toEqual(["Revenue (net)", "Costs", "€150", "6,000%"]))
     // A count of its cells is no amount.
-    const count = await said({ aggregate: "count", __columns: { Revenue, Costs } })
+    const count = await said({ aggregate: "count", __columns: { "Sales.Revenue": Revenue, "Sales.Costs": Costs } })
     await waitFor(() => expect(count()).toEqual(["Revenue (net), count", "Costs, count", "2", "1"]))
+    // Another table's, which Grist gives with the options when a section changes tables, aren't its own.
+    const another = await said({ __columns: { "Costs_2025.Revenue": Revenue, "Costs_2025.Costs": Costs } })
+    await waitFor(() => expect(another()).toEqual(["Revenue", "Costs", "150", "60"]))
     // One that is damaged, a currency without its name, is as if it had not been kept.
-    const damaged = await said({ __columns: { Revenue: { ...Revenue, widgetOptions: { numMode: "currency" } }, Costs } })
+    const damaged = await said({ __columns: { "Sales.Revenue": { ...Revenue, widgetOptions: { numMode: "currency" } }, "Sales.Costs": Costs } })
     await waitFor(() => expect(damaged()).toEqual(["Revenue", "Costs", "150", "6,000%"]))
   })
 

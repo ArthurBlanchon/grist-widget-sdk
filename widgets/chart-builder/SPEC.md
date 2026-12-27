@@ -115,7 +115,8 @@ about 6 KB.
   legend, which goes to the line where the panel is narrow.
   (no test: layout; proof: the real-Grist check's screenshots)
 - **AC-15** The categories' names don't overlap. Under a chart they are
-  side by side where all fit, else slanted, else one in so many; a name
+  side by side where all fit, on two lines if need be, else slanted, else one
+  in so many; a name
   past 24 letters lays the bars down, their names beside them. A radar
   shows 12 at most, 8 when one takes two lines. The tooltip and the table have each one whole, and
   numbers have their language's separators everywhere.

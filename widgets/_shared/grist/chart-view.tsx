@@ -147,22 +147,31 @@ const NAME = 24
 /** A letter's width, and what a slanted name takes of the axis. */
 const LETTER = 6.5
 const SLANTED = 17
+/** Recharts measures a name that it cuts in lines by its `style` only. */
+const MEASURED = { fontSize: "var(--text-xs)" }
 /** The room of the names around a radar: 12 at most, 8 when one takes two lines. */
 const AROUND = { top: 32, right: 80, bottom: 32, left: 80 }
 
 const cut = (name: string, letters: number) => (name.length > letters ? `${name.slice(0, Math.max(1, letters - 1)).trimEnd()}…` : name)
 
+/** Whether a name fits on two lines of so many letters, cut between two words. */
+const onTwoLines = (name: string, letters: number) => name.split(" ").some((_, i, words) => [words.slice(0, i), words.slice(i)].every((line) => line.join(" ").length < letters))
+
 /**
- * The categories under the chart: side by side where all fit, else slanted, else one in so many. The tooltip has each name whole.
+ * The categories under the chart: side by side where all fit, on two lines if need be, else slanted, else one in so many. The tooltip has each name whole.
  * `useCallback`: Recharts lays the chart out again for a new function, which gives the axis its place, and the function again.
  */
 function NamesBelow({ data }: { data: Datum[] }) {
   const { x, width } = usePlotArea() ?? { x: 0, width: 0 }
   const room = width / data.length
   const beside = Math.min(NAME, Math.max(...data.map((d) => d.label.length))) * LETTER < room
-  const slanted = !beside && room > SLANTED
+  // Two names on two lines need a gap to read as two.
+  const line = room - 8
+  const wrapped = !beside && data.every((d) => onTwoLines(cut(d.label, NAME), line / LETTER))
+  const slanted = !beside && !wrapped && room > SLANTED
   // A slanted name goes back to the left: the first ones have less room.
   const short = useCallback((name: string, i: number) => cut(name, slanted ? Math.min(NAME, Math.floor((x + room * (i + 0.5)) / LETTER / Math.SQRT1_2)) : NAME), [slanted, x, room])
+  const tick = useCallback(({ payload, ...at }: { payload: { value: string } }) => <Text {...at} width={line} maxLines={2} lineHeight="1.2em" style={MEASURED}>{cut(payload.value, NAME)}</Text>, [line])
   return (
     <XAxis
       dataKey="label"
@@ -170,7 +179,8 @@ function NamesBelow({ data }: { data: Datum[] }) {
       tickLine={false}
       axisLine={false}
       height="auto"
-      interval={beside || slanted ? 0 : "equidistantPreserveStart"}
+      interval={beside || wrapped || slanted ? 0 : "equidistantPreserveStart"}
+      {...(wrapped ? { tick } : {})}
       {...(slanted ? { angle: -45, textAnchor: "end" } : {})}
       tickFormatter={short}
     />
@@ -185,13 +195,13 @@ function NamesBeside({ count }: { count: number }) {
   return <YAxis type="category" dataKey="label" tickLine={false} axisLine={false} width="auto" interval={height / count > 12 ? 0 : "equidistantPreserveStart"} minTickGap={0} tickFormatter={short} />
 }
 
-/** A category around a radar, on two lines at most: one in `every`, the last not beside the first. Recharts measures it in its `style` only. */
+/** A category around a radar, on two lines at most: one in `every`, the last not beside the first. */
 function NameAround({ x, y, index, payload, textAnchor, count, every }: { x: number | string; y: number | string; index: number; payload: { value: string }; textAnchor?: string; count: number; every: number }) {
   const width = useChartWidth() ?? 0
   if (index % every || index + every > count) return null
   const at = Number(x)
   return (
-    <Text x={at} y={y} textAnchor={textAnchor as "start"} verticalAnchor={textAnchor !== "middle" ? "middle" : index ? "start" : "end"} width={textAnchor === "start" ? width - at : textAnchor === "end" ? at : width / 3} maxLines={2} style={{ fontSize: "var(--text-xs)" }} className="recharts-polar-angle-axis-tick-value">
+    <Text x={at} y={y} textAnchor={textAnchor as "start"} verticalAnchor={textAnchor !== "middle" ? "middle" : index ? "start" : "end"} width={textAnchor === "start" ? width - at : textAnchor === "end" ? at : width / 3} maxLines={2} style={MEASURED} className="recharts-polar-angle-axis-tick-value">
       {payload.value}
     </Text>
   )

@@ -154,7 +154,8 @@ version your widget depends on, and leaves the widget's own files alone.
 **Update `create-grist-widget`** on `dev`: [`create-grist-widget update`](#sdk-updates)
 does it, with the next step, in one pull request. By hand, run
 `pnpm add grist-widget-sdk@<version>` and
-`pnpm add -D create-grist-widget@<version>`, and commit. `pnpm update` stops
+`pnpm add -D create-grist-widget@<version>`, and commit. Take a version at
+least a day old: pnpm doesn't wait for one it is given. `pnpm update` stops
 before the next minor version.
 </Step>
 <Step>
@@ -167,8 +168,7 @@ pnpm typecheck && pnpm lint && pnpm test
 git diff
 ```
 
-`pnpm exec` runs the version your widget depends on, which pnpm only
-installed once it was a day old. `upgrade` refuses to run on `main`, with
+`pnpm exec` runs the version your widget depends on. `upgrade` refuses to run on `main`, with
 uncommitted changes, or on a widget [still in `src/App.tsx`](#widgets-scaffolded-before-srcapp).
 It also refuses to overwrite something of the widget's own:
 

@@ -1,0 +1,35 @@
+{
+  "slug": "duplicate-finder",
+  "version": "0.18.0",
+  "commit": "52e3dfa00193c4e69d882065de568e15945e5f43",
+  "released": "2026-12-27T08:59:21.245Z",
+  "changes": "- A merge no longer loses data without a word. It is refused when a cell it would delete is hidden from you or in error, and shown again when someone changed the rows while you were confirming. An empty reference in the row kept is filled from the deleted one, as its other blank cells are. When a whole part of the document is hidden from you, the confirmation says that something there may be lost.\n- Rows that aren't duplicates are no longer offered as such: 50 and -50, two cells hidden from you, two errors. Numbers, dates and toggles are compared exactly, in Approximate too; case, accents and punctuation still don't count in a text.\n- The column report no longer calls a reference broken when its row is only hidden from you: it counts \"References to a missing or hidden row\". A number or a date is written as its column shows it in the table.\n- A gear opens the widget's settings, which end with its version and \"Report a problem\". They were only in Grist's creator panel.\n- From Grist 1.7.22 on, the widget saves itself in your document when you give it full access, and says so. It then works without our site, and keeps its version until someone installs a newer one; a dot on its gear says when one changes something in it. Its settings return it to its address, as does one Undo right after. A widget installed before stays at its address until you click \"Save in the document\" in its settings. [More](https://gristwidgets.com/docs/use#saved-in-your-document).\n- The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under \"Theme\", in the Kanban board's settings for example.\n- When Grist refuses a change, the reason is in your language: a read-only document, a hidden cell, a cell changed meanwhile, a row that is gone. It no longer pushes the widget's bottom out of view.\n- The columns that Grist fills in by itself, such as \"Created by\", are no longer left out, and everyone sees the columns in the order of a new view of the table.",
+  "changed": "0.18.0",
+  "changelog": "CHANGELOG.md",
+  "columns": [
+    {
+      "name": "Keys",
+      "type": "Any",
+      "optional": false,
+      "allowMultiple": true,
+      "description": "the columns that say two rows are the same (a name, an e-mail…)"
+    }
+  ],
+  "files": [
+    "a/actions-Dlc0sXk_.js",
+    "a/duplicate-finder-DI43OkQS.js",
+    "a/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2",
+    "a/geist-cyrillic-wght-normal-BEAKL7Jp.woff2",
+    "a/geist-latin-ext-wght-normal-DC-KSUi6.woff2",
+    "a/geist-latin-wght-normal-BgDaEnEv.woff2",
+    "a/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
+    "a/grist-plugin-api-0.1.6-805b172e.js",
+    "a/kit-BJpYdR7a.js",
+    "a/lib-D_juTGcf.js",
+    "a/lib-DtV30pUs.js",
+    "a/libs-YahGsZ_j.js",
+    "a/rolldown-runtime-BLXQ4ufn.js",
+    "a/tabs-D2Yp9zf6.js",
+    "a/theme-D3KriPpN.css"
+  ]
+}

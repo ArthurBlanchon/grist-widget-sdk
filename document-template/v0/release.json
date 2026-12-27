@@ -1,0 +1,23 @@
+{
+  "slug": "document-template",
+  "version": "0.18.0",
+  "commit": "52e3dfa00193c4e69d882065de568e15945e5f43",
+  "released": "2026-12-27T08:59:21.244Z",
+  "changes": "- A placeholder is written as the table shows its cell: `€1,234.50`, `02/02/2026`, Yes or No for a toggle. Look at your saved templates: \"{{Amount}} EUR\" now gives \"€1,234.50 EUR\", so take \"EUR\" out. A column without a format gives `1234.5` and `2026-02-02`: choose its format in Grist.\n- A placeholder for a column that the section doesn't show is filled in: it was left blank, without a word. The widget also says when the table can't be read, and that a column it doesn't find may be one hidden from you.\n- The document shown before you write a template lists \"Created by\" and \"Created at\" too, and the other columns that Grist fills in by itself. A template that you saved doesn't change.\n- The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under \"Theme\", in the Kanban board's settings for example.\n- When Grist refuses a change, the reason is in your language: a read-only document, a hidden cell, a cell changed meanwhile, a row that is gone. It no longer pushes the widget's bottom out of view.\n- Everyone sees the table's columns in the order of a new view of the table. Someone from whom the access rules hide something could see another.",
+  "changed": "0.18.0",
+  "changelog": "CHANGELOG.md",
+  "columns": [],
+  "files": [
+    "a/document-template-DhNa_CSR.js",
+    "a/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2",
+    "a/geist-cyrillic-wght-normal-BEAKL7Jp.woff2",
+    "a/geist-latin-ext-wght-normal-DC-KSUi6.woff2",
+    "a/geist-latin-wght-normal-BgDaEnEv.woff2",
+    "a/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
+    "a/grist-plugin-api-0.1.6-805b172e.js",
+    "a/kit-BJpYdR7a.js",
+    "a/libs-YahGsZ_j.js",
+    "a/rolldown-runtime-BLXQ4ufn.js",
+    "a/theme-D3KriPpN.css"
+  ]
+}

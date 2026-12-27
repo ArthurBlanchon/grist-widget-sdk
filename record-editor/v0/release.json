@@ -1,0 +1,34 @@
+{
+  "slug": "record-editor",
+  "version": "0.18.0",
+  "commit": "52e3dfa00193c4e69d882065de568e15945e5f43",
+  "released": "2026-12-27T08:59:21.255Z",
+  "changes": "- On a page where you choose a client in a list, the form stayed on the previous client's row when the one you chose had none yet, and Save wrote there. It now says that no row is selected, and keeps what you had typed for when you come back to its row. If you have such a page, check its rows.\n- A row added with \"New\" that the page doesn't show, because it has no client yet for example, stays open, and the widget says so. The form went back to another row without a word, and the row was easily added twice.\n- Linked to the Chart builder, the form shows the first row of the bar that you click. Cancel also drops a file still being sent: it came back in the form, or in the next new row.\n- When a colleague changed a field that you are changing too, Save no longer writes over theirs: the form shows the two values, and you choose. A field that you didn't touch takes theirs.\n- A number is read as Grist's own cell reads it, in the document's language: in an English document, `1,234` is 1234. It was saved as 1.234: numbers typed so in the widget are worth checking.\n- A text of several lines keeps its line breaks when you change it in the form, even if its column doesn't wrap its text.\n- From Grist 1.7.22 on, the widget saves itself in your document when you give it full access, and says so. It then works without our site, and keeps its version until someone installs a newer one; a dot on its gear says when one changes something in it. Its settings return it to its address, as does one Undo right after. A widget installed before stays at its address until you click \"Save in the document\" in its settings. [More](https://gristwidgets.com/docs/use#saved-in-your-document).\n- The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under \"Theme\", in the Kanban board's settings for example.\n- In the settings, a field of the form can be \"Required\" or \"Read-only\". While no column is mapped to Fields, the form now also shows the columns that Grist fills in by itself, such as \"Created by\" and \"Created at\": hide them there if you don't want them.\n- The widget's settings open from its gear too. Each can go back to its default, says why it refuses a value, and keeps what you type when you click elsewhere. They end with \"Report a problem\".\n- When Grist refuses a change, the reason is in your language: a read-only document, a hidden cell, a cell changed meanwhile, a row that is gone. It no longer pushes the widget's bottom out of view.\n- In a document with access rules, everyone who can open a file sees its name: only an owner did, the others read `#7`. Everyone sees the table's columns in the same order, unless the settings give another. In a list of rows to choose from, a row whose name is hidden from you is shown by its number, `#2`.\n- Once the widget has full access, its page can reach only your document's Grist server and the site it comes from. It could reach any server until now, and still can on a Grist whose API and pages have two addresses.\n- About 167 KB to download when the widget opens, from 135 in 0.5.0; most of it is shared with the other widgets, and downloaded once.",
+  "changed": "0.18.0",
+  "changelog": "CHANGELOG.md",
+  "columns": [
+    {
+      "name": "Fields",
+      "type": "Any",
+      "optional": true,
+      "allowMultiple": true,
+      "description": "the columns the form shows, in this order. Up to version 0.3.0, map at least one; from 0.4.0, with none mapped, the form shows every column of the table, chosen and ordered in the widget's settings"
+    }
+  ],
+  "files": [
+    "a/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2",
+    "a/geist-cyrillic-wght-normal-BEAKL7Jp.woff2",
+    "a/geist-latin-ext-wght-normal-DC-KSUi6.woff2",
+    "a/geist-latin-wght-normal-BgDaEnEv.woff2",
+    "a/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
+    "a/grist-field-B1huQB63.js",
+    "a/grist-plugin-api-0.1.6-805b172e.js",
+    "a/kit-BJpYdR7a.js",
+    "a/lib-C7-uftQS.js",
+    "a/libs-YahGsZ_j.js",
+    "a/record-editor-CNqru926.js",
+    "a/rolldown-runtime-BLXQ4ufn.js",
+    "a/several-D0J7-408.js",
+    "a/theme-D3KriPpN.css"
+  ]
+}

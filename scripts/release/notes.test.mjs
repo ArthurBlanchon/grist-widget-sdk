@@ -35,10 +35,10 @@ test("the release pull request body: what changed in the version, and what only 
   const pkg = (dir, name, changelog) => ({ dir, name, version: "0.9.1", changelog })
   const map = pkg("widgets/map", "@grist-widgets/map", "# Changelog\n\n## 0.9.1 (2026-12-27)\n\n### Patch Changes\n\n- def5678: Countries.\n")
   const same = "## 0.9.1\n\nNo changes in this release.\n"
-  const all = versionPrBody([pkg("apps/www", "www", same), pkg("packages/core", "grist-widget-sdk", CHANGELOG), pkg("packages/create-grist-widget", "create-grist-widget", same), map])
+  const all = versionPrBody([pkg("apps/www", "www", same), pkg("packages/core", "grist-widget-sdk", CHANGELOG), pkg("packages/create-grist-widget", "create-grist-widget", same), map, { ...pkg("widgets/gantt", "@grist-widgets/gantt", same), saved: true }])
   assert.match(all, /## grist-widget-sdk\n\n### Patch Changes\n\n- abc1234: A fix\.\n\n## @grist-widgets\/map\n\n### Patch Changes\n\n- def5678: Countries\./)
-  assert.match(all, /^Unchanged: www, create-grist-widget\. A document that holds one of these widgets isn't told of 0\.9\.1: /m)
-  assert.match(versionPrBody([map]), /^Unchanged: none\.$/m)
+  assert.match(all, /^Unchanged: www, create-grist-widget\.\n\nUnchanged, and a document that holds one isn't told of 0\.9\.1: gantt\. A fix/m)
+  assert.match(versionPrBody([map]), /\nUnchanged: none\.$/)
 })
 
 test("a body over GitHub's limit is cut, and says so", () => {

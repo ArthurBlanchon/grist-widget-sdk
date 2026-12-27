@@ -178,10 +178,10 @@ test("the widgets brief: a break is called out, a long entry folded", () => {
   const after = (from) => widgetsBrief({ sha: SHA, site: { from: "0.18.0", to: "0.18.2" }, widgets: [w({ from, to: "0.18.2", atAddress: true })], origin: ORIGIN, devUrl: "https://dev.example.com" })
   assert.match(after("0.18.1"), /⚠ \*\*The widgets of 0\.18\.1 were never served\*\*: the site is at 0\.18\.0/)
   assert.doesNotMatch(after("0.18.0"), /never served|aren't told/)
-  // A copy saved in a document isn't told of a version that says nothing of its widget: its code shouldn't have changed either.
+  // A copy saved in a document isn't told of a version that says nothing of its widget: nothing it holds should have changed either.
   const quiet = widgetsBrief({ sha: SHA, site: { from: "0.18.0", to: "0.18.1" }, widgets: [w({ untold: true }), w({ slug: "map" }), w({ slug: "gantt", untold: true, rebuilt: true })], origin: ORIGIN, devUrl: "https://dev.example.com" })
-  assert.match(quiet, /^Nothing changed for these widgets, so their copies saved in a document aren't told of it: kanban-board, gantt\.$/m)
-  assert.match(quiet, /- ⚠ \*\*gantt: other code, and nothing in the changelog\.\*\*/)
+  assert.match(quiet, /^The changelog says nothing of these widgets, so their copies saved in a document aren't told of it: kanban-board, gantt\.$/m)
+  assert.match(quiet, /- ⚠ \*\*gantt: what a document saves changed, and the changelog doesn't say so\.\*\*/)
 })
 
 test("a run launched after later merges says what they are, and that dev and npm's provenance name main's tip, not the commit released", () => {
@@ -282,23 +282,48 @@ test("gathering the widgets: the archive's, each next to its release before, who
   // What its page loads, a file released before included; Grist's plugin API, the same in every build, isn't counted.
   const size = (...texts) => texts.reduce((total, text) => total + gzipSync(text, { level: 9 }).length, 0)
   assert.deepEqual(w.bundle, { from: size("a"), to: size("kit", "map") })
-  assert.equal(w.untold, false)
   // A file nobody holds: the size is unknown, never wrong.
   rmSync(join(root, "dist/a/kit-1.js"))
   assert.equal(gather()[0].bundle.to, null)
   // A publication run again: the archive releases nothing.
   assert.deepEqual(gatherWidgets(io, SHA, join(root, "dist"), join(root, "empty")), [])
-  // The next one, which says nothing of the map and builds it from another file.
-  const next = (changed, files) => {
-    write("new/map/v0/release.json", JSON.stringify({ version: "0.18.1", changed, files }))
-    write("later/map/v0/index.html", "")
-    write("later/map/v0/release.json", JSON.stringify({ version: "0.18.0", changed: "0.18.0", files: ["a/map-1.js"] }))
-    const [{ untold, rebuilt }] = gatherWidgets(io, SHA, join(root, "later"), join(root, "new"))
+  rmSync(root, { recursive: true })
+})
+
+test("gathering the widgets: whose saved copies aren't told, and of those, what a document saves changed all the same", () => {
+  const root = mkdtempSync(join(tmpdir(), "brief-"))
+  const write = (path, text) => {
+    mkdirSync(join(root, path, ".."), { recursive: true })
+    writeFileSync(join(root, path), text)
+  }
+  const io = { readAt: () => "" }
+  const page = (version, policy, build) => JSON.stringify({ html: `<html data-widget="map" data-version="${version}"><meta content="script-src 'sha256-${build}='; ${policy}"><script>run(atob("${build}"))</script>` })
+  const release = (dir, { version, changed, file, code, policy = "img-src data:", saved = true }) => {
+    write(`${dir}/map/v0/index.html`, "")
+    write(`${dir}/map/v0/release.json`, JSON.stringify({ version, changed, files: [`a/map-${file}.js`, `a/theme-${file}.css`] }))
+    write(`${dir}/a/map-${file}.js`, `import "./theme-${file}.js";${code}`)
+    if (saved) write(`${dir}/map/v0/saved.json`, page(version, policy, file))
+  }
+  const last = { version: "0.18.1", changed: "0.18.1", file: "AAAAAAAA", code: "draw()" }
+  const next = (over, served) => {
+    for (const dir of ["dist", "new"]) rmSync(join(root, dir), { recursive: true, force: true })
+    release("dist", last)
+    release("new", { ...last, version: "0.18.2", ...over })
+    const [{ untold, rebuilt }] = gatherWidgets(io, SHA, join(root, "dist"), join(root, "new"), served)
     return { untold, rebuilt }
   }
-  assert.deepEqual(next("0.18.0", ["a/map-2.js"]), { untold: true, rebuilt: true })
-  assert.deepEqual(next("0.18.0", ["a/map-1.js"]), { untold: true, rebuilt: false })
-  assert.deepEqual(next("0.18.1", ["a/map-2.js"]), { untold: false, rebuilt: true })
+  // Another widget's class renames its files, and no more.
+  assert.deepEqual(next({ file: "BBBBBBBB" }), { untold: true, rebuilt: false })
+  // A shared fix, then one of the saved page's policy, that no changeset names.
+  assert.deepEqual(next({ file: "BBBBBBBB", code: "draw(1)" }), { untold: true, rebuilt: true })
+  assert.deepEqual(next({ policy: "img-src 'none'" }), { untold: true, rebuilt: true })
+  assert.deepEqual(next({ changed: "0.18.2", file: "BBBBBBBB", code: "draw(1)" }), { untold: false, rebuilt: true })
+  // No document holds it.
+  assert.equal(next({ saved: false }).untold, false)
+  // 0.18.1 was refused, so people have 0.18.0, and 0.18.1 changed it.
+  assert.equal(next({}, "0.18.0").untold, false)
+  assert.equal(next({ changed: "0.18.0" }, "0.18.0").untold, true)
+  assert.equal(next({}, "0.18.1").untold, true)
   rmSync(root, { recursive: true })
 })
 

@@ -6,7 +6,8 @@
 //   node scripts/release/notes.mjs version-pr     the release pull request's body, after `pnpm run version-packages`
 //   node scripts/release/notes.mjs release <dir>  the GitHub Release's notes for <dir>'s version
 //
-// They read each package's package.json and CHANGELOG.md. Node's built-ins only.
+// They read each package's package.json and CHANGELOG.md, and a widget's
+// `saved:` in its SPEC.md. Node's built-ins only.
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
@@ -36,11 +37,11 @@ export function cap(text, max = MAX_BODY) {
 /** A widget's changelog with `day` on its newest entry, which the catalog and Grist's gallery show: Changesets writes none. */
 export const dated = (changelog, day) => changelog.replace(/^## .*$/m, (heading) => (heading.includes("(") ? heading : `${heading} (${day})`))
 
-/** The release pull request's body, from the `{ dir, name, version, changelog }` of the site, the packages and the widgets, which share one version. */
+/** The release pull request's body, from the `{ dir, name, version, changelog, saved }` of the site, the packages and the widgets, which share one version. */
 export function versionPrBody(all) {
   const [{ version }] = all
   const changed = all.filter((p) => lastChanged([p.changelog]) === version)
-  const unchanged = all.filter((p) => !changed.includes(p)).map((p) => p.name.replace("@grist-widgets/", ""))
+  const unchanged = (saved) => all.filter((p) => !changed.includes(p) && Boolean(p.saved) === saved).map((p) => p.name.replace("@grist-widgets/", "")).join(", ")
   return cap(
     [
       `This pull request gives the site, the packages and the widgets the version ${version}, from the changesets on \`main\`. Merging it publishes nothing: once \`main\`'s \`ci\` is green on the merge, the agent launches \`release.yml\`, then \`publish.yml\`, at that commit. The first ends by itself when npm has every change of the SDK and the CLI; the maintainer approves each run that asks for it, after reading its approval brief (docs/operations/releasing.md).`,
@@ -48,16 +49,18 @@ export function versionPrBody(all) {
       `# ${version}`,
       "",
       ...changed.map((p) => `## ${p.name}\n\n${changelogSection(p.changelog, version)}\n`),
-      unchanged.length
-        ? `Unchanged: ${unchanged.join(", ")}. A document that holds one of these widgets isn't told of ${version}: a fix that reaches it, a security one above all, needs its changeset to name it.`
-        : "Unchanged: none.",
+      [
+        unchanged(false) && `Unchanged: ${unchanged(false)}.`,
+        unchanged(true) && `Unchanged, and a document that holds one isn't told of ${version}: ${unchanged(true)}. A fix that reaches one, a security one above all, needs its changeset to name it.`,
+      ].filter(Boolean).join("\n\n") || "Unchanged: none.",
     ].join("\n"),
   )
 }
 
 function read(root, dir) {
   const { name, version } = JSON.parse(readFileSync(path.join(root, dir, "package.json"), "utf8"))
-  return { dir, name, version, changelog: readFileSync(path.join(root, dir, "CHANGELOG.md"), "utf8") }
+  const spec = path.join(root, dir, "SPEC.md")
+  return { dir, name, version, changelog: readFileSync(path.join(root, dir, "CHANGELOG.md"), "utf8"), saved: existsSync(spec) && /^saved:/m.test(readFileSync(spec, "utf8")) }
 }
 
 function main() {

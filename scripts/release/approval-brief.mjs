@@ -25,7 +25,7 @@
 // Node's built-ins only.
 
 import { execFileSync } from "node:child_process"
-import { appendFileSync, existsSync, readFileSync } from "node:fs"
+import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import { gunzipSync, gzipSync } from "node:zlib"
 import { fileURLToPath } from "node:url"
@@ -151,7 +151,7 @@ export function declarationChanges(beforeSpec, afterSpec) {
     const raised = ACCESS.indexOf(b.access) > ACCESS.indexOf(a.access)
     ;(raised ? breaking : notes).push(`access ${raised ? "raised" : "lowered"}: \`${a.access}\` → \`${b.access}\``)
   }
-  if (a.saved !== b.saved) notes.push(b.saved ? `a document can now hold the widget, saved ${b.saved}: an update then reaches it when someone installs it` : "a document no longer holds the widget")
+  if (a.saved !== b.saved) notes.push(a.saved ? `saved: \`${a.saved}\` → \`${b.saved || "none"}\`` : `a document can now hold the widget, saved ${b.saved}: an update then reaches it when someone installs it`)
   const accepts = (c, type) => c.types.includes("Any") || c.types.includes(type)
   for (const [name, old] of a.columns) {
     const now = b.columns.get(name)
@@ -309,7 +309,7 @@ export function sameEntries(site, widgets) {
 export function widgetsBrief({ sha, site, widgets, origin, devUrl }) {
   const head = widgets.length
     ? [
-        "Most of each widget's JavaScript is the same files for all of them, which a browser downloads once.",
+        "Each size counts the files that all the widgets share, which a browser downloads once.",
         "",
         "| Widget | Version | JavaScript (gzip) | Try it on dev |",
         "| --- | --- | --- | --- |",
@@ -600,14 +600,17 @@ function entriesAt(io, sha, dir, from, to) {
 export function gatherWidgets(io, sha, distDir, newDir, served) {
   const before = releasedWidgets(distDir)
   return Object.entries(releasedWidgets(newDir)).map(([slug, { version: to, dir }]) => {
-    const w = { slug, to, from: null, bundle: { from: null, to: bundleBytes([newDir, distDir], dir) }, declaration: { breaking: [], notes: [] }, policy: [], changelog: entriesAt(io, sha, `widgets/${slug}`, before[slug]?.version, to) }
+    const entries = (from) => entriesAt(io, sha, `widgets/${slug}`, from, to)
+    const w = { slug, to, from: null, bundle: { from: null, to: bundleBytes([newDir, distDir], dir) }, declaration: { breaking: [], notes: [] }, policy: [], changelog: entries() }
     if (!before[slug]) return w
     const { version, dir: old } = before[slug]
     w.from = version
     w.atAddress = old.endsWith(`/${ADDRESS}`)
     w.bundle.from = bundleBytes([distDir], old)
-    // A copy saved from the one people were served is told only of a version whose changelog says something of the widget (dist.mjs's lastChange).
-    const last = w.atAddress && served && compareVersions(served, version) < 0 ? served : version
+    // The one people were served: not `version` when its run stopped before the site, but the site's, or the last folder named by its own number.
+    const last = w.atAddress && served && compareVersions(served, version) < 0 ? latestVersion([served, ...readdirSync(join(distDir, slug)).filter((v) => SEMVER.test(v))]) : version
+    w.changelog = entries(last)
+    // A copy saved from it is told only of a version whose changelog says something of the widget (dist.mjs's lastChange).
     const { changed } = recorded(newDir, dir)
     w.untold = existsSync(join(newDir, dir, "saved.json")) && SEMVER.test(changed ?? "") && compareVersions(changed, last) <= 0
     const code = savedCode([newDir, distDir], dir)

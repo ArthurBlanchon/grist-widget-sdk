@@ -99,6 +99,8 @@ test("a declaration change that breaks a document using the widget, and one that
   const held = (text) => text.replace("title: W\n", "title: W\nsaved: by itself\n")
   assert.deepEqual(declarationChanges(after, held(after)), { breaking: [], notes: ["a document can now hold the widget, saved by itself: an update then reaches it when someone installs it"] })
   assert.deepEqual(declarationChanges(held(after), held(after)), { breaking: [], notes: [] })
+  assert.deepEqual(declarationChanges(held(after), held(after).replace("by itself", "on a click")).notes, ["saved: `by itself` → `on a click`"])
+  assert.deepEqual(declarationChanges(held(after), after).notes, ["saved: `by itself` → `none`"])
 })
 
 test("a widget page's policy, directive by directive", () => {
@@ -302,7 +304,7 @@ test("gathering the widgets: whose saved copies aren't told, and of those, what 
     mkdirSync(join(root, path, ".."), { recursive: true })
     writeFileSync(join(root, path), text)
   }
-  const io = { readAt: () => "" }
+  const io = { readAt: (_, path) => (path.endsWith("CHANGELOG.md") ? ["0.18.2", "0.18.1", "0.18.0", "0.5.0", "0.4.0"].map((v) => `## ${v}\n\n- In ${v}.\n`).join("\n") : "") }
   const page = (version, policy, build) => JSON.stringify({ html: `<html data-widget="map" data-version="${version}"><meta content="script-src 'sha256-${build}='; ${policy}"><script>run(atob("${build}"))</script>` })
   const release = (dir, { version, changed, file, code, policy = "img-src data:", saved = true }) => {
     write(`${dir}/map/v0/index.html`, "")
@@ -311,12 +313,16 @@ test("gathering the widgets: whose saved copies aren't told, and of those, what 
     if (saved) write(`${dir}/map/v0/saved.json`, page(version, policy, file))
   }
   const last = { version: "0.18.1", changed: "0.18.1", file: "AAAAAAAA", code: "draw()" }
+  let unread
   const next = (over, served) => {
     for (const dir of ["dist", "new"]) rmSync(join(root, dir), { recursive: true, force: true })
     release("dist", last)
     release("new", { ...last, version: "0.18.2", ...over })
-    const [{ untold, rebuilt }] = gatherWidgets(io, SHA, join(root, "dist"), join(root, "new"), served)
-    return { untold, rebuilt }
+    // Its last release in the folder of its number.
+    write("dist/map/0.5.0/index.html", "")
+    const [w] = gatherWidgets(io, SHA, join(root, "dist"), join(root, "new"), served)
+    unread = w.changelog.match(/(?<=^- In ).*(?=\.$)/gm)
+    return { untold: w.untold, rebuilt: w.rebuilt }
   }
   // Another widget's class renames its files, and no more.
   assert.deepEqual(next({ file: "BBBBBBBB" }), { untold: true, rebuilt: false })
@@ -328,8 +334,13 @@ test("gathering the widgets: whose saved copies aren't told, and of those, what 
   assert.equal(next({ saved: false }).untold, false)
   // 0.18.1 was refused, so people have 0.18.0, and 0.18.1 changed it.
   assert.equal(next({}, "0.18.0").untold, false)
+  assert.deepEqual(unread, ["0.18.2", "0.18.1"])
   assert.equal(next({ changed: "0.18.0" }, "0.18.0").untold, true)
   assert.equal(next({}, "0.18.1").untold, true)
+  assert.deepEqual(unread, ["0.18.2"])
+  // The site stayed at its own number of before the common one: people have the widget's.
+  assert.equal(next({}, "0.2.0").untold, false)
+  assert.deepEqual(unread, ["0.18.2", "0.18.1", "0.18.0"])
   rmSync(root, { recursive: true })
 })
 

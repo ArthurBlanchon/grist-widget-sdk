@@ -491,13 +491,14 @@ describe("Kanban board", () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       if (/\/download/.test(String(input))) return new Response("bytes", { headers: { "content-type": "image/jpeg" } })
       await held
-      return new Response(JSON.stringify([12]))
+      // An id of its own: `pnpm test:widgets` keeps a sent file for the next test file, which would show it.
+      return new Response(JSON.stringify([120]))
     })
     const { emulator } = setupFields({}, false, (doc) => {
       Object.assign(doc, { accessToken: { token: "tok", baseUrl: "https://grist.example/api/docs/doc1", ttlMsecs: 60_000 } })
       Object.assign(doc.tables.Table1!.columns!, { Files: { type: "Attachments", label: "Files" } })
       Object.assign(doc.tables.Table1!.rows![0]!, { Files: ["L", 11] })
-      doc.tables._grist_Attachments = { columns: { fileName: { type: "Text" } }, rows: [{ id: 11, fileName: "room.jpg" }, { id: 12, fileName: "plan.png" }] }
+      doc.tables._grist_Attachments = { columns: { fileName: { type: "Text" } }, rows: [{ id: 11, fileName: "room.jpg" }, { id: 120, fileName: "plan.png" }] }
     })
     fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })
     const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
@@ -509,7 +510,7 @@ describe("Kanban board", () => {
     await act(async () => (release(), await held))
     expect(await files.findByRole("button", { name: "Open plan.png" })).toBeInTheDocument()
     fireEvent.click(panel.getByRole("button", { name: "Save" }))
-    await waitFor(() => expect((emulator.state.tables.get("Table1")!.rows.find((r) => r.id === 1) as Record<string, unknown>).Files).toEqual(["L", 11, 12]))
+    await waitFor(() => expect((emulator.state.tables.get("Table1")!.rows.find((r) => r.id === 1) as Record<string, unknown>).Files).toEqual(["L", 11, 120]))
   })
 
   it("AC-24 narrows the board to the cards that hold the search, whatever its case and accents (#168)", async () => {

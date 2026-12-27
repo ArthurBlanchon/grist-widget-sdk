@@ -46,8 +46,11 @@ other person's Undo brings it back.
 - **An older Grist shows nothing in its place.** Before opening the document
   in a Grist older than 1.7.22, return the widget to its address.
 - **It weighs in the document:** a few hundred kilobytes, sent at each
-  opening, and three times as much in the document's history at each setting
-  saved, or at each change of [theme](/docs/sdk/guide/linking-and-theme#a-theme-for-one-document).
+  opening, and twice as much in the document's history. Each **Save** of its
+  settings, however many changed, then adds three times as much to the history,
+  and so does each change of [theme](/docs/sdk/guide/linking-and-theme#a-theme-for-one-document).
+  Grist keeps about the last 1,000 changes, up to 1 GB, and leaves them out of
+  the document's data size and of what an opening sends.
 
 A script or an agent does the same with the document's API. `section` is a
 custom widget's row in `_grist_Views_section`, already added by its address:

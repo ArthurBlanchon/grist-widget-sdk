@@ -36,10 +36,12 @@ const view = (url: string, more = {}) => JSON.stringify({ mode: "url", url, acce
 type Written = [string, string, number, { parentKey: string; options: string }][]
 
 /** The document's sections, as `[parentKey, options]`, their row ids from 1, and a widget there that needs `requiredAccess`. `written()`: the one write it made. */
-function documentWith(sections: [string, object][], requiredAccess: "full" | "read table" = "full", schemaVersion = 47) {
+function documentWith(sections: [string, object][], requiredAccess: "full" | "read table" = "full", grist: "1.7.22" | "1.7.10" = "1.7.22") {
   const tables: Record<string, Record<string, unknown[]>> = {
     _grist_Views_section: { id: sections.map((_, i) => i + 1), parentKey: sections.map(([kind]) => kind), options: sections.map(([, options]) => JSON.stringify(options)) },
-    _grist_DocInfo: { id: [1], schemaVersion: [schemaVersion] },
+    // The document's own number, and the columns of the Grist that runs: a document may have been through a newer one.
+    _grist_DocInfo: { id: [1], schemaVersion: [48] },
+    _grist_Tables: { id: [1], tableId: ["Table1"], ...(grist === "1.7.22" ? { locked: [false] } : {}) },
   }
   vi.stubGlobal("grist", { docApi: { fetchTable: async (id: string) => tables[id] } })
   const applyActions = vi.fn(async (_actions: unknown[][]) => {})
@@ -100,7 +102,7 @@ it("writes nothing from a damaged file, nor in a Grist that couldn't show it", a
   const place: [string, object][] = [["custom", { customView: view(ADDRESS) }]]
   const damaged = documentWith(place)
   await expect(save(damaged.connection)).rejects.toMatchObject({ why: "damaged" })
-  const old = documentWith(place, "full", 45)
+  const old = documentWith(place, "full", "1.7.10")
   await expect(save(old.connection)).rejects.toMatchObject({ why: "oldGrist" })
   expect([damaged.applyActions, old.applyActions].flatMap((write) => write.mock.calls)).toEqual([])
 })

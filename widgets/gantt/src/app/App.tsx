@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useMemo } from "react"
 import { fr } from "date-fns/locale"
 
-import { defineGristWidget, gristCellText, gristErrorText, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, useMessages, useWidgetLanguage, type GristWidgetRow } from "grist-widget-sdk"
 
+import { Count, Tools, WidgetFrame, type Heart } from "@shared/frame"
 import { firstScreen } from "@shared/grist/first-screen"
 import { guess } from "./guess"
 import { LOCALES } from "@shared/i18n"
@@ -23,12 +24,9 @@ import {
 } from "@shared/kibo-ui/gantt"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
-import { useTableColumns } from "@shared/grist/form-settings"
-import { RecordSheet } from "@shared/grist/record-sheet"
-import { messages as shared } from "@shared/grist/messages"
 import { choice, defineSettings, formFields } from "@shared/grist/settings"
-import { SettingsButton, settingsView, useForNow } from "@shared/grist/settings-view"
-import { WidgetNote, WidgetShell } from "@shared/grist/shell"
+import { settingsView, useForNow } from "@shared/grist/settings-view"
+import { WidgetNote } from "@shared/grist/shell"
 
 import { choiceStyles } from "./colors"
 import { calendarDay, toGristDay } from "./dates"
@@ -57,141 +55,79 @@ export const widget = defineGristWidget({
 const SCALES = ["daily", "weekly", "monthly"] as const satisfies readonly Range[]
 type Scale = (typeof SCALES)[number]
 
-/** The days a bar was dropped on, as its row's Start and End. */
-type Days = { Start: string; End: string }
-const NONE: ReadonlyMap<number, Days> = new Map()
+type Row = GristWidgetRow<typeof widget>
 
 export default function App() {
-  const w = widget.useGrist()
+  return <WidgetFrame widget={widget} settings={settings} heart={Chart} t={useMessages(messages)} />
+}
+
+function Chart({ rows: records, columns, options, open, write }: Heart<Row, typeof settings.all>) {
   const t = useMessages(messages)
-  const g = useMessages(shared)
   const locale = useWidgetLanguage()
   // The buttons change the view for now; the settings say which scale it opens on.
-  const [scale, setScale] = useForNow<Scale>(settings.read(w.widgetOptions).defaultScale)
-  const [error, setError] = useState<string | null>(null)
+  const [scale, setScale] = useForNow<Scale>(options.defaultScale)
 
-  // The table's columns: the Choice colours, from their settings in Grist, and the task form's fields.
-  const tableId = w.currentTableId
-  // The task open in the side panel: a bar clicked, or Enter or Space on it.
-  const [openId, setOpenId] = useState<number | null>(null)
-  // Read again each time a task opens: Grist sends a widget only its mapped columns, so a
-  // column added or renamed since shows up in the next panel opened.
-  const table = useTableColumns(w.listColumns, tableId, openId)
-  const { columns } = table
-  const { setCursorPosition } = w
-  const openTask = useCallback(
-    (id: string) => {
-      const rowId = Number(id)
-      setError(null)
-      void setCursorPosition({ rowId })
-      setOpenId(rowId)
-    },
-    [setCursorPosition],
-  )
+  const grouped = columns.has("Group")
+  const sequenced = columns.has("Sequence")
+  // The Choice colours, from their columns' settings in Grist: `columns` is new each time a row is selected, they aren't.
+  const [ofGroup, ofStatus] = [columns.get("Group")?.widgetOptions, columns.get("Status")?.widgetOptions]
+  const styles = useMemo(() => ({ group: choiceStyles(ofGroup), status: choiceStyles(ofStatus) }), [ofGroup, ofStatus])
 
-  const colOf = (name: string) => {
-    const id = w.mappings[name]
-    return typeof id === "string" ? id : undefined
-  }
-  const groupCol = colOf("Group")
-  const sequenceCol = colOf("Sequence")
-  const statusCol = colOf("Status")
-  const styles = useMemo(
-    () => ({
-      group: choiceStyles(groupCol ? columns.get(groupCol)?.widgetOptions : undefined),
-      status: choiceStyles(statusCol ? columns.get(statusCol)?.widgetOptions : undefined),
-    }),
-    [columns, groupCol, statusCol],
-  )
-
-  // A bar stays where it is dropped until Grist answers: once it refuses, or sends the rows again
-  // (`w.records`, new each time), the row says where the bar is.
-  const [dropped, setDropped] = useState({ rows: w.records, days: NONE })
-  const held = dropped.rows === w.records ? dropped.days : NONE
-
+  const nameOf = useCallback((row: Row) => gristCellText(row.cells.Title).trim() || t("untitled"), [t])
   const { tasks, skipped } = useMemo(() => {
     const out: Task[] = []
     let missing = 0
-    for (const row of w.mappedRecords ?? []) {
-      const { Start, End } = held.get(row.id) ?? row
-      const [start, end] = [Start && calendarDay(Start), End && calendarDay(End)]
+    for (const row of records) {
+      const [start, end] = [row.Start && calendarDay(row.Start), row.End && calendarDay(row.End)]
       if (!start || !end || end < start) {
         missing++
         continue
       }
-      const title = gristCellText(row.cells.Title).trim() || t("untitled")
+      const title = nameOf(row)
       out.push({
         id: row.id,
         title,
         start,
         end,
         group: labeled(row.cells.Group, t("noGroup")),
-        sequence: sequenceCol ? labeled(row.cells.Sequence, t("noRow")) : { key: `task:${row.id}`, label: title },
+        sequence: sequenced ? labeled(row.cells.Sequence, t("noRow")) : { key: `task:${row.id}`, label: title },
         status: row.cells.Status ? gristCellText(row.cells.Status) : "",
       })
     }
     return { tasks: out, skipped: missing }
-  }, [w.mappedRecords, held, sequenceCol, t])
+  }, [records, sequenced, nameOf, t])
 
   // Every task is on the chart; only the rows in view are drawn (GanttVirtualRows).
   const groups = useMemo(() => buildGroups(tasks, styles), [tasks, styles])
-  const rows = useMemo(() => chartRows(groups, Boolean(groupCol)), [groups, groupCol])
+  const rows = useMemo(() => chartRows(groups, grouped), [groups, grouped])
   const virtualRows = useMemo<GanttVirtualRow[]>(() => rows.map(({ key, units, gapBefore }) => ({ key, units, gapBefore })), [rows])
 
   const labels = useMemo(() => ({ today: t("today"), week: (n: number) => t("week", { n }) }), [t])
-
+  const rowOf = (id: string) => records.find((row) => row.id === Number(id))!
   /** A bar moved or resized: its row's Start and End, as the days it now covers. */
-  async function move(id: string, startAt: Date, endAt: Date) {
-    const rowId = Number(id)
-    const days = { Start: toGristDay(startAt), End: toGristDay(endAt) }
-    setError(null)
-    setDropped({ rows: w.records, days: new Map(held).set(rowId, days) })
-    try {
-      // The chart says a failure itself.
-      await w.updateRecord(rowId, days, { alert: false })
-    } catch (err) {
-      setError(t("saveFailed", { error: gristErrorText(err) }))
-      setDropped((was) => ({ ...was, days: new Map([...was.days].filter(([, one]) => one !== days)) }))
-    }
-  }
-
-  // Before Grist sends the rows, there is no telling whether a task has dates.
-  if (!w.records) return <WidgetShell><WidgetNote>{g("loading")}</WidgetNote></WidgetShell>
+  const move = (id: string, start: Date, end: Date) => write(rowOf(id), { Start: toGristDay(start), End: toGristDay(end) })
 
   return (
-    <WidgetShell bare>
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-sm">
-        <div className="flex items-baseline gap-2">
-          <h1 className="font-medium max-sm:sr-only">{t("title")}</h1>
-          <p className="text-xs text-muted-foreground">
-            {t("statTasks", { n: tasks.length })}
-            {skipped ? ` · ${t("skipped", { n: skipped })}` : ""}
-          </p>
+    <>
+      <Count>
+        {t("statTasks", { n: tasks.length })}
+        {skipped ? ` · ${t("skipped", { n: skipped })}` : ""}
+      </Count>
+      <Tools>
+        <div className="flex items-center gap-1 rounded-lg border p-0.5" role="group" aria-label={t("scale")}>
+          {SCALES.map((value) => (
+            <Button key={value} variant={scale === value ? "secondary" : "ghost"} size="xs" aria-pressed={scale === value} onClick={() => setScale(value)}>
+              {t(value)}
+            </Button>
+          ))}
         </div>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 rounded-lg border p-0.5" role="group" aria-label={t("scale")}>
-            {SCALES.map((value) => (
-              <Button key={value} variant={scale === value ? "secondary" : "ghost"} size="xs" aria-pressed={scale === value} onClick={() => setScale(value)}>
-                {t(value)}
-              </Button>
-            ))}
-          </div>
-          <SettingsButton />
-        </div>
-      </header>
-
-      {error ? (
-        <p role="alert" className="px-3 py-2 text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-
+      </Tools>
       {tasks.length === 0 ? (
         <WidgetNote>{t("empty")}</WidgetNote>
       ) : (
         <div className="min-h-0 flex-1">
           <GanttProvider range={scale} {...span(tasks)} locale={locale === "fr" ? fr : undefined} labels={labels}>
-            <GanttSidebar label={columns.get(sequenceCol ?? colOf("Title") ?? "")?.label ?? ""} durationLabel={t("duration")}>
+            <GanttSidebar label={columns.get(sequenced ? "Sequence" : "Title")?.label ?? ""} durationLabel={t("duration")}>
               <GanttVirtualRows rows={virtualRows}>
                 {(i) => {
                   const row = rows[i]!
@@ -210,7 +146,7 @@ export default function App() {
                 <GanttVirtualRows rows={virtualRows}>
                   {(i, view) => {
                     const row = rows[i]!
-                    return row.kind === "group" ? <GanttFeatureListGroupHeader /> : <GanttFeatureRow features={row.sequence.features} onMove={move} onOpen={openTask} visible={view} />
+                    return row.kind === "group" ? <GanttFeatureListGroupHeader /> : <GanttFeatureRow features={row.sequence.features} onMove={move} onOpen={(id) => open(rowOf(id), nameOf(rowOf(id)))} visible={view} />
                   }}
                 </GanttVirtualRows>
               </GanttFeatureList>
@@ -218,18 +154,7 @@ export default function App() {
           </GanttProvider>
         </div>
       )}
-      {openId !== null ? (
-        <RecordSheet
-          key={openId}
-          title={tasks.find((task) => task.id === openId)?.title ?? t("untitled")}
-          rowId={openId}
-          columns={table}
-          onClose={() => setOpenId(null)}
-          onDelete={() => w.table.destroy(openId, { alert: false })}
-          t={t}
-        />
-      ) : null}
-    </WidgetShell>
+    </>
   )
 }
 

@@ -3,6 +3,8 @@
 import { afterEach, describe, expect, it } from "vitest"
 
 import { gristDocumentSettings, gristInputText, parseGristInput, type GristDocumentSettings } from "../../src/sdk"
+import { readDocumentSettings } from "../../src/sdk/helpers/grist-input"
+import type { GristDocApi } from "../../src/sdk/types"
 
 const EN = { locale: "en-US" }
 const FR = { locale: "fr-FR" }
@@ -118,6 +120,19 @@ describe("the document's settings", () => {
     expect(gristDocumentSettings()?.timezone).toBe("UTC")
     window.history.replaceState(null, "", "/")
     expect(gristDocumentSettings()).toBeNull()
+  })
+
+  // The last: what is read of the document is kept.
+  it("are the document's where the address says USD, once a widget with full access has read it", async () => {
+    window.history.replaceState(null, "", "/?culture=fr-FR&currency=USD")
+    const reads = (fetchTable: () => Promise<unknown>) => readDocumentSettings({ fetchTable } as unknown as GristDocApi)
+    await reads(async () => Promise.reject(new Error("Access denied")))
+    expect(gristDocumentSettings()?.currency).toBe("EUR")
+    await reads(async () => ({ documentSettings: ['{"locale":"fr-FR","currency":"USD"}'] }))
+    expect(gristDocumentSettings()?.currency).toBe("USD")
+    expect(parseGristInput({ type: "Numeric" }, "5 $")).toEqual({ ok: true, value: 5 })
+    window.history.replaceState(null, "", "/?culture=fr-FR&currency=CHF")
+    expect(gristDocumentSettings()?.currency).toBe("CHF")
   })
 })
 

@@ -35,13 +35,13 @@ export function documentSettings(): GristDocumentSettings | null {
   const locale = gristUrlParam("culture")
   if (!locale) return fromDocument
   const currency = gristUrlParam("currency")
-  // Grist writes USD for a document that names no currency too: its locale's then, as in its cells.
-  return currency && currency !== "USD" ? { locale, currency } : { locale }
+  // Grist writes USD for a document that names no currency too: only the document tells which, once read.
+  return { locale, currency: currency && currency !== "USD" ? currency : fromDocument?.currency }
 }
 
-/** @internal Reads the document's settings, once, where no address gives them. They stay unknown if Grist refuses. */
+/** @internal Reads the document's settings, once, where the address doesn't give them all. They stay unknown if Grist refuses. */
 export async function readDocumentSettings(docApi: GristDocApi): Promise<void> {
-  if (documentSettings()) return
+  if (fromDocument || documentSettings()?.currency) return
   try {
     const { documentSettings: cell, timezone } = await docApi.fetchTable("_grist_DocInfo")
     documentZone = (timezone as string[] | undefined)?.[0]

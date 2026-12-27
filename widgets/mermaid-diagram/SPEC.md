@@ -4,7 +4,7 @@ title: Mermaid diagram
 category: visualisation
 status: beta
 access: read table
-bundle-kb: 1650
+bundle-kb: 1259
 ---
 
 # Mermaid diagram
@@ -38,9 +38,8 @@ otherwise cell mode.
 
 ## Size
 
-About 1.6 MB of JavaScript (gzip) in all, budget 1,650 KB: Mermaid's
-every diagram type. A page loads only what its diagram needs: a
-flowchart, the entry chunk (about 140 KB) and its own chunks.
+Most of its JavaScript is Mermaid's every diagram type. A page loads only
+what its diagram needs: a flowchart, about 150 KB (gzip) and its own chunks.
 
 ## Acceptance criteria
 

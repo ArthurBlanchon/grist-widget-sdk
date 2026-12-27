@@ -103,8 +103,8 @@ jobs:
   # widget runs that one; a change to what they all build on (_shared, the
   # SDK, the e2e harness, the lockfile) runs them all; a push to main runs
   # them all. Each batch: the spec, its acceptance criteria and the design
-  # rules (scripts/widgets/check-widgets.mjs); typecheck, lint, tests and
-  # build; the bundle against its budget. On main only (`real_grist`), each
+  # rules (scripts/widgets/check-widgets.mjs); typecheck, lint and tests.
+  # `repo` builds and weighs them. On main only (`real_grist`), each
   # widget is then embedded in a real Grist (Docker), with axe and a light
   # and a dark screenshot, compared with its last release's.
   widgets:
@@ -157,8 +157,6 @@ jobs:
       - run: pnpm $FILTERS --workspace-concurrency=1 run typecheck
       - run: pnpm $FILTERS --workspace-concurrency=1 run lint
       - run: pnpm $FILTERS --workspace-concurrency=1 run test
-      - run: pnpm $FILTERS --workspace-concurrency=1 --if-present run build
-      - run: node scripts/widgets/check-widgets.mjs --sizes $BATCH
       - if: needs.changes.outputs.real_grist == 'true'
         run: |
           # The runner's Microsoft apt source (PowerShell, Azure CLI) is none of ours, and its
@@ -177,7 +175,6 @@ jobs:
             git worktree add "$RUNNER_TEMP/widgets-dist" FETCH_HEAD
             echo "BASELINE=--baseline $RUNNER_TEMP/widgets-dist" >> "$GITHUB_ENV"
           fi
-      # What a publication serves, in place of each widget's own build above.
       - name: The catalog's one build
         if: needs.changes.outputs.real_grist == 'true'
         run: node scripts/widgets/build.mjs
@@ -298,8 +295,11 @@ jobs:
       # lists, the real-Grist harness): their own tests, whichever widgets
       # the change touches.
       - run: node --test scripts/widgets/*.test.mjs scripts/real-grist/*.test.mjs
-      # The catalog's widgets in one build, which a publication serves.
-      - run: node scripts/widgets/build.mjs "$RUNNER_TEMP/widgets"
+      # The catalog's widgets in one build, which a publication serves, and
+      # what each page loads of it against its budget. All of them, whichever
+      # the change touches: it can move code onto another widget's page.
+      - run: node scripts/widgets/build.mjs
+      - run: node scripts/widgets/check-widgets.mjs --sizes
       # Every public runtime name used by a catalog widget or a compiled docs
       # snippet: scripts/ci/api-coverage.mjs.
       - run: node scripts/ci/api-coverage.mjs

@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url"
 import { buildWidgets } from "./build.mjs"
 import { catalogEntry, gristColumns } from "./catalog.mjs"
 import { changelogEntries, checkChangelog, WIDGETS_DIR } from "./check-widgets.mjs"
-import { ADDRESS, declaredVersions, releasedWidgets } from "./dist.mjs"
+import { ADDRESS, declaredVersions, releasedWidgets, versionsList } from "./dist.mjs"
 
 /** Adds what `built` holds of a/ to `dist`'s. Named by its content, a file already there is the same one, or something is wrong. */
 export function addShared(built, dist) {
@@ -50,11 +50,10 @@ async function main(distDir) {
     const changelog = join(WIDGETS_DIR, slug, "CHANGELOG.md")
     const changes = changelogEntries(readFileSync(changelog, "utf8")).find(([v]) => v === version)[1]
     const columns = gristColumns(catalogEntry(slug).columns)
+    const release = { slug, version, commit, released: new Date().toISOString(), changes, changelog: "CHANGELOG.md", columns, files: files[slug] }
     copyFileSync(changelog, join(out, "CHANGELOG.md"))
-    writeFileSync(
-      join(out, "release.json"),
-      `${JSON.stringify({ slug, version, commit, released: new Date().toISOString(), changes, changelog: "CHANGELOG.md", columns, files: files[slug] }, null, 2)}\n`,
-    )
+    writeFileSync(join(out, "release.json"), `${JSON.stringify(release, null, 2)}\n`)
+    writeFileSync(join(distDir, slug, "versions.json"), versionsList(release))
     // Stdout carries only these lines, which the publication reads.
     console.log(`${slug}@${version}`)
   }

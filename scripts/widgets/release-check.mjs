@@ -12,6 +12,7 @@
 //     there, the commit, and the files of a/ it loads, all there;
 //   - a/<file>, what they share: none that widgets-dist has with another
 //     content, which a page opened before may still load;
+//   - <slug>/versions.json, which names that version alone;
 //   - <slug>/demo/demo.grist and demo.json;
 //   - besides those pages, only the types a build ships (dist.mjs's SHIPPED):
 //     any other page would carry no policy (ADR 0016).
@@ -24,13 +25,14 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 
-import { ADDRESS, compareVersions, declaredVersions, releasedWidgets, SLUG, strayFiles } from "./dist.mjs"
+import { ADDRESS, compareVersions, declaredVersions, releasedWidgets, SLUG, strayFiles, versionsList } from "./dist.mjs"
 
 const ROUTING = new Set(["_headers", "_redirects", "_routes.json", "_worker.js", "functions"])
 const NAME = "[A-Za-z0-9._@+-]+"
 const SHARED_FILE = new RegExp(`^a/${NAME}$`)
 const WIDGET_FILE = new RegExp(`^([^/]+)/${ADDRESS}/(${NAME}(?:/${NAME})*)$`)
 const DEMO_FILE = /^([^/]+)\/demo\/demo\.(?:grist|json)$/
+const LIST_FILE = /^([^/]+)\/versions\.json$/
 
 /** Every entry under `dir`, as relative paths, with its kind. */
 function walk(dir, rel = "", out = []) {
@@ -53,12 +55,14 @@ export function checkRelease({ archive, dist, declared, site, commit }) {
     if (ROUTING.has(name)) problems.push(`${path}: a routing file`)
     if (name.startsWith(".")) problems.push(`${path}: a dotfile`)
     if (kind !== "file") continue
-    const [, slug, file] = WIDGET_FILE.exec(path) ?? DEMO_FILE.exec(path) ?? []
+    const [, slug, file] = WIDGET_FILE.exec(path) ?? DEMO_FILE.exec(path) ?? LIST_FILE.exec(path) ?? []
     if (slug && !(SLUG.test(slug) && Object.hasOwn(declared, slug))) problems.push(`${path}: ${slug} is not a declared widget`)
     else if (file) {
       if (strayFiles([file]).length) problems.push(`${path}: not a type a widget's build ships (dist.mjs's SHIPPED): a page other than its index.html would carry no Content Security Policy (ADR 0016)`)
-    } else if (slug) demos.push(slug)
-    else if (!SHARED_FILE.test(path)) problems.push(`${path}: neither a widget's, nor shared, nor a demo document`)
+    } else if (slug) {
+      // Its versions.json is read below.
+      if (DEMO_FILE.test(path)) demos.push(slug)
+    } else if (!SHARED_FILE.test(path)) problems.push(`${path}: neither a widget's, nor shared, nor a demo document`)
     else if (strayFiles([path]).length) problems.push(`${path}: not a type a widget's build ships (dist.mjs's SHIPPED)`)
     else if (existsSync(join(dist, path)) && !readFileSync(join(dist, path)).equals(readFileSync(join(archive, path)))) {
       problems.push(`${path}: widgets-dist has it with another content, and a page may still load it`)
@@ -80,6 +84,8 @@ export function checkRelease({ archive, dist, declared, site, commit }) {
     if (release.slug !== slug || release.version !== version || release.commit !== commit) {
       problems.push(`${folder}/release.json: names ${release.slug}@${release.version} from ${release.commit}, not ${slug}@${version} from ${commit}`)
     }
+    const list = join(archive, slug, "versions.json")
+    if (!existsSync(list) || readFileSync(list, "utf8") !== versionsList(release)) problems.push(`${slug}/versions.json: missing, or it doesn't name ${version} alone`)
     const missing = (release.files ?? []).filter((file) => ![archive, dist].some((dir) => existsSync(join(dir, file))))
     if (missing.length || !release.files?.length) problems.push(`${folder}: loads ${missing.join(", ") || "nothing it names"}, which neither the archive nor widgets-dist holds`)
   }

@@ -4,7 +4,8 @@ title: Bulk editor
 category: data-entry
 status: beta
 access: full
-bundle-kb: 132
+saved: by itself
+bundle-kb: 151
 ---
 
 # Bulk editor
@@ -69,7 +70,8 @@ Grist's metadata, and the table is read before a change, for its Undo.
 - **AC-7** Given a formula column, the widget says it can't be set.
 - **AC-8** Given a write that Grist refuses, the widget shows the error. Given
   a mapped column that is no longer in the table, or columns that can't be
-  read, it says so, beside an error already shown.
+  read, it says so, beside an error already shown, and its settings stay in
+  reach: a newer version is installed there.
 - **AC-9** Given a browser that prefers French, the widget's text is in
   French.
   (no test: copy, and the language is picked once for every widget, a

@@ -13,6 +13,7 @@ import { formMessages } from "@shared/grist/form-messages"
 import { Alert, AlertDescription } from "@shared/ui/alert"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
+import { SettingsButton } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { messages } from "./messages"
@@ -147,6 +148,9 @@ export default function App() {
   if (!field || !w.mappedRecords) {
     return (
       <WidgetShell>
+        <header className="flex justify-end">
+          <SettingsButton />
+        </header>
         {said}
         <WidgetNote>{table.error ?? (field || table.reading ? t("loading") : t("gone", { column: colId ?? "" }))}</WidgetNote>
       </WidgetShell>
@@ -161,7 +165,10 @@ export default function App() {
 
   return (
     <WidgetShell>
-      <p className="text-sm text-muted-foreground">{t("scope", { n: total })}</p>
+      <header className="flex items-center gap-2">
+        <p className="flex-1 text-sm text-muted-foreground">{t("scope", { n: total })}</p>
+        <SettingsButton />
+      </header>
 
       {field.kind === "readonly" ? (
         <p className="text-sm">{t("readOnly", { column: label })}</p>

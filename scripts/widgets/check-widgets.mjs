@@ -14,12 +14,13 @@
 //   arbitrary Tailwind value, since the theme in widgets/_shared/ is the only
 //   place they live (ADR 0008).
 //
-// With --sizes, after the widgets are built, also the licences of what each
-// widget ships (dist/licenses.json, against ALLOWED_LICENCES), and its JavaScript
-// (gzipped) against its budget: `bundle-kb` in its spec's front matter, or
-// DEFAULT_BUNDLE_KB. A heavier budget is a choice its spec states. And
-// nothing in dist/ but its index.html, which alone carries the widget's
-// policy (ADR 0016), and the types a build ships (dist.mjs's SHIPPED).
+// With --sizes, after `node scripts/widgets/build.mjs`, also the licences of
+// what each widget ships (dist/licenses.json, against ALLOWED_LICENCES), and
+// the JavaScript its page loads (gzipped) against its budget: `bundle-kb` in
+// its spec's front matter, close to what it weighs. The widgets share files: a
+// module that some of them use, in one that all load, takes every page over
+// its budget. And nothing in dist/ but its index.html, which alone carries the
+// widget's policy (ADR 0016), and the types a build ships (dist.mjs's SHIPPED).
 //
 // Usage: node scripts/widgets/check-widgets.mjs [--sizes] [slug...]
 
@@ -27,9 +28,9 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-import { jsGzipBytes } from "../ci/size-budget.mjs"
+import { jsGzipBytes, PLUGIN_API } from "../ci/size-budget.mjs"
 import { parseCspExtra, PLUGIN_API_URL, specCsp } from "../../packages/create-grist-widget/src/csp.mjs"
-import { checkShippedPluginApi, PLUGIN_API_FILE } from "../../packages/create-grist-widget/src/plugin-api.mjs"
+import { checkShippedPluginApi } from "../../packages/create-grist-widget/src/plugin-api.mjs"
 import {
   ACCESS,
   columnProblems,
@@ -82,19 +83,16 @@ export const CATEGORIES = [
 export const STATUSES = ["draft", "beta", "stable", "retired"]
 export const SECTIONS = ["Job", "Columns", "Access", "Acceptance criteria", "Out of scope"]
 
-/** A widget's JavaScript budget, gzipped, unless its spec sets `bundle-kb`: the lightest, the Record selector, is 112 KB. */
-export const DEFAULT_BUNDLE_KB = 130
-
-/** Problems with a built widget's size against its budget. */
+/** Problems with the files a widget's page loads, as the catalog's one build serves them: their weight against its budget, and Grist's plugin API. */
 export async function checkSize(slug, spec, dir = join(WIDGETS_DIR, slug)) {
-  const dist = join(dir, "dist")
-  if (!existsSync(dist)) return [`dist/ is missing: build the widget before --sizes`]
-  const budget = Number(spec.data["bundle-kb"] ?? DEFAULT_BUNDLE_KB)
-  if (!Number.isFinite(budget) || budget <= 0) return ["SPEC.md: bundle-kb must be a positive number"]
-  // Grist's plugin API, shipped with every widget, isn't the widget's weight: the pinned file, minified, or a problem.
-  const api = join(dist, PLUGIN_API_FILE)
-  const problems = existsSync(api) ? await checkShippedPluginApi(readFileSync(api)) : [`dist/${PLUGIN_API_FILE} is missing: the page's plugin API`]
-  const kb = jsGzipBytes(dist, [PLUGIN_API_FILE]) / 1000
+  const files = join(dir, "dist", "a")
+  // Its own build has no such folder, and weighs less than what is served.
+  if (!existsSync(files)) return ["dist/a/ is missing: run `node scripts/widgets/build.mjs` before --sizes"]
+  const budget = Number(spec.data["bundle-kb"])
+  const kb = jsGzipBytes(files) / 1000
+  if (!(budget > 0)) return [`SPEC.md: bundle-kb must be a positive number: the page loads ${kb.toFixed(1)} KB (gzip)`]
+  const api = readdirSync(files).find((f) => PLUGIN_API.test(f))
+  const problems = api ? await checkShippedPluginApi(readFileSync(join(files, api))) : ["dist/a/ has no plugin API"]
   console.log(`  ${slug}: ${kb.toFixed(1)} KB of JavaScript (gzip), budget ${budget} KB`)
   return kb > budget ? [...problems, `bundle: ${kb.toFixed(1)} KB gzipped, over its ${budget} KB budget`] : problems
 }
@@ -157,7 +155,7 @@ export function licenceAllowed(expression, allowed = ALLOWED_LICENCES) {
 /** Problems with the licences of what a built widget ships (dist/licenses.json, from create-grist-widget's src/vite.mjs). */
 export function checkLicences(dir) {
   const file = join(dir, "dist", "licenses.json")
-  if (!existsSync(file)) return ["dist/licenses.json is missing: build the widget before --sizes"]
+  if (!existsSync(file)) return ["dist/licenses.json is missing: run `node scripts/widgets/build.mjs` before --sizes"]
   return JSON.parse(readFileSync(file, "utf8"))
     .filter((p) => !licenceAllowed(p.license))
     .map((p) => `licence: ${p.name}@${p.version} is ${p.license}, not on the allow list (${ALLOWED_LICENCES.join(", ")})`)
@@ -175,7 +173,7 @@ function entries(dir, rel = "") {
 /** Problems with what a built widget ships: its index.html, the page that carries its policy, and the types a build ships. */
 export function checkDocuments(dir) {
   const dist = join(dir, "dist")
-  if (!existsSync(dist)) return ["dist/ is missing: build the widget before --sizes"]
+  if (!existsSync(dist)) return ["dist/ is missing: run `node scripts/widgets/build.mjs` before --sizes"]
   const all = entries(dist)
   return [
     ...all.filter((e) => e.link).map((e) => `dist/${e.path}: a symbolic link`),

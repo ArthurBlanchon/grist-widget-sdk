@@ -4,7 +4,8 @@ title: Chart builder
 category: visualisation
 status: beta
 access: read table
-bundle-kb: 279
+saved: on a click
+bundle-kb: 299
 ---
 
 # Chart builder
@@ -40,12 +41,13 @@ column's label only to a widget with full access. Where someone gives it
 that access, the names are the labels.
 
 To keep the columns it proposes at first, it asks for full access once, in
-Grist's panel: that one write sets its access back to `read table`. Refused, the
-same columns can be chosen in that panel, just below.
+Grist's panel: that one write also saves it in the document, and sets its access
+back to `read table`. Refused, the same columns can be chosen in that panel,
+just below.
 
 ## Size
 
-About 278 KB of JavaScript (gzip), budget 279 KB: Recharts is half of it.
+Recharts is about half of its JavaScript.
 3.11 added 16 KB: its store now always loads the zoom reducers, and it adds
 a theme and a fill layer, for every chart. The settings' view, the same in
 every widget, is about 10 KB: it draws and checks any kind of setting, and

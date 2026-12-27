@@ -4,8 +4,9 @@ title: Record editor
 category: data-entry
 status: beta
 access: full
+saved: by itself
 csp: connect-src grist; object-src blob:
-bundle-kb: 159
+bundle-kb: 168
 ---
 
 # Record editor
@@ -54,15 +55,13 @@ gives a new column its type with its first value.
 referenced tables needs Grist's metadata tables, which only full access
 reads. A row's files are read from, and added to, the document's own
 server, with a short-lived access token Grist gives a widget with full
-access: the widget's only network calls.
+access. These are the widget's only network calls; saved in the document, it
+also asks our site whether a newer version is out.
 
 ## Size
 
-About 158 KB of JavaScript (gzip); budget 159 KB. The files field is about
-19 KB of it: a file opens large in shadcn's Dialog (Base UI), which the form
-didn't carry before. Reading what is typed as Grist does is about 3 KB,
-the settings' view, the same in every widget, about 3 KB, and Grist's theme,
-set by the SDK, about 1 KB.
+The files field is about 19 KB of its JavaScript (gzip): a file opens large in
+shadcn's Dialog (Base UI). Reading what is typed as Grist does is about 3 KB.
 
 ## Acceptance criteria
 

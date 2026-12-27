@@ -16,6 +16,10 @@ the same files under the same `/widgets/…` paths. Your Grist's server
 contacts neither. If it has no internet access, its widget gallery needs
 [one more setting](/docs/use/self-hosted#when-grists-server-has-no-internet-access).
 
+A widget [saved in its document](/docs/use#saved-in-your-document) comes with
+it, from your Grist. The browser then only asks that host for the widget's
+newest version, and the widget works without an answer.
+
 If your network reaches neither, or your policy wants every script served
 from your own servers, host the widgets yourself.
 
@@ -31,7 +35,9 @@ Policy are in them.
    git clone --depth 1 --branch widgets-dist https://github.com/ArthurBlanchon/grist-widget-sdk.git grist-widgets
    ```
 2. Serve the folder with any static web server, over HTTPS when your Grist
-   is.
+   is. Have it send `Access-Control-Allow-Origin: *` with every file (in nginx,
+   `add_header Access-Control-Allow-Origin *;`): without it, a widget saved in
+   its document can't read your copy, so it never learns of a newer release.
 3. A widget's URL is then `https://widgets.example.org/<slug>/v0/`.
    Paste it as a custom widget's URL, or put it in the list of
    [your Grist's gallery](/docs/use/self-hosted) in place of each `url`.
@@ -43,8 +49,11 @@ Policy are in them.
 | `<slug>/<version>/` | The releases before 0.18.0, about 330 MB in all. Only a document that names one needs it |
 
 Your copy changes only when you change it. `git pull` brings the newest
-release, and every document at a `v0/` address opens it from then on. To try it
-first, pull in a second copy. To go back to the release you had:
+release, and every document at a `v0/` address opens it from then on. A widget
+[saved in its document](/docs/use#saved-in-your-document) from your copy asks
+your server, and nobody else: once you have pulled a release, it tells whoever
+can install it. To try a release first, pull in a second copy. To go back to the
+one you had:
 
 ```bash
 git reset --keep ORIG_HEAD
@@ -86,8 +95,8 @@ columns and its settings again.
   access level the user allowed (none, the section's table, or the whole
   document), and writes only through Grist, with that user's rights. Each
   widget's [catalog page](/widgets) says the access it asks for.
-- **No telemetry,** no analytics and no account: the project receives
-  nothing from a widget.
+- **No telemetry,** no analytics and no account: a widget asks the project's
+  site for its own files and its list of versions, and sends it nothing.
 - **A Content Security Policy in each current release** keeps the page to
   its own files. Two needs go further. The map loads its tiles from
   CARTO. The attachment viewer, the file uploader, the signature pad, the
@@ -101,10 +110,13 @@ columns and its settings again.
 ## What keeps them available
 
 - **One address per widget, for good.** It serves the newest release: a fix
-  reaches every document, and nothing breaks one unless a security fix requires
-  it ([Which URL, which version](/docs/use#which-url-which-version)).
+  reaches every document that opens it, and nothing breaks one unless a security
+  fix requires it ([Which URL, which version](/docs/use#which-url-which-version)).
+  A widget [saved in its document](/docs/use#saved-in-your-document) keeps its
+  version until someone updates it.
 - **Every release is kept** in the history of the `widgets-dist` branch, one
-  commit each, to host yourself if a document must stay on one. A widget comes
+  commit each. A document that must stay on one can hold the widget itself, or
+  open it from a copy you host. A widget comes
   with its changelog, the commit it was built from (`release.json`) and the
   notices of what it ships (`THIRD-PARTY-NOTICES.txt`).
 - **Two hosts** serve the catalog, Cloudflare Pages and GitHub Pages: a

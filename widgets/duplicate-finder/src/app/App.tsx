@@ -10,6 +10,7 @@ import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { RadioGroup, RadioGroupItem } from "@shared/ui/radio-group"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@shared/ui/tabs"
 import { reportUrl } from "@shared/report-url"
+import { SettingsButton } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
 
 import { defaultKeep, findGroups, type Mode } from "./match"
@@ -150,10 +151,13 @@ export default function App() {
   return (
     <WidgetShell>
       <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-3">
-        <TabsList>
-          <TabsTrigger value="duplicates">{t("duplicates")}</TabsTrigger>
-          <TabsTrigger value="report">{t("report")}</TabsTrigger>
-        </TabsList>
+        <div className="flex items-center justify-between gap-2">
+          <TabsList>
+            <TabsTrigger value="duplicates">{t("duplicates")}</TabsTrigger>
+            <TabsTrigger value="report">{t("report")}</TabsTrigger>
+          </TabsList>
+          <SettingsButton />
+        </div>
 
         {error ? (
           <Alert variant="destructive">

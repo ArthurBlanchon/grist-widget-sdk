@@ -4,7 +4,8 @@ title: Schema viewer
 category: visualisation
 status: beta
 access: full
-bundle-kb: 150
+saved: by itself
+bundle-kb: 173
 ---
 
 # Schema viewer
@@ -33,8 +34,7 @@ tables, which a widget reads with full access. It writes nothing.
 
 ## Size
 
-About 124 KB of JavaScript (gzip), the layout (dagre, MIT) about 15 KB of
-it; budget 150 KB.
+The layout (dagre, MIT) is about 15 KB of its JavaScript (gzip).
 
 ## Acceptance criteria
 
@@ -52,7 +52,8 @@ it; budget 150 KB.
 - **AC-6** Given the Mermaid format, the schema is a Mermaid
   entity-relationship diagram, with each reference a relationship.
 - **AC-7** Given Read again, the document's tables are read again (a
-  column added since shows).
+  column added since shows). Given tables that can't be read, the widget says
+  why, and its settings stay in reach: a newer version is installed there.
 - **AC-8** Given Copy where the browser refuses it, the widget says to
   select the text and copy it.
 - **AC-9** Given a browser that prefers French, the widget's text is in

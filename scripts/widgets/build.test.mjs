@@ -88,4 +88,8 @@ test("the widgets share their files; what is a widget's own is on its page, so a
   const ours = (names) => names.filter((name) => /^(kit|libs)-/.test(name))
   assert.equal(ours(files).length, 2)
   assert.deepEqual(ours(readdirSync(join(later, "a"))), ours(files))
+
+  // A document has nowhere to fetch what public/ holds from.
+  write("widgets/a/public/world.json", "{}")
+  await assert.rejects(buildWidgets({ widgetsDir: join(root, "widgets"), outDir: later }), /widgets\/a\/SPEC\.md: saved: .* public\//)
 })

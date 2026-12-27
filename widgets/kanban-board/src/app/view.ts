@@ -24,7 +24,7 @@ function read(tableId: string | null): View {
     const [from, now] = [texts(folded?.from), texts(folded?.now)]
     return { search: typeof search === "string" ? search : "", filter: values && filter ? { colId: filter.colId, values } : null, folded: from && now ? { from, now } : null }
   } catch {
-    // No storage (a private window, blocked site data): nothing remembered.
+    // No storage (saved in the document, a private window, blocked site data): nothing remembered.
     return NO_VIEW
   }
 }

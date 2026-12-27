@@ -27,6 +27,8 @@ export type CatalogWidget = {
   categoryLabel: string;
   status: 'beta' | 'stable';
   access: 'none' | 'read table' | 'full';
+  /** A document can hold it. */
+  saved: boolean;
   description: string;
   license: string | null;
   job: string;

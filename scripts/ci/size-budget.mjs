@@ -26,21 +26,17 @@ import { gzipSync } from "node:zlib"
  */
 export const SIZE_BUDGET_GZIP_BYTES = 116_000
 
-/** Grist's plugin API as a build ships it, at the root of dist/ (create-grist-widget's src/plugin-api.mjs). */
-const PLUGIN_API = /^grist-plugin-api-.*\.js$/
+/** Grist's plugin API as a build ships it (create-grist-widget's src/plugin-api.mjs): Grist's code at a fixed size, not the widget's. */
+export const PLUGIN_API = /^grist-plugin-api-.*\.js$/
 
-/** The gzipped size of every .js file under `dir`, but those at the paths in `skip` (relative to `dir`). */
-export function jsGzipBytes(dir, skip = []) {
+/** The gzipped size of every .js file under `dir`, but Grist's plugin API. */
+export function jsGzipBytes(dir) {
   let total = 0
-  const walk = (d, rel) => {
-    for (const e of readdirSync(d, { withFileTypes: true })) {
-      const p = join(d, e.name)
-      const r = rel ? `${rel}/${e.name}` : e.name
-      if (e.isDirectory()) walk(p, r)
-      else if (e.name.endsWith(".js") && !skip.includes(r)) total += gzipSync(readFileSync(p), { level: 9 }).length
-    }
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name)
+    if (e.isDirectory()) total += jsGzipBytes(p)
+    else if (e.name.endsWith(".js") && !PLUGIN_API.test(e.name)) total += gzipSync(readFileSync(p), { level: 9 }).length
   }
-  walk(dir, "")
   return total
 }
 
@@ -50,9 +46,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.error("Usage: node scripts/ci/size-budget.mjs <dist dir>")
     process.exit(2)
   }
-  // Grist's plugin API, which the build ships next to the page, is Grist's
-  // code at a fixed size, not the widget's: out of its budget (ADR 0016).
-  const size = jsGzipBytes(dir, readdirSync(dir).filter((f) => PLUGIN_API.test(f)))
+  const size = jsGzipBytes(dir)
   const kb = (n) => `${(n / 1000).toFixed(1)} KB`
   console.log(`size-budget: ${kb(size)} of JavaScript (gzip), budget ${kb(SIZE_BUDGET_GZIP_BYTES)}`)
   if (size > SIZE_BUDGET_GZIP_BYTES) {

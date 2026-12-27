@@ -25,12 +25,12 @@
 // Node's built-ins only.
 
 import { execFileSync } from "node:child_process"
-import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs"
-import { join } from "node:path"
+import { appendFileSync, existsSync, readFileSync } from "node:fs"
+import { basename, join } from "node:path"
 import { gunzipSync, gzipSync } from "node:zlib"
 import { fileURLToPath } from "node:url"
 
-import { jsGzipBytes } from "../ci/size-budget.mjs"
+import { jsGzipBytes, PLUGIN_API } from "../ci/size-budget.mjs"
 import { changelogEntries, columnsSection, columnSpec, parseFrontMatter } from "../widgets/check-widgets.mjs"
 import { ADDRESS, compareVersions, latestVersion, releasedWidgets, SEMVER } from "../widgets/dist.mjs"
 import { CI_WORKFLOW, ciVerdict, findCiRun, ghApi } from "./main-ci.mjs"
@@ -533,9 +533,8 @@ export function gatherNpm(io, sha, packedDir) {
 function bundleBytes(dirs, dir) {
   try {
     const { files } = JSON.parse(readFileSync(join(dirs[0], dir, "release.json"), "utf8"))
-    const isApi = (file) => /(^|\/)grist-plugin-api-[^/]*\.js$/.test(file)
-    if (!files) return jsGzipBytes(join(dirs[0], dir), readdirSync(join(dirs[0], dir)).filter(isApi))
-    const scripts = files.filter((file) => file.endsWith(".js") && !isApi(file))
+    if (!files) return jsGzipBytes(join(dirs[0], dir))
+    const scripts = files.filter((file) => file.endsWith(".js") && !PLUGIN_API.test(basename(file)))
     return scripts.reduce((total, file) => total + gzipSync(readFileSync(join(dirs.find((d) => existsSync(join(d, file))), file)), { level: 9 }).length, 0)
   } catch {
     return null

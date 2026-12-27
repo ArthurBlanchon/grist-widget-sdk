@@ -120,6 +120,16 @@ describe("Schema viewer", () => {
     await waitFor(async () => expect(columns(await svg(), "Notes")).toEqual(["BodyText", "AuthorText"]))
   })
 
+  it("AC-7 says why the tables can't be read, with the settings in reach", async () => {
+    const { emulator } = setup()
+    await svg()
+    vi.spyOn(emulator.grist!.docApi, "fetchTable").mockRejectedValue(new Error("no access"))
+    vi.spyOn(emulator.grist!.docApi, "listTables").mockRejectedValue(new Error("no access"))
+    fireEvent.click(screen.getByRole("button", { name: "Read again" }))
+    expect(await screen.findByRole("alert")).toHaveTextContent("The document's tables couldn't be read: no access")
+    expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument()
+  })
+
   it("AC-8 says to copy by hand when the browser refuses", async () => {
     setup()
     await svg()

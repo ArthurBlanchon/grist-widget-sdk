@@ -76,7 +76,16 @@ export default async function CatalogWidgetPage({ params }: Props) {
           <CopyUrl url={widget.installUrl} label="Copy the install URL" />
           <p className="text-sm text-muted-foreground">
             It always opens the newest version: fixes and new features, and nothing that breaks
-            your document. The same widget is also served at{' '}
+            your document.{' '}
+            {widget.saved && (
+              <>
+                <Link href="/docs/use#saved-in-your-document" className="underline underline-offset-4">
+                  Saved in your document
+                </Link>
+                , the widget keeps its version until someone updates it.{' '}
+              </>
+            )}
+            The same widget is also served at{' '}
             <code className="text-xs">{widget.alternateUrl}</code>.
           </p>
           <div className="flex flex-wrap gap-2 pt-1">

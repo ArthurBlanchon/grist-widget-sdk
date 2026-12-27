@@ -54,12 +54,12 @@ A pull request runs fast checks; `main` runs everything
 ([ADR 0034](../decisions/0034-the-solo-factory.md)).
 `scripts/ci/changes.mjs` picks the jobs.
 
-- **On a pull request,** the jobs its diff needs; `repo`, `workflows`,
-  `supply-chain`, `dependency-review` and `changeset`; and the `widgets`
-  matrix's static part (spec checks, typecheck, lint, tests, build, bundle
-  size). A widget's own change runs it alone; a change to `_shared`, the
+- **On a pull request,** what its diff needs; `repo`, which builds and
+  weighs every widget, `workflows`, `supply-chain`, `dependency-review` and
+  `changeset`; and the `widgets` matrix's static part (spec checks, typecheck,
+  lint, tests). A widget's change runs it alone; a change to `_shared`, the
   SDK, the checks, the lockfile or CI runs them all.
-- **On `main`,** every push runs every job, each commit in its own run:
+- **On `main`,** a push runs every job, each commit in a run:
   React 18, the packed SDK and CLI, the template's deploy and size budget,
   each widget in a real Grist, and `supply-chain` on what landed.
 

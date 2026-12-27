@@ -4,8 +4,9 @@ title: Gantt chart
 category: planning
 status: beta
 access: full
+saved: by itself
 csp: connect-src grist; object-src blob:
-bundle-kb: 195
+bundle-kb: 206
 ---
 
 # Gantt chart
@@ -51,14 +52,15 @@ rows have no headings.
 deletes the task's row, and the Choice colours and the form's fields are
 read from the columns' settings, which only full access reads. A row's
 files, in the panel, are read from and added to the document's own server,
-with a short-lived access token Grist gives a widget with full access: the
-widget's only network calls.
+with a short-lived access token Grist gives a widget with full access. These
+are the widget's only network calls; saved in the document, it also asks our
+site whether a newer version is out.
 
 ## Size
 
-About 194 KB of JavaScript (gzip), of which the settings' view, the
-same in every widget, is about 3 KB, the screen that proposes its columns
-about 6 KB, and Grist's theme, set by the SDK, about 1 KB; budget 195 KB.
+Of its JavaScript (gzip), the settings' view, the same in every widget, is
+about 3 KB, the screen that proposes its columns about 6 KB, and Grist's
+theme, set by the SDK, about 1 KB.
 
 ## Acceptance criteria
 

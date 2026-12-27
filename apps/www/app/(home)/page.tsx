@@ -202,7 +202,7 @@ export default function HomePage() {
               ],
               [
                 'One address, for good',
-                'An install URL always opens the newest version: fixes and features arrive, breaking changes never do.',
+                'An install URL always opens the newest version: fixes and features arrive, breaking changes never do. A widget saved in its document keeps its version until someone updates it.',
               ],
               [
                 'No telemetry',

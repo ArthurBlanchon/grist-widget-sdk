@@ -26,7 +26,8 @@ never goes into the spec, the code or the changelog unrewritten.
    test and the AC-volume test.
 2. **The spec before any code.** `SPEC.md`: Job (one paragraph, the
    person's words), Columns (name, type, required, use), Access (the
-   lowest that works; `full` only to write, said why), Acceptance criteria
+   lowest that works; `full` only to write, said why), `saved:` when a
+   document can hold it (ADR 0038, point 8), Acceptance criteria
    (`**AC-n** Given …, the widget …`: the issue's, plus empty and HTML data
    and French), Out of scope, Demo data. Read the closest catalog widget
    first; reuse what `widgets/_shared/` has.
@@ -44,7 +45,8 @@ never goes into the spec, the code or the changelog unrewritten.
    spec's Demo data says. It feeds the demo page, the volume test and the
    real-Grist check.
 6. **The checks:** the widget's `test`, `typecheck`, `lint`, `build`;
-   `node scripts/widgets/check-widgets.mjs <slug>` and `--sizes`; and in a
+   `node scripts/widgets/check-widgets.mjs <slug>`, then `node
+   scripts/widgets/build.mjs` and `check-widgets.mjs --sizes`; and in a
    real Grist, `pnpm e2e:grist widgets/<slug> --build --axe --themes
    --strict-console --standard`. Look at the screenshots, light and dark,
    at 320 and 1,280 px.

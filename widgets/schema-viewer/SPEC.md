@@ -52,7 +52,8 @@ The layout (dagre, MIT) is about 15 KB of its JavaScript (gzip).
 - **AC-6** Given the Mermaid format, the schema is a Mermaid
   entity-relationship diagram, with each reference a relationship.
 - **AC-7** Given Read again, the document's tables are read again (a
-  column added since shows).
+  column added since shows). Given tables that can't be read, the widget says
+  why, and its settings stay in reach: a newer version is installed there.
 - **AC-8** Given Copy where the browser refuses it, the widget says to
   select the text and copy it.
 - **AC-9** Given a browser that prefers French, the widget's text is in

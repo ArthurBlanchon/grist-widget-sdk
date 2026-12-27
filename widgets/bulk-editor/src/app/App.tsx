@@ -148,6 +148,9 @@ export default function App() {
   if (!field || !w.mappedRecords) {
     return (
       <WidgetShell>
+        <header className="flex justify-end">
+          <SettingsButton />
+        </header>
         {said}
         <WidgetNote>{table.error ?? (field || table.reading ? t("loading") : t("gone", { column: colId ?? "" }))}</WidgetNote>
       </WidgetShell>

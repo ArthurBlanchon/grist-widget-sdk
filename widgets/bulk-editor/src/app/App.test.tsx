@@ -356,6 +356,7 @@ describe("Bulk editor", () => {
     expect(cells(emulator, "Title")).toEqual(["Plan", "Build", "Ship"])
     expect(await screen.findByText(/The column “Ghost” was not found in this table/)).toBeInTheDocument()
     expect(screen.getByText(/Grist did not apply the change/)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument()
   })
 
   it("AC-10 says when every row has the value already, and writes nothing", async () => {

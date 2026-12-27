@@ -39,7 +39,8 @@ the widget's options. Adding a column on a Choice Status adds the choice to
 that column. Cards are added, edited and deleted from the board, each a row
 of the table. A row's files, in the panel, are read from and added to the
 document's own server, with a short-lived access token Grist gives a widget
-with full access: the widget's only network calls.
+with full access. These are the widget's only network calls; saved in the
+document, it also asks our site whether a newer version is out.
 
 ## Size
 
@@ -177,8 +178,9 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   value instead. A search and a filter apply together, on top of the
   section's own filters.
 - **AC-26** Given a search or a filter, the same person finds it again when
-  the widget next opens in their browser. It is never saved in the widget's
-  options, so no one else's board changes.
+  the widget next opens in their browser, where it has a storage for the
+  widget: none once the widget is saved in the document. It is never saved in
+  the widget's options, so no one else's board changes.
 - **AC-27** Given a board, Tab stops once in each column's cards: one card
   per column takes the focus, the selected one when it is there. The up and
   down arrow keys go from card to card, left and right to the nearest card

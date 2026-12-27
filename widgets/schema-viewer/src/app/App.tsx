@@ -68,9 +68,15 @@ export default function App() {
 
   if (error) {
     return (
-      <Alert variant="destructive" className="m-3">
-        <AlertDescription>{t("failed", { error })}</AlertDescription>
-      </Alert>
+      <WidgetShell>
+        {/* A newer version may read them: it is installed from the settings. */}
+        <header className="flex justify-end">
+          <SettingsButton />
+        </header>
+        <Alert variant="destructive">
+          <AlertDescription>{t("failed", { error })}</AlertDescription>
+        </Alert>
+      </WidgetShell>
     )
   }
   if (!schema || !shown || !drawn) return <WidgetShell><WidgetNote>{t("loading")}</WidgetNote></WidgetShell>

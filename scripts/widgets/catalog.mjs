@@ -88,6 +88,8 @@ export function catalogEntry(slug, dir = join(WIDGETS_DIR, slug)) {
     categoryLabel: CATEGORY_LABELS[data.category] ?? data.category,
     status: data.status,
     access: data.access,
+    // A document can hold it (ADR 0038).
+    saved: Boolean(data.saved),
     description: pkg.description,
     license: pkg.license ?? null,
     job: section(body, "Job"),

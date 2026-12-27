@@ -52,8 +52,9 @@ rows have no headings.
 deletes the task's row, and the Choice colours and the form's fields are
 read from the columns' settings, which only full access reads. A row's
 files, in the panel, are read from and added to the document's own server,
-with a short-lived access token Grist gives a widget with full access: the
-widget's only network calls.
+with a short-lived access token Grist gives a widget with full access. These
+are the widget's only network calls; saved in the document, it also asks our
+site whether a newer version is out.
 
 ## Size
 

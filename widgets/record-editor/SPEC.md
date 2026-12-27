@@ -55,7 +55,8 @@ gives a new column its type with its first value.
 referenced tables needs Grist's metadata tables, which only full access
 reads. A row's files are read from, and added to, the document's own
 server, with a short-lived access token Grist gives a widget with full
-access: the widget's only network calls.
+access. These are the widget's only network calls; saved in the document, it
+also asks our site whether a newer version is out.
 
 ## Size
 

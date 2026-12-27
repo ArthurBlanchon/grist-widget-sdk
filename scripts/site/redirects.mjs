@@ -123,7 +123,7 @@ export function oldAddressPage() {
 <meta name="robots" content="noindex">
 <script>${script}</script>
 </head>
-<body><p>This widget is now <a href="${to}">at one address</a>.</p></body>
+<body><noscript><p>This widget is now <a href="${to}">at one address</a>.</p></noscript></body>
 </html>
 `
 }

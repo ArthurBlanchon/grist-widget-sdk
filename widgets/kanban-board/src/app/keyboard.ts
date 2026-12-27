@@ -68,8 +68,9 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [cards])
 
-  /** The focus goes back with a card Grist refused to move; from a collapsed column, which shows none, the page has it. */
+  /** The focus goes back with a card Grist refused to move; from a collapsed column, which shows none, the page has it. It is no longer picked up: someone else may have moved it, and Escape would undo that. */
   function comeBack(card: Card) {
+    setGrabbed((picked) => (picked?.id === card.id ? null : picked))
     if ([cardRefs.current.get(card.id), document.body].includes(document.activeElement as HTMLElement)) focusAfterMove.current = { id: card.id, status: card.status }
   }
 

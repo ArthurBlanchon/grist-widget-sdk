@@ -115,16 +115,17 @@ export default function App() {
   // A move shows at once, before Grist confirms it; a refused one goes back where it was. Once Grist has
   // answered, it holds only over the rows it was made on: those sent since say where the card is
   // (`w.records`, new each time: `mappedRecords` stays the same when a formula put the status back).
-  // `left`: the row's cells once Grist has answered, which the person's next move of the card is made over.
+  // `left`: the row's cells once Grist has answered: while the board shows the move, the next one is made over them.
   type Moving = { status: string; position: number | null; lane: string; rows: typeof w.records; waiting: boolean; left: Promise<Cells> }
   const [moving, setMoving] = useState<ReadonlyMap<number, Moving>>(new Map())
+  const held = useMemo(() => new Map([...moving].filter(([, to]) => to.waiting || to.rows === w.records)), [moving, w.records])
   const cards = useMemo(
     () =>
       fromRows.map((c) => {
-        const to = moving.get(c.id)
-        return to && (to.waiting || to.rows === w.records) ? { ...c, status: to.status, position: to.position, lane: to.lane } : c
+        const to = held.get(c.id)
+        return to ? { ...c, status: to.status, position: to.position, lane: to.lane } : c
       }),
-    [fromRows, moving, w.records],
+    [fromRows, held],
   )
   const hasPosition = colOf(w.mappings, "Position") !== null
 
@@ -238,18 +239,16 @@ export default function App() {
   }
 
   /**
-   * Writes a move over the cells as this person's last move of the card left them, `seen`, else as the page shows them,
-   * and gives them as it leaves them. Refused over someone else's column or lane; not over their order alone, or two
-   * people who sort one column would be asked all the time.
+   * Writes a move over the cells as this person has `seen` them, and gives them as it leaves them. Refused over someone
+   * else's column or lane; not over their order alone, or two people who sort one column would be asked all the time.
    */
-  async function write(id: number, fields: Record<string, unknown>, seen: Cells, shown?: Cells): Promise<Cells> {
+  async function write(id: number, fields: Record<string, unknown>, seen: Cells): Promise<Cells> {
     try {
       await w.table.update({ id, fields }, { seen: { id, cells: seen }, alert: false })
       return { ...seen, ...Object.fromEntries(Object.entries(fields).map(([column, value]) => [column, readGristCell(value, table.columns.get(column)?.type)])) }
     } catch (err) {
       const now = changedIn(err)
-      if (now && Object.keys(now).every((column) => column === colOf(w.mappings, "Position"))) return write(id, fields, { ...seen, ...now }, shown)
-      if (now && shown) return write(id, fields, shown)
+      if (now && Object.keys(now).every((column) => column === colOf(w.mappings, "Position"))) return write(id, fields, { ...seen, ...now })
       throw err
     }
   }
@@ -270,19 +269,18 @@ export default function App() {
   async function place(card: Card, status: string, position: number | null, lane: string | null = laneOf(card)): Promise<boolean> {
     const toLane = lane ?? card.lane
     const shown = w.records?.find(({ id }) => id === card.id)?.cells ?? {}
-    const last = moving.get(card.id)
+    const last = held.get(card.id)
     let left: Cells = shown
     let theirs = null as Cells | null
     const saving = save(async () => {
-      const mine = await last?.left
-      left = mine ?? shown
+      left = (await last?.left) ?? shown
       const fields = w.mapBack({
         ...(status !== card.status ? { Status: statusValue(status) } : {}),
         ...(hasPosition ? { Position: position } : {}),
         ...(hasLanes && toLane !== card.lane ? { Lane: written(toLane) } : {}),
       })
       try {
-        left = await write(card.id, fields, left, mine && shown)
+        left = await write(card.id, fields, left)
       } catch (err) {
         theirs = changedIn(err)
         if (!theirs) throw err

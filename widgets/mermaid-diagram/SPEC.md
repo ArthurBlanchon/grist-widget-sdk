@@ -4,7 +4,7 @@ title: Mermaid diagram
 category: visualisation
 status: beta
 access: read table
-bundle-kb: 1259
+bundle-kb: 1385
 ---
 
 # Mermaid diagram

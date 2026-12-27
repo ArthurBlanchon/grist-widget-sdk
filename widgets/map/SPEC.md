@@ -5,7 +5,7 @@ category: maps
 status: beta
 access: read table
 csp: connect-src https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com
-bundle-kb: 451
+bundle-kb: 500
 ---
 
 # Map

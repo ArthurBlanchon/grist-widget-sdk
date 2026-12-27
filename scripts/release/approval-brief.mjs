@@ -309,14 +309,14 @@ export function sameEntries(site, widgets) {
 export function widgetsBrief({ sha, site, widgets, origin, devUrl }) {
   const head = widgets.length
     ? [
-        "Each size counts the files that all the widgets share, which a browser downloads once.",
+        "JavaScript counts the files that all the widgets share, which a browser downloads once. A document that holds the widget sends all of it each time it opens.",
         "",
-        "| Widget | Version | JavaScript (gzip) | Try it on dev |",
-        "| --- | --- | --- | --- |",
+        "| Widget | Version | JavaScript (gzip) | Held in a document | Try it on dev |",
+        "| --- | --- | --- | --- | --- |",
         ...widgets.map((w) => {
           const version = w.from ? `${w.from} → **${w.to}**` : `**${w.to}** (first release)`
           const tryIt = `[build](${devUrl}/widgets/${w.slug}/dev/) · [page](${devUrl}/widgets/${w.slug}/)`
-          return `| ${w.slug} | ${version} | ${sizeChange(w.bundle?.from, w.bundle?.to).text} | ${tryIt} |`
+          return `| ${w.slug} | ${version} | ${sizeChange(w.bundle?.from, w.bundle?.to).text} | ${w.saved?.to ? sizeChange(w.saved.from, w.saved.to).text : "no"} | ${tryIt} |`
         }),
       ]
     : ["The widgets are in `widgets-dist` already, at this number: an earlier run at this commit put them there and stopped before the site. Its brief lists them; this run serves them."]
@@ -580,6 +580,15 @@ function bundleBytes(dirs, dir) {
   }
 }
 
+/** What a document that holds a released widget holds: its page, in bytes. Null when none can. */
+function savedBytes(root, dir) {
+  try {
+    return Buffer.byteLength(JSON.parse(readFileSync(join(root, dir, "saved.json"), "utf8")).html)
+  } catch {
+    return null
+  }
+}
+
 /**
  * What `dir`'s CHANGELOG.md at `sha` says of `to`, and of each version after
  * `from`: what a refused release changed reaches people with the next one.
@@ -601,12 +610,13 @@ export function gatherWidgets(io, sha, distDir, newDir, served) {
   const before = releasedWidgets(distDir)
   return Object.entries(releasedWidgets(newDir)).map(([slug, { version: to, dir }]) => {
     const entries = (from) => entriesAt(io, sha, `widgets/${slug}`, from, to)
-    const w = { slug, to, from: null, bundle: { from: null, to: bundleBytes([newDir, distDir], dir) }, declaration: { breaking: [], notes: [] }, policy: [], changelog: entries() }
+    const w = { slug, to, from: null, bundle: { from: null, to: bundleBytes([newDir, distDir], dir) }, saved: { from: null, to: savedBytes(newDir, dir) }, declaration: { breaking: [], notes: [] }, policy: [], changelog: entries() }
     if (!before[slug]) return w
     const { version, dir: old } = before[slug]
     w.from = version
     w.atAddress = old.endsWith(`/${ADDRESS}`)
     w.bundle.from = bundleBytes([distDir], old)
+    w.saved.from = savedBytes(distDir, old)
     // The one people were served: not `version` when its run stopped before the site, but the site's, or the last folder named by its own number.
     const last = w.atAddress && served && compareVersions(served, version) < 0 ? latestVersion([served, ...readdirSync(join(distDir, slug)).filter((v) => SEMVER.test(v))]) : version
     w.changelog = entries(last)

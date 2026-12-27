@@ -153,24 +153,24 @@ test("the npm brief: versions first, then where it comes from, what can't be tak
 })
 
 test("the widgets brief: a break is called out, a long entry folded", () => {
-  const w = (over) => ({ slug: "kanban-board", from: "0.15.0", to: "0.15.1", bundle: { from: 143_000, to: 143_100 }, declaration: { breaking: [], notes: [] }, policy: [], changelog: "- A fix.", ...over })
+  const w = (over) => ({ slug: "kanban-board", from: "0.15.0", to: "0.15.1", bundle: { from: 143_000, to: 143_100 }, saved: { from: 350_000, to: 360_000 }, declaration: { breaking: [], notes: [] }, policy: [], changelog: "- A fix.", ...over })
   const brief = widgetsBrief({
     sha: SHA,
     site: { from: "0.0.11", to: "0.0.12", fromSource: "the `site` branch", changelog: "- A page." },
     widgets: [
       w(),
       w({ slug: "map", from: "0.3.5", to: "0.4.0", declaration: { breaking: ["column **Lat** removed or renamed: x"], notes: [] }, policy: ["`connect-src` adds `grist`"], changelog: Array.from({ length: 20 }, (_, i) => `- line ${i}`).join("\n") }),
-      w({ slug: "gantt", from: "0.5.3", to: "1.0.0", bundle: { from: 100_000, to: 130_000 }, policy: ["`connect-src` adds `grist`"] }),
+      w({ slug: "gantt", from: "0.5.3", to: "1.0.0", bundle: { from: 100_000, to: 130_000 }, saved: { from: null, to: null }, policy: ["`connect-src` adds `grist`"] }),
     ],
     origin: { ...ORIGIN, review: { ...ORIGIN.review, namesHead: false } },
     devUrl: "https://dev.example.com",
   })
   assert.match(brief, /^## Approve or reject: publication of the site 0\.0\.12 at 0123456/)
-  assert.match(brief, /\| kanban-board \| 0\.15\.0 → \*\*0\.15\.1\*\* \| 143\.1 KB \(\+0\.1 %, was 143\.0 KB\) \| \[build\]\(https:\/\/dev\.example\.com\/widgets\/kanban-board\/dev\/\)/)
+  assert.match(brief, /\| kanban-board \| 0\.15\.0 → \*\*0\.15\.1\*\* \| 143\.1 KB \(\+0\.1 %, was 143\.0 KB\) \| 360\.0 KB \(\+2\.9 %, was 350\.0 KB\) \| \[build\]\(https:\/\/dev\.example\.com\/widgets\/kanban-board\/dev\/\)/)
   assert.match(brief, /\*\*map\*\*: ⚠ \*\*breaks documents\*\*: every document that opens it at its address gets it/)
   assert.match(brief, /\*\*map\*\*: column \*\*Lat\*\* removed or renamed/)
   assert.match(brief, /\*\*map, gantt\*\*: policy \(CSP\): `connect-src` adds `grist`/)
-  assert.match(brief, /\| 130\.0 KB \(\+30\.0 %, was 100\.0 KB\) \|/)
+  assert.match(brief, /\| 130\.0 KB \(\+30\.0 %, was 100\.0 KB\) \| no \|/)
   assert.equal(brief.match(/breaks documents/g).length, 1)
   assert.match(brief, /<details><summary><b>map 0\.4\.0<\/b> \(20 lines\)<\/summary>/)
   assert.match(brief, /\*\*The site 0\.0\.12\*\*\n\n> - A page\./)
@@ -272,6 +272,7 @@ test("gathering the widgets: the archive's, each next to its release before, who
   write("dist/map/0.3.5/release.json", JSON.stringify({ commit: "rel0000" }))
   write("new/map/v0/index.html", page("connect-src 'self' grist"))
   write("new/map/v0/release.json", JSON.stringify({ version: "0.18.0", commit: SHA, files: ["a/grist-plugin-api-0.1.6-x.js", "a/kit-1.js", "a/map-1.js", "a/theme-1.css"] }))
+  write("new/map/v0/saved.json", JSON.stringify({ html: "<p/>\n" }))
   write("new/a/map-1.js", "map")
   write("new/a/grist-plugin-api-0.1.6-x.js", api)
   write("dist/a/kit-1.js", "kit")
@@ -287,6 +288,7 @@ test("gathering the widgets: the archive's, each next to its release before, who
   // What its page loads, a file released before included; Grist's plugin API, the same in every build, isn't counted.
   const size = (...texts) => texts.reduce((total, text) => total + gzipSync(text, { level: 9 }).length, 0)
   assert.deepEqual(w.bundle, { from: size("a"), to: size("kit", "map") })
+  assert.deepEqual(w.saved, { from: null, to: 5 })
   // A release refused after 0.3.5: what it changed comes with this one.
   const refused = { readAt: (ref, path) => (path.endsWith("CHANGELOG.md") ? "## 0.18.0\n\nNo changes in this release.\n\n## 0.17.0\n\n- Latitude.\n\n## 0.3.5\n\n- Old.\n" : specs[ref]) }
   assert.equal(gatherWidgets(refused, SHA, join(root, "dist"), join(root, "new"))[0].changelog, "**0.18.0**\n\nNo changes in this release.\n\n**0.17.0**\n\n- Latitude.")

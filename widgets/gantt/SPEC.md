@@ -6,7 +6,7 @@ status: beta
 access: full
 saved: by itself
 csp: connect-src grist; object-src blob:
-bundle-kb: 206
+bundle-kb: 230
 ---
 
 # Gantt chart

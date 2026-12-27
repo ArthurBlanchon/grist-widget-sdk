@@ -17,9 +17,8 @@
 // With --sizes, after `node scripts/widgets/build.mjs`, also the licences of
 // what each widget ships (dist/licenses.json, against ALLOWED_LICENCES), and
 // the JavaScript its page loads (gzipped) against its budget: `bundle-kb` in
-// its spec's front matter, close to what it weighs. The widgets share files: a
-// module that some of them use, in one that all load, takes every page over
-// its budget. And nothing in dist/ but its index.html, which alone carries the
+// its spec's front matter, about 10 % over what it weighs: it stops a library
+// added by mistake, or put in a file that every page loads, not each KB. And nothing in dist/ but its index.html, which alone carries the
 // widget's policy (ADR 0016), and the types a build ships (dist.mjs's SHIPPED).
 //
 // Usage: node scripts/widgets/check-widgets.mjs [--sizes] [slug...]

@@ -7,4 +7,4 @@
 "@grist-widgets/signature-pad": patch
 ---
 
-Once the widget has full access, its page can reach only your document's Grist server and the site it comes from. Its security policy let it reach any server until now, and still does on a Grist whose API and pages have two addresses.
+Once the widget has full access, its page can reach only your document's Grist server and the site it comes from. It could reach any server until now, and still can on a Grist whose API and pages have two addresses.

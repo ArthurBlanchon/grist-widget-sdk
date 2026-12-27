@@ -5,4 +5,4 @@
 "@grist-widgets/schema-viewer": patch
 ---
 
-Under a message such as "Read-only document", the widget's bottom is no longer pushed out of view.
+A message such as "Read-only document" no longer pushes the widget's bottom out of view.

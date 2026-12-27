@@ -11,4 +11,4 @@
 "@grist-widgets/signature-pad": patch
 ---
 
-When Grist refuses a change, the reason is in your language: a read-only document, a hidden cell, a cell that someone changed meanwhile, a row that is gone. Under such a message, the widget's bottom is no longer pushed out of view.
+When Grist refuses a change, the reason is in your language: a read-only document, a hidden cell, a cell changed meanwhile, a row that is gone. The message no longer pushes the widget's bottom out of view.

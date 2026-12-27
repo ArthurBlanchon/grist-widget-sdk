@@ -68,7 +68,7 @@ brief.
 ## The hosts
 
 - **GitHub Pages:** branch `site`, folder `/docs`, custom domain empty.
-- **Cloudflare `gristwidgets-prod`** (gristwidgets.com): production
+- **Cloudflare `grist-widget-prod`** (gristwidgets.com): production
   branch `site`, no build command, output `root`, no previews.
 - **Cloudflare `gristwidgets-dev`** (dev.gristwidgets.com): production
   branch `main`, build `pnpm install --frozen-lockfile && SITE_TARGET=dev node scripts/build-site.mjs`,

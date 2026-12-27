@@ -96,6 +96,11 @@ test("a declaration change that breaks a document using the widget, and one that
   assert.deepEqual(notes, ["column **Due** added"])
   // Lowering access, widening a type: nothing breaks.
   assert.deepEqual(declarationChanges(spec("full", ["| A | Text | yes | a |"]), spec("read table", ["| A | Text, Any | yes | a |"])), { breaking: [], notes: ["access lowered: `full` → `read table`"] })
+  const held = (text) => text.replace("title: W\n", "title: W\nsaved: by itself\n")
+  assert.deepEqual(declarationChanges(after, held(after)), { breaking: [], notes: ["a document can now hold the widget, saved by itself: an update then reaches it when someone installs it"] })
+  assert.deepEqual(declarationChanges(held(after), held(after)), { breaking: [], notes: [] })
+  assert.deepEqual(declarationChanges(held(after), held(after).replace("by itself", "on a click")).notes, ["saved: `by itself` → `on a click`"])
+  assert.deepEqual(declarationChanges(held(after), after).notes, ["saved: `by itself` → `none`"])
 })
 
 test("a widget page's policy, directive by directive", () => {
@@ -155,7 +160,7 @@ test("the widgets brief: a break is called out, a long entry folded", () => {
     widgets: [
       w(),
       w({ slug: "map", from: "0.3.5", to: "0.4.0", declaration: { breaking: ["column **Lat** removed or renamed: x"], notes: [] }, policy: ["`connect-src` adds `grist`"], changelog: Array.from({ length: 20 }, (_, i) => `- line ${i}`).join("\n") }),
-      w({ slug: "gantt", from: "0.5.3", to: "1.0.0", bundle: { from: 100_000, to: 130_000 } }),
+      w({ slug: "gantt", from: "0.5.3", to: "1.0.0", bundle: { from: 100_000, to: 130_000 }, policy: ["`connect-src` adds `grist`"] }),
     ],
     origin: { ...ORIGIN, review: { ...ORIGIN.review, namesHead: false } },
     devUrl: "https://dev.example.com",
@@ -164,8 +169,8 @@ test("the widgets brief: a break is called out, a long entry folded", () => {
   assert.match(brief, /\| kanban-board \| 0\.15\.0 → \*\*0\.15\.1\*\* \| 143\.1 KB \(\+0\.1 %, was 143\.0 KB\) \| \[build\]\(https:\/\/dev\.example\.com\/widgets\/kanban-board\/dev\/\)/)
   assert.match(brief, /\*\*map\*\*: ⚠ \*\*breaks documents\*\*: every document that opens it at its address gets it/)
   assert.match(brief, /\*\*map\*\*: column \*\*Lat\*\* removed or renamed/)
-  assert.match(brief, /\*\*map\*\* policy \(CSP\): `connect-src` adds `grist`/)
-  assert.match(brief, /\*\*gantt\*\* JavaScript 130\.0 KB \(\+30\.0 %/)
+  assert.match(brief, /\*\*map, gantt\*\*: policy \(CSP\): `connect-src` adds `grist`/)
+  assert.match(brief, /\| 130\.0 KB \(\+30\.0 %, was 100\.0 KB\) \|/)
   assert.equal(brief.match(/breaks documents/g).length, 1)
   assert.match(brief, /<details><summary><b>map 0\.4\.0<\/b> \(20 lines\)<\/summary>/)
   assert.match(brief, /\*\*The site 0\.0\.12\*\*\n\n> - A page\./)
@@ -282,6 +287,9 @@ test("gathering the widgets: the archive's, each next to its release before, who
   // What its page loads, a file released before included; Grist's plugin API, the same in every build, isn't counted.
   const size = (...texts) => texts.reduce((total, text) => total + gzipSync(text, { level: 9 }).length, 0)
   assert.deepEqual(w.bundle, { from: size("a"), to: size("kit", "map") })
+  // A release refused after 0.3.5: what it changed comes with this one.
+  const refused = { readAt: (ref, path) => (path.endsWith("CHANGELOG.md") ? "## 0.18.0\n\nNo changes in this release.\n\n## 0.17.0\n\n- Latitude.\n\n## 0.3.5\n\n- Old.\n" : specs[ref]) }
+  assert.equal(gatherWidgets(refused, SHA, join(root, "dist"), join(root, "new"))[0].changelog, "**0.18.0**\n\nNo changes in this release.\n\n**0.17.0**\n\n- Latitude.")
   // A file nobody holds: the size is unknown, never wrong.
   rmSync(join(root, "dist/a/kit-1.js"))
   assert.equal(gather()[0].bundle.to, null)
@@ -296,7 +304,7 @@ test("gathering the widgets: whose saved copies aren't told, and of those, what 
     mkdirSync(join(root, path, ".."), { recursive: true })
     writeFileSync(join(root, path), text)
   }
-  const io = { readAt: () => "" }
+  const io = { readAt: (_, path) => (path.endsWith("CHANGELOG.md") ? ["0.18.2", "0.18.1", "0.18.0", "0.5.0", "0.4.0"].map((v) => `## ${v}\n\n- In ${v}.\n`).join("\n") : "") }
   const page = (version, policy, build) => JSON.stringify({ html: `<html data-widget="map" data-version="${version}"><meta content="script-src 'sha256-${build}='; ${policy}"><script>run(atob("${build}"))</script>` })
   const release = (dir, { version, changed, file, code, policy = "img-src data:", saved = true }) => {
     write(`${dir}/map/v0/index.html`, "")
@@ -305,12 +313,16 @@ test("gathering the widgets: whose saved copies aren't told, and of those, what 
     if (saved) write(`${dir}/map/v0/saved.json`, page(version, policy, file))
   }
   const last = { version: "0.18.1", changed: "0.18.1", file: "AAAAAAAA", code: "draw()" }
+  let unread
   const next = (over, served) => {
     for (const dir of ["dist", "new"]) rmSync(join(root, dir), { recursive: true, force: true })
     release("dist", last)
     release("new", { ...last, version: "0.18.2", ...over })
-    const [{ untold, rebuilt }] = gatherWidgets(io, SHA, join(root, "dist"), join(root, "new"), served)
-    return { untold, rebuilt }
+    // Its last release in the folder of its number.
+    write("dist/map/0.5.0/index.html", "")
+    const [w] = gatherWidgets(io, SHA, join(root, "dist"), join(root, "new"), served)
+    unread = w.changelog.match(/(?<=^- In ).*(?=\.$)/gm)
+    return { untold: w.untold, rebuilt: w.rebuilt }
   }
   // Another widget's class renames its files, and no more.
   assert.deepEqual(next({ file: "BBBBBBBB" }), { untold: true, rebuilt: false })
@@ -322,8 +334,13 @@ test("gathering the widgets: whose saved copies aren't told, and of those, what 
   assert.equal(next({ saved: false }).untold, false)
   // 0.18.1 was refused, so people have 0.18.0, and 0.18.1 changed it.
   assert.equal(next({}, "0.18.0").untold, false)
+  assert.deepEqual(unread, ["0.18.2", "0.18.1"])
   assert.equal(next({ changed: "0.18.0" }, "0.18.0").untold, true)
   assert.equal(next({}, "0.18.1").untold, true)
+  assert.deepEqual(unread, ["0.18.2"])
+  // The site stayed at its own number of before the common one: people have the widget's.
+  assert.equal(next({}, "0.2.0").untold, false)
+  assert.deepEqual(unread, ["0.18.2", "0.18.1", "0.18.0"])
   rmSync(root, { recursive: true })
 })
 

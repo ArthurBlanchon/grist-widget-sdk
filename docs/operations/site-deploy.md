@@ -1,6 +1,6 @@
 # Site deploy
 
-> Read this before a publication, or before touching `scripts/build-site.mjs`,
+> Read this before a publication, or touching `scripts/build-site.mjs`,
 > `scripts/site/`, `publish.yml` or `site-headers.yml`.
 
 ## Two origins
@@ -38,8 +38,8 @@ and redirects.
 - **The budget** (`scripts/site/budget.mjs`) fails past GitHub Pages' 1 GB
   or Cloudflare's 20,000 files.
 
-The base-path trap: check the built output, not a local server (always a
-domain root). `grep -o 'href="[^"]*_next[^"]*"' site/index.html` gives
+The base-path trap: check the built output (a local server is a domain
+root). `grep -o 'href="[^"]*_next[^"]*"' site/index.html` gives
 `/_next/…` for gristwidgets.com, `/grist-widget-sdk/_next/…` for github.io.
 
 ## The publication
@@ -47,11 +47,9 @@ domain root). `grep -o 'href="[^"]*_next[^"]*"' site/index.html` gives
 Nothing reaches the site's users without one
 ([ADR 0034](../decisions/0034-the-solo-factory.md)).
 
-It is part of every release ([releasing.md](./releasing.md#cutting-a-release)),
-launched once the last one ran. `publish.yml` runs:
-- **`plan`**: `release.yml`'s checks ([releasing.md](./releasing.md)); a
-  commit that doesn't raise the site's version ends green, publishing
-  nothing.
+`publish.yml`, in every release ([releasing.md](./releasing.md#cutting-a-release)):
+- **`plan`**: `release.yml`'s checks ([releasing.md](./releasing.md)); the
+  site's version not raised, it ends green.
 - **`build`**, read-only: the widgets, in one build, into a copy of
   `widgets-dist` (`scripts/widgets/release.mjs`): each `v0/` replaced, `a/`
   only added to; their demo documents, from a real Grist
@@ -60,14 +58,18 @@ launched once the last one ran. `publish.yml` runs:
 - **`brief`**: the approval brief.
 - **`publish`**, holding the deploy key and installing nothing: the
   digests, `scripts/site/publication-check.mjs` (the archive's shape, no
-  dev build, the commit raising the site's version) and
+  dev build, version raised) and
   `scripts/widgets/release-check.mjs` (every widget whole, at the site's
   version, no file of `a/` changed); then pushes `widgets-dist`, then
   `site`, never an older site.
 
-A version is never rebuilt. A publication that failed is re-run at the same
-commit; one refused, or bad, is followed by the next. `widgets-dist` is
-recreated from its history if lost, never empty.
+A version is never rebuilt: one refused, or bad, is followed by the next.
+`widgets-dist` is recreated from its history, never empty.
+
+`publish` failed: "Re-run failed jobs"; `widgets-dist` already pushed: "Re-run
+all jobs", and approve again. The same if `grist-widget-prod` fails on the
+`site` commit: gristwidgets.com keeps the last one. `gristwidgets-dev` always
+fails there.
 
 ## Another host
 

@@ -146,10 +146,11 @@ async function canHold(): Promise<void> {
 
 const marked = (html: string, address: string) => html.replace(SITE, new URL(address).origin).replace(MARK, () => mark(address, Date.now()))
 
-/** What the document would hold of this version, for the write that keeps the columns chosen first (first-screen.tsx). */
-export async function pageToSave(): Promise<string> {
+/** What the document would hold of this version, marked at the write that keeps the columns chosen first (first-screen.tsx). */
+export async function pageToSave(): Promise<() => string> {
   await canHold()
-  return marked((await pageAt(PAGE.address)).html, PAGE.address)
+  const { html } = await pageAt(PAGE.address)
+  return () => marked(html, PAGE.address)
 }
 
 /** Back to the widget's address. */

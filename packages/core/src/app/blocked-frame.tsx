@@ -20,8 +20,9 @@ type Notice = { said: "linkCopied" | "linkBlocked" } | { said: "linkAddress"; ad
  */
 export function BlockedFrame() {
   const { locale, t } = useChromeMessages()
-  // Said to whoever opens it within the minute: they saw the widget reload.
-  const [notice, setNotice] = useState<Notice | null>(() => (SAVED && Date.now() - (PAGE.at ?? 0) < 60_000 ? { text: savedNow(locale) } : null))
+  // Said by the page that the save opens, some seconds after it on a slow network, and not at each later opening.
+  // Not dated by `timeOrigin`: Firefox leaves out the time the computer slept.
+  const [notice, setNotice] = useState<Notice | null>(() => (SAVED && Date.now() - performance.now() - (PAGE.at ?? 0) < 15_000 ? { text: savedNow(locale) } : null))
   const box = useRef<HTMLParagraphElement>(null)
 
   useEffect(() => {
@@ -30,14 +31,18 @@ export function BlockedFrame() {
     if (window.origin === "null") return catchBlockedLinks(formsBlocked, setNotice)
   }, [])
 
-  // Said until the next click.
+  // Said until the next click; that the widget was saved, the time to read it.
   useEffect(() => {
     if (!notice) return
+    const read = "text" in notice ? setTimeout(() => setNotice(null), 8000) : undefined
     const clear = (event: MouseEvent) => {
       if (!(event.target instanceof Node && box.current?.contains(event.target))) setNotice(null)
     }
     window.addEventListener("click", clear, true)
-    return () => window.removeEventListener("click", clear, true)
+    return () => {
+      clearTimeout(read)
+      window.removeEventListener("click", clear, true)
+    }
   }, [notice])
 
   if (!notice) return null

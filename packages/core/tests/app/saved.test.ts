@@ -2,6 +2,8 @@
  * A widget saved in the document (src/app/saved.ts): what it writes there, and
  * the versions it offers.
  */
+import { act, render, screen } from "@testing-library/react"
+import { createElement } from "react"
 import { afterEach, expect, it, vi } from "vitest"
 
 import type { GristContextValue } from "../../src/sdk/use-grist"
@@ -53,6 +55,7 @@ function documentWith(sections: [string, object][], requiredAccess: "full" | "re
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -105,6 +108,19 @@ it("writes nothing from a damaged file, nor in a Grist that couldn't show it", a
   const old = documentWith(place, "full", "1.7.10")
   await expect(save(old.connection)).rejects.toMatchObject({ why: "oldGrist" })
   expect([damaged.applyActions, old.applyActions].flatMap((write) => write.mock.calls)).toEqual([])
+})
+
+it("says that it was saved at the opening that follows, for the time to read it, and at no later one", async () => {
+  const says = async (seconds: number) => {
+    await opened({ html: `<p data-saved="${ADDRESS} ${performance.timeOrigin - seconds * 1000}"></p>` })
+    render(createElement((await import("../../src/app/blocked-frame")).BlockedFrame))
+    return screen.queryByRole("alert") !== null
+  }
+  expect(await says(16)).toBe(false)
+  vi.useFakeTimers()
+  expect(await says(14)).toBe(true)
+  act(() => void vi.advanceTimersByTime(8000))
+  expect(screen.queryByRole("alert")).toBeNull()
 })
 
 it("saves by itself only in the place of a page closed without access, just now, and alone in the document", async () => {

@@ -21,7 +21,8 @@ type Notice = { said: "linkCopied" | "linkBlocked" } | { said: "linkAddress"; ad
 export function BlockedFrame() {
   const { locale, t } = useChromeMessages()
   // Said by the page that the save opens, some seconds after it on a slow network, and not at each later opening.
-  const [notice, setNotice] = useState<Notice | null>(() => (SAVED && performance.timeOrigin - (PAGE.at ?? 0) < 15_000 ? { text: savedNow(locale) } : null))
+  // Not dated by `timeOrigin`: Firefox leaves out the time the computer slept.
+  const [notice, setNotice] = useState<Notice | null>(() => (SAVED && Date.now() - performance.now() - (PAGE.at ?? 0) < 15_000 ? { text: savedNow(locale) } : null))
   const box = useRef<HTMLParagraphElement>(null)
 
   useEffect(() => {

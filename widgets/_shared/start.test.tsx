@@ -94,6 +94,43 @@ it("asks before it writes over someone else's value, and one click takes theirs"
   expect(rows()[0]!.Hours).toBe(6)
 })
 
+it("shows someone else's change in place of the heart's, and one click writes the heart's over that one, never over a newer", async () => {
+  const { rows } = framed(({ rows, write }) => <button onClick={() => void write(rows[0]!, { Hours: 5 })}>{`${rows[0]!.Hours} hours`}</button>)
+  const theirs = (Hours: number) => (rows()[0]!.Hours = Hours)
+  const button = await screen.findByText("8 hours")
+  // The page isn't told: their change is on its way.
+  theirs(6)
+  fireEvent.click(button)
+  const keep = () => screen.findByRole("button", { name: "Keep mine" })
+  await keep()
+  screen.getByText("Someone else has just changed “Ana”: this is their version.")
+  theirs(7)
+  fireEvent.click(await keep())
+  expect(screen.queryByRole("alert")).toBeNull()
+  await keep()
+  expect(rows()[0]!.Hours).toBe(7)
+  fireEvent.click(await keep())
+  await waitFor(() => expect(rows()[0]!.Hours).toBe(5))
+  expect(screen.queryByRole("alert")).toBeNull()
+})
+
+it("writes one quick change after another, never taking the person's own for someone else's", async () => {
+  const { emulator, rows } = framed(({ rows, write }) => <button onClick={() => void write(rows[0]!, { Hours: rows[0]!.Hours + 1 })}>{`${rows[0]!.Hours} hours`}</button>)
+  // The first is changed by the column's own formula, the second refused by a rule.
+  emulator.state.tables.get("Presences")!.columns.Hours!.formula = "20 if value == 9 else value"
+  let hours = 8
+  const write = (value: number) => {
+    if (value === 10) throw new Error("Blocked by table update access rules")
+    hours = value === 9 ? 20 : value
+  }
+  Object.defineProperty(rows()[0]!, "Hours", { enumerable: true, get: () => hours, set: write })
+  const button = await screen.findByText("8 hours")
+  for (let click = 0; click < 3; click++) fireEvent.click(button)
+  await later(2000)
+  expect(rows()[0]!.Hours).toBe(11)
+  expect(screen.queryByRole("button", { name: "Keep mine" })).toBeNull()
+})
+
 it("writes nothing before the answer to the heart's question", async () => {
   const { rows } = framed(({ rows }) => <Box row={rows[0]!} column="Hours" ask={(hours) => Number(hours) > 12 && "More than twelve?"} />)
   const box = await typed("13")

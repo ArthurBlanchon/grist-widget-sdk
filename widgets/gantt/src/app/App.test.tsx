@@ -190,6 +190,20 @@ describe("Gantt chart", () => {
     })
   })
 
+  it("AC-8 says nothing of a refused move once the same bar has been moved again, and saved", async () => {
+    const { emulator } = setup()
+    await findBar("Survey")
+    // What a rule of the document does: not from March 9.
+    const refuse = () => {
+      throw new Error("Blocked by table update access rules")
+    }
+    Object.defineProperty(rowOf(emulator, 1)!, "Start", { enumerable: true, get: () => day(3, 2), set: refuse })
+    drag(bar("Survey"), 450, 550)
+    drag(bar("Survey"), 550, 650)
+    await waitFor(() => expect(rowOf(emulator, 1)!.Start).toBe(day(3, 16)))
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
   it("AC-5 puts the bar back when a formula of the document puts its dates back", async () => {
     const { emulator } = setup()
     await findBar("Survey")
@@ -415,6 +429,7 @@ describe("AC-14, AC-15 a task's row in the side panel, its fields set in the set
     fireEvent.click(panel.getByRole("button", { name: "Delete the task" }))
     await waitFor(() => expect(rowOf(emulator, 2)).toBeUndefined())
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(await screen.findByText(/^Deleted: Plans\./)).toBeInTheDocument()
   })
 
   it("AC-14 shows the panel without letting a read-only document change", async () => {
@@ -466,10 +481,10 @@ it("AC-19 proposes its columns, over the chart they make on the table's rows, an
     ...doc(),
     tables: {
       Travaux: {
-        columns: { Fin_prevue: date, Saisi_le: date, Debut: date, Objet: { type: "Text" } },
+        columns: { Fin_prevue: date, Saisi_le: date, Debut: date, Objet: { type: "Text" }, Group: { type: "Text" } },
         rows: [
-          { id: 1, Fin_prevue: day(3, 6), Saisi_le: day(1, 5), Debut: day(3, 2), Objet: "Trottoir rue Pasteur" },
-          { id: 2, Fin_prevue: day(3, 20), Saisi_le: day(1, 5), Debut: day(3, 9), Objet: "Fuite au gymnase" },
+          { id: 1, Fin_prevue: day(3, 6), Saisi_le: day(1, 5), Debut: day(3, 2), Objet: "Trottoir rue Pasteur", Group: "Voirie" },
+          { id: 2, Fin_prevue: day(3, 20), Saisi_le: day(1, 5), Debut: day(3, 9), Objet: "Fuite au gymnase", Group: "Sports" },
         ],
       },
     },
@@ -479,5 +494,7 @@ it("AC-19 proposes its columns, over the chart they make on the table's rows, an
   expect(screen.getByLabelText("Start")).toHaveValue("Debut")
   expect(screen.getByLabelText("End")).toHaveValue("Fin_prevue")
   expect(screen.getAllByText("Fuite au gymnase")).not.toHaveLength(0)
+  // The table's own "Group" isn't the chart's before someone maps it.
+  expect(screen.queryByText("Sports")).not.toBeInTheDocument()
   expect(actionsOf(emulator)).toEqual([])
 })

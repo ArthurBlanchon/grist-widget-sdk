@@ -1,6 +1,6 @@
 /**
- * The page of every new widget: one made from the template, and the next ones
- * of the catalog. The Gantt chart alone is on another, ../frame.tsx.
+ * The page around a widget's heart: every new widget's, made from the template
+ * or in the catalog, and the Gantt chart's.
  *
  * What a widget's author reads is under the imports: shadcn drops what is
  * above them (scripts/widgets/registry.mjs).
@@ -20,7 +20,7 @@ import { codeFields, useTableColumns } from "@shared/grist/form-settings"
 import { Frame, type FrameValue } from "@shared/grist/frame-context"
 import { frameMessages } from "@shared/grist/frame-messages"
 import type { Controls, RecordSheet } from "@shared/grist/record-sheet"
-import { cellOf, columnsAs, holding, madeWith, rowFor, rowsOf, sourceOf, type Held, type Instead, type Row, type Source } from "@shared/grist/rows"
+import { cellOf, columnsAs, holding, madeWith, plain, rowFor, rowsOf, sourceOf, type Held, type Instead, type Row, type Source } from "@shared/grist/rows"
 import type { AnySetting, FormItems, Settings, SettingsValues } from "@shared/grist/settings"
 import { SettingsButton } from "@shared/grist/settings-view"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
@@ -34,7 +34,8 @@ import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 /* A Grist widget. Write its heart, title and settings; keep the rest.
 
 The frame does the header, settings, form, saving, refusals, loading, empty, read-only, a colleague's change, renamed
-columns, dark, languages. It only shows things? Delete form={RecordSheet} and the setting form.
+columns, dark, languages. It only shows things? Delete form={RecordSheet} and the setting form, not requiredAccess: "full",
+which the columns' types take.
 
 THE HEART GETS
   rows: in Grist's order and filter. r.Price is a number, a text, true/false, a day "2026-01-31", a time
@@ -48,10 +49,11 @@ THE HEART GETS
     add((rows) => !rows.some((o) => o.Product === 3) && { Product: 3 }): only one, though a colleague just made it.
     With a form, Save asks again, for yes or no alone: a number counted from the rows may be taken by then
   rowFor({ Person: 3, Day: 12 }): the one row with both; empty until write or <Box> makes it
-  write(r, { Status: "Done", Owner: null }): never over a change since r was read: keep r from when typing, or a drag, began
+  write(r, { Status: "Done", Owner: null }): never over a change since r was read: it asks. Keep r from when typing, or a drag, began
   remove(r): Grist's Undo brings it back
   say("Ana is now under Bea", { Undo: () => write(…) }): a line at the foot
 FROM "@/components/grist/frame"
+  <Count>{rows.length} orders</Count>, <Tools>…</Tools>: in the header, after the title; its buttons, before the settings'
   <Box row={r} column="Price" />: a cell changed in place. readOnly, or ask={(v) => v === "Sent" && "Send it?"}
   <Thumb row={r} column="Photo" className="size-16" />: its first picture, or a place for one
   useTable("Lines"): any table, this one too, with the above, 3 s late at most. rows: null until read, then all, filter or not
@@ -102,7 +104,7 @@ export type Table = {
    * A function is given the rows as they are in the document at that moment, and nothing is added when it gives none. Before the form saves, it is asked again whether to add the row, not with what.
    */
   add: (values?: Values | ((rows: readonly Row[]) => Values | false | null | undefined)) => Promise<Row | null>
-  /** Changes a row, never over what someone changed since `row` was read; done once the page shows it. False when it wasn't written: the page says why. */
+  /** Changes a row; done once the page shows it. Never over what someone changed since `row` was read: the page shows theirs, and offers to write this one all the same. False when it wasn't written: the page says why. */
   write: (row: Row, values: Values) => Promise<boolean>
   /** Deletes a row, and says that Grist's Undo brings it back. */
   remove: (row: Row) => Promise<boolean>
@@ -121,6 +123,12 @@ export type Heart<S = unknown> = Omit<Table, "rows"> & {
   say: (text: string, choices?: Readonly<Record<string, () => unknown>>) => void
   /** Nothing can be changed: leave out what would. */
   readOnly: boolean
+}
+
+/** What the heart counts, in the page's header: after the title, and in its place in a narrow section. */
+export const Count = ({ children }: { children: ReactNode }) => {
+  const { count } = use(Frame)!
+  return count && createPortal(children, count)
 }
 
 /** Buttons of the heart's own, in the page's header. */
@@ -167,7 +175,8 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
   const [note, setNote] = useState<Note | null>(null)
   const [questions, setQuestions] = useState<Readonly<Record<string, Note>>>({})
   const ask = useCallback((who: string, question: Note | null) => setQuestions((all) => Object.fromEntries([...Object.entries(all).filter(([other]) => other !== who), ...(question ? [[who, question] as const] : [])])), [])
-  const [opened, setOpened] = useState<{ id: number | "new"; given?: Readonly<Record<string, GristCell>>; still?: () => Promise<unknown>; done?: (id: number | null) => void } | null>(null)
+  const [opened, setOpened] = useState<{ id: number | "new"; name: string; given?: Readonly<Record<string, GristCell>>; still?: () => Promise<unknown>; done?: (id: number | null) => void } | null>(null)
+  const [count, setCount] = useState<HTMLElement | null>(null)
   const [tools, setTools] = useState<HTMLElement | null>(null)
   const [held, setHeld] = useState<readonly Held[]>([])
   const { read, follow, again } = useTables()
@@ -226,8 +235,10 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
     latest.current = w.records
     for (const go of waiting.current.splice(0)) go()
   }, [w.records])
-  const shown = async (before: typeof w.records) => {
-    const sent = latest.current === before && new Promise<void>((go) => (waiting.current.push(go), setTimeout(go, 1000)))
+  const shown = async ({ tableId, id, made }: Held, before: typeof w.records) => {
+    // None come for another table, nor for a row that the section leaves out.
+    const here = tableId === own && (made || before?.some((row) => row.id === id))
+    const sent = here && latest.current === before && new Promise<void>((go) => (waiting.current.push(go), setTimeout(go, 1000)))
     await Promise.all([again(), sent])
   }
 
@@ -260,14 +271,23 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
     )
   const byId = (source: Source, cells: Readonly<Record<string, GristCell>>) => Object.fromEntries(Object.entries(cells).map(([name, cell]) => [idOf(source, name), cell]))
 
-  /** Shown at once, and until the document's own rows say it, or Grist refuses it. */
+  // One change after another, each shown before the next is written: over what the one before has left.
+  const turn = useRef<Promise<unknown>>(Promise.resolve())
+  const inTurn = <T,>(doIt: () => Promise<T>): Promise<T> => {
+    const done = turn.current.then(doIt)
+    turn.current = done.catch(() => {})
+    return done
+  }
+  /** Shown at once, and until the document's own rows say it, or Grist refuses it. `doIt` gives null when there was nothing to write: no rows come. */
   async function hold<T>(one: Held, doIt: () => Promise<T>): Promise<T> {
-    const before = latest.current
     setHeld((all) => [...all, one])
     try {
-      const done = await doIt()
-      await shown(before)
-      return done
+      return await inTurn(async () => {
+        const before = latest.current
+        const done = await doIt()
+        if (done !== null) await shown(one, before)
+        return done
+      })
     } catch (err) {
       // What someone else wrote, for the rest of the page too.
       await again()
@@ -276,27 +296,21 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
       setHeld((all) => all.filter((other) => other !== one))
     }
   }
-  // One change after another: the next is written over what the one before has saved.
-  const turn = useRef<Promise<unknown>>(Promise.resolve())
-  const inTurn = <T,>(doIt: () => Promise<T>): Promise<T> => {
-    const done = turn.current.then(doIt)
-    turn.current = done.catch(() => {})
-    return done
-  }
   // A new row's number, or the promise of it, by the one it is shown under meanwhile.
   const numbers = useRef(new Map<number, number | Promise<number>>())
   const numberOf = (row: Row) => numbers.current.get(row.id) ?? row.id
   /** Shows a new row at once. `doIt` gives its number. */
   const make = ({ tableId }: Source, cells: Readonly<Record<string, GristCell>>, doIt: () => Promise<number>) => {
     const meanwhile = -1 - numbers.current.size
-    const made = inTurn(doIt).then((id) => {
+    const made = hold({ tableId, id: meanwhile, cells, made: true }, async () => {
+      const id = await doIt()
       numbers.current.set(meanwhile, id)
       // The same object, which `hold` takes away.
       setHeld((all) => all.map((one) => (one.id === meanwhile ? Object.assign(one, { id }) : one)))
       return id
     })
     numbers.current.set(meanwhile, made)
-    return hold({ tableId, id: meanwhile, cells, made: true }, () => made)
+    return made
   }
   const create = (source: Source, cells: Readonly<Record<string, GristCell>>) => ops(source.tableId).create({ fields: byId(source, cells) }, { alert: false }).then((made) => [made].flat()[0]!.id)
   /** A row of the section from its cells, by their own column's id. */
@@ -307,37 +321,53 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
     const why = sourceOf(row).tableId === own && rule?.(row, rowAs(0, byId(main.source, cells)), knownOf(own))
     if (why) throw new Ruled(why)
   }
-  const put: FrameValue["put"] = async (row, cells) => {
+  // What the document has in place of a cell the page wrote: what was there, where Grist refused it, or what a formula of its column made of it.
+  const left = useRef(new WeakMap<GristCell, GristCell>())
+  const put: FrameValue["put"] = async (row, given) => {
     const source = sourceOf(row)
     const { tableId } = source
-    allow(row, cells)
-    const seen = Object.fromEntries(Object.keys(cells).map((name) => [idOf(source, name), row.cells[name] ?? EMPTY]))
-    const update = (id: number) => ops(tableId).update({ id, fields: byId(source, cells) }, { seen: { id, cells: seen }, alert: false }).then(() => id)
+    allow(row, given)
+    // The page's own: a row shown before Grist answers holds these very ones, not someone else's.
+    const cells = Object.fromEntries(Object.entries(given).map(([name, cell]) => [name, { ...cell }]))
+    const update = async (id: number) => {
+      const seen = Object.fromEntries(Object.keys(cells).map((name) => [idOf(source, name), left.current.get(row.cells[name]!) ?? row.cells[name] ?? EMPTY]))
+      const held = (cell: GristCell, name: string) => JSON.stringify([cell.kind, plain(cell, source.columns.get(name)?.type)])
+      if (Object.entries(cells).every(([name, cell]) => held(cell, name) === held(seen[idOf(source, name)]!, name))) return null
+      let now: Readonly<Record<string, GristCell>> = seen
+      try {
+        await ops(tableId).update({ id, fields: byId(source, cells) }, { seen: { id, cells: seen }, alert: false })
+        const cleaned = Object.keys(cells).some((name) => source.columns.get(name)?.formula)
+        now = (cleaned && (await w.fetchRows(tableId === own ? null : tableId).catch(() => null))?.find((one) => one.id === id)?.cells) || {}
+      } finally {
+        for (const [name, cell] of Object.entries(cells)) left.current.set(cell, now[idOf(source, name)] ?? cell)
+      }
+      return id
+    }
     const like = madeWith(row)
     // It may be there since, or on its way.
     const there = like ? holding(knownOf(tableId), Object.keys(like), row) : row
     if (there) {
       const id = numberOf(there)
-      return hold({ tableId, id: typeof id === "number" ? id : there.id, cells }, () => inTurn(async () => update(await id)))
+      return hold({ tableId, id: typeof id === "number" ? id : there.id, cells }, async () => update(await id))
     }
     // Grist's own way, `upsert`, is refused as soon as a rule hides a cell of the table: the row is looked for, then made.
     return make(source, { ...like, ...cells }, async () => {
       const find = async () => holding(rowsOf((await w.fetchRows(tableId)).sort((a, b) => a.id - b.id), source, [], () => {}), Object.keys(like!), row)?.id
       const id = await find()
-      if (id) return update(id)
+      if (id) return (await update(id)) ?? id
       const mine = await create(source, { ...like, ...cells })
       const first = await find()
       if (!first || first === mine) return mine
       // Someone else made it at the same moment: theirs came first, and stays.
       await ops(tableId).destroy(mine, { alert: false })
-      return update(first)
+      return (await update(first)) ?? first
     })
   }
-  /** `gone` is told as soon as Grist has deleted it. */
+  /** `gone`, the form's, is told as soon as Grist has deleted it. Until then the row stays: refused, the focus goes back to it. */
   const take = async (row: Row, name: string, gone?: () => void) => {
     const { tableId } = sourceOf(row)
     const id = await numberOf(row)
-    await hold({ tableId, id, cells: null }, () => ops(tableId).destroy(id, { alert: false }).then(gone))
+    await hold({ tableId, id, cells: gone ? {} : null }, () => ops(tableId).destroy(id, { alert: false }).then(gone))
     setNote({ text: t("deleted", { name }), gone: { tableId, id } })
   }
 
@@ -366,7 +396,7 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
       if (Form && source.tableId === own) {
         const values = await decide()
         // The form asks the rule itself, and once more whether to add it: a colleague may have, while it was filled in.
-        id = values ? await new Promise<number | null>((done) => setOpened({ id: "new", given: byId(source, cellsOf(source, values)), still: decide, done })) : null
+        id = values ? await new Promise<number | null>((done) => setOpened({ id: "new", name: t("newRow"), given: byId(source, cellsOf(source, values)), still: decide, done })) : null
       } else if (typeof given !== "function") {
         const cells = checked(given)
         id = await make(source, cells, () => create(source, cells))
@@ -396,13 +426,13 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
   const open = (row: Row) => {
     const id = select(row)
     const like = madeWith(row)
-    if (id && Form) void Promise.resolve(id).then((id) => setOpened({ id }), () => {})
+    if (id && Form) void Promise.resolve(id).then((id) => setOpened({ id, name: nameOf(row) }), () => {})
     else if (id === 0 && like)
       void change(async () => {
         const there = (now: readonly Row[]) => holding(now, Object.keys(like), row)
         // Someone has made it since, or the section's filter hides it.
         const made = there(rowsOf(await w.fetchRows(own), main.source, [], () => {}))
-        if (made && Form) setOpened({ id: made.id })
+        if (made && Form) setOpened({ id: made.id, name: nameOf(made) })
         else if (!made) void add(main.source, (now) => !there(now) && like)
       })
   }
@@ -411,6 +441,20 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
     setOpened(null)
   }
   const say: Heart["say"] = (text, choices) => setNote({ text, choices: choices && Object.entries(choices).map(([label, go]) => ({ label, go: () => void go() })) })
+  /** `put`, for the heart. Refused because someone changed the row, the page shows theirs, and one click writes the heart's all the same: over what they wrote, never over a newer. */
+  const putOrAsk: FrameValue["putOrAsk"] = async (row, cells) => {
+    try {
+      await put(row, cells)
+      return true
+    } catch (err) {
+      if (!(err instanceof GristWriteError) || err.reason !== "conflict") throw err
+      const theirs = new Map(err.cells.map(({ column, now }) => [column, now!]))
+      const seen = Object.entries(row.cells).map(([name, cell]) => [name, theirs.get(idOf(sourceOf(row), name)) ?? cell])
+      const again = () => void change(() => putOrAsk({ ...row, cells: Object.fromEntries(seen) }, cells))
+      setNote({ text: t("changed", { name: nameOf(row) }), refused: true, choices: [{ label: g("keepMine"), go: again }] })
+      return false
+    }
+  }
   const tableOf = ({ source, rows }: { source: Source; rows: readonly Row[] | null }): Table => ({
     rows,
     columns: source.columns,
@@ -429,8 +473,7 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
       change(async () => {
         const cells = cellsOf(sourceOf(row), given)
         if (Object.keys(cells).length < Object.keys(given).length || !(row.id || madeWith(row))) return false
-        await put(row, cells)
-        return true
+        return putOrAsk(row, cells)
       }).then(Boolean),
     remove: (row) => change(async () => Boolean(row.id) && (await take(row, nameOf(row)), true)).then(Boolean),
   })
@@ -456,12 +499,18 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
   const [roomy, setRoomy] = useState(false)
   if (told && !roomy) setRoomy(true)
   return (
-    <Frame value={{ tools, follow, table: (tableId) => tableOf(at(tableId)), own, text, nameOf, put, say: setNote, ask, refuse, list, refs }}>
+    <Frame value={{ count, tools, follow, table: (tableId) => tableOf(at(tableId)), own, text, nameOf, put, putOrAsk, say: setNote, ask, refuse, list, refs }}>
       <WidgetShell bare className="text-sm" aria-busy={(!w.records || !main.source.columns.size) && !known.error}>
         <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
-          <h1 className="mr-auto font-medium">{title}</h1>
-          <div ref={setTools} className="contents" />
-          {Object.keys(settings.all as object).length || Object.keys(instead).length ? <SettingsButton /> : null}
+          <div className="mr-auto flex items-baseline gap-2">
+            <h1 className="font-medium max-sm:has-[+p:not(:empty)]:sr-only">{title}</h1>
+            <p ref={setCount} className="text-xs text-muted-foreground empty:hidden" />
+          </div>
+          {/* Together: the settings' button never goes alone on a second line. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div ref={setTools} className="contents" />
+            {Object.keys(settings.all as object).length || Object.keys(instead).length ? <SettingsButton /> : null}
+          </div>
         </header>
         {known.error ? (
           <WidgetNote role="alert">{known.error}</WidgetNote>
@@ -509,7 +558,7 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
             rowId={opened.id}
             given={opened.given}
             code={code}
-            title={openedRow ? nameOf(openedRow) : opened.id === "new" ? t("newRow") : t("untitled")}
+            title={opened.name}
             columns={known}
             onClose={() => close(null)}
             onSaved={(id) => {
@@ -536,13 +585,16 @@ function Foot({ text, refused = false, focus = false, choices = [], className, c
   useEffect(() => void (focus && line.current?.focus()), [focus])
   return (
     <div ref={line} tabIndex={focus ? -1 : undefined} role={refused ? "alert" : "status"} className={cn("flex shrink-0 flex-wrap items-center gap-2 border-t px-3 py-2", className)}>
-      <p className={refused ? "min-w-40 flex-1 text-destructive" : "min-w-40 flex-1"}>{text}</p>
-      {choices.map(({ label, go }) => (
-        <Button key={label} variant="outline" size="sm" onClick={(e) => go(e.detail === 0)}>
-          {label}
-        </Button>
-      ))}
-      {children}
+      <p className={cn("min-w-48 flex-1", refused && "text-destructive")}>{text}</p>
+      {/* Together: under the text, where there is no room beside it. */}
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
+        {choices.map(({ label, go }) => (
+          <Button key={label} variant="outline" size="sm" onClick={(e) => go(e.detail === 0)}>
+            {label}
+          </Button>
+        ))}
+        {children}
+      </div>
     </div>
   )
 }

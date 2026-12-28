@@ -1,9 +1,9 @@
 {
   "slug": "attachment-viewer",
-  "version": "0.19.0",
-  "commit": "f155a36b93b9bf57b37393127dc4499685646e23",
-  "released": "2026-12-28T12:42:51.932Z",
-  "changes": "- An attached picture the browser can't draw (a TIFF, a damaged file) shows as a file with its type, not as a broken image.",
+  "version": "0.19.1",
+  "commit": "8c63c949713c23f4a01062114a88f933f7144dc8",
+  "released": "2026-12-28T18:00:07.820Z",
+  "changes": "No changes in this release.",
   "changed": "0.19.0",
   "changelog": "CHANGELOG.md",
   "columns": [
@@ -23,18 +23,18 @@
     }
   ],
   "files": [
-    "a/attachment-viewer-By5Ed3cp.js",
+    "a/attachment-viewer-kFEqHWtk.js",
     "a/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2",
     "a/geist-cyrillic-wght-normal-BEAKL7Jp.woff2",
     "a/geist-latin-ext-wght-normal-DC-KSUi6.woff2",
     "a/geist-latin-wght-normal-BgDaEnEv.woff2",
     "a/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
     "a/grist-plugin-api-0.1.6-805b172e.js",
-    "a/kit-BTyjcbGN.js",
+    "a/kit-C8Besm7T.js",
     "a/libs-YahGsZ_j.js",
     "a/rolldown-runtime-BLXQ4ufn.js",
-    "a/row-button-CTHxjtYW.js",
-    "a/several-CTFZ8_Xa.js",
+    "a/row-button-BpQKwsLX.js",
+    "a/several-dozXr3ol.js",
     "a/theme-C-CwRmPk.css"
   ]
 }

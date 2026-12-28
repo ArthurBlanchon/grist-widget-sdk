@@ -2,6 +2,12 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.19.1 (2026-12-28)
+
+### Patch Changes
+
+- 5db5396: A widget with no settings yet, saved in the document or returned to its address, still has none: since 0.19.0, Grist's sort and filter menu said that it was customized.
+
 ## 0.19.0 (2026-12-28)
 
 ### Patch Changes

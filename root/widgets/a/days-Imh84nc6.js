@@ -1,0 +1,1 @@
+import{Ut as e,Vt as t}from"./kit-C8Besm7T.js";var n=e=>[String(e.getFullYear()).padStart(4,`0`),...[e.getMonth()+1,e.getDate()].map(e=>String(e).padStart(2,`0`))].join(`-`);function r(){let n=t()?.timezone??Intl.DateTimeFormat().resolvedOptions().timeZone;return e({type:`DateTime:${n}`},new Date).slice(0,16)}var i=()=>r().slice(0,10);export{i as n,n as t};

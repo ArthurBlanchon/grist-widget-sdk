@@ -1,10 +1,10 @@
 {
   "slug": "record-selector",
-  "version": "0.19.0",
-  "commit": "f155a36b93b9bf57b37393127dc4499685646e23",
-  "released": "2026-12-28T12:42:51.949Z",
-  "changes": "- A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example.",
-  "changed": "0.19.0",
+  "version": "0.19.1",
+  "commit": "8c63c949713c23f4a01062114a88f933f7144dc8",
+  "released": "2026-12-28T18:00:07.833Z",
+  "changes": "- A widget with no settings yet, saved in the document or returned to its address, still has none: since 0.19.0, Grist's sort and filter menu said that it was customized.",
+  "changed": "0.19.1",
   "changelog": "CHANGELOG.md",
   "columns": [
     {
@@ -36,9 +36,9 @@
     "a/geist-latin-wght-normal-BgDaEnEv.woff2",
     "a/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
     "a/grist-plugin-api-0.1.6-805b172e.js",
-    "a/kit-BTyjcbGN.js",
+    "a/kit-C8Besm7T.js",
     "a/libs-YahGsZ_j.js",
-    "a/record-selector-CK0E-GZL.js",
+    "a/record-selector-C8SvRZOn.js",
     "a/rolldown-runtime-BLXQ4ufn.js",
     "a/theme-C-CwRmPk.css"
   ]

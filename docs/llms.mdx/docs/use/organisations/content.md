@@ -43,7 +43,6 @@ Policy are in them.
 | --- | --- |
 | `<slug>/v0/` | A widget's page: its newest release, which the next one replaces |
 | `a/` | The scripts, styles and fonts the widgets share. Every page loads its own from there, as `../../a/…`: keep it beside the widgets' folders, even to host one widget |
-| `<slug>/<version>/` | The releases before 0.18.0, about 330 MB in all. Only a document that names one needs it |
 
 Your copy changes only when you change it. `git pull` brings the newest
 release, and every document at a `v0/` address opens it from then on. A widget
@@ -68,20 +67,18 @@ Some requests still leave your servers, each from the user's browser:
 ### If your copy is from before 0.18.0 [#if-your-copy-is-from-before-0180]
 
 Each release then had a folder of its own, and your documents name one:
-`https://widgets.example.org/gantt/0.8.0/`. That folder stays as it is, and so do
-your documents, without any later fix. The first releases also load Grist's
-plugin API from `docs.getgrist.com`, and have no Content Security Policy.
+`https://widgets.example.org/gantt/0.8.0/`. In the branch, it is now a link to
+`v0`: after your next `git pull`, these documents open the newest release, with
+their address, their columns and their settings.
 
-To have those documents follow the newest release:
-
-1. Run `git pull`, and check that your server gives the files of `a/`.
-2. For each folder a document names, put a link to `v0` in its place:
-   ```bash
-   rm -r gantt/0.8.0 && ln -s v0 gantt/0.8.0
-   ```
-   The documents keep their address, their columns and their settings. Without
-   links on your server, copy `gantt/v0/` there, again after each pull. A
-   folder with a name of your own, such as `gantt/current/`, takes the same.
+- Check that your server follows links, and gives the files of `a/`. If it has
+  no links, copy `gantt/v0/` in place of `gantt/0.8.0`, again after each pull.
+- If you had already put a link or a copy there, git refuses to pull: run
+  `rm -r gantt/0.8.0 && git checkout -- gantt/0.8.0` for each, then pull.
+- To keep an old release as it was, copy its folder elsewhere before you pull,
+  and put it back in place of the link. It gets no later fix, and the first ones
+  also load Grist's plugin API from `docs.getgrist.com`, and have no Content
+  Security Policy.
 
 Pasting the new address in a document works too, but Grist then asks for its
 columns and its settings again.

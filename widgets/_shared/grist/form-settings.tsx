@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 
-import { useGrist, useMessages, type GristColumnInfo } from "grist-widget-sdk"
+import { useGrist, useMessages, type GristColumnInfo, type GristRow } from "grist-widget-sdk"
 
 import type { Field } from "./fields"
 import { formMessages } from "./form-messages"
@@ -59,10 +59,12 @@ export type TableColumns = { columns: ReadonlyMap<string, GristColumnInfo>; read
 
 /**
  * The table's columns by id: their types, names and options. Read again when
- * `version` changes, and after each write: Grist gives a new column its type
- * with its first value.
+ * the rows have other columns, or cells of another kind: one was renamed in
+ * Grist, or given another type. And when `asked` changes, and after each write:
+ * Grist gives a new column its type with its first value.
  */
-export function useTableColumns(listColumns: (tableId: string) => Promise<GristColumnInfo[]>, tableId: string | null | undefined, version: unknown = 0): TableColumns {
+export function useTableColumns(listColumns: (tableId: string) => Promise<GristColumnInfo[]>, tableId: string | null | undefined, asked: unknown = 0): TableColumns {
+  const version = `${asked} ${columnsIn(useGrist().records)}`
   const g = useMessages(formMessages)
   const writing = useGrist().actionStatus === "running"
   const [read, setRead] = useState<{ tableId: string; version: unknown; columns: ReadonlyMap<string, GristColumnInfo> } | null>(null)
@@ -79,6 +81,12 @@ export function useTableColumns(listColumns: (tableId: string) => Promise<GristC
   }, [listColumns, tableId, version, writing])
   const known = read?.tableId === tableId ? read : null
   return { columns: known?.columns ?? NO_COLUMNS, reading: known?.version !== version, error: known?.columns.size === 0 ? g("noColumns") : null }
+}
+
+/** What the rows say of their columns: the ids, each with the kind of its first cell that isn't empty. The first hundred do: a cell is read when it is looked at. */
+function columnsIn(rows: readonly GristRow[] | null) {
+  const first = rows?.slice(0, 100) ?? []
+  return Object.keys(first[0]?.cells ?? {}).map((id) => `${id} ${first.find(({ cells }) => cells[id]?.kind !== "empty")?.cells[id]?.kind}`)
 }
 
 const NO_COLUMNS: ReadonlyMap<string, GristColumnInfo> = new Map()

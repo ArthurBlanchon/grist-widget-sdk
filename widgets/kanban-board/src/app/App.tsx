@@ -734,8 +734,8 @@ function useBoardColumns(): ListItem[] {
   const t = useMessages(messages)
   const { table, statusColumn, choices, styles, refPending, refUnread } = useStatuses()
   const { order, colours } = settings.read(w.widgetOptions).board
-  // Until the table's columns are read, and a Reference's rows, their order isn't known.
-  if (table.reading || (refPending && !refUnread)) return []
+  // Until the Status column is read, and a Reference's rows, their order isn't known.
+  if ((table.reading && !statusColumn) || (refPending && !refUnread)) return []
   const columns = columnsOf(order, choices, (w.mappedRecords ?? []).map((row) => groupText(row.cells.Status, statusColumn)))
   return columns.map((id) => ({ id, name: id || t("noStatus"), dot: columnPaint(id, { styles, columns, colours }).dot }))
 }

@@ -185,7 +185,7 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
     page.addEventListener("pointerenter", enter)
     return () => page.removeEventListener("pointerenter", enter)
   }, [again])
-  const known = useTableColumns(w.listColumns, w.currentTableId, `${opened?.id} ${entered} ${Object.keys(w.records?.[0]?.cells ?? {})}`)
+  const known = useTableColumns(w.listColumns, w.currentTableId, `${opened?.id} ${entered}`)
 
   // The columns the code asked for and didn't find, "Orders.Delivery"; and those a person chose in their place.
   const [missed, setMissed] = useState<ReadonlySet<string>>(new Set())

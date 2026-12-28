@@ -7,7 +7,7 @@ were run from another folder, and not again since they were moved here.
 
 What it tries: each widget from its address and saved in the document, in
 Grist 1.7.23 and 1.7.10; updates and returns; documents of older releases; a
-difficult table, line by line; a mouse, a finger and the keyboard in Chromium,
+difficult table, line by line; the mouse and the keyboard in Chromium,
 Firefox and WebKit; the reloads.
 
 1. The SDK built, `docker` running, and three browsers served by Playwright on

@@ -72,7 +72,7 @@ Start with `pnpm new-widget <slug>`; write `SPEC.md` before code.
 Real Grist: `pnpm e2e:grist widgets/<slug> --build --axe --themes --standard`.
 On `main`, CI compares each widget with its last release: when pixels
 changed, open `<slug>-diff.png`; fix it unless intended.
-Previews: `pnpm preview <slug> [--target local|grist|static|claude-artifact]`, `pnpm preview:shots` (`scripts/preview/README.md`).
+Show each change live: the `widget-preview` skill.
 
 ## Versions
 

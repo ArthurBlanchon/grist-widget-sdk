@@ -7,7 +7,7 @@ proof: a release is checked in a real Grist (`pnpm e2e:grist`, ADR 0002).
 
 ```sh
 pnpm preview <widget> [--target <name>] [the target's options]
-pnpm preview:shots [url]   # light and dark, laptop and phone
+pnpm preview:shots [url]   # light and dark, laptop and phone; also a page of a Grist document
 ```
 
 ## How it fits
@@ -33,12 +33,13 @@ pnpm preview:shots [url]   # light and dark, laptop and phone
 | `static` | Keeps the folder for any host; `--publish "<command>"` runs after each build, `{dir}` standing for the folder; `--once` builds once. |
 | `claude-artifact` | One claude.ai artifact for every widget, fed through its database, built apart (`.preview/claude-artifact/`) with its code and assets inlined; the workflow is the `widget-preview` skill. |
 
-`grist` takes `--doc <the document's URL>`, and `--once` to build once. The key
-is `GRIST_API_KEY`, of an owner of the document; without one, the requests go
-with none, for an environment whose proxy adds it. The widget has to be on a
-page already, from its address. From the first build the document holds it, as
-if someone had saved it there: its mapping, its settings and its access stay.
-It needs Grist 1.7.22 or later. Use a document made for previews, as its
+`grist` takes `--doc <the document's URL>`, by default `GRIST_PREVIEW_DOC`,
+and `--once` to build once. The key is `GRIST_API_KEY`, of an owner of the
+document; without one, the requests go with none, for an environment whose
+proxy adds it (`preview:shots` signs in that way only). The widget has to be
+on a page already, from its address. From the first build the document holds
+it, as if someone had saved it there: its mapping, its settings and its access
+stay. It needs Grist 1.7.22 or later. Use a document made for previews, as its
 history is cut to the last ten actions. A widget without `saved:` in its
 `SPEC.md` needs another target.
 

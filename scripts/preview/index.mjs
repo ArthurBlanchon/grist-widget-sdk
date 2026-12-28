@@ -8,7 +8,9 @@
 // how to add one. A preview, not a proof: a release is still checked in a
 // real Grist (`pnpm e2e:grist`, ADR 0002).
 
+import { execFileSync } from "node:child_process"
 import { existsSync } from "node:fs"
+import { fileURLToPath } from "node:url"
 
 const args = process.argv.slice(2)
 const at = args.indexOf("--target")
@@ -19,6 +21,10 @@ const file = new URL(`./targets/${target}.mjs`, import.meta.url)
 if (!/^[a-z0-9-]+$/.test(target ?? "") || !existsSync(file)) {
   console.error(`pnpm preview: no target "${target ?? ""}" in scripts/preview/targets/`)
   process.exit(2)
+}
+// A widget is built on the SDK's build, which a new checkout doesn't have.
+if (!existsSync(new URL("../../packages/core/dist", import.meta.url))) {
+  execFileSync("pnpm", ["--filter", "grist-widget-sdk", "build"], { cwd: fileURLToPath(new URL("../..", import.meta.url)), stdio: "inherit" })
 }
 const { run } = await import(file.href)
 await run(args)

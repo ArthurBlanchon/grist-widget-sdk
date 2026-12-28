@@ -9,6 +9,7 @@
  * while they hold a page: going back only takes the page out.
  */
 import { columnKeeper } from "../sdk/runtime/kept-columns"
+import { COLUMNS_KEY } from "../sdk/runtime/options-version"
 import type { Offer } from "../sdk/runtime/runtime"
 import type { GristContextValue } from "../sdk/use-grist"
 import { parseDeployPath } from "./deploy-path"
@@ -106,8 +107,8 @@ export async function newerVersions(asks: boolean, address = PAGE.address, versi
  */
 async function rewrite({ runtime, api }: GristContextValue, html?: string, address = PAGE.address, alone = false): Promise<void> {
   const reads = runtime.options.requiredAccess !== "full"
-  // Others can read what is kept: nothing for a widget that never asks for its columns.
-  const kept = reads && runtime.asksColumns ? await columnKeeper() : null
+  // Others can read what is kept: nothing for a widget that never asks for its columns, and what was kept before goes.
+  const kept = !reads ? null : runtime.asksColumns ? await columnKeeper() : (options: object | null | undefined) => ({ ...options, [COLUMNS_KEY]: undefined })
   const actions = (await widgetPlaces()).flatMap((place) => {
     const { id, options, view } = place
     if (place.kind !== (PAGE.at ? "creator" : "custom")) return []

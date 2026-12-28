@@ -811,7 +811,7 @@ export const GanttProvider: FC<GanttProviderProps> = ({ range, from, to, opensOn
             // at the view's height: the timeline below stayed blank and grey.
             gridTemplateRows: "minmax(max-content, auto)",
             // What takes the focus comes out from under the header and the sidebar. Not while the mouse holds
-            // a bar: Safari scrolls the chart to bring the mouse out from there too, and the bar goes with it.
+            // a bar: WebKit scrolls the chart to bring the mouse out from there too, and the bar goes with it.
             scrollPadding: dragging ? undefined : `${HEADER_HEIGHT}px 1rem 0 ${sidebarWidth + 8}px`,
           } as CSSProperties
         }

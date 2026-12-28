@@ -1,8 +1,0 @@
-{
-  "slug": "gantt",
-  "version": "0.6.0",
-  "commit": "1cf08a1c17b5255e00e74220080cbc955f8a8a3d",
-  "released": "2026-12-21T10:50:17.841Z",
-  "changes": "- The messages around the chart (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- When the chart opens, today stays where it belongs, a quarter into the view: it could open a pixel or so off while the page around the widget was still settling.\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works.",
-  "changelog": "CHANGELOG.md"
-}

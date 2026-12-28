@@ -1,8 +1,8 @@
 {
   "slug": "mermaid-diagram",
-  "version": "0.19.0",
-  "commit": "f155a36b93b9bf57b37393127dc4499685646e23",
-  "released": "2026-12-28T12:42:51.947Z",
+  "version": "0.19.1",
+  "commit": "8c63c949713c23f4a01062114a88f933f7144dc8",
+  "released": "2026-12-28T18:00:07.831Z",
   "changes": "No changes in this release.",
   "changed": "0.18.0",
   "changelog": "CHANGELOG.md",
@@ -43,7 +43,7 @@
     "a/geist-latin-wght-normal-BgDaEnEv.woff2",
     "a/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
     "a/grist-plugin-api-0.1.6-805b172e.js",
-    "a/kit-BTyjcbGN.js",
+    "a/kit-C8Besm7T.js",
     "a/lib-4M5705yS.js",
     "a/lib-7nQ5Ng6P.js",
     "a/lib-7pH3781W.js",
@@ -141,7 +141,7 @@
     "a/lib-t7Cfw-_k.js",
     "a/lib-x_sqDUg3.js",
     "a/libs-YahGsZ_j.js",
-    "a/mermaid-diagram-D5aDAoDd.js",
+    "a/mermaid-diagram-_4VuBnpp.js",
     "a/rolldown-runtime-BLXQ4ufn.js",
     "a/theme-C-CwRmPk.css"
   ]

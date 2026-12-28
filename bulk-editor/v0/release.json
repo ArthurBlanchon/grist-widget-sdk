@@ -1,9 +1,9 @@
 {
   "slug": "bulk-editor",
-  "version": "0.19.0",
-  "commit": "f155a36b93b9bf57b37393127dc4499685646e23",
-  "released": "2026-12-28T12:42:51.934Z",
-  "changes": "- A column renamed in Grist, or given another type, while a widget is open is followed at once: its field in a form no longer turns empty, and the first screen no longer refuses it.\n- A document set to US dollars in another country's language, French for example, shows its amounts in dollars, as Grist does. A widget wrote them in euros, and a form refused \"5 $\".\n- A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example.",
+  "version": "0.19.1",
+  "commit": "8c63c949713c23f4a01062114a88f933f7144dc8",
+  "released": "2026-12-28T18:00:07.821Z",
+  "changes": "No changes in this release.",
   "changed": "0.19.0",
   "changelog": "CHANGELOG.md",
   "columns": [
@@ -17,14 +17,14 @@
   ],
   "files": [
     "a/actions-Dlc0sXk_.js",
-    "a/bulk-editor-BtfF21hx.js",
+    "a/bulk-editor-yJKE556d.js",
     "a/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2",
     "a/geist-cyrillic-wght-normal-BEAKL7Jp.woff2",
     "a/geist-latin-ext-wght-normal-DC-KSUi6.woff2",
     "a/geist-latin-wght-normal-BgDaEnEv.woff2",
     "a/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
     "a/grist-plugin-api-0.1.6-805b172e.js",
-    "a/kit-BTyjcbGN.js",
+    "a/kit-C8Besm7T.js",
     "a/libs-YahGsZ_j.js",
     "a/rolldown-runtime-BLXQ4ufn.js",
     "a/theme-C-CwRmPk.css"

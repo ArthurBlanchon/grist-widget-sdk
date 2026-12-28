@@ -1,8 +1,0 @@
-{
-  "slug": "kanban-board",
-  "version": "0.16.2",
-  "commit": "eca8b4e18322ccf96628d8f22f86df2a47f1dd46",
-  "released": "2026-12-22T09:06:07.544Z",
-  "changes": "- The demo shows links with a label: its Link column has Grist's HyperLink cell format, so a cell written as a label then its address (\"Venue https://example.com/venue\") shows \"Venue\" as the link on the card. Nothing changes in the widget itself.",
-  "changelog": "CHANGELOG.md"
-}

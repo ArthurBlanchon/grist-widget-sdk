@@ -458,26 +458,27 @@ export function useRefOptions(columns: readonly GristColumnInfo[], asked?: unkno
 /**
  * A row with all its columns, each read by its real type: Grist sends only the
  * mapped columns of a section, and the widget may not say their types. Its table is read once, not at each
- * move of the cursor, and again when the section's rows change. `gone`: the
- * table was read, and has no such row.
+ * move of the cursor, and again when the section's rows change. `columns`: as
+ * they were with it, whatever is renamed in Grist meanwhile, which costs no
+ * more than the row. `gone`: the table was read, and has no such row.
  */
-export function useTableRow(rowId: number | null | undefined): { row: GristRow | null; gone: boolean; error: string | null } {
-  const { fetchRows, currentTableId: tableId, records } = useGrist()
-  const [read, setRead] = useState<{ tableId: string; rows: ReadonlyMap<number, GristRow>; error: string | null } | null>(null)
+export function useTableRow(rowId: number | null | undefined): { row: GristRow | null; columns: ReadonlyMap<string, GristColumnInfo> | null; gone: boolean; error: string | null } {
+  const { fetchRows, listColumns, currentTableId: tableId, records } = useGrist()
+  const [read, setRead] = useState<{ tableId: string; rows: ReadonlyMap<number, GristRow>; columns: ReadonlyMap<string, GristColumnInfo> | null; error: string | null } | null>(null)
   const wanted = typeof rowId === "number"
   useEffect(() => {
     if (!tableId || !wanted) return
     let live = true
-    fetchRows(tableId).then(
-      (rows) => live && setRead({ tableId, rows: new Map(rows.map((row) => [row.id, row])), error: null }),
+    Promise.all([fetchRows(tableId), listColumns(tableId)]).then(
+      ([rows, columns]) => live && setRead({ tableId, rows: new Map(rows.map((row) => [row.id, row])), columns: new Map(columns.map((column) => [column.colId, column])), error: null }),
       // The rows already read stay.
-      (err: unknown) => live && setRead((was) => ({ tableId, rows: was?.tableId === tableId ? was.rows : new Map(), error: gristErrorText(err) })),
+      (err: unknown) => live && setRead((was) => ({ ...(was?.tableId === tableId ? was : { tableId, rows: new Map(), columns: null }), error: gristErrorText(err) })),
     )
     return () => {
       live = false
     }
-  }, [fetchRows, tableId, wanted, records])
+  }, [fetchRows, listColumns, tableId, wanted, records])
   const own = read?.tableId === tableId ? read : null
   const row = (wanted && own?.rows.get(rowId)) || null
-  return { row, gone: Boolean(wanted && own && !own.error && !row), error: own?.error ?? null }
+  return { row, columns: own?.columns ?? null, gone: Boolean(wanted && own && !own.error && !row), error: own?.error ?? null }
 }

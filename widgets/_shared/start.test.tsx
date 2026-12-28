@@ -80,6 +80,29 @@ async function typed(value: string, meanwhile?: () => void) {
   return box as HTMLInputElement
 }
 
+it("saves what was typed for a row that someone takes out of the view meanwhile, and never gives it to the next one", async () => {
+  const { emulator, rows } = framed(({ rows }) => <Box row={rows.find((row) => row.State !== "Absent")!} column="Hours" />)
+  fireEvent.change(await screen.findByLabelText("Hours, Ana"), { target: { value: "5" } })
+  act(() => emulator.mutate.updateRow("Presences", 1, { State: "Absent" }))
+  const next = await screen.findByLabelText("Hours, Bea")
+  expect(next).toHaveProperty("value", "7")
+  fireEvent.blur(next)
+  await waitFor(() => expect(rows()).toMatchObject([{ Hours: 5 }, { Hours: 7 }]))
+})
+
+it("drops a date half typed when someone takes its row out of the view: the year 2 is 2026's first figure", async () => {
+  const doc = document()
+  const day = Date.UTC(2026, 1, 17) / 1000
+  Object.assign(doc.tables.Presences.columns, { Day: { type: "Date" } })
+  doc.tables.Presences.rows.forEach((row) => Object.assign(row, { Day: day }))
+  const { emulator } = renderWithGrist(<WidgetFrame title="Presences" settings={settings} rowName="Person" heart={({ rows }) => <Box row={rows.find((row) => row.State !== "Absent")!} column="Day" />} />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+  fireEvent.change(await screen.findByLabelText("Day, Ana"), { target: { value: "0002-02-17" } })
+  act(() => emulator.mutate.updateRow("Presences", 1, { State: "Absent" }))
+  await screen.findByLabelText("Day, Bea")
+  await later(300)
+  expect(emulator.state.tables.get("Presences")!.rows).toMatchObject([{ Day: day }, { Day: day }])
+})
+
 it("asks before it writes over someone else's value, and one click takes theirs", async () => {
   const { emulator, rows } = framed(({ rows }) => <Box row={rows[0]!} column="Hours" />)
   const box = await typed("5", () => emulator.mutate.updateRow("Presences", 1, { Hours: 6 }))
@@ -92,6 +115,43 @@ it("asks before it writes over someone else's value, and one click takes theirs"
   await later(300)
   expect(screen.queryByRole("button", { name: /theirs/ })).toBeNull()
   expect(rows()[0]!.Hours).toBe(6)
+})
+
+it("shows someone else's change in place of the heart's, and one click writes the heart's over that one, never over a newer", async () => {
+  const { rows } = framed(({ rows, write }) => <button onClick={() => void write(rows[0]!, { Hours: 5 })}>{`${rows[0]!.Hours} hours`}</button>)
+  const theirs = (Hours: number) => (rows()[0]!.Hours = Hours)
+  const button = await screen.findByText("8 hours")
+  // The page isn't told: their change is on its way.
+  theirs(6)
+  fireEvent.click(button)
+  const keep = () => screen.findByRole("button", { name: "Keep mine" })
+  await keep()
+  screen.getByText("Someone else has just changed “Ana”: this is their version.")
+  theirs(7)
+  fireEvent.click(await keep())
+  expect(screen.queryByRole("alert")).toBeNull()
+  await keep()
+  expect(rows()[0]!.Hours).toBe(7)
+  fireEvent.click(await keep())
+  await waitFor(() => expect(rows()[0]!.Hours).toBe(5))
+  expect(screen.queryByRole("alert")).toBeNull()
+})
+
+it("writes one quick change after another, never taking the person's own for someone else's", async () => {
+  const { emulator, rows } = framed(({ rows, write }) => <button onClick={() => void write(rows[0]!, { Hours: rows[0]!.Hours + 1 })}>{`${rows[0]!.Hours} hours`}</button>)
+  // The first is changed by the column's own formula, the second refused by a rule.
+  emulator.state.tables.get("Presences")!.columns.Hours!.formula = "20 if value == 9 else value"
+  let hours = 8
+  const write = (value: number) => {
+    if (value === 10) throw new Error("Blocked by table update access rules")
+    hours = value === 9 ? 20 : value
+  }
+  Object.defineProperty(rows()[0]!, "Hours", { enumerable: true, get: () => hours, set: write })
+  const button = await screen.findByText("8 hours")
+  for (let click = 0; click < 3; click++) fireEvent.click(button)
+  await later(2000)
+  expect(rows()[0]!.Hours).toBe(11)
+  expect(screen.queryByRole("button", { name: "Keep mine" })).toBeNull()
 })
 
 it("writes nothing before the answer to the heart's question", async () => {
@@ -191,7 +251,7 @@ async function mapped(heart: (props: Heart) => ReactNode, mappings: Record<strin
     },
   })
   emulator.setColumnMappings(mappings)
-  return { rows: () => emulator.state.tables.get("Tasks")!.rows }
+  return { emulator, rows: () => emulator.state.tables.get("Tasks")!.rows }
 }
 
 it("never takes a column of the table for the declared one of that name that nobody mapped", async () => {
@@ -215,6 +275,47 @@ it("calls a row by the first column the widget declares, and leaves the table's 
   expect(await screen.findByLabelText("Kind")).toHaveProperty("value", "Not it")
   // Grist sends a widget the columns it maps alone: the page doesn't ask for the others.
   expect(screen.queryByText(/needs the column/)).toBeNull()
+})
+
+it("follows a declared column that is renamed, mapped to another, then deleted, a row kept from before too", async () => {
+  const seen: string[] = []
+  let kept: Heart["rows"][number]
+  const { emulator, rows } = await mapped(
+    ({ rows, write }) => {
+      const row = rows[0]!
+      seen.push(`${row.Who}, ${row.cells.Who!.kind}`)
+      return (
+        <>
+          <button onClick={() => void (kept = row)}>{`take ${row.Who || "nobody"}`}</button>
+          <button onClick={() => void write(kept, { Who: `${kept.Who}!` })}>drop</button>
+        </>
+      )
+    },
+    { Title: "Task", Who: "Owner" },
+  )
+  // Grist sends the rows and the new mapping before the page can read the table's columns again.
+  const become = (action: unknown[], Who: string | null) =>
+    act(() => {
+      emulator.apply([action])
+      emulator.setColumnMappings({ Title: "Task", Who } as Record<string, string>)
+    })
+  fireEvent.click(await screen.findByText("take Ana"))
+  become(["RenameColumn", "Tasks", "Owner", "Boss"], "Boss")
+  await later(300)
+  expect(new Set(seen)).toEqual(new Set(["Ana, text"]))
+  fireEvent.click(screen.getByText("drop"))
+  fireEvent.click(await screen.findByText("take Ana!"))
+  expect(rows()[0]).toMatchObject({ Boss: "Ana!" })
+
+  become(["UpdateRecord", "Tasks", 1, { Notes: "" }], "Notes")
+  await screen.findByText("take nobody")
+  fireEvent.click(screen.getByText("drop"))
+  await screen.findByRole("button", { name: "Keep mine" })
+  expect(rows()[0]).toMatchObject({ Boss: "Ana!", Notes: "" })
+
+  become(["RemoveColumn", "Tasks", "Notes"], null)
+  await later(300)
+  expect(seen.at(-1)).toBe("undefined, empty")
 })
 
 it("gives a column mapped to two names under both", async () => {

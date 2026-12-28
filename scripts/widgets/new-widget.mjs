@@ -3,8 +3,9 @@
 //
 // Starts a catalog widget in widgets/<slug>/: its package, configuration
 // (one line each onto widgets/_shared/), a SPEC.md to fill in first, an App
-// with its declaration, English and French messages, a smoke test and a
-// first acceptance test. Then: write the spec, then the code, then
+// with its declaration and a page that works (the shared frame around a list,
+// each row opened in its form), English and French messages, a smoke test and
+// a first acceptance test. Then: write the spec, then the code, then
 // `node scripts/widgets/check-widgets.mjs <slug>` (widgets/AGENTS.md).
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
@@ -48,8 +49,9 @@ slug: ${slug}
 title: ${title}
 category: ${category}
 status: draft
-access: read table
-bundle-kb: 165
+access: full
+csp: connect-src grist; object-src blob:
+bundle-kb: 185
 ---
 
 # ${title}
@@ -66,11 +68,14 @@ TODO: who uses it, for what, and what Grist does without it.
 
 ## Access
 
-\`read table\`: TODO (say why if it becomes \`full\`).
+\`full\`: the form writes the row, and its files are on the document's own
+server, which \`csp\` allows. TODO: \`read table\`, without the frame, if the
+widget only reads.
 
 ## Acceptance criteria
 
-- **AC-1** Given a row, when the widget opens, its title is shown.
+- **AC-1** Given rows, each is shown by its title, and a click opens it in its
+  form.
 
 ## Standard criteria
 
@@ -105,17 +110,26 @@ export const demo: GristWidgetDemo = {
 
 export const messages = defineMessages({
   en: {
-    empty: "Select a row.",
+    title: ${JSON.stringify(title)},
   },
   fr: {
-    empty: "Sélectionnez une ligne.",
+    title: ${JSON.stringify(title)},
   },
 })
 `,
-    "src/app/App.tsx": `import { defineGristWidget, useMessages } from "grist-widget-sdk"
+    "src/app/App.tsx": `import { useState } from "react"
 
+import { defineGristWidget, useMessages } from "grist-widget-sdk"
+
+import { WidgetFrame, type Heart } from "@shared/grist/frame"
+import { frameMessages } from "@shared/grist/frame-messages"
+import { RecordSheet } from "@shared/grist/record-sheet"
+import { defineSettings, formFields } from "@shared/grist/settings"
+import { settingsView } from "@shared/grist/settings-view"
 import { LOCALES } from "@shared/i18n"
 import { reportUrl } from "@shared/report-url"
+import { Button } from "@shared/ui/button"
+import { RowButton } from "@shared/ui/row-button"
 
 import { messages } from "./messages"
 
@@ -124,32 +138,50 @@ export const widget = defineGristWidget({
   description: "TODO: what it does, in one sentence.",
   reportUrl: reportUrl(),
   languages: LOCALES,
-  requiredAccess: "read table",
+  requiredAccess: "full",
   columns: [{ name: "Title", type: "Text" }],
 })
 
+export const settings = defineSettings(messages, { form: formFields() })
+export const Settings = settingsView(settings)
+
 export default function App() {
-  const w = widget.useGrist()
-  const t = useMessages(messages)
+  return <WidgetFrame title={useMessages(messages)("title")} settings={settings} form={RecordSheet} heart={List} />
+}
+
+/** The heart: here a list. Write the spec's in its place; what it is given is at the top of widgets/_shared/grist/frame.tsx. */
+function List({ rows, text, open }: Heart<typeof settings.all>) {
+  const t = useMessages(frameMessages)
+  const [shown, setShown] = useState(100)
   return (
-    <main className="flex h-svh flex-col gap-3 bg-background p-4 text-foreground">
-      <h1 className="text-lg font-medium">{w.mappedRecord?.Title ?? t("empty")}</h1>
-    </main>
+    <>
+      {rows.slice(0, shown).map((row) => (
+        <RowButton key={row.id} onClick={() => open(row)} className="rounded-lg border p-3">
+          {text(row, "Title") || t("untitled")}
+        </RowButton>
+      ))}
+      {rows.length > shown ? (
+        <Button variant="outline" onClick={() => setShown(shown + 100)}>
+          {t("more")}
+        </Button>
+      ) : null}
+    </>
   )
 }
 `,
     "src/app/App.test.tsx": `import "@testing-library/jest-dom/vitest"
 import { afterEach, expect, it } from "vitest"
-import { cleanup, expectVolume, renderWithGrist, screen, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
+import { cleanup, expectVolume, fireEvent, renderWithGrist, screen, VOLUME_TIMEOUT_MS } from "grist-widget-sdk/emulator/testing"
 
 import App, { widget } from "./App"
 import { demo } from "./demo"
 
 afterEach(() => cleanup())
 
-it("AC-1 shows the row's title", async () => {
+it("AC-1 shows each row by its title, and opens it in its form", async () => {
   renderWithGrist(<App />, { widget, rows: [{ Title: "First" }] })
-  expect(await screen.findByRole("heading", { name: "First" })).toBeInTheDocument()
+  fireEvent.click(await screen.findByRole("button", { name: "First" }))
+  expect(await screen.findByLabelText("Title")).toHaveValue("First")
 })
 
 // AC-keyboard, AC-narrow and AC-readonly are checked in a real Grist (e2e-grist --standard).

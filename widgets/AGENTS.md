@@ -38,8 +38,8 @@ Start with `pnpm new-widget <slug>`; write `SPEC.md` before code.
 
 ## Code rules
 
-- **UI from `@shared/ui/*` and `@shared/grist/*` only.** A new widget's page
-  is `@shared/grist/frame`; `@shared/frame` is the Gantt's alone.
+- **UI from `@shared/ui/*` and `@shared/grist/*` only.** A new widget's page:
+  `@shared/grist/frame`, or `WidgetShell` if it only reads.
   A component is missing: `pnpm dlx shadcn add <name>`, in `_shared/`.
 - **No colour, pixel size or arbitrary Tailwind value** outside tests and
   `demo.ts`: the theme (`@shared/theme.css`) holds them.

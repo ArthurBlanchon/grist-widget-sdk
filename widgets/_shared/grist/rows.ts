@@ -59,7 +59,8 @@ export function rowsOf(raw: readonly GristRow[], source: Source, held: readonly 
   for (const [name, { colId }] of source.columns) names.set(colId, [...(names.get(colId) ?? []), name])
   const fields = new Map([...source.columns].map(([name, column]) => [name, fieldOf(column)]))
   // Behind each row and its cells: asked only for what they don't have. A column's name begins with a capital, what a library looks for ("then", "toJSON") doesn't.
-  const absent = new Proxy({}, { get: (_, name) => void (typeof name === "string" && /^\p{Lu}/u.test(name) && missed(name)) })
+  const behind = (none?: GristCell) => new Proxy({}, { get: (_, name) => (typeof name === "string" && /^\p{Lu}/u.test(name) ? (missed(name), none) : undefined) })
+  const [noValue, noCell] = [behind(), behind(EMPTY)]
   const mine = held.filter(({ tableId }) => tableId === source.tableId)
   const blank = Object.fromEntries([...source.columns.values()].map(({ colId }) => [colId, EMPTY]))
   const made = mine.filter((one) => one.made && !raw.some(({ id }) => id === one.id)).map(({ id }) => ({ id, cells: blank }))
@@ -75,7 +76,7 @@ export function rowsOf(raw: readonly GristRow[], source: Source, held: readonly 
     }
     for (const one of now) Object.assign(cells, one.cells)
     const values = Object.fromEntries(Object.entries(cells).map(([name, cell]) => [name, plain(cell, fields.get(name)?.type)]))
-    return [{ __proto__: absent, ...values, id, cells: { __proto__: absent, ...cells }, [OF]: source } as unknown as Row]
+    return [{ __proto__: noValue, ...values, id, cells: { __proto__: noCell, ...cells }, [OF]: source } as unknown as Row]
   })
 }
 
@@ -105,7 +106,7 @@ export function holding(rows: readonly Row[], names: readonly string[], like: Re
   let list = lists.get(`${names}`)
   if (!list) {
     lists.set(`${names}`, (list = new Map()))
-    for (const row of rows) if (!list.has(value(row)) && !names.some((name) => ["hidden", "error", "misfit"].includes(row.cells[name]?.kind ?? "error"))) list.set(value(row), row)
+    for (const row of rows) if (!list.has(value(row)) && !names.some((name) => ["hidden", "error", "misfit"].includes(Object.hasOwn(row.cells, name) ? row.cells[name]!.kind : "error"))) list.set(value(row), row)
   }
   return list.get(value(like))
 }

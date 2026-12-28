@@ -445,22 +445,18 @@ const STILL = { draggable: { measure: () => ({ top: 0, left: 0, bottom: 0, right
 type GanttFeatureItemProps = GanttFeature & {
   /** When the next bar on the same line starts. */
   nextAt?: Date;
+  onTake: (id: string) => void;
   onMove: (id: string, startDate: Date, endDate: Date) => void;
   onOpen: (id: string) => void;
 };
 
-const GanttFeatureItem: FC<GanttFeatureItemProps> = ({ onMove, onOpen, nextAt, ...feature }) => {
+type Dates = Pick<GanttFeature, "startAt" | "endAt">;
+
+const GanttFeatureItem: FC<GanttFeatureItemProps> = ({ onTake, onMove, onOpen, nextAt, ...feature }) => {
   const gantt = useContext(GanttContext);
-  const [startAt, setStartAt] = useState<Date>(feature.startAt);
-  const [endAt, setEndAt] = useState<Date>(feature.endAt);
-  // The bar's own dates are a drag's: when the row's change, it takes them.
-  const dates = `${feature.startAt.getTime()} ${feature.endAt.getTime()}`;
-  const [taken, setTaken] = useState(dates);
-  if (taken !== dates) {
-    setTaken(dates);
-    setStartAt(feature.startAt);
-    setEndAt(feature.endAt);
-  }
+  // The dates the mouse gives the bar, as long as it holds it: whatever its row's become meanwhile.
+  const [held, setHeld] = useState<Dates | null>(null);
+  const { startAt, endAt } = held ?? feature;
 
   const offset = getOffset(gantt, startAt);
   const end = getEnd(gantt, endAt);
@@ -472,12 +468,14 @@ const GanttFeatureItem: FC<GanttFeatureItemProps> = ({ onMove, onOpen, nextAt, .
     },
   });
 
-  // Where the mouse took the bar on the timeline, in pixels, and the bar's dates then; `held` until it lets go.
-  const grabbed = useRef({ x: 0, startAt, endAt, held: false });
+  // Where the mouse took the bar on the timeline, in pixels, and the bar's dates then.
+  const grabbed = useRef({ x: 0, startAt, endAt });
   const handleDragStart = ({ activatorEvent }: DragStartEvent) => {
     const chart = gantt.ref.current!;
     const x = (activatorEvent as MouseEvent).clientX - chart.getBoundingClientRect().left + chart.scrollLeft - gantt.sidebarWidth;
-    grabbed.current = { x, startAt, endAt, held: true };
+    grabbed.current = { x, startAt, endAt };
+    setHeld({ startAt, endAt });
+    onTake(feature.id);
   };
   /** The days between the one the mouse took and the one under it now. */
   const daysMoved = ({ delta }: DragMoveEvent) => {
@@ -492,11 +490,7 @@ const GanttFeatureItem: FC<GanttFeatureItemProps> = ({ onMove, onOpen, nextAt, .
     measuring: STILL,
     modifiers: [restrictToHorizontalAxis],
     onDragStart: handleDragStart,
-    onDragCancel: () => {
-      grabbed.current.held = false;
-      setStartAt(grabbed.current.startAt);
-      setEndAt(grabbed.current.endAt);
-    },
+    onDragCancel: () => setHeld(null),
     sensors: [mouseSensor],
   };
   /**
@@ -505,21 +499,17 @@ const GanttFeatureItem: FC<GanttFeatureItemProps> = ({ onMove, onOpen, nextAt, .
    * or after Escape: the bar then showed dates that weren't written. Here the drop's own place is
    * written, and a movement told after it is left out.
    */
-  const follow = (to: (from: { startAt: Date; endAt: Date }, days: number) => [Date, Date]) => {
-    const show = (event: DragMoveEvent) => {
+  const follow = (to: (from: Dates, days: number) => Dates) => ({
+    onDragMove: (event: DragMoveEvent) => {
       const dates = to(grabbed.current, daysMoved(event));
-      setStartAt(dates[0]);
-      setEndAt(dates[1]);
-      return dates;
-    };
-    return {
-      onDragMove: (event: DragMoveEvent) => void (grabbed.current.held && show(event)),
-      onDragEnd: (event: DragMoveEvent) => {
-        grabbed.current.held = false;
-        onMove(feature.id, ...show(event));
-      },
-    };
-  };
+      setHeld((now) => now && dates);
+    },
+    onDragEnd: (event: DragMoveEvent) => {
+      const { startAt, endAt } = to(grabbed.current, daysMoved(event));
+      setHeld(null);
+      onMove(feature.id, startAt, endAt);
+    },
+  });
 
   return (
     <div
@@ -531,10 +521,10 @@ const GanttFeatureItem: FC<GanttFeatureItemProps> = ({ onMove, onOpen, nextAt, .
       }}
     >
       {/* An end dragged past the other one stops there. */}
-      <DndContext {...drag} {...follow((from, days) => [min([addDays(from.startAt, days), endAt]), endAt])}>
+      <DndContext {...drag} {...follow(({ startAt, endAt }, days) => ({ startAt: min([addDays(startAt, days), endAt]), endAt }))}>
         <GanttFeatureDragHelper date={startAt} direction="left" featureId={feature.id} />
       </DndContext>
-      <DndContext {...drag} {...follow((from, days) => [addDays(from.startAt, days), addDays(from.endAt, days)])}>
+      <DndContext {...drag} {...follow(({ startAt, endAt }, days) => ({ startAt: addDays(startAt, days), endAt: addDays(endAt, days) }))}>
         <GanttFeatureItemCard
           dates={(isSameDay(startAt, endAt) ? [startAt] : [startAt, endAt]).map((day) => format(day, "PP", { locale: gantt.locale })).join(" – ")}
           id={feature.id}
@@ -545,7 +535,7 @@ const GanttFeatureItem: FC<GanttFeatureItemProps> = ({ onMove, onOpen, nextAt, .
           width={end - offset}
         />
       </DndContext>
-      <DndContext {...drag} {...follow((from, days) => [startAt, max([addDays(from.endAt, days), startAt])])}>
+      <DndContext {...drag} {...follow(({ startAt, endAt }, days) => ({ startAt, endAt: max([addDays(endAt, days), startAt]) }))}>
         <GanttFeatureDragHelper date={endAt} direction="right" featureId={feature.id} />
       </DndContext>
     </div>
@@ -557,6 +547,9 @@ export const GanttFeatureListGroupHeader: FC = () => <div aria-hidden style={{ h
 
 export type GanttFeatureRowProps = {
   features: readonly GanttFeature[];
+  /** The mouse takes a bar, or one of its ends. */
+  onTake: (id: string) => void;
+  /** It lets go: the days the bar covers there. The bar shows its feature's again: give it these. */
   onMove: (id: string, startAt: Date, endAt: Date) => void;
   /** A bar clicked or Enter pressed on it. */
   onOpen: (id: string) => void;
@@ -567,7 +560,7 @@ export type GanttFeatureRowProps = {
   visible: GanttRowView;
 };
 
-export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({ features, onMove, onOpen, visible }) => {
+export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({ features, onTake, onMove, onOpen, visible }) => {
   const gantt = useContext(GanttContext);
   const [scrollX] = useGanttScrollX();
   const [dragging] = useGanttDragging();
@@ -620,7 +613,7 @@ export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({ features, onMove, on
               height: ROW_HEIGHT,
             }}
           >
-            <GanttFeatureItem {...feature} onMove={onMove} onOpen={onOpen} />
+            <GanttFeatureItem {...feature} onTake={onTake} onMove={onMove} onOpen={onOpen} />
           </div>
         ) : null
       )}

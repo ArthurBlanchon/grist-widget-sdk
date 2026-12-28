@@ -34,7 +34,7 @@ import {
 } from "./host"
 import { checkOptionsVersioning, readWidgetOptions, type OptionsVersioning } from "./options-version"
 import { ensureGristReady, resetGristReady } from "./ready"
-import { checkColumnNames, createRowReader, inOrder, oneRow, SHOWN, type RowsRead, type SentRows } from "./rows"
+import { checkColumnNames, createRowReader, inOrder, oneRow, same, SHOWN, type RowsRead, type SentRows } from "./rows"
 
 export type GristConnection = "connecting" | "ready" | "not-embedded" | "unavailable" | "error"
 export type GristTheme = "light" | "dark"
@@ -288,27 +288,27 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
       () => give({ cells })
     )
   }
+  /** Grist tells the mapping again with each selection: as it was, it stays the same object. */
+  const mapped = (mappings: GristWidgetColumnMap | null) => (mappings && !same(mappings, state.mappings) ? { mappings } : {})
   const receiveRecord = ({ record, mappings, isNew = false }: RecordPayload) => {
-    const mapped = mappings ? { mappings } : {}
     if (!record) {
       given.record = ++reads.record
-      return update({ record: null, isNewRecord: isNew, ...mapped })
+      return update({ record: null, isNewRecord: isNew, ...mapped(mappings) })
     }
     const id = record.id as number
     receive(
       "record",
       oneRow(record),
       async () => oneRow({ ...(await sectionView().fetchSelectedRecord(id, SHOWN)), id }),
-      (record) => update({ record, isNewRecord: false, ...mapped })
+      (record) => update({ record, isNewRecord: false, ...mapped(mappings) })
     )
   }
   const receiveRecords = ({ records, mappings }: RecordsPayload) => {
-    const mapped = mappings ? { mappings } : {}
     receive(
       "records",
       records,
       () => sectionView().fetchSelectedTable(SHOWN),
-      (records) => update({ records, ...mapped })
+      (records) => update({ records, ...mapped(mappings) })
     )
   }
   const askShown = () => {

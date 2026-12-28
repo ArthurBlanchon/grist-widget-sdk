@@ -322,6 +322,15 @@ describe("Kanban board", () => {
     expect(panel.getByLabelText("Total")).toHaveAttribute("readonly")
   })
 
+  it("AC-20 follows a column that the board doesn't map, renamed in Grist while the card is open", async () => {
+    const { emulator } = setupFields()
+    fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })
+    const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
+    await waitFor(() => expect(panel.getByLabelText("Estimate")).toHaveValue("1.5"))
+    await act(() => emulator.grist!.docApi.applyUserActions([["RenameColumn", "Table1", "Estimate", "Hours"], ["UpdateRecord", "Table1", 1, { Hours: 2 }]]))
+    await waitFor(() => expect(panel.getByLabelText("Estimate")).toHaveValue("2"))
+  })
+
   it("AC-20 shows a field that can't be edited as its column shows it: a date, the rows a list of references points to", async () => {
     setupFields({}, false, (doc) => {
       const t = doc.tables.Table1!
@@ -609,6 +618,17 @@ describe("Kanban board", () => {
     expect(screen.getByText("First dropped in To do")).toBeInTheDocument()
   })
 
+  it("AC-28 keeps a card picked up when a formula of the document changes its lane with its status", async () => {
+    const { emulator } = setupLanes()
+    const printer = row(emulator, 1)
+    Object.defineProperty(printer, "Lane", { enumerable: true, get: () => (printer.Status === "To do" ? "Ops" : "Sales"), set: () => {} })
+    fireEvent.keyDown(await screen.findByRole("button", { name: /Fix the printer/ }), { key: " " })
+    fireEvent.keyDown(screen.getByRole("button", { name: /Fix the printer/ }), { key: "ArrowRight" })
+    await waitFor(() => expect(within(cell("Doing, Sales")).getByRole("button", { name: /Fix the printer/ })).toHaveFocus())
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" })
+    await waitFor(() => expect(within(cell("To do, Ops")).getByRole("button", { name: /Fix the printer/ })).toHaveFocus())
+  })
+
   it("AC-28 puts a picked-up card back where it was with Escape (#169)", async () => {
     const { emulator } = setupPlaced()
     const third = await screen.findByRole("button", { name: /Third/ })
@@ -740,6 +760,21 @@ describe("Kanban board", () => {
     fireEvent.change(await screen.findByLabelText("Move Sketch the logo to"), { target: { value: "col:" } })
     await waitFor(() => expect(row(emulator, 1).Status).toBe(0))
     expect(within(column("No status")).getByRole("button", { name: /Sketch the logo/ })).toBeInTheDocument()
+  })
+
+  it("AC-34 keeps the empty columns, and moves cards, once Status is renamed in Grist with the board open", async () => {
+    const { emulator } = setupRef()
+    await screen.findByRole("region", { name: "Backlog" })
+    await act(async () => {
+      const renamed = emulator.grist!.docApi.applyUserActions([["RenameColumn", "Table1", "Status", "Stage"]])
+      emulator.setColumnMappings({ Title: "Title", Status: "Stage", Notes: "Notes" })
+      await renamed
+    })
+    act(() => emulator.mutate.updateRow("Table1", 1, { Title: "Draw the logo" }))
+    await screen.findByRole("button", { name: /Draw the logo/ })
+    await screen.findByRole("region", { name: "Backlog" })
+    fireEvent.keyDown(screen.getByRole("button", { name: /Draw the logo/ }), { key: "ArrowRight", altKey: true })
+    await waitFor(() => expect(row(emulator, 1).Stage).toBe(3))
   })
 
   it("AC-34 gives a row whose name is hidden one column: by the name its cards still show, or by its number", async () => {
@@ -994,6 +1029,29 @@ describe("Kanban board", () => {
     press(/Third/, "ArrowRight")
     await keep()
     expect(row(emulator, 3).Status).toBe("Done")
+    // Picked up by the keyboard, it is no longer once the board has shown their move: Escape doesn't undo that.
+    press(/Third/, " ")
+    act(() => emulator.mutate.updateRow("Table1", 3, { Status: "Review" }))
+    await waitFor(() => expect(titlesIn("Review")).toContain("Third"))
+    screen.getByRole("button", { name: /Third/ }).focus()
+    press(/Third/, "Escape", false)
+    // A card held by the mouse is moved from where it was taken, though the board shows their change by now.
+    fireEvent.dragStart(screen.getByRole("button", { name: /First/ }))
+    act(() => emulator.mutate.updateRow("Table1", 2, { Status: "Review" }))
+    await waitFor(() => expect(titlesIn("Review")).toContain("First"))
+    fireEvent.dragOver(column("Doing"))
+    fireEvent.drop(column("Doing"))
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("“First”"))
+    expect(titlesIn("Review")).toContain("First")
+    expect(row(emulator, 2).Status).toBe("Review")
+    expect(row(emulator, 3).Status).toBe("Review")
+    // Dropped in the column it was taken in, it stays where they have put it.
+    fireEvent.dragStart(screen.getByRole("button", { name: /First/ }))
+    act(() => emulator.mutate.updateRow("Table1", 2, { Status: "Done" }))
+    await waitFor(() => expect(titlesIn("Done")).toContain("First"))
+    fireEvent.dragOver(column("Review"))
+    fireEvent.drop(column("Review"))
+    expect(titlesIn("Done")).toContain("First")
   })
 
   it("AC-16 puts the card back when a formula of the document puts its status back", async () => {

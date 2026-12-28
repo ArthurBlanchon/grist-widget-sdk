@@ -29,7 +29,17 @@ const WRITTEN = ["number", "int", "text", "longText", "choice"]
  * read-only, a field the settings or the heart say is read-only) is shown.
  * `ask` gives the question the page asks before it writes this value, if any.
  */
-export function Box({ row, column: name, readOnly: locked, ask, className }: { row: Row; column: string; readOnly?: boolean; ask?: (value: unknown) => string | false | null | undefined; className?: string }) {
+export function Box(props: BoxProps) {
+  const { id } = props.row
+  // Another row in the place of the one before, deleted or filtered out, has a box of its own: what is typed never goes to it. A row just made keeps its box as it gets its number.
+  const [of, setOf] = useState({ id, nth: 0 })
+  if (of.id !== id) setOf({ id, nth: of.id > 0 ? of.nth + 1 : of.nth })
+  return <CellBox key={of.nth} {...props} />
+}
+
+type BoxProps = { row: Row; column: string; readOnly?: boolean; ask?: (value: unknown) => string | false | null | undefined; className?: string }
+
+function CellBox({ row, column: name, readOnly: locked, ask, className }: BoxProps) {
   const frame = use(Frame)!
   const { readOnly, widgetOptions } = useGrist()
   const t = useMessages(formMessages)
@@ -72,11 +82,14 @@ export function Box({ row, column: name, readOnly: locked, ask, className }: { r
       choices: Object.entries(choices).map(([label, go]) => ({ label, go: (keyed) => (go(), keyed && box.current?.querySelector<HTMLElement>("input, select, textarea, button")?.focus()) })),
     })
 
+  /** Half typed: the year 2 of a date is 2026's first figure. */
+  const isBegun = () => (field?.kind === "date" || field?.kind === "datetime") && /^0/.test(String(now.current?.value))
+
   async function send(aloud: boolean, sure: boolean) {
     const mine = now.current
     if (!mine || !field || mine.asked) return
-    // The pointer slipped out, and it may be half typed: nothing is said yet, and the year 2 of a date is 2026's first figure.
-    if (!aloud && (field.kind === "date" || field.kind === "datetime") && /^0/.test(String(mine.value))) return
+    // The pointer slipped out: nothing is said yet.
+    if (!aloud && isBegun()) return
     const called = `${field.label} (${frame.nameOf(row)})`
     const cellNow = sameValue(mine.value, shown(mine.seen)) ? mine.seen : toCell(field, mine.value)
     const blank = mine.value === "" && set.required.includes(field.colId)
@@ -112,6 +125,10 @@ export function Box({ row, column: name, readOnly: locked, ask, className }: { r
   }
   // One at a time: the next is written over what the one before has saved.
   const save = (aloud = true, sure = false) => (sending.current = sending.current.then(() => send(aloud, sure)))
+  // Taken away while someone types, its row deleted or out of the filter by another's change, the box is left too; a date half typed is dropped.
+  const leave = useRef(() => {})
+  useEffect(() => void (leave.current = () => void save(!isBegun())))
+  useEffect(() => () => leave.current(), [])
   useLeaving(() => void save(false), field && LISTS.includes(field.kind) ? undefined : draft?.value)
 
   if (!field) return null

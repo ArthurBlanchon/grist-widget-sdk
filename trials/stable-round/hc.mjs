@@ -1,0 +1,11 @@
+// The Chart builder on each column type as its label, and on numbers that aren't: its table for a screen reader beside Grist's cells, and sums worked out from the grid
+import fs from "node:fs"; import { browser, open, docs, state, H, iframe } from "./lib.mjs"
+const sfx = process.argv[2], grid = JSON.parse(fs.readFileSync(`${H}/out/grid-${sfx}.json`)), b = await browser(), num = (t) => (/^-?[\d.]+(e[+-]?\d+)?$/i.test(t) ? Number(t) : null), fmt = (v) => v.toLocaleString("en-US", { maximumFractionDigits: 2 })
+const all = docs.get(), names = Object.keys(all).filter((k) => all[k].slug === "chart-builder" && all[k].docId === all["hard-grid"].docId)
+for (const n of names.filter((n) => !process.argv[3] || process.argv[3].split(",").includes(n.slice(6)))) { const d = all[n], s = await state(d.docId), { p, f } = await open(b, d, { visitor: true, locale: "en-US", w: 1500, h: 900 })
+  const x = await f.evaluate(() => { const T = (e) => e.textContent.replace(/\s+/g, " ").trim(); return { said: [...document.querySelectorAll("[role=alert],[role=status]")].map(T).filter(Boolean), rows: [...document.querySelectorAll("table tr")].map((r) => [...r.children].map(T)), body: document.querySelector("table") ? "" : T(document.body) } })
+  const label = d.map.Label, vals = d.map.Values, groups = new Map(); for (const g of grid) { const k = g[label].text.replace(/\s*\n\s*/g, ", ").replace(/\s+/g, " ") || "(blank)"; (groups.get(k) ?? groups.set(k, []).get(k)).push(g) }
+  const want = [...groups].map(([k, gs]) => [k, ...vals.map((v) => { const ns = gs.map((g) => num(g[v].text)).filter((y) => y !== null); return ns.length ? fmt(ns.reduce((a, y) => a + y, 0)) : "—" })].join(" | ")), got = x.rows.slice(1).map((r) => r.join(" | "))
+  console.log(`\n### ${label} → ${vals}`, "|", s === (await state(d.docId)) ? "nothing written" : "WRITTEN", "| said:", x.said, x.body, [...new Set(p.said)].slice(0, 2)); const only = got.filter((r) => !want.includes(r)), miss = want.filter((r) => !got.includes(r)); console.log("  same as Grist's cells:", got.length - only.length, "of", want.length); if (only.length || miss.length) console.log("   chart:", only, "\n   grid :", miss)
+  if (["Date", "Ref", "Un", "Numeric", "Formula"].includes(label)) await iframe(p).screenshot({ path: `${H}/shots/2-c${label}-${sfx}.png` }); await p.context().close() }
+await b.close(); process.exit(0)

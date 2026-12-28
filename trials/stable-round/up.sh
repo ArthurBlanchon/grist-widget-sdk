@@ -1,0 +1,7 @@
+#!/bin/sh
+# sh up.sh [new]: the site (8632, 8633, 8634), and two Grists whose gallery is the site's list: 1.7.23 on 8631, 1.7.10 on 8641. `new` starts them over
+cd "$(dirname "$0")"; [ -f serve.pid ] && P=$(cat serve.pid) && [ "$(readlink /proc/$P/cwd 2>/dev/null)" = "$PWD" ] && kill $P && sleep 1
+nohup node serve.mjs > serve.log 2>&1 < /dev/null & echo $! > serve.pid
+for x in 23:8631 10:8641; do v=${x%:*}; p=${x#*:}; N=finition-grist-$v; [ "$1" = new ] && docker rm -fv $N > /dev/null 2>&1; if docker inspect $N > /dev/null 2>&1; then docker start $N > /dev/null; else rm -f docs-$v-*.json
+  docker run -d --name $N -p 127.0.0.1:$p:8484 --add-host host.docker.internal:host-gateway -e GRIST_IN_SERVICE=true -e GRIST_DEFAULT_EMAIL=you@example.com -e GRIST_SINGLE_ORG=docs -e GRIST_SANDBOX_FLAVOR=unsandboxed -e GRIST_ALLOW_AUTOMATIC_VERSION_CHECKING=false -e GRIST_WIDGET_LIST_URL=http://host.docker.internal:8632/widgets/grist-widgets.json -e APP_HOME_URL=http://localhost:$p -e APP_HOME_INTERNAL_URL=http://localhost:8484 mirror.gcr.io/gristlabs/grist:1.7.$v > /dev/null; fi; done
+for x in 23:8631 10:8641; do for i in $(seq 90); do curl -sf -o /dev/null http://localhost:${x#*:}/status && break; sleep 1; done; GRIST=${x%:*} node --input-type=module -e 'const l = await import(process.cwd() + "/lib.mjs"); console.log("up", l.V, l.BASE, "workspace", l.ws, "| the site at", l.SITE.sha.slice(0, 8)); process.exit(0)'; done

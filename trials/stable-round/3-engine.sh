@@ -1,0 +1,4 @@
+# sh 3-engine.sh <chromium|firefox|webkit> [ng]: with ng, the Gantt's gestures alone; check 3 in one engine, light and dark: the gallery path of the three, then every gesture on the widget saved in the document
+cd "$(dirname "$0")"; x=$1
+{ node make.mjs nk kanban-board '{"Title":"Objet","Status":"Etat","Notes":"Notes","Position":"Rang","Fields":["Montant","Pole","Equipe","Urgent"],"Due":"Echeance","Color":"Equipe"}'; node make.mjs ng gantt '{"Title":"Objet","Start":"Debut","End":"Echeance","Group":"Pole","Sequence":"Equipe","Status":"Etat"}'; node make.mjs nc chart-builder '{"Label":"Pole","Values":["Montant","Depense"]}' "read table"; node nav-more.mjs; } > out/3-make-$x.log 2>&1
+for t in light dark; do [ -n "$2" ] || timeout 400 node 3-gallery.mjs $x $t > out/3-gallery-$x-$t.log 2>&1; for s in ${2:-nk ng nc}; do timeout 200 node $s.mjs $x $t > out/3-$s-$x-$t.log 2>&1; done; done

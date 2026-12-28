@@ -1,0 +1,4 @@
+// node beside.mjs <log>: a difficult table's log beside the same one of the last round, the sentence of the save aside
+import fs from "node:fs"; const H = import.meta.dirname
+const plain = (f) => fs.readFileSync(f, "utf8").replace(/'This widget is now saved in the document[^']*',?/g, "").replace(/\s+/g, " ").replace(/,? ?\]/g, " ]").replace(/\[ /g, "[").split(/(?=###|cas \d+|=== |== )/).map((l) => l.trim().replace(/[a-f0-9]{8}\b/g, "#").replace(/^(.*)$/, "$1")).filter(Boolean)
+for (const f of process.argv.slice(2)) { const x = plain(`${H}/last/${f}`), y = plain(`${H}/out/${f}`), less = x.filter((l) => !y.includes(l)), more = y.filter((l) => !x.includes(l)); console.log(`${f}: ${less.length} gone, ${more.length} new of ${y.length}`); for (const l of less.slice(0, 14)) console.log("  - " + l.slice(0, 300)); for (const l of more.slice(0, 14)) console.log("  + " + l.slice(0, 300)) }

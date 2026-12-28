@@ -1,0 +1,6 @@
+// What Grist's own grid shows the visitor, cell by cell → grid.json
+import fs from "node:fs"; import { browser, open, docs, H } from "./lib.mjs"
+const b = await browser(), d = docs.get()["hard-grid"], { p } = await open(b, d, { visitor: true, locale: "en-US", w: 6000, h: 1500, widget: false }); await p.waitForTimeout(1500)
+const g = await p.evaluate(() => { const heads = [...document.querySelectorAll(".gridview_data_header .column_name.field, .gridview_data_header .g-column-label")].map((e) => e.textContent.trim()).filter(Boolean); const rows = [...document.querySelectorAll(".gridview_row")].map((r) => [...r.querySelectorAll(".field")].map((c) => ({ text: c.innerText.trim(), cls: c.querySelector(".field_clip, .field_error, [class*=invalid]")?.className ?? c.className }))); return { heads, rows } })
+await p.screenshot({ path: `${H}/shots/hard-grid-${process.argv[2]}.png` }); const heads = [...new Set(g.heads)]; const out = g.rows.filter((r) => r.some((c) => c.text)).map((r) => Object.fromEntries(heads.map((h, i) => [h, r[i]])))
+fs.writeFileSync(`${H}/out/grid-${process.argv[2]}.json`, JSON.stringify(out, null, 1)); console.log(heads.join(" "), out.length); for (const h of heads) console.log(h.padEnd(13), out.map((r) => r[h]?.text.replace(/\n/g, "⏎").slice(0, 26)).join(" ¦ ")); process.exit(0)

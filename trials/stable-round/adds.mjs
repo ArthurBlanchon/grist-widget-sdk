@@ -1,0 +1,9 @@
+// "Add a card" in each column (first lane): what Grist gets, as the owner sees it; then the row is removed
+import { browser, open, docs, sleep, api } from "./lib.mjs"
+const b = await browser()
+for (const n of process.argv.slice(2)) { const d = docs.get()[`hard-${n}`], { p, f } = await open(b, d, { visitor: true, locale: "en-US", w: 2600, h: 5200 })
+  const cols = await f.locator("[data-slot=card-list], section, [role=group], [role=region]").evaluateAll((l) => l.filter((x) => [...x.querySelectorAll("button")].filter((y) => /Add a card/.test(y.textContent)).length === 1).map((x) => x.getAttribute("aria-label") ?? x.textContent.slice(0, 30)))
+  const adds = f.getByRole("button", { name: "Add a card" }), N = n === "ktext" ? 9 : await adds.count()
+  for (let i = 0; i < N; i++) { const t0 = await api("GET", `/api/docs/${d.docId}/tables/Hard/data`); await adds.nth(i).click(); await sleep(400); const box = f.locator("textarea:focus, input:focus"); const has = await box.count(); if (has) { await p.keyboard.type("new"); await p.keyboard.press("Enter"); await sleep(800) } const t = await api("GET", `/api/docs/${d.docId}/tables/Hard/data`), fresh = t.id.filter((x) => !t0.id.includes(x)), at = t.id.indexOf(fresh[0]), S = d.map.Status, said = await f.evaluate(() => [...document.querySelectorAll("[role=alert]")].map((e) => e.textContent.trim()).filter((x) => x && !/^Unexpected/.test(x)))
+    console.log(n, i, cols[i]?.replace(/\n/g, "⏎") ?? "", "|", has ? "" : "no field", fresh.length ? `row ${fresh}: ${S}=${JSON.stringify(t[S][at])} ${d.map.Lane ? `${d.map.Lane}=${JSON.stringify(t[d.map.Lane][at])}` : ""} ${d.map.Title}=${JSON.stringify(t[d.map.Title][at])}` : "no row", said.join(" ").slice(0, 200)); await p.keyboard.press("Escape"); if (fresh.length) { await api("POST", `/api/docs/${d.docId}/apply`, [["BulkRemoveRecord", "Hard", fresh]]); await sleep(500) } } await p.context().close() }
+process.exit(0)

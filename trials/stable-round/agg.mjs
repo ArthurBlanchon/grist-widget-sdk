@@ -1,0 +1,7 @@
+import fs from "node:fs"; import { browser, open, state, docs, sleep, H } from "./lib.mjs"
+const sfx = process.argv[2], grid = JSON.parse(fs.readFileSync(`${H}/out/grid-${sfx}.json`)), num = (t) => (/^-?[\d.]+(e[+-]?\d+)?$/i.test(t) ? Number(t) : null), b = await browser(), d = docs.get()["hard-cValues"]
+const ns = (c) => grid.map((g) => num(g[c].text)).filter((x) => x !== null), F = { sum: (l) => l.reduce((a, x) => a + x, 0), average: (l) => l.reduce((a, x) => a + x, 0) / l.length, count: (l) => l.length, min: (l) => Math.min(...l), max: (l) => Math.max(...l) }
+const { p, f } = await open(b, d, { visitor: true, locale: "en-US" }), st = await state(d.docId)
+for (const fn of ["Sum", "Average", "Count"]) { await f.getByRole("button", { name: /settings/i }).first().click(); await sleep(500); const c = f.getByRole("combobox").filter({ has: f.locator("option", { hasText: fn }) }).first(); const o = await c.locator("option").evaluateAll((l) => l.map((x) => [x.value, x.textContent])); await c.selectOption(o.find((x) => x[1].startsWith(fn))[0]); await sleep(300); await f.getByRole("button", { name: /back/i }).first().click(); await sleep(700)
+  console.log(fn, await f.evaluate(() => [...document.querySelectorAll("table tr")].map((r) => [...r.children].map((e) => e.textContent.trim()).join(" | "))), "| grid:", d.map.Values.map((c) => F[fn.toLowerCase().replace("average", "average")](ns(c))).join(" | ")) }
+console.log(st === (await state(d.docId)) ? "nothing written" : "WRITTEN"); process.exit(0)

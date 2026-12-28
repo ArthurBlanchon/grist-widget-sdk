@@ -1,0 +1,16 @@
+// Shared by the gestures: one step at a time, what has the focus, the table's cells
+import { api, browser, open, docs, sleep, state, H, apply, sql } from "./lib.mjs"
+export { api, browser, open, docs, sleep, state, H, apply, sql }
+export const table = async (d) => { const t = await api("GET", `/api/docs/${d.docId}/tables/Travaux/data`); return new Map(t.id.map((id, i) => [t.Objet[i], Object.fromEntries(Object.keys(t).filter((k) => k !== "manualSort").map((k) => [k, t[k][i]]))])) }
+export const day = (s) => (typeof s === "number" ? new Date(s * 1000).toISOString().slice(0, 10) : s)
+export const focus = (f) => f.evaluate(() => { const e = document.activeElement; return `${document.hasFocus() ? "" : "(page) "}${e === document.body ? "nothing" : `${e.tagName.toLowerCase()} ${(e.getAttribute("aria-label") ?? e.labels?.[0]?.textContent ?? e.title ?? e.textContent ?? "").trim().slice(0, 60)}`}` })
+export const alerts = (f) => f.evaluate(() => [...document.querySelectorAll("[role=alert]")].map((e) => e.textContent.trim()).filter(Boolean).join(" | ").slice(0, 300))
+/** Presses, moves in small steps, holds still, releases. */
+export async function drag(p, a, z, { hold = 350, shot } = {}) { await p.mouse.move(a.x, a.y); await p.mouse.down(); for (let i = 1; i <= 15; i++) { await p.mouse.move(a.x + ((z.x - a.x) * i) / 15, a.y + ((z.y - a.y) * i) / 15); await sleep(16) } await sleep(hold); /* a hand at rest: the browser goes on saying where it is, and what moved under it takes two */ for (let i = 0; i < 3; i++) { await p.mouse.move(z.x, z.y); await sleep(60) } if (shot) await p.screenshot({ path: shot }); await p.mouse.up(); await sleep(700) }
+export const mid = async (l) => { const r = await l.boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, ...{ r } } }
+/** One step: what it gives, or why it failed; the next one still runs. */
+export const steps = (name) => async (what, fn) => { try { const v = await fn(); console.log(`${name} | ${what} | ${typeof v === "string" ? v : JSON.stringify(v)}`) } catch (e) { console.log(`${name} | ${what} | FAILED ${e.message.split("\n").slice(0, 3).join(" ").slice(0, 260)}`) } }
+/** Puts the rows back as they were. */
+export async function back(d, was) { const now = await table(d), acts = []; for (const [k, r] of was) { const n = [...now.values()].find((x) => x.id === r.id); const c = Object.entries(r).filter(([f, v]) => f !== "id" && f !== "Statut" && JSON.stringify(v) !== JSON.stringify(n?.[f])); if (c.length) acts.push(["UpdateRecord", "Travaux", r.id, Object.fromEntries(c)]) } const ids = new Set([...was.values()].map((r) => r.id)), more = [...now.values()].filter((r) => !ids.has(r.id)).map((r) => r.id); if (more.length) acts.push(["BulkRemoveRecord", "Travaux", more]); if (acts.length) await apply(d.docId, ...acts); await sleep(500) }
+/** Types a day as a person does, in the order the browser's own date field asks. */
+export async function typeDay(p, e, iso) { const [y, m, d] = iso.split("-"); await e.focus(); const { x, y: top, height } = await e.boundingBox(); await p.mouse.click(x + 14, top + height / 2); await p.keyboard.type(m + d + y); await sleep(250); let v = await e.inputValue(); if (v !== iso) { await e.fill(iso); await sleep(250); v = `${await e.inputValue()} (set as a picker does: typing gave "${v}")` } return v }

@@ -1,0 +1,3 @@
+import { browser, open, use, docs, controls, gearOf, sleep, iframe, H } from "./lib.mjs"; const b = await browser()
+for (const n of ["g180", "k180", "c180"]) { const d = docs.get()[n]; await use(d.slug, "0.18.0"); const { p, f, ctx } = await open(b, d); console.log(n, "widget:", (await controls(f)).slice(0, 40).join(" · ").slice(0, 900)); await gearOf(f).click(); await sleep(900); for (const x of await f.getByRole("button", { name: /^Afficher les/ }).all()) await x.click().catch(() => {}); await sleep(400); console.log("  settings:", (await controls(f)).join(" · ").slice(0, 3800)); await iframe(p).screenshot({ path: `${H}/shots/look-${n}.png` }); await ctx.close() }
+await b.close(); process.exit(0)

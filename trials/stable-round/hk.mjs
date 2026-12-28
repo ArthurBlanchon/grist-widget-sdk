@@ -1,0 +1,12 @@
+// What each card says of each mapped column, beside Grist's own cell; and nothing written by opening
+import fs from "node:fs"; import { browser, open, docs, state, H, iframe } from "./lib.mjs"; import { describe } from "./describe.mjs"
+const sfx = process.argv[2], grid = JSON.parse(fs.readFileSync(`${H}/out/grid-${sfx}.json`)), b = await browser(), norm = (s) => (s ?? "").replace(/\s*\n\s*/g, ", ").replace(/\s+/g, " ").trim()
+for (const n of ["kchoice", "kref", "ktext", "kformula"]) { const d = docs.get()[`hard-${n}`], s = await state(d.docId), { p, f } = await open(b, d, { visitor: true, locale: "en-US", w: 2600, h: 5200 }), x = await describe("kanban-board", f); await iframe(p).screenshot({ path: `${H}/shots/2-${n}-${sfx}.png` })
+  console.log(`\n##### ${n}`, JSON.stringify(d.map), "\nheader:", x.header, "| alerts:", x.alerts, "| console:", [...new Set(p.said)].slice(0, 3), "|", s === (await state(d.docId)) ? "nothing written" : "WRITTEN"); for (const c of x.columns) console.log("  ", c.split(" | ").slice(0, 3).join(" | ").slice(0, 230))
+  const cards = await f.evaluate(() => [...document.querySelectorAll("section")].flatMap((s) => [...s.querySelectorAll("[data-slot=card]")].map((c) => ({ in: s.getAttribute("aria-label"), label: c.getAttribute("aria-label"), text: c.innerText })))); let same = 0; const off = []
+  const by = d.map.Title === "Cas" ? (c) => c.label.match(/cas \d+/)?.[0] : (c) => c.text.match(/cas \d+/)?.[0]
+  for (const g of grid) { const c = cards.find((c) => by(c) === g.Cas.text); if (!c) { off.push(`${g.Cas.text}: no card`); continue }
+    for (const [field, cols] of Object.entries(d.map)) for (const col of [cols].flat()) { if (col === "Cas" || field === "Position" || field === "Color") continue; const want = norm(g[col].text), said = norm(c.label); const shown = field === "Status" ? c.in.split(", ")[0] : field === "Lane" ? c.in : field === "Fields" || field === "Due" ? (said.match(new RegExp(`(?<=[;,] )${col}: (.*?)(?=, [A-Z][A-Za-z]+: |, Overdue|$)`))?.[1] ?? "") : said
+      const ok = field === "Status" ? shown === want || (!want && /No status/.test(shown)) : field === "Title" || field === "Notes" || field === "Lane" ? shown.includes(want) || (!want && true) : shown === want; ok ? same++ : off.push(`${g.Cas.text} ${field}=${col}: Grist "${want}" | card "${shown.slice(0, 120)}"`) } }
+  console.log("same as Grist's cell:", same, "| other:", off.length); for (const o of off) console.log("   ", o); await p.context().close() }
+await b.close(); process.exit(0)

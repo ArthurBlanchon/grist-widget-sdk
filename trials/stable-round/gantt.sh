@@ -1,0 +1,2 @@
+# sh gantt.sh: the Gantt alone, on another commit: its gestures in the three engines, a start dragged over the names, its document of the version before; then the reloads, alone
+cd "$(dirname "$0")"; mkdir -p out shots; T=$(date +%s); printf '%s\n' gantt-chromium gantt-firefox gantt-webkit g180 start | xargs -P 3 -I{} sh part.sh {}; sh part.sh reload; N=$(date +%s); echo "the Gantt: $(((N - T) / 60)) min"

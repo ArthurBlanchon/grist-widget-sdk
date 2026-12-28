@@ -1,0 +1,5 @@
+# sh 2-hard.sh <address|document>: check 2, the difficult table, in this part's Grist ($GRIST), at the address or saved in the document (from 1.7.22)
+cd "$(dirname "$0")"; S=$GRIST-$1; node hard.mjs > out/2-$S-make.log 2>&1; node grid.mjs $S > out/2-$S-grid.log 2>&1; [ $1 = address ] || node hard-save.mjs > out/2-$S-save.log 2>&1
+(node hk.mjs $S > out/2-$S-hk.log 2>&1; node hg.mjs $S > out/2-$S-hg.log 2>&1) & (node hc.mjs $S > out/2-$S-hc.log 2>&1; node agg.mjs $S > out/2-$S-agg.log 2>&1) & wait
+for a in "kchoice save" "kref save" "gall save" "kchoice move Blue" "kref move Linus" "ktext move 007" "kformula move Linus" "gall move"; do echo "=== $a"; timeout 300 node writes.mjs $a 2>&1 | grep -v "^\s*$"; done > out/2-$S-writes.log 2>&1
+{ node targets.mjs kchoice kref ktext kformula; node adds.mjs kchoice kref ktext kformula; for a in "kref|CENSORED" "kref|Nobody" "kref|#3" "kref|#99" "kchoice|CENSORED" "ktext|Lane CENSORED" "ktext|Lane Blue"; do echo "== $a"; ROWS=1,24 timeout 60 node writes.mjs ${a%%|*} move "${a##*|}"; done; for g in gend gstart; do echo "=== $g move"; ROWS=1,3,4,5 timeout 60 node writes.mjs $g move; done; } > out/2-$S-menus.log 2>&1

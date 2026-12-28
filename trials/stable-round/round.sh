@@ -1,0 +1,3 @@
+# sh round.sh [part…]: the whole round, four parts at a time, the longest first, then the reloads alone; or the parts named, one after another. A line per part as it ends, also in out/round.txt
+cd "$(dirname "$0")"; mkdir -p out shots; [ -n "$1" ] && { for p in "$@"; do sh part.sh $p; done; exit; }
+T=$(date +%s); printf '%s\n' hard-23-address hard-23-document hard-10-address update-g update-k engine-chromium published engine-firefox engine-webkit update-c old-23-chromium old-10-chromium old-23-firefox old-10-firefox old-23-webkit old-10-webkit | xargs -P 4 -I{} sh part.sh {}; sh part.sh reload; N=$(date +%s); echo "the round: $(((N - T) / 60)) min"

@@ -1,0 +1,7 @@
+// The gestures' three documents: a rule that refuses one write (Montant over 9 999), a grid linked to the chart; then each widget is saved in its document
+import { docs, sql, apply, browser, open, gearOf, held, change, until } from "./lib.mjs"
+const all = docs.get()
+for (const n of ["nk", "ng"]) await apply(all[n].docId, ["AddRecord", "_grist_ACLResources", -1, { tableId: "Travaux", colIds: "Montant" }], ["AddRecord", "_grist_ACLRules", null, { resource: -1, aclFormula: "newRec.Montant > 9999", permissionsText: "-U", memo: "Un montant de plus de 9 999 € passe par le service financier." }])
+const d = all.nc, [t] = await sql(d.docId, "select id from _grist_Tables where tableId='Travaux'"), { retValues: [{ sectionRef }] } = await apply(d.docId, ["CreateViewSection", t.id, d.viewId, "record", null, null]); await apply(d.docId, ["UpdateRecord", "_grist_Views_section", sectionRef, { linkSrcSectionRef: d.sectionRef, linkSrcColRef: 0, linkTargetColRef: 0 }]); 
+const b = await browser(); for (const n of ["nk", "ng", "nc"]) { const d = docs.get()[n]; if (n === "nc") await change(d, { access: "full" }); const { p, f } = await open(b, d); await gearOf(f).click(); await f.getByRole("button", { name: "Enregistrer dans le document" }).click(); await until(async () => (await held(d)).where !== "address", 15000, "the save"); console.log(n, JSON.stringify(await held(d)).slice(0, 200)); await p.context().close() }
+await b.close(); process.exit(0)

@@ -1,0 +1,12 @@
+// The site as Cloudflare Pages serves it, on 8632, 8633 and 8634: each has its own answer to /use. /use?<slug>=<0.9.0|new|next>: what /v0/ gives for that widget. /asked: what was asked since.
+import http from "node:http"; import fs from "node:fs"; import path from "node:path"
+const { headersFor } = await import("../../scripts/site/headers.mjs"), H = import.meta.dirname, REL = `${H}/rel`, { dir } = JSON.parse(fs.readFileSync(`${H}/site.json`)), rules = fs.readFileSync(`${dir}/_headers`, "utf8")
+const T = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css", svg: "image/svg+xml", json: "application/json", woff2: "font/woff2", png: "image/png", txt: "text/plain" }
+for (const port of [8632, 8633, 8634]) { const use = {}; let asked = []; http.createServer((q, r) => { const u = new URL(q.url, "http://x"), p = decodeURIComponent(u.pathname); if (p === "/use") { for (const [k, v] of u.searchParams) use[k] = v; return r.end(JSON.stringify(use)) } if (p === "/asked") { r.end(JSON.stringify(asked)); asked = []; return }
+  asked.push(p); const [, , slug, folder, ...rest] = p.split("/"), at = use[slug] ?? "new", old = /^\d/.test(at); let f = p === "/widgets/grist-widgets.json" ? `${dir}/grist-widgets.json` : null
+  if (slug === "a") f = [path.join(dir, "a", folder), path.join(REL, "a", folder)].find((x) => fs.existsSync(x)); else if (folder === "versions.json") f = at === "next" ? `${dir}/${slug}/next.json` : `${dir}/${slug}/versions.json`
+  else if (folder === "v0") f = old ? path.join(REL, slug, at, ...rest) : path.join(dir, slug, at === "next" ? "next" : "v0", ...rest); else if (/^(\d|latest)/.test(folder ?? "")) f = old ? path.join(REL, slug, folder, ...rest) : `${dir}/old-address${use["old-page"] ?? ""}.html`
+  if (f?.endsWith("/") || p.endsWith("/")) f = f && !f.endsWith(".html") ? path.join(f, "index.html") : f
+  // Cloudflare Pages adds this one on every answer; the first line is for https alone.
+  const h = { ...Object.fromEntries(headersFor(rules, p)), "access-control-allow-origin": "*", "cache-control": "public, max-age=0, must-revalidate" }; delete h["strict-transport-security"]
+  if (!f || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404, h); return r.end("404") } r.writeHead(200, { ...h, "content-type": T[f.split(".").pop()] ?? "application/octet-stream" }); fs.createReadStream(f).pipe(r) }).listen(port, "0.0.0.0") }

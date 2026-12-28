@@ -36,11 +36,12 @@ pnpm preview:shots [url]   # light and dark, laptop and phone; also a page of a 
 `grist` takes `--doc <the document's URL>`, by default `GRIST_PREVIEW_DOC`,
 and `--once` to build once. The key is `GRIST_API_KEY`, of an owner of the
 document; without one, the requests go with none, for an environment whose
-proxy adds it. The widget has to be on a page already, from its address. From
-the first build the document holds it, as if someone had saved it there: its
-mapping, its settings and its access stay. It needs Grist 1.7.22 or later. Use
-a document made for previews, as its history is cut to the last ten actions. A
-widget without `saved:` in its `SPEC.md` needs another target.
+proxy adds it (`preview:shots` signs in that way only). The widget has to be
+on a page already, from its address. From the first build the document holds
+it, as if someone had saved it there: its mapping, its settings and its access
+stay. It needs Grist 1.7.22 or later. Use a document made for previews, as its
+history is cut to the last ten actions. A widget without `saved:` in its
+`SPEC.md` needs another target.
 
 A new platform is a new file in `targets/`; nothing in the core changes.
 Often `static --publish` is enough: the host's own CLI, with its own

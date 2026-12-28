@@ -1,6 +1,6 @@
 ---
 name: release
-description: Release grist-widget-sdk - the site with the catalog's widgets, and the SDK and the CLI on npm when they changed, under one number - from the waiting changesets to one pull request, its release review, the merge at the reviewed commit, the launch for the maintainer to approve, and the checks once live. Use when the maintainer asks to release, publish or ship the site, a widget, the SDK or the CLI, at once for a security fix.
+description: Release grist-widget-sdk - the site with the catalog's widgets, and the SDK and the CLI on npm when they changed, under one number - from the waiting changesets to the checks once live. Use when the maintainer asks to release, publish or ship the site, a widget, the SDK or the CLI, at once for a security fix.
 ---
 
 # A release
@@ -32,7 +32,9 @@ refuses these), never publish by hand, never add a token.
    maintainer opens in the jobs' screenshots.
 4. **The release review**
    ([independent-review.md](../../../docs/operations/independent-review.md#the-release-review)):
-   bring the branch up to date with `main`; a fresh Opus subagent reads
+   first, if the Kanban, the Gantt or the Chart builder changed, their
+   [long trials](https://github.com/ArthurBlanchon/grist-widget-sdk/tree/claude/stable-round/trials/stable-round),
+   once. Bring the branch up to date with `main`; a fresh Opus subagent reads
    everything that ships since the last release and names the full head. Post
    it under `## Release review`; answer every finding. A defect is fixed on
    `main` in its own pull request, reviewed the same way, then the review runs

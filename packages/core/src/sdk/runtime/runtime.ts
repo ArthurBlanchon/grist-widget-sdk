@@ -124,6 +124,8 @@ export type GristRuntimeOptions = GristReadyOptions & OptionsVersioning & {
 
 export type GristRuntime = {
   readonly options: GristRuntimeOptions
+  /** @internal Whether the widget has called `listColumns()`: one that never asks has nothing kept of its columns (app/saved.ts). */
+  asksColumns?: boolean
   /** The rows of a state as cells, read once for every component. */
   readonly rows: (state: GristRuntimeState) => RowsRead
   getState(): GristRuntimeState

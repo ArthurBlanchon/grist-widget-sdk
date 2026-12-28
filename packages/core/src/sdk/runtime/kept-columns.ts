@@ -1,8 +1,8 @@
 /**
  * What a widget that only reads is told of its columns. Below full access
  * Grist gives their ids alone. The write that keeps its columns, saves it or
- * installs a version has full access, for that write (app/saved.ts,
- * app/first-screen.tsx): it keeps the labels, types and number formats of the
+ * installs a version has full access, for that write (app/first-screen.tsx,
+ * and app/saved.ts for a widget that asks for its columns): it keeps the labels, types and number formats of the
  * mapped columns with the widget's options, and `listColumns()` gives them
  * back. Others can read a widget's options: what is left out, and why, is in
  * ADR 0017.

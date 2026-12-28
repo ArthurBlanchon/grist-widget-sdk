@@ -106,7 +106,8 @@ export async function newerVersions(asks: boolean, address = PAGE.address, versi
  */
 async function rewrite({ runtime, api }: GristContextValue, html?: string, address = PAGE.address, alone = false): Promise<void> {
   const reads = runtime.options.requiredAccess !== "full"
-  const kept = reads ? await columnKeeper() : null
+  // Others can read what is kept: nothing for a widget that never asks for its columns.
+  const kept = reads && runtime.asksColumns ? await columnKeeper() : null
   const actions = (await widgetPlaces()).flatMap((place) => {
     const { id, options, view } = place
     if (place.kind !== (PAGE.at ? "creator" : "custom")) return []

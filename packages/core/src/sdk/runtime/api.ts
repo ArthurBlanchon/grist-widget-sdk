@@ -287,8 +287,9 @@ export function createGristApi(runtime: GristRuntime): GristApi {
         const all = [...(await docApi().listTables())]
         return options?.includeSystem ? all : all.filter((t) => !t.startsWith("_grist") && !t.startsWith("GristHidden_"))
       }),
-    listColumns: (tableId, options) =>
-      read(async () => {
+    listColumns: (tableId, options) => {
+      runtime.asksColumns = true
+      return read(async () => {
         const all = await allColumns().catch(() => null)
         const { currentTableId, columnsKept, mappings } = runtime.getState()
         if (!all) return tableId === currentTableId ? keptColumns(columnsKept, tableId, mappings) : []
@@ -321,7 +322,8 @@ export function createGristApi(runtime: GristRuntime): GristApi {
             }
             return info
           })
-      }),
+      })
+    },
 
     table: tableOps(() => {
       if (!grist.selectedTable) throw new Error("grist.selectedTable is not available in this Grist version")

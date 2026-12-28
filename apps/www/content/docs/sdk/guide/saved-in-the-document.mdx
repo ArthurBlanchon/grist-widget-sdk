@@ -46,7 +46,7 @@ other person's Undo brings it back.
 - **An older Grist shows nothing in its place.** Before opening the document
   in a Grist older than 1.7.22, return the widget to its address.
 - **A widget that only reads keeps its columns' names and number formats** in
-  its options. Everyone who can open the document can read those, and so can
+  its options, if it calls `listColumns()`. Everyone who can open the document can read those, and so can
   anyone with the link of a form it publishes. So it keeps none that an access
   rule can hide from someone, and none at all while a form is published. After
   adding a rule or a form, save it again or return it to its address: until the

@@ -1,14 +1,14 @@
 ---
 name: widget-preview
-description: Show the maintainer a catalog widget's look while it is worked on, live in a claude.ai artifact (real Grist, grist-static), from a Claude session. Use when working on a widget's UI or UX, when asked to show, preview or let the maintainer see a widget, or to set up the preview artifact.
+description: Show the maintainer a catalog widget while it is worked on, live in a document of a real Grist or in a claude.ai artifact, from a Claude session. Use when working on a widget's UI or UX, when asked to show, preview or let the maintainer see a widget, or to set up the preview.
 ---
 
-# The widget preview, in a claude.ai artifact
+# The widget preview
 
 `pnpm preview` and its targets: [`scripts/preview/README.md`](../../../scripts/preview/README.md).
-This skill is the `claude-artifact` target's workflow. It needs the
-`Artifact` and `ArtifactData` tools. A preview is never a proof: a release
-is still checked in a real Grist (`pnpm e2e:grist`, ADR 0002).
+Show the widget in a Grist document when there is one for previews and a key
+for its Grist; in the artifact when there isn't. A preview is never a proof:
+a release is still checked in a real Grist (`pnpm e2e:grist`, ADR 0002).
 
 ## Your own loop
 
@@ -18,10 +18,24 @@ is still checked in a real Grist (`pnpm e2e:grist`, ADR 0002).
 takes it light and dark, laptop and phone. Look at the screenshots before
 sending anything.
 
+## In a Grist document
+
+The maintainer gives the document's link. The key is `GRIST_API_KEY`, or one
+the environment's proxy adds: never print it.
+
+1. `pnpm preview <widget> --target grist --doc <link>`, in the background.
+   The widget has to be on a page of the document already.
+2. After each save, read what it says: `written`, or why not. Every open tab
+   shows the widget a few seconds later.
+3. Say in one line what changed and what to look at.
+
+Never in a document that people use: the README says what it changes there.
+
 ## The artifact, once
 
-One artifact shows every catalog widget. Ask the maintainer for its link
-if the conversation has none; if they have none:
+Without a document, or for a widget one can't hold. It needs the `Artifact`
+and `ArtifactData` tools. One artifact shows every catalog widget. Ask the
+maintainer for its link if the conversation has none; if they have none:
 
 1. `pnpm preview <widget> --target claude-artifact --page`: the page and
    `.preview/claude-artifact/files-1.json` (more files if it says so).

@@ -4,6 +4,7 @@
 //   a/<name>-<hash>    the scripts, styles and fonts they share, each named by
 //                      its content. Files are added, never changed or removed:
 //                      a page opened before still finds its own
+//   <slug>/<x.y.z>     a link to v0, where a release before 0.18.0 was
 //   <slug>/v0/         the widget's newest version, in place of the one before:
 //                      its page, its CHANGELOG.md, and release.json (slug,
 //                      version, commit, released, this version's changelog
@@ -11,8 +12,6 @@
 //                      the `columns` it maps, and the `files` of a/ it loads)
 //   <slug>/versions.json    that version alone (versionsList)
 //   <slug>/demo/       its demo document (demos.mjs)
-//   <slug>/<x.y.z>/    a version from before the widgets shared the site's
-//                      number, whole. Nothing is added there
 //
 // The site build (build-site.mjs) serves a/, each v0/ and each demo as they
 // are. The address of a version from before leads to v0/, for each number of the

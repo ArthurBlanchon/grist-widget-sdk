@@ -408,6 +408,13 @@ jobs:
           cd widgets-dist
           # The archive holds every widget's, whole: checked above.
           rm -rf -- */v0
+          # A release before 0.18.0 had a folder of its own: a link to v0, for
+          # the documents that open one from an organisation's copy.
+          for d in */[0-9]*.[0-9]*.[0-9]*/; do
+            [ -d "$d" ] || continue
+            rm -rf -- "$d"
+            ln -s v0 "${d%/}"
+          done
           cp -R "$RUNNER_TEMP/new"/. .
           git add -A
           git -c user.name="github-actions[bot]" \

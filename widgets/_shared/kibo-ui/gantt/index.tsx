@@ -727,6 +727,7 @@ const YEARS = 100;
 export const GanttProvider: FC<GanttProviderProps> = ({ range, from, to, opensOn, locale, labels, children }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [, setScrollX] = useGanttScrollX();
+  const [dragging] = useGanttDragging();
   const [width, setWidth] = useState(0);
   // The list leaves the timeline two thirds of a narrow panel.
   const sidebarWidth = width ? Math.round(Math.min(300, width / 3)) : 300;
@@ -809,8 +810,9 @@ export const GanttProvider: FC<GanttProviderProps> = ({ range, from, to, opensOn
             // the view when shorter. With an implicit `auto` row, Firefox stops it
             // at the view's height: the timeline below stayed blank and grey.
             gridTemplateRows: "minmax(max-content, auto)",
-            // What takes the focus comes out from under the header and the sidebar.
-            scrollPadding: `${HEADER_HEIGHT}px 1rem 0 ${sidebarWidth + 8}px`,
+            // What takes the focus comes out from under the header and the sidebar. Not while the mouse holds
+            // a bar: WebKit scrolls the chart to bring the mouse out from there too, and the bar goes with it.
+            scrollPadding: dragging ? undefined : `${HEADER_HEIGHT}px 1rem 0 ${sidebarWidth + 8}px`,
           } as CSSProperties
         }
       >

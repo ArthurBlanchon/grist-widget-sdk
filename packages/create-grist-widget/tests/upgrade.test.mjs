@@ -128,7 +128,7 @@ describe("what upgrade may touch", () => {
     /^pnpm-workspace\.yaml$/,
     /^public\//,
     /^src\/app\//,
-    /^src\/components\/ui\//,
+    /^src\/(components\/(grist|ui)|lib\/grist)\//, // the components, copied: the catalog's and shadcn's
     /^src\/index\.css$/,
     /^tsconfig\.(app|node)\.json$/, // SDK_TSCONFIGS: switched once, then the widget's
   ]
@@ -466,7 +466,10 @@ describe("runUpgrade", () => {
     writeFileSync(path.join(dir, "src/components/channel-notice.tsx"), "export function ChannelNotice() { return null }\n")
     appendFileSync(path.join(dir, "src/app/App.tsx"), 'import { ChannelNotice } from "@/components/channel-notice"\n')
     writeFileSync(path.join(dir, "src/app/extra.ts"), "export const own = true\n")
-    appendFileSync(path.join(dir, "src/components/ui/button.tsx"), "// customized\n")
+    // Written, not appended to: the template's source has them only once it is built.
+    for (const folder of ["grist", "ui"]) mkdirSync(path.join(dir, "src/components", folder), { recursive: true })
+    writeFileSync(path.join(dir, "src/components/grist/cell.tsx"), "// customized\n")
+    writeFileSync(path.join(dir, "src/components/ui/button.tsx"), "// customized\n")
     appendFileSync(path.join(dir, "src/index.css"), "/* theme */\n")
     const shadcn = JSON.parse(readFileSync(path.join(dir, "components.json"), "utf8"))
     shadcn.registries = { "@kibo-ui": "https://www.kibo-ui.com/r/{name}.json" }
@@ -486,6 +489,7 @@ describe("runUpgrade", () => {
         "src/app/App.tsx",
         "src/app/App.smoke.test.tsx",
         "src/app/extra.ts",
+        "src/components/grist/cell.tsx",
         "src/components/ui/button.tsx",
         "src/index.css",
         "components.json",

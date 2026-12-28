@@ -51,7 +51,7 @@ node -e '
     process.exit(1);
   }
   pkg.dependencies["grist-widget-sdk"] = "file:" + tarball;
-  // prebuild builds the SDK via the workspace filter — meaningless for a consumer.
+  // prebuild writes the components from the monorepo — meaningless for a consumer.
   if (pkg.scripts) delete pkg.scripts.prebuild;
   // The create-grist-widget devDependency is a workspace link too, and the
   // build comes from it: the packed CLI. (create-widget.sh checks a real

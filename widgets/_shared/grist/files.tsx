@@ -135,14 +135,17 @@ export function FilePreview({ file, name }: { file: Loaded | undefined; name: st
 /** One file, small and square: the image itself, or what it is in a word. */
 export function FileThumb({ file, name }: { file: Loaded | undefined; name: string }) {
   const t = useMessages(filesMessages)
+  // An image that the browser can't draw: a TIFF, a file cut short.
+  const [broken, setBroken] = useState<string | null>(null)
   const box = "flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-muted"
-  if (file?.state === "ready" && kindOf(file.type) === "image") {
+  if (file?.state === "ready" && kindOf(file.type) === "image" && broken !== file.url) {
     return (
       <span className={box}>
         <img
           // oxlint-disable-next-line grist/http-url -- a blob: URL of the attachment the widget fetched
           src={file.url}
           alt=""
+          onError={() => setBroken(file.url)}
           className="size-full object-cover"
         />
       </span>

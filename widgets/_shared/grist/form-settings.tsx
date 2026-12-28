@@ -4,6 +4,7 @@ import { useGrist, useMessages, type GristColumnInfo } from "grist-widget-sdk"
 
 import type { Field } from "./fields"
 import { formMessages } from "./form-messages"
+import type { FormItems } from "./settings"
 
 /**
  * A row's form (form.tsx, record-sheet.tsx) as the widget's settings set it
@@ -17,8 +18,22 @@ export type FormFields = { order: string[]; hidden: string[]; required: string[]
 
 const strings = (saved: unknown): string[] => (Array.isArray(saved) ? saved.filter((c): c is string => typeof c === "string") : [])
 
-export function readFormFields(options: Record<string, unknown> | null): FormFields {
-  return { order: strings(options?.formOrder), hidden: strings(options?.formHidden), required: strings(options?.formRequired), readOnly: strings(options?.formReadOnly) }
+/** `code`: what the widget's code says of its form (`formFields`), which the settings don't change. */
+export type CodeFields = Pick<FormItems, "without" | "readOnly">
+
+/** The same, by the columns' own ids. `columns`: by the names the code uses. */
+export function codeFields({ without, readOnly }: CodeFields, columns: ReadonlyMap<string, GristColumnInfo>): CodeFields {
+  const ids = (names: readonly string[] = []) => names.flatMap((name) => columns.get(name)?.colId ?? [])
+  return { without: ids(without), readOnly: ids(readOnly) }
+}
+
+export function readFormFields(options: Record<string, unknown> | null, code: CodeFields = {}): FormFields {
+  return {
+    order: strings(options?.formOrder),
+    hidden: [...strings(options?.formHidden), ...(code.without ?? [])],
+    required: strings(options?.formRequired),
+    readOnly: [...strings(options?.formReadOnly), ...(code.readOnly ?? [])],
+  }
 }
 
 /** What the settings may say of a field: a column nobody types in is read-only whatever they hold, and a field that is read-only, or a toggle, is never required. */

@@ -246,7 +246,7 @@ export function checkStatic(slug, dir = join(WIDGETS_DIR, slug)) {
   if (/@shared\/ui\/map\b/.test(code) && !connect.includes("https://*.basemaps.cartocdn.com")) {
     problems.push("SPEC.md: the code draws a map (@shared/ui/map): csp: needs connect-src https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com")
   }
-  // In a widget saved in the document, Grist's own "Open configuration" does nothing. The frame (@shared/frame) has the button.
+  // In a widget saved in the document, Grist's own "Open configuration" does nothing. A frame (@shared/grist/frame) has the button.
   if ((/\bsettingsView\(/.test(code) || data.saved) && !/<(SettingsButton|WidgetFrame)\b/.test(code)) {
     problems.push("the widget has settings, or can be saved in the document (saved:), and no <SettingsButton /> (@shared/grist/settings-view) to open them")
   }

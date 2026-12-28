@@ -4,6 +4,8 @@
  * error or a disabled state: the form knows them, so none can be forgotten.
  */
 import { gristCellText, useMessages, type GristCell, type GristColumnInfo } from "grist-widget-sdk"
+import type { ReactNode } from "react"
+
 import { LockIcon } from "lucide-react"
 
 import { Button } from "@shared/ui/button"
@@ -12,6 +14,7 @@ import { FieldControl, ReadOnlyField } from "./field"
 import { useFileNames } from "./files"
 import { FilesField } from "./files-field"
 import { formMessages } from "./form-messages"
+import { plug, type Plug } from "./plug"
 import type { GristFieldState, GristForm } from "./use-grist-form"
 
 /**
@@ -20,7 +23,7 @@ import type { GristFieldState, GristForm } from "./use-grist-form"
  * meanwhile, both values and the choice between them. A cell the access
  * rules hide is a line that says so.
  */
-export function GristField({ form, column }: { form: GristForm; column: GristColumnInfo }) {
+export function GristField({ form, column, children }: { form: GristForm; column: GristColumnInfo; children?: (plug: Plug) => ReactNode }) {
   const t = useMessages(formMessages)
   const state = form.field(column.colId)
   if (!state) return null
@@ -52,7 +55,7 @@ export function GristField({ form, column }: { form: GristForm; column: GristCol
           {name}
         </span>
       ) : (
-        <label htmlFor={id} className="text-sm font-medium">
+        <label id={labelId} htmlFor={id} className="text-sm font-medium">
           {name}
         </label>
       )}
@@ -65,6 +68,11 @@ export function GristField({ form, column }: { form: GristForm; column: GristCol
         <FilesField key={files.key} {...control} onBusy={files.onBusy} onAdd={files.onAdd} arriving={files.arriving} />
       ) : is === "readOnly" ? (
         <ReadOnlyField {...control} value={state.text} />
+      ) : children ? (
+        // Off for a viewer, whatever the component calls it.
+        <fieldset disabled={state.disabled} aria-labelledby={labelId} className="contents">
+          {children(plug(state))}
+        </fieldset>
       ) : (
         // What a date box holds half typed is known to the browser only: another row, and Cancel, start with another box.
         <FieldControl key={field.kind === "date" || field.kind === "datetime" ? files.key : undefined} {...control} />
@@ -119,7 +127,7 @@ export function GristSave({ form, onSaved }: { form: GristForm; onSaved?: (rowId
     <>
       {form.refused ? (
         <p role="alert" className="order-first mr-auto text-xs text-destructive">
-          {t("notSaved", { error: form.refused })}
+          {form.byRule ? form.refused : t("notSaved", { error: form.refused })}
         </p>
       ) : null}
       <Button

@@ -1,7 +1,7 @@
 # The maintainer's setup
 
-> What the maintainer set up outside the files, and how to set it up
-> again. Only they change any of it: agents read it.
+> What the maintainer set up outside the files, to set it up again. Only
+> they change it.
 
 ## The agents' identity
 
@@ -28,8 +28,7 @@ node scripts/guardrails/rulesets.mjs branches | gh api -X PUT "repos/$repo/rules
 ```
 
 - **`main`** (27233082): `gate` from GitHub Actions, not required up
-  to date with `main` (pull requests merge one after another on their own
-  `gate`); the code owner's review on `.github/CODEOWNERS`' paths, dismissed
+  to date with `main`; the code owner's review on `.github/CODEOWNERS`' paths, dismissed
   by a push; no deletion, no force push; the admin role's bypass, in a
   pull request only, which is how you merge a weakened install defence
   you accept. Keep `main`'s rules in rulesets, never in classic branch
@@ -40,8 +39,7 @@ node scripts/guardrails/rulesets.mjs branches | gh api -X PUT "repos/$repo/rules
 
 To check `main`'s after a change: a pull request changing
 `.githooks/pre-push` must get a red `gate`, "Code owner review required",
-and `current_user_can_bypass: never` for the agents' identity; then close
-it (last done with #270).
+and `current_user_can_bypass: never` for the agents' identity; then close it.
 
 ## Settings, environments, variables
 
@@ -61,6 +59,8 @@ it (last done with #270).
   `TEMPLATE_CANARY_DEPLOY_KEY`, `grist-widget-template`'s deploy key. No
   repository secret.
 - **Dependabot:** alerts on, version and security updates off.
+- **Claude's cloud environment:** `GRIST_PREVIEW_DOC`, the document of the
+  live previews, and its Grist's key, which the proxy adds.
 
 Approve a run only at the commit the release review read, after its
 brief.

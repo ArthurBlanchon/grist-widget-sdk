@@ -63,7 +63,7 @@ Where another file contradicts this one, this one wins.
      [`widget-preview`](./.claude/skills/widget-preview/SKILL.md).
    - **A small change takes minutes:** no check beyond those, no review
      the table below doesn't ask for; a fault met beside it becomes an
-     issue. Long trials (each engine, older documents) run once, before
+     issue (security: privately). Long trials (each engine, older documents) run once, before
      a release.
 4. **The merge:** squash once its `gate` is green, without waiting for
    `main` between merges. After the last merge of a series, wait for

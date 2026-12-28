@@ -12,6 +12,9 @@ import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 
 import { messages } from "./messages"
 
+/** The cells that say where a card is, by the widget's own names: a column of Grist can be renamed under them. */
+export type Place = { Status?: GristCell; Position?: GristCell; Lane?: GristCell }
+
 export type Card = {
   id: number
   title: string
@@ -24,6 +27,8 @@ export type Card = {
   color: string | null
   /** Its swimlane, when Lane is mapped ("" for none). */
   lane: string
+  /** What its row says of its place, as the board shows it: a move is written over that. Known once Grist has answered, for a move it shows meanwhile. */
+  at: Place | Promise<Place>
 }
 
 /** A column shown on the cards: its id, and its settings once read. */

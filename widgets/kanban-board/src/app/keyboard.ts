@@ -38,8 +38,10 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
   // The last move from the keyboard, until Grist answers.
   const lastMove = useRef<{ id: number; done: Promise<boolean> } | null>(null)
 
-  // The card picked up from the keyboard (Space), and where it was, to put it back (Escape).
-  const [grabbed, setGrabbed] = useState<Card | null>(null)
+  // The card picked up from the keyboard (Space): as it was, to put it back (Escape), and the column its moves have left it in.
+  // Elsewhere, someone else has moved it: it is no longer picked up, or Escape would undo that.
+  const [picked, setPicked] = useState<{ from: Card; status: string } | null>(null)
+  const grabbed = picked && cards.some((c) => c.id === picked.from.id && c.status === picked.status && c.lane === picked.from.lane) ? picked.from : null
   // The card last focused: its column's Tab stop (#169).
   const [focusedId, setFocusedId] = useState<number | null>(null)
   /** The card of a column that Tab stops on: the one last focused, else the selected one, else the first. */
@@ -68,9 +70,9 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [cards])
 
-  /** The focus goes back with a card Grist refused to move; from a collapsed column, which shows none, the page has it. It is no longer picked up: someone else may have moved it, and Escape would undo that. */
+  /** The focus goes back with a card Grist refused to move; from a collapsed column, which shows none, the page has it. It is no longer picked up. */
   function comeBack(card: Card) {
-    setGrabbed((picked) => (picked?.id === card.id ? null : picked))
+    setPicked((was) => (was?.from.id === card.id ? null : was))
     if ([cardRefs.current.get(card.id), document.body].includes(document.activeElement as HTMLElement)) focusAfterMove.current = { id: card.id, status: card.status }
   }
 
@@ -78,6 +80,7 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
   function follow({ id }: Card, status: string, done: Promise<boolean> | null, text: string) {
     if (!done) return
     focusAfterMove.current = { id, status }
+    setPicked((was) => (was?.from.id === id ? { ...was, status } : was))
     lastMove.current = { id, done }
     void done.then((taken) => {
       if (taken) tell(text)
@@ -144,15 +147,15 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
     if (grabbed?.id === card.id) {
       if (arrow) step(card, e.key)
       else if (e.key === " " || e.key === "Enter") {
-        setGrabbed(null)
+        setPicked(null)
         tellPlace(card, t("dropped", { title: card.title, status: card.status || t("noStatus") }))
       } else if (e.key === "Escape") {
-        setGrabbed(null)
+        setPicked(null)
         putBack(card, grabbed)
       } else return
     } else if (e.key === "Enter") openCard(card)
     else if (e.key === " ") {
-      setGrabbed(card)
+      setPicked({ from: card, status: card.status })
       tell(t("pickedUp", { title: card.title }))
     } else if (arrow && e.altKey) step(card, e.key)
     else if (arrow || e.key === "Home" || e.key === "End") goFrom(card, e.key)
@@ -176,7 +179,7 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
     onKeyDown: (e: KeyboardEvent) => onCardKey(e, card),
     onFocus: () => {
       setFocusedId(card.id)
-      if (grabbed && grabbed.id !== card.id) setGrabbed(null)
+      if (picked && grabbed?.id !== card.id) setPicked(null)
     },
     "data-grabbed": grabbed?.id === card.id ? "" : undefined,
   })

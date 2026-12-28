@@ -994,6 +994,23 @@ describe("Kanban board", () => {
     press(/Third/, "ArrowRight")
     await keep()
     expect(row(emulator, 3).Status).toBe("Done")
+    // Picked up by the keyboard, it is no longer once the board has shown their move: Escape doesn't undo that.
+    press(/Third/, " ")
+    act(() => emulator.mutate.updateRow("Table1", 3, { Status: "Review" }))
+    await waitFor(() => expect(titlesIn("Review")).toContain("Third"))
+    screen.getByRole("button", { name: /Third/ }).focus()
+    press(/Third/, "Escape", false)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(row(emulator, 3).Status).toBe("Review")
+    // A card held by the mouse is moved from where it was taken, though the board shows their change by now.
+    fireEvent.dragStart(screen.getByRole("button", { name: /First/ }))
+    act(() => emulator.mutate.updateRow("Table1", 2, { Status: "Review" }))
+    await waitFor(() => expect(titlesIn("Review")).toContain("First"))
+    fireEvent.dragOver(column("Doing"))
+    fireEvent.drop(column("Doing"))
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("“First”"))
+    expect(titlesIn("Review")).toContain("First")
+    expect(row(emulator, 2).Status).toBe("Review")
   })
 
   it("AC-16 puts the card back when a formula of the document puts its status back", async () => {

@@ -111,7 +111,8 @@ theme, set by the SDK, about 1 KB.
   document open read-only, the settings icon isn't shown.
 - **AC-14** Given a bar clicked, or Enter or Space on it, the task's row is
   selected in Grist (linked widgets follow it) and opens in a side panel:
-  the table's columns (read again each time it opens) in the Record editor's
+  the table's columns (read again each time it opens, and when Grist renames
+  one or gives it another type meanwhile) in the Record editor's
   form, a link offered to open. The panel is the Kanban board's (its AC-20),
   proved there and in the Record editor. Save writes the cells changed and
   only them; Delete asks, then removes the row, and says that Grist's Undo

@@ -194,7 +194,7 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
     page.addEventListener("pointerenter", enter)
     return () => page.removeEventListener("pointerenter", enter)
   }, [again])
-  const known = useTableColumns(w.listColumns, w.currentTableId, `${opened?.id} ${entered} ${Object.keys(w.records?.[0]?.cells ?? {})}`)
+  const known = useTableColumns(w.listColumns, w.currentTableId, `${opened?.id} ${entered}`)
   // Grist sends the rows of a column just renamed, or just mapped, before the page can read what it is: until then, those of before stay.
   const [sent, setSent] = useState({ records: w.records, mappings: w.mappings })
   const unread = known.reading && Object.keys(w.records?.[0]?.cells ?? {}).some((colId) => !known.columns.has(colId))

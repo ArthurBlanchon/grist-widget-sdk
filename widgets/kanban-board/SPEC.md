@@ -155,7 +155,7 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   cells changed, and only them. Escape or Cancel closes it without writing.
   It stays on its card, under the title it opened with, when another row is
   selected in Grist, or none; once the card is deleted, or hidden from the
-  person, it says so.
+  person, it says so. A column renamed in Grist meanwhile keeps its field.
 - **AC-21** Given a column, "Add a card" at its foot takes a title and adds
   a row with that title and the column's status, at the column's end when
   Position is mapped. The new card is selected, and the box stays open for
@@ -191,7 +191,8 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   told how to move it. The arrow keys then move it, each move saved and
   told: left and right to the next column, up and down within its column
   when Position is mapped. Space or Enter drops it there; Escape puts it
-  back where it was picked up.
+  back where it was picked up, its lane left as it is. Once someone else has
+  moved it to another column, it is no longer picked up.
 - **AC-29** Given a column, its collapse button narrows it to its name and
   count, and the button opens it again. This is for that person: kept in
   their browser, where it has a storage for the widget, and in no option.
@@ -224,7 +225,8 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   when the reference shows no column, or one the person can't read. The
   columns take the theme's colours in turn, as a table has no colours. When
   that table can't be read, the board says so: its cards show, and none can
-  be added or change column.
+  be added or change column. Status renamed in Grist with the board open
+  changes none of this.
 - **AC-35** Given the card form's fields in the widget's settings, each with
   a switch and arrows to move it up or down, the panel shows the fields
   switched on, in that order: the saved order first, then the table's other
@@ -256,14 +258,14 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   don't come back for one that is gone or hidden from the person. Someone who
   can only read is told that a person who can edit has to choose.
 - **AC-39** Given a move of a card whose column or lane, the one it changes,
-  someone else has just changed without the board showing it yet, nothing is
-  written: the card shows where they put it, the keyboard with it and no
-  longer picked up, and a line under the board says so, with "Keep mine". That
-  makes the person's move over what the board now shows, and is refused the
-  same way if it has changed again. It isn't offered once the card is gone. A
-  change of the order alone is written over without a question; so is one that
-  reaches Grist once the move has been checked, on its way there: Grist keeps
-  the last to arrive.
+  someone else has just changed without the board showing it yet, or has
+  changed while the mouse held it, nothing is written: the card shows where
+  they put it, the keyboard with it and no longer picked up, and a line under
+  the board says so, with "Keep mine". That makes the person's move over what
+  the board now shows, and is refused the same way if it has changed again. It
+  isn't offered once the card is gone. A change of the order alone is written
+  over without a question; so is one that reaches Grist once the move has been
+  checked, on its way there: Grist keeps the last to arrive.
 
 ## Standard criteria
 

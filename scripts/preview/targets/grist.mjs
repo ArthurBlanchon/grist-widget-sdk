@@ -35,8 +35,12 @@ export async function run(argv) {
       const args = ["-sS", "--max-time", "60", "-K", "-", "-w", "\n%{http_code}", ...(content ? ["-H", "Content-Type: application/json", "--data-binary", `@${body}`] : []), `${origin}/api/docs/${id}/${path}`]
       const curl = execFile("curl", args, { maxBuffer: 64 << 20 }, (error, answer, said) => {
         const [, text, code] = /^([^]*)\n(\d+)$/.exec(answer) ?? []
-        if (error || !/^2/.test(code)) failed(new Error(error ? said.trim() : `Grist answered ${code}: ${text.slice(0, 300)}`))
-        else done(JSON.parse(text))
+        if (error || !/^2/.test(code)) return failed(new Error(error ? said.trim() : `Grist answered ${code}: ${text.slice(0, 300)}`))
+        try {
+          done(JSON.parse(text))
+        } catch {
+          failed(new Error(`${origin} answered with a page, not as Grist's API does: is the key right?`))
+        }
       })
       curl.stdin.end(process.env.GRIST_API_KEY ? `header = "Authorization: Bearer ${process.env.GRIST_API_KEY}"\n` : "")
     })
@@ -87,7 +91,10 @@ export async function run(argv) {
     }
     running = false
   }
-  await previewSite(slug, { out, watch: !values.once, reload: false, onBuild })
+  // An older Grist shows a table in the place of a page it holds: `locked` came with 1.7.22 (the SDK's canHold).
+  await api("sql?q=select%20locked%20from%20_grist_Tables%20limit%201").catch((error) => stop(/no such column/.test(error.message) ? "this needs Grist 1.7.22 or later" : error.message))
+  console.log("Each build cuts the document's history to its last ten actions, for good.")
+  await previewSite(slug, { out, demo: false, watch: !values.once, reload: false, onBuild })
   if (!values.once) console.log(`${slug}: ${values.doc}  (rebuilt on each save; Ctrl-C stops)`)
 }
 

@@ -29,7 +29,7 @@ pnpm preview:shots [url]   # light and dark, laptop and phone
 | Target | What it does |
 | --- | --- |
 | `local` (the default) | Serves the folder at `http://127.0.0.1:4173/`, grist-static included. |
-| `grist` | Writes each build in a document of a real Grist, wherever the widget is on a page; every open tab shows it, 3 to 4 s after the save on a hosted Grist. |
+| `grist` | Writes each build in a document of a real Grist, wherever the widget is on a page; every open tab shows it, 2 to 4 s after the save on a hosted Grist. |
 | `static` | Keeps the folder for any host; `--publish "<command>"` runs after each build, `{dir}` standing for the folder; `--once` builds once. |
 | `claude-artifact` | One claude.ai artifact for every widget, fed through its database, built apart (`.preview/claude-artifact/`) with its code and assets inlined; the workflow is the `widget-preview` skill. |
 
@@ -38,8 +38,9 @@ is `GRIST_API_KEY`, of an owner of the document; without one, the requests go
 with none, for an environment whose proxy adds it. The widget has to be on a
 page already, from its address. From the first build the document holds it, as
 if someone had saved it there: its mapping, its settings and its access stay.
-Use a document made for previews, as its history is cut to the last ten
-actions. A widget without `saved:` in its `SPEC.md` needs another target.
+It needs Grist 1.7.22 or later. Use a document made for previews, as its
+history is cut to the last ten actions. A widget without `saved:` in its
+`SPEC.md` needs another target.
 
 A new platform is a new file in `targets/`; nothing in the core changes.
 Often `static --publish` is enough: the host's own CLI, with its own

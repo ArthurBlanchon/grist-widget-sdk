@@ -9,6 +9,8 @@ import {
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { writeInto } from "../../../scripts/widgets/registry.mjs"
+
 const PKG_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
 const REPO_ROOT = path.join(PKG_ROOT, "..", "..")
 const SOURCE = path.join(REPO_ROOT, "templates", "grist-widget-template-vite")
@@ -24,6 +26,9 @@ const DEST = path.join(PKG_ROOT, "template")
     throw new Error(`build-template: the template README's template-only markers are unbalanced (${starts} start, ${ends} end)`)
   }
 }
+
+// The catalog's components, which the template starts with.
+writeInto(SOURCE)
 
 rmSync(DEST, { recursive: true, force: true })
 const SKIP = new Set(["node_modules", "dist", ".turbo"])
@@ -54,7 +59,7 @@ pkg.devDependencies["create-grist-widget"] = `^${cliVersion}`
 // on a freshly scaffolded repo's very first CI run ("No pnpm version is
 // specified") — read live off the monorepo's own pin, never hardcoded.
 pkg.packageManager = rootPkg.packageManager
-// prebuild builds the SDK via the workspace filter — meaningless outside the monorepo.
+// prebuild writes the catalog's components — meaningless outside the monorepo.
 delete pkg.scripts.prebuild
 // A fresh scaffold's own version must always start at 0.0.1 (checked by
 // scripts/smoke/create-widget.sh) — it's the widget author's version to

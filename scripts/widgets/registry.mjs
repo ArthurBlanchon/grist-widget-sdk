@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // The catalog's component library (widgets/_shared/grist/) as one shadcn
-// registry item, for a widget made from the template:
+// registry item. The template starts with its files (`--into`, below), and a
+// widget takes them, or their current version, with
 //
-//   pnpm exec shadcn add https://gristwidgets.com/r/grist.json
+//   pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite
 //
 // One item, not one per component: the components share their words, their
 // field descriptions and their cell values, so a widget holds them all at
 // one version. It carries the Grist components, the files of _shared/ they
-// import, the shadcn components they draw with (the catalog's own copies,
-// which the template's are too) and the theme tokens the template lacks.
+// import, the shadcn components they draw with (the catalog's own copies)
+// and the catalog's theme, of which `shadcn add` writes what a widget lacks.
 //
 // Nothing is listed by hand: the item is what grist/ imports, so a new
 // component is in it when it merges. The site's build writes it
@@ -16,9 +17,15 @@
 //
 //   node scripts/widgets/registry.mjs <file>
 //
-// writes it to try (`shadcn add <file>` takes a path too).
+// writes it to try (`shadcn add <file>` takes a path too), and
+//
+//   node scripts/widgets/registry.mjs --into <project>
+//
+// its files where `shadcn add` puts them in a widget. The template's are
+// written so before each build of it, and git ignores them. `--sources`
+// lists the files of _shared/ they come from (scripts/check-changeset.sh).
 
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join, posix, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
@@ -106,19 +113,16 @@ function utilities(css) {
   return out
 }
 
-/** The theme tokens the catalog has and the template doesn't, as shadcn's cssVars (names without `--`). */
-function themeAdded(theme, templateCss) {
-  const added = (selector) => {
-    const theirs = declarations(templateCss, selector)
-    return Object.fromEntries([...declarations(theme, selector)].filter(([name]) => !theirs.has(name)).map(([name, value]) => [name.slice(2), value]))
-  }
-  return { theme: added("@theme inline"), light: added(":root"), dark: added(".dark") }
+/** The catalog's theme tokens, as shadcn's cssVars (names without `--`): it adds the ones a widget lacks, and leaves the others as they are. */
+function themeTokens(theme) {
+  const tokens = (selector) => Object.fromEntries([...declarations(theme, selector)].map(([name, value]) => [name.slice(2), value]))
+  return { theme: tokens("@theme inline"), light: tokens(":root"), dark: tokens(".dark") }
 }
 
 /**
  * The registry item: every file of `shared`/grist/ that is no test, and what
- * they import. `templateDir` is the widget it installs into: the theme
- * tokens and the packages it already has are left out.
+ * they import. The packages of `templateDir`, the widget it installs into,
+ * are left out.
  */
 export function registryItem({ shared = SHARED, templateDir = TEMPLATE } = {}) {
   const files = new Map()
@@ -143,7 +147,8 @@ export function registryItem({ shared = SHARED, templateDir = TEMPLATE } = {}) {
       queue.push(target)
       return `${keyword}${quote}${placeOf(target).specifier}${quote}`
     })
-    files.set(file, { path: place.path + ext, type: place.type, content })
+    // `shadcn add` drops the comment before the first import: left out here too, a new widget and a refreshed one hold the same files.
+    files.set(file, { path: place.path + ext, type: place.type, content: content.replace(/^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/.*\s*)*/, "") })
   }
 
   const template = JSON.parse(readFileSync(join(templateDir, "package.json"), "utf8"))
@@ -159,7 +164,7 @@ export function registryItem({ shared = SHARED, templateDir = TEMPLATE } = {}) {
     // What the template lists, a widget made from it has, at the version it chose.
     dependencies: [...packages].filter((name) => !(name in has)).sort(),
     files: [...files.values()].sort((a, b) => a.path.localeCompare(b.path)),
-    cssVars: themeAdded(theme, readFileSync(join(templateDir, "src/index.css"), "utf8")),
+    cssVars: themeTokens(theme),
     css: utilities(theme),
   }
 }
@@ -172,11 +177,33 @@ export function writeRegistry(dir, options) {
   return file
 }
 
+/** Writes the item's files into a project's src/, as `shadcn add` does, in place of all that its folders held. */
+export function writeInto(project, options) {
+  const src = join(project, "src")
+  for (const folder of ["components/grist", "components/ui", "lib/grist"]) rmSync(join(src, folder), { recursive: true, force: true })
+  for (const { path, content } of registryItem(options).files) {
+    const file = join(src, path.slice(BASE.length + 1).replace(/^ui\//, "components/ui/"))
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, content.replaceAll(`@/${BASE}/ui/`, "@/components/ui/").replaceAll(`@/${BASE}/`, "@/"))
+  }
+}
+
+/** The files of widgets/_shared/ the item is made of. */
+export const sources = (options) => registryItem(options).files.map(({ path }) => `widgets/_shared/${path.slice(BASE.length + 1).replace(/^(components|lib\/grist)\//, "")}`)
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const out = process.argv[2]
-  if (!out) {
-    console.error("usage: node scripts/widgets/registry.mjs <file>")
+  const [out, project] = process.argv.slice(2)
+  if (!out || (out === "--into" && !project)) {
+    console.error("usage: node scripts/widgets/registry.mjs <file> | --into <project> | --sources")
     process.exit(2)
+  }
+  if (out === "--sources") {
+    console.log(sources().join("\n"))
+    process.exit(0)
+  }
+  if (out === "--into") {
+    writeInto(resolve(project))
+    process.exit(0)
   }
   mkdirSync(dirname(resolve(out)), { recursive: true })
   const item = registryItem()

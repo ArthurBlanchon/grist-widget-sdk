@@ -1,10 +1,10 @@
 import assert from "node:assert/strict"
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { test } from "node:test"
 
-import { placeOf, registryItem } from "./registry.mjs"
+import { placeOf, registryItem, sources } from "./registry.mjs"
 
 function tree(files) {
   const dir = mkdtempSync(join(tmpdir(), "registry-"))
@@ -39,18 +39,25 @@ test("the catalog's item asks a widget made from the template for no package", (
   assert.deepEqual(registryItem().dependencies, [])
 })
 
+test("the template's theme has every token and @utility of the item: nothing adds them to a new widget", () => {
+  const css = readFileSync(new URL("../../templates/grist-widget-template-vite/src/index.css", import.meta.url), "utf8")
+  const { cssVars, css: utilities } = registryItem()
+  const tokens = Object.values(cssVars).flatMap((group) => Object.keys(group).map((name) => `--${name}:`))
+  assert.deepEqual([...tokens, ...Object.keys(utilities)].filter((name) => !css.includes(name)), [])
+})
+
 test("a file goes where shadcn's layout puts its kind, a test stays out, and an import follows", () => {
   const shared = tree({
     "grist/field.tsx": 'import { Button } from "@shared/ui/button"\nimport { cn } from "@shared/lib/utils"\nimport { words } from "./messages"\nimport { stored } from "../stored"\nimport { Mark } from "lucide-react"\nimport { Primitive } from "@base-ui/react/button"\nexport const lazy = () => import("@shared/grist/messages")\n',
     "grist/field.test.tsx": 'import { expect } from "vitest"\n',
-    "grist/messages.ts": "export const words = {}\n",
+    "grist/messages.ts": "/** The words. */\n\nexport const words = {}\n",
     "ui/button.tsx": 'import { cn } from "@shared/lib/utils"\nexport const Button = cn\n',
     "stored.ts": "export const stored = 1\n",
     "lib/utils.ts": "export const cn = 1\n",
     "unused.ts": "export const unused = 1\n",
     "theme.css": "",
   })
-  const templateDir = tree({ "package.json": JSON.stringify({ dependencies: { "lucide-react": "^1.0.0" } }), "src/index.css": "" })
+  const templateDir = tree({ "package.json": JSON.stringify({ dependencies: { "lucide-react": "^1.0.0" } }) })
   const item = registryItem({ shared, templateDir })
 
   assert.deepEqual(
@@ -62,6 +69,8 @@ test("a file goes where shadcn's layout puts its kind, a test stays out, and an 
       ["registry/grist/ui/button.tsx", "registry:ui"],
     ]
   )
+  // By which check-changeset.sh knows a change that npm gives a new widget.
+  assert.deepEqual(sources({ shared, templateDir }), ["grist/field.tsx", "grist/messages.ts", "stored.ts", "ui/button.tsx"].map((file) => `widgets/_shared/${file}`))
   assert.deepEqual(specifiers(item.files[0].content), [
     "@/registry/grist/ui/button",
     "@/registry/grist/lib/utils",
@@ -71,11 +80,13 @@ test("a file goes where shadcn's layout puts its kind, a test stays out, and an 
     "@base-ui/react/button",
     "@/registry/grist/components/grist/messages",
   ])
+  // As `shadcn add` writes it: no comment before the code.
+  assert.equal(item.files[1].content, "export const words = {}\n")
   // The template has lucide-react; it lacks @base-ui/react here.
   assert.deepEqual(item.dependencies, ["@base-ui/react"])
 })
 
-test("the theme: only the tokens the template lacks, and each @utility", () => {
+test("the theme: every token, since a widget made from an older template may lack any of them, and each @utility", () => {
   const shared = tree({
     "grist/shell.tsx": "export const Shell = 1\n",
     "theme.css": `@import "tailwindcss";
@@ -104,26 +115,11 @@ test("the theme: only the tokens the template lacks, and each @utility", () => {
 }
 `,
   })
-  const templateDir = tree({
-    "package.json": "{}",
-    "src/index.css": `@theme inline {
-    --color-ring: var(--ring);
-}
-
-:root {
-    --ring: oklch(0.1 0 0);
-}
-
-.dark {
-    --ring: oklch(0.2 0 0);
-}
-`,
-  })
-  const item = registryItem({ shared, templateDir })
+  const item = registryItem({ shared, templateDir: tree({ "package.json": "{}" }) })
   assert.deepEqual(item.cssVars, {
-    theme: { "color-warning": "var(--warning)" },
-    light: { warning: "oklch(0.769 0.188 70.08)" },
-    dark: { warning: "oklch(0.6 0.1 70)" },
+    theme: { "color-ring": "var(--ring)", "color-warning": "var(--warning)" },
+    light: { ring: "oklch(0.7 0 0)", warning: "oklch(0.769 0.188 70.08)" },
+    dark: { ring: "oklch(0.5 0 0)", warning: "oklch(0.6 0.1 70)" },
   })
   assert.deepEqual(item.css, {
     "@utility bg-data": { "background-color": "var(--data)", "&:is(.dark *)": { "background-color": "var(--data-dark)" } },

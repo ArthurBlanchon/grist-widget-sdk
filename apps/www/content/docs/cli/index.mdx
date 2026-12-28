@@ -21,10 +21,9 @@ Then open `http://localhost:5173/demo/index.html`: the widget in real Grist,
 running in the browser (no Docker, nothing saved), on the dev server's
 build, so edits reload in place. The scaffold ships that demo page
 (`public/demo/`) for its starting widget; `pnpm demo --save` regenerates it
-once the widget's columns change.
+once the widget's tables change.
 
-The template — and every starting example, and the logic that composes them
-— are embedded directly in the CLI. Nothing is fetched from GitHub or npm
+The template is embedded directly in the CLI. Nothing is fetched from GitHub or npm
 at scaffold time; the dependency install right after is the only network
 access any of this makes. Scaffolding via the CLI is the same starting
 point as [grist-widget-template](https://github.com/ArthurBlanchon/grist-widget-template),
@@ -40,13 +39,13 @@ An AI coding agent (Claude, Codex, Cursor) works on the copy once its
 GitHub App is installed on it. From there, the widget is the same as a
 scaffolded one: [Your first widget](/docs/quickstart) from step 3.
 
-By default the scaffold is blank — a two-field editor — and its
+The scaffold is a list of a table's rows, each opened in its form, for you
+to give [the heart](#the-heart-of-a-widget) your widget needs. Its
 dependencies install automatically, with pnpm, whichever package manager
 runs the command: the widget's workflows install with pnpm and only read
 its lockfile. Without pnpm installed, nothing is installed and the CLI says
-how to get it. Run `npm create grist-widget` with no name for an
-interactive prompt instead, which asks for both a name and a starting
-example.
+how to get it. Run `npm create grist-widget` with no name, and it asks for
+one.
 
 ### What you get
 
@@ -57,9 +56,15 @@ example.
       <File name="App.tsx" />
       <File name="App.test.tsx" />
       <File name="App.smoke.test.tsx" />
+      <File name="demo.ts" />
+      <File name="document.ts" />
     </Folder>
     <Folder name="components">
+      <Folder name="grist" />
       <Folder name="ui" />
+    </Folder>
+    <Folder name="lib">
+      <Folder name="grist" />
     </Folder>
     <File name="index.css" />
     <File name="main.tsx" />
@@ -77,21 +82,24 @@ example.
   the widget inside Grist, a local-dev or release page anywhere else. It
   reads what `src/app/App.tsx` exports, so it is never edited.
 - `src/app/` is the widget, and everything in it is yours. `src/app/App.tsx`
-  declares the widget with `defineGristWidget()` (access, columns, title) and
-  shows a typed read and write, with UI you can immediately
-  replace. Put the widget's other files (components, hooks, helpers,
-  assets) next to it.
+  declares the widget with `defineGristWidget()` (access, title), lists its
+  settings, and draws it: the page every widget has, around
+  [its heart](#the-heart-of-a-widget), here a list. Put the widget's other
+  files (components, hooks, helpers, assets) next to it.
 - `src/app/App.test.tsx` is a working test of that widget, using
-  `renderWithGrist(<App />, { widget, rows })` — run it, then edit it
-  alongside `App.tsx`.
+  `renderWithGrist(<App />, { widget, … })` on the tables of
+  `src/app/document.ts` — run it, then edit it alongside `App.tsx`.
+  `src/app/demo.ts` holds the tables of the demo page.
 - `SPEC.md` is the widget's contract: its job, its columns, its access and
   its acceptance criteria, each named by a test.
   [`spec`](#spec--the-widgets-contract-checked) holds the code to it.
 - `src/app/App.smoke.test.tsx` checks that the widget renders inside an
-  emulated Grist with every declared column mapped, whatever the widget does
+  emulated Grist, whatever the widget does
   ([Smoke test](/docs/emulator/testing#smoke-test)).
-- `src/components/ui/` (shadcn primitives) and `src/index.css` (the theme)
-  are yours too. `src/main.tsx`, the workflows and the build configuration
+- `src/components/grist/` and `src/lib/grist/`
+  ([the catalog's components](#the-catalogs-components)),
+  `src/components/ui/` (shadcn's) and `src/index.css` (the theme) are yours
+  too. `src/main.tsx`, the workflows and the build configuration
   belong to the template: their changes ship with new CLI releases
   ([Upgrading a widget](/docs/cli/upgrading) lists them).
 - Tailwind preconfigured for theme-aware widgets (light / dark / system).
@@ -107,7 +115,7 @@ example.
 
 After scaffolding, the first edits are typically `SPEC.md`, what the widget
 you want does ([`spec`](#spec--the-widgets-contract-checked) holds the code
-to it), then `src/app/App.tsx`: replace the placeholder with that widget.
+to it), then the heart in `src/app/App.tsx`.
 For a pattern close to yours (drag and drop, writes, attachments, a map),
 read a [catalog widget](/widgets/): each
 has its spec, its code and its tests in
@@ -410,22 +418,20 @@ forwards `href` or `src` to one (`<BreadcrumbLink href={…}>`) has to be given
 ## The catalog's components
 
 The [catalog's widgets](/widgets/) are drawn with one small library of Grist
-components, built on shadcn's. A widget made from the template takes it, as
-source, from this site's shadcn registry, and uses it wherever a component
-fits, in place of a field, a cell, a form or a settings panel of its own: that
-is what keeps a column's type, a hidden cell, the keyboard and both themes
-right in every widget. The template's `AGENTS.md` tells an agent the same.
+components, built on shadcn's. A new widget starts with a copy of it, as
+source, and uses it wherever a component fits, in place of a page, a field, a
+cell, a form or a settings panel of its own: that is what keeps a column's
+type, a hidden cell, the keyboard and both themes right in every widget. The
+template's `AGENTS.md` tells an agent the same.
 
-```bash
-pnpm exec shadcn add https://gristwidgets.com/r/grist.json
-```
-
-(`shadcn` is one of the widget's own dev dependencies, at the version its
-lockfile holds.)
-
-It writes into the widget, where its `components.json` says:
+It is in:
 
 - `src/components/grist/`: the components.
+  - `frame.tsx`: `WidgetFrame`, the page around
+    [a widget's heart](#the-heart-of-a-widget), with what a heart takes from
+    it: `Box`, a cell changed in place; `Thumb`, a row's picture;
+    `useTable()`, any table of the document; `NotCounted`, the rows a total
+    leaves out; `Tools`, the heart's own buttons in the page's header.
   - `field.tsx`, `fields.ts`: `FieldControl`, the input each Grist column
     type takes (text, number, toggle, date, choice, choice list, reference),
     for a value that isn't a record's: one to set on many rows, a filter.
@@ -452,20 +458,31 @@ It writes into the widget, where its `components.json` says:
   - `messages.ts`, `form-messages.ts`, `files-messages.ts`,
     `settings-messages.ts`, `chart-messages.ts`: the components' words, in
     English and French.
-- `src/components/ui/`: the shadcn components they use, the catalog's copies
-  (the template's are the same: `shadcn add` skips an identical file and
-  asks before it overwrites another).
+- `src/components/ui/`: the shadcn components they use, the catalog's copies.
 - `src/lib/grist/`: translations and link helpers.
 - `src/index.css`: the theme tokens the catalog adds to shadcn's (a warning
   tint, category colours, a scale) and the `bg-data` utility.
 
-Before the command:
+The files are the widget's own, linted and built with it, and no upgrade
+changes them. The library has no version: this site's shadcn registry holds
+what the catalog uses at the last publication. To take the current files, run
+this, then read the difference in `git diff`: it also undoes the widget's own
+changes to them, and a theme token already in `src/index.css` keeps its value.
+
+```bash
+pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite
+```
+
+A widget made before the template had them gets them with the same command,
+without `--overwrite`, which asks before it writes over a file. Its own page
+goes on working, and it uses the components it wants. Before the command:
 
 - **The widget is on the template's Base UI components**: `"style":
   "base-nova"` in `components.json`, and `@base-ui/react` in `package.json`.
-  The item installs no package, because a widget made from that template has
-  them all; one made before the charts adds `recharts`. A widget made from an
-  earlier one (`radix-nova`)
+  The item installs no package, because a new widget has them all. One made
+  with `create-grist-widget` 0.18.0 or before adds `date-fns`
+  (`pnpm add date-fns`), or its build can't find it; one made before the
+  charts, `recharts` too. A widget made from an earlier template (`radix-nova`)
   [moves first](/docs/cli/upgrading#the-templates-files): on it, the command stops where a
   component differs, and what it wrote doesn't compile.
 - **`grist-widget-sdk` and `create-grist-widget` are up to date**
@@ -475,7 +492,7 @@ Before the command:
 
 A form or a cell that shows attachments reads them from the document's Grist
 server, and adds them there. The built widget's Content Security Policy
-refuses that until its `SPEC.md` says so, as the catalog's widgets do (see
+refuses that unless its `SPEC.md` says so, as a new widget's does (see
 [The build](#the-build)); the dev server sets no policy, so only the built
 widget shows it:
 
@@ -485,17 +502,14 @@ csp: connect-src grist; object-src blob:
 ---
 ```
 
-The files are the widget's own from then on, linted and built with it. The
-library has no version of its own: it is what the catalog uses at the site's
-last publication. Run the command again with `--overwrite` to take the
-current files, and read the difference in `git diff`; a theme token already
-in `src/index.css` keeps its value. A widget that has
+A widget that has
 `src/components/grist/settings.tsx`, from before `defineSettings()`, deletes
 that file and [declares its settings](#a-widgets-settings) instead. One that
 has `form.tsx`, `form-state.ts` or `number.ts` there, or
 `src/lib/grist/stored.ts`, deletes them: `useGristForm()` draws a form, and
-the SDK reads and writes a cell. How each component is
-used is in the catalog:
+the SDK reads and writes a cell.
+
+How each component is used is in the catalog:
 [`widgets/_shared/grist/`](https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/_shared/grist)
 is its source, and the Record editor, the Kanban board and the Gantt chart
 use most of it.
@@ -505,6 +519,80 @@ in `src/app/` on the same components and
 [open an issue](https://github.com/ArthurBlanchon/grist-widget-sdk/issues/new?template=improvement.yml)
 titled `Component: <what it is>`, saying what was missing and what you built:
 that is how it joins the library. Report a fault in a component the same way.
+
+### The heart of a widget
+
+Every widget has the same page: a header, settings, a form for a row, and
+what it says when Grist refuses a change, when there is no row, or when the
+document is open read-only. `WidgetFrame` is that page. What makes a widget a
+board, a chart or a calendar is its heart, a component that gets the rows and
+what it can do with them. What it gets, and what is left to it, is written
+under the imports of `src/components/grist/frame.tsx`: read it first, and have
+an agent read it first.
+
+[Your first widget](/docs/quickstart#4-write-its-heart) writes a board. This
+one is a chart, and it is the whole of `src/app/App.tsx`:
+
+```tsx no-check
+import { defineGristWidget } from "grist-widget-sdk"
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
+
+import { NotCounted, WidgetFrame, type Heart } from "@/components/grist/frame"
+import { choice, defineSettings } from "@/components/grist/settings"
+import { settingsView } from "@/components/grist/settings-view"
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
+
+export const widget = defineGristWidget({
+  title: "My Widget",
+  description: "The hours of each person, or of each status.",
+  requiredAccess: "full",
+})
+export const settings = defineSettings({
+  by: choice({ label: "Group by", of: ["Owner", "Status"], default: "Owner" }),
+})
+export const Settings = settingsView(settings)
+
+// It only shows: no form.
+export default function App() {
+  return <WidgetFrame title={widget.metadata.title} settings={settings} heart={Totals} />
+}
+
+function Totals({ rows, columns, text, options }: Heart<typeof settings.all>) {
+  const totals = new Map<string, number>()
+  for (const row of rows) {
+    const name = text(row, options.by) || "None"
+    // A hidden cell isn't a zero: <NotCounted> names the rows left out.
+    if (row.Hours !== null) totals.set(name, (totals.get(name) ?? 0) + row.Hours)
+  }
+  return (
+    <>
+      <NotCounted rows={rows} columns={["Hours"]} />
+      <ChartContainer
+        config={{
+          total: {
+            label: columns.get("Hours")?.label,
+            color: "var(--chart-1)",
+          },
+        }}
+        className="aspect-auto min-h-0 w-full flex-1"
+      >
+        <BarChart data={[...totals].map(([name, total]) => ({ name, total }))}>
+          <CartesianGrid vertical={false} />
+          <XAxis dataKey="name" />
+          <YAxis width={40} />
+          <ChartTooltip content={<ChartTooltipContent />} />
+          <Bar dataKey="total" fill="var(--color-total)" radius={4} isAnimationActive={false} />
+        </BarChart>
+      </ChartContainer>
+    </>
+  )
+}
+```
+
+The chart is [shadcn's](https://ui.shadcn.com/docs/components/chart), as it
+comes. Another component, shadcn's or one published for it, goes in a heart
+the same way: `pnpm exec shadcn add <name or address>` writes it into
+`src/components/`.
 
 ### A widget's settings
 

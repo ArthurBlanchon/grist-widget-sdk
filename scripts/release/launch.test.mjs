@@ -138,8 +138,8 @@ test("a release launches at an older commit of main only while nothing it depend
   // The scripts that run as the release commit has them stop nothing.
   assert.deepEqual(after({ "scripts/build-site.mjs": "2", "scripts/widgets/release.mjs": "2", "scripts/release/approval-brief.mjs": "2" }), { site: "", npm: "" })
 
-  // What npm would get is built from the run's commit: a package, the lockfile, a file no one listed.
-  for (const files of [{ "packages/core/src/a.ts": "1" }, { "pnpm-lock.yaml": "2" }, { "templates/t/a": "1" }, { LICENSE: "1" }, { ".npmrc": "x=1" }]) {
+  // What npm would get is built from the run's commit: a package, the components a new widget starts with, the lockfile, a file no one listed.
+  for (const files of [{ "packages/core/src/a.ts": "1" }, { "templates/t/a": "1" }, { "widgets/_shared/grist/a.tsx": "1" }, { "scripts/widgets/registry.mjs": "1" }, { "pnpm-lock.yaml": "2" }, { LICENSE: "1" }, { ".npmrc": "x=1" }]) {
     assert.match(after(files).npm, /main changed what npm's packages are made of/, Object.keys(files)[0])
     assert.equal(after(files).site, "", Object.keys(files)[0])
   }

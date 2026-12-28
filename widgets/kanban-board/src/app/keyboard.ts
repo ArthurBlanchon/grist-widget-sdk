@@ -68,8 +68,9 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [cards])
 
-  /** The focus goes back with a card Grist refused to move; from a collapsed column, which shows none, the page has it. */
+  /** The focus goes back with a card Grist refused to move; from a collapsed column, which shows none, the page has it. It is no longer picked up: someone else may have moved it, and Escape would undo that. */
   function comeBack(card: Card) {
+    setGrabbed((picked) => (picked?.id === card.id ? null : picked))
     if ([cardRefs.current.get(card.id), document.body].includes(document.activeElement as HTMLElement)) focusAfterMove.current = { id: card.id, status: card.status }
   }
 
@@ -78,8 +79,12 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
     if (!done) return
     focusAfterMove.current = { id, status }
     lastMove.current = { id, done }
-    void done.then((taken) => taken && tell(text)).then(() => {
-      if (lastMove.current?.done === done) lastMove.current = null
+    void done.then((taken) => {
+      if (taken) tell(text)
+      if (lastMove.current?.done !== done) return
+      lastMove.current = null
+      // An earlier move's rows can still show for an instant: the focus then goes back to the card with this one's.
+      if (taken && document.activeElement === cardRefs.current.get(id)) focusAfterMove.current = { id, status }
     })
   }
 
@@ -176,5 +181,5 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
     "data-grabbed": grabbed?.id === card.id ? "" : undefined,
   })
 
-  return { focusTarget, tabStop, comeBack, keyProps }
+  return { focusTarget, tabStop, comeBack, follow, keyProps }
 }

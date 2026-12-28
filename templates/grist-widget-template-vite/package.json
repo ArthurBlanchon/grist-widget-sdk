@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "demo": "create-grist-widget demo",
-    "prebuild": "pnpm --filter grist-widget-sdk build",
+    "prebuild": "node ../../scripts/widgets/registry.mjs --into .",
     "build": "tsc -b && vite build",
     "lint": "oxlint --report-unused-disable-directives",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
@@ -22,6 +22,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "date-fns": "^4.4.0",
     "grist-widget-sdk": "workspace:^",
     "lucide-react": "^1.88.0",
     "react": "^19.3.1",

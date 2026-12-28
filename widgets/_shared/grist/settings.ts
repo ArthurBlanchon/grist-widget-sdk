@@ -51,7 +51,9 @@ type EachSetting<K> = NumberSetting<K, null> | ColourSetting<K> | SwitchSetting<
  * option that holds a value by id, or the ids it is on for. An id in none is
  * shown, last.
  */
-export type ListSetting<K, E> = Words<K> & {
+export type ListSetting<K, E> = Omit<Words<K>, "label"> & {
+  /** None on a form's fields: the settings call them "Form". */
+  label?: K
   kind: "list"
   items: FormItems<K> | (() => readonly ListItem[])
   order: string
@@ -59,7 +61,7 @@ export type ListSetting<K, E> = Words<K> & {
   each: E
 }
 /** The table's columns, but where the widget maps some to the column `mapped`: there, the mapping decides which and in what order, and the settings say so (`hint`). */
-type FormItems<K> = { mapped?: string; hint?: K }
+export type FormItems<K = string> = { mapped?: string; hint?: K; without?: readonly string[]; readOnly?: readonly string[] }
 
 /** One of the values `of`, in a list to pick from. */
 export const choice = <const K extends string, const V extends string>(s: Words<K> & { of: readonly V[]; default: NoInfer<V> }): ChoiceSetting<K, V> => ({ kind: "choice", ...s })
@@ -81,13 +83,18 @@ export const colour = <const K extends string>(s: Words<K>): ColourSetting<K> =>
 export const list = <const K extends string, const E extends Readonly<Record<string, EachSetting<string>>>>(
   s: Words<K> & { items: () => readonly ListItem[]; order: string; hidden: string; each: E },
 ): ListSetting<K, E> => ({ kind: "list", ...s })
-/** The fields of a row's form (form-settings.tsx): their order, and which are shown, required or read-only. They are the table's columns, or those mapped to `mapped`. */
-export const formFields = <const K extends string>(s: Words<K> & { mapped?: string; mappedHint?: K }): ListSetting<K, Record<never, never>> => {
-  const { mapped, mappedHint, ...words } = s
+/**
+ * The fields of a row's form (form-settings.tsx): their order, and which are
+ * shown, required or read-only. They are the table's columns, or those mapped
+ * to `mapped`. The form is a second way to change a cell: `without` leaves
+ * columns out of it, `readOnly` shows them, whatever the settings say.
+ */
+export const formFields = <const K extends string>(s: Partial<Words<K>> & { mapped?: string; mappedHint?: K; without?: readonly string[]; readOnly?: readonly string[] } = {}): ListSetting<K, Record<never, never>> => {
+  const { mapped, mappedHint, without, readOnly, ...words } = s
   return {
     kind: "list",
     ...words,
-    items: { mapped, hint: mappedHint },
+    items: { mapped, hint: mappedHint, without, readOnly },
     order: "formOrder",
     hidden: "formHidden",
     each: {},

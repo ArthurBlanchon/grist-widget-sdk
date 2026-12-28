@@ -18,9 +18,9 @@ ships adds one (`pnpm changeset`), written for its users: `patch`,
 or `minor` when the SDK breaks something for a widget's author. A template
 change says what an existing widget has to do. A shared fix, a security one
 above all, names each widget it reaches: no saved copy is told otherwise.
-ci.yml's `changeset` job (`scripts/check-changeset.sh`) asks for it; one with
-an empty front matter says why nobody would notice. They make every
-`CHANGELOG.md` but the root one.
+ci.yml's `changeset` job (`scripts/check-changeset.sh`) asks for it, and for
+`create-grist-widget` when what new widgets start with changes; one with
+an empty front matter says why nobody would notice.
 
 ## Cutting a release
 
@@ -53,17 +53,16 @@ release's commit, and release again at once.
 
 ## Merging meanwhile
 
-Merges go on while a release waits for its launch, which takes the
-release's own commit. The launch is refused
-(`scripts/release/launch.mjs`) only if `main` since:
+Merges go on while a release waits for its launch, at its own commit. That
+is refused (`scripts/release/launch.mjs`) only if `main` since:
 
 - changed the workflow, or a script that `launch.mjs` lists;
 - for npm, changed what its packages are made of: the run's commit, `main`'s
   tip, is the one built, tagged and named by their provenance;
 - for the site, lowered a version.
 
-So the SDK, the template, the lockfile and root files change after npm's
-launch. A launch refused takes a new release pull request.
+So the SDK, the template, `widgets/_shared/`, the lockfile and root files
+change after npm's launch. A launch refused takes a new release pull request.
 
 ## What `release.yml` runs
 

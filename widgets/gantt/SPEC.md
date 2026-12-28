@@ -77,9 +77,10 @@ theme, set by the SDK, about 1 KB.
   demo's coloured statuses, and its axe contrast check)
 - **AC-5** Given a bar moved or resized, its row's Start and End are written
   as the days it now covers, its last one included on every scale; an end
-  dragged past the other stops there. Given the row's dates changed elsewhere (in the
-  table, in the side panel, by an undo), the bar follows; put back by a
-  formula of the document, it goes back.
+  dragged past the other stops there. However fast it is let go, the bar shows
+  the dates it writes; after Escape, it writes none and goes back. Given the
+  row's dates changed elsewhere (in the table, in the side panel, by an undo),
+  the bar follows; put back by a formula of the document, it goes back.
 - **AC-6** Given rows without a start or an end date (empty, hidden, an
   error, a text), or that end before they start, they are left out and the
   header says how many.

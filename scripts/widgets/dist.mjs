@@ -11,8 +11,6 @@
 //                      the `columns` it maps, and the `files` of a/ it loads)
 //   <slug>/versions.json    that version alone (versionsList)
 //   <slug>/demo/       its demo document (demos.mjs)
-//   <slug>/<x.y.z>/    a version from before the widgets shared the site's
-//                      number, whole. Nothing is added there
 //
 // The site build (build-site.mjs) serves a/, each v0/ and each demo as they
 // are. The address of a version from before leads to v0/, for each number of the

@@ -406,8 +406,9 @@ jobs:
           accepted=$(node src/scripts/widgets/release-check.mjs "$RUNNER_TEMP/new" widgets-dist src "$SHA")
           [ -n "$accepted" ] || { echo "::error::nothing was checked"; exit 1; }
           cd widgets-dist
-          # The archive holds every widget's, whole: checked above.
-          rm -rf -- */v0
+          # The archive holds every widget's, whole: checked above. The
+          # releases before 0.18.0 had a folder each: only the history keeps them.
+          rm -rf -- */v0 */[0-9]*.[0-9]*.[0-9]*/
           cp -R "$RUNNER_TEMP/new"/. .
           git add -A
           git -c user.name="github-actions[bot]" \

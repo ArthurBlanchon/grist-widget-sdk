@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { defineGristWidget, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, gristDocumentSettings, useMessages, useWidgetLanguage, type GristColumnInfo } from "grist-widget-sdk"
 
 import { firstScreen } from "@shared/grist/first-screen"
 import { guess } from "./guess"
@@ -50,19 +50,19 @@ export default function App() {
   const locale = useWidgetLanguage()
   const { chart: kind, aggregate: fn } = settings.read(w.widgetOptions)
 
-  // Series names: the mapped columns' labels in Grist where someone gave the widget
-  // full access (it used to ask for it), else their ids, which Grist makes from the labels.
+  // The mapped columns' labels and number formats: Grist's with full access, else those
+  // kept the last time the widget had it. Without them, their ids, which Grist makes from the labels.
   const mappedValues = w.mappings.Values
   const valueCols = Array.isArray(mappedValues) ? mappedValues : mappedValues ? [mappedValues] : []
   const seriesCount = valueCols.length
-  const [labels, setLabels] = useState<ReadonlyMap<string, string>>(new Map())
+  const [columns, setColumns] = useState<ReadonlyMap<string, GristColumnInfo>>(new Map())
   const { listColumns } = w
   const tableId = w.currentTableId
   useEffect(() => {
     if (!tableId) return
     let live = true
     listColumns(tableId).then(
-      (cols) => live && setLabels(new Map(cols.map((c) => [c.colId, c.label?.trim() || c.colId]))),
+      (cols) => live && setColumns(new Map(cols.map((c) => [c.colId, c]))),
       () => undefined,
     )
     return () => {
@@ -72,17 +72,29 @@ export default function App() {
 
   // Nobody should read an average or a count as a total: the series says it, wherever its name is.
   const computed = fn === "sum" ? "" : `, ${t(fn).toLocaleLowerCase(locale)}`
-  const series = valueCols.map((col, i) => ({ key: `s${i}`, name: (labels.get(col) ?? col.replaceAll("_", " ")) + computed }))
+  const plain = useMemo(() => {
+    const [number, small] = [new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), new Intl.NumberFormat(locale, { maximumSignificantDigits: 3 })]
+    return (value: number) => (Math.abs(value) < 1 ? small : number).format(value)
+  }, [locale])
+  const currency = gristDocumentSettings()?.currency
+  /** Writes a number as its column does. One without a format, or a count of its cells, as a number to read. */
+  const writer = (col: string, axis = {}) => {
+    const { type, widgetOptions = {} } = columns.get(col) ?? {}
+    const { numMode, decimals, maxDecimals, numSign } = widgetOptions
+    if (fn === "count" || !(numMode || numSign || decimals != null || maxDecimals != null)) return plain
+    const as = { type, widgetOptions: { ...widgetOptions, numMode: numMode || "decimal", ...axis } }
+    return (value: number) => gristCellText({ kind: "number", value }, as, { locale, currency }).trim()
+  }
+  // The axis has the format its series share, without decimals that say nothing.
+  const axes = valueCols.map((col) => writer(col, { decimals: 0, maxDecimals: 10 }))
+  const text = new Set(axes.map((write) => write(1234))).size === 1 ? axes[0]! : plain
+  const series = valueCols.map((col, i) => ({ key: `s${i}`, name: (columns.get(col)?.label?.trim() || col.replaceAll("_", " ")) + computed, text: writer(col) }))
   // The React compiler memoizes this; the rows are a section's, so it stays light.
   const rows = (w.mappedRecords ?? []).map((r) => ({ id: r.id, label: r.cells.Label, values: r.cells.Values }))
   const groups = groupRows(rows, fn, g, kind)
   const data = totalsOf(groups, seriesCount, fn)
   // Their category has the name Grist shows ("#DIV/0!"), which "Other" can hide.
   const unnamed = rows.flatMap(({ label }) => (label.kind === "error" || label.kind === "hidden" || label.kind === "pending" ? label : []))
-  const text = useMemo(() => {
-    const [number, small] = [new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), new Intl.NumberFormat(locale, { maximumSignificantDigits: 3 })]
-    return (value: number) => (Math.abs(value) < 1 ? small : number).format(value)
-  }, [locale])
 
   // The category whose rows alone the linked views show, by what stays its own through an edit. It falls with it.
   const [chosen, setChosen] = useState<string | null>(null)

@@ -10,8 +10,8 @@ import { ChartContainer, type ChartConfig } from "@shared/ui/chart"
 import { chartMessages } from "./chart-messages"
 import { chartColour, MAX_CATEGORIES, sliceColour, type ChartKind, type Datum } from "./series"
 
-/** A series: its key in the data (`s0`, `s1`…), and its name. */
-export type Series = { key: string; name: string }
+/** A series: its key in the data (`s0`, `s1`…), its name, and how it writes its numbers. */
+export type Series = { key: string; name: string; text: (value: number) => string }
 
 /** The chosen category, by its label, and what a click on one does, or Enter. */
 export type Choice = { chosen: string | null; choose: (label: string) => void }
@@ -19,11 +19,11 @@ export type Choice = { chosen: string | null; choose: (label: string) => void }
 /** What a category says: each series' number there, a pie's slice its own. */
 type Said = (d: Datum) => { key: string; name: string; value: string; colour: string }[]
 
-/** `text` writes a number. The legend leaves the chart's bottom corners free, for a button. Given a `choice`, each category is a button. */
+/** `text` writes the axis. The legend leaves the chart's bottom corners free, for a button. Given a `choice`, each category is a button. */
 export function ChartView({ kind, data, series, text, choice, className }: { kind: ChartKind; data: Datum[]; series: Series[]; text: (value: number) => string; choice?: Choice; className?: string }) {
   const t = useMessages(chartMessages)
   const config: ChartConfig = Object.fromEntries(series.map((s, i) => [s.key, { label: s.name, color: chartColour(i) }]))
-  const valueOf = (d: Datum, s: Series) => (d[s.key] === null ? "—" : text(Number(d[s.key])))
+  const valueOf = (d: Datum, s: Series) => (d[s.key] === null ? "—" : s.text(Number(d[s.key])))
   const pie = kind === "pie"
   const drawn = pie ? slicesOf(data) : data
   const legend = pie ? drawn.map((d) => ({ name: d.label, value: valueOf(d, series[0]!), colour: String(d.fill) })) : series.map((s, i) => ({ name: s.name, value: undefined, colour: chartColour(i) }))

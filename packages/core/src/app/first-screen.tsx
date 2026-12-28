@@ -5,6 +5,7 @@ import { useChromeMessages } from "../sdk/chrome-messages"
 import { GristBoundaryScreen } from "../sdk/components/grist-boundary"
 import { canBeMapped, pureType } from "../sdk/helpers/grist-mappings"
 import { deriveColumnMappingStatus, deriveStatus } from "../sdk/runtime/derive"
+import { columnKeeper } from "../sdk/runtime/kept-columns"
 import { gristColumnsToMap } from "../sdk/runtime/ready"
 import { createRowReader } from "../sdk/runtime/rows"
 import { stableJson, type GristRuntimeState } from "../sdk/runtime/runtime"
@@ -224,6 +225,8 @@ async function write({ runtime, api }: GristContextValue, mappings: GristWidgetC
   // Before the rest is read: a change made while the page comes would be written over.
   const html = await Promise.race([page, new Promise<undefined>((late) => setTimeout(late, 5000))])
   const { options, getState } = runtime
+  // One that only reads was given full access for this write alone.
+  const keeper = options.requiredAccess !== "full" ? columnKeeper() : undefined
   const [tables, columns, places] = await Promise.all([grist.docApi.fetchTable("_grist_Tables"), grist.docApi.fetchTable("_grist_Tables_column"), widgetPlaces()])
   const table = tables.id![tables.tableId!.indexOf(getState().currentTableId)]
   const columnsMapping = Object.fromEntries(
@@ -250,8 +253,8 @@ async function write({ runtime, api }: GristContextValue, mappings: GristWidgetC
   const { id, options: kept, view } = here[0]!
   // As the save at the grant: never a widget there twice.
   const saved = html && copies.length === 1 ? { html: html() } : undefined
-  // One that only reads was given full access for this write alone.
-  const customView = JSON.stringify({ ...view, access: options.requiredAccess ?? "read table", columnsMapping })
+  const reads = keeper && { widgetOptions: (await keeper)(view.widgetOptions, columnsMapping) }
+  const customView = JSON.stringify({ ...view, access: options.requiredAccess ?? "read table", columnsMapping, ...reads })
   await api.applyActions([["UpdateRecord", SECTIONS, id, { ...(saved && { parentKey: "creator" }), options: JSON.stringify({ ...kept, ...saved, customView }) }]], { alert: false })
   return true
 }

@@ -191,8 +191,8 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   told how to move it. The arrow keys then move it, each move saved and
   told: left and right to the next column, up and down within its column
   when Position is mapped. Space or Enter drops it there; Escape puts it
-  back where it was picked up. Once someone else has moved it, it is no
-  longer picked up.
+  back where it was picked up, its lane left as it is. Once someone else has
+  moved it to another column, it is no longer picked up.
 - **AC-29** Given a column, its collapse button narrows it to its name and
   count, and the button opens it again. This is for that person: kept in
   their browser, where it has a storage for the widget, and in no option.

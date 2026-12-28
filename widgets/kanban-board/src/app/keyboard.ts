@@ -41,7 +41,7 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
   // The card picked up from the keyboard (Space): as it was, to put it back (Escape), and the column its moves have left it in.
   // Elsewhere, someone else has moved it: it is no longer picked up, or Escape would undo that.
   const [picked, setPicked] = useState<{ from: Card; status: string } | null>(null)
-  const grabbed = picked && cards.some((c) => c.id === picked.from.id && c.status === picked.status && c.lane === picked.from.lane) ? picked.from : null
+  const grabbed = picked && cards.some((c) => c.id === picked.from.id && c.status === picked.status) ? picked.from : null
   // The card last focused: its column's Tab stop (#169).
   const [focusedId, setFocusedId] = useState<number | null>(null)
   /** The card of a column that Tab stops on: the one last focused, else the selected one, else the first. */
@@ -122,8 +122,8 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
   /** Puts a picked-up card back where it was picked up. */
   function putBack(card: Card, from: Card) {
     const back = t("putBack", { title: card.title, status: from.status || t("noStatus") })
-    if (card.status === from.status && card.position === from.position && card.lane === from.lane) return tellPlace(card, back)
-    follow(card, from.status, place(card, from.status, from.position, from.lane), back)
+    if (card.status === from.status && card.position === from.position) return tellPlace(card, back)
+    follow(card, from.status, place(card, from.status, from.position, card.lane), back)
   }
 
   /** The focus goes up or down a column, to its ends, or to the next column that has cards. */

@@ -609,6 +609,17 @@ describe("Kanban board", () => {
     expect(screen.getByText("First dropped in To do")).toBeInTheDocument()
   })
 
+  it("AC-28 keeps a card picked up when a formula of the document changes its lane with its status", async () => {
+    const { emulator } = setupLanes()
+    const printer = row(emulator, 1)
+    Object.defineProperty(printer, "Lane", { enumerable: true, get: () => (printer.Status === "To do" ? "Ops" : "Sales"), set: () => {} })
+    fireEvent.keyDown(await screen.findByRole("button", { name: /Fix the printer/ }), { key: " " })
+    fireEvent.keyDown(screen.getByRole("button", { name: /Fix the printer/ }), { key: "ArrowRight" })
+    await waitFor(() => expect(within(cell("Doing, Sales")).getByRole("button", { name: /Fix the printer/ })).toHaveFocus())
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" })
+    await waitFor(() => expect(within(cell("To do, Ops")).getByRole("button", { name: /Fix the printer/ })).toHaveFocus())
+  })
+
   it("AC-28 puts a picked-up card back where it was with Escape (#169)", async () => {
     const { emulator } = setupPlaced()
     const third = await screen.findByRole("button", { name: /Third/ })
@@ -1000,8 +1011,6 @@ describe("Kanban board", () => {
     await waitFor(() => expect(titlesIn("Review")).toContain("Third"))
     screen.getByRole("button", { name: /Third/ }).focus()
     press(/Third/, "Escape", false)
-    await new Promise((r) => setTimeout(r, 50))
-    expect(row(emulator, 3).Status).toBe("Review")
     // A card held by the mouse is moved from where it was taken, though the board shows their change by now.
     fireEvent.dragStart(screen.getByRole("button", { name: /First/ }))
     act(() => emulator.mutate.updateRow("Table1", 2, { Status: "Review" }))
@@ -1011,6 +1020,14 @@ describe("Kanban board", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("“First”"))
     expect(titlesIn("Review")).toContain("First")
     expect(row(emulator, 2).Status).toBe("Review")
+    expect(row(emulator, 3).Status).toBe("Review")
+    // Dropped in the column it was taken in, it stays where they have put it.
+    fireEvent.dragStart(screen.getByRole("button", { name: /First/ }))
+    act(() => emulator.mutate.updateRow("Table1", 2, { Status: "Done" }))
+    await waitFor(() => expect(titlesIn("Done")).toContain("First"))
+    fireEvent.dragOver(column("Review"))
+    fireEvent.drop(column("Review"))
+    expect(titlesIn("Done")).toContain("First")
   })
 
   it("AC-16 puts the card back when a formula of the document puts its status back", async () => {

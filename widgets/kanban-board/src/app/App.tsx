@@ -287,7 +287,9 @@ export default function App() {
       }
       await w.setCursorPosition({ rowId: card.id })
     })
-    const move: Moving = { status, position: hasPosition ? position : card.position, lane: toLane, at: saving.then(() => left), rows: w.records, waiting: true }
+    // Where the board shows it by now, but for what the move changes: someone else may have moved it since it was taken.
+    const now = cards.find(({ id }) => id === card.id) ?? card
+    const move: Moving = { status: change.status ?? now.status, position: hasPosition ? position : card.position, lane: change.lane ?? now.lane, at: saving.then(() => left), rows: w.records, waiting: true }
     setMoving((m) => new Map(m).set(card.id, move))
     const saved = await saving
     // Its next move, made meanwhile, shows in place of this one.
@@ -296,7 +298,7 @@ export default function App() {
       answered({})
       return true
     }
-    const back = { ...((theirs ? cards : fromRows).find(({ id }) => id === card.id) ?? card), ...placeIn(theirs ?? {}) }
+    const back = { ...(theirs ? now : (fromRows.find(({ id }) => id === card.id) ?? card)), ...placeIn(theirs ?? {}) }
     const at = { ...(await back.at), ...theirs }
     comeBack(back)
     if (theirs) {

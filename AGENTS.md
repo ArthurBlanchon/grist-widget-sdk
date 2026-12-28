@@ -50,18 +50,21 @@ Where another file contradicts this one, this one wins.
 
 ## A batch
 
-1. **The brief,** read against `pnpm status`: `main` and its last runs,
-   a release waiting for its launch, the open pull requests and issues,
-   the release notes waiting, `pnpm audit`. The SessionStart hook in
-   [`.claude/settings.json`](./.claude/settings.json) prints it into each
+1. **The brief,** read against `pnpm status`, which the SessionStart hook
+   in [`.claude/settings.json`](./.claude/settings.json) prints into each
    session.
 2. **The plan,** ten lines at most: the pull requests (one problem each),
    which are sensitive, what needs the maintainer. Their go covers the
    batch.
 3. **Each pull request:** a branch from `main`, the proof first, then the
-   touched package's tests, `typecheck` and `lint` (CI runs the rest). Its
-   body: Problem, Change, Verification, Tests kept; `Closes #n` when it
-   fixes an issue.
+   touched package's tests, `typecheck` and `lint`. Its body: Problem,
+   Change, Verification, Tests kept; `Closes #n` when it fixes an issue.
+   - **A widget's change is shown first,** live in a Grist document:
+     [`widget-preview`](./.claude/skills/widget-preview/SKILL.md).
+   - **A small change takes minutes:** no check beyond those, no review
+     the table below doesn't ask for; a fault met beside it becomes an
+     issue. Long trials (each engine, older documents) run once, before
+     a release.
 4. **The merge:** squash once its `gate` is green, without waiting for
    `main` between merges. After the last merge of a series, wait for
    `main`'s `ci` run (the smokes, the widgets in a real Grist), and read
@@ -110,14 +113,14 @@ security fix is prepared in a private advisory
 | Intent | Command |
 | --- | --- |
 | Install everything | `pnpm install` |
-| What needs attention (the session's first view; `node scripts/ci/status.mjs` reads only, where `pnpm` may install first) | `pnpm status` |
+| What needs attention | `pnpm status` |
 | Build the SDK | `pnpm --filter grist-widget-sdk build` |
 | Test the SDK | `pnpm --filter grist-widget-sdk test` |
 | Type-check the SDK | `pnpm --filter grist-widget-sdk typecheck` |
 | The SDK's API report (after `build`; commit `packages/core/api/`) | `pnpm --filter grist-widget-sdk api:report` |
 | Site dev / build | `pnpm --filter www dev` / `pnpm build:www` |
 | Check widgets in a real Grist (Docker) | `pnpm e2e:grist <widget dir>` |
-| Check the catalog widgets' specs, criteria and design rules | `pnpm check:widgets` |
+| Check the widgets' specs and design rules | `pnpm check:widgets` |
 | Start a catalog widget | `pnpm new-widget <slug>` |
 
 ## Read next
@@ -134,7 +137,6 @@ security fix is prepared in a private advisory
 | Why something is the way it is | [`docs/decisions/`](./docs/decisions/) |
 
 Repeatable workflows are skills in [`.claude/skills/`](./.claude/skills/).
-Where a skill's process contradicts this file, this file wins.
 
 ## Path map
 

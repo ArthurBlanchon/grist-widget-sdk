@@ -33,7 +33,7 @@ import {
 
 import { fieldOf, sameValue, UNFINISHED, type Field, type FormValue, type InputError } from "./fields"
 import { LINES, type RefOption } from "./field"
-import { fieldRules, formColumns, readFormFields } from "./form-settings"
+import { fieldRules, formColumns, readFormFields, type CodeFields } from "./form-settings"
 
 export const EMPTY: GristCell = { kind: "empty" }
 
@@ -79,7 +79,8 @@ export function toCell(field: Field, value: FormValue): GristCell | InputError {
   }
   switch (field.kind) {
     case "ref":
-      return { kind: "ref", value: Number(value), table: field.refTable! }
+      // Grist itself writes an empty reference as 0.
+      return Number(value) === 0 ? EMPTY : { kind: "ref", value: Number(value), table: field.refTable! }
     case "number":
     case "int":
     case "date":
@@ -95,19 +96,37 @@ export function toCell(field: Field, value: FormValue): GristCell | InputError {
   return { kind: "text", value }
 }
 
+const two = (n: number) => String(n).padStart(2, "0")
+
+/** A value of the widget's code as a control holds it: a day as `"2026-01-31"`, a day and time as `"2026-01-31T14:30"`, on its column's clock, or a Date that says the same on this computer's. */
+export function formValue(field: Field, given: unknown): FormValue {
+  if (given === null || given === undefined) return field.kind === "bool" ? false : field.kind === "choiceList" || field.kind === "files" ? [] : ""
+  if (typeof given === "boolean") return given
+  // A number is written as the document reads it: 3.5 is "3,5" in French.
+  if (typeof given === "number" && (field.kind === "number" || field.kind === "int")) return Number.isFinite(given) ? gristInputText(field, given) : ""
+  if (given instanceof Date) {
+    const day = `${given.getFullYear()}-${two(given.getMonth() + 1)}-${two(given.getDate())}`
+    return field.kind === "datetime" ? `${day}T${two(given.getHours())}:${two(given.getMinutes())}` : day
+  }
+  return Array.isArray(given) ? given.map(String) : String(given)
+}
+
+const numberIn = (cell: GristCell) => (cell.kind === "number" ? cell.value : undefined)
+
 const isBlank = (value: FormValue) => typeof value !== "boolean" && (typeof value === "string" ? value.trim() : value).length === 0
 
 /** What a person typed in a field, and the cell as it was when they began: a change made since is never written over. */
 type Draft = { value: FormValue; seen: GristCell }
 type Drafts = Readonly<Record<string, Draft>>
 const NOTHING: Drafts = {}
+const NONE_GIVEN: Readonly<Record<string, GristCell>> = {}
 
 /** A column may be named "constructor". */
 const own = <T>(of: Readonly<Record<string, T>> | undefined, key: string): T | undefined => (of && Object.hasOwn(of, key) ? of[key] : undefined)
 const without = <T>(of: Readonly<Record<string, T>>, key: string): Record<string, T> => Object.fromEntries(Object.entries(of).filter(([name]) => name !== key))
 
 /** A save that didn't happen: the cells at fault, or none when Grist refused it all. */
-type Failure = { form: string; reason: GristWriteError["reason"]; message: string; cells: Readonly<Record<string, GristWriteCell>> }
+type Failure = { form: string; reason: GristWriteError["reason"] | "rule"; message: string; cells: Readonly<Record<string, GristWriteCell>> }
 
 /** One field, as `GristField` draws it. */
 export type GristFieldState = {
@@ -118,6 +137,8 @@ export type GristFieldState = {
   value: FormValue
   /** The cell as Grist writes it. */
   text: string
+  /** The number it holds, for a component that takes one. */
+  number: number | undefined
   disabled: boolean
   required: boolean
   onChange: (value: FormValue) => void
@@ -135,6 +156,10 @@ export type GristFieldState = {
   files: { key: string; arriving: boolean; onBusy: (busy: boolean) => void; onAdd: (ids: string[], held: string[]) => void }
 }
 
+/** Why the widget's own rule refuses these cells of a row, if it does: said at once, or once it has looked in the document. */
+export type Refuse = (row: GristRow | "new", cells: GristRow["cells"]) => Refusal | Promise<Refusal>
+type Refusal = string | false | null | undefined
+
 export type GristForm = {
   /** The columns to draw a `GristField` for, as the widget's settings choose and order them; none until the row is read. */
   columns: readonly GristColumnInfo[]
@@ -148,8 +173,9 @@ export type GristForm = {
   /** For `GristSave`. `save` gives the row's id, or null when nothing was written: the form says why. */
   canSave: boolean
   save: () => Promise<number | null>
-  /** Grist refused the write, in its words. */
+  /** Grist refused the write, in its words; or, `byRule`, the widget did in its own. */
   refused: string | null
+  byRule: boolean
 }
 
 /**
@@ -159,12 +185,15 @@ export type GristForm = {
  * person mapped in Grist, in their order, and the settings say only the rest.
  *
  * A row left with changes keeps them until it is saved or cancelled. A field
- * nobody touched follows the row.
+ * nobody touched follows the row. `given`: what a new row begins with, by
+ * column; what the form doesn't show of it is written too. `code`: the
+ * fields the widget's code leaves out, or shows read-only. `refuse`: its own
+ * rule, asked before a save.
  */
-export function useGristForm(row: GristRow | "new" | null, columns: readonly GristColumnInfo[], { mapped = false }: { mapped?: boolean } = {}): GristForm {
+export function useGristForm(row: GristRow | "new" | null, columns: readonly GristColumnInfo[], { mapped = false, given = NONE_GIVEN, code, refuse }: { mapped?: boolean; given?: Readonly<Record<string, GristCell>>; code?: CodeFields; refuse?: Refuse } = {}): GristForm {
   const w = useGrist()
   const formId = useId()
-  const settings = useMemo(() => readFormFields(w.widgetOptions), [w.widgetOptions])
+  const settings = useMemo(() => readFormFields(w.widgetOptions, code), [w.widgetOptions, code])
   const fields = useMemo(() => {
     const shown = mapped ? columns : formColumns(new Map(columns.map((column) => [column.colId, column])), settings)
     return new Map(shown.map((column) => [column.colId, { column, field: { ...fieldOf(column), shows: column.shows } }]))
@@ -172,8 +201,9 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
   const refs = useRefOptions([...fields.values()].flatMap(({ column, field }) => (field.kind === "ref" ? [column] : [])))
 
   const [drafts, setDrafts] = useState<Readonly<Record<string, Drafts>>>({})
-  // The files fields with files on their way, and how many times a row's changes were cancelled: files still on their way then join nothing.
-  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
+  // How many times each files field has files on their way (a row left and come back to draws it again: it can send more meanwhile),
+  // and how many times a row's changes were cancelled: files still on their way then join nothing.
+  const [busy, setBusy] = useState<Readonly<Record<string, number>>>({})
   const [dropped, setDropped] = useState<Readonly<Record<string, number>>>({})
   // What cells hold that `row` doesn't say yet: just saved, or a colleague's, told by a save refused.
   const [ahead, setAhead] = useState<{ row: GristRow; cells: GristRow["cells"] } | null>(null)
@@ -190,7 +220,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
   const draft = drafts[name] ?? NOTHING
   const failed = failure?.form === name ? failure : null
   const isSaving = name in saving
-  const uploading = [...busy].some((key) => key.startsWith(`${name}:`))
+  const uploading = Object.entries(busy).some(([key, times]) => times > 0 && key.startsWith(`${name}:`))
 
   const cellOf = (colId: string): GristCell => (row === "new" || !row ? EMPTY : (own(ahead?.row === row ? ahead.cells : undefined, colId) ?? own(row.cells, colId) ?? EMPTY))
   const learn = (cells: GristRow["cells"]) =>
@@ -222,8 +252,10 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
     const cell = asColumn(column, cellOf(colId))
     const { readOnly, mayRequire } = fieldRules(column, settings)
     const is = cell.kind === "hidden" ? "hidden" : readOnly ? "readOnly" : "edited"
-    const text = gristCellText(cell, column)
-    const typed = is === "edited" ? own(draft, colId) : undefined
+    // A new row's field that isn't filled in here shows what it begins with.
+    const text = gristCellText((is === "readOnly" && row === "new" && own(given, colId)) || cell, column)
+    const begun = row === "new" && Object.hasOwn(given, colId) ? { value: toValue(column, given[colId]!), seen: EMPTY } : undefined
+    const typed = is === "edited" ? (own(draft, colId) ?? begun) : undefined
     // The files a formula gives are shown as files; a text of several lines, the cell's or the person's, keeps them.
     const files = is === "readOnly" && column.refTable === "_grist_Attachments" && cell.kind !== "error" && cell.kind !== "misfit"
     const lines = column.kind === "text" && [text, typed?.value].some((held) => typeof held === "string" && LINES.test(held))
@@ -257,6 +289,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
       is,
       value,
       text,
+      number: numberIn(typeof written === "string" ? EMPTY : (written ?? cell)),
       disabled: w.readOnly,
       required,
       options: field.kind === "ref" ? withOwn(refs[refKey(field)]?.rows, cell, field) : undefined,
@@ -285,14 +318,8 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
       files: {
         // A row's files are its own, and so are a draft's: the field starts afresh with either.
         key,
-        arriving: busy.has(key),
-        onBusy: (on) =>
-          setBusy((was) => {
-            const now = new Set(was)
-            if (on) now.add(key)
-            else now.delete(key)
-            return now
-          }),
+        arriving: Boolean(busy[key]),
+        onBusy: (on) => setBusy((was) => ({ ...was, [key]: (was[key] ?? 0) + (on ? 1 : -1) })),
         // They join the row's list as it is then: its files may have changed meanwhile.
         onAdd: (ids, before) =>
           setDraft(colId, (now) => {
@@ -304,7 +331,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
   }
 
   const dirty = wrong || Object.keys(changes).length > 0
-  const canSave = dirty && !wrong && !choosing && !uploading && !isSaving && !w.readOnly
+  const canSave = (dirty || (row === "new" && Object.keys(given).length > 0)) && !wrong && !choosing && !uploading && !isSaving && !w.readOnly
   /** The person is taken to the first field that needs them: it may be out of sight. Not from another row's form. */
   const goTo = (colId: string | undefined) => document.getElementById(`${idOf(colId ?? "")}-field`)?.querySelector<HTMLElement>("input, textarea, select, button")?.focus()
 
@@ -315,14 +342,19 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
       goTo(missing[0])
       return null
     }
+    const cells = Object.fromEntries(Object.entries(changes).map(([colId, change]) => [colId, change.cell]))
+    const byRule = (message: string) => (setFailure({ form: name, reason: "rule", message, cells: {} }), null)
+    const asking = refuse?.(row, row === "new" ? { ...given, ...cells } : cells)
+    if (typeof asking === "string" && asking) return byRule(asking)
     setSaving((was) => ({ ...was, [name]: true }))
     setFailure(null)
-    const cells = Object.fromEntries(Object.entries(changes).map(([colId, change]) => [colId, change.cell]))
     // The form says itself why a save fails: no alert above it.
     try {
+      const why = await asking
+      if (why) return byRule(why)
       let id: number
       if (row === "new") {
-        const made = await w.table.create({ fields: cells }, { alert: false })
+        const made = await w.table.create({ fields: { ...given, ...cells } }, { alert: false })
         id = (Array.isArray(made) ? made[0]! : made).id
       } else {
         id = row.id
@@ -365,6 +397,7 @@ export function useGristForm(row: GristRow | "new" | null, columns: readonly Gri
     canSave,
     save,
     refused: failed && !Object.keys(failed.cells).length ? failed.message : null,
+    byRule: failed?.reason === "rule",
   }
 }
 
@@ -379,7 +412,7 @@ export const shownBy = (cell: Extract<GristCell, { kind: "ref" }>, column?: Gris
  * The rows read, and the cell's own as the cell names it: when it isn't one of them (they aren't read yet, or it was deleted, or is
  * hidden from this person), or has no name there: one the access rules hide in its table still shows in the rows that refer to it.
  */
-function withOwn(rows: readonly RefOption[] = [], cell: GristCell, field: GristTextColumn): readonly RefOption[] {
+export function withOwn(rows: readonly RefOption[] = [], cell: GristCell, field: GristTextColumn): readonly RefOption[] {
   if (cell.kind !== "ref") return rows
   const own = { id: cell.value, label: refLabel(cell.value, shownBy(cell, field), field) }
   const listed = rows.find((row) => row.id === own.id)
@@ -396,10 +429,10 @@ const refLabel = (id: number, shown: GristCell | undefined, { shows }: GristText
 
 /**
  * The rows each of these Reference columns can point to, by `refKey`, named by
- * the column it shows; read again with the section's rows, and when `asked`
- * changes. A table that can't be read says why, and keeps the rows last read.
+ * the column it shows; read again with the section's rows, and when `asked`,
+ * whatever it is, changes. A table that can't be read says why, and keeps the rows last read.
  */
-export function useRefOptions(columns: readonly GristColumnInfo[], asked = 0, label = refLabel): Readonly<Record<string, { rows?: readonly RefOption[]; error?: string }>> {
+export function useRefOptions(columns: readonly GristColumnInfo[], asked?: unknown, label = refLabel): Readonly<Record<string, { rows?: readonly RefOption[]; error?: string }>> {
   const { fetchRows, records } = useGrist()
   const [read, setRead] = useState<Readonly<Record<string, { rows?: readonly RefOption[]; error?: string }>>>({})
   const refs = new Map(columns.map((column) => [refKey(fieldOf(column)), column] as const))
@@ -425,26 +458,27 @@ export function useRefOptions(columns: readonly GristColumnInfo[], asked = 0, la
 /**
  * A row with all its columns, each read by its real type: Grist sends only the
  * mapped columns of a section, and the widget may not say their types. Its table is read once, not at each
- * move of the cursor, and again when the section's rows change. `gone`: the
- * table was read, and has no such row.
+ * move of the cursor, and again when the section's rows change. `columns`: as
+ * they were with it, whatever is renamed in Grist meanwhile, which costs no
+ * more than the row. `gone`: the table was read, and has no such row.
  */
-export function useTableRow(rowId: number | null | undefined): { row: GristRow | null; gone: boolean; error: string | null } {
-  const { fetchRows, currentTableId: tableId, records } = useGrist()
-  const [read, setRead] = useState<{ tableId: string; rows: ReadonlyMap<number, GristRow>; error: string | null } | null>(null)
+export function useTableRow(rowId: number | null | undefined): { row: GristRow | null; columns: ReadonlyMap<string, GristColumnInfo> | null; gone: boolean; error: string | null } {
+  const { fetchRows, listColumns, currentTableId: tableId, records } = useGrist()
+  const [read, setRead] = useState<{ tableId: string; rows: ReadonlyMap<number, GristRow>; columns: ReadonlyMap<string, GristColumnInfo> | null; error: string | null } | null>(null)
   const wanted = typeof rowId === "number"
   useEffect(() => {
     if (!tableId || !wanted) return
     let live = true
-    fetchRows(tableId).then(
-      (rows) => live && setRead({ tableId, rows: new Map(rows.map((row) => [row.id, row])), error: null }),
+    Promise.all([fetchRows(tableId), listColumns(tableId)]).then(
+      ([rows, columns]) => live && setRead({ tableId, rows: new Map(rows.map((row) => [row.id, row])), columns: new Map(columns.map((column) => [column.colId, column])), error: null }),
       // The rows already read stay.
-      (err: unknown) => live && setRead((was) => ({ tableId, rows: was?.tableId === tableId ? was.rows : new Map(), error: gristErrorText(err) })),
+      (err: unknown) => live && setRead((was) => ({ ...(was?.tableId === tableId ? was : { tableId, rows: new Map(), columns: null }), error: gristErrorText(err) })),
     )
     return () => {
       live = false
     }
-  }, [fetchRows, tableId, wanted, records])
+  }, [fetchRows, listColumns, tableId, wanted, records])
   const own = read?.tableId === tableId ? read : null
   const row = (wanted && own?.rows.get(rowId)) || null
-  return { row, gone: Boolean(wanted && own && !own.error && !row), error: own?.error ?? null }
+  return { row, columns: own?.columns ?? null, gone: Boolean(wanted && own && !own.error && !row), error: own?.error ?? null }
 }

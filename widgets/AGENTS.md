@@ -1,6 +1,6 @@
 # Agent guide: the catalog widgets (`widgets/`)
 
-Each `widgets/<slug>/` is one widget, a workspace package;
+Each `widgets/<slug>/` is a workspace package;
 `widgets/_shared/` is what they share
 ([ADR 0007](../docs/decisions/0007-widget-factory.md)).
 
@@ -34,12 +34,13 @@ Start with `pnpm new-widget <slug>`; write `SPEC.md` before code.
   `AC-volume`, whose test calls `expectVolume(<App />, widget, demo)`;
   `AC-keyboard`, `AC-narrow` and `AC-readonly`, proved by the real-Grist
   check. An element per distinct value is capped or paged.
-- **No `TODO` placeholder** once `status` is `beta` or `stable`.
+- **No `TODO`** once `status` is `beta` or `stable`.
 
 ## Code rules
 
-- **UI from `@shared/ui/*` and `@shared/grist/*` only.** A missing
-  component goes in `_shared/` (`pnpm dlx shadcn add <name>`, there).
+- **UI from `@shared/ui/*` and `@shared/grist/*` only.** A new widget's page:
+  `@shared/grist/frame`, or `WidgetShell` if it only reads.
+  A component is missing: `pnpm dlx shadcn add <name>`, in `_shared/`.
 - **No colour, pixel size or arbitrary Tailwind value** outside tests and
   `demo.ts`: the theme (`@shared/theme.css`) holds them.
 - **English and French** through `useMessages(messages)`.
@@ -61,33 +62,33 @@ Start with `pnpm new-widget <slug>`; write `SPEC.md` before code.
 - **Dependencies:** `catalog:` versions, or the widget's own
   `package.json` when only it needs one; licences on the allow list
   ([ADR 0015](../docs/decisions/0015-widget-licences.md)).
-- **Size:** `bundle-kb`, what the page loads (gzipped); draw an SVG as a
+- **Size:** `bundle-kb`, 10 % over what the page loads (gzipped); draw an SVG as a
   component, never a file.
 
 ## Checking
 
 `pnpm check:widgets` (`--sizes` after `node scripts/widgets/build.mjs`), `pnpm typecheck:widgets`,
-`pnpm lint` and `pnpm test:widgets` (one run) enforce most.
-In a real Grist: `pnpm e2e:grist widgets/<slug> --build --axe --themes --standard`.
+`pnpm lint` and `pnpm test:widgets` enforce most.
+Real Grist: `pnpm e2e:grist widgets/<slug> --build --axe --themes --standard`.
 On `main`, CI compares each widget with its last release: when pixels
-changed, open `<slug>-diff.png`; fix it before release unless intended.
+changed, open `<slug>-diff.png`; fix it unless intended.
 Previews: `pnpm preview <slug> [--target local|static|claude-artifact]`, `pnpm preview:shots` (`scripts/preview/README.md`).
 
 ## Versions
 
-Every widget has the number of the site and the SDK, raised by a release
-alone (the `release` skill,
-[ADR 0038](../docs/decisions/0038-one-number-one-address.md)). A change to a
-widget's source or to `_shared/` brings a changeset (`pnpm changeset`): a
-`patch` for each widget whose users would notice, in a sentence or two of
-theirs; none would, an empty front matter and why.
+Every widget has the site's and the SDK's number, raised by a release alone
+([ADR 0038](../docs/decisions/0038-one-number-one-address.md)). A change to a
+widget or to `_shared/` brings a changeset (`pnpm changeset`): a
+`patch` for each widget whose users would notice, in their words, and for
+`create-grist-widget` when a component that new widgets start with changes
+(CI asks); none, an empty front matter and why.
 
 A widget is served at `/widgets/<slug>/v0/`, its install URL for good: a
 change that breaks a document using it (a column removed, renamed or
 retyped, access raised) can't go there. Ask first.
 
-Sensitive (`AGENTS.md`, "Who merges what"), among others: a change to
-`csp:` or to the build (below), a test removed or a skip added.
+Sensitive (`AGENTS.md`), among others: a change to `csp:` or the build, a
+test removed or a skip added.
 
 ## Commands
 
@@ -102,6 +103,6 @@ From the repository root.
 
 | Concept | Path |
 | --- | --- |
-| Shared components, theme, translations | `_shared/ui/`, `_shared/grist/`, `_shared/theme.css`, `_shared/i18n.ts` |
+| Shared components, frame, theme, translations | `_shared/ui/`, `_shared/grist/`, `_shared/theme.css`, `_shared/i18n.ts` |
 | The build and its CSP | `../packages/create-grist-widget/src/vite.mjs`, `../packages/create-grist-widget/src/csp.mjs`; `_shared/vite.ts` |
 | The real-Grist check | `../scripts/real-grist/e2e-grist.mjs` |

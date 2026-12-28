@@ -17,9 +17,8 @@
 // With --sizes, after `node scripts/widgets/build.mjs`, also the licences of
 // what each widget ships (dist/licenses.json, against ALLOWED_LICENCES), and
 // the JavaScript its page loads (gzipped) against its budget: `bundle-kb` in
-// its spec's front matter, close to what it weighs. The widgets share files: a
-// module that some of them use, in one that all load, takes every page over
-// its budget. And nothing in dist/ but its index.html, which alone carries the
+// its spec's front matter, about 10 % over what it weighs: it stops a library
+// added by mistake, or put in a file that every page loads, not each KB. And nothing in dist/ but its index.html, which alone carries the
 // widget's policy (ADR 0016), and the types a build ships (dist.mjs's SHIPPED).
 //
 // Usage: node scripts/widgets/check-widgets.mjs [--sizes] [slug...]
@@ -247,8 +246,8 @@ export function checkStatic(slug, dir = join(WIDGETS_DIR, slug)) {
   if (/@shared\/ui\/map\b/.test(code) && !connect.includes("https://*.basemaps.cartocdn.com")) {
     problems.push("SPEC.md: the code draws a map (@shared/ui/map): csp: needs connect-src https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com")
   }
-  // In a widget saved in the document, Grist's own "Open configuration" does nothing.
-  if ((/\bsettingsView\(/.test(code) || data.saved) && !/<SettingsButton\b/.test(code)) {
+  // In a widget saved in the document, Grist's own "Open configuration" does nothing. The frame (@shared/grist/frame) has the button.
+  if ((/\bsettingsView\(/.test(code) || data.saved) && !/<(SettingsButton|WidgetFrame)\b/.test(code)) {
     problems.push("the widget has settings, or can be saved in the document (saved:), and no <SettingsButton /> (@shared/grist/settings-view) to open them")
   }
   problems.push(...columnsTableProblems(body))

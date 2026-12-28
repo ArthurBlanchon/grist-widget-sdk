@@ -5,7 +5,7 @@ category: data-entry
 status: beta
 access: read table
 saved: on a click
-bundle-kb: 149
+bundle-kb: 165
 ---
 
 # Record selector

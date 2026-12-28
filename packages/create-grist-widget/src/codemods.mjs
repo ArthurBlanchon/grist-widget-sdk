@@ -192,7 +192,7 @@ function callArguments(text, open) {
  * useGristSchema() given connection options, and renderWithGrist() without
  * the widget's declaration (useGrist() needs the provider since 0.7);
  * mapBack() beside applyActions(), which stores its lists as errors
- * since 0.14, and no type says so. `{ line, name, hint }` each.
+ * since 0.18.0, and no type says so. `{ line, name, hint }` each.
  */
 function callHints(text, isComment) {
   const lines = text.split("\n")

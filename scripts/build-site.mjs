@@ -47,7 +47,7 @@ import { assess, measure } from "./site/budget.mjs"
 import { buildWidgets } from "./widgets/build.mjs"
 import { writeSiteCatalog } from "./widgets/catalog.mjs"
 import { changelogEntries } from "./widgets/check-widgets.mjs"
-import { writeRegistry } from "./widgets/registry.mjs"
+import { writeInto, writeRegistry } from "./widgets/registry.mjs"
 import { ADDRESS, declaredVersions, RELEASE_BRANCH, releasedWidgets, versionsList } from "./widgets/dist.mjs"
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..")
@@ -171,10 +171,10 @@ async function buildCatalogWidgets() {
 
   for (const [slug, widget] of Object.entries(widgets)) {
     const recorded = join(out, slug, ADDRESS, "release.json")
-    const { released = new Date().toISOString(), columns } = existsSync(recorded) ? JSON.parse(readFileSync(recorded, "utf8")) : {}
+    const { released = new Date().toISOString(), changed, columns } = existsSync(recorded) ? JSON.parse(readFileSync(recorded, "utf8")) : {}
     // Grist's widget list gives the columns its release recorded: none for a widget built here from source.
     widget.columns = columns
-    write(`${slug}/versions.json`, versionsList({ version: widget.version, released }))
+    write(`${slug}/versions.json`, versionsList({ version: widget.version, released, changed }))
     // Its changelog names every version it had. One that left the repository
     // has none: writeSiteCatalog refuses it.
     const changelog = join(widgetsDir, slug, "CHANGELOG.md")
@@ -226,6 +226,7 @@ function buildTemplatePreview() {
   const scratchDir = mkdtempSync(join(tmpdir(), "grist-widget-template-preview-"))
   const outDir = join(scratchDir, "out")
 
+  writeInto(join(repoRoot, "templates/grist-widget-template-vite"))
   execFileSync(
     "pnpm",
     [

@@ -38,26 +38,27 @@ as they do in Grist.
 
 ## Smoke test
 
-Every scaffolded widget ships `src/app/App.smoke.test.tsx`, a test that reads
-nothing but the widget's declaration:
+Every scaffolded widget ships `src/app/App.smoke.test.tsx`, a test that asks
+nothing of what the widget shows:
 
 ```tsx no-check
 import { it } from "vitest"
 import { smokeTestWidget } from "grist-widget-sdk/emulator/testing"
 import * as entry from "./App"
+import { document } from "./document"
 
-it("renders inside Grist with every declared column mapped", () => smokeTestWidget(entry))
+it("renders inside Grist", () => smokeTestWidget(entry, { document }))
 ```
 
 It takes the entry module as [`mountGristWidget()`](/docs/sdk/api/app#the-entry-module)
 does. `smokeTestWidget({ App, widget })` works too.
 
 `smokeTestWidget()` mounts the widget the way
-[`mountGristWidget()`](/docs/sdk/api/app) does inside Grist. The emulated
-document has one table, with a column for each column the widget declares
-(typed after the first type it accepts) and a row of sample values. Every
-column is mapped, the widget gets the access it requests, and the test waits
-until the widget renders past `GristBoundary`. It:
+[`mountGristWidget()`](/docs/sdk/api/app) does inside Grist, on the tables of
+`document`. Without one, the emulated document has one table, with a column
+for each column the widget declares (typed after the first type it accepts)
+and a row of sample values, every one mapped. The widget gets the access it
+requests, and the test waits until it renders past `GristBoundary`. It:
 
 - resolves once the widget has rendered something;
 - rejects with the widget's own error if it throws while rendering;
@@ -65,10 +66,9 @@ until the widget renders past `GristBoundary`. It:
   if the widget never gets there within `timeout` (10 s by default).
 
 An error the widget leaves unhandled, such as a rejected promise in an
-effect, fails the run too: Vitest reports it. Pass `document` to run against
-your own data.
+effect, fails the run too: Vitest reports it.
 
-Since it only reads the declaration, the test stays valid as the widget
+Since it says nothing of the widget's page, the test stays valid as the widget
 changes, and each SDK release can improve it. `ci.yml` runs it on every pull
 request, so an SDK update that breaks the widget turns that pull request red
 before it's merged.

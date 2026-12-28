@@ -5,7 +5,7 @@ category: data-entry
 status: beta
 access: full
 saved: by itself
-bundle-kb: 151
+bundle-kb: 165
 ---
 
 # Bulk editor

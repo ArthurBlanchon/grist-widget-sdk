@@ -10,6 +10,10 @@
 // - /grist-static/*: grist-static, which widgets' own demo pages on other
 //   origins load and fetch (Pyodide, wheels, wasm), hence the CORS header.
 //
+// /widgets/a/*, the files the widgets share, are each named by their content and never
+// changed (scripts/widgets/release-check.mjs): a browser keeps one for a year, where
+// Cloudflare's own 4 hours had it ask again for each.
+//
 // Cloudflare applies every rule whose path matches; `! Name` removes a
 // header an earlier rule set (https://developers.cloudflare.com/pages/configuration/headers/).
 
@@ -53,6 +57,7 @@ export function siteHeaders({ noindex = false } = {}) {
     ...EMBEDDABLE_PATHS.map((path) =>
       block(path, path === "/grist-static/*" ? [...detach, "Access-Control-Allow-Origin: *"] : detach),
     ),
+    block("/widgets/a/*", ["Cache-Control: public, max-age=31536000, immutable"]),
   ].join("\n")
 }
 

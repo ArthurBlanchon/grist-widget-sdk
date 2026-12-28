@@ -1,10 +1,10 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 
-import { gristErrorText, httpUrl, useGrist, useMessages, type GristColumnInfo } from "grist-widget-sdk"
+import { gristErrorText, httpUrl, useGrist, useMessages, type GristCell, type GristColumnInfo } from "grist-widget-sdk"
 
 import { GristField, GristSave } from "@shared/grist/grist-field"
-import type { TableColumns } from "@shared/grist/form-settings"
-import { useGristForm, useTableRow, type GristForm } from "@shared/grist/use-grist-form"
+import type { CodeFields, TableColumns } from "@shared/grist/form-settings"
+import { useGristForm, useTableRow, type GristForm, type Refuse } from "@shared/grist/use-grist-form"
 import { Button } from "@shared/ui/button"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@shared/ui/sheet"
 import { ExternalLinkIcon, Trash2Icon, XIcon } from "lucide-react"
@@ -12,7 +12,9 @@ import { ExternalLinkIcon, Trash2Icon, XIcon } from "lucide-react"
 import { isHyperlink, linkOf } from "@shared/links"
 
 import { formMessages } from "./form-messages"
+import type { Plug } from "./plug"
 
+export type Controls = Readonly<Record<string, (cell: Plug) => ReactNode>>
 type Text = (key: RecordSheetKey, vars?: Readonly<Record<string, string | number>>) => string
 /** The words only the widget can write, about what its rows are (a card, a task); the sheet says the others itself (form-messages.ts). */
 export type RecordSheetKey = "panelHint" | "panelReadOnly" | "panelGone" | "deleteAsk" | "deleteConfirm" | "readFailed"
@@ -28,29 +30,48 @@ export type RecordSheetKey = "panelHint" | "panelReadOnly" | "panelGone" | "dele
 export function RecordSheet({
   title: called,
   rowId,
-  columns: { columns, error: noColumns },
+  given,
+  code,
+  columns: known,
   onClose,
+  onSaved = onClose,
   onDelete,
+  controls,
+  refuse,
   t,
 }: {
   title: string
-  rowId: number
+  /** `"new"`: a row to add, which is in the table once it is saved. */
+  rowId: number | "new"
+  /** What a new row begins with, by column. */
+  given?: Readonly<Record<string, GristCell>>
+  /** The fields the widget's code leaves out, or shows read-only. */
+  code?: CodeFields
   /** The table's columns (`useTableColumns`): the settings say which the form shows. */
   columns: TableColumns
   onClose: () => void
+  /** The row is saved: the panel closes, unless this does something else. */
+  onSaved?: (rowId: number) => void
   onDelete: (title: string) => Promise<unknown>
+  /** Another control than its column's own, by column. */
+  controls?: Controls
+  /** Why the widget can't take these changes, if it can't. */
+  refuse?: Refuse
   t: Text
 }) {
   const { readOnly } = useGrist()
   const g = useMessages(formMessages)
   // As it was called when it opened: the section may not show the row any more.
   const [title] = useState(called)
-  const { row, gone, error: unread } = useTableRow(rowId)
-  const form = useGristForm(row, [...columns.values()])
+  const isNew = rowId === "new"
+  const { row: read, columns: its, gone, error: unread } = useTableRow(isNew ? null : rowId)
+  const columns = its ?? known.columns
+  const row = isNew && columns.size ? "new" : read
+  const form = useGristForm(row, [...columns.values()], { given, code, refuse })
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [asking, setAsking] = useState(false)
-  const said = error ?? (unread ? t("readFailed", { error: unread }) : gone ? t("panelGone") : noColumns)
+  const said = error ?? (unread ? t("readFailed", { error: unread }) : gone ? t("panelGone") : its ? null : known.error)
 
   async function remove() {
     setDeleting(true)
@@ -66,11 +87,11 @@ export function RecordSheet({
 
   return (
     <Sheet open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <SheetContent showCloseButton={false} className="gap-0 sm:max-w-md">
+      <SheetContent showCloseButton={false} className="gap-0 data-[side=right]:w-full sm:max-w-md">
         <form className="flex min-h-0 flex-1 flex-col" aria-busy={form.saving || deleting}>
           <SheetHeader className="border-b pr-12">
             <SheetTitle className="truncate">{title}</SheetTitle>
-            {gone ? null : <SheetDescription>{readOnly ? t("panelReadOnly") : t("panelHint")}</SheetDescription>}
+            {gone ? null : <SheetDescription>{readOnly ? t("panelReadOnly") : isNew ? g("newRow") : t("panelHint")}</SheetDescription>}
           </SheetHeader>
           <SheetClose render={<Button type="button" size="icon-sm" variant="ghost" className="absolute top-3 right-3" aria-label={g("close")} />}>
             <XIcon />
@@ -79,7 +100,9 @@ export function RecordSheet({
             {said || (row && columns.size) ? null : <p className="text-sm text-muted-foreground">{g("loading")}</p>}
             {form.columns.map((column) => (
               <div key={column.colId} className="flex flex-col gap-1">
-                <GristField form={form} column={column} />
+                <GristField form={form} column={column}>
+                  {controls?.[column.colId]}
+                </GristField>
                 <OpenLink form={form} column={column} />
               </div>
             ))}
@@ -90,7 +113,7 @@ export function RecordSheet({
             </p>
           ) : null}
           {readOnly || gone ? null : (
-            <SheetFooter className="flex-row flex-wrap items-center border-t">
+            <SheetFooter className="flex-row flex-wrap items-center justify-end border-t">
               {asking ? (
                 <>
                   <p className="w-full text-sm">{t("deleteAsk")}</p>
@@ -98,20 +121,22 @@ export function RecordSheet({
                     <Trash2Icon />
                     {t("deleteConfirm")}
                   </Button>
-                  <Button type="button" variant="outline" onClick={() => setAsking(false)}>
+                  <Button type="button" variant="outline" className="mr-auto" onClick={() => setAsking(false)}>
                     {g("keep")}
                   </Button>
                 </>
               ) : (
                 <>
-                  <Button type="button" variant="ghost" className="mr-auto text-destructive" onClick={() => setAsking(true)}>
-                    <Trash2Icon />
-                    {g("delete")}
-                  </Button>
-                  <Button type="button" variant="outline" onClick={onClose}>
+                  {isNew ? null : (
+                    <Button type="button" variant="ghost" className="mr-auto text-destructive" onClick={() => setAsking(true)}>
+                      <Trash2Icon />
+                      {g("delete")}
+                    </Button>
+                  )}
+                  <Button type="button" variant="outline" className={isNew ? "ml-auto" : undefined} onClick={onClose}>
                     {g("cancel")}
                   </Button>
-                  <GristSave form={form} onSaved={onClose} />
+                  <GristSave form={form} onSaved={onSaved} />
                 </>
               )}
             </SheetFooter>

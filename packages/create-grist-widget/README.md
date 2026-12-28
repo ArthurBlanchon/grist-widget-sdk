@@ -14,8 +14,9 @@ or npm at scaffold time, and the install right after is the only network
 access. See [Quickstart](https://gristwidgets.com/docs/quickstart) for the full
 walkthrough (dev loop, deploying, embedding in Grist).
 
-Every widget starts from the template, a two-field editor, and the scaffold
-installs its own dependencies. For a pattern close to yours (drag and drop,
+Every widget starts from the template, a list of a table's rows, each opened in its form:
+you give it [the heart](https://gristwidgets.com/docs/cli#the-heart-of-a-widget) your widget
+needs. The scaffold installs its own dependencies. For a pattern close to yours (drag and drop,
 writes, attachments, a map), read a [catalog widget](https://gristwidgets.com/widgets/):
 each has its spec, code and tests in
 [`widgets/<slug>/`](https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets).
@@ -59,7 +60,7 @@ It rewrites the template's files (`src/main.tsx`, the workflows, the build confi
 this version's copies, deletes the ones earlier templates wrote that are gone now, merges the
 template's scripts and dependency versions into `package.json`, and drops pnpm age exceptions
 that are old enough not to matter. Nothing of the widget's own is touched (`src/app/` and its
-smoke test, `src/components/ui/`, `src/index.css`, `README.md`…). It refuses to
+smoke test, `src/components/grist/`, `src/components/ui/`, `src/index.css`, `README.md`…). It refuses to
 run on `main`, with uncommitted changes, or on a widget still in `src/App.tsx`. Details:
 [Upgrading a widget](https://gristwidgets.com/docs/cli/upgrading).
 

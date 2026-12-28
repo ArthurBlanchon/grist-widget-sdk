@@ -8,6 +8,7 @@
  * address, kept in the options with the access, the mapping and the settings,
  * while they hold a page: going back only takes the page out.
  */
+import { columnKeeper } from "../sdk/runtime/kept-columns"
 import type { Offer } from "../sdk/runtime/runtime"
 import type { GristContextValue } from "../sdk/use-grist"
 import { parseDeployPath } from "./deploy-path"
@@ -73,20 +74,25 @@ async function pageAt(at: string, signal?: AbortSignal): Promise<SavedPage> {
 const major = (version: string) => version.split(".")[0]
 const newerFirst = (a: string, b: string) => b.localeCompare(a, "en", { numeric: true })
 
+/** The number that says whether a release has something for this widget: the last that changed it, or the release's own when the site doesn't say, or says it wrong. */
+const lastChange = ({ version, changed }: ReleasedVersion) => (/^\d+\.\d+\.\d+$/.test(changed!) && newerFirst(changed!, version) >= 0 ? changed! : version)
+
 /**
  * The final versions newer than this one: the newest of its major, then the
  * newest of all when that is another major. From the site's `versions.json`; a copy
  * hosted without one has what its own address serves, a whole page that only
- * someone who `asks` waits for.
+ * someone who `asks` waits for. Who doesn't ask is told of a release only if it
+ * changed the widget.
  */
 export async function newerVersions(asks: boolean, address = PAGE.address, version = VERSION): Promise<Offer[]> {
   const base = new URL(parseDeployPath(new URL(address).pathname).basePath, address).href
+  const [numbers, unfinished] = version.split("-")
+  const isNewer = (v: string) => !v.includes("-") && newerFirst(v, numbers!) < (unfinished ? 1 : 0)
   const served = await read<ReleasedVersion[]>(`${base}versions.json`).then(
-    (list) => list.map((v) => ({ version: v.version, at: `${base}${v.path ?? `v${v.version}/`}` })),
+    (list) => list.filter((v) => asks || isNewer(lastChange(v))).map((v) => ({ version: v.version, at: `${base}${v.path ?? `v${v.version}/`}` })),
     async () => (asks ? [{ version: (await pageAt(address)).version, at: address }] : [])
   )
-  const [numbers, unfinished] = version.split("-")
-  const newer = served.filter((v) => !v.version.includes("-") && newerFirst(v.version, numbers!) < (unfinished ? 1 : 0)).sort((a, b) => newerFirst(a.version, b.version))
+  const newer = served.filter((v) => isNewer(v.version)).sort((a, b) => newerFirst(a.version, b.version))
   const same = newer.find((v) => major(v.version) === major(version))
   const next = newer.find((v) => major(v.version) !== major(version))
   return [...(same ? [{ ...same, major: false }] : []), ...(next ? [{ ...next, major: true }] : [])]
@@ -100,6 +106,7 @@ export async function newerVersions(asks: boolean, address = PAGE.address, versi
  */
 async function rewrite({ runtime, api }: GristContextValue, html?: string, address = PAGE.address, alone = false): Promise<void> {
   const reads = runtime.options.requiredAccess !== "full"
+  const kept = reads ? await columnKeeper() : null
   const actions = (await widgetPlaces()).flatMap((place) => {
     const { id, options, view } = place
     if (place.kind !== (PAGE.at ? "creator" : "custom")) return []
@@ -107,6 +114,7 @@ async function rewrite({ runtime, api }: GristContextValue, html?: string, addre
     const change = {
       // A widget that only reads was given full access for this write alone.
       ...(reads && view.access === "full" ? { access: runtime.options.requiredAccess ?? "read table" } : {}),
+      ...(kept ? { widgetOptions: kept(view.widgetOptions, view.columnsMapping) } : {}),
       // As Grist does when someone types an address in the place of a gallery's widget.
       ...(address === PAGE.address ? {} : { url: address, widgetId: null, pluginId: "", widgetDef: null }),
     }
@@ -130,17 +138,22 @@ export async function save(connection: GristContextValue, offer?: Offer, alone?:
   await rewrite(connection, marked(page.html, address), address, alone)
 }
 
-/** Before 1.7.22, Grist shows nothing in the place of a page it holds. */
+/**
+ * Before 1.7.22, Grist shows nothing in the place of a page it holds. Its own
+ * tables have the columns of the Grist that runs, and `locked` came with
+ * 1.7.22; the document's `schemaVersion` is that of the newest it went through.
+ */
 async function canHold(): Promise<void> {
-  if (Number((await grist.docApi.fetchTable("_grist_DocInfo")).schemaVersion![0]) < 47) throw new SavedError("oldGrist")
+  if (!("locked" in (await grist.docApi.fetchTable("_grist_Tables")))) throw new SavedError("oldGrist")
 }
 
 const marked = (html: string, address: string) => html.replace(SITE, new URL(address).origin).replace(MARK, () => mark(address, Date.now()))
 
-/** What the document would hold of this version, for the write that keeps the columns chosen first (first-screen.tsx). */
-export async function pageToSave(): Promise<string> {
+/** What the document would hold of this version, marked at the write that keeps the columns chosen first (first-screen.tsx). */
+export async function pageToSave(): Promise<() => string> {
   await canHold()
-  return marked((await pageAt(PAGE.address)).html, PAGE.address)
+  const { html } = await pageAt(PAGE.address)
+  return () => marked(html, PAGE.address)
 }
 
 /** Back to the widget's address. */

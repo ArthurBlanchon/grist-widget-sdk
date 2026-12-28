@@ -2,6 +2,18 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.18.0 (2026-12-27)
+
+### Patch Changes
+
+- d75f818: Sum, average, minimum or maximum is chosen in the settings (the gear), no longer with four buttons above the groups. What you had chosen stays, and the widget says when a figure isn't a sum.
+- d75f818: Names and labels are written as Grist writes them: `2026-01-05`, no longer "Jan 5, 2026". Files group by how many a row has, and numbers in order of value. A cell hidden from you or in error is shown as such, and a line says what the totals leave out.
+- d75f818: On a summary table, a total can no longer be clicked: it showed the rows of another group in the linked widgets. A row still can.
+- d75f818: From Grist 1.7.22 on, the widget can be saved in your document: give it full access for a moment, then click "Save in the document" in its settings. It gives the access back, works without our site, and keeps its version until someone installs a newer one; a dot on its gear says when one changes something in it. Its settings return it to its address. [More](https://gristwidgets.com/docs/use#saved-in-your-document).
+- 0f4ac2a: The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under "Theme", in the Kanban board's settings for example.
+- d75f818: The widget's settings open from its gear too. Each can go back to its default, says why it refuses a value, and keeps what you type when you click elsewhere. They end with "Report a problem".
+- d75f818: A message at the top no longer pushes the widget's bottom out of view.
+
 ## 0.6.0 (2026-12-25)
 
 - A group, a pivot heading and a row's label are named as you read the value: a date by its day in your language, a toggle as Yes or No, a number with your decimal mark. A row's label keeps a date and time's time.

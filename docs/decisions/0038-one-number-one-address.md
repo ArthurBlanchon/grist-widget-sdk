@@ -67,7 +67,9 @@ Not taken:
 
 ## Consequences
 
-- A release that changes one widget raises the number of the others.
+- A release that changes one widget raises the number of the others. Their
+  copies saved in a document aren't told: `versions.json` names the last version
+  whose changelog says something of the widget (`changed`).
 - A Grist's administrator is told to keep a copy of the list in a plugin.
   `GRIST_WIDGET_LIST_URL` takes one address and replaces Grist Labs' list, and
   every gallery widget goes blank when it can't be reached. A copy that ages

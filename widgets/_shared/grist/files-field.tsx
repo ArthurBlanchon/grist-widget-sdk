@@ -36,7 +36,7 @@ export function FilesField({
   onAdd,
   arriving = false,
 }: FieldControlProps & {
-  /** Told when files are on their way to the document, and when none is, even after the field is gone: the form waits to save. */
+  /** Told each time files start on their way to the document, and each time they are done, even after the field is gone: the form waits to save. */
   onBusy?: (busy: boolean) => void
   /**
    * A file arrived: its ids, and the list this field held if the form holds
@@ -80,8 +80,6 @@ export function FilesField({
   const [over, setOver] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   const serial = useRef(0)
-  // The uploads running, here or after the field is gone.
-  const running = useRef(0)
 
   async function add(list: FileList | File[]) {
     const chosen = [...list]
@@ -89,7 +87,7 @@ export function FilesField({
     const queued = chosen.map((file) => ({ key: ++serial.current, name: file.name, file }))
     setPending((p) => [...p, ...queued])
     setProblems([])
-    if (running.current++ === 0) onBusy?.(true)
+    onBusy?.(true)
     for (const { key, name, file } of queued) {
       try {
         // Its content, not the file on the disk: deleted or edited there later, the browser refuses it, or gives another.
@@ -108,7 +106,7 @@ export function FilesField({
         setPending((p) => p.filter((q) => q.key !== key))
       }
     }
-    if (--running.current === 0) onBusy?.(false)
+    onBusy?.(false)
   }
 
   // With none sent from here, those sent before the row was left are still on their way: their names went with it.

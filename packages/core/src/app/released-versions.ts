@@ -12,6 +12,11 @@ export type ReleasedVersion = {
    * release is at `v<version>/`.
    */
   path?: string
+  /**
+   * The last version that changed the widget, when it shares its number with
+   * others. A copy saved in a document that has it isn't told of this release.
+   */
+  changed?: string
 }
 
 /** What `useReleasedVersions()` returns. */

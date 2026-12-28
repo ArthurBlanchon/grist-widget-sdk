@@ -34,7 +34,7 @@ import {
 } from "./host"
 import { checkOptionsVersioning, readWidgetOptions, type OptionsVersioning } from "./options-version"
 import { ensureGristReady, resetGristReady } from "./ready"
-import { checkColumnNames, createRowReader, inOrder, oneRow, SHOWN, type RowsRead, type SentRows } from "./rows"
+import { checkColumnNames, createRowReader, inOrder, oneRow, same, SHOWN, type RowsRead, type SentRows } from "./rows"
 
 export type GristConnection = "connecting" | "ready" | "not-embedded" | "unavailable" | "error"
 export type GristTheme = "light" | "dark"
@@ -85,6 +85,8 @@ export type GristRuntimeState = {
   offers: readonly Offer[] | null
   /** Someone asked that this widget doesn't tell of a newer version. */
   updatesOff: boolean
+  /** What the widget's options keep of its columns, for one that only reads (kept-columns.ts). */
+  columnsKept: unknown
   /** The widget's configuration view is open: Grist's "Open configuration", or `openConfiguration()`. */
   configurationOpen: boolean
   /**
@@ -169,6 +171,7 @@ export function initialRuntimeState(options: GristReadyOptions = {}): GristRunti
     readOnlyRefused: false,
     offers: null,
     updatesOff: false,
+    columnsKept: null,
     configurationOpen: false,
     optionsDraft: false,
     optionsWritten: null,
@@ -285,27 +288,27 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
       () => give({ cells })
     )
   }
+  /** Grist tells the mapping again with each selection: as it was, it stays the same object. */
+  const mapped = (mappings: GristWidgetColumnMap | null) => (mappings && !same(mappings, state.mappings) ? { mappings } : {})
   const receiveRecord = ({ record, mappings, isNew = false }: RecordPayload) => {
-    const mapped = mappings ? { mappings } : {}
     if (!record) {
       given.record = ++reads.record
-      return update({ record: null, isNewRecord: isNew, ...mapped })
+      return update({ record: null, isNewRecord: isNew, ...mapped(mappings) })
     }
     const id = record.id as number
     receive(
       "record",
       oneRow(record),
       async () => oneRow({ ...(await sectionView().fetchSelectedRecord(id, SHOWN)), id }),
-      (record) => update({ record, isNewRecord: false, ...mapped })
+      (record) => update({ record, isNewRecord: false, ...mapped(mappings) })
     )
   }
   const receiveRecords = ({ records, mappings }: RecordsPayload) => {
-    const mapped = mappings ? { mappings } : {}
     receive(
       "records",
       records,
       () => sectionView().fetchSelectedTable(SHOWN),
-      (records) => update({ records, ...mapped })
+      (records) => update({ records, ...mapped(mappings) })
     )
   }
   const askShown = () => {
@@ -338,6 +341,7 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
           optionsIssue: read.issue,
           ownTheme: typeof read.theme === "string" ? read.theme : null,
           updatesOff: read.updates === false,
+          columnsKept: read.columns,
           interaction,
           grantedAccess: parseAccess(interaction?.access_level) ?? state.grantedAccess,
         })

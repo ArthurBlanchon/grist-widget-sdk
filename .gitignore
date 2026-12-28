@@ -17,6 +17,12 @@ apps/docs/.vitepress/dist/
 # apps/www/content/docs/**/*.mdx, not hand-maintained.
 /packages/core/tests/docs/.generated/
 
+# The catalog's components in the template, written from widgets/_shared/
+# before each build of it (scripts/widgets/registry.mjs).
+/templates/grist-widget-template-vite/src/components/grist/
+/templates/grist-widget-template-vite/src/components/ui/
+/templates/grist-widget-template-vite/src/lib/grist/
+
 # OS
 .DS_Store
 Thumbs.db

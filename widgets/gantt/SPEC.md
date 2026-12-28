@@ -6,7 +6,7 @@ status: stable
 access: full
 saved: by itself
 csp: connect-src grist; object-src blob:
-bundle-kb: 206
+bundle-kb: 230
 ---
 
 # Gantt chart
@@ -77,16 +77,22 @@ theme, set by the SDK, about 1 KB.
   demo's coloured statuses, and its axe contrast check)
 - **AC-5** Given a bar moved or resized, its row's Start and End are written
   as the days it now covers, its last one included on every scale; an end
-  dragged past the other stops there. Given the row's dates changed elsewhere (in the
-  table, in the side panel, by an undo), the bar follows; put back by a
-  formula of the document, it goes back.
+  dragged past the other stops there. However fast it is let go, the bar shows
+  the dates it writes; after Escape, it writes none and goes back. Given the
+  row's dates changed elsewhere (in the table, in the side panel, by an undo),
+  the bar follows; put back by a formula of the document, it goes back.
 - **AC-6** Given rows without a start or an end date (empty, hidden, an
   error, a text), or that end before they start, they are left out and the
   header says how many.
 - **AC-7** Given the scale buttons, the timeline shows days, weeks or months,
   around the same date.
 - **AC-8** Given a write that Grist refuses, the widget shows the error until
-  another bar is chosen, and the bar goes back where it was.
+  another bar is chosen, and the bar goes back where it was; a bar already
+  moved again stays there, and only its last move is answered for. Over dates
+  that someone else has changed since the mouse took the bar, nothing is
+  written: the bar follows the mouse until it lets go, then shows theirs, and
+  the chart says so at its foot, where "Keep mine" writes the person's own over
+  them (the shared frame's, proved there).
 - **AC-9** Given a browser that prefers French, the widget's text and the
   timeline's dates are in French.
 - **AC-10** Given a title that is HTML, it is shown as text.
@@ -105,13 +111,15 @@ theme, set by the SDK, about 1 KB.
   document open read-only, the settings icon isn't shown.
 - **AC-14** Given a bar clicked, or Enter or Space on it, the task's row is
   selected in Grist (linked widgets follow it) and opens in a side panel:
-  the table's columns (read again each time it opens) in the Record editor's
+  the table's columns (read again each time it opens, and when Grist renames
+  one or gives it another type meanwhile) in the Record editor's
   form, a link offered to open. The panel is the Kanban board's (its AC-20),
   proved there and in the Record editor. Save writes the cells changed and
-  only them; Delete asks, then removes the row; Escape and Cancel close it
-  without writing. A drag doesn't open it. It stays on its task when that
-  leaves the chart, or another row is selected in Grist. On a document open
-  read-only, the panel shows the row without letting it change.
+  only them; Delete asks, then removes the row, and says that Grist's Undo
+  brings it back; Escape and Cancel close it without writing. A drag doesn't
+  open it. It stays on its task when that leaves the chart, or another row is
+  selected in Grist. On a document open read-only, the panel shows the row
+  without letting it change.
 - **AC-15** Given the form's fields set in the Settings view (each shown or
   hidden, required, read-only, in an order), the panel shows them in that
   order, without the hidden ones, and takes the others as the Record editor

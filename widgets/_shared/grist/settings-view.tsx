@@ -20,9 +20,10 @@ import { Switch } from "@shared/ui/switch"
 import { ArrowDownIcon, ArrowUpIcon, SettingsIcon, Undo2Icon } from "lucide-react"
 
 import { fieldOf } from "./fields"
-import { fieldRules, readFormFields, useTableColumns } from "./form-settings"
+import { codeFields, fieldRules, readFormFields, useTableColumns } from "./form-settings"
+import { columnsAs, type Instead } from "./rows"
 import { settingsMessages } from "./settings-messages"
-import { COLOURS, idsIn, onOff, taken, valuesIn, type AnySetting, type Colour, type LineSetting, type ListItem, type NumberSetting, type Settings, type TextSetting } from "./settings"
+import { COLOURS, idsIn, onOff, taken, valuesIn, type AnySetting, type Colour, type FormItems, type LineSetting, type ListItem, type NumberSetting, type Settings, type TextSetting } from "./settings"
 import { useLeaving } from "./use-leaving"
 
 /** Items of a list drawn at first: the rest shows when asked. */
@@ -65,6 +66,8 @@ export function settingsView<S extends Readonly<Record<string, AnySetting<string
       if (last && !list && last.title === title) last.of.push(entry)
       else groups.push({ title, of: [entry] })
     }
+    // The columns a person chose for those the widget didn't find (frame.tsx).
+    const chosen = Object.entries(valuesIn(options.insteadColumns)) as [string, string][]
     const drawn = (at: string): Drawn => ({
       at,
       locked: w.readOnly || w.optionsIssue !== null,
@@ -86,10 +89,25 @@ export function settingsView<S extends Readonly<Record<string, AnySetting<string
       <div className="flex max-w-md flex-col gap-3 text-sm">
         {groups.map((group, i) => (
           <section key={i} className="flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
-            {group.title ? <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t(group.title)}</h2> : null}
+            {group.title || group.of[0]![1].kind === "list" ? <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{group.title ? t(group.title) : g("form")}</h2> : null}
             {group.of.map(([key, setting]) => (setting.kind === "list" ? <List key={key} setting={setting} {...drawn(key)} /> : <Line key={key} setting={setting} {...drawn(key)} />))}
           </section>
         ))}
+        {chosen.length ? (
+          <section className="flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
+            <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{g("columnsInstead")}</h2>
+            {chosen.map(([key, colId]) => (
+              <div key={key} className="flex min-h-7 items-center gap-x-2">
+                <span className="min-w-0 flex-1 wrap-anywhere">
+                  {key.slice(key.lastIndexOf(".") + 1)} → {colId}
+                </span>
+                <Button size="icon-xs" variant="ghost" disabled={drawn(key).locked} {...named(g("settingReset", { name: key }))} onClick={() => drawn(key).save({ insteadColumns: Object.fromEntries(chosen.filter(([one]) => one !== key)) })}>
+                  <Undo2Icon aria-hidden="true" />
+                </Button>
+              </div>
+            ))}
+          </section>
+        ) : null}
       </div>
     )
   }
@@ -317,18 +335,19 @@ const OwnItems = ({ useItems, ...props }: ListProps & { useItems: () => readonly
 const OF_A_FIELD = { formRequired: onOff({ label: "itemRequired", default: false }), formReadOnly: onOff({ label: "itemReadOnly", default: false }) }
 
 /** The table's columns, for a form; where the widget maps some, those, as the mapping orders them. A switch that would do nothing isn't drawn. */
-function TableColumns({ mapped, hint, setting, ...props }: ListProps & { mapped?: string; hint?: string }) {
-  const { mappings } = useGrist()
+function TableColumns({ mapped, hint, setting, without, readOnly, ...props }: ListProps & FormItems) {
+  const { mappings, currentTableId } = useGrist()
   const chosen = [(mapped !== undefined && mappings[mapped]) || []].flat()
   const placed = chosen.length > 0
-  const form = readFormFields(props.options)
+  const code = codeFields({ without, readOnly }, columnsAs(currentTableId ?? "", props.columns, valuesIn(props.options.insteadColumns) as Instead, mappings))
+  const form = readFormFields(props.options, code)
   const items = (placed ? chosen : [...props.columns.keys()]).flatMap((id) => {
     const column = props.columns.get(id)
-    if (!column) return []
+    if (!column || code.without!.includes(id)) return []
     const field = fieldOf(column)
     const { mayRequire } = fieldRules(field, form)
     const off = !placed && form.hidden.includes(id)
-    return { id, name: field.label, fixed: { formRequired: off || !mayRequire ? false : undefined, formReadOnly: off ? false : field.kind === "readonly" || undefined } }
+    return { id, name: field.label, fixed: { formRequired: off || !mayRequire ? false : undefined, formReadOnly: off ? false : field.kind === "readonly" || code.readOnly!.includes(id) || undefined } }
   })
   const said = placed ? hint : setting.hint
   return <Items {...props} setting={{ ...setting, each: OF_A_FIELD }} t={props.g as GristTranslate} hint={props.unread ?? (said && props.t(said))} items={items} placed={placed} />

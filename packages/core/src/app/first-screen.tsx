@@ -4,7 +4,9 @@ import { createGristApi } from "../sdk/runtime/api"
 import { useChromeMessages } from "../sdk/chrome-messages"
 import { GristBoundaryScreen } from "../sdk/components/grist-boundary"
 import { canBeMapped, pureType } from "../sdk/helpers/grist-mappings"
+import { nameOf } from "../sdk/runtime/cells"
 import { deriveColumnMappingStatus, deriveStatus } from "../sdk/runtime/derive"
+import { columnKeeper } from "../sdk/runtime/kept-columns"
 import { gristColumnsToMap } from "../sdk/runtime/ready"
 import { createRowReader } from "../sdk/runtime/rows"
 import { stableJson, type GristRuntimeState } from "../sdk/runtime/runtime"
@@ -176,7 +178,9 @@ function Preview({ App, connection, mappings }: { App: ComponentType; connection
 }
 
 /** The widget's connection as it would be with these columns, for a viewer: whatever the widget does by itself, nothing leaves it. */
-function previewOf({ runtime }: GristContextValue, mappings: GristWidgetColumnMap): GristContextValue {
+function previewOf({ runtime }: GristContextValue, picked: GristWidgetColumnMap): GristContextValue {
+  // As Grist says them: null for a declared column that nobody mapped, or an empty list where it may be several.
+  const mappings = { ...Object.fromEntries((runtime.options.columns ?? []).map((column) => [nameOf(column), typeof column === "object" && column.allowMultiple ? [] : null])), ...picked }
   // No row is selected: a widget shows what can be done with the one that is.
   const viewed = (now: GristRuntimeState): GristRuntimeState => ({ ...now, mappings, record: null, readOnly: true })
   let from = runtime.getState()
@@ -220,10 +224,12 @@ type Agreed = { mappings: GristWidgetColumnMap; where: string }
  * save with them. Each column by its row in Grist, which a renamed one keeps.
  * `where` they were agreed to, when it was before full access was given.
  */
-async function write({ runtime, api }: GristContextValue, mappings: GristWidgetColumnMap, page: Promise<string | undefined> | undefined, where?: string): Promise<boolean> {
+async function write({ runtime, api }: GristContextValue, mappings: GristWidgetColumnMap, page: Promise<(() => string) | undefined> | undefined, where?: string): Promise<boolean> {
   // Before the rest is read: a change made while the page comes would be written over.
   const html = await Promise.race([page, new Promise<undefined>((late) => setTimeout(late, 5000))])
   const { options, getState } = runtime
+  // One that only reads was given full access for this write alone.
+  const keeper = options.requiredAccess !== "full" ? columnKeeper() : undefined
   const [tables, columns, places] = await Promise.all([grist.docApi.fetchTable("_grist_Tables"), grist.docApi.fetchTable("_grist_Tables_column"), widgetPlaces()])
   const table = tables.id![tables.tableId!.indexOf(getState().currentTableId)]
   const columnsMapping = Object.fromEntries(
@@ -249,9 +255,9 @@ async function write({ runtime, api }: GristContextValue, mappings: GristWidgetC
   if (where && (waiting.some((place) => place.page !== here[0]!.page) || where !== (await whereIs(getState())))) return false
   const { id, options: kept, view } = here[0]!
   // As the save at the grant: never a widget there twice.
-  const saved = html && copies.length === 1 ? { html } : undefined
-  // One that only reads was given full access for this write alone.
-  const customView = JSON.stringify({ ...view, access: options.requiredAccess ?? "read table", columnsMapping })
+  const saved = html && copies.length === 1 ? { html: html() } : undefined
+  const reads = keeper && { widgetOptions: (await keeper)(view.widgetOptions, columnsMapping) }
+  const customView = JSON.stringify({ ...view, access: options.requiredAccess ?? "read table", columnsMapping, ...reads })
   await api.applyActions([["UpdateRecord", SECTIONS, id, { ...(saved && { parentKey: "creator" }), options: JSON.stringify({ ...kept, ...saved, customView }) }]], { alert: false })
   return true
 }

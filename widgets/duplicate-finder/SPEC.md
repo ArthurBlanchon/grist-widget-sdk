@@ -5,7 +5,7 @@ category: data-entry
 status: beta
 access: full
 saved: by itself
-bundle-kb: 163
+bundle-kb: 180
 ---
 
 # Duplicate finder

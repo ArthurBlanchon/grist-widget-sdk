@@ -9,6 +9,8 @@
   registry item
 - **Amended:** 2026-12-26, the components are not imported from the npm
   package: a kit that did was tried, and withdrawn before any release
+- **Amended:** 2026-12-27, the template starts with the components, its page
+  drawn by their frame
 
 ## Context
 
@@ -35,9 +37,12 @@ and patterns to read rather than copies to prune.
   The site serves them as one shadcn registry item, `/r/grist.json`, and
   `shadcn add` writes them into a widget, which owns the files from then on.
   The item is generated at each publication from what `grist/` imports
-  (`scripts/widgets/registry.mjs`): nothing is embedded in the CLI or listed
-  by hand, and the scaffold smoke installs it into a new widget and builds
-  it. That is what keeps it from the drift `examples/` had. The template's
+  (`scripts/widgets/registry.mjs`): nothing is listed by hand, and the
+  scaffold smoke installs it into a new widget and builds it. That is what
+  keeps it from the drift `examples/` had. **The template starts with the
+  same files,** written before each build of it and never committed, and its
+  page is their `WidgetFrame`: whoever makes a widget writes its heart (a
+  board, a chart), and the frame does what every widget has to. The template's
   guide makes them the rule for a widget's interface, and has an agent
   report a missing component in an issue, which is how the library learns
   what outside widgets need.
@@ -66,7 +71,7 @@ and patterns to read rather than copies to prune.
   the widget: the examples were never listed as installable.
 - `widgets.json` (the examples' manifest) and its scripts are gone; the
   registry's own `widgets.json` (awesome-grist-widgets) is unchanged.
-- The installed components have no version: a widget's copy is the
-  catalog's of the day it ran `shadcn add`, and differs from then on. The
+- The components have no version: a widget's copy is the catalog's of the
+  day it was made, or last ran `shadcn add`, and differs from then on. The
   item fits the template and the SDK of the latest npm release, so a site
   publication that changes it follows that release.

@@ -2,6 +2,8 @@
  * A widget saved in the document (src/app/saved.ts): what it writes there, and
  * the versions it offers.
  */
+import { act, render, screen } from "@testing-library/react"
+import { createElement } from "react"
 import { afterEach, expect, it, vi } from "vitest"
 
 import type { GristContextValue } from "../../src/sdk/use-grist"
@@ -35,11 +37,30 @@ const view = (url: string, more = {}) => JSON.stringify({ mode: "url", url, acce
 
 type Written = [string, string, number, { parentKey: string; options: string }][]
 
-/** The document's sections, as `[parentKey, options]`, their row ids from 1, and a widget there that needs `requiredAccess`. `written()`: the one write it made. */
-function documentWith(sections: [string, object][], requiredAccess: "full" | "read table" = "full", schemaVersion = 47) {
+type Rule = [tableId: string, colIds: string, permissionsText: string]
+
+/** The document's sections, as `[parentKey, options]`, their row ids from 1, and a widget there that needs `requiredAccess`. `access`: its access rules, null for someone they are hidden from, and whether its forms are published. `written()`: the one write it made. */
+function documentWith(sections: [string, object][], requiredAccess: "full" | "read table" = "full", grist: "1.7.22" | "1.7.10" = "1.7.22", access: { rules?: Rule[] | null; forms?: boolean[] } = {}) {
+  const { rules = [], forms = [] } = access
+  // Every document has a resource, and an empty rule until its rules are turned off in Grist.
+  const all = rules && ([["", "", ""], ...rules] as Rule[])
   const tables: Record<string, Record<string, unknown[]>> = {
     _grist_Views_section: { id: sections.map((_, i) => i + 1), parentKey: sections.map(([kind]) => kind), options: sections.map(([, options]) => JSON.stringify(options)) },
-    _grist_DocInfo: { id: [1], schemaVersion: [schemaVersion] },
+    // The document's own number, and the columns of the Grist that runs: a document may have been through a newer one.
+    _grist_DocInfo: { id: [1], schemaVersion: [48], documentSettings: ['{"locale":"fr-FR","currency":"EUR"}'] },
+    _grist_Tables_column: {
+      id: [3, 4, 5],
+      parentId: [2, 2, 2],
+      colId: ["Spent", "Rate", "Service"],
+      label: ["Dépensé", "Rate", "Service"],
+      type: ["Numeric", "Any", "Text"],
+      formula: ["", "$formula", ""],
+      widgetOptions: ['{"numMode":"currency","decimals":0,"alignment":"right"}', '{"numMode":"currency","currency":"USD"}', ""],
+    },
+    _grist_ACLResources: all ? { id: all.map((_, i) => i + 1), tableId: all.map(([table]) => table), colIds: all.map(([, ids]) => ids) } : { id: [] },
+    _grist_ACLRules: rules?.length ? { id: all!.map((_, i) => i + 1), resource: all!.map((_, i) => i + 1), permissionsText: all!.map(([, , says]) => says) } : { id: [] },
+    _grist_Shares: { id: forms.map((_, i) => i + 1), options: forms.map((publish) => JSON.stringify({ publish })) },
+    _grist_Tables: { id: [1, 2], tableId: ["Other", "Table1"], ...(grist === "1.7.22" ? { locked: [false, false] } : {}) },
   }
   vi.stubGlobal("grist", { docApi: { fetchTable: async (id: string) => tables[id] } })
   const applyActions = vi.fn(async (_actions: unknown[][]) => {})
@@ -51,6 +72,7 @@ function documentWith(sections: [string, object][], requiredAccess: "full" | "re
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -87,11 +109,36 @@ it("leaves a copy set to an older version alone, unless the site sends that one 
   expect(sentOn.written().map(([, , id]) => id)).toEqual([1, 2])
 })
 
-it("lowers the access a widget that only reads was given to save itself, and raises none", async () => {
+it("lowers the access a widget that only reads was given to save itself, raises none, and keeps what it won't be told of its columns", async () => {
   site({ "v0/saved.json": await file("0.2.0") })
-  const saving = documentWith([["custom", { customView: view(ADDRESS) }], ["custom", { customView: view(ADDRESS, { access: "none" }) }]], "read table")
+  const saving = documentWith([["custom", { customView: view(ADDRESS) }], ["custom", { customView: view(ADDRESS, { access: "none", columnsMapping: { Title: null, Tags: [4, 5, 9] }, widgetOptions: null }) }]], "read table")
   await (await opened("/widgets/board/v0/")).save(saving.connection)
-  expect(saving.written().map(([, , , row]) => (JSON.parse(row.options) as { customView: string }).customView)).toEqual([view(ADDRESS, { access: "read table" }), view(ADDRESS, { access: "none" })])
+  expect(saving.written().map(([, , , row]) => JSON.parse((JSON.parse(row.options) as { customView: string }).customView))).toMatchObject([
+    // The document's currency, and nothing else of the column: not its choices, nor its formula.
+    { access: "read table", widgetOptions: { order: [1], __columns: { "Table1.Spent": { label: "Dépensé", type: "Numeric", widgetOptions: { numMode: "currency", currency: "EUR", decimals: 0 } } } } },
+    // Text has no format to keep, and 9 is hidden from this person.
+    { access: "none", widgetOptions: { __columns: { "Table1.Rate": { label: "Rate", type: "Any", widgetOptions: { numMode: "currency", currency: "USD" } } } } },
+  ])
+  expect(saving.written().map(([, , , row]) => row.options).join()).not.toMatch(/formula|alignment|Service/)
+})
+
+it.each<[what: string, rules: Rule[] | null, kept: string[], forms?: boolean[]]>([
+  ["a column", [["Table1", "Service,Rate", "-R"]], ["Table1.Spent"]],
+  ["a column, with other permissions", [["Table1", "Spent", "+U-CRD"]], ["Table1.Rate"]],
+  ["the table", [["Table1", "*", "none"]], []],
+  ["every table", [["*", "*", "-CRUDS"]], []],
+  ["nothing: they take only writing away, or are on another table, or on no table", [["Table1", "*", "+R-CUD"], ["Table1", "Spent", "-U"], ["Other", "*", "none"], ["*SPECIAL", "AccessRules", "-R"]], ["Table1.Spent", "Table1.Rate"]],
+  ["what this person isn't told", null, []],
+  ["nothing: they were turned off", [], ["Table1.Spent", "Table1.Rate"]],
+  ["nothing, but a form is published", [], [], [false, true]],
+  ["nothing: the form isn't published any more", [], ["Table1.Spent", "Table1.Rate"], [false]],
+])("keeps no column that the access rules can hide from someone: %s", async (_, rules, kept, forms) => {
+  site({ "v0/saved.json": await file("0.2.0") })
+  const before = { __columns: { "Table1.Spent": { label: "Before the rule" } } }
+  const saving = documentWith([["custom", { customView: view(ADDRESS, { columnsMapping: { Values: [3, 4] }, widgetOptions: before }) }]], "read table", "1.7.22", { rules, forms })
+  await (await opened("/widgets/board/v0/")).save(saving.connection)
+  const { widgetOptions } = JSON.parse((JSON.parse(saving.written()[0]![3].options) as { customView: string }).customView) as { widgetOptions: { __columns: object } }
+  expect(Object.keys(widgetOptions.__columns)).toEqual(kept)
 })
 
 it("writes nothing from a damaged file, nor in a Grist that couldn't show it", async () => {
@@ -100,9 +147,22 @@ it("writes nothing from a damaged file, nor in a Grist that couldn't show it", a
   const place: [string, object][] = [["custom", { customView: view(ADDRESS) }]]
   const damaged = documentWith(place)
   await expect(save(damaged.connection)).rejects.toMatchObject({ why: "damaged" })
-  const old = documentWith(place, "full", 45)
+  const old = documentWith(place, "full", "1.7.10")
   await expect(save(old.connection)).rejects.toMatchObject({ why: "oldGrist" })
   expect([damaged.applyActions, old.applyActions].flatMap((write) => write.mock.calls)).toEqual([])
+})
+
+it("says that it was saved at the opening that follows, for the time to read it, and at no later one", async () => {
+  const says = async (seconds: number) => {
+    await opened({ html: `<p data-saved="${ADDRESS} ${performance.timeOrigin - seconds * 1000}"></p>` })
+    render(createElement((await import("../../src/app/blocked-frame")).BlockedFrame))
+    return screen.queryByRole("alert") !== null
+  }
+  expect(await says(16)).toBe(false)
+  vi.useFakeTimers()
+  expect(await says(14)).toBe(true)
+  act(() => void vi.advanceTimersByTime(8000))
+  expect(screen.queryByRole("alert")).toBeNull()
 })
 
 it("saves by itself only in the place of a page closed without access, just now, and alone in the document", async () => {
@@ -175,6 +235,19 @@ it("offers the newest version of its major, and another major as such; an exact 
   // The catalog's: one address, whatever the number.
   site({ "versions.json": [{ version: "0.3.0", path: "v0/" }] })
   expect(await newerVersions(true)).toEqual([{ version: "0.3.0", at: ADDRESS, major: false }])
+  // One number for all of them: told only when it changed this widget, and offered the newest. Who asks is.
+  const told = (changed?: unknown, mine = "0.18.0") => {
+    site({ "versions.json": [{ version: "0.18.2", path: "v0/", changed }] })
+    return newerVersions(false, ADDRESS, mine)
+  }
+  const newest = [{ version: "0.18.2", at: ADDRESS, major: false }]
+  expect(await told("0.18.0")).toEqual([])
+  expect(await newerVersions(true, ADDRESS, "0.18.0")).toEqual(newest)
+  expect(await told("0.18.1")).toEqual(newest)
+  expect(await told("0.18.2")).toEqual(newest)
+  expect(await told("0.18.2", "0.18.2")).toEqual([])
+  // A site that doesn't say, or says what can't be.
+  for (const wrong of [undefined, null, "", 0, {}, "0.18", "none", "0.18.3"]) expect(await told(wrong)).toEqual(newest)
   // A folder hosted alone: what it serves now, a whole page, that only someone who asks waits for.
   site({ "v0/saved.json": await file("0.3.0") })
   expect(await newerVersions(false)).toEqual([])

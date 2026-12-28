@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react"
 
 import { useMessages, type GristCell, type GristColumnInfo } from "grist-widget-sdk"
-import { CalendarIcon } from "lucide-react"
+import { ArrowRightLeftIcon, CalendarIcon } from "lucide-react"
 
 import { cellLine, CellView, isBlank, useCellLabels } from "@shared/grist/cell"
 import { isHyperlink, linkOf } from "@shared/links"
@@ -11,6 +11,9 @@ import { Card, CardContent } from "@shared/ui/card"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 
 import { messages } from "./messages"
+
+/** The cells that say where a card is, by the widget's own names: a column of Grist can be renamed under them. */
+export type Place = { Status?: GristCell; Position?: GristCell; Lane?: GristCell }
 
 export type Card = {
   id: number
@@ -24,6 +27,8 @@ export type Card = {
   color: string | null
   /** Its swimlane, when Lane is mapped ("" for none). */
   lane: string
+  /** What its row says of its place, as the board shows it: a move is written over that. Known once Grist has answered, for a move it shows meanwhile. */
+  at: Place | Promise<Place>
 }
 
 /** A column shown on the cards: its id, and its settings once read. */
@@ -127,7 +132,7 @@ type CardActionsProps = {
   dragging: boolean
 }
 
-/** What can be done to the chosen card: on its top edge, over the gap above it and beside its colour, so that choosing a card moves no other. */
+/** What can be done to the chosen card: in its top corner, over the gap above it, so that choosing a card moves no other. */
 export function CardActions({ title, moves, onOpen, dragging }: CardActionsProps) {
   const t = useMessages(messages)
   return (
@@ -139,20 +144,24 @@ export function CardActions({ title, moves, onOpen, dragging }: CardActionsProps
       }}
     >
       {moves ? (
-        <NativeSelect
-          aria-label={t("moveTo", { title })}
-          value=""
-          className="h-7 w-38 border-0 py-0 pr-6 text-xs dark:bg-transparent"
-          onKeyDown={(e) => e.stopPropagation()}
-          onChange={(e) => moves.find(({ value }) => value === e.target.value)?.run()}
-        >
-          <NativeSelectOption value="">{t("moveToPlaceholder")}</NativeSelectOption>
-          {moves.map(({ value, label }) => (
-            <NativeSelectOption key={value} value={value}>
-              {label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        // Its words are in its list: written here, they would lie over the middle of the card's top, where a hand takes it.
+        <div title={t("moveToPlaceholder")} className="relative w-12">
+          <ArrowRightLeftIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
+          <NativeSelect
+            aria-label={t("moveTo", { title })}
+            value=""
+            className="h-7 border-0 py-0 pr-0 pl-12 text-xs dark:bg-transparent"
+            onKeyDown={(e) => e.stopPropagation()}
+            onChange={(e) => moves.find(({ value }) => value === e.target.value)?.run()}
+          >
+            <NativeSelectOption value="">{t("moveToPlaceholder")}</NativeSelectOption>
+            {moves.map(({ value, label }) => (
+              <NativeSelectOption key={value} value={value}>
+                {label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
       ) : null}
       <Button size="xs" variant="ghost" aria-label={t("openCard")} onClick={onOpen}>
         {t("open")}

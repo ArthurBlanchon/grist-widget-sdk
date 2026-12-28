@@ -4,12 +4,14 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { test } from "node:test"
 
-import { versionsList } from "./dist.mjs"
+import { lastChange, versionsList } from "./dist.mjs"
 import { checkRelease } from "./release-check.mjs"
 
 const COMMIT = "a".repeat(40)
 const LINK = Symbol("a symbolic link")
-const release = (slug, change = {}) => JSON.stringify({ slug, version: "0.18.1", commit: COMMIT, files: [`a/${slug}-1.js`, "a/kit-1.js"], ...change })
+/** The map changed in this release, the Gantt chart in the one before. */
+const CHANGED = { map: "0.18.1", gantt: "0.18.0" }
+const release = (slug, change = {}) => JSON.stringify({ slug, version: "0.18.1", commit: COMMIT, changed: CHANGED[slug], files: [`a/${slug}-1.js`, "a/kit-1.js"], ...change })
 /** A whole archive: two widgets, the files they share, one demo. widgets-dist holds the one before. */
 const ARCHIVE = {
   "a/kit-1.js": "kit",
@@ -17,13 +19,13 @@ const ARCHIVE = {
   "map/v0/index.html": "",
   "map/v0/saved.json": "{}",
   "map/v0/release.json": release("map"),
-  "map/versions.json": versionsList({ version: "0.18.1" }),
+  "map/versions.json": versionsList({ version: "0.18.1", changed: "0.18.1" }),
   "map/demo/demo.grist": "",
   "map/demo/demo.json": "{}",
   "gantt/v0/index.html": "",
   "gantt/v0/tiles/world.json": "{}",
   "gantt/v0/release.json": release("gantt"),
-  "gantt/versions.json": versionsList({ version: "0.18.1" }),
+  "gantt/versions.json": versionsList({ version: "0.18.1", changed: "0.18.0" }),
 }
 const DIST = {
   "a/gantt-1.js": "gantt",
@@ -46,7 +48,7 @@ function check(t, { archive = {}, dist = {}, ...options } = {}) {
       else writeFileSync(join(root, dir, path), content)
     }
   }
-  const { accepted, problems } = checkRelease({ archive: join(root, "archive"), dist: join(root, "dist"), declared: { map: "0.18.1", gantt: "0.18.1" }, site: "0.18.1", commit: COMMIT, ...options })
+  const { accepted, problems } = checkRelease({ archive: join(root, "archive"), dist: join(root, "dist"), declared: { map: "0.18.1", gantt: "0.18.1" }, changed: CHANGED, site: "0.18.1", commit: COMMIT, ...options })
   return { accepted, problems: problems.join("\n") }
 }
 
@@ -68,10 +70,22 @@ test("a widget missing, or in part, is refused: its folder takes the place of th
 })
 
 test("each widget's list of versions names the one released, and nothing else", (t) => {
-  assert.equal(versionsList({ version: "0.18.1", released: "2026-12-26" }), '[\n  {\n    "version": "0.18.1",\n    "publishedAt": "2026-12-26",\n    "path": "v0/"\n  }\n]\n')
+  assert.equal(versionsList({ version: "0.18.1", released: "2026-12-26", changed: "0.18.0" }), '[\n  {\n    "version": "0.18.1",\n    "publishedAt": "2026-12-26",\n    "path": "v0/",\n    "changed": "0.18.0"\n  }\n]\n')
   assert.match(check(t, { archive: { "map/versions.json": null } }).problems, /^map\/versions\.json: missing/)
   assert.match(check(t, { archive: { "map/versions.json": versionsList({ version: "0.18.2" }) } }).problems, /^map\/versions\.json: missing, or it doesn't name 0\.18\.1 alone/)
+  assert.match(check(t, { archive: { "map/versions.json": versionsList({ version: "0.18.1" }) } }).problems, /^map\/versions\.json: missing/)
   assert.match(check(t, { archive: { "other/versions.json": "[]" } }).problems, /^other\/versions\.json: other is not a declared widget/)
+})
+
+test("each widget says the last version that changed it, as its changelog has it", (t) => {
+  const entry = (version, text) => `## ${version} (2026-12-27)\n\n${text}\n\n`
+  const same = "No changes in this release."
+  assert.equal(lastChange(`# Changelog\n\n${entry("0.18.2", same)}${entry("0.18.1", "### Patch Changes\n\n- A fix.")}${entry("0.18.0", "- Old.")}`), "0.18.1")
+  assert.equal(lastChange(`# Changelog\n\n${entry("0.18.0", same)}`), undefined)
+  const said = (changed) => check(t, { archive: { "gantt/v0/release.json": release("gantt", { changed }), "gantt/versions.json": versionsList({ version: "0.18.1", changed }) } }).problems
+  assert.match(said(undefined), /^gantt\/v0\/release\.json: last changed in undefined, and its CHANGELOG\.md says 0\.18\.0/)
+  assert.match(said("0.18.1"), /^gantt\/v0\/release\.json: last changed in 0\.18\.1, and its CHANGELOG\.md says 0\.18\.0/)
+  assert.match(check(t, { changed: {} }).problems, /last changed in 0\.18\.1, and its CHANGELOG\.md says undefined/)
 })
 
 test("a version that isn't the site's, isn't above the one released, or was built from elsewhere is refused", (t) => {

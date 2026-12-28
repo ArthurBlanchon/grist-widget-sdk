@@ -29,6 +29,11 @@ test("grist-static stays readable cross-origin", () => {
   assert.equal(h.has("x-frame-options"), false)
 })
 
+test("a browser keeps the files the widgets share, never a page that names them", () => {
+  assert.equal(headersFor(file, "/widgets/a/kit-CiPC-QIB.js").get("cache-control"), "public, max-age=31536000, immutable")
+  for (const url of ["/widgets/kanban-board/v0/", "/widgets/kanban-board/v0/saved.json", "/widgets/kanban-board/versions.json", "/widgets/grist-widgets.json"]) assert.equal(headersFor(file, url).has("cache-control"), false, url)
+})
+
 test("every response gets the common hardening", () => {
   for (const url of ["/", "/examples/kanban/latest/", "/grist-static/0.1.6/x.js"]) {
     const h = headersFor(file, url)

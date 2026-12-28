@@ -20,6 +20,6 @@ export function WidgetShell({ bare = false, className, ...props }: ComponentProp
 }
 
 /** A few words in the middle of the space left: alone in the shell, the middle of the widget. */
-export function WidgetNote({ children }: { children: ReactNode }) {
-  return <p className="m-auto max-w-sm text-center text-sm text-muted-foreground">{children}</p>
+export function WidgetNote({ children, role }: { children: ReactNode; role?: "alert" }) {
+  return <p role={role} className="m-auto max-w-sm text-center text-sm text-muted-foreground">{children}</p>
 }

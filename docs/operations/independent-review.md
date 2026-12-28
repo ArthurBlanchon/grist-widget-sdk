@@ -77,8 +77,8 @@ AGENTS.md and docs/decisions/.
 
 - npm, if it lacks a change of packages/core or packages/create-grist-widget:
   from the last npm release's merge, not its tag, diff
-  packages/, templates/, the lockfile, pnpm-workspace.yaml, the root
-  package.json, .github/ and scripts/. If npm missed a release, list its
+  packages/, templates/, widgets/_shared/, the lockfile, pnpm-workspace.yaml,
+  the root package.json, .github/ and scripts/. If npm missed a release, list its
   changes: the brief and the GitHub Release name this version's only.
 - The site and the widgets: from the commit the site branch's newest commit
   names ("From <sha>."), diff apps/www/, widgets/, packages/, the lockfile,

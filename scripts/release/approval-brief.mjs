@@ -25,7 +25,7 @@
 // Node's built-ins only.
 
 import { execFileSync } from "node:child_process"
-import { appendFileSync, existsSync, readFileSync } from "node:fs"
+import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import { gunzipSync, gzipSync } from "node:zlib"
 import { fileURLToPath } from "node:url"
@@ -132,7 +132,7 @@ export function policyChanges(before, after) {
 function specDeclaration(text) {
   const { data, body } = parseFrontMatter(String(text ?? ""))
   const columns = new Map(columnsSection(body).rows.map(columnSpec).map((c) => [c.name, c]))
-  return { access: data?.access ?? "read table", columns }
+  return { access: data?.access ?? "read table", saved: data?.saved, columns }
 }
 
 /**
@@ -151,6 +151,7 @@ export function declarationChanges(beforeSpec, afterSpec) {
     const raised = ACCESS.indexOf(b.access) > ACCESS.indexOf(a.access)
     ;(raised ? breaking : notes).push(`access ${raised ? "raised" : "lowered"}: \`${a.access}\` → \`${b.access}\``)
   }
+  if (a.saved !== b.saved) notes.push(a.saved ? `saved: \`${a.saved}\` → \`${b.saved || "none"}\`` : `a document can now hold the widget, saved ${b.saved}: an update then reaches it when someone installs it`)
   const accepts = (c, type) => c.types.includes("Any") || c.types.includes(type)
   for (const [name, old] of a.columns) {
     const now = b.columns.get(name)
@@ -308,12 +309,14 @@ export function sameEntries(site, widgets) {
 export function widgetsBrief({ sha, site, widgets, origin, devUrl }) {
   const head = widgets.length
     ? [
-        "| Widget | Version | JavaScript (gzip) | Try it on dev |",
-        "| --- | --- | --- | --- |",
+        "JavaScript counts the files that all the widgets share, which a browser downloads once. A document that holds the widget sends all of it each time it opens.",
+        "",
+        "| Widget | Version | JavaScript (gzip) | Held in a document | Try it on dev |",
+        "| --- | --- | --- | --- | --- |",
         ...widgets.map((w) => {
           const version = w.from ? `${w.from} → **${w.to}**` : `**${w.to}** (first release)`
           const tryIt = `[build](${devUrl}/widgets/${w.slug}/dev/) · [page](${devUrl}/widgets/${w.slug}/)`
-          return `| ${w.slug} | ${version} | ${sizeChange(w.bundle?.from, w.bundle?.to).text} | ${tryIt} |`
+          return `| ${w.slug} | ${version} | ${sizeChange(w.bundle?.from, w.bundle?.to).text} | ${w.saved?.to ? sizeChange(w.saved.from, w.saved.to).text : "no"} | ${tryIt} |`
         }),
       ]
     : ["The widgets are in `widgets-dist` already, at this number: an earlier run at this commit put them there and stopped before the site. Its brief lists them; this run serves them."]
@@ -321,15 +324,20 @@ export function widgetsBrief({ sha, site, widgets, origin, devUrl }) {
   // widgets-dist is pushed before the site: a run that stopped between them left there what no one was served.
   const unseen = [...new Set(widgets.filter((w) => w.atAddress && site.from && w.from !== site.from).map((w) => w.from))]
   if (unseen.length) risks.push(`⚠ **The widgets of ${unseen.join(", ")} were never served**: the site is at ${site.from}. What they changed reaches people with this one: read that run's brief too`)
+  // The same line for several widgets is one line.
+  const lines = new Map()
+  const say = (line, { slug }) => lines.set(line, [...(lines.get(line) ?? []), slug])
   for (const w of widgets) {
     const breaking = w.declaration?.breaking ?? []
-    if (breaking.length) risks.push(`**${w.slug}**: ⚠ **breaks documents**: every document that opens it at its address gets it`)
-    for (const line of [...breaking, ...(w.declaration?.notes ?? [])]) risks.push(`**${w.slug}**: ${line}`)
-    if (w.declaration === null) risks.push(`**${w.slug}**: its last release's SPEC.md couldn't be read: compare its declaration by hand`)
-    for (const line of w.policy ?? []) risks.push(`**${w.slug}** policy (CSP): ${line}`)
-    const size = sizeChange(w.bundle?.from, w.bundle?.to)
-    if (size.notable) risks.push(`**${w.slug}** JavaScript ${size.text}`)
+    if (breaking.length) say("⚠ **breaks documents**: every document that opens it at its address gets it", w)
+    for (const line of [...breaking, ...(w.declaration?.notes ?? [])]) say(line, w)
+    if (w.declaration === null) say("its last release's SPEC.md couldn't be read: compare its declaration by hand", w)
+    for (const line of w.policy ?? []) say(`policy (CSP): ${line}`, w)
   }
+  for (const [line, slugs] of lines) risks.push(`**${slugs.join(", ")}**: ${line}`)
+  const quiet = widgets.filter((w) => w.untold)
+  const rebuilt = quiet.filter((w) => w.rebuilt).map((w) => w.slug)
+  if (rebuilt.length) risks.push(`⚠ **${rebuilt.join(", ")}: what a document saves changed, and the changelog doesn't say so.** Their saved copies aren't told. Right for what nobody notices; a fix that reaches them, a security one above all, needs its changeset to name them`)
   const siteFrom = site.from ? `${site.from} → ` : ""
   return [
     `## Approve or reject: publication of the site ${site.to} at ${short(sha)}`,
@@ -337,6 +345,7 @@ export function widgetsBrief({ sha, site, widgets, origin, devUrl }) {
     ...head,
     "",
     `The site: ${siteFrom}**${site.to}** (previous from ${site.fromSource}). A version is never built again. Every document that opens a widget at its address gets the new one; a document that holds its widget doesn't.`,
+    ...(quiet.length ? ["", `The changelog says nothing of these widgets, so their copies saved in a document aren't told of it: ${quiet.map((w) => w.slug).join(", ")}.`] : []),
     "",
     originSection(origin),
     irreversibleSection(risks),
@@ -525,6 +534,36 @@ export function gatherNpm(io, sha, packedDir) {
   })
 }
 
+/** The release.json in a released widget's folder; empty when it can't be read. */
+function recorded(root, dir) {
+  try {
+    return JSON.parse(readFileSync(join(root, dir, "release.json"), "utf8"))
+  } catch {
+    return {}
+  }
+}
+
+/** A file of a/ that a release loads, in the first of `dirs` that has it. */
+const held = (dirs, file) => readFileSync(join(dirs.find((d) => existsSync(join(d, file))), file))
+
+/**
+ * What a document that saves the widget runs: its scripts, and the page around
+ * them. Without what follows every release: its version, the scripts' names in
+ * one another (one class added to one widget renames them all) and hashes.
+ */
+function savedCode(dirs, dir) {
+  try {
+    const scripts = recorded(dirs[0], dir).files.filter((file) => file.endsWith(".js"))
+    const page = JSON.parse(readFileSync(join(dirs[0], dir, "saved.json"), "utf8")).html
+    return [
+      ...scripts.map((file) => String(held(dirs, file)).replace(/-[\w-]{8}\.(js|css)/g, "")).sort(),
+      page.replace(/ data-version="[^"]*"|atob\("[^"]*"\)|'sha256-[^']*'/g, ""),
+    ].join("\0")
+  } catch {
+    return null
+  }
+}
+
 /**
  * A released widget's JavaScript, gzipped, without Grist's plugin API it ships
  * (check-widgets' measure): the files its page loads, each in the first of
@@ -535,31 +574,57 @@ function bundleBytes(dirs, dir) {
     const { files } = JSON.parse(readFileSync(join(dirs[0], dir, "release.json"), "utf8"))
     if (!files) return jsGzipBytes(join(dirs[0], dir))
     const scripts = files.filter((file) => file.endsWith(".js") && !PLUGIN_API.test(basename(file)))
-    return scripts.reduce((total, file) => total + gzipSync(readFileSync(join(dirs.find((d) => existsSync(join(d, file))), file)), { level: 9 }).length, 0)
+    return scripts.reduce((total, file) => total + gzipSync(held(dirs, file), { level: 9 }).length, 0)
   } catch {
     return null
   }
 }
 
-/** `version`'s entry in `dir`'s CHANGELOG.md at `sha`; null when it has none, or can't be read. */
-function entryAt(io, sha, dir, version) {
+/** What a document that holds a released widget holds: its page, in bytes. Null when none can. */
+function savedBytes(root, dir) {
   try {
-    return changelogEntries(io.readAt(sha, `${dir}/CHANGELOG.md`)).find(([v]) => v === version)?.[1] ?? null
+    return Buffer.byteLength(JSON.parse(readFileSync(join(root, dir, "saved.json"), "utf8")).html)
   } catch {
     return null
   }
 }
 
-/** Each widget the build's archive, in `newDir`, releases, next to the one before it in a widgets-dist checkout. */
-export function gatherWidgets(io, sha, distDir, newDir) {
+/**
+ * What `dir`'s CHANGELOG.md at `sha` says of `to`, and of each version after
+ * `from`: what a refused release changed reaches people with the next one.
+ * Null when `to` has no entry, or it can't be read.
+ */
+function entriesAt(io, sha, dir, from, to) {
+  try {
+    const all = changelogEntries(io.readAt(sha, `${dir}/CHANGELOG.md`))
+    const unread = all.filter(([v]) => v === to || (from && compareVersions(v, from) > 0 && compareVersions(v, to) < 0))
+    if (unread.length < 2) return unread[0]?.[1] ?? null
+    return unread.map(([v, entry]) => `**${v}**\n\n${entry}`).join("\n\n")
+  } catch {
+    return null
+  }
+}
+
+/** Each widget the build's archive, in `newDir`, releases, next to the one before it in a widgets-dist checkout. `served` is the site's version until now. */
+export function gatherWidgets(io, sha, distDir, newDir, served) {
   const before = releasedWidgets(distDir)
   return Object.entries(releasedWidgets(newDir)).map(([slug, { version: to, dir }]) => {
-    const w = { slug, to, from: null, bundle: { from: null, to: bundleBytes([newDir, distDir], dir) }, declaration: { breaking: [], notes: [] }, policy: [], changelog: entryAt(io, sha, `widgets/${slug}`, to) }
+    const entries = (from) => entriesAt(io, sha, `widgets/${slug}`, from, to)
+    const w = { slug, to, from: null, bundle: { from: null, to: bundleBytes([newDir, distDir], dir) }, saved: { from: null, to: savedBytes(newDir, dir) }, declaration: { breaking: [], notes: [] }, policy: [], changelog: entries() }
     if (!before[slug]) return w
     const { version, dir: old } = before[slug]
     w.from = version
     w.atAddress = old.endsWith(`/${ADDRESS}`)
     w.bundle.from = bundleBytes([distDir], old)
+    w.saved.from = savedBytes(distDir, old)
+    // The one people were served: not `version` when its run stopped before the site, but the site's, or the last folder named by its own number.
+    const last = w.atAddress && served && compareVersions(served, version) < 0 ? latestVersion([served, ...readdirSync(join(distDir, slug)).filter((v) => SEMVER.test(v))]) : version
+    w.changelog = entries(last)
+    // A copy saved from it is told only of a version whose changelog says something of the widget (dist.mjs's lastChange).
+    const { changed } = recorded(newDir, dir)
+    w.untold = existsSync(join(newDir, dir, "saved.json")) && SEMVER.test(changed ?? "") && compareVersions(changed, last) <= 0
+    const code = savedCode([newDir, distDir], dir)
+    w.rebuilt = !code || code !== savedCode([distDir], old)
     const page = (path) => (existsSync(path) ? pagePolicy(readFileSync(path, "utf8")) : null)
     const [policyBefore, policyAfter] = [page(join(distDir, old, "index.html")), page(join(newDir, dir, "index.html"))]
     w.policy = policyBefore && policyAfter ? policyChanges(policyBefore, policyAfter) : ["one of the two pages has no policy: compare them by hand"]
@@ -576,13 +641,13 @@ export function gatherWidgets(io, sha, distDir, newDir) {
 /** The site's version at `sha`, its changelog entry, and the version the `site` branch publishes. */
 export function gatherSite(io, sha) {
   const to = JSON.parse(io.readAt(sha, "apps/www/package.json")).version
-  const changelog = entryAt(io, sha, "apps/www", to)
+  const changelog = (from) => entriesAt(io, sha, "apps/www", from, to)
   try {
     const message = io.api(`repos/${io.repo}/commits?sha=site&per_page=1`)[0].commit.message
     const from = /^Publish the site (\S+)/.exec(message)?.[1] ?? null
-    return { to, from, changelog, fromSource: from ? "the `site` branch" : "nowhere (the `site` branch names none)" }
+    return { to, from, changelog: changelog(from), fromSource: from ? "the `site` branch" : "nowhere (the `site` branch names none)" }
   } catch (e) {
-    return { to, from: null, changelog, fromSource: `nowhere (${reason(e)})` }
+    return { to, from: null, changelog: changelog(null), fromSource: `nowhere (${reason(e)})` }
   }
 }
 
@@ -608,7 +673,8 @@ function main() {
     if (what === "npm") brief = npmBrief({ sha, packages: gatherNpm(io, sha, flag("--packed")), origin })
     else {
       const devUrl = (process.env.DEV_URL || "https://dev.gristwidgets.com").replace(/\/+$/, "")
-      brief = widgetsBrief({ sha, site: gatherSite(io, sha), widgets: gatherWidgets(io, sha, flag("--dist"), flag("--new")), origin, devUrl })
+      const site = gatherSite(io, sha)
+      brief = widgetsBrief({ sha, site, widgets: gatherWidgets(io, sha, flag("--dist"), flag("--new"), site.from), origin, devUrl })
     }
   } catch (e) {
     brief = `## ⚠ The approval brief failed\n\n${reason(e)}\n\nDon't approve on this page alone: ask the agent, or reject.\n`

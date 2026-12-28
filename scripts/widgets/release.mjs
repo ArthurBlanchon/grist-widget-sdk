@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url"
 import { buildWidgets } from "./build.mjs"
 import { catalogEntry, gristColumns } from "./catalog.mjs"
 import { changelogEntries, checkChangelog, WIDGETS_DIR } from "./check-widgets.mjs"
-import { ADDRESS, declaredVersions, releasedWidgets, versionsList } from "./dist.mjs"
+import { ADDRESS, declaredVersions, lastChange, releasedWidgets, versionsList } from "./dist.mjs"
 
 /** Adds what `built` holds of a/ to `dist`'s. Named by its content, a file already there is the same one, or something is wrong. */
 export function addShared(built, dist) {
@@ -48,9 +48,10 @@ async function main(distDir) {
     // release.json. So do its columns: Grist's widget list gives them, and the
     // spec moves on before the next release.
     const changelog = join(WIDGETS_DIR, slug, "CHANGELOG.md")
-    const changes = changelogEntries(readFileSync(changelog, "utf8")).find(([v]) => v === version)[1]
+    const text = readFileSync(changelog, "utf8")
+    const changes = changelogEntries(text).find(([v]) => v === version)[1]
     const columns = gristColumns(catalogEntry(slug).columns)
-    const release = { slug, version, commit, released: new Date().toISOString(), changes, changelog: "CHANGELOG.md", columns, files: files[slug] }
+    const release = { slug, version, commit, released: new Date().toISOString(), changes, changed: lastChange(text), changelog: "CHANGELOG.md", columns, files: files[slug] }
     copyFileSync(changelog, join(out, "CHANGELOG.md"))
     writeFileSync(join(out, "release.json"), `${JSON.stringify(release, null, 2)}\n`)
     writeFileSync(join(distDir, slug, "versions.json"), versionsList(release))

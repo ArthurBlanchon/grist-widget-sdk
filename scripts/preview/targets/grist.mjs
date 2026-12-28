@@ -1,4 +1,6 @@
-// pnpm preview <widget> --target grist --doc <the document's URL> [--once]
+// pnpm preview <widget> --target grist [--doc <the document's URL>] [--once]
+//
+// GRIST_PREVIEW_DOC: the document's URL, for an environment that has one.
 //
 // The widget in a real Grist document (1.7.22 at least): each build is
 // written in the document, wherever the widget already is on a page, and
@@ -23,8 +25,9 @@ export async function run(argv) {
   const slug = positionals[0]
   if (!savedWhen(widgetDir(slug))) stop(`${slug} opens at its address only (no \`saved:\` in its SPEC.md): preview it with another target`)
   // https://host/doc/<id>, https://host/<id>/<name>/p/2, with /o/<team> before it or not.
-  const { origin, pathname } = new URL(values.doc ?? stop("--doc <the document's URL> is missing"))
-  const [, id] = /^(?:\/o\/[^/]+)?(?:\/doc)?\/([^/]+)/.exec(pathname) ?? stop(`${values.doc} is no document's URL`)
+  const doc = values.doc || process.env.GRIST_PREVIEW_DOC || stop("give the document's URL, with --doc or in GRIST_PREVIEW_DOC")
+  const { origin, pathname } = new URL(doc)
+  const [, id] = /^(?:\/o\/[^/]+)?(?:\/doc)?\/([^/]+)/.exec(pathname) ?? stop(`${doc} is no document's URL`)
   const out = join(ROOT, ".preview", `${slug}-in-grist`)
   const body = join(out, "request.json")
 
@@ -47,14 +50,14 @@ export async function run(argv) {
 
   /** The widget's places in the document, at its address or held already (as the SDK saves it, not a page someone wrote), without the pages held, which are heavy. */
   const places = async () => {
-    const sections = "select id, parentKey, json_remove(options, '$.html') as options from _grist_Views_section where json_valid(options) and (parentKey = 'custom' or (parentKey = 'creator' and instr(options, 'data-saved=')))"
+    const sections = "select id, parentId, parentKey, json_remove(options, '$.html') as options from _grist_Views_section where json_valid(options) and (parentKey = 'custom' or (parentKey = 'creator' and instr(options, 'data-saved=')))"
     const { records } = await api(`sql?q=${encodeURIComponent(sections)}`)
-    return records.flatMap(({ fields: { id, parentKey, options } }) => {
+    return records.flatMap(({ fields: { id, parentId, parentKey, options } }) => {
       const view = JSON.parse(JSON.parse(options).customView || "{}")
       const address = view.url || view.widgetDef?.url
       // Its address, on whichever site: …/gantt/v0/.
       const [folder] = new RegExp(`^https?://[^?#]*/${slug}/(v?\\d[^/?#]*|latest|dev)(?=[/?#]|$)`).exec(address) ?? []
-      return folder ? [{ id, held: parentKey === "creator", address: `${folder}/`, options: JSON.parse(options) }] : []
+      return folder ? [{ id, page: `${doc.replace(/(\/p\/[^/?#]*)?\/?([?#].*)?$/, "")}/p/${parentId}`, held: parentKey === "creator", address: `${folder}/`, options: JSON.parse(options) }] : []
     })
   }
 
@@ -70,7 +73,7 @@ export async function run(argv) {
       const page = html.replace("https://site.invalid", new URL(address).origin).replace('data-saved=""', () => `data-saved="${address} ${started - 3_600_000}"`)
       await api("apply", [["UpdateRecord", "_grist_Views_section", id, { parentKey: "creator", options: JSON.stringify({ ...options, html: page }) }]])
     }
-    console.log(`written in ${((Date.now() - started) / 1000).toFixed(1)} s, ${Math.round(html.length / 1024)} KB, in ${found.length} place(s)`)
+    console.log(`written in ${((Date.now() - started) / 1000).toFixed(1)} s, ${Math.round(html.length / 1024)} KB: ${[...new Set(found.map(({ page }) => page))].join(", ")}`)
     await api("states/remove", { keep: 10 })
   }
 
@@ -95,7 +98,7 @@ export async function run(argv) {
   await api("sql?q=select%20locked%20from%20_grist_Tables%20limit%201").catch((error) => stop(/no such column/.test(error.message) ? "this needs Grist 1.7.22 or later" : error.message))
   console.log("Each build cuts the document's history to its last ten actions, for good.")
   await previewSite(slug, { out, demo: false, watch: !values.once, reload: false, onBuild })
-  if (!values.once) console.log(`${slug}: ${values.doc}  (rebuilt on each save; Ctrl-C stops)`)
+  if (!values.once) console.log(`${slug}: rebuilt on each save; Ctrl-C stops`)
 }
 
 function stop(why) {

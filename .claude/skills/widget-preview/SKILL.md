@@ -5,37 +5,43 @@ description: Show the maintainer a catalog widget while it is worked on, live in
 
 # The widget preview
 
-`pnpm preview` and its targets: [`scripts/preview/README.md`](../../../scripts/preview/README.md).
-Show the widget in a Grist document when there is one for previews and a key
-for its Grist; in the artifact when there isn't. A preview is never a proof:
+After each change to a widget's look or behaviour, show it, without being
+asked: in the preview document when `GRIST_PREVIEW_DOC` is set or the
+maintainer gives a link, in the artifact when not. A preview is never a proof:
 a release is still checked in a real Grist (`pnpm e2e:grist`, ADR 0002).
-
-## Your own loop
-
-`pnpm preview <widget>` (in the background) serves the widget at
-`http://127.0.0.1:4173/`, rebuilt on each save; `pnpm preview:shots`
-(with `CHROMIUM_PATH=/opt/pw-browsers/chromium` in a cloud session)
-takes it light and dark, laptop and phone. Look at the screenshots before
-sending anything.
+Every target: [`scripts/preview/README.md`](../../../scripts/preview/README.md).
 
 ## In a Grist document
 
-The maintainer gives the document's link. The key is `GRIST_API_KEY`, or one
-the environment's proxy adds: never print it.
+The key is `GRIST_API_KEY`, or one that the environment's proxy adds: never
+print it, and ask for one only once Grist has refused.
 
-1. `pnpm preview <widget> --target grist --doc <link>`, in the background.
-   The widget has to be on a page of the document already.
-2. After each save, read what it says: `written`, or why not. Every open tab
-   shows the widget a few seconds later.
-3. Say in one line what changed and what to look at.
+1. After `pnpm install`, `pnpm preview <slug> --target grist`, in the
+   background (`--doc <link>` without `GRIST_PREVIEW_DOC`). The widget has to
+   be on a page of the document already. After a change to the SDK, build it.
+2. After each save, read what it says: `written`, with the page's link, or why
+   not. Every open tab shows the widget a few seconds later.
+3. Look at it yourself: `pnpm preview:shots <the page's link>` (with
+   `CHROMIUM_PATH=/opt/pw-browsers/chromium` in a cloud session) takes it
+   light and dark, laptop and phone.
+4. Give the maintainer the page's link, once, and say in one line what changed
+   and what to look at. A state the document can't show: `Alone`, below.
+5. At the end, stop it. For a change that isn't kept, run it once more from
+   `main`, with `--once`.
 
-Never in a document that people use: the README says what it changes there.
+Only a document made for previews, no other of the account: the README says
+what it changes there.
+
+## Alone
+
+`pnpm preview <widget>`, in the background, serves the widget on its demo
+document at `http://127.0.0.1:4173/`; `pnpm preview:shots` takes it.
 
 ## The artifact, once
 
-Without a document, or for a widget one can't hold. It needs the `Artifact`
-and `ArtifactData` tools. One artifact shows every catalog widget. Ask the
-maintainer for its link if the conversation has none; if they have none:
+Without a document, or for a widget one can't hold, with the `Artifact` and
+`ArtifactData` tools. One artifact shows every widget. Ask the maintainer for
+its link; if they have none:
 
 1. `pnpm preview <widget> --target claude-artifact --page`: the page and
    `.preview/claude-artifact/files-1.json` (more files if it says so).
@@ -43,26 +49,19 @@ maintainer for its link if the conversation has none; if they have none:
    folder, `files` the list of `files-1.json`'s keys (`[{"path": ...}]`),
    `capabilities: {"db": {}}`. A second files list goes in a second
    publish to the same `url`.
-3. Give the maintainer the link. The page waits for a widget.
+3. Give the maintainer the link.
 
-Republish the page only when `claude-artifact.html` or grist-static
-changes: every open view reloads.
+Republish the page only when `claude-artifact.html` or grist-static changes.
 
-## Each change the maintainer should see
+## The artifact, at each change
 
-After every change to the widget's look, in the same step, without being
-asked:
-
-1. `pnpm preview <widget> --target claude-artifact`. It builds apart from
-   the local preview's folder, so both run side by side. Each edit sends
-   the widget's whole script again (a big widget is several batches).
+1. `pnpm preview <widget> --target claude-artifact`.
 2. Send each batch of `.preview/claude-artifact/batches.json`, in order:
    `ArtifactData`, action `batch`, the artifact's `url`, `writes` the
    batch as written. Never skip one: the next run counts it as sent.
 
-The open page reloads the widget's frame alone, a second or two later;
-another widget or demo document restarts Grist. Say in one line what
-changed and what to look at.
+The open page reloads the widget's frame a second or two later. Say in one
+line what changed and what to look at.
 
 ## Clearing what is left
 

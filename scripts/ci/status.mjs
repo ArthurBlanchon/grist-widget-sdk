@@ -280,6 +280,9 @@ async function main() {
   clearTimeout(timer)
   const shown = parts.map((_, i) => done[i] ?? [`**${TITLES[i]}**`, `- unavailable: not read within ${DEADLINE_MS / 1000} s`])
 
+  const live = process.env.GRIST_PREVIEW_DOC
+  if (live) shown.push(["**Live preview**", `- \`pnpm preview <slug> --target grist\` shows a widget in ${live} (the widget-preview skill)`])
+
   const text = [`## Repository status (${repo ?? "unknown repository"}, ${new Date().toISOString().slice(0, 16)}Z)`, "", ...shown.flatMap((p) => [...p, ""])].join("\n")
   console.log(text.trimEnd())
   process.exit(!hook && shown.some((p) => p.some((l) => l.startsWith("- unavailable"))) ? 1 : 0)

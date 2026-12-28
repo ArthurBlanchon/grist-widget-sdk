@@ -90,6 +90,19 @@ it("saves what was typed for a row that someone takes out of the view meanwhile,
   await waitFor(() => expect(rows()).toMatchObject([{ Hours: 5 }, { Hours: 7 }]))
 })
 
+it("drops a date half typed when someone takes its row out of the view: the year 2 is 2026's first figure", async () => {
+  const doc = document()
+  const day = Date.UTC(2026, 1, 17) / 1000
+  Object.assign(doc.tables.Presences.columns, { Day: { type: "Date" } })
+  doc.tables.Presences.rows.forEach((row) => Object.assign(row, { Day: day }))
+  const { emulator } = renderWithGrist(<WidgetFrame title="Presences" settings={settings} rowName="Person" heart={({ rows }) => <Box row={rows.find((row) => row.State !== "Absent")!} column="Day" />} />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+  fireEvent.change(await screen.findByLabelText("Day, Ana"), { target: { value: "0002-02-17" } })
+  act(() => emulator.mutate.updateRow("Presences", 1, { State: "Absent" }))
+  await screen.findByLabelText("Day, Bea")
+  await later(300)
+  expect(emulator.state.tables.get("Presences")!.rows).toMatchObject([{ Day: day }, { Day: day }])
+})
+
 it("asks before it writes over someone else's value, and one click takes theirs", async () => {
   const { emulator, rows } = framed(({ rows }) => <Box row={rows[0]!} column="Hours" />)
   const box = await typed("5", () => emulator.mutate.updateRow("Presences", 1, { Hours: 6 }))

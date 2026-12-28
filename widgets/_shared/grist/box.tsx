@@ -82,11 +82,14 @@ function CellBox({ row, column: name, readOnly: locked, ask, className }: BoxPro
       choices: Object.entries(choices).map(([label, go]) => ({ label, go: (keyed) => (go(), keyed && box.current?.querySelector<HTMLElement>("input, select, textarea, button")?.focus()) })),
     })
 
+  /** Half typed: the year 2 of a date is 2026's first figure. */
+  const isBegun = () => (field?.kind === "date" || field?.kind === "datetime") && /^0/.test(String(now.current?.value))
+
   async function send(aloud: boolean, sure: boolean) {
     const mine = now.current
     if (!mine || !field || mine.asked) return
-    // The pointer slipped out, and it may be half typed: nothing is said yet, and the year 2 of a date is 2026's first figure.
-    if (!aloud && (field.kind === "date" || field.kind === "datetime") && /^0/.test(String(mine.value))) return
+    // The pointer slipped out: nothing is said yet.
+    if (!aloud && isBegun()) return
     const called = `${field.label} (${frame.nameOf(row)})`
     const cellNow = sameValue(mine.value, shown(mine.seen)) ? mine.seen : toCell(field, mine.value)
     const blank = mine.value === "" && set.required.includes(field.colId)
@@ -122,10 +125,10 @@ function CellBox({ row, column: name, readOnly: locked, ask, className }: BoxPro
   }
   // One at a time: the next is written over what the one before has saved.
   const save = (aloud = true, sure = false) => (sending.current = sending.current.then(() => send(aloud, sure)))
-  // Taken away while someone types, its row deleted or out of the filter by another's change, the box is left too.
-  const leave = useRef(save)
-  useEffect(() => void (leave.current = save))
-  useEffect(() => () => void leave.current(), [])
+  // Taken away while someone types, its row deleted or out of the filter by another's change, the box is left too; a date half typed is dropped.
+  const leave = useRef(() => {})
+  useEffect(() => void (leave.current = () => void save(!isBegun())))
+  useEffect(() => () => leave.current(), [])
   useLeaving(() => void save(false), field && LISTS.includes(field.kind) ? undefined : draft?.value)
 
   if (!field) return null

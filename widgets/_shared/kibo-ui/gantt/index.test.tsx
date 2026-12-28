@@ -31,7 +31,7 @@ function Chart({ onMove }: { onMove: (dates: string) => void }) {
   return (
     <GanttProvider range="daily" from={march(1)} to={march(31)} opensOn={march(1)} labels={LABELS}>
       <GanttTimeline>
-        <GanttFeatureRow features={[task]} onMove={move} onOpen={() => {}} visible={{ top: 0, bottom: 100 }} />
+        <GanttFeatureRow features={[task]} onTake={() => {}} onMove={move} onOpen={() => {}} visible={{ top: 0, bottom: 100 }} />
       </GanttTimeline>
     </GanttProvider>
   )

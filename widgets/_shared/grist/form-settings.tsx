@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { createContext, use, useEffect, useState } from "react"
 
 import { useGrist, useMessages, type GristColumnInfo, type GristRow } from "grist-widget-sdk"
 
@@ -57,6 +57,10 @@ export function formColumns(columns: ReadonlyMap<string, GristColumnInfo>, field
 /** Once `reading` is over, a column that isn't in `columns` isn't in the table; with none at all, `error` says that they couldn't be read. */
 export type TableColumns = { columns: ReadonlyMap<string, GristColumnInfo>; reading: boolean; error: string | null }
 
+type Read = { tableId: string; version: unknown; columns: ReadonlyMap<string, GristColumnInfo> }
+/** The columns already read around a widget: its page begins with them (the first screen's preview, drawn anew at each choice). */
+export const ReadColumns = createContext<Read | null>(null)
+
 /**
  * The table's columns by id: their types, names and options. Read again when
  * the rows have other columns, or cells of another kind: one was renamed in
@@ -67,13 +71,17 @@ export function useTableColumns(listColumns: (tableId: string) => Promise<GristC
   const version = `${asked} ${columnsIn(useGrist().records)}`
   const g = useMessages(formMessages)
   const writing = useGrist().actionStatus === "running"
-  const [read, setRead] = useState<{ tableId: string; version: unknown; columns: ReadonlyMap<string, GristColumnInfo> } | null>(null)
+  const [read, setRead] = useState(use(ReadColumns))
   useEffect(() => {
     if (!tableId || writing) return
     let live = true
-    // A read that fails gives none: the columns already read stay, and another table's never show.
+    // A read that fails gives none: the columns already read stay, and another table's never show. The same ones again stay the same map: nothing is computed again.
     const show = (cols: GristColumnInfo[]) =>
-      live && setRead((was) => ({ tableId, version, columns: !cols.length && was?.tableId === tableId ? was.columns : new Map(cols.map((c) => [c.colId, c])) }))
+      live &&
+      setRead((was) => {
+        const stay = was?.tableId === tableId && (!cols.length || JSON.stringify([...was.columns.values()]) === JSON.stringify(cols))
+        return { tableId, version, columns: stay ? was.columns : new Map(cols.map((c) => [c.colId, c])) }
+      })
     listColumns(tableId).then(show, () => show([]))
     return () => {
       live = false

@@ -4,6 +4,7 @@ import { createGristApi } from "../sdk/runtime/api"
 import { useChromeMessages } from "../sdk/chrome-messages"
 import { GristBoundaryScreen } from "../sdk/components/grist-boundary"
 import { canBeMapped, pureType } from "../sdk/helpers/grist-mappings"
+import { nameOf } from "../sdk/runtime/cells"
 import { deriveColumnMappingStatus, deriveStatus } from "../sdk/runtime/derive"
 import { columnKeeper } from "../sdk/runtime/kept-columns"
 import { gristColumnsToMap } from "../sdk/runtime/ready"
@@ -177,7 +178,9 @@ function Preview({ App, connection, mappings }: { App: ComponentType; connection
 }
 
 /** The widget's connection as it would be with these columns, for a viewer: whatever the widget does by itself, nothing leaves it. */
-function previewOf({ runtime }: GristContextValue, mappings: GristWidgetColumnMap): GristContextValue {
+function previewOf({ runtime }: GristContextValue, picked: GristWidgetColumnMap): GristContextValue {
+  // As Grist says them: null for a declared column that nobody mapped, or an empty list where it may be several.
+  const mappings = { ...Object.fromEntries((runtime.options.columns ?? []).map((column) => [nameOf(column), typeof column === "object" && column.allowMultiple ? [] : null])), ...picked }
   // No row is selected: a widget shows what can be done with the one that is.
   const viewed = (now: GristRuntimeState): GristRuntimeState => ({ ...now, mappings, record: null, readOnly: true })
   let from = runtime.getState()

@@ -197,11 +197,12 @@ describe("a widget's rows", () => {
     expect(w().records![0]).not.toBe(before.records[0])
     expect(w().records![0]!.cells.Due).toBe(before.due)
     // The cursor moves: no row changed.
-    const { records, mappedRecords } = w()
+    const { records, mappedRecords, mappings } = w()
     act(() => emulator.selectRow(2))
     await waitFor(() => expect(w().record?.id).toBe(2))
     expect(w().records).toBe(records)
     expect(w().mappedRecords).toBe(mappedRecords)
+    expect(w().mappings).toBe(mappings)
     // A column that isn't mapped: Grist sends the same rows again, and the new array is what tells.
     await act(async () => {
       await grist.getTable!("Tasks").update({ id: 1, fields: { constructor: "z" } })

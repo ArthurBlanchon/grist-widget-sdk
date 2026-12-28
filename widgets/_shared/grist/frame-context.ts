@@ -6,8 +6,9 @@ import type { Note, Table } from "./frame"
 import type { Row } from "./rows"
 import type { useRefOptions } from "./use-grist-form"
 
-/** What the frame gives to its own parts inside the heart: `Tools`, `useTable`, `Box`. */
+/** What the frame gives to its own parts inside the heart: `Count`, `Tools`, `useTable`, `Box`. The Gantt chart takes `putOrAsk`, and says any other refusal itself, above its bars. */
 export type FrameValue = {
+  count: HTMLElement | null
   tools: HTMLElement | null
   follow: (tableId: string) => () => void
   table: (tableId: string) => Table
@@ -18,6 +19,8 @@ export type FrameValue = {
   nameOf: (row: Row) => string
   /** Writes cells of a row, over what `row` says they were; done once the page shows them. */
   put: (row: Row, cells: Readonly<Record<string, GristCell>>) => Promise<unknown>
+  /** The same, for a change made in one gesture: over someone else's, it isn't written, false, and the page asks whether to. */
+  putOrAsk: (row: Row, cells: Readonly<Record<string, GristCell>>) => Promise<boolean>
   say: (note: Note | null) => void
   /** Asks something of the person, and waits: it stays until `null` takes it away. `who`: the part that asks, one question each. */
   ask: (who: string, question: Note | null) => void

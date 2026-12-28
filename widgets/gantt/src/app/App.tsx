@@ -1,10 +1,12 @@
-import { useCallback, useMemo } from "react"
+import { use, useCallback, useMemo, useRef, useState, type ComponentProps } from "react"
 import { fr } from "date-fns/locale"
 
-import { defineGristWidget, gristCellText, useMessages, useWidgetLanguage, type GristWidgetRow } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, gristErrorText, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
-import { Count, Tools, WidgetFrame, type Heart } from "@shared/frame"
 import { firstScreen } from "@shared/grist/first-screen"
+import { Count, Tools, WidgetFrame, type Heart, type Row } from "@shared/grist/frame"
+import { Frame } from "@shared/grist/frame-context"
+import { RecordSheet } from "@shared/grist/record-sheet"
 import { guess } from "./guess"
 import { LOCALES } from "@shared/i18n"
 import {
@@ -55,25 +57,33 @@ export const widget = defineGristWidget({
 const SCALES = ["daily", "weekly", "monthly"] as const satisfies readonly Range[]
 type Scale = (typeof SCALES)[number]
 
-type Row = GristWidgetRow<typeof widget>
+const titleOf = (row: Row) => gristCellText(row.cells.Title!).trim()
 
 export default function App() {
-  return <WidgetFrame widget={widget} settings={settings} heart={Chart} t={useMessages(messages)} />
+  const t = useMessages(messages)
+  return <WidgetFrame title={t("title")} settings={settings} form={TaskSheet} rowName={(row) => titleOf(row) || t("untitled")} heart={Chart} />
 }
 
-function Chart({ rows: records, columns, options, open, write }: Heart<Row, typeof settings.all>) {
+/** The row's form, in a task's words. */
+function TaskSheet(props: ComponentProps<typeof RecordSheet>) {
+  return <RecordSheet {...props} t={useMessages(messages)} />
+}
+
+function Chart({ rows: records, columns, options, open }: Heart<typeof settings.all>) {
   const t = useMessages(messages)
+  const { putOrAsk, say } = use(Frame)!
+  const [error, setError] = useState<string | null>(null)
   const locale = useWidgetLanguage()
   // The buttons change the view for now; the settings say which scale it opens on.
   const [scale, setScale] = useForNow<Scale>(options.defaultScale)
 
   const grouped = columns.has("Group")
   const sequenced = columns.has("Sequence")
-  // The Choice colours, from their columns' settings in Grist: `columns` is new each time a row is selected, they aren't.
+  // The Choice colours, from their columns' settings in Grist: `columns` is new with the rows, they aren't.
   const [ofGroup, ofStatus] = [columns.get("Group")?.widgetOptions, columns.get("Status")?.widgetOptions]
   const styles = useMemo(() => ({ group: choiceStyles(ofGroup), status: choiceStyles(ofStatus) }), [ofGroup, ofStatus])
 
-  const nameOf = useCallback((row: Row) => gristCellText(row.cells.Title).trim() || t("untitled"), [t])
+  const nameOf = useCallback((row: Row) => titleOf(row) || t("untitled"), [t])
   const { tasks, skipped } = useMemo(() => {
     const out: Task[] = []
     let missing = 0
@@ -104,11 +114,28 @@ function Chart({ rows: records, columns, options, open, write }: Heart<Row, type
 
   const labels = useMemo(() => ({ today: t("today"), week: (n: number) => t("week", { n }) }), [t])
   const rowOf = (id: string) => records.find((row) => row.id === Number(id))!
-  /** A bar moved or resized: its row's Start and End, as the days it now covers. */
-  const move = (id: string, start: Date, end: Date) => write(rowOf(id), { Start: toGristDay(start), End: toGristDay(end) })
+  // The row of the bar the mouse holds, as it was when it took it: what someone changes meanwhile is never written over.
+  const taken = useRef<Row>(undefined)
+  const take = (id: string) => void (taken.current = rowOf(id))
+  // Where each bar was last moved to.
+  const last = useRef(new Map<string, Date>())
+  /** A bar moved or resized: its row's Start and End, as the days it now covers. Refused, it goes back, and the reason is above the chart until another is chosen; not where it has been moved again meanwhile. */
+  const move = (id: string, start: Date, end: Date) => {
+    setError(null)
+    say(null)
+    last.current.set(id, start)
+    return putOrAsk(taken.current!, { Start: { kind: "date", value: toGristDay(start) }, End: { kind: "date", value: toGristDay(end) } }).catch(
+      (err) => last.current.get(id) === start && setError(t("saveFailed", { error: gristErrorText(err) })),
+    )
+  }
+  const show = (id: string) => {
+    setError(null)
+    open(rowOf(id))
+  }
 
   return (
-    <>
+    // Edge to edge, past the page's padding; the chart scrolls in itself, and a message lies over its foot.
+    <div className="absolute inset-0 flex flex-col">
       <Count>
         {t("statTasks", { n: tasks.length })}
         {skipped ? ` · ${t("skipped", { n: skipped })}` : ""}
@@ -122,6 +149,11 @@ function Chart({ rows: records, columns, options, open, write }: Heart<Row, type
           ))}
         </div>
       </Tools>
+      {error ? (
+        <p role="alert" className="px-3 py-2 text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
       {tasks.length === 0 ? (
         <WidgetNote>{t("empty")}</WidgetNote>
       ) : (
@@ -146,7 +178,7 @@ function Chart({ rows: records, columns, options, open, write }: Heart<Row, type
                 <GanttVirtualRows rows={virtualRows}>
                   {(i, view) => {
                     const row = rows[i]!
-                    return row.kind === "group" ? <GanttFeatureListGroupHeader /> : <GanttFeatureRow features={row.sequence.features} onMove={move} onOpen={(id) => open(rowOf(id), nameOf(rowOf(id)))} visible={view} />
+                    return row.kind === "group" ? <GanttFeatureListGroupHeader /> : <GanttFeatureRow features={row.sequence.features} onTake={take} onMove={move} onOpen={show} visible={view} />
                   }}
                 </GanttVirtualRows>
               </GanttFeatureList>
@@ -154,7 +186,7 @@ function Chart({ rows: records, columns, options, open, write }: Heart<Row, type
           </GanttProvider>
         </div>
       )}
-    </>
+    </div>
   )
 }
 

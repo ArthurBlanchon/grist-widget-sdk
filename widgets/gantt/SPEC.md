@@ -87,7 +87,12 @@ theme, set by the SDK, about 1 KB.
 - **AC-7** Given the scale buttons, the timeline shows days, weeks or months,
   around the same date.
 - **AC-8** Given a write that Grist refuses, the widget shows the error until
-  another bar is chosen, and the bar goes back where it was.
+  another bar is chosen, and the bar goes back where it was; a bar already
+  moved again stays there, and only its last move is answered for. Over dates
+  that someone else has changed since the mouse took the bar, nothing is
+  written: the bar follows the mouse until it lets go, then shows theirs, and
+  the chart says so at its foot, where "Keep mine" writes the person's own over
+  them (the shared frame's, proved there).
 - **AC-9** Given a browser that prefers French, the widget's text and the
   timeline's dates are in French.
 - **AC-10** Given a title that is HTML, it is shown as text.
@@ -110,10 +115,11 @@ theme, set by the SDK, about 1 KB.
   one or gives it another type meanwhile) in the Record editor's
   form, a link offered to open. The panel is the Kanban board's (its AC-20),
   proved there and in the Record editor. Save writes the cells changed and
-  only them; Delete asks, then removes the row; Escape and Cancel close it
-  without writing. A drag doesn't open it. It stays on its task when that
-  leaves the chart, or another row is selected in Grist. On a document open
-  read-only, the panel shows the row without letting it change.
+  only them; Delete asks, then removes the row, and says that Grist's Undo
+  brings it back; Escape and Cancel close it without writing. A drag doesn't
+  open it. It stays on its task when that leaves the chart, or another row is
+  selected in Grist. On a document open read-only, the panel shows the row
+  without letting it change.
 - **AC-15** Given the form's fields set in the Settings view (each shown or
   hidden, required, read-only, in an order), the panel shows them in that
   order, without the hidden ones, and takes the others as the Record editor

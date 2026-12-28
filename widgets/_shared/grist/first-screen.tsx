@@ -13,7 +13,7 @@ import { Button } from "@shared/ui/button"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 
 import { firstScreenMessages } from "./first-screen-messages"
-import { useTableColumns } from "./form-settings"
+import { ReadColumns, useTableColumns } from "./form-settings"
 import type { Table } from "./guess"
 import { WidgetNote, WidgetShell } from "./shell"
 
@@ -126,7 +126,9 @@ export function firstScreen<K extends string>(
         <div className="relative flex min-h-0 flex-1 overflow-hidden rounded-lg border border-dashed [&_main]:h-full [&_main]:min-h-0">
           {complete ? (
             <>
-              <div className="min-w-0 flex-1">{preview(picks)}</div>
+              <div className="min-w-0 flex-1">
+                <ReadColumns value={columns.size && currentTableId ? { tableId: currentTableId, version: null, columns } : null}>{preview(picks)}</ReadColumns>
+              </div>
               <span className="absolute right-0 bottom-0 rounded-tl-lg border-t border-l border-dashed bg-background px-2 py-0.5 text-xs text-muted-foreground">{g("preview")}</span>
             </>
           ) : (

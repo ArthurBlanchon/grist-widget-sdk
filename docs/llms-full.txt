@@ -19,7 +19,8 @@ partway through a run), makes a document from
 the widget's declaration (its demo data from `src/app/demo.ts` when it has
 some, sample rows otherwise), adds the widget with its columns mapped, and
 opens it in Chromium. It passes when the widget renders past the SDK's
-connecting, mapping and error screens, with no uncaught error. A
+connecting, mapping and error screens, with no uncaught error, and still
+none while each of its columns is renamed in Grist, then named back. A
 screenshot of each run goes to `grist-check-output/`. A widget that
 [a document can hold](/docs/cli#the-build) (`saved:` in its `SPEC.md`) is
 opened a second time from a document that holds it, with nothing at its
@@ -85,10 +86,9 @@ Then open `http://localhost:5173/demo/index.html`: the widget in real Grist,
 running in the browser (no Docker, nothing saved), on the dev server's
 build, so edits reload in place. The scaffold ships that demo page
 (`public/demo/`) for its starting widget; `pnpm demo --save` regenerates it
-once the widget's columns change.
+once the widget's tables change.
 
-The template — and every starting example, and the logic that composes them
-— are embedded directly in the CLI. Nothing is fetched from GitHub or npm
+The template is embedded directly in the CLI. Nothing is fetched from GitHub or npm
 at scaffold time; the dependency install right after is the only network
 access any of this makes. Scaffolding via the CLI is the same starting
 point as [grist-widget-template](https://github.com/ArthurBlanchon/grist-widget-template),
@@ -104,13 +104,13 @@ An AI coding agent (Claude, Codex, Cursor) works on the copy once its
 GitHub App is installed on it. From there, the widget is the same as a
 scaffolded one: [Your first widget](/docs/quickstart) from step 3.
 
-By default the scaffold is blank — a two-field editor — and its
+The scaffold is a list of a table's rows, each opened in its form, for you
+to give [the heart](#the-heart-of-a-widget) your widget needs. Its
 dependencies install automatically, with pnpm, whichever package manager
 runs the command: the widget's workflows install with pnpm and only read
 its lockfile. Without pnpm installed, nothing is installed and the CLI says
-how to get it. Run `npm create grist-widget` with no name for an
-interactive prompt instead, which asks for both a name and a starting
-example.
+how to get it. Run `npm create grist-widget` with no name, and it asks for
+one.
 
 ### What you get [#what-you-get]
 
@@ -124,10 +124,20 @@ example.
 <File name="App.test.tsx" />
 
 <File name="App.smoke.test.tsx" />
+
+<File name="demo.ts" />
+
+<File name="document.ts" />
 </Folder>
 
 <Folder name="components">
+<Folder name="grist" />
+
 <Folder name="ui" />
+</Folder>
+
+<Folder name="lib">
+<Folder name="grist" />
 </Folder>
 
 <File name="index.css" />
@@ -151,21 +161,24 @@ example.
   the widget inside Grist, a local-dev or release page anywhere else. It
   reads what `src/app/App.tsx` exports, so it is never edited.
 - `src/app/` is the widget, and everything in it is yours. `src/app/App.tsx`
-  declares the widget with `defineGristWidget()` (access, columns, title) and
-  shows a typed read and write, with UI you can immediately
-  replace. Put the widget's other files (components, hooks, helpers,
-  assets) next to it.
+  declares the widget with `defineGristWidget()` (access, title), lists its
+  settings, and draws it: the page every widget has, around
+  [its heart](#the-heart-of-a-widget), here a list. Put the widget's other
+  files (components, hooks, helpers, assets) next to it.
 - `src/app/App.test.tsx` is a working test of that widget, using
-  `renderWithGrist(<App />, { widget, rows })` — run it, then edit it
-  alongside `App.tsx`.
+  `renderWithGrist(<App />, { widget, … })` on the tables of
+  `src/app/document.ts` — run it, then edit it alongside `App.tsx`.
+  `src/app/demo.ts` holds the tables of the demo page.
 - `SPEC.md` is the widget's contract: its job, its columns, its access and
   its acceptance criteria, each named by a test.
   [`spec`](#spec--the-widgets-contract-checked) holds the code to it.
 - `src/app/App.smoke.test.tsx` checks that the widget renders inside an
-  emulated Grist with every declared column mapped, whatever the widget does
+  emulated Grist, whatever the widget does
   ([Smoke test](/docs/emulator/testing#smoke-test)).
-- `src/components/ui/` (shadcn primitives) and `src/index.css` (the theme)
-  are yours too. `src/main.tsx`, the workflows and the build configuration
+- `src/components/grist/` and `src/lib/grist/`
+  ([the catalog's components](#the-catalogs-components)),
+  `src/components/ui/` (shadcn's) and `src/index.css` (the theme) are yours
+  too. `src/main.tsx`, the workflows and the build configuration
   belong to the template: their changes ship with new CLI releases
   ([Upgrading a widget](/docs/cli/upgrading) lists them).
 - Tailwind preconfigured for theme-aware widgets (light / dark / system).
@@ -181,7 +194,7 @@ example.
 
 After scaffolding, the first edits are typically `SPEC.md`, what the widget
 you want does ([`spec`](#spec--the-widgets-contract-checked) holds the code
-to it), then `src/app/App.tsx`: replace the placeholder with that widget.
+to it), then the heart in `src/app/App.tsx`.
 For a pattern close to yours (drag and drop, writes, attachments, a map),
 read a [catalog widget](/widgets/): each
 has its spec, its code and its tests in
@@ -563,22 +576,21 @@ forwards `href` or `src` to one (`<BreadcrumbLink href={…}>`) has to be given
 ## The catalog's components [#the-catalogs-components]
 
 The [catalog's widgets](/widgets/) are drawn with one small library of Grist
-components, built on shadcn's. A widget made from the template takes it, as
-source, from this site's shadcn registry, and uses it wherever a component
-fits, in place of a field, a cell, a form or a settings panel of its own: that
-is what keeps a column's type, a hidden cell, the keyboard and both themes
-right in every widget. The template's `AGENTS.md` tells an agent the same.
+components, built on shadcn's. A new widget starts with a copy of it, as
+source, and uses it wherever a component fits, in place of a page, a field, a
+cell, a form or a settings panel of its own: that is what keeps a column's
+type, a hidden cell, the keyboard and both themes right in every widget. The
+template's `AGENTS.md` tells an agent the same.
 
-```bash
-pnpm exec shadcn add https://gristwidgets.com/r/grist.json
-```
-
-(`shadcn` is one of the widget's own dev dependencies, at the version its
-lockfile holds.)
-
-It writes into the widget, where its `components.json` says:
+It is in:
 
 - `src/components/grist/`: the components.
+  - `frame.tsx`: `WidgetFrame`, the page around
+    [a widget's heart](#the-heart-of-a-widget), with what a heart takes from
+    it: `Box`, a cell changed in place; `Thumb`, a row's picture;
+    `useTable()`, any table of the document; `NotCounted`, the rows a total
+    leaves out; `Count` and `Tools`, what the heart counts and its own
+    buttons, in the page's header.
   - `field.tsx`, `fields.ts`: `FieldControl`, the input each Grist column
     type takes (text, number, toggle, date, choice, choice list, reference),
     for a value that isn't a record's: one to set on many rows, a filter.
@@ -605,20 +617,31 @@ It writes into the widget, where its `components.json` says:
   - `messages.ts`, `form-messages.ts`, `files-messages.ts`,
     `settings-messages.ts`, `chart-messages.ts`: the components' words, in
     English and French.
-- `src/components/ui/`: the shadcn components they use, the catalog's copies
-  (the template's are the same: `shadcn add` skips an identical file and
-  asks before it overwrites another).
+- `src/components/ui/`: the shadcn components they use, the catalog's copies.
 - `src/lib/grist/`: translations and link helpers.
 - `src/index.css`: the theme tokens the catalog adds to shadcn's (a warning
   tint, category colours, a scale) and the `bg-data` utility.
 
-Before the command:
+The files are the widget's own, linted and built with it, and no upgrade
+changes them. The library has no version: this site's shadcn registry holds
+what the catalog uses at the last publication. To take the current files, run
+this, then read the difference in `git diff`: it also undoes the widget's own
+changes to them, and a theme token already in `src/index.css` keeps its value.
+
+```bash
+pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite
+```
+
+A widget made before the template had them gets them with the same command,
+without `--overwrite`, which asks before it writes over a file. Its own page
+goes on working, and it uses the components it wants. Before the command:
 
 - **The widget is on the template's Base UI components**: `"style":
   "base-nova"` in `components.json`, and `@base-ui/react` in `package.json`.
-  The item installs no package, because a widget made from that template has
-  them all; one made before the charts adds `recharts`. A widget made from an
-  earlier one (`radix-nova`)
+  The item installs no package, because a new widget has them all. One made
+  with `create-grist-widget` 0.18.0 or before adds `date-fns`
+  (`pnpm add date-fns`), or its build can't find it; one made before the
+  charts, `recharts` too. A widget made from an earlier template (`radix-nova`)
   [moves first](/docs/cli/upgrading#the-templates-files): on it, the command stops where a
   component differs, and what it wrote doesn't compile.
 - **`grist-widget-sdk` and `create-grist-widget` are up to date**
@@ -628,7 +651,7 @@ Before the command:
 
 A form or a cell that shows attachments reads them from the document's Grist
 server, and adds them there. The built widget's Content Security Policy
-refuses that until its `SPEC.md` says so, as the catalog's widgets do (see
+refuses that unless its `SPEC.md` says so, as a new widget's does (see
 [The build](#the-build)); the dev server sets no policy, so only the built
 widget shows it:
 
@@ -638,17 +661,14 @@ csp: connect-src grist; object-src blob:
 ---
 ```
 
-The files are the widget's own from then on, linted and built with it. The
-library has no version of its own: it is what the catalog uses at the site's
-last publication. Run the command again with `--overwrite` to take the
-current files, and read the difference in `git diff`; a theme token already
-in `src/index.css` keeps its value. A widget that has
+A widget that has
 `src/components/grist/settings.tsx`, from before `defineSettings()`, deletes
 that file and [declares its settings](#a-widgets-settings) instead. One that
 has `form.tsx`, `form-state.ts` or `number.ts` there, or
 `src/lib/grist/stored.ts`, deletes them: `useGristForm()` draws a form, and
-the SDK reads and writes a cell. How each component is
-used is in the catalog:
+the SDK reads and writes a cell.
+
+How each component is used is in the catalog:
 [`widgets/_shared/grist/`](https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/_shared/grist)
 is its source, and the Record editor, the Kanban board and the Gantt chart
 use most of it.
@@ -658,6 +678,80 @@ in `src/app/` on the same components and
 [open an issue](https://github.com/ArthurBlanchon/grist-widget-sdk/issues/new?template=improvement.yml)
 titled `Component: <what it is>`, saying what was missing and what you built:
 that is how it joins the library. Report a fault in a component the same way.
+
+### The heart of a widget [#the-heart-of-a-widget]
+
+Every widget has the same page: a header, settings, a form for a row, and
+what it says when Grist refuses a change, when there is no row, or when the
+document is open read-only. `WidgetFrame` is that page. What makes a widget a
+board, a chart or a calendar is its heart, a component that gets the rows and
+what it can do with them. What it gets, and what is left to it, is written
+under the imports of `src/components/grist/frame.tsx`: read it first, and have
+an agent read it first.
+
+[Your first widget](/docs/quickstart#4-write-its-heart) writes a board. This
+one is a chart, and it is the whole of `src/app/App.tsx`:
+
+```tsx no-check
+import { defineGristWidget } from "grist-widget-sdk"
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
+
+import { NotCounted, WidgetFrame, type Heart } from "@/components/grist/frame"
+import { choice, defineSettings } from "@/components/grist/settings"
+import { settingsView } from "@/components/grist/settings-view"
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
+
+export const widget = defineGristWidget({
+  title: "My Widget",
+  description: "The hours of each person, or of each status.",
+  requiredAccess: "full",
+})
+export const settings = defineSettings({
+  by: choice({ label: "Group by", of: ["Owner", "Status"], default: "Owner" }),
+})
+export const Settings = settingsView(settings)
+
+// It only shows: no form.
+export default function App() {
+  return <WidgetFrame title={widget.metadata.title} settings={settings} heart={Totals} />
+}
+
+function Totals({ rows, columns, text, options }: Heart<typeof settings.all>) {
+  const totals = new Map<string, number>()
+  for (const row of rows) {
+    const name = text(row, options.by) || "None"
+    // A hidden cell isn't a zero: <NotCounted> names the rows left out.
+    if (row.Hours !== null) totals.set(name, (totals.get(name) ?? 0) + row.Hours)
+  }
+  return (
+    <>
+      <NotCounted rows={rows} columns={["Hours"]} />
+      <ChartContainer
+        config={{
+          total: {
+            label: columns.get("Hours")?.label,
+            color: "var(--chart-1)",
+          },
+        }}
+        className="aspect-auto min-h-0 w-full flex-1"
+      >
+        <BarChart data={[...totals].map(([name, total]) => ({ name, total }))}>
+          <CartesianGrid vertical={false} />
+          <XAxis dataKey="name" />
+          <YAxis width={40} />
+          <ChartTooltip content={<ChartTooltipContent />} />
+          <Bar dataKey="total" fill="var(--color-total)" radius={4} isAnimationActive={false} />
+        </BarChart>
+      </ChartContainer>
+    </>
+  )
+}
+```
+
+The chart is [shadcn's](https://ui.shadcn.com/docs/components/chart), as it
+comes. Another component, shadcn's or one published for it, goes in a heart
+the same way: `pnpm exec shadcn add <name or address>` writes it into
+`src/components/`.
 
 ### A widget's settings [#a-widgets-settings]
 
@@ -911,7 +1005,7 @@ four groups:
 | Other dependencies and workflow actions | React, Vite, `actions/checkout` | [Dependabot pull requests](#dependency-updates), on `dev` |
 | Compiler settings | what `tsconfig.app.json` and `tsconfig.node.json` extend from `grist-widget-sdk` | With `grist-widget-sdk`'s own updates |
 | [The template's files](#the-templates-files) | `src/main.tsx`, `.github/workflows/*.yml`, `vite.config.ts`, `oxlint.config.ts` | [`create-grist-widget upgrade`](#template-changes), on `dev` |
-| Your widget | `src/app/`, `src/components/ui/`, `src/index.css`, and everything else you add | Never touched, except the [renamed SDK names](#renamed-sdk-names) `upgrade` rewrites |
+| Your widget | `src/app/`, `src/components/grist/`, `src/components/ui/`, `src/index.css`, and everything else you add | Never touched, except the [renamed SDK names](#renamed-sdk-names) `upgrade` rewrites |
 
 ## SDK updates [#sdk-updates]
 
@@ -1030,7 +1124,10 @@ from a file of its own. What the widget customises in the wiring is an export
 of that file too (`Alerts`, `LocalDevPage`, `ReleasePage`), never an edit of
 `src/main.tsx`. Put the widget's other files next to it, tests included: the smoke test,
 `src/app/App.smoke.test.tsx`, is yours to extend, say with a `vi.mock` for a
-browser API jsdom lacks. shadcn primitives stay in `src/components/ui/`,
+browser API jsdom lacks. The catalog's Grist components are in
+`src/components/grist/` and `src/lib/grist/`: `shadcn add` writes
+[the current ones](/docs/cli#the-catalogs-components) over them, when you ask.
+shadcn primitives stay in `src/components/ui/`,
 where `shadcn add` writes them, the theme in `src/index.css`, and shadcn's
 configuration in `components.json`, with any registry you add to it. A
 widget made since the template moved to Base UI has the `base-nova` style
@@ -1054,8 +1151,9 @@ version your widget depends on, and leaves the widget's own files alone.
 does it, with the next step, in one pull request. By hand, run
 `pnpm add grist-widget-sdk@<version>` and
 `pnpm add -D create-grist-widget@<version>`, and commit. Take a version at
-least a day old: pnpm doesn't wait for one it is given. `pnpm update` stops
-before the next minor version.
+least 7 days old, as `update` does: a compromised release is usually found and
+pulled before then, and pnpm doesn't wait for a version it is given.
+`pnpm update` stops before the next minor version.
 </Step>
 
 <Step>
@@ -1460,26 +1558,27 @@ as they do in Grist.
 
 ## Smoke test [#smoke-test]
 
-Every scaffolded widget ships `src/app/App.smoke.test.tsx`, a test that reads
-nothing but the widget's declaration:
+Every scaffolded widget ships `src/app/App.smoke.test.tsx`, a test that asks
+nothing of what the widget shows:
 
 ```tsx no-check
 import { it } from "vitest"
 import { smokeTestWidget } from "grist-widget-sdk/emulator/testing"
 import * as entry from "./App"
+import { document } from "./document"
 
-it("renders inside Grist with every declared column mapped", () => smokeTestWidget(entry))
+it("renders inside Grist", () => smokeTestWidget(entry, { document }))
 ```
 
 It takes the entry module as [`mountGristWidget()`](/docs/sdk/api/app#the-entry-module)
 does. `smokeTestWidget({ App, widget })` works too.
 
 `smokeTestWidget()` mounts the widget the way
-[`mountGristWidget()`](/docs/sdk/api/app) does inside Grist. The emulated
-document has one table, with a column for each column the widget declares
-(typed after the first type it accepts) and a row of sample values. Every
-column is mapped, the widget gets the access it requests, and the test waits
-until the widget renders past `GristBoundary`. It:
+[`mountGristWidget()`](/docs/sdk/api/app) does inside Grist, on the tables of
+`document`. Without one, the emulated document has one table, with a column
+for each column the widget declares (typed after the first type it accepts)
+and a row of sample values, every one mapped. The widget gets the access it
+requests, and the test waits until it renders past `GristBoundary`. It:
 
 - resolves once the widget has rendered something;
 - rejects with the widget's own error if it throws while rendering;
@@ -1487,10 +1586,9 @@ until the widget renders past `GristBoundary`. It:
   if the widget never gets there within `timeout` (10 s by default).
 
 An error the widget leaves unhandled, such as a rejected promise in an
-effect, fails the run too: Vitest reports it. Pass `document` to run against
-your own data.
+effect, fails the run too: Vitest reports it.
 
-Since it only reads the declaration, the test stays valid as the widget
+Since it says nothing of the widget's page, the test stays valid as the widget
 changes, and each SDK release can improve it. `ci.yml` runs it on every pull
 request, so an SDK update that breaks the widget turns that pull request red
 before it's merged.
@@ -1868,9 +1966,9 @@ that `mountGristWidget()` renders, and why tests run the same code: see
 
 # Your first widget (/docs/quickstart)
 
-The scaffold is a working widget: it shows the selected task of a Grist
-table and marks it done. This page publishes it, then adds a column to it
-and releases that. You need Node 22.22.2 or later (or 24.15 or later),
+The scaffold is a working widget: it lists the rows of a Grist table and
+opens each in a form. This page publishes it, then turns the list into a
+board and releases that. You need Node 22.22.2 or later (or 24.15 or later),
 [pnpm](https://pnpm.io/installation), git with your name and email set
 (`git config --global user.name` and `user.email`: the scaffold commits
 with them), and a GitHub account. Docker is optional, for one step.
@@ -1920,82 +2018,166 @@ git push -u origin dev
 
 ## 3. Read the widget [#3-read-the-widget]
 
-The widget is `src/app/App.tsx`. Its declaration says what it asks Grist
-for:
+The widget is `src/app/App.tsx`:
 
-```ts
-export const widget = defineGristWidget({
-  title: "My Widget",
-  description: "Mark the selected task done.",
-  requiredAccess: "full",
-  columns: [
-    { name: "Title", type: "Text" },
-    { name: "Done", type: "Bool" },
-  ],
-})
-```
+- **`widget`**, its declaration, says what it asks Grist for.
+  `requiredAccess` is `"full"`: the widget writes, and its page reads the
+  columns' types and choices. It declares no
+  column: it reads the ones its section shows, by their id. A widget for
+  other people's tables [declares its columns](/docs/sdk/guide/column-mapping),
+  and each person maps theirs to them.
+- **`settings`** are what a person can change in the widget: here, compact
+  rows, and which fields its form has, in which order.
+- **`App`** is one `<WidgetFrame>`, the page every widget has. It does the
+  header, the settings, the form, saving, what Grist refuses, a colleague's
+  change, a document open read-only and both themes.
+- **`List`** is the widget's **heart**, the part you write. It gets the rows
+  and what it can do with them: `text()` writes a cell as Grist does,
+  `open()` opens a row in its form. All it gets is listed under the imports
+  of `src/components/grist/frame.tsx`.
 
-- **`columns`** are the widget's own names. In Grist, the person maps a
-  column of their table to each: their `Task name` to your `Title`, say.
-  Until they do, the widget shows "Map your columns".
-- **`requiredAccess`** is `"full"` because the widget writes. A widget
-  that only reads asks for `"read table"`.
-
-The component reads the selected row with `widget.useGrist()`, typed from
-the declaration: `w.mappedRecord.Title` is a `string | null`, `Done` a
-`boolean | null`. It writes with `w.updateRecord({ Done: !Done })`, under
-your names, into the column the person mapped. If Grist refuses a write,
-an alert above the widget says why.
-
-## 4. Add a column [#4-add-a-column]
+## 4. Write its heart [#4-write-its-heart]
 
 `SPEC.md` is the widget's contract: what it does, written before the code
-does it. Start there. Add the column to its `## Columns` table, and what
-it is for to its acceptance criteria:
+does it. Start there. Its `## Acceptance criteria` get one more:
 
 ```md
-| Due | Date | no | When the task is due, shown under the title |
+- **AC-3** Given a task dropped in another column, its status is that column's.
 ```
 
-```md
-- **AC-3** Given a task with a due date, the date is shown under its title.
-```
-
-Then add the optional due date to the declaration, after `Done`:
-
-```ts
-    { name: "Due", type: "Date", optional: true },
-```
-
-and, in `App`, read it with the others and show it under the title:
+Then put this in `src/app/App.tsx`: the same widget, with a board for a
+heart.
 
 ```tsx no-check
-const { Title, Done, Due } = w.mappedRecord
-// …
-<h1 className="text-base font-medium">{Title || "Untitled"}</h1>
-{Due ? <p>Due {Due}</p> : null}
+import { useRef, useState } from "react"
+
+import { defineGristWidget } from "grist-widget-sdk"
+import { PlusIcon } from "lucide-react"
+
+import { WidgetFrame, type Heart, type Row } from "@/components/grist/frame"
+import { RecordSheet } from "@/components/grist/record-sheet"
+import { defineSettings, formFields, onOff } from "@/components/grist/settings"
+import { settingsView } from "@/components/grist/settings-view"
+import { Button } from "@/components/ui/button"
+
+export const widget = defineGristWidget({
+  title: "My Widget",
+  description: "The tasks, a column for each status.",
+  requiredAccess: "full",
+})
+export const settings = defineSettings({
+  hours: onOff({ label: "Show the hours", default: true }),
+  form: formFields(),
+})
+export const Settings = settingsView(settings)
+
+export default function App() {
+  return (
+    <WidgetFrame
+      title={widget.metadata.title}
+      settings={settings}
+      form={RecordSheet}
+      heart={Board}
+    />
+  )
+}
+
+function Board({
+  rows,
+  columns,
+  text,
+  style,
+  options,
+  open,
+  add,
+  write,
+  readOnly,
+}: Heart<typeof settings.all>) {
+  const choices = (columns.get("Status")?.widgetOptions?.choices as string[] | undefined) ?? []
+  // A task without a status, or with one that isn't a choice, has a column too: none disappears.
+  const statuses = [...new Set([...choices, ...rows.map((row) => text(row, "Status"))])]
+  const [shown, setShown] = useState(50)
+  // As it was when the drag began: a colleague's change since is never written over.
+  const dragged = useRef<Row | null>(null)
+  return (
+    <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto">
+      {statuses.map((status) => {
+        const tasks = rows.filter((row) => text(row, "Status") === status)
+        return (
+          <section
+            key={status}
+            aria-label={status || "No status"}
+            className="flex w-56 shrink-0 flex-col gap-2 rounded-lg bg-muted/50 p-2"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault()
+              const row = dragged.current
+              if (row && choices.includes(status)) void write(row, { Status: status })
+            }}
+          >
+            <h2 style={style(status, "Status")} className="self-start rounded px-1.5 font-medium">
+              {status || "No status"}
+            </h2>
+            <div className="flex flex-col gap-2 overflow-y-auto">
+              {tasks.slice(0, shown).map((row) => (
+                // Without a mouse, the form it opens changes the status.
+                <button
+                  key={row.id}
+                  draggable={!readOnly}
+                  onDragStart={(event) => {
+                    dragged.current = row
+                    // Without data, no phone starts a drag.
+                    event.dataTransfer.setData("text/plain", text(row, "Title"))
+                  }}
+                  onDragEnd={() => (dragged.current = null)}
+                  onClick={() => open(row)}
+                  className="flex justify-between gap-2 rounded-lg border bg-card p-2 text-left hover:bg-muted"
+                >
+                  <span>{text(row, "Title") || "Untitled"}</span>
+                  {options.hours ? (
+                    <span className="text-muted-foreground">{text(row, "Hours")}</span>
+                  ) : null}
+                </button>
+              ))}
+              {tasks.length > shown ? (
+                <Button variant="outline" size="sm" onClick={() => setShown(shown + 50)}>
+                  Show more
+                </Button>
+              ) : null}
+            </div>
+            {readOnly || !choices.includes(status) ? null : (
+              <Button variant="ghost" size="sm" onClick={() => add({ Status: status })}>
+                <PlusIcon /> Add
+              </Button>
+            )}
+          </section>
+        )
+      })}
+    </div>
+  )
+}
 ```
 
-`Due` is a day, `"2026-03-16"`, or nothing when the cell is empty or the
-column isn't mapped: being optional, it doesn't stop the widget from
-rendering. [Typed reads](/docs/sdk/guide/typing) says what each type gives,
-and how to write a cell in its column's format. If you have Docker,
-`pnpm demo --save` regenerates the demo page's document with the new
-column; without it, the demo page simply lacks `Due`.
+Run `pnpm dev` and open `http://localhost:5173/demo/index.html`: the
+document's tasks are on the board. Drag one, open one, add one, and look at
+the settings. Your changes to the code show at once.
 
 ## 5. Test it [#5-test-it]
 
-`src/app/App.test.tsx` runs the widget against an emulated Grist: a table
-built from the declared columns, mapped, with the rows you give. Add a
-test next to the ones already there, named for the criterion it proves:
+`src/app/App.test.tsx` runs the widget against an emulated Grist, on the
+tables of `src/app/document.ts`. Add a test next to the ones already there,
+named for the criterion it proves:
 
 ```tsx no-check
-it("AC-3 shows the due date", async () => {
-  renderWithGrist(<App />, {
-    widget,
-    rows: [{ Title: "Buy milk", Done: false, Due: "2026-03-16" }],
-  })
-  expect(await screen.findByText("Due 2026-03-16")).toBeInTheDocument()
+it("AC-3 moves a dropped task to its new status", async () => {
+  const { emulator } = setup()
+  const task = await screen.findByText("Buy milk")
+  const dataTransfer = { setData: () => {} }
+  fireEvent.dragStart(task, { dataTransfer })
+  fireEvent.drop(screen.getByRole("region", { name: "Done" }), { dataTransfer })
+  await waitFor(() =>
+    expect(emulator.state.tables.get("Tasks")!.rows[0]).toMatchObject({ Status: "Done" })
+  )
 })
 ```
 
@@ -2005,8 +2187,8 @@ pnpm spec
 ```
 
 `pnpm spec` checks that `SPEC.md`, the tests and the declaration still
-agree: every criterion has its test, and the columns are the ones declared
-([`spec`](/docs/cli#spec--the-widgets-contract-checked)). The pull request's
+agree: every criterion has its test, and the title, the access and the
+columns are the ones declared ([`spec`](/docs/cli#spec--the-widgets-contract-checked)). The pull request's
 checks run both.
 
 ## 6. See it in your own Grist [#6-see-it-in-your-own-grist]
@@ -2015,13 +2197,15 @@ Commit the change on `dev` and push it:
 
 ```bash
 git add -A
-git commit -m "Show the due date"
+git commit -m "Show the tasks on a board"
 git push
 ```
 
 The workflow serves `dev` at `https://<you>.github.io/my-widget/dev/`. In
-a Grist document, add a **Custom widget** section, paste that URL, and
-map your columns. Each push to `dev` reloads it there.
+a Grist document, add a **Custom widget** section to a table that has
+`Title`, `Status` and `Hours` columns, and paste that URL. A column with
+another name isn't lost: the widget asks which one to use instead. Each push
+to `dev` reloads it there.
 
 ## 7. Release it [#7-release-it]
 
@@ -2055,6 +2239,8 @@ tags can't be moved.
 
 ## Next [#next]
 
+- [The catalog's components](/docs/cli#the-catalogs-components): what a
+  heart can use, and a chart for a heart.
 - [Declare and map columns](/docs/sdk/guide/column-mapping): types,
   optional columns, several columns under one name.
 - [Test a widget](/docs/emulator/testing): rows, writes, options and
@@ -2600,10 +2786,7 @@ parseGristInput({ type: "DateTime:Europe/Paris" }, "2026-03-16 14:30") // a Date
 ```
 
 - **A number** has the document's separators, digits, percent sign and
-  parentheses, and the currency of the column or the document. Grist gives a
-  widget US dollars both for a document set to them and for one that names no
-  currency: the locale's currency is read then. To read dollars in another
-  country's locale, set them on the column.
+  parentheses, and the currency of the column or the document.
 - **A date** is read as the browser's date box gives it (`2026-03-16`), then in
   the column's format, then with its month in English words. `3/4/2026` in a
   column with no format of its own isn't guessed: `notDate`. Its value is the
@@ -2619,9 +2802,12 @@ says that Grist would store the value but not as one its formulas can use:
 `integerOutOfRange` past 32 bits, `dateOutOfRange` before the year 1 or after 9999.
 
 Grist writes the document's locale and currency in the widget's address, so
-they are known at once, at any access level. A widget [saved in the
+they are known at once, at any access level. But it writes US dollars both for
+a document set to them and for one that names no currency: the locale's
+currency is taken until `listColumns()`, which needs full access, has read the
+document. A widget [saved in the
 document](/docs/sdk/guide/saved-in-the-document) has no address:
-`listColumns()` reads them there, with the columns. Give `settings`
+`listColumns()` reads both there. Give `settings`
 (`{ locale: "fr-FR", currency: "EUR" }`) to read text for another document.
 Where they aren't known (outside Grist, or `settings` is `null`), only a
 number as code writes it is read, `1234.5`: a separator is refused, never
@@ -2662,10 +2848,10 @@ const { locale, timezone } = gristDocumentSettings() ?? {}
 const today = new Intl.DateTimeFormat(locale, { timeZone: timezone, dateStyle: "long" }).format(new Date())
 ```
 
-When the document names no currency, or US dollars, `currency` is the
-locale's own: Grist tells a widget the same for both. The function gives
-`null` outside Grist, and in a widget [saved in the document](/docs/sdk/guide/saved-in-the-document) until
-its first `listColumns()`, which takes full access.
+When the document names no currency, `currency` is the locale's own. In a
+document set to US dollars it is too, until the first `listColumns()`, which
+takes full access. The function gives `null` outside Grist, and in a widget
+[saved in the document](/docs/sdk/guide/saved-in-the-document) until that same call.
 
 # API reference (/docs/sdk/api)
 
@@ -3289,7 +3475,7 @@ widget says what to change in Grist.
 | `fetchRows(tableId)` | `"full"` | Any table's rows, the same way, in Grist's order. |
 | `fetchRows(tableId, { columnar: true })` | `"full"` | The table as Grist stores it, a list per column (`{ id: [...], Name: [...] }`): what `applyActions` copies from one row to another. |
 | `listTables(options?)` | `"full"` | Table ids; Grist's own tables only with `{ includeSystem: true }`. |
-| `listColumns(tableId, options?)` | `"full"` | Every column but the row id, `manualSort` and Grist's helper columns, in the order of a new view of the table in Grist: ids, types, labels, formulas; each column's settings (`widgetOptions`, such as a Choice column's `choices`), and for a Ref or RefList column the referenced table's column it shows (`visibleCol`), with that column's type and settings (`shows`; when the access rules hide that column, `{}` and no `visibleCol`). |
+| `listColumns(tableId, options?)` | `"full"` | Every column but the row id, `manualSort` and Grist's helper columns, in the order of a new view of the table in Grist: ids, types, labels, formulas; each column's settings (`widgetOptions`, such as a Choice column's `choices`), and for a Ref or RefList column the referenced table's column it shows (`visibleCol`), with that column's type and settings (`shows`; when the access rules hide that column, `{}` and no `visibleCol`). Below full access, `[]`, or, for a widget that only reads, its mapped Numeric, Int and Any columns as they were the last time it kept its columns, was saved in the document or left it: `colId`, `label`, `type`, and the number format in `widgetOptions`. A save or a return notes them only for a widget that has called `listColumns()` since it opened. [Some are left out](/docs/sdk/guide/saved-in-the-document#save-it-there). |
 
 ### Writes (`"full"`) [#writes-full]
 
@@ -4439,8 +4625,8 @@ shows when it stops working offers the update and the return too.
 With `saved: by itself`, a widget that needs full access also saves itself the
 moment someone gives it that access. It then says so, once. It never does on
 opening a document, nor when the widget is there twice, nor when it was added
-with its access already given, as a script or Grist's assistant may do: the
-button remains.
+with its access already given, as a script or the assistant of Grist's full
+edition may do: the button remains.
 
 A widget with [a first screen of its
 own](/docs/sdk/guide/column-mapping#a-first-screen-of-your-own) waits for its
@@ -4460,6 +4646,14 @@ other person's Undo brings it back.
   `w.updateAvailable` is `true` ([below](#a-newer-version)).
 - **An older Grist shows nothing in its place.** Before opening the document
   in a Grist older than 1.7.22, return the widget to its address.
+- **A widget that only reads keeps its columns' names and number formats** in
+  its options, if it calls `listColumns()` or has a first screen. Everyone who
+  can open the document can read those, and so can anyone with the link of a
+  form it publishes. So it keeps none that an access rule can hide from
+  someone, and none at all while a form is published. After adding a rule or a
+  form, save it again or return it to its address: until the next save, the
+  ids of the table and the column, the label and the number format stay
+  readable, never the values.
 - **It weighs in the document:** a few hundred kilobytes, sent at each
   opening, and twice as much in the document's history. Each **Save** of its
   settings, however many changed, then adds three times as much to the history,
@@ -5017,9 +5211,10 @@ export const widget = defineGristWidget({
 - The SDK keeps the version with the options, under `__version`, a
   reserved key the widget never sees. So are `__theme`, the
   [document's theme](/docs/sdk/guide/linking-and-theme#a-theme-for-one-document),
-  and `__updates`, whether to say when
+  `__updates`, whether to say when
   [a newer version](/docs/sdk/guide/saved-in-the-document#a-newer-version) is
-  out, in every widget.
+  out, and `__columns`, the [names and formats](/docs/sdk/api/use-grist#reads)
+  of the columns of a widget that only reads.
 - Options written under an older version reach `widgetOptions` migrated,
   each time they are read. Nothing is written on load.
 - The widget's writes (`setWidgetOptions`, `patchWidgetOptions`) carry the
@@ -5628,6 +5823,31 @@ To keep a document on one release, choose **Save in the document** in the
 widget's settings. It keeps that release without our site, and gets no fix,
 security included, until someone installs a newer one. An organisation can also
 [host its own copy](/docs/use/organisations#host-the-widgets-yourself).
+
+## Stable and beta [#stable-and-beta]
+
+Each widget's page says which of the two it is.
+
+**Stable:** you can use it in a document that matters. In a real Grist, we
+checked that:
+
+- **An update doesn't break your document.** Documents set up with
+  several of the widget's earlier releases, the first one included, open in
+  the new one with their settings and their columns as they were. Opening them
+  changes nothing, and saving the widget in them keeps all of it. How the
+  widget looks can change.
+- **A difficult table doesn't mislead you,** in the oldest Grist supported
+  and in a current one, there also once the widget is saved in the document.
+  Where the access rules hide a cell, a formula fails, or a text stands in the
+  place of a date or a number, the widget shows it as Grist does, or leaves it
+  out and says so. What you change is all it writes; when Grist refuses, it
+  tells you.
+- **It works in Chromium (Chrome, Edge), Firefox and WebKit,** Safari's
+  engine. We haven't checked Safari itself, nor a real phone.
+
+**Beta:** the widget works and is tested before each release, but we haven't
+made these checks on it yet. Try it on a copy of a document that matters
+first.
 
 ## Your data [#your-data]
 

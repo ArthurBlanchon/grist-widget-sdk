@@ -10,7 +10,7 @@ four groups:
 | Other dependencies and workflow actions | React, Vite, `actions/checkout` | [Dependabot pull requests](#dependency-updates), on `dev` |
 | Compiler settings | what `tsconfig.app.json` and `tsconfig.node.json` extend from `grist-widget-sdk` | With `grist-widget-sdk`'s own updates |
 | [The template's files](#the-templates-files) | `src/main.tsx`, `.github/workflows/*.yml`, `vite.config.ts`, `oxlint.config.ts` | [`create-grist-widget upgrade`](#template-changes), on `dev` |
-| Your widget | `src/app/`, `src/components/ui/`, `src/index.css`, and everything else you add | Never touched, except the [renamed SDK names](#renamed-sdk-names) `upgrade` rewrites |
+| Your widget | `src/app/`, `src/components/grist/`, `src/components/ui/`, `src/index.css`, and everything else you add | Never touched, except the [renamed SDK names](#renamed-sdk-names) `upgrade` rewrites |
 
 ## SDK updates [#sdk-updates]
 
@@ -129,7 +129,10 @@ from a file of its own. What the widget customises in the wiring is an export
 of that file too (`Alerts`, `LocalDevPage`, `ReleasePage`), never an edit of
 `src/main.tsx`. Put the widget's other files next to it, tests included: the smoke test,
 `src/app/App.smoke.test.tsx`, is yours to extend, say with a `vi.mock` for a
-browser API jsdom lacks. shadcn primitives stay in `src/components/ui/`,
+browser API jsdom lacks. The catalog's Grist components are in
+`src/components/grist/` and `src/lib/grist/`: `shadcn add` writes
+[the current ones](/docs/cli#the-catalogs-components) over them, when you ask.
+shadcn primitives stay in `src/components/ui/`,
 where `shadcn add` writes them, the theme in `src/index.css`, and shadcn's
 configuration in `components.json`, with any registry you add to it. A
 widget made since the template moved to Base UI has the `base-nova` style
@@ -153,8 +156,9 @@ version your widget depends on, and leaves the widget's own files alone.
 does it, with the next step, in one pull request. By hand, run
 `pnpm add grist-widget-sdk@<version>` and
 `pnpm add -D create-grist-widget@<version>`, and commit. Take a version at
-least a day old: pnpm doesn't wait for one it is given. `pnpm update` stops
-before the next minor version.
+least 7 days old, as `update` does: a compromised release is usually found and
+pulled before then, and pnpm doesn't wait for a version it is given.
+`pnpm update` stops before the next minor version.
 </Step>
 
 <Step>

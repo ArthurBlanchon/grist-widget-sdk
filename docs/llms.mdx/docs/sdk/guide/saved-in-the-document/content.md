@@ -21,8 +21,8 @@ shows when it stops working offers the update and the return too.
 With `saved: by itself`, a widget that needs full access also saves itself the
 moment someone gives it that access. It then says so, once. It never does on
 opening a document, nor when the widget is there twice, nor when it was added
-with its access already given, as a script or Grist's assistant may do: the
-button remains.
+with its access already given, as a script or the assistant of Grist's full
+edition may do: the button remains.
 
 A widget with [a first screen of its
 own](/docs/sdk/guide/column-mapping#a-first-screen-of-your-own) waits for its
@@ -42,6 +42,14 @@ other person's Undo brings it back.
   `w.updateAvailable` is `true` ([below](#a-newer-version)).
 - **An older Grist shows nothing in its place.** Before opening the document
   in a Grist older than 1.7.22, return the widget to its address.
+- **A widget that only reads keeps its columns' names and number formats** in
+  its options, if it calls `listColumns()` or has a first screen. Everyone who
+  can open the document can read those, and so can anyone with the link of a
+  form it publishes. So it keeps none that an access rule can hide from
+  someone, and none at all while a form is published. After adding a rule or a
+  form, save it again or return it to its address: until the next save, the
+  ids of the table and the column, the label and the number format stay
+  readable, never the values.
 - **It weighs in the document:** a few hundred kilobytes, sent at each
   opening, and twice as much in the document's history. Each **Save** of its
   settings, however many changed, then adds three times as much to the history,

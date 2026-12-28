@@ -2,6 +2,15 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.19.0 (2026-12-28)
+
+### Patch Changes
+
+- 2e759cb: One long name under a chart, "Ressources humaines", goes on two lines. It slanted all the others, and took a quarter of the chart's height. Names still slant where even two lines aren't enough, in a narrow panel for example.
+- a647e8c: A series has its column's own name, "Dépensé" where it read "Depense", and its numbers their column's format: `18 400 €`, `12 %`, in the legend, the tooltip and the axis. The chart notes both when it keeps the columns it proposes, or is saved in your document. For a chart you already have, once it runs this version: give it full access in Grist's panel, then click "Save in the document" or "Return to its address", whichever its settings end with. Do the same after you rename or format a column. Nothing is noted of a column that an access rule can hide from someone, nor of any while the document publishes a form: others could read it. Do the same after adding either: until the next save, the ids of the table and the column, the label and the number format stay readable, never the values.
+- 14743a1: While the chart proposes its columns, a column renamed in Grist, or given another type, is no longer refused.
+- bb758fb: A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example.
+
 ## 0.18.0 (2026-12-27)
 
 ### Patch Changes

@@ -31,3 +31,6 @@
   ! X-Frame-Options
   ! Permissions-Policy
   Access-Control-Allow-Origin: *
+
+/widgets/a/*
+  Cache-Control: public, max-age=31536000, immutable

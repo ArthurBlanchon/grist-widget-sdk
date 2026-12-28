@@ -2,6 +2,20 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.19.0 (2026-12-28)
+
+### Patch Changes
+
+- 7ef54d0: An attached picture the browser can't draw (a TIFF, a damaged file) shows as a file with its type, not as a broken image.
+- 14743a1: Status renamed in Grist while the board is open no longer hides the board's empty columns, nor stops its cards from moving when it is a Reference.
+- 5e859d0: A column renamed in Grist, or given another type, while a widget is open is followed at once: its field in a form no longer turns empty, and the first screen no longer refuses it.
+- 8636913: A document set to US dollars in another country's language, French for example, shows its amounts in dollars, as Grist does. A widget wrote them in euros, and a form refused "5 $".
+- bbb386a: A card moved just after someone else moved it, before your board shows it, no longer undoes their move without a word: the card shows where they put it, a line under the board says so, and **Keep mine** makes your move all the same. On a slow connection, a card moved several columns with quick key presses stops where you leave it, not a column short.
+- f428cc9: A card that someone else moves while you hold it with the mouse no longer undoes their move without a word when you let go: it shows where they put it, with **Keep mine**. Picked up with the keyboard, it is no longer picked up once they have moved it.
+- 96be353: A chosen card can be picked up again by the middle of its top: its actions, "Move to…" now an icon that opens the same list, take the corner only. With a search or a filter on, a column and a lane say how many cards they show of how many they hold: "1 of 6".
+- 7ef54d0: In a narrow section, the panel that opens a row takes the whole width.
+- bb758fb: A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example.
+
 ## 0.18.0 (2026-12-27)
 
 ### Patch Changes

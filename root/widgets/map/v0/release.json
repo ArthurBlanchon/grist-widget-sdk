@@ -1,9 +1,9 @@
 {
   "slug": "map",
-  "version": "0.18.0",
-  "commit": "52e3dfa00193c4e69d882065de568e15945e5f43",
-  "released": "2026-12-27T08:59:21.253Z",
-  "changes": "- A value hidden from you, in error or that isn't a number no longer counts as 0 in its country's colour: it is left out, and the widget says how many are.\n- The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under \"Theme\", in the Kanban board's settings for example.\n- A message at the top no longer pushes the widget's bottom out of view.",
+  "version": "0.19.0",
+  "commit": "f155a36b93b9bf57b37393127dc4499685646e23",
+  "released": "2026-12-28T12:42:51.946Z",
+  "changes": "No changes in this release.",
   "changed": "0.18.0",
   "changelog": "CHANGELOG.md",
   "columns": [
@@ -51,21 +51,21 @@
     }
   ],
   "files": [
-    "a/MapView-Dbz2YGwO.js",
+    "a/MapView-Bwv2BBGK.js",
     "a/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2",
     "a/geist-cyrillic-wght-normal-BEAKL7Jp.woff2",
     "a/geist-latin-ext-wght-normal-DC-KSUi6.woff2",
     "a/geist-latin-wght-normal-BgDaEnEv.woff2",
     "a/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
     "a/grist-plugin-api-0.1.6-805b172e.js",
-    "a/kit-BJpYdR7a.js",
+    "a/kit-BTyjcbGN.js",
     "a/lib-DbofOLMl.js",
     "a/lib-Do0izRBh.js",
     "a/lib-qvkd0SPb.css",
     "a/libs-YahGsZ_j.js",
-    "a/map-DTE8HH0R.js",
+    "a/map-Ciqbly3n.js",
     "a/maplibre-gl-worker-BIfDCW5g.mjs",
     "a/rolldown-runtime-BLXQ4ufn.js",
-    "a/theme-D3KriPpN.css"
+    "a/theme-C-CwRmPk.css"
   ]
 }

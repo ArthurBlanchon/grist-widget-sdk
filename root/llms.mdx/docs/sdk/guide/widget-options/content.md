@@ -163,9 +163,10 @@ export const widget = defineGristWidget({
 - The SDK keeps the version with the options, under `__version`, a
   reserved key the widget never sees. So are `__theme`, the
   [document's theme](/docs/sdk/guide/linking-and-theme#a-theme-for-one-document),
-  and `__updates`, whether to say when
+  `__updates`, whether to say when
   [a newer version](/docs/sdk/guide/saved-in-the-document#a-newer-version) is
-  out, in every widget.
+  out, and `__columns`, the [names and formats](/docs/sdk/api/use-grist#reads)
+  of the columns of a widget that only reads.
 - Options written under an older version reach `widgetOptions` migrated,
   each time they are read. Nothing is written on load.
 - The widget's writes (`setWidgetOptions`, `patchWidgetOptions`) carry the

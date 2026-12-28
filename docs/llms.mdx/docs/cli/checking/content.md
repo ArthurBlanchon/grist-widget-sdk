@@ -19,7 +19,8 @@ partway through a run), makes a document from
 the widget's declaration (its demo data from `src/app/demo.ts` when it has
 some, sample rows otherwise), adds the widget with its columns mapped, and
 opens it in Chromium. It passes when the widget renders past the SDK's
-connecting, mapping and error screens, with no uncaught error. A
+connecting, mapping and error screens, with no uncaught error, and still
+none while each of its columns is renamed in Grist, then named back. A
 screenshot of each run goes to `grist-check-output/`. A widget that
 [a document can hold](/docs/cli#the-build) (`saved:` in its `SPEC.md`) is
 opened a second time from a document that holds it, with nothing at its

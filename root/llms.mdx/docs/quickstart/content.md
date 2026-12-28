@@ -1,8 +1,8 @@
 # Your first widget (/docs/quickstart)
 
-The scaffold is a working widget: it shows the selected task of a Grist
-table and marks it done. This page publishes it, then adds a column to it
-and releases that. You need Node 22.22.2 or later (or 24.15 or later),
+The scaffold is a working widget: it lists the rows of a Grist table and
+opens each in a form. This page publishes it, then turns the list into a
+board and releases that. You need Node 22.22.2 or later (or 24.15 or later),
 [pnpm](https://pnpm.io/installation), git with your name and email set
 (`git config --global user.name` and `user.email`: the scaffold commits
 with them), and a GitHub account. Docker is optional, for one step.
@@ -52,82 +52,166 @@ git push -u origin dev
 
 ## 3. Read the widget [#3-read-the-widget]
 
-The widget is `src/app/App.tsx`. Its declaration says what it asks Grist
-for:
+The widget is `src/app/App.tsx`:
 
-```ts
-export const widget = defineGristWidget({
-  title: "My Widget",
-  description: "Mark the selected task done.",
-  requiredAccess: "full",
-  columns: [
-    { name: "Title", type: "Text" },
-    { name: "Done", type: "Bool" },
-  ],
-})
-```
+- **`widget`**, its declaration, says what it asks Grist for.
+  `requiredAccess` is `"full"`: the widget writes, and its page reads the
+  columns' types and choices. It declares no
+  column: it reads the ones its section shows, by their id. A widget for
+  other people's tables [declares its columns](/docs/sdk/guide/column-mapping),
+  and each person maps theirs to them.
+- **`settings`** are what a person can change in the widget: here, compact
+  rows, and which fields its form has, in which order.
+- **`App`** is one `<WidgetFrame>`, the page every widget has. It does the
+  header, the settings, the form, saving, what Grist refuses, a colleague's
+  change, a document open read-only and both themes.
+- **`List`** is the widget's **heart**, the part you write. It gets the rows
+  and what it can do with them: `text()` writes a cell as Grist does,
+  `open()` opens a row in its form. All it gets is listed under the imports
+  of `src/components/grist/frame.tsx`.
 
-- **`columns`** are the widget's own names. In Grist, the person maps a
-  column of their table to each: their `Task name` to your `Title`, say.
-  Until they do, the widget shows "Map your columns".
-- **`requiredAccess`** is `"full"` because the widget writes. A widget
-  that only reads asks for `"read table"`.
-
-The component reads the selected row with `widget.useGrist()`, typed from
-the declaration: `w.mappedRecord.Title` is a `string | null`, `Done` a
-`boolean | null`. It writes with `w.updateRecord({ Done: !Done })`, under
-your names, into the column the person mapped. If Grist refuses a write,
-an alert above the widget says why.
-
-## 4. Add a column [#4-add-a-column]
+## 4. Write its heart [#4-write-its-heart]
 
 `SPEC.md` is the widget's contract: what it does, written before the code
-does it. Start there. Add the column to its `## Columns` table, and what
-it is for to its acceptance criteria:
+does it. Start there. Its `## Acceptance criteria` get one more:
 
 ```md
-| Due | Date | no | When the task is due, shown under the title |
+- **AC-3** Given a task dropped in another column, its status is that column's.
 ```
 
-```md
-- **AC-3** Given a task with a due date, the date is shown under its title.
-```
-
-Then add the optional due date to the declaration, after `Done`:
-
-```ts
-    { name: "Due", type: "Date", optional: true },
-```
-
-and, in `App`, read it with the others and show it under the title:
+Then put this in `src/app/App.tsx`: the same widget, with a board for a
+heart.
 
 ```tsx no-check
-const { Title, Done, Due } = w.mappedRecord
-// …
-<h1 className="text-base font-medium">{Title || "Untitled"}</h1>
-{Due ? <p>Due {Due}</p> : null}
+import { useRef, useState } from "react"
+
+import { defineGristWidget } from "grist-widget-sdk"
+import { PlusIcon } from "lucide-react"
+
+import { WidgetFrame, type Heart, type Row } from "@/components/grist/frame"
+import { RecordSheet } from "@/components/grist/record-sheet"
+import { defineSettings, formFields, onOff } from "@/components/grist/settings"
+import { settingsView } from "@/components/grist/settings-view"
+import { Button } from "@/components/ui/button"
+
+export const widget = defineGristWidget({
+  title: "My Widget",
+  description: "The tasks, a column for each status.",
+  requiredAccess: "full",
+})
+export const settings = defineSettings({
+  hours: onOff({ label: "Show the hours", default: true }),
+  form: formFields(),
+})
+export const Settings = settingsView(settings)
+
+export default function App() {
+  return (
+    <WidgetFrame
+      title={widget.metadata.title}
+      settings={settings}
+      form={RecordSheet}
+      heart={Board}
+    />
+  )
+}
+
+function Board({
+  rows,
+  columns,
+  text,
+  style,
+  options,
+  open,
+  add,
+  write,
+  readOnly,
+}: Heart<typeof settings.all>) {
+  const choices = (columns.get("Status")?.widgetOptions?.choices as string[] | undefined) ?? []
+  // A task without a status, or with one that isn't a choice, has a column too: none disappears.
+  const statuses = [...new Set([...choices, ...rows.map((row) => text(row, "Status"))])]
+  const [shown, setShown] = useState(50)
+  // As it was when the drag began: a colleague's change since is never written over.
+  const dragged = useRef<Row | null>(null)
+  return (
+    <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto">
+      {statuses.map((status) => {
+        const tasks = rows.filter((row) => text(row, "Status") === status)
+        return (
+          <section
+            key={status}
+            aria-label={status || "No status"}
+            className="flex w-56 shrink-0 flex-col gap-2 rounded-lg bg-muted/50 p-2"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault()
+              const row = dragged.current
+              if (row && choices.includes(status)) void write(row, { Status: status })
+            }}
+          >
+            <h2 style={style(status, "Status")} className="self-start rounded px-1.5 font-medium">
+              {status || "No status"}
+            </h2>
+            <div className="flex flex-col gap-2 overflow-y-auto">
+              {tasks.slice(0, shown).map((row) => (
+                // Without a mouse, the form it opens changes the status.
+                <button
+                  key={row.id}
+                  draggable={!readOnly}
+                  onDragStart={(event) => {
+                    dragged.current = row
+                    // Without data, no phone starts a drag.
+                    event.dataTransfer.setData("text/plain", text(row, "Title"))
+                  }}
+                  onDragEnd={() => (dragged.current = null)}
+                  onClick={() => open(row)}
+                  className="flex justify-between gap-2 rounded-lg border bg-card p-2 text-left hover:bg-muted"
+                >
+                  <span>{text(row, "Title") || "Untitled"}</span>
+                  {options.hours ? (
+                    <span className="text-muted-foreground">{text(row, "Hours")}</span>
+                  ) : null}
+                </button>
+              ))}
+              {tasks.length > shown ? (
+                <Button variant="outline" size="sm" onClick={() => setShown(shown + 50)}>
+                  Show more
+                </Button>
+              ) : null}
+            </div>
+            {readOnly || !choices.includes(status) ? null : (
+              <Button variant="ghost" size="sm" onClick={() => add({ Status: status })}>
+                <PlusIcon /> Add
+              </Button>
+            )}
+          </section>
+        )
+      })}
+    </div>
+  )
+}
 ```
 
-`Due` is a day, `"2026-03-16"`, or nothing when the cell is empty or the
-column isn't mapped: being optional, it doesn't stop the widget from
-rendering. [Typed reads](/docs/sdk/guide/typing) says what each type gives,
-and how to write a cell in its column's format. If you have Docker,
-`pnpm demo --save` regenerates the demo page's document with the new
-column; without it, the demo page simply lacks `Due`.
+Run `pnpm dev` and open `http://localhost:5173/demo/index.html`: the
+document's tasks are on the board. Drag one, open one, add one, and look at
+the settings. Your changes to the code show at once.
 
 ## 5. Test it [#5-test-it]
 
-`src/app/App.test.tsx` runs the widget against an emulated Grist: a table
-built from the declared columns, mapped, with the rows you give. Add a
-test next to the ones already there, named for the criterion it proves:
+`src/app/App.test.tsx` runs the widget against an emulated Grist, on the
+tables of `src/app/document.ts`. Add a test next to the ones already there,
+named for the criterion it proves:
 
 ```tsx no-check
-it("AC-3 shows the due date", async () => {
-  renderWithGrist(<App />, {
-    widget,
-    rows: [{ Title: "Buy milk", Done: false, Due: "2026-03-16" }],
-  })
-  expect(await screen.findByText("Due 2026-03-16")).toBeInTheDocument()
+it("AC-3 moves a dropped task to its new status", async () => {
+  const { emulator } = setup()
+  const task = await screen.findByText("Buy milk")
+  const dataTransfer = { setData: () => {} }
+  fireEvent.dragStart(task, { dataTransfer })
+  fireEvent.drop(screen.getByRole("region", { name: "Done" }), { dataTransfer })
+  await waitFor(() =>
+    expect(emulator.state.tables.get("Tasks")!.rows[0]).toMatchObject({ Status: "Done" })
+  )
 })
 ```
 
@@ -137,8 +221,8 @@ pnpm spec
 ```
 
 `pnpm spec` checks that `SPEC.md`, the tests and the declaration still
-agree: every criterion has its test, and the columns are the ones declared
-([`spec`](/docs/cli#spec--the-widgets-contract-checked)). The pull request's
+agree: every criterion has its test, and the title, the access and the
+columns are the ones declared ([`spec`](/docs/cli#spec--the-widgets-contract-checked)). The pull request's
 checks run both.
 
 ## 6. See it in your own Grist [#6-see-it-in-your-own-grist]
@@ -147,13 +231,15 @@ Commit the change on `dev` and push it:
 
 ```bash
 git add -A
-git commit -m "Show the due date"
+git commit -m "Show the tasks on a board"
 git push
 ```
 
 The workflow serves `dev` at `https://<you>.github.io/my-widget/dev/`. In
-a Grist document, add a **Custom widget** section, paste that URL, and
-map your columns. Each push to `dev` reloads it there.
+a Grist document, add a **Custom widget** section to a table that has
+`Title`, `Status` and `Hours` columns, and paste that URL. A column with
+another name isn't lost: the widget asks which one to use instead. Each push
+to `dev` reloads it there.
 
 ## 7. Release it [#7-release-it]
 
@@ -187,6 +273,8 @@ tags can't be moved.
 
 ## Next [#next]
 
+- [The catalog's components](/docs/cli#the-catalogs-components): what a
+  heart can use, and a chart for a heart.
 - [Declare and map columns](/docs/sdk/guide/column-mapping): types,
   optional columns, several columns under one name.
 - [Test a widget](/docs/emulator/testing): rows, writes, options and

@@ -2,6 +2,10 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.19.0 (2026-12-28)
+
+No changes in this release.
+
 ## 0.18.0 (2026-12-27)
 
 ### Patch Changes

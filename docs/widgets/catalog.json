@@ -33,12 +33,17 @@
     "columnsNote": null,
     "accessNote": "`full`: a file's bytes are read from Grist's REST API with a short-lived\naccess token, which Grist gives only to a widget with full access. It\nalso saves the mode it opens on in the widget's options. It\nwrites nothing to the document.",
     "network": null,
-    "version": "0.18.0",
+    "version": "0.19.0",
     "path": "/widgets/attachment-viewer/",
     "installUrl": "https://gristwidgets.com/widgets/attachment-viewer/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/attachment-viewer/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/attachment-viewer",
     "changes": [
+      {
+        "version": "0.19.0",
+        "date": "2026-12-28",
+        "text": "- An attached picture the browser can't draw (a TIFF, a damaged file) shows as a file with its type, not as a broken image."
+      },
       {
         "version": "0.18.0",
         "date": "2026-12-27",
@@ -58,11 +63,6 @@
         "version": "0.3.1",
         "date": "2026-12-23",
         "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
-      },
-      {
-        "version": "0.3.0",
-        "date": "2026-12-22",
-        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- A gallery of one file reads \"1 file\", not \"1 files\". In French, zero takes the singular too (\"0 fichier\").\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
       }
     ]
   },
@@ -91,12 +91,17 @@
     "columnsNote": "The rows are the ones the section shows: its filters choose them.",
     "accessNote": "`full`: it writes the rows, the column's type and choices are read from\nGrist's metadata, and the table is read before a change, for its Undo.",
     "network": null,
-    "version": "0.18.0",
+    "version": "0.19.0",
     "path": "/widgets/bulk-editor/",
     "installUrl": "https://gristwidgets.com/widgets/bulk-editor/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/bulk-editor/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/bulk-editor",
     "changes": [
+      {
+        "version": "0.19.0",
+        "date": "2026-12-28",
+        "text": "- A column renamed in Grist, or given another type, while a widget is open is followed at once: its field in a form no longer turns empty, and the first screen no longer refuses it.\n- A document set to US dollars in another country's language, French for example, shows its amounts in dollars, as Grist does. A widget wrote them in euros, and a form refused \"5 $\".\n- A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example."
+      },
       {
         "version": "0.18.0",
         "date": "2026-12-27",
@@ -116,11 +121,6 @@
         "version": "0.3.3",
         "date": "2026-12-23",
         "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
-      },
-      {
-        "version": "0.3.2",
-        "date": "2026-12-22",
-        "text": "- Mapping another column starts again: a value typed for the first column is no longer offered for the next one.\n- A date and time column holding text (\"soon\") no longer stops the widget, and Undo puts text a date column held back as that text, never as a date read from it."
       }
     ]
   },
@@ -129,7 +129,7 @@
     "title": "Chart builder",
     "category": "visualisation",
     "categoryLabel": "Visualisation",
-    "status": "beta",
+    "status": "stable",
     "access": "read table",
     "saved": true,
     "description": "Bar, line, area, pie, radar or combined charts of a table, grouped by a column, in the theme's colours.",
@@ -157,14 +157,19 @@
       }
     ],
     "columnsNote": null,
-    "accessNote": "`read table`: it only reads the rows. The kind of chart and the total are\nsaved in the widget's options, and a click filters the linked views, which\nneeds no more. A series is named\nafter its column's id (`Net_revenue` reads \"Net revenue\"): Grist gives a\ncolumn's label only to a widget with full access. Where someone gives it\nthat access, the names are the labels.\n\nTo keep the columns it proposes at first, it asks for full access once, in\nGrist's panel: that one write also saves it in the document, and sets its access\nback to `read table`. Refused, the same columns can be chosen in that panel,\njust below.",
+    "accessNote": "`read table`: it only reads the rows. The kind of chart and the total are\nsaved in the widget's options, and a click filters the linked views, which\nneeds no more.\n\nGrist tells the names of its columns and their number formats (`18 400 €`,\n`12 %`) only to a widget with full access. The chart keeps both with its\nsettings when it has that access for a moment: for the columns it proposes at\nfirst, and at a click on **Save in the document** or **Return to its address**.\nAfter a change, or for columns chosen in Grist's panel, give it that access and\nclick the one its settings end with.\n\nEveryone who can open the document can read those settings, and so can anyone\nwith the link of a form it publishes. So a column that an access rule can hide\nfrom someone has its id for a name (`Net_revenue` is \"Net revenue\") and plain\nnumbers, and so has every column while a form is published, or once someone who\nisn't shown the rules has saved the chart. To have the names all the same, leave\nthe chart full access: it then reads them itself. After a rule or a form is\nadded, until the next save, the ids of the table and the column, the label and\nthe number format stay readable, never the values.\n\nTo keep the columns it proposes at first, it asks for full access once, in\nGrist's panel: that one write also saves it in the document, and sets its access\nback to `read table`. Refused, the same columns can be chosen in that panel,\njust below.",
     "network": null,
-    "version": "0.18.0",
+    "version": "0.19.0",
     "path": "/widgets/chart-builder/",
     "installUrl": "https://gristwidgets.com/widgets/chart-builder/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/chart-builder/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/chart-builder",
     "changes": [
+      {
+        "version": "0.19.0",
+        "date": "2026-12-28",
+        "text": "- One long name under a chart, \"Ressources humaines\", goes on two lines. It slanted all the others, and took a quarter of the chart's height. Names still slant where even two lines aren't enough, in a narrow panel for example.\n- A series has its column's own name, \"Dépensé\" where it read \"Depense\", and its numbers their column's format: `18 400 €`, `12 %`, in the legend, the tooltip and the axis. The chart notes both when it keeps the columns it proposes, or is saved in your document. For a chart you already have, once it runs this version: give it full access in Grist's panel, then click \"Save in the document\" or \"Return to its address\", whichever its settings end with. Do the same after you rename or format a column. Nothing is noted of a column that an access rule can hide from someone, nor of any while the document publishes a form: others could read it. Do the same after adding either: until the next save, the ids of the table and the column, the label and the number format stay readable, never the values.\n- While the chart proposes its columns, a column renamed in Grist, or given another type, is no longer refused.\n- A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example."
+      },
       {
         "version": "0.18.0",
         "date": "2026-12-27",
@@ -184,11 +189,6 @@
         "version": "0.5.0",
         "date": "2026-12-23",
         "text": "- Asks only to read the table, no longer for full access to the document. Where you already gave it full access, nothing changes.\n- Without full access, a series is named after its column's ID in Grist, not its label: `Net_revenue` reads \"Net revenue\", and an accent or a symbol of the label is missing. To show the labels, give the widget full access in its settings in Grist.\n- The series are five distinct colours (blue, orange, teal, violet, magenta), in the light theme and in the dark one. Before, they were five greys.\n- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter."
-      },
-      {
-        "version": "0.4.0",
-        "date": "2026-12-22",
-        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries, Recharts 3.11 (which draws the charts) among them: no change in how it works."
       }
     ]
   },
@@ -207,12 +207,17 @@
     "columnsNote": "None to map: the template names the table's columns, `{{ColumnId}}`, those\nthe section doesn't show included.",
     "accessNote": "`full`: the table's rows, columns and formats are read from the document\nitself, which Grist gives only to a widget with full access. It writes nothing to the document.",
     "network": null,
-    "version": "0.18.0",
+    "version": "0.19.0",
     "path": "/widgets/document-template/",
     "installUrl": "https://gristwidgets.com/widgets/document-template/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/document-template/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/document-template",
     "changes": [
+      {
+        "version": "0.19.0",
+        "date": "2026-12-28",
+        "text": "- A document set to US dollars in another country's language, French for example, shows its amounts in dollars, as Grist does. A widget wrote them in euros, and a form refused \"5 $\"."
+      },
       {
         "version": "0.18.0",
         "date": "2026-12-27",
@@ -232,11 +237,6 @@
         "version": "0.4.0",
         "date": "2026-12-23",
         "text": "- Security: a document no longer loads anything from the web, and a link in it is text, on screen and in the PDF. A template could send the row's cells to another site through such an address. If you pinned an earlier version, move to this one or to `v0`.\n- A formula (`<math>`) is text too, without its layout, which changes how it reads: a fraction ½ reads 12, and 10² reads 102. Write `1/2` and `10<sup>2</sup>` instead. In a drawing, a link inside an SVG `<text>` loses its words: take the link's tags out.\n- An image from the web is no longer shown, and the widget says so. To put your logo back, edit the template, place the cursor and choose \"Add an image\" (100 KB at most): the image is kept in the template. A logo repeated on each row goes once in the `<style>`, as a class's `content: url(…)`, not in the `{{#rows}}` section, where each row would hold its own copy."
-      },
-      {
-        "version": "0.3.2",
-        "date": "2026-12-23",
-        "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
       }
     ]
   },
@@ -265,12 +265,17 @@
     "columnsNote": "The rows compared are the ones the section shows: its filters choose them.",
     "accessNote": "`full`: a merge deletes rows and writes cells in every table that refers\nto them, and the report reads the column types from Grist's metadata.\n\nA merge that could lose what a cell hidden by the document's access rules\nholds is refused. But a column, a row or a table the rules hide whole never\nreaches the widget, which can't know it is there: a merge deletes what the\ndeleted rows hold in such a column, and empties the references to them in\nsuch a column, row or table (Grist refuses the merge when the rules also\nforbid changing these). In a document with such rules, let someone who sees\neverything merge.",
     "network": null,
-    "version": "0.18.0",
+    "version": "0.19.0",
     "path": "/widgets/duplicate-finder/",
     "installUrl": "https://gristwidgets.com/widgets/duplicate-finder/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/duplicate-finder/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/duplicate-finder",
     "changes": [
+      {
+        "version": "0.19.0",
+        "date": "2026-12-28",
+        "text": "- A document set to US dollars in another country's language, French for example, shows its amounts in dollars, as Grist does. A widget wrote them in euros, and a form refused \"5 $\".\n- A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example."
+      },
       {
         "version": "0.18.0",
         "date": "2026-12-27",
@@ -290,11 +295,6 @@
         "version": "0.4.1",
         "date": "2026-12-23",
         "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
-      },
-      {
-        "version": "0.4.0",
-        "date": "2026-12-22",
-        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- Counts of one read as they should: \"1 group of duplicates\", \"1 row deleted\", \"1 blank cell of row 3 is filled\", \"1 reference in Orders moves to row 3\". In French, zero takes the singular too (\"0 ligne\"). These counts are written the way your language writes numbers (\"1,000\", \"1 000\").\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
       }
     ]
   },
@@ -323,12 +323,17 @@
     "columnsNote": null,
     "accessNote": "`full`: it uploads files to the document, writes the row's attachments\ncell, saves its limits in the widget's options, and reads the files'\nnames from Grist's attachments table or, for a person whom a document with\naccess rules doesn't let read it, one file at a time.",
     "network": null,
-    "version": "0.18.0",
+    "version": "0.19.0",
     "path": "/widgets/file-uploader/",
     "installUrl": "https://gristwidgets.com/widgets/file-uploader/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/file-uploader/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/file-uploader",
     "changes": [
+      {
+        "version": "0.19.0",
+        "date": "2026-12-28",
+        "text": "- A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example."
+      },
       {
         "version": "0.18.0",
         "date": "2026-12-27",
@@ -348,11 +353,6 @@
         "version": "0.3.1",
         "date": "2026-12-23",
         "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
-      },
-      {
-        "version": "0.3.0",
-        "date": "2026-12-22",
-        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- While files upload, the message reads \"Uploading 1 file…\" or \"Uploading 3 files…\", not \"file(s)\".\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
       }
     ]
   },
@@ -361,7 +361,7 @@
     "title": "Gantt chart",
     "category": "planning",
     "categoryLabel": "Planning",
-    "status": "beta",
+    "status": "stable",
     "access": "full",
     "saved": true,
     "description": "Tasks on a timeline, grouped and in rows; drag a bar to move it, or its ends to change its dates.",
@@ -430,12 +430,17 @@
     "columnsNote": "A row without a start or an end date it can read, or that ends before it\nstarts, is not shown; the header says how many. Without a Group column, the\nrows have no headings.",
     "accessNote": "`full`: moving a bar writes the row's dates, the side panel writes and\ndeletes the task's row, and the Choice colours and the form's fields are\nread from the columns' settings, which only full access reads. A row's\nfiles, in the panel, are read from and added to the document's own server,\nwith a short-lived access token Grist gives a widget with full access. These\nare the widget's only network calls; saved in the document, it also asks our\nsite whether a newer version is out.",
     "network": null,
-    "version": "0.18.0",
+    "version": "0.19.0",
     "path": "/widgets/gantt/",
     "installUrl": "https://gristwidgets.com/widgets/gantt/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/gantt/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/gantt",
     "changes": [
+      {
+        "version": "0.19.0",
+        "date": "2026-12-28",
+        "text": "- An attached picture the browser can't draw (a TIFF, a damaged file) shows as a file with its type, not as a broken image.\n- A column renamed in Grist, or given another type, while a widget is open is followed at once: its field in a form no longer turns empty, and the first screen no longer refuses it.\n- A document set to US dollars in another country's language, French for example, shows its amounts in dollars, as Grist does. A widget wrote them in euros, and a form refused \"5 $\".\n- A bar, or its end, let go quickly no longer shows dates that weren't saved: on a slow computer, the chart could show the new dates while the document kept others, without a word. What the bar shows once you let go is what is written; after Escape, it goes back.\n- A bar moved while someone else changes the same task no longer writes over dates you haven't seen: the chart says so and shows theirs, and **Keep mine** puts yours back in one click. After a task is deleted, a line at the foot of the chart says that Grist's Undo brings it back.\n- In a browser on WebKit, Safari's engine, a bar, or its start, dragged over the names no longer makes the chart scroll by itself, taking the bar weeks too far.\n- In a narrow section, the panel that opens a row takes the whole width.\n- A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example."
+      },
       {
         "version": "0.18.0",
         "date": "2026-12-27",
@@ -455,11 +460,6 @@
         "version": "0.7.3",
         "date": "2026-12-23",
         "text": "- The dots that mark each group are five distinct colours (blue, orange, teal, violet, magenta), in the light theme and in the dark one. Before, they were five greys. A group from a Choice column keeps its colour in Grist.\n- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter."
-      },
-      {
-        "version": "0.7.2",
-        "date": "2026-12-22",
-        "text": "- In the task panel, a field that can't be edited (a formula, a list of references, attachments) reads as its column shows it: a date as your language writes it (a date and time on the column's clock), a reference as the row it points to, an attachment as its file's name. Before, it showed what Grist stores: a number for a date, a row number for a reference.\n- If Grist refuses to give the table's columns again while a task opens, the chart keeps its colours and the panel its fields.\n- A cell left as it was never blocks Save: text in a number column (\"n/a\") no longer keeps the other fields of its row from being saved.\n- Text in a date and time column (\"soon\") no longer stops the widget when the task panel opens on its row."
       }
     ]
   },
@@ -516,12 +516,17 @@
     "columnsNote": "Grouped by a reference column, a group is named by what the column shows.",
     "accessNote": "`read table`: it only reads the rows, and filters the linked widgets.\nThe chosen total is saved in the widget's options, which needs no more.",
     "network": null,
-    "version": "0.18.0",
+    "version": "0.19.0",
     "path": "/widgets/grouped-view/",
     "installUrl": "https://gristwidgets.com/widgets/grouped-view/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/grouped-view/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/grouped-view",
     "changes": [
+      {
+        "version": "0.19.0",
+        "date": "2026-12-28",
+        "text": "- A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example."
+      },
       {
         "version": "0.18.0",
         "date": "2026-12-27",
@@ -541,11 +546,6 @@
         "version": "0.5.0",
         "date": "2026-12-23",
         "text": "- The total you choose (sum, average, minimum or maximum) can be kept: save the widget in Grist, as for its other settings, and it opens on that total. Before, it went back to the sum each time.\n- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter."
-      },
-      {
-        "version": "0.4.0",
-        "date": "2026-12-22",
-        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- A count of one reads \"1 row\", not \"1 rows\", and so do the buttons that show more rows, groups or columns (\"Show 1 more row\").\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
       }
     ]
   },
@@ -554,7 +554,7 @@
     "title": "Kanban board",
     "category": "visualisation",
     "categoryLabel": "Visualisation",
-    "status": "beta",
+    "status": "stable",
     "access": "full",
     "saved": true,
     "description": "Move cards between status columns by dragging, or with the arrow keys.",
@@ -641,12 +641,17 @@
     "columnsNote": null,
     "accessNote": "`full`: moving a card writes its Status (and its Position and Lane, when mapped), and the column order is saved in\nthe widget's options. Adding a column on a Choice Status adds the choice to\nthat column. Cards are added, edited and deleted from the board, each a row\nof the table. A row's files, in the panel, are read from and added to the\ndocument's own server, with a short-lived access token Grist gives a widget\nwith full access. These are the widget's only network calls; saved in the\ndocument, it also asks our site whether a newer version is out.",
     "network": null,
-    "version": "0.18.0",
+    "version": "0.19.0",
     "path": "/widgets/kanban-board/",
     "installUrl": "https://gristwidgets.com/widgets/kanban-board/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/kanban-board/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/kanban-board",
     "changes": [
+      {
+        "version": "0.19.0",
+        "date": "2026-12-28",
+        "text": "- An attached picture the browser can't draw (a TIFF, a damaged file) shows as a file with its type, not as a broken image.\n- Status renamed in Grist while the board is open no longer hides the board's empty columns, nor stops its cards from moving when it is a Reference.\n- A column renamed in Grist, or given another type, while a widget is open is followed at once: its field in a form no longer turns empty, and the first screen no longer refuses it.\n- A document set to US dollars in another country's language, French for example, shows its amounts in dollars, as Grist does. A widget wrote them in euros, and a form refused \"5 $\".\n- A card moved just after someone else moved it, before your board shows it, no longer undoes their move without a word: the card shows where they put it, a line under the board says so, and **Keep mine** makes your move all the same. On a slow connection, a card moved several columns with quick key presses stops where you leave it, not a column short.\n- A card that someone else moves while you hold it with the mouse no longer undoes their move without a word when you let go: it shows where they put it, with **Keep mine**. Picked up with the keyboard, it is no longer picked up once they have moved it.\n- A chosen card can be picked up again by the middle of its top: its actions, \"Move to…\" now an icon that opens the same list, take the corner only. With a search or a filter on, a column and a lane say how many cards they show of how many they hold: \"1 of 6\".\n- In a narrow section, the panel that opens a row takes the whole width.\n- A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example."
+      },
       {
         "version": "0.18.0",
         "date": "2026-12-27",
@@ -666,11 +671,6 @@
         "version": "0.16.6",
         "date": "2026-12-23",
         "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
-      },
-      {
-        "version": "0.16.5",
-        "date": "2026-12-22",
-        "text": "- In a card's panel, a field that can't be edited (a formula, a list of references, attachments) reads as its column shows it: a date as your language writes it (a date and time on the column's clock), a reference as the row it points to, an attachment as its file's name. Before, it showed what Grist stores: a number for a date, a row number for a reference.\n- A cell left as it was never blocks Save: text in a number column (\"n/a\") no longer keeps the other fields of its row from being saved.\n- Text in a date and time column (\"soon\") no longer stops the widget when a card's panel opens on its row.\n- If Grist refuses to give the table's columns again, a card's panel keeps the fields it had."
       }
     ]
   },
@@ -710,12 +710,17 @@
     "columnsNote": "The rows are the ones the section shows: its filters choose them. The\nplaceholders can name any column of the table the person can read (the\ndocument's access rules apply), hidden from the section or not: Grist sends\na mapped widget only its mapped columns, so the widget reads the others from\nthe table. A reference shows the text of its column, as in the table.",
     "accessNote": "`full`: the Sent column is written, and the placeholders' columns that\naren't mapped are read from the table itself, which both need full access.",
     "network": null,
-    "version": "0.18.0",
+    "version": "0.19.0",
     "path": "/widgets/mail-merge/",
     "installUrl": "https://gristwidgets.com/widgets/mail-merge/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/mail-merge/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/mail-merge",
     "changes": [
+      {
+        "version": "0.19.0",
+        "date": "2026-12-28",
+        "text": "- A document set to US dollars in another country's language, French for example, shows its amounts in dollars, as Grist does. A widget wrote them in euros, and a form refused \"5 $\"."
+      },
       {
         "version": "0.18.0",
         "date": "2026-12-27",
@@ -735,11 +740,6 @@
         "version": "0.4.2",
         "date": "2026-12-23",
         "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
-      },
-      {
-        "version": "0.4.1",
-        "date": "2026-12-22",
-        "text": "- Nothing changes in how it works. The code that writes a cell as text (a number or a date as your language writes them) now comes from the SDK the widget is built with."
       }
     ]
   },
@@ -814,7 +814,7 @@
     "columnsNote": "The mode follows the mapping: points when Latitude and Longitude are\nmapped, otherwise countries when Country is.",
     "accessNote": "`read table`: it reads the rows and moves the selection.",
     "network": "The base map's tiles and fonts come from CARTO's basemaps\n(`basemaps.cartocdn.com`), mapcn's default: the widget's only network\ncalls. On a network that blocks them, the widget draws its points or its\ncountries without a base map. The countries' shapes are Natural Earth's\n(public domain), served with the widget.",
-    "version": "0.18.0",
+    "version": "0.19.0",
     "path": "/widgets/map/",
     "installUrl": "https://gristwidgets.com/widgets/map/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/map/v0/",
@@ -899,7 +899,7 @@
     "columnsNote": "The mode follows the mapping: rows mode when From and To are mapped,\notherwise cell mode.",
     "accessNote": "`read table`: it only reads.",
     "network": null,
-    "version": "0.18.0",
+    "version": "0.19.0",
     "path": "/widgets/mermaid-diagram/",
     "installUrl": "https://gristwidgets.com/widgets/mermaid-diagram/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/mermaid-diagram/v0/",
@@ -954,15 +954,20 @@
         "use": "the columns the form shows, in this order. Up to version 0.3.0, map at least one; from 0.4.0, with none mapped, the form shows every column of the table, chosen and ordered in the widget's settings"
       }
     ],
-    "columnsNote": "Each field takes its type, label, choices and referenced table from its\nGrist column, read with `listColumns`, and again after each write: Grist\ngives a new column its type with its first value.\n\n| Grist type | Field |\n| --- | --- |\n| Text, Any | a text box, of several lines when the column wraps or the text has several |\n| Numeric, Int | a box, read as Grist's own cell reads what is typed: in the document's locale, with or without a currency or a percent sign |\n| Bool | a switch |\n| Date | a date picker |\n| DateTime | a date and time picker, in the column's time zone |\n| Choice | a list of the column's choices |\n| ChoiceList | a toggle for each of the column's choices |\n| Ref | a list of the referenced table's rows, by the column they show |\n| Attachments | the row's files, added and removed |\n| RefList, formula columns | shown, not editable |",
+    "columnsNote": "Each field takes its type, label, choices and referenced table from its\nGrist column, read with `listColumns`, and again after each write (Grist\ngives a new column its type with its first value) and when the rows show that\none was renamed, or that its cells are of another kind.\n\n| Grist type | Field |\n| --- | --- |\n| Text, Any | a text box, of several lines when the column wraps or the text has several |\n| Numeric, Int | a box, read as Grist's own cell reads what is typed: in the document's locale, with or without a currency or a percent sign |\n| Bool | a switch |\n| Date | a date picker |\n| DateTime | a date and time picker, in the column's time zone |\n| Choice | a list of the column's choices |\n| ChoiceList | a toggle for each of the column's choices |\n| Ref | a list of the referenced table's rows, by the column they show |\n| Attachments | the row's files, added and removed |\n| RefList, formula columns | shown, not editable |",
     "accessNote": "`full`: it writes the row, and reading the columns' types, choices and\nreferenced tables needs Grist's metadata tables, which only full access\nreads. A row's files are read from, and added to, the document's own\nserver, with a short-lived access token Grist gives a widget with full\naccess. These are the widget's only network calls; saved in the document, it\nalso asks our site whether a newer version is out.",
     "network": null,
-    "version": "0.18.0",
+    "version": "0.19.0",
     "path": "/widgets/record-editor/",
     "installUrl": "https://gristwidgets.com/widgets/record-editor/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/record-editor/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-editor",
     "changes": [
+      {
+        "version": "0.19.0",
+        "date": "2026-12-28",
+        "text": "- An attached picture the browser can't draw (a TIFF, a damaged file) shows as a file with its type, not as a broken image.\n- A column renamed in Grist, or given another type, while a widget is open is followed at once: its field in a form no longer turns empty, and the first screen no longer refuses it.\n- A document set to US dollars in another country's language, French for example, shows its amounts in dollars, as Grist does. A widget wrote them in euros, and a form refused \"5 $\".\n- Save waits for every file on its way. If you left a row while a large file was uploading, came back to it and added a small one, Save was offered as soon as the small one arrived: pressed then, it saved the row without the large file, and nothing said so.\n- A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example."
+      },
       {
         "version": "0.18.0",
         "date": "2026-12-27",
@@ -982,11 +987,6 @@
         "version": "0.4.1",
         "date": "2026-12-23",
         "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
-      },
-      {
-        "version": "0.4.0",
-        "date": "2026-12-22",
-        "text": "- Fields no longer has to be mapped. With no column mapped to Fields, the form shows every column of the table, and Save writes only the cells you changed.\n- In that mode the settings (Grist's \"Open configuration\") have a \"Form\" section: hide a field or move it up or down, for everyone using the document.\n- A document that maps columns to Fields keeps its form: the mapping decides which fields show, and the settings say so.\n- A field that can't be edited reads as its column shows it: a formula of type Date or DateTime as your language writes dates (a date and time on the column's clock), attachments as their files' names. With no column mapped, a reference reads as the row it points to.\n- A cell left as it was never blocks Save: text in a number column (\"n/a\") no longer keeps the other fields of its row from being saved.\n- Text in a date and time column (\"soon\") no longer stops the widget when the form opens on its row."
       }
     ]
   },
@@ -1033,12 +1033,17 @@
     "columnsNote": null,
     "accessNote": "`read table`: it only reads the rows and moves the selection.",
     "network": null,
-    "version": "0.18.0",
+    "version": "0.19.0",
     "path": "/widgets/record-selector/",
     "installUrl": "https://gristwidgets.com/widgets/record-selector/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/record-selector/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-selector",
     "changes": [
+      {
+        "version": "0.19.0",
+        "date": "2026-12-28",
+        "text": "- A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example."
+      },
       {
         "version": "0.18.0",
         "date": "2026-12-27",
@@ -1058,11 +1063,6 @@
         "version": "0.3.2",
         "date": "2026-12-23",
         "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
-      },
-      {
-        "version": "0.3.1",
-        "date": "2026-12-22",
-        "text": "- While searching, \"35 of 1,200 rows\" and \"Showing the first 200 of 1,200 matching rows\" write their counts the way your language writes numbers, as they already did when nothing is searched."
       }
     ]
   },
@@ -1081,12 +1081,17 @@
     "columnsNote": "None: the widget reads the whole document, whatever its section shows.",
     "accessNote": "`full`: the columns, their types and formulas are in Grist's metadata\ntables, which a widget reads with full access. It writes nothing.",
     "network": null,
-    "version": "0.18.0",
+    "version": "0.19.0",
     "path": "/widgets/schema-viewer/",
     "installUrl": "https://gristwidgets.com/widgets/schema-viewer/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/schema-viewer/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/schema-viewer",
     "changes": [
+      {
+        "version": "0.19.0",
+        "date": "2026-12-28",
+        "text": "- A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example."
+      },
       {
         "version": "0.18.0",
         "date": "2026-12-27",
@@ -1106,11 +1111,6 @@
         "version": "0.3.1",
         "date": "2026-12-23",
         "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
-      },
-      {
-        "version": "0.3.0",
-        "date": "2026-12-22",
-        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- The summary reads \"1 table\" and \"1 reference\" when there is one of them.\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
       }
     ]
   },
@@ -1158,12 +1158,17 @@
     "columnsNote": null,
     "accessNote": "`full`: it uploads the image to the document and writes the row.",
     "network": null,
-    "version": "0.18.0",
+    "version": "0.19.0",
     "path": "/widgets/signature-pad/",
     "installUrl": "https://gristwidgets.com/widgets/signature-pad/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/signature-pad/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/signature-pad",
     "changes": [
+      {
+        "version": "0.19.0",
+        "date": "2026-12-28",
+        "text": "- A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example."
+      },
       {
         "version": "0.18.0",
         "date": "2026-12-27",
@@ -1183,11 +1188,6 @@
         "version": "0.3.1",
         "date": "2026-12-23",
         "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
-      },
-      {
-        "version": "0.3.0",
-        "date": "2026-12-22",
-        "text": "- The messages around the widget (alerts, the column mapping's notices, the settings' \"Back to widget\") are in French too when your browser prefers French.\n- The page shown when a pinned version's address is opened outside Grist now says such a version never gets a fix, and which address to use instead.\n- Updated libraries (icons, styles, the build): no change in how it works."
       }
     ]
   }

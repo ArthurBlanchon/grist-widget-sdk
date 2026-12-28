@@ -231,10 +231,7 @@ parseGristInput({ type: "DateTime:Europe/Paris" }, "2026-03-16 14:30") // a Date
 ```
 
 - **A number** has the document's separators, digits, percent sign and
-  parentheses, and the currency of the column or the document. Grist gives a
-  widget US dollars both for a document set to them and for one that names no
-  currency: the locale's currency is read then. To read dollars in another
-  country's locale, set them on the column.
+  parentheses, and the currency of the column or the document.
 - **A date** is read as the browser's date box gives it (`2026-03-16`), then in
   the column's format, then with its month in English words. `3/4/2026` in a
   column with no format of its own isn't guessed: `notDate`. Its value is the
@@ -250,9 +247,12 @@ says that Grist would store the value but not as one its formulas can use:
 `integerOutOfRange` past 32 bits, `dateOutOfRange` before the year 1 or after 9999.
 
 Grist writes the document's locale and currency in the widget's address, so
-they are known at once, at any access level. A widget [saved in the
+they are known at once, at any access level. But it writes US dollars both for
+a document set to them and for one that names no currency: the locale's
+currency is taken until `listColumns()`, which needs full access, has read the
+document. A widget [saved in the
 document](/docs/sdk/guide/saved-in-the-document) has no address:
-`listColumns()` reads them there, with the columns. Give `settings`
+`listColumns()` reads both there. Give `settings`
 (`{ locale: "fr-FR", currency: "EUR" }`) to read text for another document.
 Where they aren't known (outside Grist, or `settings` is `null`), only a
 number as code writes it is read, `1234.5`: a separator is refused, never
@@ -293,7 +293,7 @@ const { locale, timezone } = gristDocumentSettings() ?? {}
 const today = new Intl.DateTimeFormat(locale, { timeZone: timezone, dateStyle: "long" }).format(new Date())
 ```
 
-When the document names no currency, or US dollars, `currency` is the
-locale's own: Grist tells a widget the same for both. The function gives
-`null` outside Grist, and in a widget [saved in the document](/docs/sdk/guide/saved-in-the-document) until
-its first `listColumns()`, which takes full access.
+When the document names no currency, `currency` is the locale's own. In a
+document set to US dollars it is too, until the first `listColumns()`, which
+takes full access. The function gives `null` outside Grist, and in a widget
+[saved in the document](/docs/sdk/guide/saved-in-the-document) until that same call.

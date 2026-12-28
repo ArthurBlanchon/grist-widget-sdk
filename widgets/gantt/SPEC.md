@@ -88,10 +88,11 @@ theme, set by the SDK, about 1 KB.
   around the same date.
 - **AC-8** Given a write that Grist refuses, the widget shows the error until
   another bar is chosen, and the bar goes back where it was; a bar already
-  moved again stays there, and only its last move is answered for. Over dates that
-  someone else has just changed and the chart doesn't show yet, nothing is
-  written: the chart shows theirs and says so at its foot, where "Keep mine"
-  writes the person's own over them (the shared frame's, proved there).
+  moved again stays there, and only its last move is answered for. Over dates
+  that someone else has changed since the mouse took the bar, nothing is
+  written: the bar follows the mouse until it lets go, then shows theirs, and
+  the chart says so at its foot, where "Keep mine" writes the person's own over
+  them (the shared frame's, proved there).
 - **AC-9** Given a browser that prefers French, the widget's text and the
   timeline's dates are in French.
 - **AC-10** Given a title that is HTML, it is shown as text.

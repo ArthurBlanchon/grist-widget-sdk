@@ -195,6 +195,10 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
     return () => page.removeEventListener("pointerenter", enter)
   }, [again])
   const known = useTableColumns(w.listColumns, w.currentTableId, `${opened?.id} ${entered} ${Object.keys(w.records?.[0]?.cells ?? {})}`)
+  // Grist sends the rows of a column just renamed, or just mapped, before the page can read what it is: until then, those of before stay.
+  const [sent, setSent] = useState({ records: w.records, mappings: w.mappings })
+  const unread = known.reading && Object.keys(w.records?.[0]?.cells ?? {}).some((colId) => !known.columns.has(colId))
+  if (!unread && (sent.records !== w.records || sent.mappings !== w.mappings)) setSent({ records: w.records, mappings: w.mappings })
 
   // The columns the code asked for and didn't find, "Orders.Delivery"; and those a person chose in their place.
   const [missed, setMissed] = useState<ReadonlySet<string>>(new Set())
@@ -207,23 +211,26 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
   const own = w.currentTableId ?? ""
   const [main, whole] = useMemo(() => {
     const make = (tableId: string, raw: typeof w.records, columns: Source["columns"]) => {
-      const declared = tableId === own ? w.mappings : NO_COLUMNS
+      const declared = tableId === own ? sent.mappings : NO_COLUMNS
       const source: Source = { tableId, columns: columnsAs(tableId, columns, instead, declared), declared }
       // One that is declared and not mapped may be optional: read, it is empty.
       return { source, rows: raw && rowsOf(raw, source, held, (name) => Object.hasOwn(declared, name) || miss(tableId, name)) }
     }
-    return [make(own, w.records, known.columns), new Map(Object.entries(read).map(([tableId, { rows, columns }]) => [tableId, make(tableId, rows as typeof w.records, columns)]))] as const
-  }, [read, own, w.records, w.mappings, known.columns, instead, held, miss])
+    return [make(own, sent.records, known.columns), new Map(Object.entries(read).map(([tableId, { rows, columns }]) => [tableId, make(tableId, rows as typeof w.records, columns)]))] as const
+  }, [read, own, sent, known.columns, instead, held, miss])
   /** All the rows of a table, null until they are read. */
   const at = (tableId: string) => whole.get(tableId) ?? { source: { tableId, columns: new Map<string, GristColumnInfo>(), declared: NO_COLUMNS }, rows: null }
+  // What a change is written over, whatever was drawn when it began: a column may have been renamed since, or another mapped.
+  const present = useRef({ main, whole })
+  useEffect(() => void (present.current = { main, whole }))
   /** The rows of a table that are known: the section's, where the heart asked for no more. */
-  const knownOf = (tableId: string) => at(tableId).rows ?? (tableId === own ? main.rows : null) ?? NO_ROWS
+  const knownOf = (tableId: string, tables = { main, whole }) => tables.whole.get(tableId)?.rows ?? (tableId === own ? tables.main.rows : null) ?? NO_ROWS
   const rows = main.rows ?? NO_ROWS
   // Those the rows have: Grist sends a section's visible columns, or those the widget maps.
   const columns = useMemo(() => {
-    const has = rows[0]?.cells ?? (Object.keys(w.mappings).length ? w.mappings : null)
+    const has = rows[0]?.cells ?? (Object.keys(sent.mappings).length ? sent.mappings : null)
     return new Map([...main.source.columns].filter(([name]) => !has || Object.hasOwn(has, name)))
-  }, [rows, main, w.mappings])
+  }, [rows, main, sent.mappings])
   const [current, choose] = useCurrent(w.record?.id, w.records)
   // Grist tells of the section's changes at once: its table, read whole, follows them.
   useEffect(() => void again(own), [again, own, w.records])
@@ -259,12 +266,18 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
 
   const ops = (tableId: string) => (tableId === own ? w.table : w.getTable(tableId))
   const idOf = ({ columns }: Source, name: string) => columns.get(name)?.colId ?? name
+  /** The columns of a row's table as they are now. One that has lost its name since keeps the id it had. */
+  const sourceNow = (row: Row): Source => {
+    const was = sourceOf(row)
+    const { source } = (was.tableId === own ? present.current.main : present.current.whole.get(was.tableId)) ?? { source: was }
+    return { ...source, columns: new Map([...was.columns, ...source.columns]) }
+  }
   /** The values given as cells, by name; one its column doesn't take is refused here, in the words of a form. A column that is gone is left out, and the page says so. */
   const cellsOf = (source: Source, given: Values) =>
     Object.fromEntries(
       Object.entries(given).flatMap(([name, value]) => {
         if (!source.columns.has(name)) return miss(source.tableId, name) ?? []
-        const cell = cellOf(source, name, value, knownOf(source.tableId))
+        const cell = cellOf(source, name, value, knownOf(source.tableId, present.current))
         if (typeof cell === "string") throw new GristWriteError("invalid", [{ rowId: null, column: source.columns.get(name)!.label || name, message: g(cell) }])
         return [[name, cell as GristCell]]
       }),
@@ -314,17 +327,18 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
   }
   const create = (source: Source, cells: Readonly<Record<string, GristCell>>) => ops(source.tableId).create({ fields: byId(source, cells) }, { alert: false }).then((made) => [made].flat()[0]!.id)
   /** A row of the section from its cells, by their own column's id. */
-  const rowAs = (id: number, cells: Readonly<Record<string, GristCell>>) => rowsOf([{ id, cells }], main.source, [], () => {})[0]!
+  const rowAs = (id: number, cells: Readonly<Record<string, GristCell>>, source = main.source) => rowsOf([{ id, cells }], source, [], () => {})[0]!
   const none = () => rowFor(main.source, NO_ROWS, {}, () => {})
   /** Asks the widget's own rule, before a change of the heart's. */
   const allow = (row: Row, cells: Readonly<Record<string, GristCell>>) => {
-    const why = sourceOf(row).tableId === own && rule?.(row, rowAs(0, byId(main.source, cells)), knownOf(own))
+    const source = sourceNow(row)
+    const why = source.tableId === own && rule?.(row, rowAs(0, byId(source, cells), source), knownOf(own, present.current))
     if (why) throw new Ruled(why)
   }
   // What the document has in place of a cell the page wrote: what was there, where Grist refused it, or what a formula of its column made of it.
   const left = useRef(new WeakMap<GristCell, GristCell>())
   const put: FrameValue["put"] = async (row, given) => {
-    const source = sourceOf(row)
+    const source = sourceNow(row)
     const { tableId } = source
     allow(row, given)
     // The page's own: a row shown before Grist answers holds these very ones, not someone else's.
@@ -345,7 +359,7 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
     }
     const like = madeWith(row)
     // It may be there since, or on its way.
-    const there = like ? holding(knownOf(tableId), Object.keys(like), row) : row
+    const there = like ? holding(knownOf(tableId, present.current), Object.keys(like), row) : row
     if (there) {
       const id = numberOf(there)
       return hold({ tableId, id: typeof id === "number" ? id : there.id, cells }, async () => update(await id))
@@ -449,7 +463,7 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
     } catch (err) {
       if (!(err instanceof GristWriteError) || err.reason !== "conflict") throw err
       const theirs = new Map(err.cells.map(({ column, now }) => [column, now!]))
-      const seen = Object.entries(row.cells).map(([name, cell]) => [name, theirs.get(idOf(sourceOf(row), name)) ?? cell])
+      const seen = Object.entries(row.cells).map(([name, cell]) => [name, theirs.get(idOf(sourceNow(row), name)) ?? cell])
       const again = () => void change(() => putOrAsk({ ...row, cells: Object.fromEntries(seen) }, cells))
       setNote({ text: t("changed", { name: nameOf(row) }), refused: true, choices: [{ label: g("keepMine"), go: again }] })
       return false
@@ -471,7 +485,7 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
     add: (given) => add(source, given),
     write: (row, given) =>
       change(async () => {
-        const cells = cellsOf(sourceOf(row), given)
+        const cells = cellsOf(sourceNow(row), given)
         if (Object.keys(cells).length < Object.keys(given).length || !(row.id || madeWith(row))) return false
         return putOrAsk(row, cells)
       }).then(Boolean),

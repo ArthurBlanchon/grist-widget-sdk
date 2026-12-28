@@ -18,7 +18,8 @@
 //      Firefox, with --browser firefox);
 //   4. it passes when the widget renders past GristBoundary (none of its
 //      connecting / unavailable / error / "map your columns" screens left
-//      after the timeout) with no uncaught exception. Console errors are
+//      after the timeout) with no uncaught exception, each column renamed
+//      while it is open included. Console errors are
 //      reported, not failed on: they include services the widget calls;
 //      with --strict-console, an error logged from the widget's own origin
 //      fails it (a service's network failure comes from the service's).
@@ -611,6 +612,18 @@ async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, ti
           : { note: `not compared: this build didn't render (${state})` }
     }
 
+    // Each column renamed while the page is open, then named back: Grist sends the rows before the widget can read the columns again.
+    const asItWas = heard.uncaught.length
+    if (state === "rendered") {
+      const columns = `select tableId, colId from _grist_Tables_column c join _grist_Tables t on c.parentId = t.id where t.primaryViewId = ${viewId} and colId <> 'manualSort' and colId not like 'gristHelper%'`
+      for (const { fields: { tableId, colId } } of (await api("GET", `/api/docs/${docId}/sql?q=${encodeURIComponent(columns)}`)).records) {
+        for (const names of [[colId, `${colId}_renamed`], [`${colId}_renamed`, colId]]) {
+          await api("POST", `/api/docs/${docId}/apply`, [["RenameColumn", tableId, ...names]])
+          await page.waitForTimeout(300)
+        }
+      }
+    }
+
     result.console = await heard.console()
 
     // The widget as a document holds it: nothing answers at its address.
@@ -633,7 +646,7 @@ async function checkWidget({ browser, gristUrl, api, wsId, widgetDir, outDir, ti
     }
 
     if (state !== "rendered") result.reason = state
-    else if (heard.uncaught.length) result.reason = `uncaught: ${heard.uncaught[0]}`
+    else if (heard.uncaught.length) result.reason = `uncaught${asItWas ? "" : ", once a column was renamed"}: ${heard.uncaught[0]}`
     else if (strictConsole && result.console.length) result.reason = `console error: ${result.console[0]}`
     else if (a11y) result.reason = a11y
     else if (standardFailure) result.reason = standardFailure

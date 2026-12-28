@@ -80,6 +80,16 @@ async function typed(value: string, meanwhile?: () => void) {
   return box as HTMLInputElement
 }
 
+it("saves what was typed for a row that someone takes out of the view meanwhile, and never gives it to the next one", async () => {
+  const { emulator, rows } = framed(({ rows }) => <Box row={rows.find((row) => row.State !== "Absent")!} column="Hours" />)
+  fireEvent.change(await screen.findByLabelText("Hours, Ana"), { target: { value: "5" } })
+  act(() => emulator.mutate.updateRow("Presences", 1, { State: "Absent" }))
+  const next = await screen.findByLabelText("Hours, Bea")
+  expect(next).toHaveProperty("value", "7")
+  fireEvent.blur(next)
+  await waitFor(() => expect(rows()).toMatchObject([{ Hours: 5 }, { Hours: 7 }]))
+})
+
 it("asks before it writes over someone else's value, and one click takes theirs", async () => {
   const { emulator, rows } = framed(({ rows }) => <Box row={rows[0]!} column="Hours" />)
   const box = await typed("5", () => emulator.mutate.updateRow("Presences", 1, { Hours: 6 }))
@@ -228,7 +238,7 @@ async function mapped(heart: (props: Heart) => ReactNode, mappings: Record<strin
     },
   })
   emulator.setColumnMappings(mappings)
-  return { rows: () => emulator.state.tables.get("Tasks")!.rows }
+  return { emulator, rows: () => emulator.state.tables.get("Tasks")!.rows }
 }
 
 it("never takes a column of the table for the declared one of that name that nobody mapped", async () => {
@@ -252,6 +262,47 @@ it("calls a row by the first column the widget declares, and leaves the table's 
   expect(await screen.findByLabelText("Kind")).toHaveProperty("value", "Not it")
   // Grist sends a widget the columns it maps alone: the page doesn't ask for the others.
   expect(screen.queryByText(/needs the column/)).toBeNull()
+})
+
+it("follows a declared column that is renamed, mapped to another, then deleted, a row kept from before too", async () => {
+  const seen: string[] = []
+  let kept: Heart["rows"][number]
+  const { emulator, rows } = await mapped(
+    ({ rows, write }) => {
+      const row = rows[0]!
+      seen.push(`${row.Who}, ${row.cells.Who!.kind}`)
+      return (
+        <>
+          <button onClick={() => void (kept = row)}>{`take ${row.Who || "nobody"}`}</button>
+          <button onClick={() => void write(kept, { Who: `${kept.Who}!` })}>drop</button>
+        </>
+      )
+    },
+    { Title: "Task", Who: "Owner" },
+  )
+  // Grist sends the rows and the new mapping before the page can read the table's columns again.
+  const become = (action: unknown[], Who: string | null) =>
+    act(() => {
+      emulator.apply([action])
+      emulator.setColumnMappings({ Title: "Task", Who } as Record<string, string>)
+    })
+  fireEvent.click(await screen.findByText("take Ana"))
+  become(["RenameColumn", "Tasks", "Owner", "Boss"], "Boss")
+  await later(300)
+  expect(new Set(seen)).toEqual(new Set(["Ana, text"]))
+  fireEvent.click(screen.getByText("drop"))
+  fireEvent.click(await screen.findByText("take Ana!"))
+  expect(rows()[0]).toMatchObject({ Boss: "Ana!" })
+
+  become(["UpdateRecord", "Tasks", 1, { Notes: "" }], "Notes")
+  await screen.findByText("take nobody")
+  fireEvent.click(screen.getByText("drop"))
+  await screen.findByRole("button", { name: "Keep mine" })
+  expect(rows()[0]).toMatchObject({ Boss: "Ana!", Notes: "" })
+
+  become(["RemoveColumn", "Tasks", "Notes"], null)
+  await later(300)
+  expect(seen.at(-1)).toBe("undefined, empty")
 })
 
 it("gives a column mapped to two names under both", async () => {

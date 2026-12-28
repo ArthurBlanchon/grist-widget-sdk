@@ -114,6 +114,9 @@ function Chart({ rows: records, columns, options, open }: Heart<typeof settings.
 
   const labels = useMemo(() => ({ today: t("today"), week: (n: number) => t("week", { n }) }), [t])
   const rowOf = (id: string) => records.find((row) => row.id === Number(id))!
+  // The row of the bar the mouse holds, as it was when it took it: what someone changes meanwhile is never written over.
+  const taken = useRef<Row>(undefined)
+  const take = (id: string) => void (taken.current = rowOf(id))
   // Where each bar was last moved to.
   const last = useRef(new Map<string, Date>())
   /** A bar moved or resized: its row's Start and End, as the days it now covers. Refused, it goes back, and the reason is above the chart until another is chosen; not where it has been moved again meanwhile. */
@@ -121,7 +124,7 @@ function Chart({ rows: records, columns, options, open }: Heart<typeof settings.
     setError(null)
     say(null)
     last.current.set(id, start)
-    return putOrAsk(rowOf(id), { Start: { kind: "date", value: toGristDay(start) }, End: { kind: "date", value: toGristDay(end) } }).catch(
+    return putOrAsk(taken.current!, { Start: { kind: "date", value: toGristDay(start) }, End: { kind: "date", value: toGristDay(end) } }).catch(
       (err) => last.current.get(id) === start && setError(t("saveFailed", { error: gristErrorText(err) })),
     )
   }
@@ -175,7 +178,7 @@ function Chart({ rows: records, columns, options, open }: Heart<typeof settings.
                 <GanttVirtualRows rows={virtualRows}>
                   {(i, view) => {
                     const row = rows[i]!
-                    return row.kind === "group" ? <GanttFeatureListGroupHeader /> : <GanttFeatureRow features={row.sequence.features} onMove={move} onOpen={show} visible={view} />
+                    return row.kind === "group" ? <GanttFeatureListGroupHeader /> : <GanttFeatureRow features={row.sequence.features} onTake={take} onMove={move} onOpen={show} visible={view} />
                   }}
                 </GanttVirtualRows>
               </GanttFeatureList>

@@ -29,7 +29,17 @@ const WRITTEN = ["number", "int", "text", "longText", "choice"]
  * read-only, a field the settings or the heart say is read-only) is shown.
  * `ask` gives the question the page asks before it writes this value, if any.
  */
-export function Box({ row, column: name, readOnly: locked, ask, className }: { row: Row; column: string; readOnly?: boolean; ask?: (value: unknown) => string | false | null | undefined; className?: string }) {
+export function Box(props: BoxProps) {
+  const { id } = props.row
+  // Another row in the place of the one before, deleted or filtered out, has a box of its own: what is typed never goes to it. A row just made keeps its box as it gets its number.
+  const [of, setOf] = useState({ id, nth: 0 })
+  if (of.id !== id) setOf({ id, nth: of.id > 0 ? of.nth + 1 : of.nth })
+  return <CellBox key={of.nth} {...props} />
+}
+
+type BoxProps = { row: Row; column: string; readOnly?: boolean; ask?: (value: unknown) => string | false | null | undefined; className?: string }
+
+function CellBox({ row, column: name, readOnly: locked, ask, className }: BoxProps) {
   const frame = use(Frame)!
   const { readOnly, widgetOptions } = useGrist()
   const t = useMessages(formMessages)
@@ -112,6 +122,10 @@ export function Box({ row, column: name, readOnly: locked, ask, className }: { r
   }
   // One at a time: the next is written over what the one before has saved.
   const save = (aloud = true, sure = false) => (sending.current = sending.current.then(() => send(aloud, sure)))
+  // Taken away while someone types, its row deleted or out of the filter by another's change, the box is left too.
+  const leave = useRef(save)
+  useEffect(() => void (leave.current = save))
+  useEffect(() => () => void leave.current(), [])
   useLeaving(() => void save(false), field && LISTS.includes(field.kind) ? undefined : draft?.value)
 
   if (!field) return null

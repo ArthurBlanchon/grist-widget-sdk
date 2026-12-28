@@ -75,15 +75,19 @@ const rowOf = (emulator: { state: { tables: Map<string, { rows: Record<string, u
   emulator.state.tables.get("Table1")!.rows.find((r) => r.id === id)
 /** Where Survey's bar is on the timeline, in pixels. */
 const left = () => parseInt(place("Survey").style.left)
-/** Drags a bar, or its end: a week is 100 px on the Weeks scale. */
-function drag(target: Element, from: number, to: number) {
+/** Takes a bar, or its end, along: a week is 100 px on the Weeks scale. */
+function hold(target: Element, from: number, to: number) {
   const move = (clientX: number) => fireEvent.mouseMove(document, { clientX, clientY: 10 })
   move(from)
   fireEvent.mouseDown(target, { button: 0, clientX: from, clientY: 10 })
   move(from + Math.sign(to - from) * 11)
   move(to)
   move(to)
-  fireEvent.mouseUp(document, { clientX: to, clientY: 10 })
+}
+const letGo = (at: number) => fireEvent.mouseUp(document, { clientX: at, clientY: 10 })
+function drag(target: Element, from: number, to: number) {
+  hold(target, from, to)
+  letGo(to)
 }
 
 describe("Gantt chart", () => {
@@ -202,6 +206,21 @@ describe("Gantt chart", () => {
     drag(bar("Survey"), 550, 650)
     await waitFor(() => expect(rowOf(emulator, 1)!.Start).toBe(day(3, 16)))
     expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("AC-8 follows the mouse alone while it holds a bar, and writes nothing over dates that someone changes meanwhile", async () => {
+    const { emulator } = setup()
+    await findBar("Survey")
+    const before = left()
+    hold(bar("Survey"), 450, 550)
+    const theirs = { Start: day(3, 16), End: day(3, 20) }
+    act(() => void emulator.mutate.updateRow("Table1", 1, { ...theirs, Title: "Survey, again" }))
+    await findBar("Survey, again")
+    expect(left() - before).toBe(100)
+    letGo(550)
+    await screen.findByRole("button", { name: "Keep mine" })
+    expect(rowOf(emulator, 1)).toMatchObject(theirs)
+    expect(left() - before).toBe(200)
   })
 
   it("AC-5 puts the bar back when a formula of the document puts its dates back", async () => {

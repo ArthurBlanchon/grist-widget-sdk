@@ -155,7 +155,7 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   cells changed, and only them. Escape or Cancel closes it without writing.
   It stays on its card, under the title it opened with, when another row is
   selected in Grist, or none; once the card is deleted, or hidden from the
-  person, it says so.
+  person, it says so. A column renamed in Grist meanwhile keeps its field.
 - **AC-21** Given a column, "Add a card" at its foot takes a title and adds
   a row with that title and the column's status, at the column's end when
   Position is mapped. The new card is selected, and the box stays open for
@@ -225,7 +225,8 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   when the reference shows no column, or one the person can't read. The
   columns take the theme's colours in turn, as a table has no colours. When
   that table can't be read, the board says so: its cards show, and none can
-  be added or change column.
+  be added or change column. Status renamed in Grist with the board open
+  changes none of this.
 - **AC-35** Given the card form's fields in the widget's settings, each with
   a switch and arrows to move it up or down, the panel shows the fields
   switched on, in that order: the saved order first, then the table's other

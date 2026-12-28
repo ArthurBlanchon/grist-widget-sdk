@@ -33,8 +33,9 @@ its panel, Data): while its section follows none, it says so.
 | Fields | Any, several columns | no | the columns the form shows, in this order. Up to version 0.3.0, map at least one; from 0.4.0, with none mapped, the form shows every column of the table, chosen and ordered in the widget's settings |
 
 Each field takes its type, label, choices and referenced table from its
-Grist column, read with `listColumns`, and again after each write: Grist
-gives a new column its type with its first value.
+Grist column, read with `listColumns`, and again after each write (Grist
+gives a new column its type with its first value) and when the rows show that
+one was renamed, or that its cells are of another kind.
 
 | Grist type | Field |
 | --- | --- |

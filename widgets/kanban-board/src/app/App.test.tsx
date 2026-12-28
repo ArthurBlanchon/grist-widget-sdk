@@ -322,6 +322,15 @@ describe("Kanban board", () => {
     expect(panel.getByLabelText("Total")).toHaveAttribute("readonly")
   })
 
+  it("AC-20 follows a column that the board doesn't map, renamed in Grist while the card is open", async () => {
+    const { emulator } = setupFields()
+    fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })
+    const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
+    await waitFor(() => expect(panel.getByLabelText("Estimate")).toHaveValue("1.5"))
+    await act(() => emulator.grist!.docApi.applyUserActions([["RenameColumn", "Table1", "Estimate", "Hours"], ["UpdateRecord", "Table1", 1, { Hours: 2 }]]))
+    await waitFor(() => expect(panel.getByLabelText("Estimate")).toHaveValue("2"))
+  })
+
   it("AC-20 shows a field that can't be edited as its column shows it: a date, the rows a list of references points to", async () => {
     setupFields({}, false, (doc) => {
       const t = doc.tables.Table1!
@@ -751,6 +760,21 @@ describe("Kanban board", () => {
     fireEvent.change(await screen.findByLabelText("Move Sketch the logo to"), { target: { value: "col:" } })
     await waitFor(() => expect(row(emulator, 1).Status).toBe(0))
     expect(within(column("No status")).getByRole("button", { name: /Sketch the logo/ })).toBeInTheDocument()
+  })
+
+  it("AC-34 keeps the empty columns, and moves cards, once Status is renamed in Grist with the board open", async () => {
+    const { emulator } = setupRef()
+    await screen.findByRole("region", { name: "Backlog" })
+    await act(async () => {
+      const renamed = emulator.grist!.docApi.applyUserActions([["RenameColumn", "Table1", "Status", "Stage"]])
+      emulator.setColumnMappings({ Title: "Title", Status: "Stage", Notes: "Notes" })
+      await renamed
+    })
+    act(() => emulator.mutate.updateRow("Table1", 1, { Title: "Draw the logo" }))
+    await screen.findByRole("button", { name: /Draw the logo/ })
+    await screen.findByRole("region", { name: "Backlog" })
+    fireEvent.keyDown(screen.getByRole("button", { name: /Draw the logo/ }), { key: "ArrowRight", altKey: true })
+    await waitFor(() => expect(row(emulator, 1).Stage).toBe(3))
   })
 
   it("AC-34 gives a row whose name is hidden one column: by the name its cards still show, or by its number", async () => {

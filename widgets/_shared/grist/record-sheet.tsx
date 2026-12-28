@@ -32,7 +32,7 @@ export function RecordSheet({
   rowId,
   given,
   code,
-  columns: { columns, error: noColumns },
+  columns: known,
   onClose,
   onSaved = onClose,
   onDelete,
@@ -64,13 +64,14 @@ export function RecordSheet({
   // As it was called when it opened: the section may not show the row any more.
   const [title] = useState(called)
   const isNew = rowId === "new"
-  const { row: read, gone, error: unread } = useTableRow(isNew ? null : rowId)
+  const { row: read, columns: its, gone, error: unread } = useTableRow(isNew ? null : rowId)
+  const columns = its ?? known.columns
   const row = isNew && columns.size ? "new" : read
   const form = useGristForm(row, [...columns.values()], { given, code, refuse })
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [asking, setAsking] = useState(false)
-  const said = error ?? (unread ? t("readFailed", { error: unread }) : gone ? t("panelGone") : noColumns)
+  const said = error ?? (unread ? t("readFailed", { error: unread }) : gone ? t("panelGone") : its ? null : known.error)
 
   async function remove() {
     setDeleting(true)

@@ -124,20 +124,23 @@ const RELOAD_SCRIPT = `/* pnpm preview: reload when build.json names a newer bui
  * `widget/build.json` naming the build. With `watch`, it rebuilds on each
  * save (a failed build changes nothing) and, with `reload` (the default
  * when watching), the widget reloads itself when build.json changes.
- * `vite` adds to Vite's build options. `onBuild({ out, build, title })`
- * runs after each build. Resolves with
+ * Without `demo`, the widget alone, which may never have been released: for a
+ * target with a document of its own. `vite` adds to Vite's build options.
+ * `onBuild({ out, build, title })` runs after each build. Resolves with
  * `{ out, title }` once the first build is done.
  */
 export async function previewSite(
   slug,
-  { out = join(ROOT, ".preview", slug), gristStatic = GRIST_STATIC_BASE, watch = false, reload = watch, vite = {}, onBuild = () => {} } = {},
+  { out = join(ROOT, ".preview", slug), gristStatic = GRIST_STATIC_BASE, watch = false, reload = watch, demo = true, vite = {}, onBuild = () => {} } = {},
 ) {
   const dir = widgetDir(slug)
   rmSync(out, { recursive: true, force: true })
   mkdirSync(out, { recursive: true })
-  const { bytes, title } = demoDocument(slug)
-  writeFileSync(join(out, "demo.grist"), bytes)
-  writeFileSync(join(out, "index.html"), demoPageHtml({ title, widget: "widget/", gristStatic }))
+  const { bytes, title } = demo ? demoDocument(slug) : { title: slug }
+  if (demo) {
+    writeFileSync(join(out, "demo.grist"), bytes)
+    writeFileSync(join(out, "index.html"), demoPageHtml({ title, widget: "widget/", gristStatic }))
+  }
 
   const stamp = async () => {
     const build = Date.now().toString(36)

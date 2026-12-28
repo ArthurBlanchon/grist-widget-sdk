@@ -191,7 +191,8 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   told how to move it. The arrow keys then move it, each move saved and
   told: left and right to the next column, up and down within its column
   when Position is mapped. Space or Enter drops it there; Escape puts it
-  back where it was picked up.
+  back where it was picked up, its lane left as it is. Once someone else has
+  moved it to another column, it is no longer picked up.
 - **AC-29** Given a column, its collapse button narrows it to its name and
   count, and the button opens it again. This is for that person: kept in
   their browser, where it has a storage for the widget, and in no option.
@@ -256,14 +257,14 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   don't come back for one that is gone or hidden from the person. Someone who
   can only read is told that a person who can edit has to choose.
 - **AC-39** Given a move of a card whose column or lane, the one it changes,
-  someone else has just changed without the board showing it yet, nothing is
-  written: the card shows where they put it, the keyboard with it and no
-  longer picked up, and a line under the board says so, with "Keep mine". That
-  makes the person's move over what the board now shows, and is refused the
-  same way if it has changed again. It isn't offered once the card is gone. A
-  change of the order alone is written over without a question; so is one that
-  reaches Grist once the move has been checked, on its way there: Grist keeps
-  the last to arrive.
+  someone else has just changed without the board showing it yet, or has
+  changed while the mouse held it, nothing is written: the card shows where
+  they put it, the keyboard with it and no longer picked up, and a line under
+  the board says so, with "Keep mine". That makes the person's move over what
+  the board now shows, and is refused the same way if it has changed again. It
+  isn't offered once the card is gone. A change of the order alone is written
+  over without a question; so is one that reaches Grist once the move has been
+  checked, on its way there: Grist keeps the last to arrive.
 
 ## Standard criteria
 

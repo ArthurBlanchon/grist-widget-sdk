@@ -7,8 +7,8 @@ description: Show the maintainer a catalog widget while it is worked on, live in
 
 After each change to a widget's look or behaviour, show it, without being
 asked: in the preview document when `GRIST_PREVIEW_DOC` is set or the
-maintainer gives a link, in the artifact when not. A preview is never a proof:
-a release is still checked in a real Grist (`pnpm e2e:grist`, ADR 0002).
+maintainer gives a link, in the artifact when not. It is never a proof
+(ADR 0002).
 Every target: [`scripts/preview/README.md`](../../../scripts/preview/README.md).
 
 ## In a Grist document
@@ -21,13 +21,13 @@ print it, and ask for one only once Grist has refused.
    be on a page of the document already. After a change to the SDK, build it.
 2. After each save, read what it says: `written`, with the page's link, or why
    not. Every open tab shows the widget a few seconds later.
-3. Look at it yourself: `pnpm preview:shots <the page's link>` (with
-   `CHROMIUM_PATH=/opt/pw-browsers/chromium` in a cloud session) takes it
-   light and dark, laptop and phone.
+3. Look at it yourself: `pnpm preview:shots <the page's link>`
+   (`CHROMIUM_PATH=/opt/pw-browsers/chromium` in a cloud session). With
+   `GRIST_API_KEY`, the browser isn't signed in: `Alone`, below.
 4. Give the maintainer the page's link, once, and say in one line what changed
-   and what to look at. A state the document can't show: `Alone`, below.
+   and what to look at. A state the document can't show: `Alone`.
 5. At the end, stop it. For a change that isn't kept, run it once more from
-   `main`, with `--once`.
+   `main`, with `--once`, the SDK built again if it had changed.
 
 Only a document made for previews, no other of the account: the README says
 what it changes there.

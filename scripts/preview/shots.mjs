@@ -38,12 +38,13 @@ try {
     page.on("pageerror", (e) => errors.push(e.message))
     await page.goto(url)
     await widgetDrawn(page)
-    // The first text isn't the last: taken once nothing has moved for a second, within 15.
+    // The first text isn't the last: taken once nothing has moved for a second, within 15,
+    // and Grist's own notice is gone.
     let image
     for (let same = 0, left = 30; same < 2 && left > 0; left--) {
       await page.waitForTimeout(500)
       const next = await page.screenshot()
-      same = image?.equals(next) ? same + 1 : 0
+      same = image?.equals(next) && !(await page.getByText("Still working").count()) ? same + 1 : 0
       image = next
     }
     const file = join(out, `${scheme}-${size.name}.png`)

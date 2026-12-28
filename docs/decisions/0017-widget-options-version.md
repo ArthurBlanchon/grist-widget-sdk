@@ -32,7 +32,8 @@ from grist-core shaped the design:
 - **A fourth, `__columns`,** holds the labels and number formats of the columns
   mapped to a widget that only reads: Grist tells them only to full access,
   which its first choice of columns, its save and its return take for a moment.
-  Hidden and kept in the same way. Everyone who can open the document can read
+  A save or a return notes nothing for a widget that never calls
+  `listColumns()`. Hidden and kept in the same way. Everyone who can open the document can read
   a widget's options, and so can anyone with the link of a form it publishes.
   So a column that an access rule can hide from someone isn't kept, nor any
   while a form is published or when the person who saves isn't shown the rules.

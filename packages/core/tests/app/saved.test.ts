@@ -6,6 +6,7 @@ import { act, render, screen } from "@testing-library/react"
 import { createElement } from "react"
 import { afterEach, expect, it, vi } from "vitest"
 
+import { createGristApi } from "../../src/sdk/runtime/api"
 import type { GristContextValue } from "../../src/sdk/use-grist"
 
 const BASE = "http://localhost:3000/widgets/board/"
@@ -68,7 +69,7 @@ function documentWith(sections: [string, object][], requiredAccess: "full" | "re
     expect(applyActions).toHaveBeenCalledOnce()
     return applyActions.mock.calls[0]![0] as Written
   }
-  return { connection: { runtime: { options: { requiredAccess } }, api: { applyActions } } as unknown as GristContextValue, applyActions, written }
+  return { connection: { runtime: { options: { requiredAccess }, asksColumns: true }, api: { applyActions } } as unknown as GristContextValue, applyActions, written }
 }
 
 afterEach(() => {
@@ -120,6 +121,20 @@ it("lowers the access a widget that only reads was given to save itself, raises 
     { access: "none", widgetOptions: { __columns: { "Table1.Rate": { label: "Rate", type: "Any", widgetOptions: { numMode: "currency", currency: "USD" } } } } },
   ])
   expect(saving.written().map(([, , , row]) => row.options).join()).not.toMatch(/formula|alignment|Service/)
+})
+
+it("keeps nothing of the columns of a widget that never asked for them, nor what its first screen kept", async () => {
+  site({ "v0/saved.json": await file("0.2.0") })
+  const before = { order: [1], __columns: { "Table1.Spent": { label: "Dépensé" } } }
+  const saving = documentWith([["custom", { customView: view(ADDRESS, { widgetOptions: before }) }]], "read table")
+  saving.connection.runtime.asksColumns = false
+  await (await opened("/widgets/board/v0/")).save(saving.connection)
+  expect(JSON.parse((JSON.parse(saving.written()[0]![3].options) as { customView: string }).customView)).toMatchObject({ access: "read table", widgetOptions: { order: [1] } })
+  expect(saving.written()[0]![3].options).not.toContain("__columns")
+  // It asks from its first `listColumns()`, whatever this one answers.
+  const { runtime } = saving.connection
+  await createGristApi(runtime).listColumns("Table1").catch(() => {})
+  expect(runtime.asksColumns).toBe(true)
 })
 
 it.each<[what: string, rules: Rule[] | null, kept: string[], forms?: boolean[]]>([

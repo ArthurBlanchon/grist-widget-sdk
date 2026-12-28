@@ -1,10 +1,10 @@
 {
   "slug": "attachment-viewer",
-  "version": "0.18.0",
-  "commit": "52e3dfa00193c4e69d882065de568e15945e5f43",
-  "released": "2026-12-27T08:59:21.240Z",
-  "changes": "- After a click on a client who has no row yet, the widget says that no row is selected: it went on showing the previous client's files. Linked to the Chart builder, it shows the files of the first row of the bar that you click.\n- The \"Viewer\" and \"Gallery\" buttons change the view for you only, and for now. What the widget opens on, for everyone, is in its settings (the gear).\n- Files that the access rules hide from you are said to be hidden, where the widget said that the row had none.\n- The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under \"Theme\", in the Kanban board's settings for example.\n- The widget's settings open from its gear too. Each can go back to its default, says why it refuses a value, and keeps what you type when you click elsewhere. They end with \"Report a problem\".\n- A message at the top no longer pushes the widget's bottom out of view.\n- In a document with access rules, everyone who can open a file sees its name. Only an owner did: the others read `#7`.\n- Once the widget has full access, its page can reach only your document's Grist server and the site it comes from. It could reach any server until now, and still can on a Grist whose API and pages have two addresses.",
-  "changed": "0.18.0",
+  "version": "0.19.0",
+  "commit": "f155a36b93b9bf57b37393127dc4499685646e23",
+  "released": "2026-12-28T12:42:51.932Z",
+  "changes": "- An attached picture the browser can't draw (a TIFF, a damaged file) shows as a file with its type, not as a broken image.",
+  "changed": "0.19.0",
   "changelog": "CHANGELOG.md",
   "columns": [
     {
@@ -23,18 +23,18 @@
     }
   ],
   "files": [
-    "a/attachment-viewer-ZaZwsO2_.js",
+    "a/attachment-viewer-By5Ed3cp.js",
     "a/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2",
     "a/geist-cyrillic-wght-normal-BEAKL7Jp.woff2",
     "a/geist-latin-ext-wght-normal-DC-KSUi6.woff2",
     "a/geist-latin-wght-normal-BgDaEnEv.woff2",
     "a/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
     "a/grist-plugin-api-0.1.6-805b172e.js",
-    "a/kit-BJpYdR7a.js",
+    "a/kit-BTyjcbGN.js",
     "a/libs-YahGsZ_j.js",
     "a/rolldown-runtime-BLXQ4ufn.js",
-    "a/row-button-DZt0HB-M.js",
-    "a/several-D0J7-408.js",
-    "a/theme-D3KriPpN.css"
+    "a/row-button-CTHxjtYW.js",
+    "a/several-CTFZ8_Xa.js",
+    "a/theme-C-CwRmPk.css"
   ]
 }

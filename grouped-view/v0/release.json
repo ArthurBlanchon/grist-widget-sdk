@@ -1,10 +1,10 @@
 {
   "slug": "grouped-view",
-  "version": "0.18.0",
-  "commit": "52e3dfa00193c4e69d882065de568e15945e5f43",
-  "released": "2026-12-27T08:59:21.249Z",
-  "changes": "- Sum, average, minimum or maximum is chosen in the settings (the gear), no longer with four buttons above the groups. What you had chosen stays, and the widget says when a figure isn't a sum.\n- Names and labels are written as Grist writes them: `2026-01-05`, no longer \"Jan 5, 2026\". Files group by how many a row has, and numbers in order of value. A cell hidden from you or in error is shown as such, and a line says what the totals leave out.\n- On a summary table, a total can no longer be clicked: it showed the rows of another group in the linked widgets. A row still can.\n- From Grist 1.7.22 on, the widget can be saved in your document: give it full access for a moment, then click \"Save in the document\" in its settings. It gives the access back, works without our site, and keeps its version until someone installs a newer one; a dot on its gear says when one changes something in it. Its settings return it to its address. [More](https://gristwidgets.com/docs/use#saved-in-your-document).\n- The widget takes your Grist's colours, font and corners, and your organisation's style (from Grist 1.7.22), with no white page first. With a mouse, it is as compact as Grist's panels. A document can have its own theme for this site's widgets: paste it under \"Theme\", in the Kanban board's settings for example.\n- The widget's settings open from its gear too. Each can go back to its default, says why it refuses a value, and keeps what you type when you click elsewhere. They end with \"Report a problem\".\n- A message at the top no longer pushes the widget's bottom out of view.",
-  "changed": "0.18.0",
+  "version": "0.19.0",
+  "commit": "f155a36b93b9bf57b37393127dc4499685646e23",
+  "released": "2026-12-28T12:42:51.942Z",
+  "changes": "- A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example.",
+  "changed": "0.19.0",
   "changelog": "CHANGELOG.md",
   "columns": [
     {
@@ -43,12 +43,12 @@
     "a/geist-latin-wght-normal-BgDaEnEv.woff2",
     "a/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
     "a/grist-plugin-api-0.1.6-805b172e.js",
-    "a/grouped-view-CspmNL75.js",
-    "a/kit-BJpYdR7a.js",
+    "a/grouped-view-D2KRn0F-.js",
+    "a/kit-BTyjcbGN.js",
     "a/libs-YahGsZ_j.js",
     "a/rolldown-runtime-BLXQ4ufn.js",
-    "a/row-button-DZt0HB-M.js",
+    "a/row-button-CTHxjtYW.js",
     "a/summary-table-DVhHV_55.js",
-    "a/theme-D3KriPpN.css"
+    "a/theme-C-CwRmPk.css"
   ]
 }

@@ -1,5 +1,15 @@
 # grist-widget-sdk
 
+## 0.19.0
+
+### Patch Changes
+
+- a647e8c: `listColumns()` answers a widget that only reads: the label, type and number format of the Numeric, Int and Any columns mapped to it, as they were the last time it kept its columns, was saved in the document or left it. Grist gives them only with full access, which these take for one write. They are kept in the widget's options, under `__columns`, which the widget never sees; one that calls no `listColumns()` has them kept by its first screen alone, until its next save. A column that an access rule can hide from someone isn't kept, nor any while the document publishes a form or when the person who saves isn't shown the rules. After a rule or a form is added, until the next save, the ids of the table and the column, the label and the number format stay readable there, never the values.
+- 8636913: A document set to US dollars in another country's language, French for example, shows its amounts in dollars, as Grist does. A widget wrote them in euros, and a form refused "5 $".
+- 37950f2: In a first screen's preview, `useGrist().mappings` is `null` for a declared column that isn't chosen, or `[]` for one that takes several, as Grist says it. It was missing.
+- 37950f2: `useGrist().mappings` stays the same object until the mapping changes, as the [Performance](https://gristwidgets.com/docs/sdk/guide/performance) page says: a widget that computes its rows from it no longer does so again each time a row is selected.
+- bb758fb: A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example.
+
 ## 0.18.0
 
 ### Minor Changes

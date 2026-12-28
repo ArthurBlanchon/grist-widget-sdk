@@ -1,5 +1,18 @@
 # create-grist-widget
 
+## 0.19.0
+
+### Minor Changes
+
+- 37950f2: `create-grist-widget check` also renames each column in Grist while the widget is open, then names it back: a widget that stops working when someone does that now fails the check, which says so.
+- 7ef54d0: A new widget starts with its page, its settings and a form whose fields are chosen and ordered in the settings, drawn with the catalog's components: you, or your agent, write only its heart, a board, a chart or a calendar of the table's rows. The start lists the rows of any table and opens each in its form. [Your first widget](https://gristwidgets.com/docs/quickstart) turns it into a board. Its `SPEC.md` has a `csp:` line, which lets the form show and add attachments, kept on the document's Grist server: remove it if your widget has no form, or no attachments.
+  
+  Existing widgets can take the same page with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json`, after `pnpm add date-fns`, which the new components use, and [two checks](https://gristwidgets.com/docs/cli#the-catalogs-components). None has to: `upgrade` leaves your page as it is, and only adds `date-fns` to `package.json`.
+
+### Patch Changes
+
+- 5e859d0: A column renamed in Grist, or given another type, while a widget is open is followed at once: its field in a form no longer turns empty, and the first screen no longer refuses it.
+
 ## 0.18.0
 
 ### Minor Changes

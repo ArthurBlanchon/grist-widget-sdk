@@ -2,6 +2,16 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.19.0 (2026-12-28)
+
+### Patch Changes
+
+- 7ef54d0: An attached picture the browser can't draw (a TIFF, a damaged file) shows as a file with its type, not as a broken image.
+- 5e859d0: A column renamed in Grist, or given another type, while a widget is open is followed at once: its field in a form no longer turns empty, and the first screen no longer refuses it.
+- 8636913: A document set to US dollars in another country's language, French for example, shows its amounts in dollars, as Grist does. A widget wrote them in euros, and a form refused "5 $".
+- 477dd5c: Save waits for every file on its way. If you left a row while a large file was uploading, came back to it and added a small one, Save was offered as soon as the small one arrived: pressed then, it saved the row without the large file, and nothing said so.
+- bb758fb: A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example.
+
 ## 0.18.0 (2026-12-27)
 
 ### Patch Changes

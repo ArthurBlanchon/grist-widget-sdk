@@ -2,6 +2,12 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.19.0 (2026-12-28)
+
+### Patch Changes
+
+- 8636913: A document set to US dollars in another country's language, French for example, shows its amounts in dollars, as Grist does. A widget wrote them in euros, and a form refused "5 $".
+
 ## 0.18.0 (2026-12-27)
 
 ### Patch Changes

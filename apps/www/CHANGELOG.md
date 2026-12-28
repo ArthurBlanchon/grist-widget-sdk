@@ -1,5 +1,15 @@
 # www
 
+## 0.19.0
+
+### Minor Changes
+
+- 3a84bd8: The Kanban board, the Gantt chart and the Chart builder are stable: you can use them in a document that matters. [What that means, and what we checked](https://gristwidgets.com/docs/use#stable-and-beta). The other widgets stay in beta.
+
+### Patch Changes
+
+- 8742980: A widget opened at its address on gristwidgets.com no longer asks, four hours later, whether each of its files has changed: your browser keeps them for a year, and downloads only those a release changes.
+
 ## 0.18.0
 
 ### Minor Changes

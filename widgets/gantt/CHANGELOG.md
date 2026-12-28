@@ -2,6 +2,19 @@
 
 What changed in each version, for the people using the widget. Newest first.
 
+## 0.19.0 (2026-12-28)
+
+### Patch Changes
+
+- 7ef54d0: An attached picture the browser can't draw (a TIFF, a damaged file) shows as a file with its type, not as a broken image.
+- 5e859d0: A column renamed in Grist, or given another type, while a widget is open is followed at once: its field in a form no longer turns empty, and the first screen no longer refuses it.
+- 8636913: A document set to US dollars in another country's language, French for example, shows its amounts in dollars, as Grist does. A widget wrote them in euros, and a form refused "5 $".
+- c070b67: A bar, or its end, let go quickly no longer shows dates that weren't saved: on a slow computer, the chart could show the new dates while the document kept others, without a word. What the bar shows once you let go is what is written; after Escape, it goes back.
+- 4fe4078: A bar moved while someone else changes the same task no longer writes over dates you haven't seen: the chart says so and shows theirs, and **Keep mine** puts yours back in one click. After a task is deleted, a line at the foot of the chart says that Grist's Undo brings it back.
+- 9323231: In a browser on WebKit, Safari's engine, a bar, or its start, dragged over the names no longer makes the chart scroll by itself, taking the bar weeks too far.
+- 7ef54d0: In a narrow section, the panel that opens a row takes the whole width.
+- bb758fb: A widget that has just been saved in the document says so once, for 8 seconds. It said so at every opening for a minute, on each of its copies, and until a click: the notice hid the bottom of the widget, a chart's legend for example.
+
 ## 0.18.0 (2026-12-27)
 
 ### Patch Changes

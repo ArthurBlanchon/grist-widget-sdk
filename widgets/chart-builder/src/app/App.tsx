@@ -126,7 +126,7 @@ export default function App() {
         {!w.mappedRecords ? <WidgetSkeleton shape="chart" /> : data.length === 0 || series.length === 0 ? <WidgetNote>{t("empty")}</WidgetNote> : <ChartView kind={kind} data={data} series={series} text={text} choice={tableId === null || isSummaryTable(tableId) ? undefined : { chosen: chosenLabel, choose }} className="min-h-0 w-full flex-1" />}
         <div className="absolute right-0 -bottom-1 flex gap-1">
           {data.length && series.length ? (
-            <SlideButton title={document.title} label="Image">
+            <SlideButton title={document.title} label="Image" settle={1800}>
               <ChartView kind={kind} data={data} series={series} text={text} className="min-h-0 w-full flex-1" />
             </SlideButton>
           ) : null}

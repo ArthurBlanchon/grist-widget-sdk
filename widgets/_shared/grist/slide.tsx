@@ -13,19 +13,18 @@ import { Button } from "@shared/ui/button"
 /** A slide's size in CSS pixels, and how many image pixels each makes: computed sizes, not styles. */
 const SLIDE = { width: 1280, height: 720 }
 const SHARP = 2.5
-/** What a chart takes to settle (Recharts' animation), in milliseconds. */
-const SETTLED = 1800
 
-export function SlideButton({ title, label, children }: { title: string; label: string; children: ReactNode }) {
+/** `settle`: what the content takes to be drawn for good (an animation), in milliseconds. */
+export function SlideButton({ title, label, settle = 150, children }: { title: string; label: string; settle?: number; children: ReactNode }) {
   const [drawing, setDrawing] = useState(false)
   const page = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!drawing) return
     const timer = setTimeout(() => {
       void save(page.current!, title).finally(() => setDrawing(false))
-    }, SETTLED)
+    }, settle)
     return () => clearTimeout(timer)
-  }, [drawing, title])
+  }, [drawing, title, settle])
   return (
     <>
       <Button size="sm" variant="outline" disabled={drawing} onClick={() => setDrawing(true)}>

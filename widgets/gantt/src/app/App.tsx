@@ -31,10 +31,11 @@ import { reportUrl } from "@shared/report-url"
 import { choice, defineSettings, formFields } from "@shared/grist/settings"
 import { settingsView, useForNow } from "@shared/grist/settings-view"
 import { WidgetNote } from "@shared/grist/shell"
+import { SlideButton } from "@shared/grist/slide"
 
 import { choiceStyles } from "./colors"
 import { calendarDay, toGristDay } from "./dates"
-import { buildGroups, chartRows, labeled, span, type Task } from "./groups"
+import { buildGroups, chartRows, labeled, span, type ChartRow, type Task } from "./groups"
 import { messages } from "./messages"
 
 export const widget = defineGristWidget({
@@ -154,6 +155,11 @@ function Chart({ rows: all, columns, text, options, open }: Heart<typeof setting
             </Button>
           ))}
         </div>
+        {tasks.length ? (
+          <SlideButton title={t("title")} label="Image">
+            <SlideChart rows={rows} {...span(tasks)} locale={locale} />
+          </SlideButton>
+        ) : null}
       </Tools>
       <FilterBar {...found} className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-3 py-2" />
       {error ? (
@@ -193,6 +199,65 @@ function Chart({ rows: all, columns, text, options, open }: Heart<typeof setting
           </GanttProvider>
         </div>
       )}
+    </div>
+  )
+}
+
+/** Rows a slide holds and stays readable. */
+const SLIDE_ROWS = 16
+
+/**
+ * A trial: the chart on a slide. The whole span of the tasks in the slide's width, a month per column,
+ * a row per line with its name beside it; past what a slide holds, how many rows are left out.
+ */
+function SlideChart({ rows, from, to, locale }: { rows: readonly ChartRow[]; from: Date; to: Date; locale: string }) {
+  const first = new Date(from.getFullYear(), from.getMonth(), 1)
+  const end = new Date(to.getFullYear(), to.getMonth() + 1, 1)
+  const months = Array.from({ length: (end.getFullYear() - first.getFullYear()) * 12 + end.getMonth() - first.getMonth() }, (_, i) => new Date(first.getFullYear(), first.getMonth() + i, 1))
+  const share = (day: Date) => `${((day.getTime() - first.getTime()) / (end.getTime() - first.getTime())) * 100}%`
+  // A month in so many, where they are too many to name each.
+  const every = Math.ceil(months.length / 12)
+  const month = new Intl.DateTimeFormat(locale, months.length > 12 ? { month: "short", year: "2-digit" } : { month: "short" })
+  const shown = rows.slice(0, SLIDE_ROWS)
+  const left = rows.slice(SLIDE_ROWS).filter((row) => row.kind === "sequence").length
+  const today = new Date()
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-1 text-sm">
+      <div className="flex border-b pb-1 text-xs text-muted-foreground">
+        <span className="w-56 shrink-0" />
+        <div className="flex flex-1">
+          {months.map((m, i) => (
+            <span key={i} className="flex-1 overflow-visible border-l pl-1 whitespace-nowrap">
+              {i % every ? "" : month.format(m)}
+            </span>
+          ))}
+        </div>
+      </div>
+      {shown.map((row) =>
+        row.kind === "group" ? (
+          <p key={row.key} className="flex items-center gap-2 pt-1 font-semibold">
+            <span className="size-2.5 rounded-full" style={{ background: row.group.color }} />
+            {row.group.name}
+          </p>
+        ) : (
+          <div key={row.key} className="flex items-center">
+            <span className="w-56 shrink-0 truncate pr-3">{row.sequence.name}</span>
+            <div className="relative h-6 flex-1 rounded-sm bg-muted/50">
+              {today > first && today < end ? <span className="absolute inset-y-0 border-l border-destructive" style={{ left: share(today) }} /> : null}
+              {row.sequence.features.map((bar) => (
+                <span
+                  key={bar.id}
+                  className="absolute inset-y-0.5 truncate rounded-sm px-1.5 text-xs leading-5"
+                  style={{ left: share(bar.startAt), right: `calc(100% - ${share(new Date(bar.endAt.getTime() + 86400000))})`, background: bar.status.color, color: bar.status.textColor }}
+                >
+                  {bar.name}
+                </span>
+              ))}
+            </div>
+          </div>
+        ),
+      )}
+      {left ? <p className="pt-1 text-muted-foreground">+ {left}</p> : null}
     </div>
   )
 }

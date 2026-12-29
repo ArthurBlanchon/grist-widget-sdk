@@ -31,6 +31,7 @@ import { RecordSheet } from "@shared/grist/record-sheet"
 import { colour, defineSettings, formFields, list, number, onOff, type ListItem } from "@shared/grist/settings"
 import { FilterBar, SearchAndFilter } from "@shared/grist/find"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
+import { SlideButton } from "@shared/grist/slide"
 import { refKey, shownBy, useRefOptions } from "@shared/grist/use-grist-form"
 import { WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
 import { today } from "@shared/grist/days"
@@ -68,6 +69,9 @@ const cellKey = (status: string, lane: string | null) => (lane === null ? status
 
 /** Columns a board shows. */
 const COLUMNS_SHOWN = 20
+/** What a slide holds and stays readable: columns side by side, and cards in each. */
+const SLIDE_COLUMNS = 8
+const SLIDE_CARDS = 9
 /** Lanes a board shows. */
 const LANES_SHOWN = 20
 type Named = Pick<Card, "id" | "title">
@@ -548,6 +552,34 @@ export default function App() {
               <span className="max-sm:sr-only">{t("addColumn")}</span>
             </AddBox>
           )}
+          {/* A trial: the board on a slide, its open columns side by side, each with its count and its first cards. */}
+          <SlideButton title={t("title")} label="Image">
+            <div className="flex min-h-0 flex-1 gap-3">
+              {visibleColumns
+                .filter((status) => !collapsed.includes(status))
+                .slice(0, SLIDE_COLUMNS)
+                .map((status) => {
+                  const list = shownCards(status)
+                  const { tint, dot } = columnColour(status)
+                  return (
+                    <section key={status} className={`flex min-w-0 flex-1 flex-col gap-2 rounded-xl p-3 ${tint.className ?? ""}`} style={tint.style}>
+                      <header className="flex items-center gap-2 text-sm font-medium">
+                        <span className={`size-2.5 shrink-0 rounded-full ${dot.className ?? ""}`} style={dot.style} />
+                        <span className="truncate">{status || t("noStatus")}</span>
+                        <span className="ml-auto text-muted-foreground tabular-nums">{list.length}</span>
+                      </header>
+                      {list.slice(0, SLIDE_CARDS).map((card) => (
+                        <div key={card.id} className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
+                          <span className="h-4 w-1 shrink-0 rounded-full" style={{ backgroundColor: stripe(card) }} />
+                          <span className="truncate">{card.title}</span>
+                        </div>
+                      ))}
+                      {list.length > SLIDE_CARDS ? <p className="px-1 text-sm text-muted-foreground">+ {list.length - SLIDE_CARDS}</p> : null}
+                    </section>
+                  )
+                })}
+            </div>
+          </SlideButton>
           <SettingsButton />
         </div>
       </header>

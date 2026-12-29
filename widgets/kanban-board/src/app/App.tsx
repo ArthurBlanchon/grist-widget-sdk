@@ -517,7 +517,18 @@ export default function App() {
 
   // Before Grist sends the rows, there is no count to give; before the table's columns are read, and a
   // Reference Status's rows, the board's columns have neither their order nor their colours, and its cards not their fields.
-  if (!w.records || (table.reading && !table.columns.size) || (refPending && !refUnread)) return <WidgetShell bare><WidgetSkeleton shape="board" bar /></WidgetShell>
+  // The header is there from the start, as the frame's is: its title and the settings, which need neither.
+  if (!w.records || (table.reading && !table.columns.size) || (refPending && !refUnread)) {
+    return (
+      <WidgetShell bare>
+        <header className="flex flex-wrap items-center gap-2 border-b bg-background px-4 py-2.5">
+          <h1 className="mr-auto text-base font-medium">{t("title")}</h1>
+          <SettingsButton />
+        </header>
+        <WidgetSkeleton shape="board" />
+      </WidgetShell>
+    )
+  }
 
   return (
     <WidgetShell bare>

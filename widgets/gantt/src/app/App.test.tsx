@@ -545,3 +545,16 @@ it("AC-20 makes the chart of the rows a search and a filter let through, and rem
   expect(screen.queryByRole("button", named("Survey"))).not.toBeInTheDocument()
   localStorage.clear()
 })
+
+it("AC-21 draws the chart for one slide: the rows with a task in its days, overlapping tasks one under another, and how many more rows", async () => {
+  // Team A's three tasks overlap on two lines; then a row a task, past what a slide holds.
+  const more = Array.from({ length: 16 }, (_, i) => ({ id: 10 + i, Title: `Task ${i}`, Start: day(3, 2), End: day(3, 6), Group: "Works", Sequence: `Row ${i}`, Status: null }))
+  setup(ALL, [...ROWS, ...more])
+  fireEvent.click(await screen.findByRole("button", { name: "Image" }))
+  const slide = document.querySelector<HTMLElement>("[data-slide]")!
+  // 16 lines: Design, Team A's two, Permits, Office, Works, then ten of its sixteen rows.
+  expect(slide.querySelectorAll("[data-slide-row]")).toHaveLength(12)
+  expect(within(slide).getByText("Row 9")).toBeInTheDocument()
+  expect(within(slide).queryByText("Row 10")).toBeNull()
+  expect(within(slide).getByText("+ 6 more")).toBeInTheDocument()
+})

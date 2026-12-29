@@ -147,6 +147,15 @@ theme, set by the SDK, about 1 KB.
   button that shows them all again. Both are the person's own, kept in their
   browser as the Kanban board's are (its AC-26), never in the widget's
   options.
+- **AC-21** Given the chart, "Image" saves it as a 16:9 image (PNG) for one
+  slide, and copies it: the chart's title and the days in view, then those
+  days in the slide's width, with the groups and the rows that have a task
+  there, each row's name beside it, its tasks that overlap one under another,
+  on a row of several tasks each one's name in its bar or after it where it
+  fits, and today's line. A
+  slide holds 16 lines of bars: past them, it says how many more rows there
+  are, never a second slide. When the image can't be made, the widget says so.
+  The image itself is the browser's, and its proof the preview document.
 
 ## Standard criteria
 

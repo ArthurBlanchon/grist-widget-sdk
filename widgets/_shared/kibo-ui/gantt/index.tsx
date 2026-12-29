@@ -30,12 +30,13 @@ import {
 import type { Locale } from "date-fns";
 import { atom, useAtom } from "jotai";
 import throttle from "lodash.throttle";
-import type { CSSProperties, FC, ReactNode, RefObject } from "react";
+import type { CSSProperties, FC, ReactNode, Ref, RefObject } from "react";
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -716,15 +717,20 @@ export type GanttProviderProps = {
   opensOn: Date;
   locale?: Locale;
   labels: GanttLabels;
+  /** Given the days the timeline shows now, its first and its last; none before it has a width. */
+  view?: Ref<() => GanttView | null>;
   children: ReactNode;
 };
+
+/** The days in view: the first and the last. */
+export type GanttView = { from: Date; to: Date };
 
 /** Where today is when the timeline goes to it: a quarter of the way into the view. */
 const OPENS_AT = 1 / 4;
 /** The years around this one the timeline can hold: a date past them is a typo. */
 const YEARS = 100;
 
-export const GanttProvider: FC<GanttProviderProps> = ({ range, from, to, opensOn, locale, labels, children }) => {
+export const GanttProvider: FC<GanttProviderProps> = ({ range, from, to, opensOn, locale, labels, view, children }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [, setScrollX] = useGanttScrollX();
   const [dragging] = useGanttDragging();
@@ -780,6 +786,16 @@ export const GanttProvider: FC<GanttProviderProps> = ({ range, from, to, opensOn
       element.removeEventListener("scroll", onScroll);
     };
   }, [scale, sidebarWidth, setScrollX]);
+
+  useImperativeHandle(
+    view,
+    () => () => {
+      const element = ref.current;
+      const shown = element ? element.clientWidth - sidebarWidth : 0;
+      return shown > 0 ? { from: getDateAt(scale, element!.scrollLeft), to: getDateAt(scale, element!.scrollLeft + shown) } : null;
+    },
+    [scale, sidebarWidth]
+  );
 
   const scrollToDate = useCallback(
     (date: Date, part = 0) => {

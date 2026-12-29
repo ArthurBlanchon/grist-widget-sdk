@@ -1226,3 +1226,18 @@ it("AC-38 proposes its columns, over the board they make on the table's rows, an
   expect(within(column("Voirie")).getByText("Banc cassé")).toBeInTheDocument()
   expect(actionsOf(emulator)).toEqual([])
 })
+
+it("AC-40 draws the board for one slide: the open columns, their counts and first cards, and how many more", async () => {
+  const many = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, Title: `Card ${i + 1}`, Status: "To do", Notes: null }))
+  const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: choiceDoc([...many, { id: 20, Title: "Alone", Status: "Doing", Notes: null }]), widgetInteraction: { access_level: "full" } } })
+  emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes" })
+  fireEvent.click(await screen.findByRole("button", { name: "Image" }))
+  const slide = within(document.querySelector<HTMLElement>("[data-slide]")!)
+  expect(slide.getByText("13 cards")).toBeInTheDocument()
+  const todo = within(slide.getByRole("region", { name: "To do", hidden: true }))
+  expect(todo.getByText("12")).toBeInTheDocument()
+  expect(todo.getByText("Card 9")).toBeInTheDocument()
+  expect(todo.queryByText("Card 10")).toBeNull()
+  expect(todo.getByText("+ 3 more")).toBeInTheDocument()
+  expect(within(slide.getByRole("region", { name: "Doing", hidden: true })).getByText("Alone")).toBeInTheDocument()
+})

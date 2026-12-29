@@ -59,6 +59,9 @@ FROM "@/components/grist/frame"
   useTable("Lines"): any table, this one too, with the above, 3 s late at most. rows: null until read, then all, filter or not
   today(), now(): the document's clock
   <NotCounted rows={rows} columns={["Price", "Quantity"]} />: names those a total of Price × Quantity leaves out. short, in a table
+FROM "@/components/grist/find": a person's own search and filter, kept in their browser
+  const found = useRowFind({ rows, columns, text }), then <Tools><SearchAndFilter {...found} /></Tools>, <FilterBar {...found} />
+    and found.rows in place of rows. Count and total what is shown, and say "3 of 12"
 ON <WidgetFrame>
   rowName="Full name", or (r) => …: what the form and the messages call a row, if not its first column
   refuse={(r, to, rows) => to.Boss === r.id && "Nobody is their own boss."}: your rule, for write, <Box> and the form

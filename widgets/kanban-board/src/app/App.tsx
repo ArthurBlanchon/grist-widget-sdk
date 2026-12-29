@@ -10,7 +10,7 @@ import { columnPaint } from "./colours"
 import { CardList } from "./card-list"
 import { BoardCard, CardActions, useFieldTexts, type Card, type CardField, type Place } from "./card"
 import { useDrag } from "./drag"
-import { cardFilter, FilterBar, SearchAndFilter } from "./filter"
+import { cardFilter } from "./filter"
 import { useKeyboard } from "./keyboard"
 import { messages } from "./messages"
 
@@ -29,6 +29,7 @@ import { fieldOf } from "@shared/grist/fields"
 import { useTableColumns } from "@shared/grist/form-settings"
 import { RecordSheet } from "@shared/grist/record-sheet"
 import { colour, defineSettings, formFields, list, number, onOff, type ListItem } from "@shared/grist/settings"
+import { FilterBar, SearchAndFilter } from "@shared/grist/find"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { refKey, shownBy, useRefOptions } from "@shared/grist/use-grist-form"
 import { WidgetNote, WidgetShell } from "@shared/grist/shell"
@@ -173,6 +174,7 @@ export default function App() {
   // The person's own view (#168): a search, and a filter on a Choice or Choice List field.
   const [view, setView] = useRememberedView(tableId)
   const filter = cardFilter(view, cards, cardFields, colorField, fieldTexts)
+  const findLabels = { search: t("search"), showAll: t("showAll") }
   /** A column's cards the person's view lets through, in the board's order. */
   const shownCards = (status: string, lane: string | null = null) =>
     columnCards(status).filter((c) => (lane === null || c.lane === lane) && filter.matches(c))
@@ -525,7 +527,7 @@ export default function App() {
             {seen.length < cards.length ? t("shownOf", { shown: number.format(seen.length), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}
           </span>
         </div>
-        <SearchAndFilter filter={filter} view={view} setView={setView} />
+        <SearchAndFilter found={filter} find={view} onChange={setView} labels={findLabels} />
         {/* No room for a new name: a reference that shows no column, or one hidden from this person, or whose table is. */}
         <div className="flex items-center gap-2 empty:hidden">
           {w.readOnly || refUnread || (refRows && !statusColumn?.visibleCol) ? null : (
@@ -538,7 +540,7 @@ export default function App() {
         </div>
       </header>
 
-      <FilterBar filter={filter} view={view} setView={setView} />
+      <FilterBar found={filter} find={view} onChange={setView} labels={findLabels} className="flex flex-wrap items-center gap-1.5 border-b bg-background px-4 py-2" />
 
       <p id="card-hint" className="sr-only">
         {t("cardHint")}

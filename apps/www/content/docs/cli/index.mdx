@@ -433,6 +433,10 @@ It is in:
     `useTable()`, any table of the document; `NotCounted`, the rows a total
     leaves out; `Count` and `Tools`, what the heart counts and its own
     buttons, in the page's header.
+  - `find.tsx`: a person's own search and filter, kept in their browser and
+    never in the widget's options. `useRowFind()` narrows a heart's rows;
+    `SearchAndFilter` goes in `Tools` and `FilterBar` above the rows. The
+    template's list starts with them.
   - `field.tsx`, `fields.ts`: `FieldControl`, the input each Grist column
     type takes (text, number, toggle, date, choice, choice list, reference),
     for a value that isn't a record's: one to set on many rows, a filter.

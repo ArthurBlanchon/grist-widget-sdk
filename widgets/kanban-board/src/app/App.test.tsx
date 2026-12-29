@@ -1124,7 +1124,8 @@ describe("Kanban board", () => {
 
   it("AC-8 says rows will appear when the table is empty", async () => {
     renderWithGrist(<App />, { widget, rows: [] })
-    expect(await screen.findByText(/No rows yet/)).toBeInTheDocument()
+    // No row at first is taken for rows still to come, for a second (the SDK).
+    expect(await screen.findByText(/No rows yet/, {}, { timeout: 3000 })).toBeInTheDocument()
   })
 
   it("AC-9 renders a long column's cards as they scroll into view, without a Show more (#169)", async () => {

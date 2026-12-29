@@ -140,6 +140,8 @@ export type GristRuntime = {
 }
 
 const READY_TIMEOUT_MS = 30_000
+/** How long no row at first is taken for rows still to come: a table that has none shows as empty this much later. */
+const FIRST_ROWS_WAIT_MS = 1000
 
 /** Whether the widget's URL says the document is read-only, as Grist writes it (`readonly=true`). */
 export function isReadOnlyUrl(): boolean {
@@ -305,13 +307,26 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
       (record) => update({ record, isNewRecord: false, ...mapped(mappings) })
     )
   }
+  /**
+   * Grist answers a widget that is ready before the table's rows have come
+   * from its server: no row, then the rows, as a second turn. It never says
+   * which it is, and a table that has none gets no second turn. So no row at
+   * first is kept this long, the rows still unknown (`records: null`), for a
+   * widget not to show an empty table and then a full one.
+   */
+  let noRowYet: ReturnType<typeof setTimeout> | undefined
   const receiveRecords = ({ records, mappings }: RecordsPayload) => {
-    receive(
-      "records",
-      records,
-      () => sectionView().fetchSelectedTable(SHOWN),
-      (records) => update({ records, ...mapped(mappings) })
-    )
+    clearTimeout(noRowYet)
+    const give = () =>
+      receive(
+        "records",
+        records,
+        () => sectionView().fetchSelectedTable(SHOWN),
+        (records) => update({ records, ...mapped(mappings) })
+      )
+    if (state.records !== null || records.id?.length) return give()
+    update(mapped(mappings))
+    noRowYet = setTimeout(give, FIRST_ROWS_WAIT_MS)
   }
   const askShown = () => {
     if (showing) return
@@ -353,7 +368,10 @@ export function createGristRuntime(options: GristRuntimeOptions = {}): GristRunt
         if (theme) update({ theme, themeColors: parseGristThemeColors(msg), highContrast: isHighContrast(msg) })
       }),
     ]
-    return () => offs.forEach((off) => off())
+    return () => {
+      clearTimeout(noRowYet)
+      offs.forEach((off) => off())
+    }
   }
 
   const begin = () => {

@@ -40,25 +40,17 @@ const SHAPES = {
  * In place of the content while Grist is read (the rows, then what the
  * widget needs of the table): the grey shapes of what comes, in the room it
  * will take, so that nothing is drawn twice nor moves when it does. Every
- * widget waits with it, never with words nor with a first draft of its
- * content. `bar`: the widget's own header is part of what comes.
+ * widget waits with it, under its header (its title, its settings), never
+ * with words nor with a first draft of its content.
  */
-export function WidgetSkeleton({ shape = "rows", bar = false }: { shape?: keyof typeof SHAPES; bar?: boolean }) {
+export function WidgetSkeleton({ shape = "rows" }: { shape?: keyof typeof SHAPES }) {
   const t = useMessages(messages)
   const { box, parts } = SHAPES[shape]
   return (
-    <div role="status" aria-label={t("loading")} className="flex min-h-0 flex-1 animate-pulse flex-col motion-reduce:animate-none">
-      {bar ? (
-        <div className="flex shrink-0 items-center justify-between border-b px-3 py-2">
-          <div className="h-7 w-32 rounded-md bg-muted" />
-          <div className="h-7 w-48 rounded-md bg-muted" />
-        </div>
-      ) : null}
-      <div className={cn("flex min-h-0 flex-1 gap-3 overflow-hidden p-3", box)}>
-        {parts.map((part, i) => (
-          <div key={i} className={cn("rounded-lg bg-muted", part)} />
-        ))}
-      </div>
+    <div role="status" aria-label={t("loading")} className={cn("flex min-h-0 flex-1 animate-pulse gap-3 overflow-hidden p-3 motion-reduce:animate-none", box)}>
+      {parts.map((part, i) => (
+        <div key={i} className={cn("rounded-lg bg-muted", part)} />
+      ))}
     </div>
   )
 }

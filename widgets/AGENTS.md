@@ -40,6 +40,7 @@ Start with `pnpm new-widget <slug>`; write `SPEC.md` before code.
 
 - **UI from `@shared/ui/*` and `@shared/grist/*` only.** A new widget's page:
   `@shared/grist/frame`, or `WidgetShell` if it only reads.
+  While Grist is read: the header, then `WidgetSkeleton`; the content drawn once.
   A component is missing: `pnpm dlx shadcn add <name>`, in `_shared/`.
 - **No colour, pixel size or arbitrary Tailwind value** outside tests and
   `demo.ts`: the theme (`@shared/theme.css`) holds them.
@@ -96,7 +97,6 @@ From the repository root.
 
 | Intent | Command |
 | --- | --- |
-| Check specs, criteria and design rules | `node scripts/widgets/check-widgets.mjs` |
 | Test one widget (or typecheck, lint, build) | `pnpm --filter @grist-widgets/kanban-board test` |
 
 ## Path map

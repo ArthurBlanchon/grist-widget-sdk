@@ -67,7 +67,7 @@ A pull request runs fast checks; `main` runs everything
 
 The emulator is not Grist ([ADR 0002](../decisions/0002-real-grist-only.md)).
 
-- **On `main`:** `ci.yml`'s `widgets` matrix (batches of 8), after its
+- **On `main`:** `ci.yml`'s `widgets` matrix (batches of 4), after its
   static checks: the real-Grist check on the pinned image with the
   standard criteria ([ADR 0018](../decisions/0018-standard-criteria.md)),
   axe, both themes, and each widget compared with its last release in its

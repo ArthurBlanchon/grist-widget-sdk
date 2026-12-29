@@ -55,11 +55,9 @@ jobs:
       - run: pnpm --filter grist-widget-sdk build
       # In one build, as a publication serves them.
       - run: node scripts/widgets/build.mjs
-      - run: |
-          # The runner's Microsoft apt source (PowerShell, Azure CLI) is none of ours, and its
-          # 403s fail the apt-get update that --with-deps runs: it goes first.
-          { grep -rl packages.microsoft.com /etc/apt/sources.list.d/ || true; } | xargs -r sudo rm -f
-          pnpm exec playwright install --with-deps chromium
+      # Without --with-deps: the runner already has every library Chromium loads, and apt only
+      # added nine font packages no widget draws with, in 25 s to two minutes.
+      - run: pnpm exec playwright install chromium
       - name: Pull the image, and say which Grist it is
         run: |
           image=$(node --input-type=module -e 'import { GRIST_IMAGE } from "./packages/create-grist-widget/src/grist-local.mjs"; console.log(GRIST_IMAGE)')

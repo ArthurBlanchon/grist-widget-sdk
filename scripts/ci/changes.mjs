@@ -24,7 +24,9 @@ import { fileURLToPath } from "node:url"
 const LOCKFILE = "pnpm-lock.yaml"
 // The catalog's, the SDK's and the CLI's lint rules; the template re-exports the CLI's.
 const LINT_RULES = ["oxlint.config.mts", "packages/create-grist-widget/src/oxlint.mjs", "packages/create-grist-widget/src/oxlint-rules.mjs"]
-export const BATCH_SIZE = 8
+// Four, not eight: a batch tests its widgets one after the other and, on main, tries each in a
+// real Grist, so its length is the wait. Sixteen widgets in four jobs take half of what two did.
+export const BATCH_SIZE = 4
 const WIDGETS_DIR = fileURLToPath(new URL("../../widgets/", import.meta.url))
 
 /** @type {Record<string, (string|RegExp)[]>} */

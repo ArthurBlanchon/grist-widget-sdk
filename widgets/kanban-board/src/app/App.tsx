@@ -32,7 +32,7 @@ import { colour, defineSettings, formFields, list, number, onOff, type ListItem 
 import { FilterBar, SearchAndFilter } from "@shared/grist/find"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { refKey, shownBy, useRefOptions } from "@shared/grist/use-grist-form"
-import { WidgetNote, WidgetShell } from "@shared/grist/shell"
+import { WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
 import { today } from "@shared/grist/days"
 
 export const widget = defineGristWidget({
@@ -515,8 +515,9 @@ export default function App() {
       </p>
     ) : null
 
-  // Before Grist sends the rows, there is no count to give.
-  if (!w.records) return <WidgetShell><WidgetNote>{g("loading")}</WidgetNote></WidgetShell>
+  // Before Grist sends the rows, there is no count to give; before the table's columns are read, and a
+  // Reference Status's rows, the board's columns have neither their order nor their colours, and its cards not their fields.
+  if (!w.records || (table.reading && !table.columns.size) || (refPending && !refUnread)) return <WidgetShell bare><WidgetSkeleton shape="board" bar /></WidgetShell>
 
   return (
     <WidgetShell bare>

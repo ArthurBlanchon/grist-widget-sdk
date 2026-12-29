@@ -3,8 +3,8 @@
 //
 // Starts a catalog widget in widgets/<slug>/: its package, configuration
 // (one line each onto widgets/_shared/), a SPEC.md to fill in first, an App
-// with its declaration and a page that works (the shared frame around a list,
-// each row opened in its form), English and French messages, a smoke test and
+// with its declaration and a page that works (the shared frame around a list
+// with its search and filter, each row opened in its form), English and French messages, a smoke test and
 // a first acceptance test. Then: write the spec, then the code, then
 // `node scripts/widgets/check-widgets.mjs <slug>` (widgets/AGENTS.md).
 
@@ -76,6 +76,10 @@ widget only reads.
 
 - **AC-1** Given rows, each is shown by its title, and a click opens it in its
   form.
+- **AC-2** Given a search, only the rows that hold the text in any column are
+  shown, whatever its case and accents; given a Choice or Choice List column,
+  "Filter by" offers its values. Both are the person's own, kept in their
+  browser.
 
 ## Standard criteria
 
@@ -121,7 +125,9 @@ export const messages = defineMessages({
 
 import { defineGristWidget, useMessages } from "grist-widget-sdk"
 
-import { WidgetFrame, type Heart } from "@shared/grist/frame"
+import { FilterBar, SearchAndFilter, useRowFind } from "@shared/grist/find"
+import { findMessages } from "@shared/grist/find-messages"
+import { Tools, WidgetFrame, type Heart } from "@shared/grist/frame"
 import { frameMessages } from "@shared/grist/frame-messages"
 import { RecordSheet } from "@shared/grist/record-sheet"
 import { defineSettings, formFields } from "@shared/grist/settings"
@@ -149,18 +155,25 @@ export default function App() {
   return <WidgetFrame title={useMessages(messages)("title")} settings={settings} form={RecordSheet} heart={List} />
 }
 
-/** The heart: here a list. Write the spec's in its place; what it is given is at the top of widgets/_shared/grist/frame.tsx. */
-function List({ rows, text, open }: Heart<typeof settings.all>) {
+/** The heart: here a list, under the person's search and filter. Write the spec's in its place; what it is given is at the top of widgets/_shared/grist/frame.tsx. */
+function List({ rows, columns, text, open }: Heart<typeof settings.all>) {
   const t = useMessages(frameMessages)
+  const f = useMessages(findMessages)
+  const found = useRowFind({ rows, columns, text })
   const [shown, setShown] = useState(100)
   return (
     <>
-      {rows.slice(0, shown).map((row) => (
+      <Tools>
+        <SearchAndFilter {...found} />
+      </Tools>
+      <FilterBar {...found} />
+      {found.rows.slice(0, shown).map((row) => (
         <RowButton key={row.id} onClick={() => open(row)} className="rounded-lg border p-3">
           {text(row, "Title") || t("untitled")}
         </RowButton>
       ))}
-      {rows.length > shown ? (
+      {found.rows.length ? null : <p className="text-center text-muted-foreground">{f("noMatch")}</p>}
+      {found.rows.length > shown ? (
         <Button variant="outline" onClick={() => setShown(shown + 100)}>
           {t("more")}
         </Button>
@@ -182,6 +195,13 @@ it("AC-1 shows each row by its title, and opens it in its form", async () => {
   renderWithGrist(<App />, { widget, rows: [{ Title: "First" }] })
   fireEvent.click(await screen.findByRole("button", { name: "First" }))
   expect(await screen.findByLabelText("Title")).toHaveValue("First")
+})
+
+it("AC-2 narrows the rows to those that hold the search", async () => {
+  renderWithGrist(<App />, { widget, rows: [{ Title: "First" }, { Title: "Écho" }] })
+  fireEvent.change(await screen.findByRole("searchbox", { name: "Search" }), { target: { value: "echo" } })
+  expect(screen.getByRole("button", { name: "Écho" })).toBeInTheDocument()
+  expect(screen.queryByRole("button", { name: "First" })).not.toBeInTheDocument()
 })
 
 // AC-keyboard, AC-narrow and AC-readonly are checked in a real Grist (e2e-grist --standard).

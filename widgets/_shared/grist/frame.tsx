@@ -23,7 +23,7 @@ import type { Controls, RecordSheet } from "@shared/grist/record-sheet"
 import { cellOf, columnsAs, holding, madeWith, plain, rowFor, rowsOf, sourceOf, type Held, type Instead, type Row, type Source } from "@shared/grist/rows"
 import type { AnySetting, FormItems, Settings, SettingsValues } from "@shared/grist/settings"
 import { SettingsButton } from "@shared/grist/settings-view"
-import { WidgetNote, WidgetShell } from "@shared/grist/shell"
+import { WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
 import { useCurrent } from "@shared/grist/use-current"
 import { EMPTY, useRefOptions } from "@shared/grist/use-grist-form"
 import { useTables } from "@shared/grist/use-tables"
@@ -532,7 +532,7 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
         {known.error ? (
           <WidgetNote role="alert">{known.error}</WidgetNote>
         ) : !w.records || !main.source.columns.size ? (
-          <WidgetNote>{t("loading")}</WidgetNote>
+          <WidgetSkeleton />
         ) : (
           <div className="relative flex min-h-0 flex-1 flex-col">
             {/* A heart that draws nothing without rows leaves the words; one that has its own way to begin, a calendar, takes the room. */}

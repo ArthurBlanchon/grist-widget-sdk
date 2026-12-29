@@ -517,3 +517,31 @@ it("AC-19 proposes its columns, over the chart they make on the table's rows, an
   expect(screen.queryByText("Sports")).not.toBeInTheDocument()
   expect(actionsOf(emulator)).toEqual([])
 })
+
+it("AC-20 makes the chart of the rows a search and a filter let through, and remembers them in the person's browser", async () => {
+  localStorage.clear()
+  const { emulator, unmount } = setup()
+  await findBar("Survey")
+  // Whatever its case; in any column: "Office" is Permit's sequence.
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), { target: { value: "OFFICE" } })
+  expect(bar("Permit")).toBeInTheDocument()
+  expect(screen.queryByRole("button", named("Survey"))).not.toBeInTheDocument()
+  expect(screen.getByText(/^2 of 5/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole("button", { name: "Show all" }))
+  expect(bar("Survey")).toBeInTheDocument()
+
+  // Only a Choice can filter; its values are buttons.
+  fireEvent.change(screen.getByRole("combobox", { name: "Filter by" }), { target: { value: "Status" } })
+  fireEvent.click(screen.getByRole("button", { name: "Late", pressed: false }))
+  expect(bar("Plans")).toBeInTheDocument()
+  expect(screen.queryByRole("button", named("Survey"))).not.toBeInTheDocument()
+
+  // Kept for this person, not in the widget's options.
+  expect(JSON.stringify(emulator.state.widgetOptions ?? {})).not.toMatch(/Late/)
+  unmount()
+  setup()
+  await findBar("Plans")
+  expect(screen.getByRole("button", { name: "Late", pressed: true })).toBeInTheDocument()
+  expect(screen.queryByRole("button", named("Survey"))).not.toBeInTheDocument()
+  localStorage.clear()
+})

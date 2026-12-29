@@ -111,10 +111,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.widgets == 'true'
     name: widgets (${{ matrix.batch }})
-    # ubuntu-24.04, not ubuntu-latest, while actions/runner-images#15501 is
-    # open: some ubuntu-26.04 runners (image 20261207.23.1) have an empty
-    # ubuntu.sources, so Playwright's --with-deps finds no Ubuntu package.
-    # Back to ubuntu-latest once it is closed.
+    # ubuntu-24.04, named: Chromium is installed without its system packages
+    # below, and this image is the one known to have them. Another image is
+    # tried with real-grist.yml first.
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false

@@ -20,7 +20,7 @@ import {
 } from "../../src/sdk"
 import { createGristEmulator } from "../../src/emulator"
 import { presets } from "../../src/emulator"
-import { recordStream } from "../../src/sdk/runtime/host"
+import { recordStream, recordsStream } from "../../src/sdk/runtime/host"
 import { resetGristForTests } from "../../src/sdk/use-grist"
 
 function fakeIframeContext(): void {
@@ -210,6 +210,28 @@ describe("selection initial record (regression)", () => {
       await waitFor(() => {
         expect(screen.getByTestId("view")).toHaveTextContent("row:1:Buy milk")
       })
+    } finally {
+      emulator.dispose()
+    }
+  })
+  it("takes no row at first for rows still to come: a real Grist answers before its table has loaded", async () => {
+    resetGristTestIsolation()
+    recordsStream.emit({ records: { id: [] }, mappings: null })
+    const emulator = createGristEmulator({ document: presets.todoList() })
+    const seen: (number | null)[] = []
+    function RowsProbe() {
+      const { records } = useGrist()
+      seen.push(records && records.length)
+      return <p data-testid="rows">{records?.length}</p>
+    }
+    try {
+      render(
+        <GristWidgetProvider options={{ requiredAccess: "read table" }}>
+          <RowsProbe />
+        </GristWidgetProvider>
+      )
+      await waitFor(() => expect(screen.getByTestId("rows")).not.toBeEmptyDOMElement())
+      expect(seen).not.toContain(0)
     } finally {
       emulator.dispose()
     }

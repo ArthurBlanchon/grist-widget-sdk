@@ -63,7 +63,7 @@ export type UseGristResult<TMapped = Record<string, unknown>> = GristApi & {
 
   /** The selected row, `{ id, cells }`, its cells under their real column ids. Null when Grist's cursor is on none, or on the empty line (`mode`). */
   record: GristRow | null
-  /** The section's rows (what its filters show), like `record`. */
+  /** The section's rows (what its filters show), like `record`. Null until Grist has sent them; no row at first stays null for up to a second, as a real Grist says so while its table loads. */
   records: GristRow[] | null
   /**
    * The selected row under the declared column names, each a plain value of

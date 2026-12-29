@@ -237,7 +237,8 @@ describe("Chart builder", () => {
 
   it("AC-8 says what to map when there is nothing to chart", async () => {
     setup({ rows: [] })
-    expect(await screen.findByText(/Nothing to chart yet/)).toBeInTheDocument()
+    // No row at first is taken for rows still to come, for a second (the SDK).
+    expect(await screen.findByText(/Nothing to chart yet/, {}, { timeout: 3000 })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument()
   })
 

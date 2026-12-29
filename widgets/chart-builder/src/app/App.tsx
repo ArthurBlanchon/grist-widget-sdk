@@ -121,7 +121,8 @@ export default function App() {
         </p>
       ) : null}
       <div className="relative flex min-h-0 flex-1 flex-col">
-        {data.length === 0 || series.length === 0 ? <WidgetNote>{t("empty")}</WidgetNote> : <ChartView kind={kind} data={data} series={series} text={text} choice={tableId === null || isSummaryTable(tableId) ? undefined : { chosen: chosenLabel, choose }} className="min-h-0 w-full flex-1" />}
+        {/* Before Grist sends the rows, nothing says the table has none. */}
+        {!w.mappedRecords ? null : data.length === 0 || series.length === 0 ? <WidgetNote>{t("empty")}</WidgetNote> : <ChartView kind={kind} data={data} series={series} text={text} choice={tableId === null || isSummaryTable(tableId) ? undefined : { chosen: chosenLabel, choose }} className="min-h-0 w-full flex-1" />}
         <div className="absolute right-0 -bottom-1">
           <SettingsButton />
         </div>

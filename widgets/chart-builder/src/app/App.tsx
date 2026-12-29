@@ -42,6 +42,9 @@ export const settings = defineSettings(messages, {
 
 export const Settings = settingsView(settings)
 
+/** What a chart takes to be drawn for good (Recharts' animation), in milliseconds. */
+const SLIDE_SETTLES = 1800
+
 export const FirstScreen = firstScreen(widget, messages, { Label: "pickLabel", Values: "pickValues" }, guess)
 
 export default function App() {
@@ -90,6 +93,9 @@ export default function App() {
   const axes = valueCols.map((col) => writer(col, { decimals: 0, maxDecimals: 10 }))
   const text = new Set(axes.map((write) => write(1234))).size === 1 ? axes[0]! : plain
   const series = valueCols.map((col, i) => ({ key: `s${i}`, name: (columns.get(col)?.label?.trim() || col.replaceAll("_", " ")) + computed, text: writer(col) }))
+  const labelCol = typeof w.mappings.Label === "string" ? w.mappings.Label : ""
+  /** The categories' column, as the document names it: what a slide says its numbers are by. */
+  const labelName = columns.get(labelCol)?.label?.trim() || labelCol.replaceAll("_", " ")
   // The React compiler memoizes this; the rows are a section's, so it stays light.
   const rows = (w.mappedRecords ?? []).map((r) => ({ id: r.id, label: r.cells.Label, values: r.cells.Values }))
   const groups = groupRows(rows, fn, g, kind)
@@ -126,8 +132,8 @@ export default function App() {
         {!w.mappedRecords ? <WidgetSkeleton shape="chart" /> : data.length === 0 || series.length === 0 ? <WidgetNote>{t("empty")}</WidgetNote> : <ChartView kind={kind} data={data} series={series} text={text} choice={tableId === null || isSummaryTable(tableId) ? undefined : { chosen: chosenLabel, choose }} className="min-h-0 w-full flex-1" />}
         <div className="absolute right-0 -bottom-1 flex gap-1">
           {data.length && series.length ? (
-            <SlideButton title={document.title} label="Image" settle={1800}>
-              <ChartView kind={kind} data={data} series={series} text={text} className="min-h-0 w-full flex-1" />
+            <SlideButton title={series.map((one) => one.name).join(", ")} about={labelName} settle={SLIDE_SETTLES}>
+              {() => <ChartView kind={kind} data={data} series={series} text={text} className="min-h-0 w-full flex-1" />}
             </SlideButton>
           ) : null}
           <SettingsButton />

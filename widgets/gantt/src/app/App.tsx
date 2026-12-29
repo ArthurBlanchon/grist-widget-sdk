@@ -23,6 +23,7 @@ import {
   GanttTimeline,
   GanttToday,
   GanttVirtualRows,
+  type GanttView,
   type GanttVirtualRow,
   type Range,
 } from "@shared/kibo-ui/gantt"
@@ -31,7 +32,8 @@ import { reportUrl } from "@shared/report-url"
 import { choice, defineSettings, formFields } from "@shared/grist/settings"
 import { settingsView, useForNow } from "@shared/grist/settings-view"
 import { WidgetNote } from "@shared/grist/shell"
-import { SlideButton } from "@shared/grist/slide"
+import { SlideButton, SlideMore } from "@shared/grist/slide"
+import { packSubRows, type PlacedFeature } from "@shared/kibo-ui/gantt/row-layout"
 
 import { choiceStyles } from "./colors"
 import { calendarDay, toGristDay } from "./dates"
@@ -118,6 +120,10 @@ function Chart({ rows: all, columns, text, options, open }: Heart<typeof setting
   const rows = useMemo(() => chartRows(groups, grouped), [groups, grouped])
   const virtualRows = useMemo<GanttVirtualRow[]>(() => rows.map(({ key, units, gapBefore }) => ({ key, units, gapBefore })), [rows])
 
+  // The days the timeline shows, asked for when a slide is made of them.
+  const view = useRef<() => GanttView | null>(null)
+  /** The days a slide shows: those in view; all the tasks' before the timeline has a width. */
+  const slideDays = () => view.current?.() ?? span(tasks)
   const labels = useMemo(() => ({ today: t("today"), week: (n: number) => t("week", { n }) }), [t])
   const rowOf = (id: string) => records.find((row) => row.id === Number(id))!
   // The row of the bar the mouse holds, as it was when it took it: what someone changes meanwhile is never written over.
@@ -156,8 +162,9 @@ function Chart({ rows: all, columns, text, options, open }: Heart<typeof setting
           ))}
         </div>
         {tasks.length ? (
-          <SlideButton title={t("title")} label="Image">
-            <SlideChart rows={rows} {...span(tasks)} locale={locale} />
+          <SlideButton title={t("title")} about={() => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).formatRange(slideDays().from, slideDays().to)}>
+            {/* oxlint-disable-next-line react/purity -- called at the click, for the slide of that moment */}
+            {() => <SlideChart rows={rows} {...slideDays()} today={Date.now()} named={sequenced} locale={locale} />}
           </SlideButton>
         ) : null}
       </Tools>
@@ -171,7 +178,7 @@ function Chart({ rows: all, columns, text, options, open }: Heart<typeof setting
         <WidgetNote>{found.found.filtering ? f("noMatch") : t("empty")}</WidgetNote>
       ) : (
         <div className="min-h-0 flex-1">
-          <GanttProvider range={scale} {...span(tasks)} locale={locale === "fr" ? fr : undefined} labels={labels}>
+          <GanttProvider view={view} range={scale} {...span(tasks)} locale={locale === "fr" ? fr : undefined} labels={labels}>
             <GanttSidebar label={columns.get(sequenced ? "Sequence" : "Title")?.label ?? ""} durationLabel={t("duration")}>
               <GanttVirtualRows rows={virtualRows}>
                 {(i) => {
@@ -203,34 +210,56 @@ function Chart({ rows: all, columns, text, options, open }: Heart<typeof setting
   )
 }
 
-/** Rows a slide holds and stays readable. */
-const SLIDE_ROWS = 16
+/** Lines of bars a slide holds and stays readable; a letter's width in a bar, and the timeline's on a slide, in pixels: what decides where a bar's name goes. */
+const SLIDE_LINES = 16
+const LETTER = 6.5
+const SLIDE_TIMELINE = 960
+const DAY = 86_400_000
 
 /**
- * A trial: the chart on a slide. The whole span of the tasks in the slide's width, a month per column,
- * a row per line with its name beside it; past what a slide holds, how many rows are left out.
+ * The chart on a slide: the days in view in the slide's width, the rows that have a task there, each
+ * with its name beside it and its tasks that overlap one under another, `named` where a row holds
+ * several: in their bar, or after it where it fits. Past what a slide holds, how many rows are left out.
  */
-function SlideChart({ rows, from, to, locale }: { rows: readonly ChartRow[]; from: Date; to: Date; locale: string }) {
-  const first = new Date(from.getFullYear(), from.getMonth(), 1)
-  const end = new Date(to.getFullYear(), to.getMonth() + 1, 1)
-  const months = Array.from({ length: (end.getFullYear() - first.getFullYear()) * 12 + end.getMonth() - first.getMonth() }, (_, i) => new Date(first.getFullYear(), first.getMonth() + i, 1))
-  const share = (day: Date) => `${((day.getTime() - first.getTime()) / (end.getTime() - first.getTime())) * 100}%`
-  // A month in so many, where they are too many to name each.
-  const every = Math.ceil(months.length / 12)
-  const month = new Intl.DateTimeFormat(locale, months.length > 12 ? { month: "short", year: "2-digit" } : { month: "short" })
-  const shown = rows.slice(0, SLIDE_ROWS)
-  const left = rows.slice(SLIDE_ROWS).filter((row) => row.kind === "sequence").length
-  const today = new Date()
+type SlideRow = ChartRow & { lines: number; placed: PlacedFeature[] }
+
+function SlideChart({ rows, from, to, today, named, locale }: { rows: readonly ChartRow[]; from: Date; to: Date; today: number; named: boolean; locale: string }) {
+  const [first, end] = [from.getTime(), to.getTime() + DAY]
+  const share = (time: number) => `${((Math.min(end, Math.max(first, time)) - first) / (end - first)) * 100}%`
+  // A tick a month, or a week where the months would be two or three.
+  const weekly = end - first < 70 * DAY
+  const ticks: Date[] = []
+  for (let time = new Date(from.getFullYear(), from.getMonth(), from.getDate()).getTime(); time < end; time = new Date(time).setDate(new Date(time).getDate() + 1)) {
+    const day = new Date(time)
+    if (weekly ? day.getDay() === 1 : day.getDate() === 1) ticks.push(day)
+  }
+  const every = Math.ceil(ticks.length / 12)
+  const tick = new Intl.DateTimeFormat(locale, weekly ? { day: "numeric", month: "short" } : ticks.length > 12 ? { month: "short", year: "2-digit" } : { month: "long" })
+
+  // The rows with a task in view, their bars packed as the chart packs them; a group's name only over such a row.
+  const inView = rows.flatMap((row): SlideRow[] => {
+    if (row.kind === "group") return [{ ...row, lines: 1, placed: [] }]
+    const { placed, subRows } = packSubRows(row.sequence.features.filter((bar) => bar.endAt.getTime() + DAY > first && bar.startAt.getTime() < end))
+    return placed.length ? [{ ...row, placed, lines: subRows }] : []
+  })
+  const filled = inView.filter((row, i) => row.kind === "sequence" || inView[i + 1]?.kind === "sequence")
+  // As many as a slide holds, a group's name never the last thing said.
+  const held = filled.filter((_, i) => filled.slice(0, i + 1).reduce((lines, row) => lines + row.lines, 0) <= SLIDE_LINES)
+  const shown = held.at(-1)?.kind === "group" ? held.slice(0, -1) : held
+  const left = filled.filter((row) => row.kind === "sequence").length - shown.filter((row) => row.kind === "sequence").length
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-1 text-sm">
       <div className="flex border-b pb-1 text-xs text-muted-foreground">
         <span className="w-56 shrink-0" />
-        <div className="flex flex-1">
-          {months.map((m, i) => (
-            <span key={i} className="flex-1 overflow-visible border-l pl-1 whitespace-nowrap">
-              {i % every ? "" : month.format(m)}
-            </span>
-          ))}
+        <div className="relative h-4 flex-1">
+          {ticks.map((day, i) =>
+            i % every ? null : (
+              <span key={day.getTime()} className="absolute inset-y-0 border-l pl-1 whitespace-nowrap" style={{ left: share(day.getTime()) }}>
+                {tick.format(day)}
+              </span>
+            ),
+          )}
         </div>
       </div>
       {shown.map((row) =>
@@ -240,24 +269,36 @@ function SlideChart({ rows, from, to, locale }: { rows: readonly ChartRow[]; fro
             {row.group.name}
           </p>
         ) : (
-          <div key={row.key} className="flex items-center">
-            <span className="w-56 shrink-0 truncate pr-3">{row.sequence.name}</span>
-            <div className="relative h-6 flex-1 rounded-sm bg-muted/50">
+          <div key={row.key} data-slide-row="" className="flex items-start">
+            <span className="w-56 shrink-0 truncate pr-3 leading-6">{row.sequence.name}</span>
+            <div className="relative flex flex-1 flex-col rounded-sm bg-muted/50">
               {today > first && today < end ? <span className="absolute inset-y-0 border-l border-destructive" style={{ left: share(today) }} /> : null}
-              {row.sequence.features.map((bar) => (
-                <span
-                  key={bar.id}
-                  className="absolute inset-y-0.5 truncate rounded-sm px-1.5 text-xs leading-5"
-                  style={{ left: share(bar.startAt), right: `calc(100% - ${share(new Date(bar.endAt.getTime() + 86400000))})`, background: bar.status.color, color: bar.status.textColor }}
-                >
-                  {bar.name}
-                </span>
+              {Array.from({ length: row.lines }, (_, line) => (
+                <div key={line} className="relative h-6">
+                  {row.placed
+                    .filter((bar) => bar.subRow === line)
+                    .map((bar) => {
+                      const [start, stop] = [Math.max(first, bar.startAt.getTime()), Math.min(end, bar.endAt.getTime() + DAY)]
+                      const room = (time: number) => ((time - start) / (end - first)) * SLIDE_TIMELINE
+                      const inside = named && bar.name.length * LETTER + 12 < room(stop)
+                      // After the bar, where its name doesn't fit in it and the next one leaves it room.
+                      const after = named && !inside && bar.name.length * LETTER + 12 < room(Math.min(end, bar.nextAt?.getTime() ?? end)) - room(stop)
+                      return (
+                        <span key={bar.id} className="absolute inset-y-0.5 flex items-center text-xs" style={{ left: share(start) }}>
+                          <span className="h-full shrink-0 truncate rounded-sm px-1.5 leading-5" style={{ width: room(stop), background: bar.status.color, color: bar.status.textColor }}>
+                            {inside ? bar.name : ""}
+                          </span>
+                          {after ? <span className="pl-1.5 whitespace-nowrap">{bar.name}</span> : null}
+                        </span>
+                      )
+                    })}
+                </div>
               ))}
             </div>
           </div>
         ),
       )}
-      {left ? <p className="pt-1 text-muted-foreground">+ {left}</p> : null}
+      <SlideMore n={left} className="pt-1 text-muted-foreground" />
     </div>
   )
 }

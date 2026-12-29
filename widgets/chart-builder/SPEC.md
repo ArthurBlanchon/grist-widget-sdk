@@ -161,6 +161,11 @@ about 6 KB.
   columns are kept with no other click, and the widget has `read table` again.
   "Change the columns" takes the request away. When they can't be kept even
   then, the widget says that it still has full access, and where to lower it.
+- **AC-21** Given a chart, "Image" saves it as a 16:9 image (PNG) for one
+  slide, and copies it: the series' names as its title, the categories'
+  column beside it, then the chart and its legend, without the chosen
+  category's veil. When the image can't be made, the widget says so.
+  (no test: the browser draws the image; proof: the preview document)
 
 ## Standard criteria
 

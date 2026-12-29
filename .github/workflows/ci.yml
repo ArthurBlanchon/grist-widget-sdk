@@ -99,7 +99,7 @@ jobs:
       - run: pnpm --filter grist-widget-sdk api:report --check
 
   # The catalog widgets (widgets/*), as a matrix: the widgets this change
-  # touches (scripts/ci/changes.mjs), in batches of at most 8. A change to one
+  # touches (scripts/ci/changes.mjs), in batches of at most 4. A change to one
   # widget runs that one; a change to what they all build on (_shared, the
   # SDK, the e2e harness, the lockfile) runs them all; a push to main runs
   # them all. Each batch: the spec, its acceptance criteria and the design

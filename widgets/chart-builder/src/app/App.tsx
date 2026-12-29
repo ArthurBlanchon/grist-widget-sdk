@@ -7,6 +7,7 @@ import { guess } from "./guess"
 import { LOCALES } from "@shared/i18n"
 import { reportUrl } from "@shared/report-url"
 import { ChartView } from "@shared/grist/chart-view"
+import { SlideButton } from "@shared/grist/slide"
 import { chartMessages } from "@shared/grist/chart-messages"
 import { NotCounted, textsOf } from "@shared/grist/not-counted"
 import { AGGREGATES, KINDS, groupRows, totalsOf } from "@shared/grist/series"
@@ -123,7 +124,12 @@ export default function App() {
       <div className="relative flex min-h-0 flex-1 flex-col">
         {/* Before Grist sends the rows, nothing says the table has none. */}
         {!w.mappedRecords ? <WidgetSkeleton shape="chart" /> : data.length === 0 || series.length === 0 ? <WidgetNote>{t("empty")}</WidgetNote> : <ChartView kind={kind} data={data} series={series} text={text} choice={tableId === null || isSummaryTable(tableId) ? undefined : { chosen: chosenLabel, choose }} className="min-h-0 w-full flex-1" />}
-        <div className="absolute right-0 -bottom-1">
+        <div className="absolute right-0 -bottom-1 flex gap-1">
+          {data.length && series.length ? (
+            <SlideButton title={document.title} label="Image">
+              <ChartView kind={kind} data={data} series={series} text={text} className="min-h-0 w-full flex-1" />
+            </SlideButton>
+          ) : null}
           <SettingsButton />
         </div>
       </div>

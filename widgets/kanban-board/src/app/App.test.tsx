@@ -1243,4 +1243,8 @@ it("AC-40 draws the board for one slide: the open columns, their counts and firs
   // What the dialog changes is on the slide.
   fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Sprint 12" } })
   expect(slide.getByRole("heading", { name: "Sprint 12", hidden: true })).toBeInTheDocument()
+  const dated = () => document.querySelectorAll("[data-slide] > p").length
+  expect(dated()).toBe(1)
+  fireEvent.click(screen.getByRole("switch", { name: "Show the date" }))
+  expect(dated()).toBe(0)
 })

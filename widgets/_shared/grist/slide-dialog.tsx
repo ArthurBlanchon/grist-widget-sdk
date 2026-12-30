@@ -126,10 +126,11 @@ export default function SlideDialog({ start, settle, onClose }: { start: SlideSt
                 {t("about")}
                 <Input id={`${id}-about`} value={slide.about} onChange={(e) => change({ about: e.target.value })} />
               </label>
-              <label htmlFor={`${id}-day`} className="flex items-center gap-2 text-xs font-medium">
-                <Switch id={`${id}-day`} size="sm" checked={slide.day} onCheckedChange={(day) => change({ day })} />
-                {t("day")}
-              </label>
+              {/* Not in a label: a press on one would reach the switch twice, and leave it as it was. */}
+              <div className="flex items-center gap-2 text-xs font-medium">
+                <Switch size="sm" aria-labelledby={`${id}-day`} checked={slide.day} onCheckedChange={(day) => change({ day })} />
+                <span id={`${id}-day`}>{t("day")}</span>
+              </div>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
               {said ? (

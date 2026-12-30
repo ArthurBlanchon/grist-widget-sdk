@@ -33,7 +33,7 @@ import { FilterBar, SearchAndFilter } from "@shared/grist/find"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { SlideButton, SlideMore } from "@shared/grist/slide"
 import { refKey, shownBy, useRefOptions } from "@shared/grist/use-grist-form"
-import { WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
+import { NewButton, WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
 import { today } from "@shared/grist/days"
 
 export const widget = defineGristWidget({
@@ -85,6 +85,8 @@ export default function App() {
   const [error, setError] = useState<{ text: string; keep?: Kept } | null>(null)
   // The card open in the side panel, wherever Grist's cursor goes meanwhile: what is typed there is this card's.
   const [opened, setOpened] = useState<Named | null>(null)
+  // A card to add from the header, in its form: what it begins with, by column.
+  const [adding, setAdding] = useState<Readonly<Record<string, GristCell>> | null>(null)
   // The last card added, when the section doesn't show it: Grist's own views fill in what links a new row to the
   // selection beside them, a client for example, and don't tell a widget which one that is.
   const [added, setAdded] = useState<Named | null>(null)
@@ -368,6 +370,22 @@ export default function App() {
     return true
   }
 
+  /** The header's "New card": the row's form, which begins in the first open column, at its end. */
+  function newCard() {
+    const status = visibleColumns.find((one) => !collapsed.includes(one)) ?? visibleColumns[0] ?? ""
+    const [statusId, positionId] = [colOf(w.mappings, "Status"), colOf(w.mappings, "Position")]
+    try {
+      const value = statusValue(status)
+      setAdding({
+        ...(statusId && value !== null ? { [statusId]: typeof value === "number" ? { kind: "ref", value, table: fieldOf(statusColumn!).refTable! } : { kind: "text", value } } : {}),
+        ...(positionId ? { [positionId]: { kind: "number", value: positionAt(columnCards(status), null) } } : {}),
+      })
+    } catch {
+      // A column whose name is no value (a hidden cell, an error): the card begins without a status.
+      setAdding({})
+    }
+  }
+
   /** What a card's "Move to…" menu offers: the top or bottom of its column (`shown`), another column, another lane. */
   function movesOf(card: Card, shown: readonly Card[]) {
     const { status, title } = card
@@ -519,6 +537,17 @@ export default function App() {
       </p>
     ) : null
 
+  // After the last column, as boards have it: rare, and it changes the document, so it isn't in the header.
+  // No room for a new name: a reference that shows no column, or one hidden from this person, or whose table is.
+  const columnAdder =
+    w.readOnly || refUnread || (refRows && !statusColumn?.visibleCol) ? null : (
+      <div className="shrink-0 self-start">
+        <AddBox label={t("newColumn")} onAdd={addColumn}>
+          {t("addColumn")}
+        </AddBox>
+      </div>
+    )
+
   // Before Grist sends the rows, there is no count to give; before the table's columns are read, and a
   // Reference Status's rows, the board's columns have neither their order nor their colours, and its cards not their fields.
   // The header is there from the start, as the frame's is: its title and the settings, which need neither.
@@ -544,14 +573,7 @@ export default function App() {
           </span>
         </div>
         <SearchAndFilter found={filter} find={view} onChange={setView} labels={findLabels} />
-        {/* No room for a new name: a reference that shows no column, or one hidden from this person, or whose table is. */}
         <div className="flex items-center gap-2 empty:hidden">
-          {w.readOnly || refUnread || (refRows && !statusColumn?.visibleCol) ? null : (
-            <AddBox label={t("newColumn")} onAdd={addColumn}>
-              {/* A narrow widget keeps the icon; the name stays for a screen reader. */}
-              <span className="max-sm:sr-only">{t("addColumn")}</span>
-            </AddBox>
-          )}
           {/* The board on a slide: its open columns side by side, each with its count and its first cards, the lanes as one. */}
           <SlideButton title={t("title")} about={seen.length < cards.length ? t("shownOf", { shown: number.format(seen.length), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}>
             {() => {
@@ -583,6 +605,7 @@ export default function App() {
               )
             }}
           </SlideButton>
+          {w.readOnly || refPending ? null : <NewButton onClick={newCard}>{t("newCardButton")}</NewButton>}
           <SettingsButton />
         </div>
       </header>
@@ -615,6 +638,7 @@ export default function App() {
               </div>
             ))}
             {moreColumns}
+            {columnAdder}
           </div>
           {lanes.slice(0, LANES_SHOWN).map((lane) => {
             const total = cards.filter((c) => c.lane === lane).length
@@ -639,6 +663,7 @@ export default function App() {
         <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-4">
           {visibleColumns.map((status) => cellSection(status, null))}
           {moreColumns}
+          {columnAdder}
         </div>
       )}
       {/* Under the board: above it, one that goes moves every card between the two clicks of a double click. Here, only those of a column scrolled to its end. */}
@@ -667,6 +692,21 @@ export default function App() {
             </Alert>
           ))}
         </div>
+      ) : null}
+      {adding ? (
+        <RecordSheet
+          title={t("newCardButton")}
+          rowId="new"
+          given={adding}
+          columns={table}
+          onClose={() => setAdding(null)}
+          onSaved={(id) => {
+            setAdding(null)
+            void w.setCursorPosition({ rowId: id })
+          }}
+          onDelete={async () => undefined}
+          t={t}
+        />
       ) : null}
       {opened ? (
         <RecordSheet

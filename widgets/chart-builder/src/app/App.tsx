@@ -13,7 +13,7 @@ import { NotCounted, textsOf } from "@shared/grist/not-counted"
 import { AGGREGATES, KINDS, groupRows, totalsOf } from "@shared/grist/series"
 import { choice, defineSettings } from "@shared/grist/settings"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
-import { WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
+import { WidgetHeader, WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
 import { isSummaryTable } from "@shared/grist/summary-table"
 
 import { messages } from "./messages"
@@ -120,27 +120,30 @@ export default function App() {
   }, [chosen])
 
   return (
-    <WidgetShell>
-      <NotCounted cells={rows.flatMap((r) => r.values)} />
-      {unnamed.length ? (
-        <p role="status" className="text-xs text-muted-foreground">
-          {t("unnamed", { n: unnamed.length, cells: textsOf(unnamed) })}
-        </p>
-      ) : null}
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        {/* Before Grist sends the rows, nothing says the table has none. */}
-        {!w.mappedRecords ? <WidgetSkeleton shape="chart" /> : data.length === 0 || series.length === 0 ? <WidgetNote>{t("empty")}</WidgetNote> : <ChartView kind={kind} data={data} series={series} text={text} choice={tableId === null || isSummaryTable(tableId) ? undefined : { chosen: chosenLabel, choose }} className="min-h-0 w-full flex-1" />}
-        <div className="absolute right-0 -bottom-1 flex gap-1">
-          {data.length && series.length ? (
-            <SlideButton title={series.map((one) => one.name).join(", ")} about={labelName} settle={SLIDE_SETTLES}>
-              {() => <ChartView kind={kind} data={data} series={series} text={text} className="min-h-0 w-full flex-1" />}
-            </SlideButton>
-          ) : null}
-          <SettingsButton />
+    <WidgetShell bare>
+      {/* The page's header, as the Gantt's and the board's: the title, then the slide and the settings. */}
+      <WidgetHeader title={t("title")}>
+        {data.length && series.length ? (
+          <SlideButton title={series.map((one) => one.name).join(", ")} about={labelName} settle={SLIDE_SETTLES}>
+            {() => <ChartView kind={kind} data={data} series={series} text={text} className="min-h-0 w-full flex-1" />}
+          </SlideButton>
+        ) : null}
+        <SettingsButton />
+      </WidgetHeader>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
+        <NotCounted cells={rows.flatMap((r) => r.values)} />
+        {unnamed.length ? (
+          <p role="status" className="text-xs text-muted-foreground">
+            {t("unnamed", { n: unnamed.length, cells: textsOf(unnamed) })}
+          </p>
+        ) : null}
+        <div className="flex min-h-0 flex-1 flex-col">
+          {/* Before Grist sends the rows, nothing says the table has none. */}
+          {!w.mappedRecords ? <WidgetSkeleton shape="chart" /> : data.length === 0 || series.length === 0 ? <WidgetNote>{t("empty")}</WidgetNote> : <ChartView kind={kind} data={data} series={series} text={text} choice={tableId === null || isSummaryTable(tableId) ? undefined : { chosen: chosenLabel, choose }} className="min-h-0 w-full flex-1" />}
         </div>
+        {/* A pie's legend is its slices: nothing else names its series. */}
+        {kind === "pie" && computed && series[0] ? <p className="text-center text-xs">{series[0].name}</p> : null}
       </div>
-      {/* A pie's legend is its slices: nothing else names its series. */}
-      {kind === "pie" && computed && series[0] ? <p className="text-center text-xs">{series[0].name}</p> : null}
     </WidgetShell>
   )
 }

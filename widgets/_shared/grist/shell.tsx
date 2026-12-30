@@ -4,12 +4,14 @@
  * `WidgetNote` what it says in place of its content (nothing to show yet, a
  * column to map) and `WidgetSkeleton` what it draws there while it is read.
  */
-import type { ComponentProps, ReactNode } from "react"
+import type { ComponentProps, ReactNode, Ref } from "react"
 
+import { PlusIcon } from "lucide-react"
 import { useMessages } from "grist-widget-sdk"
 
 import { messages } from "@shared/grist/messages"
 import { cn } from "@shared/lib/utils"
+import { Button } from "@shared/ui/button"
 
 /**
  * The widget's `<main>`: as tall as its frame in Grist, never taller (what
@@ -20,6 +22,40 @@ import { cn } from "@shared/lib/utils"
  */
 export function WidgetShell({ bare = false, className, ...props }: ComponentProps<"main"> & { bare?: boolean }) {
   return <main className={cn("flex h-svh min-h-[min(12rem,100svh)] flex-col bg-background text-foreground [div:has(>&)]:h-svh", bare ? null : "gap-3 p-3", className)} {...props} />
+}
+
+/**
+ * The header every widget's page starts with: its title, what it counts
+ * after it (in the title's place in a narrow section), then its own buttons,
+ * the settings' last. There from the start, before Grist has sent a row.
+ */
+export function WidgetHeader({ title, count, countRef, children }: { title: ReactNode; count?: ReactNode; countRef?: Ref<HTMLParagraphElement>; children?: ReactNode }) {
+  return (
+    <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2 text-sm">
+      <div className="mr-auto flex items-baseline gap-2">
+        <h1 className="font-medium max-sm:has-[+p:not(:empty)]:sr-only">{title}</h1>
+        <p ref={countRef} className="text-xs text-muted-foreground empty:hidden">
+          {count}
+        </p>
+      </div>
+      {/* Together: the settings' button never goes alone on a second line. */}
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </header>
+  )
+}
+
+/**
+ * The header's one way to add what the widget shows, in its words ("New task",
+ * "New card"): the same button in every widget, before the settings'. A narrow
+ * section keeps the icon; the name stays for a screen reader.
+ */
+export function NewButton({ children, ...props }: Omit<ComponentProps<typeof Button>, "size" | "variant">) {
+  return (
+    <Button size="sm" {...props}>
+      <PlusIcon aria-hidden="true" />
+      <span className="max-sm:sr-only">{children}</span>
+    </Button>
+  )
 }
 
 /** A few words in the middle of the space left: alone in the shell, the middle of the widget. */

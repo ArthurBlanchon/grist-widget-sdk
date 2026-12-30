@@ -15,6 +15,7 @@ import { XIcon } from "lucide-react"
 
 import { Button } from "@shared/ui/button"
 import { Input } from "@shared/ui/input"
+import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { Switch } from "@shared/ui/switch"
 
 import type { SlideStart } from "./slide"
@@ -30,7 +31,7 @@ export default function SlideDialog({ start, settle, onClose }: { start: SlideSt
   const t = useMessages(slideMessages)
   const locale = useWidgetLanguage()
   const id = useId()
-  const [slide, setSlide] = useState({ ...start, day: true })
+  const [slide, setSlide] = useState({ title: start.title, about: start.about, day: true, chosen: Object.fromEntries(start.options.map((option) => [option.id, option.first])) })
   // The image of the slide as it is now: none while it is drawn again.
   const [image, setImage] = useState<{ png: Blob; url: string } | null>(null)
   const [said, setSaid] = useState<"failed" | "notCopied" | "copied" | null>(null)
@@ -126,11 +127,29 @@ export default function SlideDialog({ start, settle, onClose }: { start: SlideSt
                 {t("about")}
                 <Input id={`${id}-about`} value={slide.about} onChange={(e) => change({ about: e.target.value })} />
               </label>
+              {start.options.map((option) =>
+                option.of ? (
+                  <label key={option.id} htmlFor={`${id}-${option.id}`} className="grid gap-1 text-xs font-medium">
+                    {option.label}
+                    <NativeSelect id={`${id}-${option.id}`} value={String(slide.chosen[option.id])} onChange={(e) => change({ chosen: { ...slide.chosen, [option.id]: e.target.value } })}>
+                      {option.of.map(({ value, label }) => (
+                        <NativeSelectOption key={value} value={value}>
+                          {label}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                  </label>
+                ) : null,
+              )}
               {/* Not in a label: a press on one would reach the switch twice, and leave it as it was. */}
-              <div className="flex items-center gap-2 text-xs font-medium">
-                <Switch size="sm" aria-labelledby={`${id}-day`} checked={slide.day} onCheckedChange={(day) => change({ day })} />
-                <span id={`${id}-day`}>{t("day")}</span>
-              </div>
+              {[{ id: "day", label: t("day"), on: slide.day, set: (day: boolean) => change({ day }) }, ...start.options.flatMap((option) => (option.of ? [] : [{ id: option.id, label: option.label, on: slide.chosen[option.id] === true, set: (on: boolean) => change({ chosen: { ...slide.chosen, [option.id]: on } }) }]))].map(
+                ({ id: name, label, on, set }) => (
+                  <div key={name} className="flex items-center gap-2 text-xs font-medium">
+                    <Switch size="sm" aria-labelledby={`${id}-${name}`} checked={on} onCheckedChange={set} />
+                    <span id={`${id}-${name}`}>{label}</span>
+                  </div>
+                ),
+              )}
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
               {said ? (
@@ -154,8 +173,8 @@ export default function SlideDialog({ start, settle, onClose }: { start: SlideSt
                   {slide.title.trim() ? <h1 className="text-3xl font-semibold">{slide.title}</h1> : null}
                   {slide.about.trim() ? <p className="text-base text-muted-foreground">{slide.about}</p> : null}
                 </div>
-                <div className="flex min-h-0 flex-1 flex-col text-base">{slide.drawn}</div>
-                {slide.day ? <p className="text-sm text-muted-foreground">{slide.made.toLocaleDateString(locale, { dateStyle: "long" })}</p> : null}
+                <div className="flex min-h-0 flex-1 flex-col text-base">{typeof start.drawn === "function" ? start.drawn(slide.chosen) : start.drawn}</div>
+                {slide.day ? <p className="text-sm text-muted-foreground">{start.made.toLocaleDateString(locale, { dateStyle: "long" })}</p> : null}
               </div>
             </div>,
             document.body,

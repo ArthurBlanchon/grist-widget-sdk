@@ -157,7 +157,11 @@ theme, set by the SDK, about 1 KB.
   on a row of several tasks each one's name in its bar or after it where it
   fits, and today's line. A
   slide holds 16 lines of bars: past them, it says how many more rows there
-  are, never a second slide. When the image can't be made, the widget says so.
+  are, never a second slide. Two choices of the chart's own are in the
+  dialog: the tasks' names beside the rows, or in the bars (after a bar too
+  short for it, where there is room), which gives the names' room to the
+  timeline when each row holds one task; and each task's first and last day
+  in its bar, after its name. When the image can't be made, the widget says so.
   The image itself is the browser's, and its proof the preview document.
 
 ## Standard criteria

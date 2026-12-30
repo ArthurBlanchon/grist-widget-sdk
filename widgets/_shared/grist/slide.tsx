@@ -21,14 +21,23 @@ type SlideButtonProps = {
   about?: string | (() => string)
   /** What the content takes to be drawn for good (an animation), in milliseconds. */
   settle?: number
-  /** The content, asked for at the click: as the widget is then. */
-  children: () => ReactNode
+  /** What the person can choose in the dialog, for this widget's slide: a switch each, or a list where it has `of`. */
+  options?: readonly SlideOption[]
+  /** The content, asked for at the click: as the widget is then. With `options`, a function of what they are set to. */
+  children: () => ReactNode | ((chosen: SlideChosen) => ReactNode)
 }
 
-/** A slide as it starts: the widget's content of the click, and what the person can change in the dialog. */
-export type SlideStart = { drawn: ReactNode; made: Date; title: string; about: string }
+/** A choice of the widget's own in the dialog: on or off, or one of `of`. It starts on `first`. */
+export type SlideOption = { id: string; label: string } & ({ first: boolean; of?: undefined } | { first: string; of: readonly { value: string; label: string }[] })
+/** What each option is set to, by its id. */
+export type SlideChosen = Readonly<Record<string, boolean | string>>
 
-export function SlideButton({ title, about, settle = 150, children }: SlideButtonProps) {
+const NONE: readonly SlideOption[] = []
+
+/** A slide as it starts: the widget's content of the click, and what the person can change in the dialog. */
+export type SlideStart = { drawn: ReactNode | ((chosen: SlideChosen) => ReactNode); made: Date; title: string; about: string; options: readonly SlideOption[] }
+
+export function SlideButton({ title, about, settle = 150, options = NONE, children }: SlideButtonProps) {
   const t = useMessages(slideMessages)
   const [start, setStart] = useState<SlideStart | null>(null)
   return (
@@ -38,7 +47,7 @@ export function SlideButton({ title, about, settle = 150, children }: SlideButto
         variant="ghost"
         aria-label={t("image")}
         title={t("imageHint")}
-        onClick={() => setStart({ drawn: children(), made: new Date(), title, about: (typeof about === "function" ? about() : about) ?? "" })}
+        onClick={() => setStart({ drawn: children(), made: new Date(), title, about: (typeof about === "function" ? about() : about) ?? "", options })}
       >
         <CameraIcon />
       </Button>

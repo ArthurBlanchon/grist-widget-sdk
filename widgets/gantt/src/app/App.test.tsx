@@ -557,4 +557,9 @@ it("AC-21 draws the chart for one slide: the rows with a task in its days, overl
   expect(within(slide).getByText("Row 9")).toBeInTheDocument()
   expect(within(slide).queryByText("Row 10")).toBeNull()
   expect(within(slide).getByText("+ 6 more")).toBeInTheDocument()
+  // The dialog's choices: with the names in the bars, the rows' stay beside them here (they hold several tasks); a bar has its days.
+  expect(within(slide).getByText("Task 0").nextSibling).toBeNull()
+  fireEvent.change(screen.getByRole("combobox", { name: "Task names" }), { target: { value: "inside" } })
+  fireEvent.click(screen.getByRole("switch", { name: "Show each task's dates in its bar" }))
+  expect(within(slide).getByText("Task 0").nextSibling).toHaveTextContent("Mar 2 → Mar 6")
 })

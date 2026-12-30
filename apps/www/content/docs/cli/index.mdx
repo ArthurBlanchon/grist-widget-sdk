@@ -437,11 +437,12 @@ It is in:
     never in the widget's options. `useRowFind()` narrows a heart's rows;
     `SearchAndFilter` goes in `Tools` and `FilterBar` above the rows. The
     template's list starts with them.
-  - `slide.tsx`: `SlideButton`, a button that saves what the widget shows as
-    a 16:9 image (PNG) for a slide, and copies it. It draws the page (a
-    title, a line beside it, the day); the widget gives the content, drawn
-    for a slide and never more than one holds: `SlideMore` says how much is
-    left out. No library: the browser draws it.
+  - `slide.tsx`: `SlideButton`, a camera button that opens a dialog with
+    what the widget shows as a 16:9 image (PNG) for a slide; the person can
+    change its title, the line beside it and whether the day shows, then
+    download it or copy it. It draws the page; the widget gives the content,
+    drawn for a slide and never more than one holds: `SlideMore` says how
+    much is left out. No library: the browser draws it.
   - `field.tsx`, `fields.ts`: `FieldControl`, the input each Grist column
     type takes (text, number, toggle, date, choice, choice list, reference),
     for a value that isn't a record's: one to set on many rows, a filter.

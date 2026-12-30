@@ -1240,4 +1240,7 @@ it("AC-40 draws the board for one slide: the open columns, their counts and firs
   expect(todo.queryByText("Card 10")).toBeNull()
   expect(todo.getByText("+ 3 more")).toBeInTheDocument()
   expect(within(slide.getByRole("region", { name: "Doing", hidden: true })).getByText("Alone")).toBeInTheDocument()
+  // What the dialog changes is on the slide.
+  fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Sprint 12" } })
+  expect(slide.getByRole("heading", { name: "Sprint 12", hidden: true })).toBeInTheDocument()
 })

@@ -266,8 +266,11 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   isn't offered once the card is gone. A change of the order alone is written
   over without a question; so is one that reaches Grist once the move has been
   checked, on its way there: Grist keeps the last to arrive.
-- **AC-40** Given the board, "Image" saves it as a 16:9 image (PNG) for one
-  slide, and copies it: the board's title and its count of cards, then the
+- **AC-40** Given the board, the camera button opens a dialog with a 16:9
+  image (PNG) of it for one slide, as it will be saved; the title, the line
+  beside it and whether the day shows can be changed there, the image drawn
+  again, then downloaded or copied. It holds the board's title and its count
+  of cards, then the
   open columns of the person's view side by side, each with its colour, its
   count and its first cards by their titles, the lanes as one. A slide holds 8
   columns of 9 cards: past them, it says how many more there are, never a

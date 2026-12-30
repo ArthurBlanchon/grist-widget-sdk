@@ -1,7 +1,4 @@
-import { gristCellText } from "grist-widget-sdk"
-
-import { isBlank } from "@shared/grist/cell"
-import { findIn } from "@shared/grist/find"
+import { cellValues, findIn } from "@shared/grist/find"
 
 import type { Card, CardField } from "./card"
 import type { View } from "./view"
@@ -12,8 +9,7 @@ export function cardFilter(view: View, cards: readonly Card[], cardFields: reado
   const valuesOf = (card: Card, colId: string): string[] => {
     const i = cardFields.findIndex((f) => f.colId === colId)
     if (i < 0) return colId === colorField?.colId && card.color ? [card.color] : []
-    const cell = card.fields[i]
-    return isBlank(cell) ? [] : cell.kind === "list" ? cell.value.map((item) => gristCellText(item)) : [gristCellText(cell)]
+    return cellValues(card.fields[i])
   }
   return findIn(view, cards, {
     fields: [...cardFields, ...(colorField ? [colorField] : [])],

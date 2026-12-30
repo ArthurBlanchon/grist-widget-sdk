@@ -141,9 +141,10 @@ theme, set by the SDK, about 1 KB.
   the rows, above the chart they make, as the Kanban board does (its AC-38).
 
 - **AC-20** Given a search, the chart is made of the rows that hold the text
-  in any column, whatever its case and accents; given a Choice or Choice List
-  column, "Filter by" offers it, and the chart keeps the rows with any of the
-  values pressed. The header says how many rows of how many are shown, with a
+  in any column, whatever its case and accents; given a Choice, a Choice List,
+  a Reference or a Reference List column, "Filter by" offers it, and the chart
+  keeps the rows with any of the values pressed, for each of the filters added
+  (the Kanban board's AC-25). The header says how many rows of how many are shown, with a
   button that shows them all again. Both are the person's own, kept in their
   browser as the Kanban board's are (its AC-26), never in the widget's
   options.

@@ -537,11 +537,11 @@ describe("Kanban board", () => {
     expect(screen.queryByText(/cards shown/)).toBeNull()
   })
 
-  it("AC-25 filters the cards on a Choice field's values, pressed as buttons, with the search on top (#168)", async () => {
-    setupFields({ Fields: ["Owner", "Estimate", "Tags"], Color: "Priority" })
+  it("AC-25 filters the cards on the values of several fields at once, a reference's among them, with the search on top (#168)", async () => {
+    setupFields({ Fields: ["Owner", "Estimate", "Tags", "Tech"], Color: "Priority" })
     await card(/Book the room/)
-    // Only the Choice and Choice List fields can filter.
-    expect([...filterBy().querySelectorAll("option")].map((o) => o.textContent)).toEqual(["No filter", "Owner", "Tags", "Priority"])
+    // Only a choice, a list of choices and a reference can filter.
+    expect([...filterBy().querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Filter by", "Owner", "Tags", "Helper", "Priority"])
     fireEvent.change(filterBy(), { target: { value: "Owner" } })
     fireEvent.click(screen.getByRole("button", { name: "Sam" }))
     expect(screen.getByRole("button", { name: "Sam" })).toHaveAttribute("aria-pressed", "true")
@@ -551,10 +551,23 @@ describe("Kanban board", () => {
     expect(screen.getByText("2 of 3 cards shown")).toBeInTheDocument()
     fireEvent.change(searchBox(), { target: { value: "room" } })
     expect(shownTitles()).toEqual(["Book the room"])
-    // A Choice List: a card with any of the values pressed.
+    // A second filter, on a Choice List, narrows the first: a card with any of its values pressed.
     fireEvent.change(searchBox(), { target: { value: "" } })
+    expect([...filterBy().querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Add a filter", "Tags", "Helper", "Priority"])
     fireEvent.change(filterBy(), { target: { value: "Tags" } })
     fireEvent.click(screen.getByRole("button", { name: "urgent" }))
+    expect(shownTitles()).toEqual(["Book the room"])
+    fireEvent.click(screen.getByRole("button", { name: "Sam" }))
+    fireEvent.click(screen.getByRole("button", { name: "Léa" }))
+    expect(shownTitles()).toEqual(["Book the room"])
+    // Each filter is removed alone.
+    fireEvent.click(screen.getByRole("button", { name: "Remove the filter on Tags" }))
+    fireEvent.click(screen.getByRole("button", { name: "Sam" }))
+    expect(shownTitles()).toEqual(["Pay the caterer"])
+    // A reference: by the name of the row it points at.
+    fireEvent.click(screen.getByRole("button", { name: "Show all cards" }))
+    fireEvent.change(filterBy(), { target: { value: "Tech" } })
+    fireEvent.click(screen.getByRole("button", { name: "Ana" }))
     expect(shownTitles()).toEqual(["Book the room"])
   })
 

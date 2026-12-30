@@ -18,7 +18,7 @@ function parse(saved: unknown): View {
   return { ...parseFind(saved), folded: from && now ? { from, now } : null }
 }
 
-const blank = (view: View) => !view.search && !view.filter && !view.folded
+const blank = (view: View) => !view.search && !view.filters.length && !view.folded
 
 /** The person's view of this table's board, read from their browser and written back on each change. */
 export const useRememberedView = (tableId: string | null): [View, (view: View) => void] => useRemembered(tableId ? storageKey(tableId) : null, parse, blank)

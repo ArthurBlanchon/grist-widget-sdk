@@ -24,10 +24,12 @@ import { gzipSync } from "node:zlib"
  * settings for 3 KB, brought it to 115.5 KB. Loaded only with the settings, that
  * part adds 1.6 KB in all, and is missing once the site has a newer version.
  * 172 KB: the template starts with the catalog's frame, its settings and its
- * form, which brought it to 168.0 KB.
+ * form, which brought it to 168.0 KB. 175 KB: the header, the slide and a
+ * person's own search and filters (several at once, references, a list to
+ * search past eight values, 2.1 KB) brought it to 173.1 KB.
  * Little headroom on purpose: the next weight is seen when it comes.
  */
-export const SIZE_BUDGET_GZIP_BYTES = 172_000
+export const SIZE_BUDGET_GZIP_BYTES = 175_000
 
 /** Grist's plugin API as a build ships it (create-grist-widget's src/plugin-api.mjs): Grist's code at a fixed size, not the widget's. */
 export const PLUGIN_API = /^grist-plugin-api-.*\.js$/

@@ -125,9 +125,9 @@ about 6 KB.
 - **AC-13** Given an average or a count, each series says so after its name
   ("Revenue, average"), in the legend, the tooltip and the table for screen
   readers, and under a pie, whose legend is its slices. A sum says nothing.
-- **AC-14** The settings icon is over the chart's bottom right corner: it
-  takes no room from the chart, and covers neither what it draws nor its
-  legend, which goes to the line where the panel is narrow.
+- **AC-14** The chart has the page's header, as the Gantt and the board
+  have: its title, then the Image button and the settings icon. It is there
+  while the rows are read, and nothing lies over the chart.
   (no test: layout; proof: the real-Grist check's screenshots)
 - **AC-15** The categories' names don't overlap. Under a chart they are
   side by side where all fit, on two lines if need be, else slanted, else one

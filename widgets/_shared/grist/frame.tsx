@@ -23,7 +23,7 @@ import type { Controls, RecordSheet } from "@shared/grist/record-sheet"
 import { cellOf, columnsAs, holding, madeWith, plain, rowFor, rowsOf, sourceOf, type Held, type Instead, type Row, type Source } from "@shared/grist/rows"
 import type { AnySetting, FormItems, Settings, SettingsValues } from "@shared/grist/settings"
 import { SettingsButton } from "@shared/grist/settings-view"
-import { WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
+import { WidgetHeader, WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
 import { useCurrent } from "@shared/grist/use-current"
 import { EMPTY, useRefOptions } from "@shared/grist/use-grist-form"
 import { useTables } from "@shared/grist/use-tables"
@@ -518,17 +518,10 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
   return (
     <Frame value={{ count, tools, follow, table: (tableId) => tableOf(at(tableId)), own, text, nameOf, put, putOrAsk, say: setNote, ask, refuse, list, refs }}>
       <WidgetShell bare className="text-sm" aria-busy={(!w.records || !main.source.columns.size) && !known.error}>
-        <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
-          <div className="mr-auto flex items-baseline gap-2">
-            <h1 className="font-medium max-sm:has-[+p:not(:empty)]:sr-only">{title}</h1>
-            <p ref={setCount} className="text-xs text-muted-foreground empty:hidden" />
-          </div>
-          {/* Together: the settings' button never goes alone on a second line. */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div ref={setTools} className="contents" />
-            {Object.keys(settings.all as object).length || Object.keys(instead).length ? <SettingsButton /> : null}
-          </div>
-        </header>
+        <WidgetHeader title={title} countRef={setCount}>
+          <div ref={setTools} className="contents" />
+          {Object.keys(settings.all as object).length || Object.keys(instead).length ? <SettingsButton /> : null}
+        </WidgetHeader>
         {known.error ? (
           <WidgetNote role="alert">{known.error}</WidgetNote>
         ) : !w.records || !main.source.columns.size ? (

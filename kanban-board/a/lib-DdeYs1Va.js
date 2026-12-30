@@ -1,1 +1,0 @@
-export{M as createArchitectureServices}from"./lib-BrTosAgF.js";import"./lib-CKDZ9RI0.js";

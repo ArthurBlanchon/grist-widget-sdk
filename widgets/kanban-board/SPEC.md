@@ -67,7 +67,7 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
 - **AC-3** Given a card, when it is clicked, its row becomes the selected
   row, so linked widgets follow.
 - **AC-4** Given a new column name, typed in the box that "Add column"
-  opens, when it is added, an empty column with
+  opens, after the board's last column, when it is added, an empty column with
   that name appears, and the order is saved in the widget's options. Given a
   Choice Status, the name is added to its choices, the colours already set
   kept, so the cards moved there hold a valid value.
@@ -273,6 +273,11 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   columns of 9 cards: past them, it says how many more there are, never a
   second slide. When the image can't be made, the widget says so.
   The image itself is the browser's, and its proof the preview document.
+
+- **AC-41** "New card", in the header, opens the row's form on a new row,
+  which begins in the first open column, at its end when Position is mapped;
+  saved, it is the selected card. Not in a read-only document.
+  (no test: a button on the row's form; proof: the real-Grist check)
 
 ## Standard criteria
 

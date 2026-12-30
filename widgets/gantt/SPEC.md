@@ -168,13 +168,14 @@ The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-
 
 ## Out of scope
 
+- **AC-22** "New task", in the header, opens the row's form on a new row,
+  which is in the table once it is saved; a task without its days is counted
+  among those the chart can't place. Not in a read-only document.
+  (no test: a button on the frame's `add`; proof: the real-Grist check)
+
 Planned for a later version, with the roadmap's modes:
 - dependencies between tasks, and milestones;
 - the resources mode (a row per person, with their load).
-
-Not planned:
-- creating tasks from the timeline: Grist's own table or the Record editor
-  adds rows.
 
 ## Demo data
 

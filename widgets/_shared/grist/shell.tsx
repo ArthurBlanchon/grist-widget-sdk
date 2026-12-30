@@ -6,10 +6,12 @@
  */
 import type { ComponentProps, ReactNode, Ref } from "react"
 
+import { PlusIcon } from "lucide-react"
 import { useMessages } from "grist-widget-sdk"
 
 import { messages } from "@shared/grist/messages"
 import { cn } from "@shared/lib/utils"
+import { Button } from "@shared/ui/button"
 
 /**
  * The widget's `<main>`: as tall as its frame in Grist, never taller (what
@@ -39,6 +41,20 @@ export function WidgetHeader({ title, count, countRef, children }: { title: Reac
       {/* Together: the settings' button never goes alone on a second line. */}
       <div className="flex flex-wrap items-center gap-2">{children}</div>
     </header>
+  )
+}
+
+/**
+ * The header's one way to add what the widget shows, in its words ("New task",
+ * "New card"): the same button in every widget, before the settings'. A narrow
+ * section keeps the icon; the name stays for a screen reader.
+ */
+export function NewButton({ children, ...props }: Omit<ComponentProps<typeof Button>, "size" | "variant">) {
+  return (
+    <Button size="sm" {...props}>
+      <PlusIcon aria-hidden="true" />
+      <span className="max-sm:sr-only">{children}</span>
+    </Button>
   )
 }
 

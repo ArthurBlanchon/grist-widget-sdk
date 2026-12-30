@@ -23,7 +23,7 @@ import type { Controls, RecordSheet } from "@shared/grist/record-sheet"
 import { cellOf, columnsAs, holding, madeWith, plain, rowFor, rowsOf, sourceOf, type Held, type Instead, type Row, type Source } from "@shared/grist/rows"
 import type { AnySetting, FormItems, Settings, SettingsValues } from "@shared/grist/settings"
 import { SettingsButton } from "@shared/grist/settings-view"
-import { WidgetHeader, WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
+import { NewButton, WidgetHeader, WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
 import { useCurrent } from "@shared/grist/use-current"
 import { EMPTY, useRefOptions } from "@shared/grist/use-grist-form"
 import { useTables } from "@shared/grist/use-tables"
@@ -63,6 +63,7 @@ FROM "@/components/grist/find": a person's own search and filter, kept in their 
   const found = useRowFind({ rows, columns, text }), then <Tools><SearchAndFilter {...found} /></Tools>, <FilterBar {...found} />
     and found.rows in place of rows. Count and total what is shown, and say "3 of 12"
 ON <WidgetFrame>
+  newRow="New order": the header's button that adds a row, in its form if any. Leave it out where add() has its own place
   rowName="Full name", or (r) => …: what the form and the messages call a row, if not its first column
   refuse={(r, to, rows) => to.Boss === r.id && "Nobody is their own boss."}: your rule, for write, <Box> and the form
   controls={{ Score: ({ field, number }) => <Rating value={number ?? 0} onValueChange={field.onChange} /> }}: yours in the
@@ -156,6 +157,8 @@ class Ruled extends Error {}
 
 export type WidgetFrameProps<S> = {
   title?: string
+  /** The header's button that adds a row, in the widget's words ("New task"): in the form, where there is one. */
+  newRow?: string
   /** Said when there is no row and the heart draws nothing. */
   empty?: string
   settings: Settings<S>
@@ -169,7 +172,7 @@ export type WidgetFrameProps<S> = {
   heart: ComponentType<Heart<S>>
 }
 
-export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = {}, rowName, refuse: rule, heart: Heart }: WidgetFrameProps<S>) {
+export function WidgetFrame<S>({ title, newRow, empty, settings, form: Form, controls = {}, rowName, refuse: rule, heart: Heart }: WidgetFrameProps<S>) {
   const w = useGrist()
   const t = useMessages(frameMessages)
   const g = useMessages(formMessages)
@@ -520,6 +523,7 @@ export function WidgetFrame<S>({ title, empty, settings, form: Form, controls = 
       <WidgetShell bare className="text-sm" aria-busy={(!w.records || !main.source.columns.size) && !known.error}>
         <WidgetHeader title={title} countRef={setCount}>
           <div ref={setTools} className="contents" />
+          {newRow && !w.readOnly && w.records && main.source.columns.size ? <NewButton onClick={() => void tableOf(main).add()}>{newRow}</NewButton> : null}
           {Object.keys(settings.all as object).length || Object.keys(instead).length ? <SettingsButton /> : null}
         </WidgetHeader>
         {known.error ? (

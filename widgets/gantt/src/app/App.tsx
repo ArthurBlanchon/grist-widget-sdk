@@ -66,7 +66,7 @@ const titleOf = (row: Row) => gristCellText(row.cells.Title!).trim()
 
 export default function App() {
   const t = useMessages(messages)
-  return <WidgetFrame title={t("title")} settings={settings} form={TaskSheet} rowName={(row) => titleOf(row) || t("untitled")} heart={Chart} />
+  return <WidgetFrame title={t("title")} newRow={t("newTask")} settings={settings} form={TaskSheet} rowName={(row) => titleOf(row) || t("untitled")} heart={Chart} />
 }
 
 /** The row's form, in a task's words. */

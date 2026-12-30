@@ -125,9 +125,9 @@ about 6 KB.
 - **AC-13** Given an average or a count, each series says so after its name
   ("Revenue, average"), in the legend, the tooltip and the table for screen
   readers, and under a pie, whose legend is its slices. A sum says nothing.
-- **AC-14** The settings icon is over the chart's bottom right corner: it
-  takes no room from the chart, and covers neither what it draws nor its
-  legend, which goes to the line where the panel is narrow.
+- **AC-14** The chart has the page's header, as the Gantt and the board
+  have: its title, then the Image button and the settings icon. It is there
+  while the rows are read, and nothing lies over the chart.
   (no test: layout; proof: the real-Grist check's screenshots)
 - **AC-15** The categories' names don't overlap. Under a chart they are
   side by side where all fit, on two lines if need be, else slanted, else one
@@ -161,10 +161,12 @@ about 6 KB.
   columns are kept with no other click, and the widget has `read table` again.
   "Change the columns" takes the request away. When they can't be kept even
   then, the widget says that it still has full access, and where to lower it.
-- **AC-21** Given a chart, "Image" saves it as a 16:9 image (PNG) for one
-  slide, and copies it: the series' names as its title, the categories'
-  column beside it, then the chart and its legend, without the chosen
-  category's veil. When the image can't be made, the widget says so.
+- **AC-21** Given a chart, the camera button opens a dialog with a 16:9
+  image (PNG) of it for one slide, as it will be saved; the title, the line
+  beside it and whether the day shows can be changed there, the image drawn
+  again, then downloaded or copied. It holds the series' names as its title,
+  the categories' column beside it, then the chart and its legend, without
+  the chosen category's veil. When the image can't be made, the widget says so.
   (no test: the browser draws the image; proof: the preview document)
 
 ## Standard criteria

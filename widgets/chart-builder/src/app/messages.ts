@@ -2,6 +2,7 @@ import { defineMessages } from "@shared/i18n"
 
 export const messages = defineMessages({
   en: {
+    title: "Chart",
     pickLabel: "Categories",
     pickValues: "Numbers",
     kind: "Chart",
@@ -20,6 +21,7 @@ export const messages = defineMessages({
     empty: "Nothing to chart yet. Map a column to group by and at least one column of numbers.",
   },
   fr: {
+    title: "Graphique",
     pickLabel: "Catégories",
     pickValues: "Nombres",
     kind: "Graphique",

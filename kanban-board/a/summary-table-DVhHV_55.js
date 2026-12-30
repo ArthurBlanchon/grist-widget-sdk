@@ -1,0 +1,1 @@
+var e=e=>/_summary(_|\d*$)/.test(e);export{e as t};

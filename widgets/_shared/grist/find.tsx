@@ -21,9 +21,9 @@ import { stylesOf } from "@shared/grist/cell"
 import { findMessages } from "@shared/grist/find-messages"
 import { sourceOf, type Row } from "@shared/grist/rows"
 import { Button } from "@shared/ui/button"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@shared/ui/dialog"
 import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
-import { Popover, PopoverContent, PopoverTrigger } from "@shared/ui/popover"
 
 /** The values of one field a person keeps. */
 export type FindFilter = { colId: string; values: string[] }
@@ -234,12 +234,15 @@ function ValuePicker({ label, values, chosen, onChange }: { label: string; value
   // Those kept come first, so that what is filtered on is in sight without a search.
   const matching = useMemo(() => [...values.filter((v) => chosen.includes(v)), ...values.filter((v) => !chosen.includes(v))].filter((v) => !q || fold(v).includes(q)), [values, chosen, q])
   return (
-    <Popover onOpenChange={(open) => open || setQuery("")}>
-      <PopoverTrigger render={<Button size="xs" variant={chosen.length ? "secondary" : "outline"} aria-label={`${label}: ${chosen.length ? chosen.join(", ") : t("allValues")}`} />}>
+    <Dialog onOpenChange={(open) => open || setQuery("")}>
+      <DialogTrigger render={<Button size="xs" variant={chosen.length ? "secondary" : "outline"} aria-label={`${label}: ${chosen.length ? chosen.join(", ") : t("allValues")}`} />}>
         <span className="max-w-40 truncate">{chosen.length === 0 ? t("allValues") : chosen.length === 1 ? chosen[0] : t("chosen", { n: chosen.length })}</span>
         <ChevronDownIcon />
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 gap-2 p-2">
+      </DialogTrigger>
+      <DialogContent className="gap-2">
+        <DialogHeader>
+          <DialogTitle>{label}</DialogTitle>
+        </DialogHeader>
         <Input type="search" autoFocus aria-label={t("searchValues", { name: label })} placeholder={t("searchPlaceholder")} value={query} onChange={(e) => setQuery(e.target.value)} className="h-8" />
         <div role="group" aria-label={label} className="flex max-h-64 flex-col overflow-y-auto">
           {matching.slice(0, VALUES_LISTED).map((v) => {
@@ -259,7 +262,7 @@ function ValuePicker({ label, values, chosen, onChange }: { label: string; value
             {t("allValues")}
           </Button>
         ) : null}
-      </PopoverContent>
-    </Popover>
+      </DialogContent>
+    </Dialog>
   )
 }

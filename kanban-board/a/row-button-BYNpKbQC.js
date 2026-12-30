@@ -1,0 +1,1 @@
+import{Bt as e,hn as t}from"./libs-BxqLBW8v.js";import{bt as n}from"./kit-CePT1g7X.js";var r=t();function i({className:t,...i}){return(0,r.jsx)(e,{"data-slot":`row-button`,className:n(`flex w-full text-left outline-none select-none hover:bg-accent focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-50`,t),...i})}export{i as t};

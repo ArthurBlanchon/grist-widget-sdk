@@ -35,8 +35,8 @@ it("a filter with many values is a list to search, where several are kept", asyn
   expect(screen.getAllByRole("button", { name: /^City \d+$/ }).map((b) => b.textContent)).toEqual(["City 110", "City 111", "City 112", "City 113", "City 114", "City 115", "City 116", "City 117", "City 118", "City 119"])
   fireEvent.click(screen.getByRole("button", { name: "City 112" }))
   fireEvent.click(screen.getByRole("button", { name: "City 117" }))
-  expect(screen.getByRole("status").textContent).toBe("Item 112, Item 117")
-  expect(screen.getByRole("button", { name: "City: City 112, City 117" }).textContent).toBe("2 values")
+  expect(document.querySelector("output")!.textContent).toBe("Item 112, Item 117")
+  expect(screen.getByRole("button", { name: "City: City 112, City 117", hidden: true }).textContent).toBe("2 values")
 })
 
 it("a find kept before there were several filters still applies", () => {

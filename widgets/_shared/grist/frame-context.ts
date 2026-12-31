@@ -10,6 +10,7 @@ import type { useRefOptions } from "./use-grist-form"
 export type FrameValue = {
   count: HTMLElement | null
   tools: HTMLElement | null
+  beside: HTMLElement | null
   follow: (tableId: string) => () => void
   table: (tableId: string) => Table
   /** The section's table. */

@@ -127,7 +127,7 @@ theme, set by the SDK, about 1 KB.
   `formRequired` and `formReadOnly`, as on the Kanban board.
 - **AC-16** Given any dates, the chart opens on today, or on the task nearest
   to it, in a panel shown after it was mounted too (Grist's pages on a
-  phone). "Today" goes back to today.
+  phone). "Today", in the header right after the title, goes back to today.
 - **AC-17** Given a narrow panel, the list takes a third of it at most, and
   drops its durations; a bar's title goes after the bar when it is too long
   for it and there is room.
@@ -166,8 +166,8 @@ theme, set by the SDK, about 1 KB.
   Two more choices of the chart's own are in the dialog. The tasks' names: beside the rows; after the bars, whole, the slide
   keeping room for them past the last day; or in the bars, cut where a bar is
   too short. Out of the rows' side, they leave its room to the timeline when
-  each row holds one task. And each task's first and last day in its bar,
-  after the bar when it is too short for them and its name is there. When the image can't be made, the widget says so.
+  each row holds one task. And each bar's first and last day, as on the
+  chart (AC-24): nowhere, under its name, or after the bar. When the image can't be made, the widget says so.
   The image itself is the browser's, and its proof the preview document.
 
 - **AC-22** Given a table, the header's title is its name as Grist shows it,
@@ -190,6 +190,14 @@ theme, set by the SDK, about 1 KB.
   `rowBy`, a column's id or "" for none), and, until one is set, on the columns
   mapped to Group and Sequence, as a document made before the menus has them.
   In a narrow list the menus keep their value and drop their words.
+
+- **AC-24** Given "Start and end dates on the bars" in the widget's
+  configuration (option `dates`: `none`, `below`, `after`; none unless set),
+  each bar says its first and last day: under its name, in the bar, the rows
+  then taller, both after the bar where it is too short for either; or after
+  the bar, after the name when it is there, a long name cut before the days.
+  The image's dialog (AC-21) starts on the same choice and draws it the same
+  way, with fewer rows when they are taller.
 
 ## Standard criteria
 

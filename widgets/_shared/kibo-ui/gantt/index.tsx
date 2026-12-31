@@ -100,10 +100,16 @@ type GanttContextProps = {
   shift: number;
   /** A still chart's choices for its bars; absent on the chart a person works in. */
   bars?: GanttBars;
+  /** Where a bar says its days, and the height of a row of bars, in pixels: taller with the days under the names. */
+  dates: GanttDates;
+  rowHeight: number;
 };
 
-/** Where a still chart names a task (in its bar or after it as it fits, in it, after it, nowhere), and whether its bar says its days. */
-export type GanttBars = { names: "auto" | "inside" | "after" | "none"; dates: boolean };
+/** Where a bar says its first and last day: nowhere, under its name in the bar (the rows are taller for it), or after the bar. */
+export type GanttDates = "none" | "below" | "after";
+
+/** Where a still chart names a task (in its bar or after it as it fits, in it, after it, nowhere), and where its bar says its days. */
+export type GanttBars = { names: "auto" | "inside" | "after" | "none"; dates: GanttDates };
 
 export type GanttLabels = { today: string; week: (n: number) => string };
 
@@ -146,6 +152,9 @@ const getEnd = (scale: Scale, endAt: Date) => getOffset(scale, addDays(endAt, 1)
 /** A row's height in pixels, by the theme's own question; its bar is 4 px less, the 24 px a target needs. */
 const ROW_HEIGHT = globalThis.matchMedia?.("(pointer: fine)").matches ? 28 : 36;
 const HEADER_HEIGHT = 60;
+/** A second line in a bar, in pixels. */
+const DATES_LINE = 14;
+const rowHeightOf = (dates: GanttDates) => ROW_HEIGHT + (dates === "below" ? DATES_LINE : 0);
 
 const GanttContext = createContext<GanttContextProps>(null!);
 
@@ -259,7 +268,7 @@ export type GanttSidebarItemProps = {
 
 /** A row's name: a click, Enter or Space goes to its first bar. */
 export const GanttSidebarItem: FC<GanttSidebarItemProps> = ({ name, color, features, rowCount }) => {
-  const { sidebarWidth, locale, ref, scrollToDate } = useContext(GanttContext);
+  const { sidebarWidth, locale, ref, scrollToDate, rowHeight } = useContext(GanttContext);
   const first = features[0]!;
 
   const handleClick = () => {
@@ -271,10 +280,10 @@ export const GanttSidebarItem: FC<GanttSidebarItemProps> = ({ name, color, featu
     <RowButton
       className="px-2.5 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       onClick={handleClick}
-      style={{ height: rowCount * ROW_HEIGHT }}
+      style={{ height: rowCount * rowHeight }}
       title={name}
     >
-      <span className="sticky flex w-full items-center gap-2.5" style={{ height: ROW_HEIGHT, top: "var(--gantt-header-height)" }}>
+      <span className="sticky flex w-full items-center gap-2.5" style={{ height: rowHeight, top: "var(--gantt-header-height)" }}>
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />
         <span className="min-w-0 flex-1 truncate font-medium">{name}</span>{" "}
         {sidebarWidth < DURATION_FROM_PX ? null : (
@@ -292,12 +301,14 @@ export type GanttSidebarProps = {
   /** What the rows are (their name, or the menu that chooses it), and the duration column's heading. */
   label: ReactNode;
   durationLabel: string;
-  /** After "Today": the chart's own menus. Not on a still chart. */
+  /** Over the rows' heading, after "Today": the chart's own menus. Not on a still chart. */
   tools?: ReactNode;
+  /** Without its "Today" button: the page has {@link GanttTodayButton} elsewhere. */
+  today?: boolean;
 };
 
-const GanttSidebarHeader: FC<Omit<GanttSidebarProps, "children">> = ({ label, durationLabel, tools }) => {
-  const { sidebarWidth, labels, scrollToDate, bars } = useContext(GanttContext);
+const GanttSidebarHeader: FC<Omit<GanttSidebarProps, "children">> = ({ label, durationLabel, tools, today = true }) => {
+  const { sidebarWidth, bars } = useContext(GanttContext);
   return (
     <div
       className="@container sticky top-0 z-10 flex flex-col items-start justify-between border-b bg-background text-xs"
@@ -307,10 +318,8 @@ const GanttSidebarHeader: FC<Omit<GanttSidebarProps, "children">> = ({ label, du
       {bars ? (
         <span />
       ) : (
-        <div className="flex w-full items-center gap-2 p-1">
-          <Button className="shrink-0" onClick={() => scrollToDate(new Date(), OPENS_AT)} size="xs" variant="outline">
-            {labels.today}
-          </Button>
+        <div className={cn("flex w-full items-center gap-2 py-1", today ? "px-1" : "px-2.5")}>
+          {today ? <GanttTodayButton /> : null}
           {tools}
         </div>
       )}
@@ -322,16 +331,29 @@ const GanttSidebarHeader: FC<Omit<GanttSidebarProps, "children">> = ({ label, du
   );
 };
 
+/** Goes back to today. In the sidebar's head, or anywhere inside the chart's provider: a portal to the page's header. */
+export const GanttTodayButton: FC = () => {
+  const { labels, scrollToDate } = useContext(GanttContext);
+  return (
+    <Button className="shrink-0" onClick={() => scrollToDate(new Date(), OPENS_AT)} size="xs" variant="outline">
+      {labels.today}
+    </Button>
+  );
+};
+
 /** A group's name in the sidebar, one row high. */
-export const GanttSidebarGroupHeader: FC<{ name: string }> = ({ name }) => (
-  <h2
-    // Longer than a narrow sidebar, it goes on over its row of the timeline, which is empty.
-    className="w-max min-w-full bg-background px-2.5 font-medium text-muted-foreground text-xs"
-    style={{ height: ROW_HEIGHT, lineHeight: `${ROW_HEIGHT}px` }}
-  >
-    {name}
-  </h2>
-);
+export const GanttSidebarGroupHeader: FC<{ name: string }> = ({ name }) => {
+  const { rowHeight } = useContext(GanttContext);
+  return (
+    <h2
+      // Longer than a narrow sidebar, it goes on over its row of the timeline, which is empty.
+      className="w-max min-w-full bg-background px-2.5 font-medium text-muted-foreground text-xs"
+      style={{ height: rowHeight, lineHeight: `${rowHeight}px` }}
+    >
+      {name}
+    </h2>
+  );
+};
 
 export const GanttSidebar: FC<GanttSidebarProps> = ({ children, ...labels }) => (
   <div className="sticky left-0 z-30 h-max min-h-full border-r bg-background" data-roadmap-ui="gantt-sidebar">
@@ -391,7 +413,7 @@ const GanttFeatureDragHelper: FC<GanttFeatureDragHelperProps> = ({ direction, fe
 type GanttFeatureItemCardProps = Pick<GanttFeature, "id" | "name" | "status"> & {
   /** The bar's dates, read after its name. */
   dates: string;
-  /** Its first and last day in short, where a still chart's bars say them. */
+  /** Its first and last day in short, where the bars say them. */
   days?: string;
   /** Pixels: the bar's width, and the room after it before the next one. */
   width: number;
@@ -404,7 +426,7 @@ type GanttFeatureItemCardProps = Pick<GanttFeature, "id" | "name" | "status"> & 
 const textWidth = (text: string) => (text ? text.length * 6.5 + 16 : 0);
 
 const GanttFeatureItemCard: FC<GanttFeatureItemCardProps> = ({ id, name, status, dates, days = "", width, room, onOpen }) => {
-  const { bars } = useContext(GanttContext);
+  const { bars, dates: where } = useContext(GanttContext);
   const [, setDragging] = useGanttDragging();
   const { attributes, isDragging, listeners, setNodeRef } = useDraggable({ id });
   // Whether the last press on the bar dragged it: its click, however late after Escape, doesn't open the bar.
@@ -418,10 +440,10 @@ const GanttFeatureItemCard: FC<GanttFeatureItemCardProps> = ({ id, name, status,
   const label = [name, dates, status.name].filter(Boolean).join(", ");
   // A name too long for its bar goes after it, where there is more room; a still chart may say where it goes.
   const names = bars?.names ?? "auto";
-  const outside = names === "after" || (names === "auto" && textWidth(name) + textWidth(days) > width && room > width);
-  // Its days are in the bar, but after a bar too short for them when its name is there.
-  const daysAfter = days !== "" && outside && textWidth(days) > width;
-  const daysIn = days !== "" && !daysAfter;
+  // Its days under its name, in the bar, go with the name: the bar holds both, or neither. Or they are after the bar, whatever is in it.
+  const below = where === "below" && days !== "";
+  const after = where === "after" && days !== "";
+  const outside = names === "after" || (names === "auto" && Math.max(textWidth(name), below ? textWidth(days) : 0) > width && room > width);
 
   return (
     <div
@@ -452,19 +474,23 @@ const GanttFeatureItemCard: FC<GanttFeatureItemCardProps> = ({ id, name, status,
       }}
       ref={setNodeRef}
     >
-      {outside ? (
+      {outside || after ? (
         // On a still chart a name after its bar is whole, up to the next bar: the chart kept room for it.
-        <p className="absolute left-full ml-0.5 truncate bg-background px-1 text-foreground" style={{ maxWidth: Number.isFinite(room) || !bars ? Math.min(room, bars ? room : 300) : undefined }}>
-          {bars ? <span className="font-medium">{name}</span> : name}
-          {daysAfter ? <span className="pl-2 text-muted-foreground">{days}</span> : null}
-        </p>
+        <div className="absolute left-full ml-0.5 flex min-w-0 flex-col bg-background px-1 leading-4 text-foreground" style={{ maxWidth: Number.isFinite(room) || !bars ? Math.min(room, bars ? room : 300) : undefined }}>
+          {/* A long name is cut before its days are. */}
+          <p className="flex min-w-0 gap-2">
+            {outside ? <span className={cn("truncate", bars && "font-medium")}>{name}</span> : null}
+            {after ? <span className="shrink-0 text-muted-foreground">{days}</span> : null}
+          </p>
+          {outside && below ? <p className="truncate text-muted-foreground">{days}</p> : null}
+        </div>
       ) : null}
-      {!outside || daysIn ? (
-        <p className="sticky truncate px-2" style={{ left: "var(--gantt-sidebar-width)" }}>
-          {outside || names === "none" ? null : bars ? <span className="pr-2 font-medium">{name}</span> : name}
-          {daysIn ? <span className="opacity-75">{days}</span> : null}
-        </p>
-      ) : null}
+      {outside ? null : (
+        <div className="sticky flex min-w-0 flex-col px-2 leading-4" style={{ left: "var(--gantt-sidebar-width)" }}>
+          {names === "none" ? null : <p className={cn("truncate", bars && "font-medium")}>{name}</p>}
+          {below ? <p className="truncate opacity-75">{days}</p> : null}
+        </div>
+      )}
     </div>
   );
 };
@@ -549,7 +575,7 @@ const GanttFeatureItem: FC<GanttFeatureItemProps> = ({ onTake, onMove, onOpen, n
     <div
       className="pointer-events-auto absolute top-0.5"
       style={{
-        height: ROW_HEIGHT - 4,
+        height: gantt.rowHeight - 4,
         width: Math.round(end - offset),
         left: Math.round(offset),
       }}
@@ -561,7 +587,7 @@ const GanttFeatureItem: FC<GanttFeatureItemProps> = ({ onTake, onMove, onOpen, n
       <DndContext {...drag} {...follow(({ startAt, endAt }, days) => ({ startAt: addDays(startAt, days), endAt: addDays(endAt, days) }))}>
         <GanttFeatureItemCard
           dates={(isSameDay(startAt, endAt) ? [startAt] : [startAt, endAt]).map((day) => format(day, "PP", { locale: gantt.locale })).join(" – ")}
-          days={gantt.bars?.dates ? [startAt, endAt].map((day) => day.toLocaleDateString(gantt.locale?.code ?? "en", { day: "numeric", month: "short" })).join(" → ") : undefined}
+          days={gantt.dates !== "none" ? [startAt, endAt].map((day) => day.toLocaleDateString(gantt.locale?.code ?? "en", { day: "numeric", month: "short" })).join(" → ") : undefined}
           id={feature.id}
           name={feature.name}
           onOpen={onOpen}
@@ -578,12 +604,15 @@ const GanttFeatureItem: FC<GanttFeatureItemProps> = ({ onTake, onMove, onOpen, n
 };
 
 /** A group's row on the timeline, empty, facing its name in the sidebar. */
-export const GanttFeatureListGroupHeader: FC<{ name?: string }> = ({ name }) => (
-  // Its name here only where no sidebar says it (a still chart without one).
-  <div aria-hidden={name === undefined} className="truncate px-2.5 font-medium text-muted-foreground text-xs" style={{ height: ROW_HEIGHT, lineHeight: `${ROW_HEIGHT}px` }}>
-    {name}
-  </div>
-);
+export const GanttFeatureListGroupHeader: FC<{ name?: string }> = ({ name }) => {
+  const { rowHeight } = useContext(GanttContext);
+  return (
+    // Its name here only where no sidebar says it (a still chart without one).
+    <div aria-hidden={name === undefined} className="truncate px-2.5 font-medium text-muted-foreground text-xs" style={{ height: rowHeight, lineHeight: `${rowHeight}px` }}>
+      {name}
+    </div>
+  );
+};
 
 export type GanttFeatureRowProps = {
   features: readonly GanttFeature[];
@@ -610,7 +639,7 @@ export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({ features, onTake, on
   const { placed, subRows } = useMemo(() => packSubRows(features), [features]);
 
   // Each feature's left and right edges on the timeline, when the scale changes.
-  const { range, years, columnWidth, shift } = gantt;
+  const { range, years, columnWidth, shift, rowHeight } = gantt;
   const edges = useMemo(() => {
     const scale = { range, years, columnWidth, shift };
     return placed.map((feature) => ({ left: getOffset(scale, feature.startAt), right: getEnd(scale, feature.endAt) }));
@@ -635,22 +664,22 @@ export const GanttFeatureRow: FC<GanttFeatureRowProps> = ({ features, onTake, on
   const inView = (index: number) => {
     const { subRow } = placed[index]!;
     const { left, right } = edges[index]!;
-    return (subRow + 1) * ROW_HEIGHT > visible.top && subRow * ROW_HEIGHT < visible.bottom && (!culls || (right >= from && left <= to));
+    return (subRow + 1) * rowHeight > visible.top && subRow * rowHeight < visible.bottom && (!culls || (right >= from && left <= to));
   };
   // The bar before those in view and the one after are drawn too, so Tab reaches every task of the row.
   const drawn = placed.map((_, index) => inView(index));
   const [first, last] = [drawn.indexOf(true) - 1, drawn.lastIndexOf(true) + 1];
 
   return (
-    <div className="relative w-full" style={{ height: subRows * ROW_HEIGHT }}>
+    <div className="relative w-full" style={{ height: subRows * rowHeight }}>
       {placed.map((feature, index) =>
         drawn[index] || index === first || index === last ? (
           <div
             className="pointer-events-none absolute w-full focus-within:z-10"
             key={feature.id}
             style={{
-              top: feature.subRow * ROW_HEIGHT,
-              height: ROW_HEIGHT,
+              top: feature.subRow * rowHeight,
+              height: rowHeight,
             }}
           >
             <GanttFeatureItem {...feature} onTake={onTake} onMove={onMove} onOpen={onOpen} />
@@ -692,7 +721,7 @@ export const GanttVirtualRows: FC<GanttVirtualRowsProps> = ({ rows, children }) 
   const gantt = useContext(GanttContext);
   const [view, setView] = useState({ top: 0, height: 0 });
   const [dragging] = useGanttDragging();
-  const offsets = useMemo(() => rowOffsets(rows, ROW_HEIGHT), [rows]);
+  const offsets = useMemo(() => rowOffsets(rows, gantt.rowHeight), [rows, gantt.rowHeight]);
 
   useEffect(() => {
     const element = gantt.ref.current;
@@ -726,7 +755,7 @@ export const GanttVirtualRows: FC<GanttVirtualRowsProps> = ({ rows, children }) 
   // A still chart draws every row it is given.
   const top = gantt.bars ? Number.NEGATIVE_INFINITY : view.top - OVERSCAN_PX;
   const bottom = gantt.bars ? Number.POSITIVE_INFINITY : view.top + view.height + OVERSCAN_PX;
-  const { start, end, before, after } = gantt.bars ? { start: 0, end: rows.length, before: 0, after: 0 } : visibleRows(rows, ROW_HEIGHT, top, bottom, offsets);
+  const { start, end, before, after } = gantt.bars ? { start: 0, end: rows.length, before: 0, after: 0 } : visibleRows(rows, gantt.rowHeight, top, bottom, offsets);
   const { tops } = offsets;
   const drawn: ReactNode[] = [];
   for (let index = start; index < end; index++) {
@@ -757,6 +786,8 @@ export type GanttProviderProps = {
   opensOn: Date;
   locale?: Locale;
   labels: GanttLabels;
+  /** Where each bar says its first and last day: nowhere unless said. */
+  dates?: GanttDates;
   /** Given the days the timeline shows now, its first and its last; none before it has a width. */
   view?: Ref<() => GanttView | null>;
   children: ReactNode;
@@ -770,7 +801,7 @@ const OPENS_AT = 1 / 4;
 /** The years around this one the timeline can hold: a date past them is a typo. */
 const YEARS = 100;
 
-export const GanttProvider: FC<GanttProviderProps> = ({ range, from, to, opensOn, locale, labels, view, children }) => {
+export const GanttProvider: FC<GanttProviderProps> = ({ range, from, to, opensOn, locale, labels, dates = "none", view, children }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [, setScrollX] = useGanttScrollX();
   const [dragging] = useGanttDragging();
@@ -848,8 +879,8 @@ export const GanttProvider: FC<GanttProviderProps> = ({ range, from, to, opensOn
   );
 
   const context = useMemo(
-    () => ({ ...scale, width, sidebarWidth, ref, scrollToDate, locale, labels }),
-    [scale, width, sidebarWidth, scrollToDate, locale, labels]
+    () => ({ ...scale, width, sidebarWidth, ref, scrollToDate, locale, labels, dates, rowHeight: rowHeightOf(dates) }),
+    [scale, width, sidebarWidth, scrollToDate, locale, labels, dates]
   );
 
   return (
@@ -895,9 +926,9 @@ export type GanttStillProps = {
 /** The narrowest column a still chart's header stays readable with: a day, then a week; a month takes what is left. */
 const STILL_COLUMNS: [Range, number][] = [["daily", 24], ["weekly", 56], ["monthly", 0]];
 
-/** The rows' height on a chart, in pixels, and a row's own: what a still chart is given, and what tells how many rows fit. */
-export const ganttRowsHeight = (rows: readonly GanttVirtualRow[]) => rowOffsets(rows, ROW_HEIGHT).total;
-export const GANTT_ROW_HEIGHT = ROW_HEIGHT;
+/** The rows' height on a chart, in pixels, and a row's own, by where its bars say their days: what a still chart is given, and what tells how many rows fit. */
+export const ganttRowsHeight = (rows: readonly GanttVirtualRow[], dates: GanttDates = "none") => rowOffsets(rows, rowHeightOf(dates)).total;
+export const ganttRowHeight = rowHeightOf;
 
 /**
  * The chart as a picture: the same header, sidebar, rows and bars as {@link GanttProvider}'s (put
@@ -916,7 +947,7 @@ export const GanttStill: FC<GanttStillProps> = ({ from, to, width, sidebar, heig
       return { range, years, columnWidth, shift: getOffset(unit, from) * columnWidth, least };
     });
     const { least: _, ...scale } = fitted.find(({ columnWidth, least }) => columnWidth >= least)!;
-    return { ...scale, width, sidebarWidth: sidebar, ref, scrollToDate: () => undefined, locale, labels, bars };
+    return { ...scale, width, sidebarWidth: sidebar, ref, scrollToDate: () => undefined, locale, labels, bars, dates: bars.dates, rowHeight: rowHeightOf(bars.dates) };
   }, [from, to, width, sidebar, locale, labels, bars]);
 
   return (

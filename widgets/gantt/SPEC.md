@@ -148,7 +148,8 @@ theme, set by the SDK, about 1 KB.
   filtered by a period or from a day to a day. The header says how many rows of how many are shown, with a
   button that shows them all again. Both are the person's own, kept in their
   browser as the Kanban board's are (its AC-26), never in the widget's
-  options.
+  options. Both take every column of the table, those the widget doesn't map
+  too (who a task is assigned to): they are read from the table.
 - **AC-21** Given the chart, the camera button opens a dialog with a 16:9
   page of it for one slide, shown to scale as it will be saved; the title,
   the line beside it and whether the day shows can be changed there and show

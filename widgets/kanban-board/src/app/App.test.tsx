@@ -1240,19 +1240,36 @@ it("AC-38 proposes its columns, over the board they make on the table's rows, an
   expect(actionsOf(emulator)).toEqual([])
 })
 
-it("AC-40 draws the board for one slide: the open columns, their counts and first cards, and how many more", async () => {
+it("AC-40 draws the board for one slide: the open columns, their counts, the board's own cards that fit and how many more", async () => {
+  // A slide's column with room for nine cards and the line under them: the browser's measures, which jsdom has not.
+  const piece = (el: HTMLElement) => el.parentElement?.hasAttribute("data-slide-fit")
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return piece(this) ? 50 : 0
+  })
+  vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+    return piece(this) ? [...this.parentElement!.children].indexOf(this) * 58 : 0
+  })
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return this.querySelector(":scope > [data-slide-fit]") ? 550 : 0
+  })
   const many = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, Title: `Card ${i + 1}`, Status: "To do", Notes: null }))
-  const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: choiceDoc([...many, { id: 20, Title: "Alone", Status: "Doing", Notes: null }]), widgetInteraction: { access_level: "full" } } })
+  const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: choiceDoc([...many, { id: 20, Title: "Alone", Status: "Doing", Notes: "With its notes" }]), widgetInteraction: { access_level: "full" } } })
   emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes" })
   fireEvent.click(await screen.findByRole("button", { name: "Image" }))
   const slide = within(document.querySelector<HTMLElement>("[data-slide]")!)
   expect(slide.getByText("13 cards")).toBeInTheDocument()
   const todo = within(slide.getByRole("region", { name: "To do", hidden: true }))
   expect(todo.getByText("12")).toBeInTheDocument()
-  expect(todo.getByText("Card 9")).toBeInTheDocument()
-  expect(todo.queryByText("Card 10")).toBeNull()
+  const seen = (title: string) => !todo.getByText(title).closest(".invisible")
+  expect(seen("Card 9")).toBe(true)
+  expect(seen("Card 10")).toBe(false)
   expect(todo.getByText("+ 3 more")).toBeInTheDocument()
-  expect(within(slide.getByRole("region", { name: "Doing", hidden: true })).getByText("Alone")).toBeInTheDocument()
+  // The card is the board's: its notes are on it, until the dialog takes the details off.
+  const doing = within(slide.getByRole("region", { name: "Doing", hidden: true }))
+  expect(doing.getByText("Alone")).toBeInTheDocument()
+  expect(doing.getByText("With its notes")).toBeInTheDocument()
+  fireEvent.click(screen.getByRole("switch", { name: "Show the cards' details (notes, fields, due date)" }))
+  expect(doing.queryByText("With its notes")).toBeNull()
   // What the dialog changes is on the slide.
   fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Sprint 12" } })
   expect(slide.getByRole("heading", { name: "Sprint 12", hidden: true })).toBeInTheDocument()

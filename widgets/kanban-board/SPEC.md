@@ -35,8 +35,7 @@ cards.
 ## Access
 
 `full`: moving a card writes its Status (and its Position and Lane, when mapped), and the column order is saved in
-the widget's options. Adding a column on a Choice Status adds the choice to
-that column. Cards are added, edited and deleted from the board, each a row
+the widget's options. Cards are added, edited and deleted from the board, each a row
 of the table. A row's files, in the panel, are read from and added to the
 document's own server, with a short-lived access token Grist gives a widget
 with full access. These are the widget's only network calls; saved in the

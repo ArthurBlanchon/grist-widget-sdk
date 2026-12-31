@@ -665,3 +665,15 @@ it("AC-21 draws the chart for one slide: the rows with a task in its days, overl
   fireEvent.click(screen.getByRole("switch", { name: "Show the colours' legend" }))
   expect(legend()).toEqual([])
 })
+
+it("AC-21 the slide is of the chart as it is: the rows the search lets through", async () => {
+  localStorage.clear()
+  setup()
+  await findBar("Survey")
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), { target: { value: "OFFICE" } })
+  fireEvent.click(screen.getByRole("button", { name: "Image" }))
+  const sidebar = within(document.querySelector<HTMLElement>('[data-slide] [data-roadmap-ui="gantt-sidebar"]')!)
+  expect(sidebar.getByText("Office")).toBeInTheDocument()
+  expect(sidebar.queryByText("Team A")).toBeNull()
+  localStorage.clear()
+})

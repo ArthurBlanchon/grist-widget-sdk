@@ -72,6 +72,7 @@ const cellKey = (status: string, lane: string | null) => (lane === null ? status
 const COLUMNS_SHOWN = 20
 /** What a slide holds and stays readable: columns side by side; and the most cards one could hold, the shortest they can be. */
 const SLIDE_COLUMNS = 8
+const SLIDE_LANES = 3
 const SLIDE_CARDS = 12
 /** Lanes a board shows. */
 const LANES_SHOWN = 20
@@ -591,30 +592,48 @@ function Board({ rows, filtering, open, add, options }: Heart<typeof settings.al
                 const kept = cardFields.map((field) => on[`field:${field.colId}`] === true)
                 const fields = cardFields.filter((_, i) => kept[i])
                 const said = (card: Card): Card => ({ ...card, notes: on.notes === true ? card.notes : "", fields: card.fields.filter((_, i) => kept[i]) })
+                /** A column's name, with its colour and its count of cards. */
+                const head = (status: string, box: string) => {
+                  const { tint, dot } = columnColour(status)
+                  return (
+                    <header key={status} className={`flex min-w-0 flex-1 items-center gap-2 text-sm font-medium ${box} ${box ? (tint.className ?? "") : ""}`} style={box ? tint.style : undefined}>
+                      <span className={`size-2.5 shrink-0 rounded-full ${dot.className ?? ""}`} style={dot.style} />
+                      <span className="truncate">{status || t("noStatus")}</span>
+                      <span className="ml-auto text-muted-foreground tabular-nums">{shownCards(status).length}</span>
+                    </header>
+                  )
+                }
+                const more = <SlideMore n={visibleColumns.filter((status) => !collapsed.includes(status)).length - SLIDE_COLUMNS} className="self-center text-sm whitespace-nowrap text-muted-foreground" />
                 return (
-               <div className="flex min-h-0 flex-1 flex-col">
-                <div className="flex min-h-0 flex-1 gap-3">
-                  {open.map((status) => {
-                    const list = shownCards(status)
-                    const { tint, dot } = columnColour(status)
-                    return (
-                      <section key={status} aria-label={status || t("noStatus")} className={`flex min-w-0 flex-1 flex-col gap-2 rounded-xl p-3 ${tint.className ?? ""}`} style={tint.style}>
-                        <header className="flex items-center gap-2 text-sm font-medium">
-                          <span className={`size-2.5 shrink-0 rounded-full ${dot.className ?? ""}`} style={dot.style} />
-                          <span className="truncate">{status || t("noStatus")}</span>
-                          <span className="ml-auto text-muted-foreground tabular-nums">{list.length}</span>
-                        </header>
-                        {/* The board's own cards, as many as fit whole. */}
-                        <SlideFit total={list.length}>
-                          {list.slice(0, SLIDE_CARDS).map((card) => (
-                            <BoardCard key={card.id} card={said(card)} label={status || t("noStatus")} colour={stripe(card)} fields={fields} due={on.due === true ? dueField : null} late={overdue(card)} />
-                          ))}
-                        </SlideFit>
-                      </section>
-                    )
-                  })}
-                  <SlideMore n={visibleColumns.filter((status) => !collapsed.includes(status)).length - SLIDE_COLUMNS} className="self-center text-sm whitespace-nowrap text-muted-foreground" />
-                </div>
+               <div className="flex min-h-0 flex-1 flex-col gap-2">
+                {/* As the board is: its columns side by side, and under their names a row of them for each lane when it has lanes. */}
+                {lanes.length ? <div className="flex gap-3">{open.map((status) => head(status, "rounded-lg px-3 py-1.5"))}</div> : null}
+                {(lanes.length ? lanes.slice(0, SLIDE_LANES) : [null]).map((lane) => (
+                  <div key={lane ?? ""} className="flex min-h-0 flex-1 flex-col gap-1">
+                    {lane === null ? null : <p className="text-xs font-medium text-muted-foreground">{laneLabel(lane)}</p>}
+                    <div className="flex min-h-0 flex-1 gap-3">
+                      {open.map((status) => {
+                        const list = shownCards(status, lane)
+                        const { tint } = columnColour(status)
+                        const label = lane === null ? status || t("noStatus") : t("cell", { status: status || t("noStatus"), lane: lane || t("noLane") })
+                        return (
+                          <section key={status} aria-label={label} className={`flex min-w-0 flex-1 flex-col gap-2 rounded-xl ${lane === null ? "p-3" : "p-2"} ${tint.className ?? ""}`} style={tint.style}>
+                            {lane === null ? head(status, "") : null}
+                            {/* The board's own cards, as many as fit whole. */}
+                            <SlideFit total={list.length}>
+                              {list.slice(0, SLIDE_CARDS).map((card) => (
+                                <BoardCard key={card.id} card={said(card)} label={label} colour={stripe(card)} fields={fields} due={on.due === true ? dueField : null} late={overdue(card)} />
+                              ))}
+                            </SlideFit>
+                          </section>
+                        )
+                      })}
+                      {lane === null ? more : null}
+                    </div>
+                  </div>
+                ))}
+                {lanes.length ? more : null}
+                <SlideMore n={lanes.length - SLIDE_LANES} className="text-sm text-muted-foreground" />
                 {legend === true ? <SlideLegend entries={drawn.flatMap((card) => (card.color && stripe(card) ? { name: card.color, colour: stripe(card)! } : []))} /> : null}
                </div>
                 )

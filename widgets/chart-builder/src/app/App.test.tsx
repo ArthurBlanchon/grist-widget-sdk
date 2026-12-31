@@ -80,6 +80,11 @@ describe("Chart builder", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), { target: { value: "FEB" } })
     expect(await table()).toEqual({ Feb: ["80", "70"] })
     expect(screen.getByText("1 of 4")).toBeInTheDocument()
+    // The slide is of the chart as it is: the same rows.
+    fireEvent.click(screen.getByRole("button", { name: "Image" }))
+    const drawn = within(document.querySelector<HTMLElement>("[data-slide]")!).getByRole("table", { hidden: true })
+    expect(within(drawn).getAllByRole("rowheader", { hidden: true }).map((th) => th.textContent)).toEqual(["Feb"])
+    fireEvent.click(screen.getByRole("button", { name: "Close" }))
     fireEvent.click(screen.getByRole("button", { name: "Show all" }))
     // The categories' column filters as a choice does, the rows without one too.
     fireEvent.change(screen.getByRole("combobox", { name: "Filter by" }), { target: { value: "Month" } })

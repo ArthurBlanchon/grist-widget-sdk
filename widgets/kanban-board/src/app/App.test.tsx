@@ -710,6 +710,8 @@ describe("Kanban board", () => {
     fireEvent.dragStart(await card(/Call Acme/))
     fireEvent.dragOver(cell("Doing, Ops"))
     fireEvent.drop(cell("Doing, Ops"))
+    expect(within(cell("To do, Sales")).getByRole("button", { name: /Call Acme/ })).toBeInTheDocument()
+    expect(row(emulator, 2)).toMatchObject({ Status: "To do", Lane: "Sales" })
     fireEvent.dragEnd(await card(/Call Acme/))
     fireEvent.dragStart(await card(/Call Acme/))
     fireEvent.dragOver(cell("Doing, Sales"))

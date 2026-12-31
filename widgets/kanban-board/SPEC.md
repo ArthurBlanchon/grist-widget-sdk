@@ -34,7 +34,7 @@ cards.
 
 ## Access
 
-`full`: moving a card writes its Status (and its Position and Lane, when mapped), and the column order is saved in
+`full`: moving a card writes its Status (and its Position, when mapped), and the column order is saved in
 the widget's options. Cards are added, edited and deleted from the board, each a row
 of the table. A row's files, in the panel, are read from and added to the
 document's own server, with a short-lived access token Grist gives a widget
@@ -260,7 +260,7 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   wins: from the first one, the widget asks for the others there, and the lists
   don't come back for one that is gone or hidden from the person. Someone who
   can only read is told that a person who can edit has to choose.
-- **AC-39** Given a move of a card whose column or lane, the one it changes,
+- **AC-39** Given a move of a card whose column
   someone else has just changed without the board showing it yet, or has
   changed while the mouse held it, nothing is written: the card shows where
   they put it, the keyboard with it and no longer picked up, and a line under

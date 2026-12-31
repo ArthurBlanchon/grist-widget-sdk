@@ -454,16 +454,14 @@ function Board({ rows, filtering, open, add }: Heart<typeof settings.all>) {
     const isCollapsed = collapsed.includes(status)
     const shown = isCollapsed ? [] : shownCards(status, lane)
     const stopId = tabStop(shown, w.record?.id)
-    // Another lane's cells take no card: nothing shows that one could land there.
-    const elsewhere = dragged !== null && lane !== null && dragged.lane !== lane
-    const line = elsewhere ? undefined : dropLine(status, lane, shown)
+    const line = dropLine(status, lane, shown)
     const indicator = <li aria-hidden="true" className="shrink-0 rounded-full border border-primary" />
     return (
       <section
         key={key}
         aria-label={label}
         {...tintProps(status, `${isCollapsed ? (lane === null ? "w-auto" : "w-44") : "w-72"} flex shrink-0 flex-col rounded-xl`)}
-        {...(elsewhere ? {} : dropProps(status, lane))}
+        {...dropProps(status, lane)}
       >
         {lane === null ? <div className={`${isCollapsed ? "" : "border-b "}px-2 py-1.5`}>{columnHeader(status)}</div> : null}
         {isCollapsed ? null : (

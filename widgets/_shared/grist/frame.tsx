@@ -430,8 +430,10 @@ export function WidgetFrame<S>({ title, find = true, skeleton, newRow, empty, se
   }
   /** A row just written, as the document has it, whatever the section shows. */
   const written = async (source: Source, id: number) => rowsOf([(await w.fetchRows(source.tableId)).find((one) => one.id === id) ?? { id, cells: {} }], source, [], () => {})[0]!
-  const add = (source: Source, given: Parameters<Table["add"]>[0] = {}) =>
+  const add = ({ ...source }: Source, given: Parameters<Table["add"]>[0] = {}) =>
     change(async () => {
+      // A new row's values may name a column the widget doesn't map, by its own id: one a person picked (column-pick.tsx).
+      if (source.tableId === own) source.columns = new Map([...known.columns, ...source.columns])
       const decide = async () => (typeof given === "function" ? given(rowsOf(await w.fetchRows(source.tableId), source, [], () => {})) : given)
       const checked = (values: Values) => {
         const cells = cellsOf(source, values)

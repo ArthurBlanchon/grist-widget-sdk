@@ -15,7 +15,7 @@ type Board = {
   /** Moves a card before another (null: the end); null when there is no move to make. */
   moveCard: (card: Card, status: string, beforeId?: number | null) => Promise<boolean> | null
   /** Writes a card's place as it is given. */
-  place: (card: Card, status: string, position: number | null, lane: string) => Promise<boolean>
+  place: (card: Card, status: string, position: number | null) => Promise<boolean>
   openCard: (card: Card) => void
   /** Tells a screen reader. */
   tell: (text: string) => void
@@ -123,7 +123,7 @@ export function useKeyboard({ cards, around, moveCard, place, openCard, tell }: 
   function putBack(card: Card, from: Card) {
     const back = t("putBack", { title: card.title, status: from.status || t("noStatus") })
     if (card.status === from.status && card.position === from.position) return tellPlace(card, back)
-    follow(card, from.status, place(card, from.status, from.position, card.lane), back)
+    follow(card, from.status, place(card, from.status, from.position), back)
   }
 
   /** The focus goes up or down a column, to its ends, or to the next column that has cards. */

@@ -24,13 +24,13 @@ cards.
 | Column | Type | Required | Use |
 | --- | --- | --- | --- |
 | Title | Text | yes | the card's title |
-| Status | Choice, Text, Ref | yes | the card's column; moving a card writes it. A Choice column's choices are the columns, in their order and colours; a Reference column's table gives them, one per row |
+| Status | Choice, Text, Ref | yes | the card's column, until a person or the settings pick another (AC-42); moving a card writes it. A Choice column's choices are the columns, in their order and colours; a Reference column's table gives them, one per row |
 | Notes | Text | no | a few lines under the title |
 | Position | Numeric | no | the card's place in its column, smallest first; moving a card writes it |
 | Fields | Any, several columns | no | more of the row on the card, each shown by its type |
 | Due | Date, DateTime | no | the card's due date; a card past it is marked overdue |
 | Color | Choice | no | the card's colour, from this column's choice; without it, from its Status choice |
-| Lane | Choice, Text | no | a second grouping: the cards in rows (swimlanes) across the columns; a card moves within its lane, and changes lane in its form |
+| Lane | Choice, Text | no | a second grouping, until a person or the settings pick another, or none (AC-43): the cards in rows (swimlanes) across the columns; a card moves within its lane, and changes lane in its form |
 
 ## Access
 
@@ -289,6 +289,19 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   which begins in the first open column, at its end when Position is mapped;
   saved, it is the selected card. Not in a read-only document.
   (no test: a button on the row's form; proof: the real-Grist check)
+- **AC-42** Given the board, a menu above it, "One column per", says which
+  column of the table it has a column for: the one saved in the settings, or
+  the mapped Status; a person may pick another for themselves, kept in their
+  browser and saved nowhere. It offers the Choice, Reference and Text columns
+  that no formula fills. A move, and "Add a card", write the column picked,
+  whether the widget maps it or not. The columns' order, colours, limits and
+  hidden ones, set by name in the settings, apply to the columns that bear
+  those names.
+- **AC-43** Given the board, a second menu, "Group by", says which column
+  groups the cards in lanes: the one saved in the settings, or the mapped
+  Lane, or none; a person may pick another for themselves, or "None". It
+  never offers the column the board has its columns for. A card still moves
+  within its group (AC-32).
 
 ## Standard criteria
 

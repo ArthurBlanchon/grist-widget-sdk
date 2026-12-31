@@ -144,7 +144,8 @@ theme, set by the SDK, about 1 KB.
   in any column, whatever its case and accents; given a Choice, a Choice List,
   a Reference or a Reference List column, "Filter by" offers it, and the chart
   keeps the rows with any of the values pressed, for each of the filters added
-  (the Kanban board's AC-25). The header says how many rows of how many are shown, with a
+  (the Kanban board's AC-25); a date column, the start and the end too, is
+  filtered by a period or from a day to a day. The header says how many rows of how many are shown, with a
   button that shows them all again. Both are the person's own, kept in their
   browser as the Kanban board's are (its AC-26), never in the widget's
   options.

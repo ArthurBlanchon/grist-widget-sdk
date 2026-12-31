@@ -66,11 +66,10 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   carries the card's title as data, so it starts in Chrome on Android.
 - **AC-3** Given a card, when it is clicked, its row becomes the selected
   row, so linked widgets follow.
-- **AC-4** Given a new column name, typed in the box that "Add column"
-  opens, after the board's last column, when it is added, an empty column with
-  that name appears, and the order is saved in the widget's options. Given a
-  Choice Status, the name is added to its choices, the colours already set
-  kept, so the cards moved there hold a valid value.
+- **AC-4** The board adds no column itself: its columns are the Status
+  column's choices, or the referenced table's rows, added in Grist, and the
+  values the cards hold. A column that the board added before, saved in the
+  widget's options, stays shown, though no card is in it.
 - **AC-5** Given the columns put in another order in the widget's settings,
   by touch, by mouse or with the keyboard, the board follows it, for
   everyone. The board itself has no button for it.
@@ -159,7 +158,7 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
 - **AC-21** Given a column, "Add a card" at its foot takes a title and adds
   a row with that title and the column's status, at the column's end when
   Position is mapped. The new card is selected, and the box stays open for
-  the next one. Escape closes it, as it does "Add column"'s, and the
+  the next one. Escape closes it, and the
   keyboard is back on its button. A card that the section doesn't show, since
   it shows those of a client selected beside it, or of a filter, is said to be
   added, with a button that opens it: Grist fills in the client in its own
@@ -224,9 +223,7 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
 - **AC-34** Given a Reference Status, the columns are the referenced
   table's rows, in its order, each named by the text the reference shows, or
   by its row's number when that is empty or hidden, or when it shows none, "No status" first when a
-  card has none. A move writes the row's reference, or none in "No status",
-  and adding a column adds a row to the referenced table: none can be added
-  when the reference shows no column, or one the person can't read. The
+  card has none. A move writes the row's reference, or none in "No status". The
   columns take the theme's colours in turn, as a table has no colours. When
   that table can't be read, the board says so: its cards show, and none can
   be added or change column. Status renamed in Grist with the board open

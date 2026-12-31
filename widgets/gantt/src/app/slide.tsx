@@ -8,7 +8,6 @@ import type { Locale } from "date-fns"
 
 import { SlideLegend, SlideMore } from "@shared/grist/slide"
 import {
-  GANTT_ROW_HEIGHT,
   GanttFeatureList,
   GanttFeatureListGroupHeader,
   GanttFeatureRow,
@@ -20,8 +19,10 @@ import {
   GanttTimeline,
   GanttToday,
   GanttVirtualRows,
+  ganttRowHeight,
   ganttRowsHeight,
   type GanttBars,
+  type GanttDates,
   type GanttLabels,
   type GanttView,
 } from "@shared/kibo-ui/gantt"
@@ -35,8 +36,6 @@ const SLIDE_NAMES = 224
 const SLIDE_ROWS = 400
 const LETTER = 6.5
 const DAY = 86_400_000
-/** Lines of bars a slide holds. */
-const SLIDE_LINES = Math.floor(SLIDE_ROWS / GANTT_ROW_HEIGHT)
 
 type SlideRow = ChartRow & { lines: number; placed: PlacedFeature[] }
 
@@ -44,8 +43,10 @@ type SlideRow = ChartRow & { lines: number; placed: PlacedFeature[] }
  * What a slide holds of the chart: the rows with a task in the days in view, their bars packed as the
  * chart packs them, a group's name only over such a row; as many as a slide holds, and how many rows
  * are left out. Then the days those tasks cover there, first and last: the slide starts on the first.
+ * `dates` says where the bars say their days: under their names, a slide holds fewer lines.
  */
-export function slideRows(rows: readonly ChartRow[], { from, to }: GanttView) {
+export function slideRows(rows: readonly ChartRow[], { from, to }: GanttView, dates: GanttDates = "none") {
+  const lines = Math.floor(SLIDE_ROWS / ganttRowHeight(dates))
   const [first, end] = [from.getTime(), to.getTime() + DAY]
   const inView = rows.flatMap((row): SlideRow[] => {
     if (row.kind === "group") return [{ ...row, lines: 1, placed: [] }]
@@ -54,7 +55,7 @@ export function slideRows(rows: readonly ChartRow[], { from, to }: GanttView) {
   })
   const filled = inView.filter((row, i) => row.kind === "sequence" || inView[i + 1]?.kind === "sequence")
   // A group's name is never the last thing said.
-  const held = filled.filter((_, i) => filled.slice(0, i + 1).reduce((lines, row) => lines + row.lines, 0) <= SLIDE_LINES)
+  const held = filled.filter((_, i) => filled.slice(0, i + 1).reduce((lines, row) => lines + row.lines, 0) <= lines)
   const shown = held.at(-1)?.kind === "group" ? held.slice(0, -1) : held
   const left = filled.filter((row) => row.kind === "sequence").length - shown.filter((row) => row.kind === "sequence").length
   const bars = shown.flatMap((row) => row.placed)
@@ -76,7 +77,7 @@ type SlideChartProps = {
   /** Whether a row holds several tasks, and so has a name of its own. */
   sequenced: boolean
   names: SlideNames
-  dates: boolean
+  dates: GanttDates
   legend: boolean
   locale?: Locale
   labels: GanttLabels
@@ -92,18 +93,22 @@ const still = () => undefined
  * tasks (`sequenced`) has its own name there, and its tasks' in their bars, or after them where
  * they fit. After the bars: whole, the slide keeping room for them past the last day, and the
  * sidebar's room given to the timeline unless the rows have names of their own. In the bars: cut
- * where a bar is too short. `dates` writes each task's first and last day in its bar, after the
- * bar where it is too short for them and the name is there. `legend` names the statuses of the
+ * where a bar is too short. `dates` writes each task's first and last day as the chart does: under
+ * its name, or after its bar, the slide keeping room for them past the last day. `legend` names the statuses of the
  * bars drawn, each by its colour.
  */
 export function SlideChart({ rows, days, sequenced, names, dates, legend, locale, labels, label, durationLabel }: SlideChartProps) {
   const sidebar = sequenced || names === "beside" ? SLIDE_NAMES : 0
   const width = SLIDE_WIDTH - sidebar
-  const { shown, left, first, last } = slideRows(rows, days)
-  // Past the last day, the room of the names that go after the bars: the longest reach from its bar's end.
-  const reach = (bar: PlacedFeature) => Math.min(width / 2, bar.name.length * LETTER + 12 + (dates ? 15 * LETTER + 12 : 0))
+  const { shown, left, first, last } = slideRows(rows, days, dates)
+  // Past the last day, the room of what goes after the bars, names or days: the longest reach from its bar's end.
+  const [after, daysWidth] = [names === "after" ? 1 : 0, 15 * LETTER + 12]
+  const reach = (bar: PlacedFeature) => {
+    const name = after * (bar.name.length * LETTER + 12)
+    return Math.min(width / 2, dates === "below" ? after * Math.max(name, daysWidth) : name + (dates === "after" ? daysWidth : 0))
+  }
   const end =
-    names === "after"
+    after || dates === "after"
       ? Math.max(last, ...shown.flatMap((row) => row.placed.map((bar) => (Math.min(last, bar.endAt.getTime() + DAY) * width - reach(bar) * first) / (width - reach(bar)))))
       : last
   const bars: GanttBars = { names: names === "beside" ? (sequenced ? "auto" : "none") : names, dates }
@@ -111,7 +116,7 @@ export function SlideChart({ rows, days, sequenced, names, dates, legend, locale
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-1 text-sm">
-      <GanttStill from={new Date(first)} to={new Date(Math.ceil(end / DAY) * DAY - DAY)} width={width} sidebar={sidebar} height={ganttRowsHeight(virtual)} bars={bars} locale={locale} labels={labels}>
+      <GanttStill from={new Date(first)} to={new Date(Math.ceil(end / DAY) * DAY - DAY)} width={width} sidebar={sidebar} height={ganttRowsHeight(virtual, dates)} bars={bars} locale={locale} labels={labels}>
         {sidebar ? (
           <GanttSidebar label={label} durationLabel={durationLabel}>
             <GanttVirtualRows rows={virtual}>

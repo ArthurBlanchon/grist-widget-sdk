@@ -5,7 +5,7 @@ import { defineGristWidget, gristCellText, gristErrorText, useMessages, useWidge
 
 import { firstScreen } from "@shared/grist/first-screen"
 import { findMessages } from "@shared/grist/find-messages"
-import { Count, Tools, WidgetFrame, type Heart, type Row } from "@shared/grist/frame"
+import { Beside, Count, Tools, WidgetFrame, type Heart, type Row } from "@shared/grist/frame"
 import { Frame } from "@shared/grist/frame-context"
 import { RecordSheet } from "@shared/grist/record-sheet"
 import { guess } from "./guess"
@@ -21,7 +21,9 @@ import {
   GanttSidebarItem,
   GanttTimeline,
   GanttToday,
+  GanttTodayButton,
   GanttVirtualRows,
+  type GanttDates,
   type GanttView,
   type GanttVirtualRow,
   type Range,
@@ -62,6 +64,7 @@ export const widget = defineGristWidget({
 
 const SCALES = ["daily", "weekly", "monthly"] as const satisfies readonly Range[]
 type Scale = (typeof SCALES)[number]
+const DATES = ["none", "below", "after"] as const satisfies readonly GanttDates[]
 
 const titleOf = (row: Row) => gristCellText(row.cells.Title!).trim()
 
@@ -167,12 +170,13 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
             title={t("title")}
             about={() => {
               // The days the slide's tasks cover, its last one whole.
-              const { first, last } = slideRows(rows, slideDays())
+              const { first, last } = slideRows(rows, slideDays(), options.dates)
               return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).formatRange(first, last - 86_400_000)
             }}
             options={[
               { id: "names", label: t("slideNames"), first: "beside", of: [{ value: "beside", label: t("slideNamesBeside") }, { value: "after", label: t("slideNamesAfter") }, { value: "inside", label: t("slideNamesInside") }] },
-              { id: "dates", label: t("slideDates"), first: false },
+              // As the chart has them, until changed for this image.
+              { id: "dates", label: t("dates"), first: options.dates, of: DATES.map((value) => ({ value, label: t(value) })) },
               // The bars' colours are their statuses': without a Status, there is nothing to say of them.
               ...(columns.has("Status") ? [{ id: "legend", label: s("legend"), first: true }] : []),
             ]}
@@ -186,7 +190,7 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
                   days={days}
                   sequenced={sequenced}
                   names={names as SlideNames}
-                  dates={dates === true}
+                  dates={dates as GanttDates}
                   legend={legend === true}
                   locale={locale === "fr" ? fr : undefined}
                   labels={labels}
@@ -207,9 +211,14 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
         <WidgetNote>{filtering ? f("noMatch") : t("empty", { table: tableName })}</WidgetNote>
       ) : (
         <div className="min-h-0 flex-1">
-          <GanttProvider view={view} range={scale} {...span(tasks)} locale={locale === "fr" ? fr : undefined} labels={labels}>
+          <GanttProvider view={view} range={scale} dates={options.dates} {...span(tasks)} locale={locale === "fr" ? fr : undefined} labels={labels}>
+            {/* In the page's header, right after its title. */}
+            <Beside>
+              <GanttTodayButton />
+            </Beside>
             <GanttSidebar
-              tools={<ColumnPick label={t("groupBy")} none={t("none")} {...group} />}
+              today={false}
+              tools={<ColumnPick label={t("groupBy")} none={t("ungrouped")} {...group} />}
               // Its rows' name is the menu that chooses them: one for each title, or for each value of a column.
               label={<ColumnPick label={t("rowBy")} none={titleLabel} {...line} columns={line.columns.filter((one) => one.colId !== columns.get("Title")?.colId)} />}
               durationLabel={t("duration")}
@@ -251,6 +260,7 @@ export const settings = defineSettings(messages, {
   groupBy: column({ label: "groupBy", hint: "groupByHint", of: groupable, mapped: "Group" }),
   rowBy: column({ label: "rowBy", hint: "rowByHint", of: groupable, mapped: "Sequence" }),
   defaultScale: choice({ label: "defaultScale", hint: "defaultScaleHint", of: SCALES, default: "weekly" }),
+  dates: choice({ label: "dates", hint: "datesHint", of: DATES, default: "none" }),
   form: formFields({ label: "formTitle", hint: "formHint" }),
 })
 

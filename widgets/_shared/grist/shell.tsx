@@ -31,7 +31,7 @@ export function WidgetShell({ bare = false, className, ...props }: ComponentProp
  * `countFirst`: what it counts is read before a title that names it, as one
  * title ("20 Projects"), and the title stays in a narrow section.
  */
-export function WidgetHeader({ title, count, countRef, countFirst = false, children }: { title: ReactNode; count?: ReactNode; countRef?: Ref<HTMLParagraphElement>; countFirst?: boolean; children?: ReactNode }) {
+export function WidgetHeader({ title, count, countRef, besideRef, countFirst = false, children }: { title: ReactNode; count?: ReactNode; countRef?: Ref<HTMLParagraphElement>; besideRef?: Ref<HTMLDivElement>; countFirst?: boolean; children?: ReactNode }) {
   const counted = cn("empty:hidden", countFirst ? "font-medium" : "text-xs text-muted-foreground")
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2 text-sm">
@@ -40,6 +40,8 @@ export function WidgetHeader({ title, count, countRef, countFirst = false, child
         <p className={counted}>{count}</p>
         {/* What is put there from elsewhere (the frame's Count) has a place of its own: React keeps `count`'s. */}
         <p ref={countRef} className={counted} />
+        {/* Right after the title and its count: what moves the heart's view (the frame's Beside), not its tools. */}
+        <div ref={besideRef} className="order-last ml-1 flex items-center gap-2 self-center empty:hidden" />
       </div>
       {/* Together: the settings' button never goes alone on a second line. */}
       <div className="flex flex-wrap items-center gap-2">{children}</div>

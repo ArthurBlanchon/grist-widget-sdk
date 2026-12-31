@@ -268,6 +268,8 @@ describe("Gantt chart", () => {
     expect(header.getByRole("heading", { name: "Table1" })).toBeInTheDocument()
     expect(await header.findByText("4")).toBeInTheDocument()
     expect(screen.queryByText("Gantt chart")).not.toBeInTheDocument()
+    // "Today" is the header's, right after the title.
+    expect(header.getByRole("button", { name: "Today" })).toBeInTheDocument()
     fireEvent.click(header.getByRole("button", { name: "Add to Table1" }))
     expect(await screen.findByRole("dialog", { name: "New row" })).toBeInTheDocument()
   })
@@ -300,6 +302,26 @@ describe("Gantt chart", () => {
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Group by" })).toHaveValue("Sequence"))
     expect(await screen.findByRole("heading", { name: "Team A" })).toBeInTheDocument()
     expect(screen.getByRole("combobox", { name: "One row per" })).toHaveValue("")
+  })
+
+  it("AC-24 writes each bar's first and last day where the settings say: under its name in a taller bar, after the bar, or nowhere", async () => {
+    const height = () => bar("Survey").parentElement!.style.height
+    const first = setup()
+    await findBar("Survey")
+    expect(screen.queryByText("Mar 2 → Mar 6")).not.toBeInTheDocument()
+    const flat = height()
+    first.unmount()
+    const below = setup(ALL, ROWS, { dates: "below" })
+    // Under the name, with it: in the bar, or after it where the bar is too short for either.
+    expect((await screen.findByText("Mar 2 → Mar 6")).previousElementSibling).toHaveTextContent("Survey")
+    expect(Number.parseInt(height())).toBeGreaterThan(Number.parseInt(flat))
+    below.unmount()
+    setup(ALL, ROWS, { dates: "after" })
+    const days = await screen.findByText("Mar 2 → Mar 6")
+    // After the bar, on the name's line when it is there too; the rows are as tall as without dates.
+    expect(days.closest("div")).toHaveClass("left-full")
+    expect(height()).toBe(flat)
+    expect(settings.read({ dates: "inside" }).dates).toBe("none")
   })
 
   it("AC-11 says when no task has dates", async () => {
@@ -617,8 +639,12 @@ it("AC-21 draws the chart for one slide: the rows with a task in its days, overl
   expect(within(slide).getByText("+ 11 more")).toBeInTheDocument()
   // The dialog's choices: a task's name in its bar, with its days.
   fireEvent.change(screen.getByRole("combobox", { name: "Names" }), { target: { value: "inside" } })
-  fireEvent.click(screen.getByRole("switch", { name: "Show the dates in each bar" }))
+  // The dates start as the chart has them: nowhere. Under the names, a slide holds fewer lines.
+  const dates = screen.getByRole("combobox", { name: "Start and end dates on the bars" })
+  expect(dates).toHaveValue("none")
+  fireEvent.change(dates, { target: { value: "below" } })
   expect(within(slide).getByText("Task 0").parentElement).toHaveTextContent("Task 0Mar 2 → Mar 6")
+  expect(within(slide).queryByText("Row 4")).toBeNull()
   // The statuses of the bars drawn, each once, until the legend is taken off.
   const legend = () => [...slide.querySelectorAll("[data-slide-legend] li")].map((li) => li.textContent)
   expect(legend()).toEqual(["Done", "Late", "Planned"])

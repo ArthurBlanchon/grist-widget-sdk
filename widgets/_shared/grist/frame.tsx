@@ -58,6 +58,7 @@ THE HEART GETS
   say("Ana is now under Bea", { Undo: () => write(…) }): a line at the foot
 FROM "@/components/grist/frame"
   <Count>{rows.length} orders</Count>, <Tools>…</Tools>: in the header, after the title; its buttons, before the settings'
+  <Beside>…</Beside>: right after the title, a button that moves the view: "Today"
   <Box row={r} column="Price" />: a cell changed in place. readOnly, or ask={(v) => v === "Sent" && "Send it?"}
   <Thumb row={r} column="Photo" className="size-16" />: its first picture, or a place for one
   useTable("Lines"): any table, this one too, with the above, 3 s late at most. rows: null until read, then all, filter or not
@@ -146,6 +147,12 @@ export const Count = ({ children }: { children: ReactNode }) => {
   return count && createPortal(children, count)
 }
 
+/** Right after the header's title and count: a button of the heart's that moves its view ("Today"), apart from its tools. */
+export const Beside = ({ children }: { children: ReactNode }) => {
+  const { beside } = use(Frame)!
+  return beside && createPortal(children, beside)
+}
+
 /** Buttons of the heart's own, in the page's header. */
 export const Tools = ({ children }: { children: ReactNode }) => {
   const { tools } = use(Frame)!
@@ -201,6 +208,7 @@ export function WidgetFrame<S>({ title, find = true, skeleton, newRow, empty, se
   const [opened, setOpened] = useState<{ id: number | "new"; name: string; given?: Readonly<Record<string, GristCell>>; still?: () => Promise<unknown>; done?: (id: number | null) => void } | null>(null)
   const [count, setCount] = useState<HTMLElement | null>(null)
   const [tools, setTools] = useState<HTMLElement | null>(null)
+  const [beside, setBeside] = useState<HTMLElement | null>(null)
   const [held, setHeld] = useState<readonly Held[]>([])
   const { read, follow, again } = useTables()
 
@@ -546,9 +554,9 @@ export function WidgetFrame<S>({ title, find = true, skeleton, newRow, empty, se
   const { rows: kept, ...found } = useRowFind({ rows, columns, text: mine.text })
   const [through, filtering] = find ? [kept, found.found.filtering] : [rows, false]
   return (
-    <Frame value={{ count, tools, follow, table: (tableId) => tableOf(at(tableId)), own, text, nameOf, put, putOrAsk, say: setNote, ask, refuse, list, refs }}>
+    <Frame value={{ count, tools, beside, follow, table: (tableId) => tableOf(at(tableId)), own, text, nameOf, put, putOrAsk, say: setNote, ask, refuse, list, refs }}>
       <WidgetShell bare className="text-sm" aria-busy={(!w.records || !main.source.columns.size) && !known.error}>
-        <WidgetHeader title={title ?? tableName} countFirst={title === undefined} countRef={setCount} count={filtering ? f("shownOf", { shown: through.length, n: rows.length }) : null}>
+        <WidgetHeader title={title ?? tableName} countFirst={title === undefined} countRef={setCount} besideRef={setBeside} count={filtering ? f("shownOf", { shown: through.length, n: rows.length }) : null}>
           {find ? <SearchAndFilter {...found} /> : null}
           <div ref={setTools} className="contents" />
           {newRow && !w.readOnly && w.records && main.source.columns.size ? <NewButton onClick={() => void tableOf(main).add()}>{newRow === true ? t("addTo", { table: tableName }) : newRow}</NewButton> : null}

@@ -574,13 +574,26 @@ export default function App() {
           <SlideButton
             title={t("title")}
             about={seen.length < cards.length ? t("shownOf", { shown: number.format(seen.length), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}
+            // What a card says besides its title, a switch each: on the slide only, the board keeps them all.
             // A card's stripe is its Color choice's: without one, it is its column's, which the column names.
-            options={[{ id: "detail", label: t("slideDetail"), first: true }, ...(colorField ? [{ id: "legend", label: s("legend"), first: true }] : [])]}
+            options={[
+              ...[...mappedTo("Notes").map((field) => ({ ...field, id: "notes" })), ...cardFields.map((field) => ({ ...field, id: `field:${field.colId}` })), ...(dueField ? [{ ...dueField, id: "due" }] : [])].map(({ id, label }) => ({
+                id,
+                label: t("slideOnCards", { name: label }),
+                first: true,
+              })),
+              ...(colorField ? [{ id: "legend", label: s("legend"), first: true }] : []),
+            ]}
           >
             {() => {
               const open = visibleColumns.filter((status) => !collapsed.includes(status)).slice(0, SLIDE_COLUMNS)
               const drawn = open.flatMap((status) => shownCards(status))
-              return ({ legend, detail }) => (
+              return ({ legend, ...on }) => {
+                // The fields kept, and each card's cells of those.
+                const kept = cardFields.map((field) => on[`field:${field.colId}`] === true)
+                const fields = cardFields.filter((_, i) => kept[i])
+                const said = (card: Card): Card => ({ ...card, notes: on.notes === true ? card.notes : "", fields: card.fields.filter((_, i) => kept[i]) })
+                return (
                <div className="flex min-h-0 flex-1 flex-col">
                 <div className="flex min-h-0 flex-1 gap-3">
                   {open.map((status) => {
@@ -596,7 +609,7 @@ export default function App() {
                         {/* The board's own cards, as many as fit whole. */}
                         <SlideFit total={list.length}>
                           {list.slice(0, SLIDE_CARDS).map((card) => (
-                            <BoardCard key={card.id} card={detail === true ? card : { ...card, notes: "" }} label={status || t("noStatus")} colour={stripe(card)} fields={detail === true ? cardFields : []} due={detail === true ? dueField : null} late={overdue(card)} />
+                            <BoardCard key={card.id} card={said(card)} label={status || t("noStatus")} colour={stripe(card)} fields={fields} due={on.due === true ? dueField : null} late={overdue(card)} />
                           ))}
                         </SlideFit>
                       </section>
@@ -606,7 +619,8 @@ export default function App() {
                 </div>
                 {legend === true ? <SlideLegend entries={drawn.flatMap((card) => (card.color && stripe(card) ? { name: card.color, colour: stripe(card)! } : []))} /> : null}
                </div>
-              )
+                )
+              }
             }}
           </SlideButton>
           {w.readOnly || refPending ? null : <NewButton onClick={newCard}>{t("newCardButton")}</NewButton>}

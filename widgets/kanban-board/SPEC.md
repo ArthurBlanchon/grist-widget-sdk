@@ -278,8 +278,9 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   open columns of the person's view side by side, each with its colour, its
   count and its first cards, the lanes as one. A card there is the board's
   own card, with its notes, its fields and its due date: what a card shows
-  on the board, it shows on the slide; a switch of the dialog keeps the
-  titles only. With a Color column, a legend under them names each colour
+  on the board, it shows on the slide; the dialog has a switch for each of
+  them (the notes, each field, the due date), which takes it off the slide
+  and leaves the board as it is. With a Color column, a legend under them names each colour
   of those columns' cards, unless the dialog's switch takes it off. A slide
   holds 8 columns, and in each the cards that fit whole: past them, it says
   how many more there are, never a second slide. When the image can't be made, the widget says so.

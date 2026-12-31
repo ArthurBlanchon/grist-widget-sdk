@@ -6,7 +6,7 @@ status: stable
 access: full
 saved: by itself
 csp: connect-src grist; object-src blob:
-bundle-kb: 220
+bundle-kb: 241
 ---
 
 # Kanban board

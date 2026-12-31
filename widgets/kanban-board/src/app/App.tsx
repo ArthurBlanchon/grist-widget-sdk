@@ -30,11 +30,12 @@ import { useTableColumns } from "@shared/grist/form-settings"
 import { RecordSheet } from "@shared/grist/record-sheet"
 import { colour, defineSettings, formFields, list, number, onOff, type ListItem } from "@shared/grist/settings"
 import { FilterBar, SearchAndFilter } from "@shared/grist/find"
-import { SettingsButton, settingsView } from "@shared/grist/settings-view"
+import { settingsView } from "@shared/grist/settings-view"
 import { SlideButton, SlideFit, SlideLegend, SlideMore } from "@shared/grist/slide"
 import { slideMessages } from "@shared/grist/slide-messages"
 import { refKey, shownBy, useRefOptions } from "@shared/grist/use-grist-form"
-import { NewButton, WidgetHeader, WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
+import { Count, Tools, WidgetFrame } from "@shared/grist/frame"
+import { NewButton, WidgetNote, WidgetSkeleton } from "@shared/grist/shell"
 import { today } from "@shared/grist/days"
 
 export const widget = defineGristWidget({
@@ -80,6 +81,12 @@ type Named = Pick<Card, "id" | "title">
 type Kept = { id: number; status?: string; position: number | null; lane?: string }
 
 export default function App() {
+  const t = useMessages(messages)
+  // The page is the frame's, every widget's: the header, the settings' button, what it says while Grist is read. The board keeps its own search (find={false}): it looks in what a card shows.
+  return <WidgetFrame title={t("title")} find={false} skeleton="board" settings={settings} heart={Board} />
+}
+
+function Board() {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const g = useMessages(shared)
@@ -555,21 +562,19 @@ export default function App() {
   // The header is there from the start, as the frame's is: its title and the settings, which need neither.
   if (!w.records || (table.reading && !table.columns.size) || (refPending && !refUnread)) {
     return (
-      <WidgetShell bare>
-        <WidgetHeader title={t("title")}>
-          <SettingsButton />
-        </WidgetHeader>
+      <div className="absolute inset-0 flex flex-col bg-background">
         <WidgetSkeleton shape="board" />
-      </WidgetShell>
+      </div>
     )
   }
 
   return (
-    <WidgetShell bare>
-      {/* The header every widget has (WidgetHeader): the title and the count, then the search, the slide, "New card" and the settings. */}
-      <WidgetHeader title={t("title")} count={seen.length < cards.length ? t("shownOf", { shown: number.format(seen.length), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}>
+    // Edge to edge, past the page's padding; the board scrolls in itself.
+    <div className="absolute inset-0 flex flex-col bg-background">
+      {/* In the frame's header: the count, then the search, the slide and "New card", before the settings. */}
+      <Count>{seen.length < cards.length ? t("shownOf", { shown: number.format(seen.length), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}</Count>
+      <Tools>
         <SearchAndFilter found={filter} find={view} onChange={setView} labels={findLabels} />
-        <>
           {/* The board on a slide: its open columns side by side, each with its count and its first cards, the lanes as one. */}
           <SlideButton
             title={t("title")}
@@ -624,9 +629,7 @@ export default function App() {
             }}
           </SlideButton>
           {w.readOnly || refPending ? null : <NewButton onClick={newCard}>{t("newCardButton")}</NewButton>}
-          <SettingsButton />
-        </>
-      </WidgetHeader>
+      </Tools>
 
       <FilterBar found={filter} find={view} onChange={setView} labels={findLabels} className="flex flex-wrap items-center gap-1.5 border-b bg-background px-3 py-2" />
 
@@ -741,7 +744,7 @@ export default function App() {
           t={t}
         />
       ) : null}
-    </WidgetShell>
+    </div>
   )
 }
 

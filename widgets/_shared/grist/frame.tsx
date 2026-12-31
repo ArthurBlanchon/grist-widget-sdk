@@ -5,7 +5,7 @@
  * What a widget's author reads is under the imports: shadcn drops what is
  * above them (scripts/widgets/registry.mjs).
  */
-import { use, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react"
+import { use, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 
 import { gristCellText, gristErrorText, GristWriteError, useGrist, useMessages, useWidgetLanguage, type GristCell, type GristColumnInfo } from "grist-widget-sdk"
@@ -166,6 +166,8 @@ export type WidgetFrameProps<S> = {
   title?: string
   /** The person's own search and filters, in the header: there unless `false`. */
   find?: boolean
+  /** The shapes drawn while Grist is read, those of what the heart draws: lines unless said. */
+  skeleton?: ComponentProps<typeof WidgetSkeleton>["shape"]
   /** The header's button that adds a row, in the widget's words ("New task"): in the form, where there is one. */
   newRow?: string
   /** Said when there is no row and the heart draws nothing. */
@@ -181,7 +183,7 @@ export type WidgetFrameProps<S> = {
   heart: ComponentType<Heart<S>>
 }
 
-export function WidgetFrame<S>({ title, find = true, newRow, empty, settings, form: Form, controls = {}, rowName, refuse: rule, heart: Heart }: WidgetFrameProps<S>) {
+export function WidgetFrame<S>({ title, find = true, skeleton, newRow, empty, settings, form: Form, controls = {}, rowName, refuse: rule, heart: Heart }: WidgetFrameProps<S>) {
   const w = useGrist()
   const t = useMessages(frameMessages)
   const g = useMessages(formMessages)
@@ -545,7 +547,7 @@ export function WidgetFrame<S>({ title, find = true, newRow, empty, settings, fo
         {known.error ? (
           <WidgetNote role="alert">{known.error}</WidgetNote>
         ) : !w.records || !main.source.columns.size ? (
-          <WidgetSkeleton />
+          <WidgetSkeleton shape={skeleton} />
         ) : (
           <div className="relative flex min-h-0 flex-1 flex-col">
             {/* A heart that draws nothing without rows leaves the words; one that has its own way to begin, a calendar, takes the room. */}

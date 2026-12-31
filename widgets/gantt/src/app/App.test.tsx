@@ -645,12 +645,14 @@ it("AC-21 draws the chart for one slide: the rows with a task in its days, overl
   setup(ALL, [...ROWS, ...more])
   fireEvent.click(await screen.findByRole("button", { name: "Image" }))
   const slide = document.querySelector<HTMLElement>("[data-slide]")!
-  // The chart's own calendar, still. Eleven lines here: Design, Team A's two, Permits, Office, Works, then five of its sixteen rows.
+  // The chart's own calendar, still, drawn as small as it stays readable (0.6) to hold more of its 22 lines:
+  // 19 here, Design, Team A's two, Permits, Office, Works, then thirteen of its sixteen rows.
+  expect(slide.querySelector("[data-slide-scale]")).toHaveAttribute("data-slide-scale", "0.6")
   expect(slide.querySelector("[data-gantt-still]")).not.toBeNull()
-  expect(slide.querySelectorAll('[data-roadmap-ui="gantt-sidebar"] [data-gantt-row^="sequence:"]')).toHaveLength(7)
-  expect(within(slide).getByText("Row 4")).toBeInTheDocument()
-  expect(within(slide).queryByText("Row 5")).toBeNull()
-  expect(within(slide).getByText("+ 11 more")).toBeInTheDocument()
+  expect(slide.querySelectorAll('[data-roadmap-ui="gantt-sidebar"] [data-gantt-row^="sequence:"]')).toHaveLength(15)
+  expect(within(slide).getByText("Row 12")).toBeInTheDocument()
+  expect(within(slide).queryByText("Row 13")).toBeNull()
+  expect(within(slide).getByText("+ 3 more")).toBeInTheDocument()
   // The dialog's choices: a task's name in its bar, with its days.
   fireEvent.change(screen.getByRole("combobox", { name: "Names" }), { target: { value: "inside" } })
   // The dates start as the chart has them: nowhere. Under the names, a slide holds fewer lines.
@@ -658,7 +660,7 @@ it("AC-21 draws the chart for one slide: the rows with a task in its days, overl
   expect(dates).toHaveValue("none")
   fireEvent.change(dates, { target: { value: "below" } })
   expect(within(slide).getByText("Task 0").parentElement).toHaveTextContent("Task 0Mar 2 → Mar 6")
-  expect(within(slide).queryByText("Row 4")).toBeNull()
+  expect(within(slide).queryByText("Row 8")).toBeNull()
   // The statuses of the bars drawn, each once, until the legend is taken off.
   const legend = () => [...slide.querySelectorAll("[data-slide-legend] li")].map((li) => li.textContent)
   expect(legend()).toEqual(["Done", "Late", "Planned"])

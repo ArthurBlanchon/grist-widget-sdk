@@ -130,3 +130,18 @@ export function SlideFit({ children, total, className }: { children: ReactNode; 
     </div>
   )
 }
+
+/**
+ * The widget's content on a slide, smaller where it has more to show than the slide's width holds:
+ * drawn in a room `1 / by` times the slide's (by: 1 or less), then reduced to it. Everything is
+ * there, as small as it takes. Nothing is measured: the widget says by how much, from what it shows.
+ */
+export function SlideScale({ by, children }: { by: number; children: ReactNode }) {
+  return (
+    <div className="relative min-h-0 flex-1">
+      <div data-slide-scale={by} className="absolute top-0 left-0 flex origin-top-left flex-col" style={{ width: `${100 / by}%`, height: `${100 / by}%`, transform: `scale(${by})` }}>
+        {children}
+      </div>
+    </div>
+  )
+}

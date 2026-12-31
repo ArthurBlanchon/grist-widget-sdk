@@ -154,14 +154,14 @@ theme, set by the SDK, about 1 KB.
   page of it for one slide, shown to scale as it will be saved; the title,
   the line beside it and whether the day shows can be changed there and show
   at once, then the page is downloaded as an image (PNG) or copied. It holds the chart's title and the days
-  the tasks in view cover, then the chart's own
+  the chart's tasks cover (all of them, whatever part is in view), then the chart's own
   calendar (its header, its rows, its bars: what the chart draws, the slide
   draws) with those days in the slide's width, on the finest of the three
   scales its columns stay readable at, with the groups and the rows that
   have a task there, each row's name beside it, its tasks that overlap one under another,
   on a row of several tasks each one's name in its bar or after it where it
   fits, and today's line. A
-  slide holds the lines of bars that fit its height (14 with a mouse, 11 with a finger): past them, it says how many more rows there
+  slide holds the lines of bars that fit its height, the chart drawn smaller to hold them all, down to 0.6 of its size (25 lines with a mouse, 19 with a finger): past them, it says how many more rows there
   are, never a second slide. With a Status column, a legend under them names each status
   of the bars drawn by its colour, unless the dialog's switch takes it off.
   Two more choices of the chart's own are in the dialog. The tasks' names: beside the rows; after the bars, whole, the slide

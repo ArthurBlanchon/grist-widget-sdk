@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react"
+import { useMemo, useState, type ComponentProps, type ReactNode } from "react"
 
 import { defineGristWidget, gristCellText, gristErrorText, type GristCell, type GristColumnInfo, GristWriteError, readGristCell, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 import { ChevronDownIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
@@ -33,7 +33,7 @@ import { settingsView } from "@shared/grist/settings-view"
 import { SlideButton, SlideFit, SlideLegend, SlideMore } from "@shared/grist/slide"
 import { slideMessages } from "@shared/grist/slide-messages"
 import { refKey, shownBy, useRefOptions } from "@shared/grist/use-grist-form"
-import { Count, Tools, WidgetFrame } from "@shared/grist/frame"
+import { Count, Tools, WidgetFrame, type Heart } from "@shared/grist/frame"
 import { NewButton, WidgetNote, WidgetSkeleton } from "@shared/grist/shell"
 import { today } from "@shared/grist/days"
 
@@ -82,19 +82,21 @@ type Kept = { id: number; status?: string; position: number | null; lane?: strin
 export default function App() {
   const t = useMessages(messages)
   // The page is the frame's, every widget's: the header, the settings' button, what it says while Grist is read. The board keeps its own search (find={false}): it looks in what a card shows.
-  return <WidgetFrame title={t("title")} find={false} skeleton="board" settings={settings} heart={Board} />
+  return <WidgetFrame title={t("title")} find={false} skeleton="board" settings={settings} form={CardSheet} rowName={(row) => textOf(row.cells.Title) || t("untitled")} heart={Board} />
 }
 
-function Board() {
+/** The row's form, the frame's, in a card's words. */
+function CardSheet(props: ComponentProps<typeof RecordSheet>) {
+  const t = useMessages(messages)
+  return <RecordSheet {...props} title={props.rowId === "new" ? t("newCardButton") : props.title} t={t} />
+}
+
+function Board({ rows, open, add }: Heart<typeof settings.all>) {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const g = useMessages(shared)
   const s = useMessages(slideMessages)
   const [error, setError] = useState<{ text: string; keep?: Kept } | null>(null)
-  // The card open in the side panel, wherever Grist's cursor goes meanwhile: what is typed there is this card's.
-  const [opened, setOpened] = useState<Named | null>(null)
-  // A card to add from the header, in its form: what it begins with, by column.
-  const [adding, setAdding] = useState<Readonly<Record<string, GristCell>> | null>(null)
   // The last card added, when the section doesn't show it: Grist's own views fill in what links a new row to the
   // selection beside them, a client for example, and don't tell a widget which one that is.
   const [added, setAdded] = useState<Named | null>(null)
@@ -336,10 +338,10 @@ function Board() {
     void w.setCursorPosition({ rowId: card.id })
   }
 
-  /** Selects the card and opens its row in the side panel. */
-  function openCard(card: Card) {
-    choose(card)
-    setOpened(card)
+  /** Selects the card and opens its row in the frame's form; one the section doesn't show, by its number. */
+  function openCard(card: Named) {
+    setError(null)
+    open(rows.find((row) => row.id === card.id) ?? { id: card.id, name: card.title })
   }
 
   /** A new row in `status`'s column, at its end, then selected; the box stays open for the next. */
@@ -362,17 +364,14 @@ function Board() {
   /** The header's "New card": the row's form, which begins in the first open column, at its end. */
   function newCard() {
     const status = visibleColumns.find((one) => !collapsed.includes(one)) ?? visibleColumns[0] ?? ""
-    const [statusId, positionId] = [colOf(w.mappings, "Status"), colOf(w.mappings, "Position")]
+    let begins = {}
     try {
       const value = statusValue(status)
-      setAdding({
-        ...(statusId && value !== null ? { [statusId]: typeof value === "number" ? { kind: "ref", value, table: fieldOf(statusColumn!).refTable! } : { kind: "text", value } } : {}),
-        ...(positionId ? { [positionId]: { kind: "number", value: positionAt(columnCards(status), null) } } : {}),
-      })
+      begins = { ...(value !== null ? { Status: value } : {}), ...(hasPosition ? { Position: positionAt(columnCards(status), null) } : {}) }
     } catch {
       // A column whose name is no value (a hidden cell, an error): the card begins without a status.
-      setAdding({})
     }
+    void add(begins)
   }
 
   /** What a card's "Move to…" menu offers: the top or bottom of its column (`shown`), another column, another lane. */
@@ -661,7 +660,7 @@ function Board() {
             <Alert>
               <AlertDescription className="flex flex-wrap items-center gap-2">
                 <span className="flex-1 basis-60">{t("addedApart", { title: apart.title })}</span>
-                <Button size="sm" variant="outline" onClick={() => setOpened(apart)}>
+                <Button size="sm" variant="outline" onClick={() => openCard(apart)}>
                   {t("openCard")}
                 </Button>
               </AlertDescription>
@@ -680,36 +679,6 @@ function Board() {
             </Alert>
           ))}
         </div>
-      ) : null}
-      {adding ? (
-        <RecordSheet
-          title={t("newCardButton")}
-          rowId="new"
-          given={adding}
-          columns={table}
-          onClose={() => setAdding(null)}
-          onSaved={(id) => {
-            setAdding(null)
-            void w.setCursorPosition({ rowId: id })
-          }}
-          onDelete={async () => undefined}
-          t={t}
-        />
-      ) : null}
-      {opened ? (
-        <RecordSheet
-          key={opened.id}
-          title={opened.title}
-          rowId={opened.id}
-          columns={table}
-          onClose={() => setOpened(null)}
-          onDelete={async (title) => {
-            await w.table.destroy(opened.id, { alert: false })
-            setAdded(null)
-            setAnnouncement(t("deleted", { title }))
-          }}
-          t={t}
-        />
       ) : null}
     </div>
   )

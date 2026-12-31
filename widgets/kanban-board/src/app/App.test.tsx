@@ -464,7 +464,7 @@ describe("Kanban board", () => {
     fireEvent.click(panel.getByRole("button", { name: "Delete the card" }))
     await waitFor(() => expect(rowsOf(emulator).some((r) => r.id === 3)).toBe(false))
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
-    expect(screen.getByText("Pay the caterer deleted")).toBeInTheDocument()
+    expect(await screen.findByText("Deleted: Pay the caterer. Grist's Undo brings it back.")).toBeInTheDocument()
   })
 
   it("AC-23 shows the panel without letting a read-only document change (#167)", async () => {

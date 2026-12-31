@@ -128,8 +128,8 @@ export type Heart<S = unknown> = Omit<Table, "rows"> & {
   current: Row | null
   /** Selects a row in Grist: the sections that follow this one show it. */
   select: (row: Row) => void
-  /** Selects it too, and opens it in its form. */
-  open: (row: Row) => void
+  /** Selects it too, and opens it in its form. A row the section doesn't show (its link or its filter leaves it out), by its number and what to call it: opened, not selected. */
+  open: (row: Row | { id: number; name: string }) => void
   /** A line at the foot of the page, with what can be done about it, until the next change. */
   say: (text: string, choices?: Readonly<Record<string, () => unknown>>) => void
   /** Nothing can be changed: leave out what would. */
@@ -455,7 +455,12 @@ export function WidgetFrame<S>({ title, find = true, skeleton, newRow, empty, se
     choose(id)
     void w.setCursorPosition({ rowId: id })
   }
-  const open = (row: Row) => {
+  const open: Heart["open"] = (row) => {
+    if (!("cells" in row)) {
+      setNote(null)
+      if (Form) setOpened(row)
+      return
+    }
     const id = select(row)
     const like = madeWith(row)
     if (id && Form) void Promise.resolve(id).then((id) => setOpened({ id, name: nameOf(row) }), () => {})

@@ -31,10 +31,10 @@ import { RecordSheet } from "@shared/grist/record-sheet"
 import { colour, defineSettings, formFields, list, number, onOff, type ListItem } from "@shared/grist/settings"
 import { FilterBar, SearchAndFilter } from "@shared/grist/find"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
-import { SlideButton, SlideLegend, SlideMore } from "@shared/grist/slide"
+import { SlideButton, SlideFit, SlideLegend, SlideMore } from "@shared/grist/slide"
 import { slideMessages } from "@shared/grist/slide-messages"
 import { refKey, shownBy, useRefOptions } from "@shared/grist/use-grist-form"
-import { NewButton, WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
+import { NewButton, WidgetHeader, WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
 import { today } from "@shared/grist/days"
 
 export const widget = defineGristWidget({
@@ -70,9 +70,9 @@ const cellKey = (status: string, lane: string | null) => (lane === null ? status
 
 /** Columns a board shows. */
 const COLUMNS_SHOWN = 20
-/** What a slide holds and stays readable: columns side by side, and cards in each. */
+/** What a slide holds and stays readable: columns side by side; and the most cards one could hold, the shortest they can be. */
 const SLIDE_COLUMNS = 8
-const SLIDE_CARDS = 9
+const SLIDE_CARDS = 12
 /** Lanes a board shows. */
 const LANES_SHOWN = 20
 type Named = Pick<Card, "id" | "title">
@@ -556,10 +556,9 @@ export default function App() {
   if (!w.records || (table.reading && !table.columns.size) || (refPending && !refUnread)) {
     return (
       <WidgetShell bare>
-        <header className="flex flex-wrap items-center gap-2 border-b bg-background px-4 py-2.5">
-          <h1 className="mr-auto text-base font-medium">{t("title")}</h1>
+        <WidgetHeader title={t("title")}>
           <SettingsButton />
-        </header>
+        </WidgetHeader>
         <WidgetSkeleton shape="board" />
       </WidgetShell>
     )
@@ -567,26 +566,34 @@ export default function App() {
 
   return (
     <WidgetShell bare>
-      <header className="flex flex-wrap items-center gap-2 border-b bg-background px-4 py-2.5">
-        <div className="mr-auto flex items-baseline gap-2">
-          <h1 className="text-base font-medium">{t("title")}</h1>
-          <span className="text-xs text-muted-foreground">
-            {seen.length < cards.length ? t("shownOf", { shown: number.format(seen.length), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}
-          </span>
-        </div>
+      {/* The header every widget has (WidgetHeader): the title and the count, then the search, the slide, "New card" and the settings. */}
+      <WidgetHeader title={t("title")} count={seen.length < cards.length ? t("shownOf", { shown: number.format(seen.length), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}>
         <SearchAndFilter found={filter} find={view} onChange={setView} labels={findLabels} />
-        <div className="flex items-center gap-2 empty:hidden">
+        <>
           {/* The board on a slide: its open columns side by side, each with its count and its first cards, the lanes as one. */}
           <SlideButton
             title={t("title")}
             about={seen.length < cards.length ? t("shownOf", { shown: number.format(seen.length), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}
+            // What a card says besides its title, a switch each: on the slide only, the board keeps them all.
             // A card's stripe is its Color choice's: without one, it is its column's, which the column names.
-            options={colorField ? [{ id: "legend", label: s("legend"), first: true }] : []}
+            options={[
+              ...[...mappedTo("Notes").map((field) => ({ ...field, id: "notes" })), ...cardFields.map((field) => ({ ...field, id: `field:${field.colId}` })), ...(dueField ? [{ ...dueField, id: "due" }] : [])].map(({ id, label }) => ({
+                id,
+                label: t("slideOnCards", { name: label }),
+                first: true,
+              })),
+              ...(colorField ? [{ id: "legend", label: s("legend"), first: true }] : []),
+            ]}
           >
             {() => {
               const open = visibleColumns.filter((status) => !collapsed.includes(status)).slice(0, SLIDE_COLUMNS)
-              const drawn = open.flatMap((status) => shownCards(status).slice(0, SLIDE_CARDS))
-              return ({ legend }) => (
+              const drawn = open.flatMap((status) => shownCards(status))
+              return ({ legend, ...on }) => {
+                // The fields kept, and each card's cells of those.
+                const kept = cardFields.map((field) => on[`field:${field.colId}`] === true)
+                const fields = cardFields.filter((_, i) => kept[i])
+                const said = (card: Card): Card => ({ ...card, notes: on.notes === true ? card.notes : "", fields: card.fields.filter((_, i) => kept[i]) })
+                return (
                <div className="flex min-h-0 flex-1 flex-col">
                 <div className="flex min-h-0 flex-1 gap-3">
                   {open.map((status) => {
@@ -599,13 +606,12 @@ export default function App() {
                           <span className="truncate">{status || t("noStatus")}</span>
                           <span className="ml-auto text-muted-foreground tabular-nums">{list.length}</span>
                         </header>
-                        {list.slice(0, SLIDE_CARDS).map((card) => (
-                          <div key={card.id} className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
-                            <span className="h-4 w-1 shrink-0 rounded-full" style={{ backgroundColor: stripe(card) }} />
-                            <span className="truncate">{card.title}</span>
-                          </div>
-                        ))}
-                        <SlideMore n={list.length - SLIDE_CARDS} className="px-1 text-sm text-muted-foreground" />
+                        {/* The board's own cards, as many as fit whole. */}
+                        <SlideFit total={list.length}>
+                          {list.slice(0, SLIDE_CARDS).map((card) => (
+                            <BoardCard key={card.id} card={said(card)} label={status || t("noStatus")} colour={stripe(card)} fields={fields} due={on.due === true ? dueField : null} late={overdue(card)} />
+                          ))}
+                        </SlideFit>
                       </section>
                     )
                   })}
@@ -613,15 +619,16 @@ export default function App() {
                 </div>
                 {legend === true ? <SlideLegend entries={drawn.flatMap((card) => (card.color && stripe(card) ? { name: card.color, colour: stripe(card)! } : []))} /> : null}
                </div>
-              )
+                )
+              }
             }}
           </SlideButton>
           {w.readOnly || refPending ? null : <NewButton onClick={newCard}>{t("newCardButton")}</NewButton>}
           <SettingsButton />
-        </div>
-      </header>
+        </>
+      </WidgetHeader>
 
-      <FilterBar found={filter} find={view} onChange={setView} labels={findLabels} className="flex flex-wrap items-center gap-1.5 border-b bg-background px-4 py-2" />
+      <FilterBar found={filter} find={view} onChange={setView} labels={findLabels} className="flex flex-wrap items-center gap-1.5 border-b bg-background px-3 py-2" />
 
       <p id="card-hint" className="sr-only">
         {t("cardHint")}

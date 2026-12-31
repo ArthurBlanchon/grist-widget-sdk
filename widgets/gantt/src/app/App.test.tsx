@@ -552,11 +552,12 @@ it("AC-21 draws the chart for one slide: the rows with a task in its days, overl
   setup(ALL, [...ROWS, ...more])
   fireEvent.click(await screen.findByRole("button", { name: "Image" }))
   const slide = document.querySelector<HTMLElement>("[data-slide]")!
-  // 16 lines: Design, Team A's two, Permits, Office, Works, then ten of its sixteen rows.
-  expect(slide.querySelectorAll("[data-slide-row]")).toHaveLength(12)
-  expect(within(slide).getByText("Row 9")).toBeInTheDocument()
-  expect(within(slide).queryByText("Row 10")).toBeNull()
-  expect(within(slide).getByText("+ 6 more")).toBeInTheDocument()
+  // The chart's own calendar, still. Eleven lines here: Design, Team A's two, Permits, Office, Works, then five of its sixteen rows.
+  expect(slide.querySelector("[data-gantt-still]")).not.toBeNull()
+  expect(slide.querySelectorAll('[data-roadmap-ui="gantt-sidebar"] [data-gantt-row^="sequence:"]')).toHaveLength(7)
+  expect(within(slide).getByText("Row 4")).toBeInTheDocument()
+  expect(within(slide).queryByText("Row 5")).toBeNull()
+  expect(within(slide).getByText("+ 11 more")).toBeInTheDocument()
   // The dialog's choices: a task's name in its bar, with its days.
   fireEvent.change(screen.getByRole("combobox", { name: "Task names" }), { target: { value: "inside" } })
   fireEvent.click(screen.getByRole("switch", { name: "Show each task's dates in its bar" }))

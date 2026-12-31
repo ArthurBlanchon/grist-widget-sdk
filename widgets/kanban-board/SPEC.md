@@ -163,7 +163,8 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   added, with a button that opens it: Grist fills in the client in its own
   views only, and doesn't tell a widget which one is selected.
 - **AC-22** Given an open card, "Delete" asks first; once confirmed, the
-  card's row is removed from the table, and a screen reader is told.
+  card's row is removed from the table, and the page says so, to a screen
+  reader too, and that Grist's Undo brings it back.
 - **AC-23** Given a document open read-only, the panel shows the row's
   fields without letting them change, and there is no "Add a card", "Add
   column" or "Delete".

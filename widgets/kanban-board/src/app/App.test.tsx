@@ -193,6 +193,16 @@ describe("Kanban board", () => {
     expect(within(column("Doing")).getByRole("button", { name: /Write the spec/ })).toBeInTheDocument()
   })
 
+  it("AC-1 shows a choice added in Grist once the person comes back to the board, without a write (#597)", async () => {
+    const { emulator } = setupChoice(choiceRows)
+    await screen.findByRole("region", { name: "Review" })
+    const status = emulator.state.tables.get("Table1")!.columns.Status!
+    const options = typeof status.widgetOptions === "string" ? JSON.parse(status.widgetOptions) : status.widgetOptions
+    status.widgetOptions = { ...options, choices: [...options.choices, "Blocked"] }
+    fireEvent.pointerEnter(document.documentElement)
+    expect(await screen.findByRole("region", { name: "Blocked" })).toBeInTheDocument()
+  })
+
   it("AC-1 marks a status that is not one of the choices, and keeps the saved order first (#165)", async () => {
     const { emulator } = setupChoice(choiceRows)
     await act(() => emulator.setOptions({ columns: ["Done", "Gone"] }))

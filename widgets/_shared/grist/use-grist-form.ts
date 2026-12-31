@@ -33,6 +33,7 @@ import {
 
 import { fieldOf, sameValue, UNFINISHED, type Field, type FormValue, type InputError } from "./fields"
 import { LINES, type RefOption } from "./field"
+import { useEntered } from "./use-entered"
 import { fieldRules, formColumns, readFormFields, type CodeFields } from "./form-settings"
 
 export const EMPTY: GristCell = { kind: "empty" }
@@ -429,14 +430,15 @@ const refLabel = (id: number, shown: GristCell | undefined, { shows }: GristText
 
 /**
  * The rows each of these Reference columns can point to, by `refKey`, named by
- * the column it shows; read again with the section's rows, and when `asked`,
- * whatever it is, changes. A table that can't be read says why, and keeps the rows last read.
+ * the column it shows; read again with the section's rows, when `asked`,
+ * whatever it is, changes, and when the person comes back to the widget. A table that can't be read says why, and keeps the rows last read.
  */
 export function useRefOptions(columns: readonly GristColumnInfo[], asked?: unknown, label = refLabel): Readonly<Record<string, { rows?: readonly RefOption[]; error?: string }>> {
   const { fetchRows, records } = useGrist()
   const [read, setRead] = useState<Readonly<Record<string, { rows?: readonly RefOption[]; error?: string }>>>({})
   const refs = new Map(columns.map((column) => [refKey(fieldOf(column)), column] as const))
   const keys = [...refs.keys()].join("|")
+  const entered = useEntered()
   useEffect(() => {
     let live = true
     for (const [key, column] of refs) {
@@ -451,7 +453,7 @@ export function useRefOptions(columns: readonly GristColumnInfo[], asked?: unkno
     }
     // `keys` stands for the references: read again when they or the section's rows change.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchRows, keys, records, asked])
+  }, [fetchRows, keys, records, asked, entered])
   return read
 }
 

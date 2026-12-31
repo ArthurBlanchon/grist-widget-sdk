@@ -240,6 +240,8 @@ function Board({ rows, filtering, open, add }: Heart<typeof settings.all>) {
    */
   function moveCard(card: Card, status: string, beforeId: number | null = null, lane: string | null = laneOf(card)): Promise<boolean> | null {
     if (refPending && status !== card.status) return null
+    // A card moves within its lane: its group is changed in its form, never by a gesture.
+    if (lane !== null && lane !== card.lane) return null
     const sameCell = card.status === status && (lane === null || lane === card.lane)
     const cell = columnCards(status).filter((c) => c.id !== card.id && (lane === null || c.lane === lane))
     const position = hasPosition ? positionAt(cell, beforeId) : null
@@ -371,10 +373,10 @@ function Board({ rows, filtering, open, add }: Heart<typeof settings.all>) {
     void add(begins)
   }
 
-  /** What a card's "Move to…" menu offers: the top or bottom of its column (`shown`), another column, another lane. */
+  /** What a card's "Move to…" menu offers: the top or bottom of its column (`shown`), another column. */
   function movesOf(card: Card, shown: readonly Card[]) {
     const { status, title } = card
-    const move = (value: string, label: string, where: string, ...to: [status: string, beforeId?: number | null, lane?: string]) => ({
+    const move = (value: string, label: string, where: string, ...to: [status: string, beforeId?: number | null]) => ({
       value,
       label,
       run: () => void moveCard(card, ...to)?.then((taken) => taken && setAnnouncement(t("moved", { title, status: where }))),
@@ -384,7 +386,6 @@ function Board({ rows, filtering, open, add }: Heart<typeof settings.all>) {
       ...(hasPosition && card !== shown[0] ? [move("top", t("moveToTop"), name(status), status, shown[0]?.id)] : []),
       ...(hasPosition && card !== shown[shown.length - 1] ? [move("bottom", t("moveToBottom"), name(status), status)] : []),
       ...visibleColumns.filter((other) => other !== status).map((other) => move(`col:${other}`, name(other), name(other), other)),
-      ...lanes.slice(0, LANES_SHOWN).filter((other) => other !== card.lane).map((lane) => move(`lane:${lane}`, laneLabel(lane), laneLabel(lane), status, null, lane)),
     ]
   }
 

@@ -30,11 +30,11 @@ cards.
 | Fields | Any, several columns | no | more of the row on the card, each shown by its type |
 | Due | Date, DateTime | no | the card's due date; a card past it is marked overdue |
 | Color | Choice | no | the card's colour, from this column's choice; without it, from its Status choice |
-| Lane | Choice, Text | no | a second grouping: the cards in rows (swimlanes) across the columns; moving a card to another lane writes it |
+| Lane | Choice, Text | no | a second grouping: the cards in rows (swimlanes) across the columns; a card moves within its lane, and changes lane in its form |
 
 ## Access
 
-`full`: moving a card writes its Status (and its Position and Lane, when mapped), and the column order is saved in
+`full`: moving a card writes its Status (and its Position, when mapped), and the column order is saved in
 the widget's options. Cards are added, edited and deleted from the board, each a row
 of the table. A row's files, in the panel, are read from and added to the
 document's own server, with a short-lived access token Grist gives a widget
@@ -213,9 +213,10 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   none. Each column's name, count and limit show once, above the lanes.
   Until a row has a lane or the column has choices, the board shows no
   lanes.
-- **AC-32** Given lanes, a card dragged to a column of another lane, or
-  given another lane in its "Move to…" menu, gets that lane and that
-  column's status. "Add a card" in a lane's column adds the row with both.
+- **AC-32** Given lanes, a card moves within its lane: dragged to another
+  column of its lane, it gets that column's status; dropped on another lane,
+  it stays where it is, and its "Move to…" menu offers no lane. Its lane is
+  changed in its form. "Add a card" in a lane's column adds the row with both.
 - **AC-33** Given columns hidden in the widget's settings, the board shows
   neither them nor their cards, and the header says how many cards it shows
   of how many. "Move to…" and the keyboard's moves skip them. The settings
@@ -259,7 +260,7 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   wins: from the first one, the widget asks for the others there, and the lists
   don't come back for one that is gone or hidden from the person. Someone who
   can only read is told that a person who can edit has to choose.
-- **AC-39** Given a move of a card whose column or lane, the one it changes,
+- **AC-39** Given a move of a card whose column
   someone else has just changed without the board showing it yet, or has
   changed while the mouse held it, nothing is written: the card shows where
   they put it, the keyboard with it and no longer picked up, and a line under

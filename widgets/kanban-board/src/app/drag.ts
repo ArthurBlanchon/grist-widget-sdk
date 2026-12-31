@@ -17,13 +17,17 @@ export function useDrag(hasPosition: boolean, moveCard: (card: Card, status: str
   /** Where in this column, in this lane, the dragged card would land. */
   const landing = (status: string, lane: string | null) => (dropAt?.status === status && dropAt.lane === lane ? dropAt : null)
 
-  /** A column, in a lane: a drop target. */
+  /** Another lane than the dragged card's: it takes no card, a card moves within its lane. */
+  const away = (lane: string | null) => dragged !== null && lane !== null && dragged.lane !== lane
+
+  /** A column, in a lane: a drop target, for a card of that lane. */
   const dropProps = (status: string, lane: string | null) => ({
     // The mouse moves with no button pressed: a drag whose end was lost, its card gone from the page, is over.
     onMouseMove: (e: MouseEvent) => {
       if (!e.buttons) endDrag()
     },
     onDragOver: (e: DragEvent) => {
+      if (away(lane)) return
       e.preventDefault()
       if (e.dataTransfer) e.dataTransfer.dropEffect = "move"
       // Over the column but no card: its end.
@@ -36,8 +40,9 @@ export function useDrag(hasPosition: boolean, moveCard: (card: Card, status: str
     onDrop: (e: DragEvent) => {
       e.preventDefault()
       const beforeId = landing(status, lane)?.beforeId ?? null
+      const taken = away(lane) ? null : dragged
       endDrag()
-      if (dragged) void moveCard(dragged, status, beforeId, lane)
+      if (taken) void moveCard(taken, status, beforeId, lane)
     },
   })
 
@@ -52,7 +57,7 @@ export function useDrag(hasPosition: boolean, moveCard: (card: Card, status: str
     },
     onDragEnd: endDrag,
     onDragOver: (e: DragEvent) => {
-      if (!hasPosition) return
+      if (!hasPosition || away(lane)) return
       e.preventDefault()
       e.stopPropagation()
       if (card.id === dragged?.id) return
@@ -69,7 +74,7 @@ export function useDrag(hasPosition: boolean, moveCard: (card: Card, status: str
 
   /** The card the drop line goes before, null at the column's end, undefined for no line: without an order, a card stays where it is in its column. */
   const dropLine = (status: string, lane: string | null, shown: readonly Card[]) => {
-    const at = dragged && landing(status, lane)
+    const at = dragged && !away(lane) && landing(status, lane)
     return at && (hasPosition || shown.every((c) => c.id !== dragged.id)) ? at.beforeId : undefined
   }
 

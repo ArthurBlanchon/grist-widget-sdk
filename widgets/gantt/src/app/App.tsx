@@ -32,7 +32,8 @@ import { reportUrl } from "@shared/report-url"
 import { choice, defineSettings, formFields } from "@shared/grist/settings"
 import { settingsView, useForNow } from "@shared/grist/settings-view"
 import { WidgetNote } from "@shared/grist/shell"
-import { SlideButton, SlideMore } from "@shared/grist/slide"
+import { SlideButton, SlideLegend, SlideMore } from "@shared/grist/slide"
+import { slideMessages } from "@shared/grist/slide-messages"
 import { packSubRows, type PlacedFeature } from "@shared/kibo-ui/gantt/row-layout"
 
 import { choiceStyles } from "./colors"
@@ -77,6 +78,7 @@ function TaskSheet(props: ComponentProps<typeof RecordSheet>) {
 function Chart({ rows: all, columns, text, options, open }: Heart<typeof settings.all>) {
   const t = useMessages(messages)
   const f = useMessages(findMessages)
+  const s = useMessages(slideMessages)
   // The person's own search and filter: the chart is made of the rows they let through.
   const { rows: records, ...found } = useRowFind({ rows: all, columns, text })
   const { putOrAsk, say } = use(Frame)!
@@ -172,13 +174,15 @@ function Chart({ rows: all, columns, text, options, open }: Heart<typeof setting
             options={[
               { id: "names", label: t("slideNames"), first: "beside", of: [{ value: "beside", label: t("slideNamesBeside") }, { value: "after", label: t("slideNamesAfter") }, { value: "inside", label: t("slideNamesInside") }] },
               { id: "dates", label: t("slideDates"), first: false },
+              // The bars' colours are their statuses': without a Status, there is nothing to say of them.
+              ...(columns.has("Status") ? [{ id: "legend", label: s("legend"), first: true }] : []),
             ]}
           >
             {() => {
               // At the click, for the slide of that moment: the days in view, and today.
               // oxlint-disable-next-line react/purity
               const [days, today] = [slideDays(), Date.now()]
-              return ({ names, dates }) => <SlideChart rows={rows} days={days} today={today} sequenced={sequenced} names={names as SlideNames} dates={dates === true} locale={locale} />
+              return ({ names, dates, legend }) => <SlideChart rows={rows} days={days} today={today} sequenced={sequenced} names={names as SlideNames} dates={dates === true} legend={legend === true} locale={locale} />
             }}
           </SlideButton>
         ) : null}
@@ -271,9 +275,10 @@ type SlideNames = "beside" | "after" | "inside"
  * them where they fit. After the bars: whole, the slide keeping room for them past the last day,
  * and the names' room beside the rows given to the timeline unless the rows have names of their
  * own. In the bars: cut where a bar is too short. `dates` writes each task's first and last day
- * in its bar, after the bar where it is too short for them and the name is there.
+ * in its bar, after the bar where it is too short for them and the name is there. `legend` names
+ * the statuses of the bars drawn, each by its colour.
  */
-function SlideChart({ rows, days, today, sequenced, names, dates, locale }: { rows: readonly ChartRow[]; days: GanttView; today: number; sequenced: boolean; names: SlideNames; dates: boolean; locale: string }) {
+function SlideChart({ rows, days, today, sequenced, names, dates, legend, locale }: { rows: readonly ChartRow[]; days: GanttView; today: number; sequenced: boolean; names: SlideNames; dates: boolean; legend: boolean; locale: string }) {
   const beside = sequenced || names === "beside"
   const timeline = SLIDE_TIMELINE + (beside ? 0 : SLIDE_NAMES)
   const short = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" })
@@ -358,6 +363,7 @@ function SlideChart({ rows, days, today, sequenced, names, dates, locale }: { ro
         ),
       )}
       <SlideMore n={left} className="pt-1 text-muted-foreground" />
+      {legend ? <SlideLegend entries={shown.flatMap((row) => row.placed.flatMap(({ status }) => (status.name ? { name: status.name, colour: status.color } : [])))} /> : null}
     </div>
   )
 }

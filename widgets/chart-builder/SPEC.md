@@ -162,9 +162,9 @@ about 6 KB.
   "Change the columns" takes the request away. When they can't be kept even
   then, the widget says that it still has full access, and where to lower it.
 - **AC-21** Given a chart, the camera button opens a dialog with a 16:9
-  image (PNG) of it for one slide, as it will be saved; the title, the line
-  beside it and whether the day shows can be changed there, the image drawn
-  again, then downloaded or copied. It holds the series' names as its title,
+  page of it for one slide, shown to scale as it will be saved; the title,
+  the line beside it and whether the day shows can be changed there and show
+  at once, then the page is downloaded as an image (PNG) or copied. It holds the series' names as its title,
   the categories' column beside it, then the chart and its legend, without
   the chosen category's veil. When the image can't be made, the widget says so.
   (no test: the browser draws the image; proof: the preview document)

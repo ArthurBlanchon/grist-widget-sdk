@@ -561,4 +561,9 @@ it("AC-21 draws the chart for one slide: the rows with a task in its days, overl
   fireEvent.change(screen.getByRole("combobox", { name: "Task names" }), { target: { value: "inside" } })
   fireEvent.click(screen.getByRole("switch", { name: "Show each task's dates in its bar" }))
   expect(within(slide).getByText("Task 0").parentElement).toHaveTextContent("Task 0Mar 2 → Mar 6")
+  // The statuses of the bars drawn, each once, until the legend is taken off.
+  const legend = () => [...slide.querySelectorAll("[data-slide-legend] li")].map((li) => li.textContent)
+  expect(legend()).toEqual(["Done", "Late", "Planned"])
+  fireEvent.click(screen.getByRole("switch", { name: "Show the colours' legend" }))
+  expect(legend()).toEqual([])
 })

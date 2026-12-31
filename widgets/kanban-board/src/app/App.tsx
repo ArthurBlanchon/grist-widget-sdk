@@ -31,7 +31,8 @@ import { RecordSheet } from "@shared/grist/record-sheet"
 import { colour, defineSettings, formFields, list, number, onOff, type ListItem } from "@shared/grist/settings"
 import { FilterBar, SearchAndFilter } from "@shared/grist/find"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
-import { SlideButton, SlideMore } from "@shared/grist/slide"
+import { SlideButton, SlideLegend, SlideMore } from "@shared/grist/slide"
+import { slideMessages } from "@shared/grist/slide-messages"
 import { refKey, shownBy, useRefOptions } from "@shared/grist/use-grist-form"
 import { NewButton, WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
 import { today } from "@shared/grist/days"
@@ -82,6 +83,7 @@ export default function App() {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const g = useMessages(shared)
+  const s = useMessages(slideMessages)
   const [error, setError] = useState<{ text: string; keep?: Kept } | null>(null)
   // The card open in the side panel, wherever Grist's cursor goes meanwhile: what is typed there is this card's.
   const [opened, setOpened] = useState<Named | null>(null)
@@ -575,12 +577,19 @@ export default function App() {
         <SearchAndFilter found={filter} find={view} onChange={setView} labels={findLabels} />
         <div className="flex items-center gap-2 empty:hidden">
           {/* The board on a slide: its open columns side by side, each with its count and its first cards, the lanes as one. */}
-          <SlideButton title={t("title")} about={seen.length < cards.length ? t("shownOf", { shown: number.format(seen.length), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}>
+          <SlideButton
+            title={t("title")}
+            about={seen.length < cards.length ? t("shownOf", { shown: number.format(seen.length), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}
+            // A card's stripe is its Color choice's: without one, it is its column's, which the column names.
+            options={colorField ? [{ id: "legend", label: s("legend"), first: true }] : []}
+          >
             {() => {
-              const open = visibleColumns.filter((status) => !collapsed.includes(status))
-              return (
+              const open = visibleColumns.filter((status) => !collapsed.includes(status)).slice(0, SLIDE_COLUMNS)
+              const drawn = open.flatMap((status) => shownCards(status).slice(0, SLIDE_CARDS))
+              return ({ legend }) => (
+               <div className="flex min-h-0 flex-1 flex-col">
                 <div className="flex min-h-0 flex-1 gap-3">
-                  {open.slice(0, SLIDE_COLUMNS).map((status) => {
+                  {open.map((status) => {
                     const list = shownCards(status)
                     const { tint, dot } = columnColour(status)
                     return (
@@ -600,8 +609,10 @@ export default function App() {
                       </section>
                     )
                   })}
-                  <SlideMore n={open.length - SLIDE_COLUMNS} className="self-center text-sm whitespace-nowrap text-muted-foreground" />
+                  <SlideMore n={visibleColumns.filter((status) => !collapsed.includes(status)).length - SLIDE_COLUMNS} className="self-center text-sm whitespace-nowrap text-muted-foreground" />
                 </div>
+                {legend === true ? <SlideLegend entries={drawn.flatMap((card) => (card.color && stripe(card) ? { name: card.color, colour: stripe(card)! } : []))} /> : null}
+               </div>
               )
             }}
           </SlideButton>

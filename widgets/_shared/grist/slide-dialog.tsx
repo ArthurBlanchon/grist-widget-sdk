@@ -1,14 +1,13 @@
 /**
  * The dialog of a slide's image (slide.tsx): the 16:9 page (a title, a line
- * beside it, the content, the day), drawn out of sight at a fixed size, its
- * image as it will be saved, and what can be changed on it first (the title,
- * the line beside it, the day); then the image is downloaded as a PNG, or
- * copied. No library: the page is copied with its computed styles and its
+ * beside it, the content, the day), drawn at a fixed size and shown to scale,
+ * as HTML: what is changed on it (the title, the line beside it, the day, the
+ * widget's own choices) shows at once. It becomes an image only when it is
+ * downloaded as a PNG, or copied. No library: the page is copied with its computed styles and its
  * fonts into an SVG, which a canvas draws, and the dialog is the browser's
  * own (`<dialog>`): Base UI's would go in the file every catalog page loads.
  */
 import { useEffect, useId, useRef, useState } from "react"
-import { createPortal } from "react-dom"
 
 import { useMessages, useWidgetLanguage } from "grist-widget-sdk"
 import { XIcon } from "lucide-react"
@@ -24,19 +23,32 @@ import { slideMessages } from "./slide-messages"
 /** A slide's size in CSS pixels, and how many image pixels each makes: computed sizes, not styles. */
 const SLIDE = { width: 1280, height: 720 }
 const SHARP = 2.5
-/** What a change in the dialog waits before the image is drawn again, in milliseconds: typing draws once. */
-const TYPED = 300
 
 export default function SlideDialog({ start, settle, onClose }: { start: SlideStart; settle: number; onClose: () => void }) {
   const t = useMessages(slideMessages)
   const locale = useWidgetLanguage()
   const id = useId()
   const [slide, setSlide] = useState({ title: start.title, about: start.about, day: true, chosen: Object.fromEntries(start.options.map((option) => [option.id, option.first])) })
-  // The image of the slide as it is now: none while it is drawn again.
-  const [image, setImage] = useState<{ png: Blob; url: string } | null>(null)
+  // Drawn for good (an animation over), and no image being made of it: it can be saved.
+  const [settled, setSettled] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState<"failed" | "notCopied" | "copied" | null>(null)
   const page = useRef<HTMLDivElement>(null)
-  const first = useRef(true)
+  // The page to the scale of its frame in the dialog.
+  const frame = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(0)
+  useEffect(() => {
+    const measure = () => setScale(frame.current!.clientWidth / SLIDE.width)
+    measure()
+    if (typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(measure)
+    observer.observe(frame.current!)
+    return () => observer.disconnect()
+  }, [])
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), settle)
+    return () => clearTimeout(timer)
+  }, [settle])
   const box = useRef<HTMLDialogElement>(null)
   // Over the page, the focus kept in it, Escape closing it: the browser's own modal.
   useEffect(() => {
@@ -45,42 +57,31 @@ export default function SlideDialog({ start, settle, onClose }: { start: SlideSt
     else dialog.setAttribute("open", "")
   }, [])
 
-  useEffect(() => {
-    let live = true
-    let url: string | undefined
-    const timer = setTimeout(
-      () =>
-        void toPng(page.current!).then(
-          (png) => {
-            if (!live) return
-            url = URL.createObjectURL(png)
-            setImage({ png, url })
-          },
-          () => live && setSaid("failed"),
-        ),
-      first.current ? settle : TYPED,
-    )
-    first.current = false
-    return () => {
-      live = false
-      clearTimeout(timer)
-      if (url) URL.revokeObjectURL(url)
-    }
-  }, [slide, settle])
-
   const change = (to: Partial<typeof slide>) => {
-    setImage(null)
     setSaid(null)
     setSlide((now) => ({ ...now, ...to }))
   }
-  const download = () => {
-    const a = document.createElement("a")
-    a.href = image!.url
-    a.download = `${slide.title.trim() || start.title}.png`
-    a.click()
+  /** The page as it is now, as an image: what is said if it can't be made. */
+  const image = () => {
+    setBusy(true)
+    setSaid(null)
+    return toPng(page.current!).finally(() => setBusy(false))
   }
+  const download = () =>
+    image().then(
+      (png) => {
+        const url = URL.createObjectURL(png)
+        const a = document.createElement("a")
+        a.href = url
+        a.download = `${slide.title.trim() || start.title}.png`
+        a.click()
+        URL.revokeObjectURL(url)
+      },
+      () => setSaid("failed"),
+    )
+  // The image is given as a promise: the browser takes the copy at the click, and waits for it.
   const copy = () =>
-    navigator.clipboard.write([new ClipboardItem({ "image/png": image!.png })]).then(
+    navigator.clipboard.write([new ClipboardItem({ "image/png": image() })]).then(
       () => setSaid("copied"),
       () => setSaid("notCopied"),
     )
@@ -94,7 +95,7 @@ export default function SlideDialog({ start, settle, onClose }: { start: SlideSt
         onClose={onClose}
         // A press on what lies around it closes it.
         onClick={(e) => (e.target === e.currentTarget ? onClose() : undefined)}
-        className="m-auto max-h-svh w-full max-w-[calc(100%-2rem)] overflow-y-auto rounded-xl bg-popover p-0 text-sm text-popover-foreground ring-1 ring-foreground/10 backdrop:bg-black/10 sm:max-w-2xl"
+        className="m-auto max-h-svh w-full max-w-[calc(100%-2rem)] overflow-y-auto rounded-xl bg-popover p-0 text-sm text-popover-foreground ring-1 ring-foreground/10 backdrop:bg-black/10 sm:max-w-3xl"
       >
         <div className="relative flex flex-col gap-4 p-4">
           <Button type="button" size="icon-sm" variant="ghost" className="absolute top-2 right-2" aria-label={t("close")} onClick={onClose}>
@@ -108,15 +109,18 @@ export default function SlideDialog({ start, settle, onClose }: { start: SlideSt
               {t("dialogHint")}
             </p>
           </div>
-            <div className="flex aspect-video items-center justify-center overflow-hidden rounded-lg border bg-muted">
-              {image ? (
-                // oxlint-disable-next-line grist/http-url -- the widget's own image, a blob it has just drawn
-                <img src={image.url} alt={t("preview")} className="size-full" />
-              ) : said === "failed" ? null : (
-                <p role="status" className="animate-pulse text-xs text-muted-foreground motion-reduce:animate-none">
-                  {t("drawing")}
-                </p>
-              )}
+            {/* The page itself, to scale: an image of it is made only to save it. */}
+            <div ref={frame} role="img" aria-label={t("preview")} className="relative aspect-video overflow-hidden rounded-lg border">
+              <div aria-hidden className="pointer-events-none absolute top-0 left-0 origin-top-left" style={{ transform: `scale(${scale})` }}>
+                <div ref={page} data-slide="" style={SLIDE} className="flex flex-col gap-5 overflow-hidden bg-background p-12 text-foreground">
+                <div className="flex items-baseline gap-4 empty:hidden">
+                  {slide.title.trim() ? <h1 className="text-3xl font-semibold">{slide.title}</h1> : null}
+                  {slide.about.trim() ? <p className="text-base text-muted-foreground">{slide.about}</p> : null}
+                </div>
+                <div className="flex min-h-0 flex-1 flex-col text-base">{typeof start.drawn === "function" ? start.drawn(slide.chosen) : start.drawn}</div>
+                {slide.day ? <p className="text-sm text-muted-foreground">{start.made.toLocaleDateString(locale, { dateStyle: "long" })}</p> : null}
+              </div>
+              </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label htmlFor={`${id}-title`} className="grid gap-1 text-xs font-medium">
@@ -152,33 +156,24 @@ export default function SlideDialog({ start, settle, onClose }: { start: SlideSt
               )}
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              {said ? (
+              {busy ? (
+                <p role="status" className="mr-auto text-xs text-muted-foreground">
+                  {t("drawing")}
+                </p>
+              ) : said ? (
                 <p role={said === "copied" ? "status" : "alert"} className={`mr-auto text-xs ${said === "copied" ? "text-muted-foreground" : "text-destructive"}`}>
                   {t(said)}
                 </p>
               ) : null}
-              <Button variant="outline" disabled={!image} onClick={() => void copy()}>
+              <Button variant="outline" disabled={!settled || busy} onClick={() => void copy()}>
                 {t("copy")}
               </Button>
-              <Button disabled={!image} onClick={download}>
+              <Button disabled={!settled || busy} onClick={() => void download()}>
                 {t("download")}
               </Button>
             </div>
         </div>
       </dialog>
-      {createPortal(
-            <div aria-hidden className="pointer-events-none fixed top-0 left-0 -z-10 opacity-0">
-              <div ref={page} data-slide="" style={SLIDE} className="flex flex-col gap-5 overflow-hidden bg-background p-12 text-foreground">
-                <div className="flex items-baseline gap-4 empty:hidden">
-                  {slide.title.trim() ? <h1 className="text-3xl font-semibold">{slide.title}</h1> : null}
-                  {slide.about.trim() ? <p className="text-base text-muted-foreground">{slide.about}</p> : null}
-                </div>
-                <div className="flex min-h-0 flex-1 flex-col text-base">{typeof start.drawn === "function" ? start.drawn(slide.chosen) : start.drawn}</div>
-                {slide.day ? <p className="text-sm text-muted-foreground">{start.made.toLocaleDateString(locale, { dateStyle: "long" })}</p> : null}
-              </div>
-            </div>,
-            document.body,
-          )}
     </>
   )
 }

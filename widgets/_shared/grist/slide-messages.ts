@@ -17,6 +17,7 @@ export const slideMessages = defineMessages({
     close: "Close",
     failed: "The image could not be made.",
     notCopied: "The browser refused the copy: download the image.",
+    legend: "Show the colours' legend",
     more: "+ {n} more",
   },
   fr: {
@@ -35,6 +36,7 @@ export const slideMessages = defineMessages({
     close: "Fermer",
     failed: "L'image n'a pas pu être créée.",
     notCopied: "Le navigateur a refusé la copie : téléchargez l'image.",
+    legend: "Afficher la légende des couleurs",
     more: "+ {n} de plus",
   },
 })

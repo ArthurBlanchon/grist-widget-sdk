@@ -33,10 +33,10 @@ export function WidgetHeader({ title, count, countRef, children }: { title: Reac
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2 text-sm">
       <div className="mr-auto flex items-baseline gap-2">
-        <h1 className="font-medium max-sm:has-[+p:not(:empty)]:sr-only">{title}</h1>
-        <p ref={countRef} className="text-xs text-muted-foreground empty:hidden">
-          {count}
-        </p>
+        <h1 className="font-medium max-sm:has-[~p:not(:empty)]:sr-only">{title}</h1>
+        <p className="text-xs text-muted-foreground empty:hidden">{count}</p>
+        {/* What is put there from elsewhere (the frame's Count) has a place of its own: React keeps `count`'s. */}
+        <p ref={countRef} className="text-xs text-muted-foreground empty:hidden" />
       </div>
       {/* Together: the settings' button never goes alone on a second line. */}
       <div className="flex flex-wrap items-center gap-2">{children}</div>

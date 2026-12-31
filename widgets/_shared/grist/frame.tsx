@@ -25,6 +25,8 @@ import type { AnySetting, FormItems, Settings, SettingsValues } from "@shared/gr
 import { SettingsButton } from "@shared/grist/settings-view"
 import { NewButton, WidgetHeader, WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
 import { useCurrent } from "@shared/grist/use-current"
+import { FilterBar, SearchAndFilter, useRowFind } from "@shared/grist/find"
+import { findMessages } from "@shared/grist/find-messages"
 import { EMPTY, useRefOptions } from "@shared/grist/use-grist-form"
 import { useTables } from "@shared/grist/use-tables"
 import { cn } from "@shared/lib/utils"
@@ -59,10 +61,10 @@ FROM "@/components/grist/frame"
   useTable("Lines"): any table, this one too, with the above, 3 s late at most. rows: null until read, then all, filter or not
   today(), now(): the document's clock
   <NotCounted rows={rows} columns={["Price", "Quantity"]} />: names those a total of Price × Quantity leaves out. short, in a table
-FROM "@/components/grist/find": a person's own search and filter, kept in their browser
-  const found = useRowFind({ rows, columns, text }), then <Tools><SearchAndFilter {...found} /></Tools>, <FilterBar {...found} />
-    and found.rows in place of rows. Count and total what is shown, and say "3 of 12"
+THE SEARCH AND THE FILTERS are the frame's: in the header, a person's own, kept in their browser. rows is what they let
+  through, all every row, filtering whether they hold any back; the header says "3 of 12". Count and total rows, what is shown
 ON <WidgetFrame>
+  find={false}: no search nor filter, for a heart that isn't a list of rows
   newRow="New order": the header's button that adds a row, in its form if any. Leave it out where add() has its own place
   rowName="Full name", or (r) => …: what the form and the messages call a row, if not its first column
   refuse={(r, to, rows) => to.Boss === r.id && "Nobody is their own boss."}: your rule, for write, <Box> and the form
@@ -115,7 +117,12 @@ export type Table = {
 }
 
 export type Heart<S = unknown> = Omit<Table, "rows"> & {
+  /** The rows a person's search and filters let through; every row where they hold none back. */
   rows: readonly Row[]
+  /** Every row of the section, whatever the person's search and filters. */
+  all: readonly Row[]
+  /** The person's search or filters hold rows back: an empty page says that nothing matches, not that there is nothing. */
+  filtering: boolean
   options: SettingsValues<S>
   /** The row selected in Grist; null when it goes, until a person selects another. */
   current: Row | null
@@ -157,6 +164,8 @@ class Ruled extends Error {}
 
 export type WidgetFrameProps<S> = {
   title?: string
+  /** The person's own search and filters, in the header: there unless `false`. */
+  find?: boolean
   /** The header's button that adds a row, in the widget's words ("New task"): in the form, where there is one. */
   newRow?: string
   /** Said when there is no row and the heart draws nothing. */
@@ -172,10 +181,11 @@ export type WidgetFrameProps<S> = {
   heart: ComponentType<Heart<S>>
 }
 
-export function WidgetFrame<S>({ title, newRow, empty, settings, form: Form, controls = {}, rowName, refuse: rule, heart: Heart }: WidgetFrameProps<S>) {
+export function WidgetFrame<S>({ title, find = true, newRow, empty, settings, form: Form, controls = {}, rowName, refuse: rule, heart: Heart }: WidgetFrameProps<S>) {
   const w = useGrist()
   const t = useMessages(frameMessages)
   const g = useMessages(formMessages)
+  const f = useMessages(findMessages)
   // What a component writes with date-fns, a month's name, is in the widget's language.
   setDefaultOptions({ locale: useWidgetLanguage() === "fr" ? fr : undefined })
   const [note, setNote] = useState<Note | null>(null)
@@ -518,14 +528,20 @@ export function WidgetFrame<S>({ title, newRow, empty, settings, form: Form, con
   // The message lies over the foot of the heart, which keeps the room from then on: as it comes and goes, no row moves from under a click.
   const [roomy, setRoomy] = useState(false)
   if (told && !roomy) setRoomy(true)
+  const mine = tableOf(main)
+  // The person's own search and filters, every widget's: the heart is given the rows they let through.
+  const { rows: kept, ...found } = useRowFind({ rows, columns, text: mine.text })
+  const [through, filtering] = find ? [kept, found.found.filtering] : [rows, false]
   return (
     <Frame value={{ count, tools, follow, table: (tableId) => tableOf(at(tableId)), own, text, nameOf, put, putOrAsk, say: setNote, ask, refuse, list, refs }}>
       <WidgetShell bare className="text-sm" aria-busy={(!w.records || !main.source.columns.size) && !known.error}>
-        <WidgetHeader title={title} countRef={setCount}>
+        <WidgetHeader title={title} countRef={setCount} count={filtering ? f("shownOf", { shown: through.length, n: rows.length }) : null}>
+          {find ? <SearchAndFilter {...found} /> : null}
           <div ref={setTools} className="contents" />
           {newRow && !w.readOnly && w.records && main.source.columns.size ? <NewButton onClick={() => void tableOf(main).add()}>{newRow}</NewButton> : null}
           {Object.keys(settings.all as object).length || Object.keys(instead).length ? <SettingsButton /> : null}
         </WidgetHeader>
+        {find ? <FilterBar {...found} className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-3 py-2" /> : null}
         {known.error ? (
           <WidgetNote role="alert">{known.error}</WidgetNote>
         ) : !w.records || !main.source.columns.size ? (
@@ -534,9 +550,9 @@ export function WidgetFrame<S>({ title, newRow, empty, settings, form: Form, con
           <div className="relative flex min-h-0 flex-1 flex-col">
             {/* A heart that draws nothing without rows leaves the words; one that has its own way to begin, a calendar, takes the room. */}
             <div className={cn("peer relative flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3 empty:hidden", roomy && "pb-20")} onPointerDownCapture={() => note?.refused && !note.choices && setNote(null)}>
-              <Heart {...tableOf(main)} rows={rows} columns={columns} options={settings.read(w.widgetOptions)} current={rows.find((row) => row.id === current) ?? null} select={select} open={open} say={say} readOnly={w.readOnly} />
+              <Heart {...mine} rows={through} all={rows} filtering={filtering} columns={columns} options={settings.read(w.widgetOptions)} current={rows.find((row) => row.id === current) ?? null} select={select} open={open} say={say} readOnly={w.readOnly} />
             </div>
-            {rows.length ? null : <p className="m-auto hidden max-w-sm p-3 text-center text-muted-foreground peer-empty:block">{empty ?? t("empty")}</p>}
+            {through.length ? null : <p className="m-auto hidden max-w-sm p-3 text-center text-muted-foreground peer-empty:block">{filtering ? f("noMatch") : (empty ?? t("empty"))}</p>}
             {told ? (
               <Foot {...told} className="absolute inset-x-0 bottom-0 z-20 bg-background" choices={told.choices?.map(({ label, go }) => ({ label, go: (byKey) => (setNote(null), go(byKey)) }))}>
                 <Button variant="ghost" size="icon-sm" aria-label={t("close")} onClick={() => setNote(null)}>

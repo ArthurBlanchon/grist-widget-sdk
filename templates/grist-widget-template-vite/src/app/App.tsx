@@ -1,11 +1,8 @@
 import { useState } from "react"
 
 import { defineGristWidget, useMessages } from "grist-widget-sdk"
-import { PlusIcon } from "lucide-react"
 
-import { FilterBar, SearchAndFilter, useRowFind } from "@/components/grist/find"
-import { findMessages } from "@/components/grist/find-messages"
-import { Tools, WidgetFrame, type Heart } from "@/components/grist/frame"
+import { WidgetFrame, type Heart } from "@/components/grist/frame"
 import { frameMessages } from "@/components/grist/frame-messages"
 import { RecordSheet } from "@/components/grist/record-sheet"
 import { defineSettings, formFields, onOff } from "@/components/grist/settings"
@@ -28,6 +25,7 @@ export default function App() {
   return (
     <WidgetFrame
       title={widget.metadata.title}
+      newRow="New row"
       settings={settings}
       form={RecordSheet}
       heart={List}
@@ -35,38 +33,21 @@ export default function App() {
   )
 }
 
-/** The heart: here a list, on any table, under the person's own search and filter. Write yours in its place; what it is given is written in src/components/grist/frame.tsx. */
+/** The heart: here a list, on any table. Its rows are those the header's search and filters let through. Write yours in its place; what it is given is written in src/components/grist/frame.tsx. */
 function List({
-  rows: all,
+  rows,
   columns,
   text,
   style,
   options,
   current,
   open,
-  add,
-  readOnly,
 }: Heart<typeof settings.all>) {
   const t = useMessages(frameMessages)
-  const f = useMessages(findMessages)
-  // What the person's search and filter let through: theirs alone, kept in their browser.
-  const { rows, ...found } = useRowFind({ rows: all, columns, text })
   const [shown, setShown] = useState(100)
   const [name = "", ...others] = columns.keys()
   return (
     <>
-      <Tools>
-        <SearchAndFilter {...found} />
-        {readOnly ? null : (
-          <Button size="sm" onClick={() => add()}>
-            <PlusIcon /> {t("add")}
-          </Button>
-        )}
-      </Tools>
-      <FilterBar {...found} />
-      {rows.length ? null : (
-        <p className="text-center text-muted-foreground">{f("noMatch")}</p>
-      )}
       {rows.slice(0, shown).map((row) => (
         <button
           key={row.id}

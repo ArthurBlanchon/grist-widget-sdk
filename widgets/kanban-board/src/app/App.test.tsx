@@ -1264,11 +1264,11 @@ it("AC-40 draws the board for one slide: the open columns, their counts, the boa
   expect(seen("Card 9")).toBe(true)
   expect(seen("Card 10")).toBe(false)
   expect(todo.getByText("+ 3 more")).toBeInTheDocument()
-  // The card is the board's: its notes are on it, until the dialog takes the details off.
+  // The card is the board's: its notes are on it, until the dialog takes them off.
   const doing = within(slide.getByRole("region", { name: "Doing", hidden: true }))
   expect(doing.getByText("Alone")).toBeInTheDocument()
   expect(doing.getByText("With its notes")).toBeInTheDocument()
-  fireEvent.click(screen.getByRole("switch", { name: "Show the cards' details (notes, fields, due date)" }))
+  fireEvent.click(screen.getByRole("switch", { name: "On the cards: Notes" }))
   expect(doing.queryByText("With its notes")).toBeNull()
   // What the dialog changes is on the slide.
   fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Sprint 12" } })

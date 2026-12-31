@@ -1,11 +1,12 @@
 /**
  * A widget's picture for a slide: the widget gives what it shows, drawn for a
- * slide and never more than one holds (`SlideMore` says what is left out); the
+ * slide and never more than one holds (`SlideFit` keeps what fits of a list,
+ * `SlideMore` says what is left out); the
  * camera button opens a dialog (slide-dialog.tsx) that shows the image as it
  * will be, with what can be changed on it first, then downloads it or copies
  * it. Loaded with the page: one saved in a document can't fetch a file later.
  */
-import { useState, type ReactNode } from "react"
+import { Children, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 
 import { useMessages } from "grist-widget-sdk"
 import { CameraIcon } from "lucide-react"
@@ -33,6 +34,9 @@ export type SlideOption = { id: string; label: string } & ({ first: boolean; of?
 export type SlideChosen = Readonly<Record<string, boolean | string>>
 
 const NONE: readonly SlideOption[] = []
+
+/** What the person has set in the dialog, as plain data: the slide is drawn from the widget's content and this alone. */
+export type SlideState = { title: string; about: string; day: boolean; chosen: SlideChosen }
 
 /** A slide as it starts: the widget's content of the click, and what the person can change in the dialog. */
 export type SlideStart = { drawn: ReactNode | ((chosen: SlideChosen) => ReactNode); made: Date; title: string; about: string; options: readonly SlideOption[] }
@@ -75,4 +79,54 @@ export function SlideLegend({ entries }: { entries: readonly { name: string; col
       ))}
     </ul>
   ) : null
+}
+
+/** The room "+ n more" takes under a list, in CSS pixels: a computed size, not a style. */
+const MORE_LINE = 28
+
+/**
+ * A list of the widget's own pieces (its real cards, its real rows) on a
+ * slide, one under another: those that fit whole in the height the list is
+ * given, then how many are left out. What a piece shows is the widget's
+ * business: the slide only measures it, so a piece that changes there changes
+ * here. `total` counts the pieces the widget did not hand over.
+ */
+export function SlideFit({ children, total, className }: { children: ReactNode; total?: number; className?: string }) {
+  const pieces = Children.toArray(children)
+  const box = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  // How many fit, and where the last of them ends: all of them until measured.
+  const [fit, setFit] = useState<{ n: number; height: number } | null>(null)
+  useLayoutEffect(() => {
+    const measure = () => {
+      const room = box.current!.clientHeight
+      const ends = [...list.current!.children].map((piece) => (piece as HTMLElement).offsetTop + (piece as HTMLElement).offsetHeight)
+      const last = ends.at(-1) ?? 0
+      const whole = last <= room && (total ?? ends.length) <= ends.length
+      const n = whole ? ends.length : ends.filter((end) => end + MORE_LINE <= room).length
+      const next = whole || room === 0 ? null : { n, height: ends[n - 1] ?? 0 }
+      setFit((now) => (now?.n === next?.n && now?.height === next?.height ? now : next))
+    }
+    measure()
+    if (typeof ResizeObserver === "undefined") return
+    // The room changes with the slide's other lines (a legend, the day); a piece, with what it loads.
+    const observer = new ResizeObserver(measure)
+    observer.observe(box.current!)
+    for (const piece of list.current!.children) observer.observe(piece)
+    return () => observer.disconnect()
+  }, [pieces.length, total])
+  const n = fit?.n ?? pieces.length
+  return (
+    <div ref={box} className={`flex min-h-0 flex-1 flex-col ${className ?? ""}`}>
+      {/* All of them stay drawn, to be measured again: past the last that fits, out of sight. */}
+      <div ref={list} data-slide-fit={n} className="relative flex shrink-0 flex-col gap-2 overflow-hidden" style={fit ? { height: fit.height } : undefined}>
+        {pieces.map((piece, i) => (
+          <div key={i} className={`shrink-0 ${i < n ? "" : "invisible"}`}>
+            {piece}
+          </div>
+        ))}
+      </div>
+      <SlideMore n={(total ?? pieces.length) - n} className="px-1 pt-2 text-sm text-muted-foreground" />
+    </div>
+  )
 }

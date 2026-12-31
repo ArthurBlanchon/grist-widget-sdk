@@ -31,7 +31,7 @@ import { RecordSheet } from "@shared/grist/record-sheet"
 import { colour, defineSettings, formFields, list, number, onOff, type ListItem } from "@shared/grist/settings"
 import { FilterBar, SearchAndFilter } from "@shared/grist/find"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
-import { SlideButton, SlideLegend, SlideMore } from "@shared/grist/slide"
+import { SlideButton, SlideFit, SlideLegend, SlideMore } from "@shared/grist/slide"
 import { slideMessages } from "@shared/grist/slide-messages"
 import { refKey, shownBy, useRefOptions } from "@shared/grist/use-grist-form"
 import { NewButton, WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
@@ -70,9 +70,9 @@ const cellKey = (status: string, lane: string | null) => (lane === null ? status
 
 /** Columns a board shows. */
 const COLUMNS_SHOWN = 20
-/** What a slide holds and stays readable: columns side by side, and cards in each. */
+/** What a slide holds and stays readable: columns side by side; and the most cards one could hold, the shortest they can be. */
 const SLIDE_COLUMNS = 8
-const SLIDE_CARDS = 9
+const SLIDE_CARDS = 12
 /** Lanes a board shows. */
 const LANES_SHOWN = 20
 type Named = Pick<Card, "id" | "title">
@@ -581,12 +581,12 @@ export default function App() {
             title={t("title")}
             about={seen.length < cards.length ? t("shownOf", { shown: number.format(seen.length), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}
             // A card's stripe is its Color choice's: without one, it is its column's, which the column names.
-            options={colorField ? [{ id: "legend", label: s("legend"), first: true }] : []}
+            options={[{ id: "detail", label: t("slideDetail"), first: true }, ...(colorField ? [{ id: "legend", label: s("legend"), first: true }] : [])]}
           >
             {() => {
               const open = visibleColumns.filter((status) => !collapsed.includes(status)).slice(0, SLIDE_COLUMNS)
-              const drawn = open.flatMap((status) => shownCards(status).slice(0, SLIDE_CARDS))
-              return ({ legend }) => (
+              const drawn = open.flatMap((status) => shownCards(status))
+              return ({ legend, detail }) => (
                <div className="flex min-h-0 flex-1 flex-col">
                 <div className="flex min-h-0 flex-1 gap-3">
                   {open.map((status) => {
@@ -599,13 +599,12 @@ export default function App() {
                           <span className="truncate">{status || t("noStatus")}</span>
                           <span className="ml-auto text-muted-foreground tabular-nums">{list.length}</span>
                         </header>
-                        {list.slice(0, SLIDE_CARDS).map((card) => (
-                          <div key={card.id} className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
-                            <span className="h-4 w-1 shrink-0 rounded-full" style={{ backgroundColor: stripe(card) }} />
-                            <span className="truncate">{card.title}</span>
-                          </div>
-                        ))}
-                        <SlideMore n={list.length - SLIDE_CARDS} className="px-1 text-sm text-muted-foreground" />
+                        {/* The board's own cards, as many as fit whole. */}
+                        <SlideFit total={list.length}>
+                          {list.slice(0, SLIDE_CARDS).map((card) => (
+                            <BoardCard key={card.id} card={detail === true ? card : { ...card, notes: "" }} label={status || t("noStatus")} colour={stripe(card)} fields={detail === true ? cardFields : []} due={detail === true ? dueField : null} late={overdue(card)} />
+                          ))}
+                        </SlideFit>
                       </section>
                     )
                   })}

@@ -17,7 +17,7 @@ import { Input } from "@shared/ui/input"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { Switch } from "@shared/ui/switch"
 
-import type { SlideStart } from "./slide"
+import type { SlideStart, SlideState } from "./slide"
 import { slideMessages } from "./slide-messages"
 
 /** A slide's size in CSS pixels, and how many image pixels each makes: computed sizes, not styles. */
@@ -28,7 +28,7 @@ export default function SlideDialog({ start, settle, onClose }: { start: SlideSt
   const t = useMessages(slideMessages)
   const locale = useWidgetLanguage()
   const id = useId()
-  const [slide, setSlide] = useState({ title: start.title, about: start.about, day: true, chosen: Object.fromEntries(start.options.map((option) => [option.id, option.first])) })
+  const [slide, setSlide] = useState<SlideState>({ title: start.title, about: start.about, day: true, chosen: Object.fromEntries(start.options.map((option) => [option.id, option.first])) })
   // Drawn for good (an animation over), and no image being made of it: it can be saved.
   const [settled, setSettled] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -57,7 +57,7 @@ export default function SlideDialog({ start, settle, onClose }: { start: SlideSt
     else dialog.setAttribute("open", "")
   }, [])
 
-  const change = (to: Partial<typeof slide>) => {
+  const change = (to: Partial<SlideState>) => {
     setSaid(null)
     setSlide((now) => ({ ...now, ...to }))
   }
@@ -178,12 +178,16 @@ export default function SlideDialog({ start, settle, onClose }: { start: SlideSt
   )
 }
 
-async function toPng(page: HTMLElement): Promise<Blob> {
+/** A slide's page as a PNG, at the slide's size: the dialog's, and whoever else holds a page drawn. */
+export async function toPng(page: HTMLElement): Promise<Blob> {
   const copy = page.cloneNode(true) as HTMLElement
   const [from, to] = [[page, ...page.querySelectorAll<HTMLElement>("*")], [copy, ...copy.querySelectorAll<HTMLElement>("*")]]
   from.forEach((el, i) => {
     const style = getComputedStyle(el)
     for (const name of style) to[i]!.style.setProperty(name, style.getPropertyValue(name))
+    // An image's letters are a hair wider than the page's: what holds on one line there stays on one line here.
+    if (style.flexWrap === "wrap" && new Set([...el.children].map((child) => (child as HTMLElement).offsetTop)).size <= 1) to[i]!.style.flexWrap = "nowrap"
+    if (el.childElementCount === 0 && el.textContent && oneLine(el)) to[i]!.style.whiteSpace = "nowrap"
   })
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SLIDE.width}" height="${SLIDE.height}"><foreignObject width="100%" height="100%"><style>${await fonts()}</style>${new XMLSerializer().serializeToString(copy)}</foreignObject></svg>`
   const image = new Image()
@@ -194,6 +198,13 @@ async function toPng(page: HTMLElement): Promise<Blob> {
   canvas.height = SLIDE.height * SHARP
   canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height)
   return new Promise((done, failed) => canvas.toBlob((blob) => (blob ? done(blob) : failed(new Error("no image"))), "image/png"))
+}
+
+/** Whether an element's text is on one line. */
+function oneLine(el: HTMLElement): boolean {
+  const range = document.createRange()
+  range.selectNodeContents(el)
+  return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size <= 1
 }
 
 const bare = (family: string) => family.replaceAll(/['"]/g, "")

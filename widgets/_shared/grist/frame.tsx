@@ -64,7 +64,7 @@ FROM "@/components/grist/frame"
   useTable("Lines"): any table, this one too, with the above, 3 s late at most. rows: null until read, then all, filter or not
   today(), now(): the document's clock
   <NotCounted rows={rows} columns={["Price", "Quantity"]} />: names those a total of Price × Quantity leaves out. short, in a table
-THE SEARCH AND THE FILTERS are the frame's: in the header, a person's own, kept in their browser. rows is what they let
+THE SEARCH AND THE FILTERS are the frame's: in the header, a person's own, kept in their browser, on every column of the table. rows is what they let
   through, all every row, filtering whether they hold any back; the header says "3 of 12". Count and total rows, what is shown
 ON <WidgetFrame>
   find={false}: no search nor filter, for a heart that isn't a list of rows
@@ -551,7 +551,14 @@ export function WidgetFrame<S>({ title, find = true, skeleton, newRow, empty, se
   if (told && !roomy) setRoomy(true)
   const mine = tableOf(main)
   // The person's own search and filters, every widget's: the heart is given the rows they let through.
-  const { rows: kept, ...found } = useRowFind({ rows, columns, text: mine.text })
+  // A widget that maps its columns is sent those alone: the search and the filters take the table's others (who it is assigned to) from the table, read whole.
+  const mapped = Object.keys(sent.mappings).length > 0
+  useEffect(() => (find && mapped && own ? follow(own) : undefined), [find, mapped, own, follow])
+  const allRows = (find && mapped && whole.get(own)?.rows) || null
+  const wholeById = useMemo(() => allRows && new Map(allRows.map((row) => [row.id, row])), [allRows])
+  // What the section sent of a row comes first; one just added isn't in the table read yet.
+  const from = useCallback((row: Row, column: string) => (Object.hasOwn(row.cells, column) ? row : (wholeById?.get(row.id) ?? row)), [wholeById])
+  const { rows: kept, ...found } = useRowFind({ rows, columns: allRows ? whole.get(own)!.source.columns : columns, text: (row, column) => mine.text(from(row, column), column), from })
   const [through, filtering] = find ? [kept, found.found.filtering] : [rows, false]
   return (
     <Frame value={{ count, tools, beside, follow, table: (tableId) => tableOf(at(tableId)), own, text, nameOf, put, putOrAsk, say: setNote, ask, refuse, list, refs }}>

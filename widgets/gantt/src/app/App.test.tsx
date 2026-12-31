@@ -324,6 +324,20 @@ describe("Gantt chart", () => {
     expect(settings.read({ dates: "inside" }).dates).toBe("none")
   })
 
+  it("AC-20 searches and filters on the table's columns the widget doesn't map, read from the table", async () => {
+    const document = doc(ROWS.map((row, i) => ({ ...row, Owner: i % 2 ? "Ben" : "Ana" })))
+    document.tables.Table1!.columns!.Owner = { type: "Choice", widgetOptions: { choices: ["Ana", "Ben"] } }
+    const { emulator } = renderWithGrist(<App />, { widget, emulator: { document, widgetInteraction: { access_level: "full" } } })
+    emulator.setColumnMappings(ALL)
+    await findBar("Survey")
+    const filterBy = screen.getByRole("combobox", { name: "Filter by" })
+    await waitFor(() => expect(within(filterBy).getByRole("option", { name: "Owner" })).toBeInTheDocument())
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ben" } })
+    await waitFor(() => expect(screen.queryByRole("button", named("Survey"))).not.toBeInTheDocument())
+    expect(bar("Plans")).toBeInTheDocument()
+    expect(bar("Permit")).toBeInTheDocument()
+  })
+
   it("AC-11 says when no task has dates", async () => {
     setup(ALL, [{ id: 1, Title: "Undated", Start: null, End: null, Group: "G", Sequence: "S", Status: null }])
     expect(await screen.findByText(/Nothing to show from Table1/)).toBeInTheDocument()

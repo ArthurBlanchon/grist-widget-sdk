@@ -297,10 +297,13 @@ export function useRowFind({
   rows,
   columns,
   text,
+  from = (row) => row,
 }: {
   rows: readonly Row[];
   columns: ReadonlyMap<string, GristColumnInfo>;
   text: (of: Row, column: string) => string;
+  /** The row that holds a column's cell, where `rows` don't have every column: the same one read from its table. */
+  from?: (row: Row, column: string) => Row;
 }) {
   const tableId = rows.length ? sourceOf(rows[0]!)?.tableId : null;
   const [find, onChange] = useRemembered(
@@ -315,7 +318,7 @@ export function useRowFind({
       label: columns.get(name)!.label?.trim() || name,
       column: columns.get(name),
     })),
-    valuesOf: (row, name) => cellValues(row.cells[name]),
+    valuesOf: (row, name) => cellValues(from(row, name).cells[name]),
     textOf: (row) => names.map((name) => text(row, name)).join("\n"),
   });
   return {

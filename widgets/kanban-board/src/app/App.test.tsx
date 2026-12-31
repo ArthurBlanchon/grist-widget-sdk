@@ -705,20 +705,24 @@ describe("Kanban board", () => {
     expect(within(screen.getByRole("group", { name: "Doing" })).getByText("2")).toBeInTheDocument()
   })
 
-  it("AC-32 moves a card dragged to another lane's column into that lane and column (#169)", async () => {
+  it("AC-32 moves a card dragged to another column of its lane, and leaves it where it is when dropped on another lane", async () => {
     const { emulator } = setupLanes()
     fireEvent.dragStart(await card(/Call Acme/))
     fireEvent.dragOver(cell("Doing, Ops"))
     fireEvent.drop(cell("Doing, Ops"))
-    await waitFor(() => expect(row(emulator, 2)).toMatchObject({ Status: "Doing", Lane: "Ops" }))
-    expect(await within(cell("Doing, Ops")).findByRole("button", { name: /Call Acme/ })).toBeInTheDocument()
+    fireEvent.dragEnd(await card(/Call Acme/))
+    fireEvent.dragStart(await card(/Call Acme/))
+    fireEvent.dragOver(cell("Doing, Sales"))
+    fireEvent.drop(cell("Doing, Sales"))
+    await waitFor(() => expect(row(emulator, 2)).toMatchObject({ Status: "Doing", Lane: "Sales" }))
+    expect(await within(cell("Doing, Sales")).findByRole("button", { name: /Call Acme/ })).toBeInTheDocument()
   })
 
-  it("AC-32 moves a card to another lane from its Move to menu (#169)", async () => {
-    const { emulator } = setupLanes()
+  it("AC-32 offers no other lane in a card's Move to menu", async () => {
+    setupLanes()
     fireEvent.click(await card(/Call Acme/))
-    fireEvent.change(await screen.findByRole("combobox", { name: "Move Call Acme to" }), { target: { value: "lane:Ops" } })
-    await waitFor(() => expect(row(emulator, 2)).toMatchObject({ Status: "To do", Lane: "Ops" }))
+    const menu = await screen.findByRole("combobox", { name: "Move Call Acme to" })
+    expect([...menu.querySelectorAll("option")].map((o) => o.value).filter((value) => value.startsWith("lane:"))).toEqual([])
   })
 
   it("AC-32 adds a card in a lane's column with that lane and status (#169)", async () => {

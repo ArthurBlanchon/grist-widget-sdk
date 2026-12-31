@@ -1,7 +1,7 @@
 import { use, useCallback, useMemo, useRef, useState } from "react"
 import { fr } from "date-fns/locale"
 
-import { defineGristWidget, gristCellText, gristErrorText, useMessages, useWidgetLanguage } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, gristErrorText, useMessages, useWidgetLanguage, type GristColumnInfo } from "grist-widget-sdk"
 
 import { firstScreen } from "@shared/grist/first-screen"
 import { findMessages } from "@shared/grist/find-messages"
@@ -28,7 +28,8 @@ import {
 } from "@shared/kibo-ui/gantt"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
-import { choice, defineSettings, formFields } from "@shared/grist/settings"
+import { ColumnPick, useColumnPick } from "@shared/grist/column-pick"
+import { choice, column, defineSettings, formFields } from "@shared/grist/settings"
 import { settingsView, useForNow } from "@shared/grist/settings-view"
 import { WidgetNote } from "@shared/grist/shell"
 import { SlideButton } from "@shared/grist/slide"
@@ -81,10 +82,14 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
   // The buttons change the view for now; the settings say which scale it opens on.
   const [scale, setScale] = useForNow<Scale>(options.defaultScale)
 
-  const grouped = columns.has("Group")
-  const sequenced = columns.has("Sequence")
+  // What makes the sections and the rows: a person's own choice, in the menus over the rows' names; the settings say what they start on.
+  const group = useColumnPick("groupBy", settings.all.groupBy, options.groupBy)
+  const line = useColumnPick("rowBy", settings.all.rowBy, options.rowBy)
+  const grouped = group.colId !== null
+  const sequenced = line.colId !== null
+  const [groupOf, lineOf] = [group.cellOf, line.cellOf]
   // The Choice colours, from their columns' settings in Grist: `columns` is new with the rows, they aren't.
-  const [ofGroup, ofStatus] = [columns.get("Group")?.widgetOptions, columns.get("Status")?.widgetOptions]
+  const [ofGroup, ofStatus] = [group.column?.widgetOptions, columns.get("Status")?.widgetOptions]
   const styles = useMemo(() => ({ group: choiceStyles(ofGroup), status: choiceStyles(ofStatus) }), [ofGroup, ofStatus])
 
   const nameOf = useCallback((row: Row) => titleOf(row) || t("untitled"), [t])
@@ -103,13 +108,13 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
         title,
         start,
         end,
-        group: labeled(row.cells.Group, t("noGroup")),
-        sequence: sequenced ? labeled(row.cells.Sequence, t("noRow")) : { key: `task:${row.id}`, label: title },
+        group: labeled(grouped ? groupOf(row) : undefined, t("noGroup")),
+        sequence: sequenced ? labeled(lineOf(row), t("noRow")) : { key: `task:${row.id}`, label: title },
         status: row.cells.Status ? gristCellText(row.cells.Status) : "",
       })
     }
     return { tasks: out, skipped: missing }
-  }, [records, sequenced, nameOf, t])
+  }, [records, grouped, sequenced, groupOf, lineOf, nameOf, t])
 
   // Every task is on the chart; only the rows in view are drawn (GanttVirtualRows).
   const groups = useMemo(() => buildGroups(tasks, styles), [tasks, styles])
@@ -120,6 +125,8 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
   const view = useRef<() => GanttView | null>(null)
   /** The days a slide shows: those in view; all the tasks' before the timeline has a width. */
   const slideDays = () => view.current?.() ?? span(tasks)
+  const titleLabel = columns.get("Title")?.label || t("pickTitle")
+  const rowsLabel = (sequenced && (line.column?.label || line.colId)) || titleLabel
   const labels = useMemo(() => ({ today: t("today"), week: (n: number) => t("week", { n }) }), [t])
   const rowOf = (id: string) => records.find((row) => row.id === Number(id))!
   // The row of the bar the mouse holds, as it was when it took it: what someone changes meanwhile is never written over.
@@ -183,7 +190,7 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
                   legend={legend === true}
                   locale={locale === "fr" ? fr : undefined}
                   labels={labels}
-                  label={columns.get(sequenced ? "Sequence" : "Title")?.label ?? ""}
+                  label={rowsLabel}
                   durationLabel={t("duration")}
                 />
               )
@@ -201,7 +208,12 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
       ) : (
         <div className="min-h-0 flex-1">
           <GanttProvider view={view} range={scale} {...span(tasks)} locale={locale === "fr" ? fr : undefined} labels={labels}>
-            <GanttSidebar label={columns.get(sequenced ? "Sequence" : "Title")?.label ?? ""} durationLabel={t("duration")}>
+            <GanttSidebar
+              tools={<ColumnPick label={t("groupBy")} none={t("none")} {...group} />}
+              // Its rows' name is the menu that chooses them: one for each title, or for each value of a column.
+              label={<ColumnPick label={t("rowBy")} none={titleLabel} {...line} columns={line.columns.filter((one) => one.colId !== columns.get("Title")?.colId)} />}
+              durationLabel={t("duration")}
+            >
               <GanttVirtualRows rows={virtualRows}>
                 {(i) => {
                   const row = rows[i]!
@@ -232,7 +244,12 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
   )
 }
 
+/** What a chart can be grouped by, as the columns it used to map: a text, a choice, a reference. */
+const groupable = ({ type = "" }: GristColumnInfo) => /^(Text|Choice|Ref)(:|$)/.test(type)
+
 export const settings = defineSettings(messages, {
+  groupBy: column({ label: "groupBy", hint: "groupByHint", of: groupable, mapped: "Group" }),
+  rowBy: column({ label: "rowBy", hint: "rowByHint", of: groupable, mapped: "Sequence" }),
   defaultScale: choice({ label: "defaultScale", hint: "defaultScaleHint", of: SCALES, default: "weekly" }),
   form: formFields({ label: "formTitle", hint: "formHint" }),
 })

@@ -1326,3 +1326,15 @@ it("AC-40 the slide is of the board as it is: its lanes, and the cards the searc
   expect(cards("Doing, No lane")).toEqual(["Unassigned"])
   localStorage.clear()
 })
+
+it("AC-40 the slide holds every open column in its width, drawn smaller when they are many", async () => {
+  localStorage.clear()
+  const rows = Array.from({ length: 9 }, (_, i) => ({ id: i + 1, Title: `Card ${i + 1}`, Status: `Stage ${i + 1}`, Notes: null }))
+  const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: choiceDoc(rows), widgetInteraction: { access_level: "full" } } })
+  emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes" })
+  fireEvent.click(await screen.findByRole("button", { name: "Image" }))
+  const slide = document.querySelector<HTMLElement>("[data-slide]")!
+  for (const { Status } of rows) expect(within(slide).getByRole("region", { name: Status, hidden: true })).toBeInTheDocument()
+  expect(Number(slide.querySelector("[data-slide-scale]")!.getAttribute("data-slide-scale"))).toBeLessThan(1)
+  localStorage.clear()
+})

@@ -24,7 +24,6 @@ import {
   GanttTodayButton,
   GanttVirtualRows,
   type GanttDates,
-  type GanttView,
   type GanttVirtualRow,
   type Range,
 } from "@shared/kibo-ui/gantt"
@@ -124,10 +123,8 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
   const rows = useMemo(() => chartRows(groups, grouped), [groups, grouped])
   const virtualRows = useMemo<GanttVirtualRow[]>(() => rows.map(({ key, units, gapBefore }) => ({ key, units, gapBefore })), [rows])
 
-  // The days the timeline shows, asked for when a slide is made of them.
-  const view = useRef<() => GanttView | null>(null)
-  /** The days a slide shows: those in view; all the tasks' before the timeline has a width. */
-  const slideDays = () => view.current?.() ?? span(tasks)
+  /** The days a slide shows: all those of the chart's tasks, whatever part of them is in view. */
+  const slideDays = () => span(tasks)
   const titleLabel = columns.get("Title")?.label || t("pickTitle")
   const rowsLabel = (sequenced && (line.column?.label || line.colId)) || titleLabel
   const labels = useMemo(() => ({ today: t("today"), week: (n: number) => t("week", { n }) }), [t])
@@ -182,7 +179,7 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
             ]}
           >
             {() => {
-              // At the click, for the slide of that moment: the days in view.
+              // At the click, for the slide of that moment.
               const days = slideDays()
               return ({ names, dates, legend }) => (
                 <SlideChart
@@ -211,7 +208,7 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
         <WidgetNote>{filtering ? f("noMatch") : t("empty", { table: tableName })}</WidgetNote>
       ) : (
         <div className="min-h-0 flex-1">
-          <GanttProvider view={view} range={scale} dates={options.dates} {...span(tasks)} locale={locale === "fr" ? fr : undefined} labels={labels}>
+          <GanttProvider range={scale} dates={options.dates} {...span(tasks)} locale={locale === "fr" ? fr : undefined} labels={labels}>
             {/* In the page's header, right after its title. */}
             <Beside>
               <GanttTodayButton />

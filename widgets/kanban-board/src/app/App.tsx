@@ -30,7 +30,7 @@ import { colour, column, defineSettings, formFields, list, number, onOff, type L
 import { ColumnPick, useColumnPick, type ColumnPicked } from "@shared/grist/column-pick"
 import type { Row } from "@shared/grist/rows"
 import { settingsView } from "@shared/grist/settings-view"
-import { SlideButton, SlideFit, SlideLegend, SlideMore } from "@shared/grist/slide"
+import { SlideButton, SlideFit, SlideLegend, SlideMore, SlideScale } from "@shared/grist/slide"
 import { slideMessages } from "@shared/grist/slide-messages"
 import { refKey, shownBy, useRefOptions } from "@shared/grist/use-grist-form"
 import { Count, Tools, WidgetFrame, type Heart } from "@shared/grist/frame"
@@ -71,7 +71,10 @@ const cellKey = (status: string, lane: string | null) => (lane === null ? status
 /** Columns a board shows. */
 const COLUMNS_SHOWN = 20
 /** What a slide holds and stays readable: columns side by side; and the most cards one could hold, the shortest they can be. */
-const SLIDE_COLUMNS = 8
+/** A column's width on a slide at full size, and the gap between two, in pixels (computed sizes): more columns than the slide's width holds are drawn smaller. */
+const SLIDE_WIDTH = 1184
+const SLIDE_COLUMN = 220
+const SLIDE_GAP = 12
 const SLIDE_LANES = 3
 const SLIDE_CARDS = 12
 /** Lanes a board shows. */
@@ -585,7 +588,9 @@ function Board({ rows, filtering, open, add, options }: Heart<typeof settings.al
             ]}
           >
             {() => {
-              const open = visibleColumns.filter((status) => !collapsed.includes(status)).slice(0, SLIDE_COLUMNS)
+              const open = visibleColumns.filter((status) => !collapsed.includes(status))
+              // Every open column in the slide's width: smaller when they are many.
+              const by = Math.min(1, SLIDE_WIDTH / (open.length * (SLIDE_COLUMN + SLIDE_GAP) - SLIDE_GAP))
               const drawn = open.flatMap((status) => shownCards(status))
               return ({ legend, ...on }) => {
                 // The fields kept, and each card's cells of those.
@@ -596,16 +601,17 @@ function Board({ rows, filtering, open, add, options }: Heart<typeof settings.al
                 const head = (status: string, box: string) => {
                   const { tint, dot } = columnColour(status)
                   return (
-                    <header key={status} className={`flex min-w-0 flex-1 items-center gap-2 text-sm font-medium ${box} ${box ? (tint.className ?? "") : ""}`} style={box ? tint.style : undefined}>
+                    <header key={status} className={`flex min-w-0 items-center gap-2 text-sm font-medium ${box ? `flex-1 ${box} ${tint.className ?? ""}` : "shrink-0"}`} style={box ? tint.style : undefined}>
                       <span className={`size-2.5 shrink-0 rounded-full ${dot.className ?? ""}`} style={dot.style} />
                       <span className="truncate">{status || t("noStatus")}</span>
                       <span className="ml-auto text-muted-foreground tabular-nums">{shownCards(status).length}</span>
                     </header>
                   )
                 }
-                const more = <SlideMore n={visibleColumns.filter((status) => !collapsed.includes(status)).length - SLIDE_COLUMNS} className="self-center text-sm whitespace-nowrap text-muted-foreground" />
                 return (
                <div className="flex min-h-0 flex-1 flex-col gap-2">
+               <SlideScale by={by}>
+                <div className="flex min-h-0 flex-1 flex-col gap-2">
                 {/* As the board is: its columns side by side, and under their names a row of them for each lane when it has lanes. */}
                 {lanes.length ? <div className="flex gap-3">{open.map((status) => head(status, "rounded-lg px-3 py-1.5"))}</div> : null}
                 {(lanes.length ? lanes.slice(0, SLIDE_LANES) : [null]).map((lane) => (
@@ -621,19 +627,19 @@ function Board({ rows, filtering, open, add, options }: Heart<typeof settings.al
                             {lane === null ? head(status, "") : null}
                             {/* The board's own cards, as many as fit whole. */}
                             <SlideFit total={list.length}>
-                              {list.slice(0, SLIDE_CARDS).map((card) => (
+                              {list.slice(0, Math.ceil(SLIDE_CARDS / by)).map((card) => (
                                 <BoardCard key={card.id} card={said(card)} label={label} colour={stripe(card)} fields={fields} due={on.due === true ? dueField : null} late={overdue(card)} />
                               ))}
                             </SlideFit>
                           </section>
                         )
                       })}
-                      {lane === null ? more : null}
                     </div>
                   </div>
                 ))}
-                {lanes.length ? more : null}
                 <SlideMore n={lanes.length - SLIDE_LANES} className="text-sm text-muted-foreground" />
+                </div>
+               </SlideScale>
                 {legend === true ? <SlideLegend entries={drawn.flatMap((card) => (card.color && stripe(card) ? { name: card.color, colour: stripe(card)! } : []))} /> : null}
                </div>
                 )

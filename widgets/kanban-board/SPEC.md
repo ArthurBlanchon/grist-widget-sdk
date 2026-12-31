@@ -177,8 +177,11 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   among the mapped Fields or Color, "Filter by" offers it, and its values show
   as buttons: the board shows the cards with any of the values pressed. Past
   eight values, a list to search takes several instead, the first fifty that
-  match at a time. Several filters apply together, each removed alone, with
-  the search, on top of the section's own filters.
+  match at a time, and "(empty)" is offered when a card has no value. A date
+  among them, the due date too, is filtered by a period (before today, today,
+  this week, this month, after today) or from a day to a day, either left open; a card
+  without that date is left out. Several filters apply together, each removed
+  alone, with the search, on top of the section's own filters.
 - **AC-26** Given a search or a filter, the same person finds it again when
   the widget next opens in their browser, where it has a storage for the
   widget: none once the widget is saved in the document. It is never saved in
@@ -273,11 +276,13 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   at once, then the page is downloaded as an image (PNG) or copied. It holds the board's title and its count
   of cards, then the
   open columns of the person's view side by side, each with its colour, its
-  count and its first cards by their titles, the lanes as one. With a Color
-  column, a legend under them names each colour of the cards drawn, unless
-  the dialog's switch takes it off. A slide holds 8
-  columns of 9 cards: past them, it says how many more there are, never a
-  second slide. When the image can't be made, the widget says so.
+  count and its first cards, the lanes as one. A card there is the board's
+  own card, with its notes, its fields and its due date: what a card shows
+  on the board, it shows on the slide; a switch of the dialog keeps the
+  titles only. With a Color column, a legend under them names each colour
+  of those columns' cards, unless the dialog's switch takes it off. A slide
+  holds 8 columns, and in each the cards that fit whole: past them, it says
+  how many more there are, never a second slide. When the image can't be made, the widget says so.
   The image itself is the browser's, and its proof the preview document.
 
 - **AC-41** "New card", in the header, opens the row's form on a new row,

@@ -268,12 +268,14 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   over without a question; so is one that reaches Grist once the move has been
   checked, on its way there: Grist keeps the last to arrive.
 - **AC-40** Given the board, the camera button opens a dialog with a 16:9
-  image (PNG) of it for one slide, as it will be saved; the title, the line
-  beside it and whether the day shows can be changed there, the image drawn
-  again, then downloaded or copied. It holds the board's title and its count
+  page of it for one slide, shown to scale as it will be saved; the title,
+  the line beside it and whether the day shows can be changed there and show
+  at once, then the page is downloaded as an image (PNG) or copied. It holds the board's title and its count
   of cards, then the
   open columns of the person's view side by side, each with its colour, its
-  count and its first cards by their titles, the lanes as one. A slide holds 8
+  count and its first cards by their titles, the lanes as one. With a Color
+  column, a legend under them names each colour of the cards drawn, unless
+  the dialog's switch takes it off. A slide holds 8
   columns of 9 cards: past them, it says how many more there are, never a
   second slide. When the image can't be made, the widget says so.
   The image itself is the browser's, and its proof the preview document.

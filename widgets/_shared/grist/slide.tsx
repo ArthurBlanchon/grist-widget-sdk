@@ -61,3 +61,18 @@ export function SlideMore({ n, className }: { n: number; className?: string }) {
   const t = useMessages(slideMessages)
   return n > 0 ? <p className={className ?? "text-sm text-muted-foreground"}>{t("more", { n })}</p> : null
 }
+
+/** What the slide's colours say, under its content: each one once, in the order given. */
+export function SlideLegend({ entries }: { entries: readonly { name: string; colour: string }[] }) {
+  const once = [...new Map(entries.map((entry) => [entry.name, entry])).values()]
+  return once.length ? (
+    <ul data-slide-legend="" className="flex flex-wrap gap-x-5 gap-y-1 pt-2 text-sm">
+      {once.map(({ name, colour }) => (
+        <li key={name} className="flex items-center gap-1.5">
+          <span className="size-2.5 shrink-0 rounded-xs" style={{ background: colour }} />
+          {name}
+        </li>
+      ))}
+    </ul>
+  ) : null
+}

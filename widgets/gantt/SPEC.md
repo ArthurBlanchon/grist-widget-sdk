@@ -149,17 +149,18 @@ theme, set by the SDK, about 1 KB.
   browser as the Kanban board's are (its AC-26), never in the widget's
   options.
 - **AC-21** Given the chart, the camera button opens a dialog with a 16:9
-  image (PNG) of it for one slide, as it will be saved; the title, the line
-  beside it and whether the day shows can be changed there, the image drawn
-  again, then downloaded or copied. It holds the chart's title and the days
+  page of it for one slide, shown to scale as it will be saved; the title,
+  the line beside it and whether the day shows can be changed there and show
+  at once, then the page is downloaded as an image (PNG) or copied. It holds the chart's title and the days
   the tasks in view cover, then those
   days in the slide's width, with the groups and the rows that have a task
   there, each row's name beside it, its tasks that overlap one under another,
   on a row of several tasks each one's name in its bar or after it where it
   fits, and today's line. A
   slide holds 16 lines of bars: past them, it says how many more rows there
-  are, never a second slide. Two choices of the chart's own are in the
-  dialog. The tasks' names: beside the rows; after the bars, whole, the slide
+  are, never a second slide. With a Status column, a legend under them names each status
+  of the bars drawn by its colour, unless the dialog's switch takes it off.
+  Two more choices of the chart's own are in the dialog. The tasks' names: beside the rows; after the bars, whole, the slide
   keeping room for them past the last day; or in the bars, cut where a bar is
   too short. Out of the rows' side, they leave its room to the timeline when
   each row holds one task. And each task's first and last day in its bar,

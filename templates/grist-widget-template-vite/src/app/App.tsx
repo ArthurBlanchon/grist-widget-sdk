@@ -25,7 +25,7 @@ export default function App() {
   return (
     <WidgetFrame
       title={widget.metadata.title}
-      newRow="New row"
+      newRow
       settings={settings}
       form={RecordSheet}
       heart={List}

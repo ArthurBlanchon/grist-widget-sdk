@@ -737,6 +737,49 @@ describe("Kanban board", () => {
     await waitFor(() => expect(rowsOf(emulator).find((r) => r.Title === "Send the quote")).toMatchObject({ Status: "Doing", Lane: "Sales" }))
   })
 
+  it("AC-42 has a column for each value of the column a person picks, and a move or a new card writes that one", async () => {
+    const { emulator } = setupFields()
+    await card(/Book the room/)
+    const menu = screen.getByRole("combobox", { name: "One column per" })
+    // Those a move can write: a choice, a reference, a text; never a list, a number or a formula's.
+    expect([...menu.querySelectorAll("option")].map((o) => o.textContent).sort()).toEqual(["Helper", "Notes", "Owner", "Priority", "Status", "Title"])
+    expect(menu).toHaveValue("Status")
+    fireEvent.change(menu, { target: { value: "Priority" } })
+    await waitFor(() => expect(columnNames()).toEqual(["No status", "High", "Low"]))
+    expect(within(column("High")).getByRole("button", { name: /Book the room/ })).toBeInTheDocument()
+    // The person's own: nothing is saved in the widget's options.
+    expect(emulator.state.widgetOptions ?? {}).not.toHaveProperty("columnBy")
+    fireEvent.keyDown(await card(/Book the room/), { key: "ArrowRight", altKey: true })
+    await waitFor(() => expect(row(emulator, 1)).toMatchObject({ Priority: "Low", Status: "To do" }))
+    fireEvent.click(within(column("High")).getByRole("button", { name: "Add a card" }))
+    const box = within(column("High")).getByRole("textbox", { name: "Title of the new card in High" })
+    fireEvent.change(box, { target: { value: "Hire the band" } })
+    fireEvent.submit(box)
+    await waitFor(() => expect(rowsOf(emulator).find((r) => r.Title === "Hire the band")).toMatchObject({ Priority: "High" }))
+  })
+
+  it("AC-42 opens on the column saved in the settings, over the mapped Status", async () => {
+    const { emulator } = setupFields()
+    await act(() => emulator.setOptions({ columnBy: "Priority" }))
+    await waitFor(() => expect(columnNames()).toEqual(["No status", "High", "Low"]))
+    expect(screen.getByRole("combobox", { name: "One column per" })).toHaveValue("Priority")
+  })
+
+  it("AC-43 groups the cards by the column a person picks, or by none, and a card still moves within its group", async () => {
+    const { emulator } = setupLanes()
+    await card(/Call Acme/)
+    const menu = screen.getByRole("combobox", { name: "Group by" })
+    expect(menu).toHaveValue("Lane")
+    // Not the column the board has its columns for.
+    expect([...menu.querySelectorAll("option")].map((o) => o.textContent).sort()).toEqual(["None", "Notes", "Team", "Title"])
+    fireEvent.change(menu, { target: { value: "" } })
+    await waitFor(() => expect(columnNames()).toEqual(["To do", "Doing", "Review", "Done"]))
+    fireEvent.keyDown(await card(/Call Acme/), { key: "ArrowRight", altKey: true })
+    await waitFor(() => expect(row(emulator, 2)).toMatchObject({ Status: "Doing", Lane: "Sales" }))
+    fireEvent.change(menu, { target: { value: "Lane" } })
+    expect(await within(cell("Doing, Sales")).findByRole("button", { name: /Call Acme/ })).toBeInTheDocument()
+  })
+
   it("AC-33 hides the columns hidden in the settings, with their cards, and skips them (#179)", async () => {
     const { emulator } = setupPlaced()
     await act(() => emulator.setOptions({ hidden: ["Doing"] }))

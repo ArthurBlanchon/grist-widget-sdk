@@ -13,7 +13,7 @@ import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { messages } from "./messages"
 
 /** The cells that say where a card is, by the widget's own names: a column of Grist can be renamed under them. */
-export type Place = { Status?: GristCell; Position?: GristCell; Lane?: GristCell }
+export type Place = { Status?: GristCell; Position?: GristCell }
 
 export type Card = {
   id: number

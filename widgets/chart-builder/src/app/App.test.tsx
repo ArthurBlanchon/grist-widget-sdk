@@ -73,6 +73,23 @@ describe("Chart builder", () => {
     expect(await table()).toEqual({ Jan: ["150", "60"], Feb: ["80", "70"], "(blank)": ["5", "1"] })
   })
 
+  it("AC-22 charts the rows a person's search and filters let through, without full access", async () => {
+    localStorage.clear()
+    setup()
+    await table()
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), { target: { value: "FEB" } })
+    expect(await table()).toEqual({ Feb: ["80", "70"] })
+    expect(screen.getByText("1 of 4")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Show all" }))
+    // The categories' column filters as a choice does, the rows without one too.
+    fireEvent.change(screen.getByRole("combobox", { name: "Filter by" }), { target: { value: "Month" } })
+    fireEvent.click(screen.getByRole("button", { name: "Jan" }))
+    expect(await table()).toEqual({ Jan: ["150", "60"] })
+    fireEvent.click(screen.getByRole("button", { name: "(empty)" }))
+    expect(await table()).toEqual({ Jan: ["150", "60"], "(blank)": ["5", "1"] })
+    localStorage.clear()
+  })
+
   it("AC-2 totals by average or count instead", async () => {
     const { emulator } = setup()
     await table()

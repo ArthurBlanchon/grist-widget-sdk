@@ -168,12 +168,13 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
 - **AC-23** Given a document open read-only, the panel shows the row's
   fields without letting them change, and there is no "Add a card", "Add
   column" or "Delete".
-- **AC-24** Given a search, the board shows only the cards whose title,
-  notes, fields or due date hold the text, whatever its case and accents,
-  and says how many of how many cards it shows, with a button that shows
-  them all again.
+- **AC-24** Given a search, the shared frame's, the board shows only the
+  cards whose row holds the text in any column the board maps (title, notes,
+  status, fields, due date, lane), whatever its case and accents, and the
+  header says how many of how many it shows, with a button that shows them
+  all again.
 - **AC-25** Given a Choice, a Choice List, a Reference or a Reference List
-  among the mapped Fields or Color, "Filter by" offers it, and its values show
+  among the columns the board maps (Status, Fields, Color, Lane), "Filter by" offers it, and its values show
   as buttons: the board shows the cards with any of the values pressed. Past
   eight values, a list to search takes several instead, the first fifty that
   match at a time, and "(empty)" is offered when a card has no value. A date

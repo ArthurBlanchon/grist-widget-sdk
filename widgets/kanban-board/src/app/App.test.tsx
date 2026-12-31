@@ -175,7 +175,7 @@ function setupRef(shows = true) {
   result.emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes" })
   return result
 }
-const searchBox = () => screen.getByRole("searchbox", { name: "Search the cards" })
+const searchBox = () => screen.getByRole("searchbox", { name: "Search" })
 const filterBy = () => screen.getByRole("combobox", { name: "Filter by" })
 /** The titles of the cards the board shows, in every column. */
 const shownTitles = () =>
@@ -522,32 +522,32 @@ describe("Kanban board", () => {
     // "Léa" owns Book the room: the search finds her name without its accent.
     fireEvent.change(searchBox(), { target: { value: "LEA" } })
     expect(shownTitles()).toEqual(["Book the room"])
-    expect(screen.getByText("1 of 3 cards shown")).toBeInTheDocument()
+    expect(screen.getByText("1 of 3")).toBeInTheDocument()
     fireEvent.change(searchBox(), { target: { value: "caterer" } })
     expect(shownTitles()).toEqual(["Pay the caterer"])
-    fireEvent.click(screen.getByRole("button", { name: "Show all cards" }))
+    fireEvent.click(screen.getByRole("button", { name: "Show all" }))
     expect(shownTitles()).toEqual(["Book the room", "Pay the caterer", "Send the invitations"])
     expect(searchBox()).toHaveValue("")
-    expect(screen.queryByText(/cards shown/)).toBeNull()
+    expect(screen.queryByText("1 of 3")).toBeNull()
   })
 
   it("AC-25 filters the cards on the values of several fields at once, a reference's among them, with the search on top (#168)", async () => {
     setupFields({ Fields: ["Owner", "Estimate", "Tags", "Tech"], Color: "Priority" })
     await card(/Book the room/)
-    // Only a choice, a list of choices and a reference can filter.
-    expect([...filterBy().querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Filter by", "Owner", "Tags", "Helper", "Priority"])
+    // Only a choice, a list of choices and a reference can filter: the status too, as any column of the board.
+    expect([...filterBy().querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Filter by", "Status", "Priority", "Owner", "Tags", "Helper"])
     fireEvent.change(filterBy(), { target: { value: "Owner" } })
     fireEvent.click(screen.getByRole("button", { name: "Sam" }))
     expect(screen.getByRole("button", { name: "Sam" })).toHaveAttribute("aria-pressed", "true")
     expect(shownTitles()).toEqual(["Pay the caterer"])
     fireEvent.click(screen.getByRole("button", { name: "Léa" }))
     expect(shownTitles()).toEqual(["Book the room", "Pay the caterer"])
-    expect(screen.getByText("2 of 3 cards shown")).toBeInTheDocument()
+    expect(screen.getByText("2 of 3")).toBeInTheDocument()
     fireEvent.change(searchBox(), { target: { value: "room" } })
     expect(shownTitles()).toEqual(["Book the room"])
     // A second filter, on a Choice List, narrows the first: a card with any of its values pressed.
     fireEvent.change(searchBox(), { target: { value: "" } })
-    expect([...filterBy().querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Add a filter", "Tags", "Helper", "Priority"])
+    expect([...filterBy().querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Add a filter", "Status", "Priority", "Tags", "Helper"])
     fireEvent.change(filterBy(), { target: { value: "Tags" } })
     fireEvent.click(screen.getByRole("button", { name: "urgent" }))
     expect(shownTitles()).toEqual(["Book the room"])
@@ -559,7 +559,7 @@ describe("Kanban board", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sam" }))
     expect(shownTitles()).toEqual(["Pay the caterer"])
     // A reference: by the name of the row it points at.
-    fireEvent.click(screen.getByRole("button", { name: "Show all cards" }))
+    fireEvent.click(screen.getByRole("button", { name: "Show all" }))
     fireEvent.change(filterBy(), { target: { value: "Tech" } })
     fireEvent.click(screen.getByRole("button", { name: "Ana" }))
     expect(shownTitles()).toEqual(["Book the room"])

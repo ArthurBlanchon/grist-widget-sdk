@@ -7,9 +7,8 @@ import { colOf, inOrder, mappingCollisions, positionAt } from "./board"
 import { foldedIn, useRememberedView } from "./view"
 import { columnPaint } from "./colours"
 import { CardList } from "./card-list"
-import { BoardCard, CardActions, useFieldTexts, type Card, type CardField, type Place } from "./card"
+import { BoardCard, CardActions, type Card, type CardField, type Place } from "./card"
 import { useDrag } from "./drag"
-import { cardFilter } from "./filter"
 import { useKeyboard } from "./keyboard"
 import { messages } from "./messages"
 
@@ -28,7 +27,6 @@ import { fieldOf } from "@shared/grist/fields"
 import { useTableColumns } from "@shared/grist/form-settings"
 import { RecordSheet } from "@shared/grist/record-sheet"
 import { colour, defineSettings, formFields, list, number, onOff, type ListItem } from "@shared/grist/settings"
-import { FilterBar, SearchAndFilter } from "@shared/grist/find"
 import { settingsView } from "@shared/grist/settings-view"
 import { SlideButton, SlideFit, SlideLegend, SlideMore } from "@shared/grist/slide"
 import { slideMessages } from "@shared/grist/slide-messages"
@@ -81,8 +79,8 @@ type Kept = { id: number; status?: string; position: number | null; lane?: strin
 
 export default function App() {
   const t = useMessages(messages)
-  // The page is the frame's, every widget's: the header, the settings' button, what it says while Grist is read. The board keeps its own search (find={false}): it looks in what a card shows.
-  return <WidgetFrame title={t("title")} find={false} skeleton="board" settings={settings} form={CardSheet} rowName={(row) => textOf(row.cells.Title) || t("untitled")} heart={Board} />
+  // The page is the frame's, every widget's: the header, the settings' button, what it says while Grist is read. Its search and its filters too: the board shows the cards of the rows they let through.
+  return <WidgetFrame title={t("title")} skeleton="board" settings={settings} form={CardSheet} rowName={(row) => textOf(row.cells.Title) || t("untitled")} heart={Board} />
 }
 
 /** The row's form, the frame's, in a card's words. */
@@ -91,7 +89,7 @@ function CardSheet(props: ComponentProps<typeof RecordSheet>) {
   return <RecordSheet {...props} title={props.rowId === "new" ? t("newCardButton") : props.title} t={t} />
 }
 
-function Board({ rows, open, add }: Heart<typeof settings.all>) {
+function Board({ rows, filtering, open, add }: Heart<typeof settings.all>) {
   const w = widget.useGrist()
   const t = useMessages(messages)
   const g = useMessages(shared)
@@ -184,21 +182,20 @@ function Board({ rows, open, add }: Heart<typeof settings.all>) {
   const [now, day] = [new Date(), today()]
   const overdue = ({ due, status }: Card) =>
     status !== columns[columns.length - 1] && (due?.kind === "datetime" ? due.value < now : due?.kind === "date" && due.value < day)
-  const fieldTexts = useFieldTexts(cardFields, dueField)
 
-  // The person's own view (#168): a search, and a filter on a Choice or Choice List field.
+  // The rows the person's search and filters let through (the frame's), and the columns they folded (#168).
+  const through = useMemo(() => new Set(rows.map((row) => row.id)), [rows])
+  const matches = (card: Card) => !filtering || through.has(card.id)
   const [view, setView] = useRememberedView(tableId)
-  const filter = cardFilter(view, cards, cardFields, colorField, dueField, fieldTexts)
-  const findLabels = { search: t("search"), showAll: t("showAll") }
   /** A column's cards the person's view lets through, in the board's order. */
   const shownCards = (status: string, lane: string | null = null) =>
-    columnCards(status).filter((c) => (lane === null || c.lane === lane) && filter.matches(c))
+    columnCards(status).filter((c) => (lane === null || c.lane === lane) && matches(c))
   const collapsed = foldedIn(view, opensFolded)
   const visibleColumns = shownColumns.slice(0, COLUMNS_SHOWN)
   /** The columns in a card's lane, each with the cards it lists: none when it is collapsed, or past those the board shows. */
   const around = (card: Card) =>
     shownColumns.map((status) => ({ status, cards: visibleColumns.includes(status) && !collapsed.includes(status) ? shownCards(status, laneOf(card)) : [] }))
-  const seen = cards.filter((c) => !hidden.includes(c.status) && filter.matches(c))
+  const seen = cards.filter((c) => !hidden.includes(c.status) && matches(c))
   /** Before the count of these cards, how many of them are seen, when not all are. */
   const seenOf = (is: (card: Card) => boolean, total: number) => {
     const n = seen.filter(is).length
@@ -476,7 +473,7 @@ function Board({ rows, open, add }: Heart<typeof settings.all>) {
               after={
                 <>
                   {line === null ? indicator : null}
-                  {shown.length === 0 ? <li className="rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">{filter.filtering ? t("noMatch") : t("noCards")}</li> : null}
+                  {shown.length === 0 ? <li className="rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">{filtering ? t("noMatch") : t("noCards")}</li> : null}
                 </>
               }
               render={(card) => (
@@ -539,10 +536,10 @@ function Board({ rows, open, add }: Heart<typeof settings.all>) {
   return (
     // Edge to edge, past the page's padding; the board scrolls in itself.
     <div className="absolute inset-0 flex flex-col bg-background">
-      {/* In the frame's header: the count, then the search, the slide and "New card", before the settings. */}
-      <Count>{seen.length < cards.length ? t("shownOf", { shown: number.format(seen.length), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}</Count>
+      {/* In the frame's header: the count, then the slide and "New card", after its search and before the settings. */}
+      {/* Under a search or a filter, the frame has said "3 of 12". */}
+      <Count>{filtering ? "" : seen.length < cards.length ? t("shownOf", { shown: number.format(seen.length), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}</Count>
       <Tools>
-        <SearchAndFilter found={filter} find={view} onChange={setView} labels={findLabels} />
           {/* The board on a slide: its open columns side by side, each with its count and its first cards, the lanes as one. */}
           <SlideButton
             title={t("title")}
@@ -599,7 +596,6 @@ function Board({ rows, open, add }: Heart<typeof settings.all>) {
           {w.readOnly || refPending ? null : <NewButton onClick={newCard}>{t("newCardButton")}</NewButton>}
       </Tools>
 
-      <FilterBar found={filter} find={view} onChange={setView} labels={findLabels} className="flex flex-wrap items-center gap-1.5 border-b bg-background px-3 py-2" />
 
       <p id="card-hint" className="sr-only">
         {t("cardHint")}

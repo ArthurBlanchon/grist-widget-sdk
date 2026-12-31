@@ -1310,3 +1310,19 @@ it("AC-40 draws the board for one slide: the open columns, their counts, the boa
   fireEvent.click(screen.getByRole("switch", { name: "Show the date" }))
   expect(dated()).toBe(0)
 })
+
+it("AC-40 the slide is of the board as it is: its lanes, and the cards the search lets through", async () => {
+  localStorage.clear()
+  setupLanes()
+  await screen.findByRole("button", { name: "Image" })
+  fireEvent.change(searchBox(), { target: { value: "a" } })
+  fireEvent.click(screen.getByRole("button", { name: "Image" }))
+  const slide = within(document.querySelector<HTMLElement>("[data-slide]")!)
+  const cards = (name: string) => within(slide.getByRole("region", { name, hidden: true })).queryAllByRole("button", { hidden: true }).map((card) => card.getAttribute("aria-label")!.split(",")[0])
+  // "a" is in Call Acme, Order paper and Unassigned, not in Fix the printer; each in its lane's row.
+  expect(cards("To do, Ops")).toEqual([])
+  expect(cards("To do, Sales")).toEqual(["Call Acme"])
+  expect(cards("Doing, Ops")).toEqual(["Order paper"])
+  expect(cards("Doing, No lane")).toEqual(["Unassigned"])
+  localStorage.clear()
+})

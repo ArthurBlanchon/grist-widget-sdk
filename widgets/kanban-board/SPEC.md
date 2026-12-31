@@ -275,7 +275,10 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   at once, then the page is downloaded as an image (PNG) or copied. It holds the board's title and its count
   of cards, then the
   open columns of the person's view side by side, each with its colour, its
-  count and its first cards, the lanes as one. A card there is the board's
+  count and its first cards. It is the board as it is then: the cards the
+  search and the filters let through, the columns of "One column per", and
+  with lanes a row of the columns for each of the first 3 lanes, then how
+  many lanes are left out. A card there is the board's
   own card, with its notes, its fields and its due date: what a card shows
   on the board, it shows on the slide; the dialog has a switch for each of
   them (the notes, each field, the due date), which takes it off the slide

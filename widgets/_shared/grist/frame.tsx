@@ -28,6 +28,7 @@ import { useCurrent } from "@shared/grist/use-current"
 import { FilterBar, SearchAndFilter, useRowFind } from "@shared/grist/find"
 import { findMessages } from "@shared/grist/find-messages"
 import { EMPTY, useRefOptions } from "@shared/grist/use-grist-form"
+import { useTableName } from "@shared/grist/use-table-name"
 import { useTables } from "@shared/grist/use-tables"
 import { cn } from "@shared/lib/utils"
 import { Button } from "@shared/ui/button"
@@ -46,6 +47,7 @@ THE HEART GETS
   text(r, "Price"), text(sum, "Price"): as Grist writes it, "$12.50", a reference's name. Show this, not r.Price
   style(r, "Status"), style("Open", "Status"): a choice's colours, for style={}
   columns.get("Status"): label, type, widgetOptions.choices
+  tableName: "Orders", as Grist shows it. Call the rows by it, not by a word of yours
   current: the row selected, or null. select(r), or open(r) for its form too
   add({ Status: "Open" }): a new row, in its form if any; gives it once saved, or null
     add((rows) => !rows.some((o) => o.Product === 3) && { Product: 3 }): only one, though a colleague just made it.
@@ -65,7 +67,7 @@ THE SEARCH AND THE FILTERS are the frame's: in the header, a person's own, kept 
   through, all every row, filtering whether they hold any back; the header says "3 of 12". Count and total rows, what is shown
 ON <WidgetFrame>
   find={false}: no search nor filter, for a heart that isn't a list of rows
-  newRow="New order": the header's button that adds a row, in its form if any. Leave it out where add() has its own place
+  newRow: the header's button that adds a row, in its form if any: "Add to Orders", by the table's name. newRow="New order": your words
   rowName="Full name", or (r) => …: what the form and the messages call a row, if not its first column
   refuse={(r, to, rows) => to.Boss === r.id && "Nobody is their own boss."}: your rule, for write, <Box> and the form
   controls={{ Score: ({ field, number }) => <Rating value={number ?? 0} onValueChange={field.onChange} /> }}: yours in the
@@ -124,6 +126,8 @@ export type Heart<S = unknown> = Omit<Table, "rows"> & {
   /** The person's search or filters hold rows back: an empty page says that nothing matches, not that there is nothing. */
   filtering: boolean
   options: SettingsValues<S>
+  /** The section's table by the name Grist shows it under: what to call its rows by, where a word of the widget's own ("tasks") may not be theirs. */
+  tableName: string
   /** The row selected in Grist; null when it goes, until a person selects another. */
   current: Row | null
   /** Selects a row in Grist: the sections that follow this one show it. */
@@ -163,13 +167,14 @@ const NO_ROWS: readonly Row[] = []
 class Ruled extends Error {}
 
 export type WidgetFrameProps<S> = {
+  /** The header's title. Without one, the table's name as Grist shows it, after what the heart counts: "20 Projects". */
   title?: string
   /** The person's own search and filters, in the header: there unless `false`. */
   find?: boolean
   /** The shapes drawn while Grist is read, those of what the heart draws: lines unless said. */
   skeleton?: ComponentProps<typeof WidgetSkeleton>["shape"]
-  /** The header's button that adds a row, in the widget's words ("New task"): in the form, where there is one. */
-  newRow?: string
+  /** The header's button that adds a row, in the form where there is one: "Add to Projects", by the table's own name, or in the words given. */
+  newRow?: boolean | string
   /** Said when there is no row and the heart draws nothing. */
   empty?: string
   settings: Settings<S>
@@ -213,6 +218,7 @@ export function WidgetFrame<S>({ title, find = true, skeleton, newRow, empty, se
     return () => page.removeEventListener("pointerenter", enter)
   }, [again])
   const known = useTableColumns(w.listColumns, w.currentTableId, `${opened?.id} ${entered}`)
+  const tableName = useTableName(w.currentTableId, entered)
   // Grist sends the rows of a column just renamed, or just mapped, before the page can read what it is: until then, those of before stay.
   const [sent, setSent] = useState({ records: w.records, mappings: w.mappings })
   const unread = known.reading && Object.keys(w.records?.[0]?.cells ?? {}).some((colId) => !known.columns.has(colId))
@@ -542,10 +548,10 @@ export function WidgetFrame<S>({ title, find = true, skeleton, newRow, empty, se
   return (
     <Frame value={{ count, tools, follow, table: (tableId) => tableOf(at(tableId)), own, text, nameOf, put, putOrAsk, say: setNote, ask, refuse, list, refs }}>
       <WidgetShell bare className="text-sm" aria-busy={(!w.records || !main.source.columns.size) && !known.error}>
-        <WidgetHeader title={title} countRef={setCount} count={filtering ? f("shownOf", { shown: through.length, n: rows.length }) : null}>
+        <WidgetHeader title={title ?? tableName} countFirst={title === undefined} countRef={setCount} count={filtering ? f("shownOf", { shown: through.length, n: rows.length }) : null}>
           {find ? <SearchAndFilter {...found} /> : null}
           <div ref={setTools} className="contents" />
-          {newRow && !w.readOnly && w.records && main.source.columns.size ? <NewButton onClick={() => void tableOf(main).add()}>{newRow}</NewButton> : null}
+          {newRow && !w.readOnly && w.records && main.source.columns.size ? <NewButton onClick={() => void tableOf(main).add()}>{newRow === true ? t("addTo", { table: tableName }) : newRow}</NewButton> : null}
           {Object.keys(settings.all as object).length || Object.keys(instead).length ? <SettingsButton /> : null}
         </WidgetHeader>
         {find ? <FilterBar {...found} className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-3 py-2" /> : null}
@@ -557,7 +563,7 @@ export function WidgetFrame<S>({ title, find = true, skeleton, newRow, empty, se
           <div className="relative flex min-h-0 flex-1 flex-col">
             {/* A heart that draws nothing without rows leaves the words; one that has its own way to begin, a calendar, takes the room. */}
             <div className={cn("peer relative flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3 empty:hidden", roomy && "pb-20")} onPointerDownCapture={() => note?.refused && !note.choices && setNote(null)}>
-              <Heart {...mine} rows={through} all={rows} filtering={filtering} columns={columns} options={settings.read(w.widgetOptions)} current={rows.find((row) => row.id === current) ?? null} select={select} open={open} say={say} readOnly={w.readOnly} />
+              <Heart {...mine} rows={through} all={rows} filtering={filtering} columns={columns} options={settings.read(w.widgetOptions)} tableName={tableName} current={rows.find((row) => row.id === current) ?? null} select={select} open={open} say={say} readOnly={w.readOnly} />
             </div>
             {through.length ? null : <p className="m-auto hidden max-w-sm p-3 text-center text-muted-foreground peer-empty:block">{filtering ? f("noMatch") : (empty ?? t("empty"))}</p>}
             {told ? (

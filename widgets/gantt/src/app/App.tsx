@@ -1,4 +1,4 @@
-import { use, useCallback, useMemo, useRef, useState, type ComponentProps } from "react"
+import { use, useCallback, useMemo, useRef, useState } from "react"
 import { fr } from "date-fns/locale"
 
 import { defineGristWidget, gristCellText, gristErrorText, useMessages, useWidgetLanguage } from "grist-widget-sdk"
@@ -66,21 +66,18 @@ const titleOf = (row: Row) => gristCellText(row.cells.Title!).trim()
 
 export default function App() {
   const t = useMessages(messages)
-  return <WidgetFrame title={t("title")} newRow={t("newTask")} settings={settings} form={TaskSheet} rowName={(row) => titleOf(row) || t("untitled")} heart={Chart} />
+  // What the rows are is their table's to say: the header is its name, the button adds to it, the form calls them rows.
+  return <WidgetFrame newRow settings={settings} form={RecordSheet} rowName={(row) => titleOf(row) || t("untitled")} heart={Chart} />
 }
 
-/** The row's form, in a task's words. */
-function TaskSheet(props: ComponentProps<typeof RecordSheet>) {
-  return <RecordSheet {...props} t={useMessages(messages)} />
-}
-
-function Chart({ rows: records, filtering, columns, options, open }: Heart<typeof settings.all>) {
+function Chart({ rows: records, filtering, columns, options, tableName, open }: Heart<typeof settings.all>) {
   const t = useMessages(messages)
   const f = useMessages(findMessages)
   const s = useMessages(slideMessages)
   const { putOrAsk, say } = use(Frame)!
   const [error, setError] = useState<string | null>(null)
   const locale = useWidgetLanguage()
+  const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
   // The buttons change the view for now; the settings say which scale it opens on.
   const [scale, setScale] = useForNow<Scale>(options.defaultScale)
 
@@ -147,12 +144,10 @@ function Chart({ rows: records, filtering, columns, options, open }: Heart<typeo
   return (
     // Edge to edge, past the page's padding; the chart scrolls in itself, and a message lies over its foot.
     <div className="absolute inset-0 flex flex-col">
-      <Count>
-        {/* Under a search or a filter, the frame has said "3 of 12" before it. */}
-        {filtering ? "" : t("statTasks", { n: tasks.length })}
-        {skipped ? ` · ${t("skipped", { n: skipped })}` : ""}
-      </Count>
+      {/* Before the table's name, "20 Projects": how many of its rows are on the chart. Under a search or a filter, the frame has said "3 of 20". */}
+      <Count>{filtering ? "" : number.format(tasks.length)}</Count>
       <Tools>
+        {skipped ? <span className="text-xs text-muted-foreground">{t("skipped", { n: skipped })}</span> : null}
         <div className="flex items-center gap-1 rounded-lg border p-0.5" role="group" aria-label={t("scale")}>
           {SCALES.map((value) => (
             <Button key={value} variant={scale === value ? "secondary" : "ghost"} size="xs" aria-pressed={scale === value} onClick={() => setScale(value)}>
@@ -202,7 +197,7 @@ function Chart({ rows: records, filtering, columns, options, open }: Heart<typeo
         </p>
       ) : null}
       {tasks.length === 0 ? (
-        <WidgetNote>{filtering ? f("noMatch") : t("empty")}</WidgetNote>
+        <WidgetNote>{filtering ? f("noMatch") : t("empty", { table: tableName })}</WidgetNote>
       ) : (
         <div className="min-h-0 flex-1">
           <GanttProvider view={view} range={scale} {...span(tasks)} locale={locale === "fr" ? fr : undefined} labels={labels}>

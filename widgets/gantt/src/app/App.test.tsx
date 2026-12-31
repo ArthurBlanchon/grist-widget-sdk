@@ -140,7 +140,7 @@ describe("Gantt chart", () => {
 
   it("AC-6 leaves out rows without dates, or that end before they start, and says how many", async () => {
     setup(ALL, [...ROWS, { ...ROWS[0]!, id: 6, Title: "Backwards", Start: day(3, 6), End: day(3, 2) }])
-    expect(await screen.findByText("4 tasks · 2 without usable dates")).toBeInTheDocument()
+    expect(await screen.findByText("2 without usable dates")).toBeInTheDocument()
     expect(screen.queryByText("No dates")).not.toBeInTheDocument()
     expect(screen.queryByText("Backwards")).not.toBeInTheDocument()
   })
@@ -242,7 +242,7 @@ describe("Gantt chart", () => {
   it("AC-9 speaks French, timeline dates included", async () => {
     vi.stubGlobal("navigator", { ...navigator, languages: ["fr-FR"], language: "fr-FR" })
     setup()
-    expect(await screen.findByText("Diagramme de Gantt")).toBeInTheDocument()
+    expect(await screen.findByRole("button", { name: "Ajouter à Table1" })).toBeInTheDocument()
     expect(screen.getByText("Durée")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Aujourd'hui" })).toBeInTheDocument()
     expect(bar("Survey")).toHaveAccessibleName("Survey, 2 mars 2026 – 6 mars 2026, Done")
@@ -259,15 +259,26 @@ describe("Gantt chart", () => {
     expect(document.querySelector("img")).toBeNull()
   })
 
+  it("AC-22 names the table in its header, with the number of rows on the chart, and adds to it by its name", async () => {
+    setup()
+    await findBar("Survey")
+    const header = within(document.querySelector("header")!)
+    expect(header.getByRole("heading", { name: "Table1" })).toBeInTheDocument()
+    expect(await header.findByText("4")).toBeInTheDocument()
+    expect(screen.queryByText("Gantt chart")).not.toBeInTheDocument()
+    fireEvent.click(header.getByRole("button", { name: "Add to Table1" }))
+    expect(await screen.findByRole("dialog", { name: "New row" })).toBeInTheDocument()
+  })
+
   it("AC-11 says when no task has dates", async () => {
     setup(ALL, [{ id: 1, Title: "Undated", Start: null, End: null, Group: "G", Sequence: "S", Status: null }])
-    expect(await screen.findByText(/No tasks to show/)).toBeInTheDocument()
+    expect(await screen.findByText(/Nothing to show from Table1/)).toBeInTheDocument()
   })
 
   it("AC-12 puts every task on the chart, and draws only the rows in view", async () => {
     const many = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, Title: `Task ${i + 1}`, Start: day(3, 2), End: day(3, 6), Group: "G", Sequence: `S${i + 1}`, Status: null }))
     setup(ALL, many)
-    expect(await screen.findByText("200 tasks")).toBeInTheDocument()
+    expect(await screen.findByText("200")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /more/ })).not.toBeInTheDocument()
     // The first rows are drawn, the last ones aren't until the chart is scrolled to them.
     expect(screen.getAllByText("S1")).not.toHaveLength(0)
@@ -445,7 +456,7 @@ describe("AC-14, AC-15 a task's row in the side panel, its fields set in the set
     const panel = within(await screen.findByRole("dialog", { name: "Plans" }))
     fireEvent.click(panel.getByRole("button", { name: "Delete" }))
     expect(rowOf(emulator, 2)).toBeDefined()
-    fireEvent.click(panel.getByRole("button", { name: "Delete the task" }))
+    fireEvent.click(panel.getByRole("button", { name: "Delete the row" }))
     await waitFor(() => expect(rowOf(emulator, 2)).toBeUndefined())
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     expect(await screen.findByText(/^Deleted: Plans\./)).toBeInTheDocument()
@@ -479,7 +490,7 @@ it("AC-volume holds with 1,000 tasks one after another on one row", async () => 
   // One team's tasks over years, none overlapping: one sub-row, spread along the timeline.
   const rows = Array.from({ length: 1000 }, (_, i) => ({ id: i + 1, Title: `Task ${i + 1}`, Start: day(1, 1) + i * 86_400, End: day(1, 1) + i * 86_400, Group: "G", Sequence: "Team", Status: null }))
   setup(ALL, rows)
-  expect(await screen.findByText("1,000 tasks")).toBeInTheDocument()
+  expect(await screen.findByText("1,000")).toBeInTheDocument()
   // As in a browser: the chart is 1,000 px wide, scrolled somewhere along the timeline.
   const chart = document.querySelector<HTMLElement>(".gantt")!
   Object.defineProperty(chart, "clientWidth", { configurable: true, value: 1000 })
@@ -509,7 +520,7 @@ it("AC-19 proposes its columns, over the chart they make on the table's rows, an
     },
   }
   const { emulator } = renderWithGrist(<GristWidgetApp App={App} FirstScreen={FirstScreen} {...widget} />, { emulator: { document } })
-  expect(await screen.findByLabelText("Tasks")).toHaveValue("Objet")
+  expect(await screen.findByLabelText("Title")).toHaveValue("Objet")
   expect(screen.getByLabelText("Start")).toHaveValue("Debut")
   expect(screen.getByLabelText("End")).toHaveValue("Fin_prevue")
   expect(screen.getAllByText("Fuite au gymnase")).not.toHaveLength(0)
@@ -559,8 +570,8 @@ it("AC-21 draws the chart for one slide: the rows with a task in its days, overl
   expect(within(slide).queryByText("Row 5")).toBeNull()
   expect(within(slide).getByText("+ 11 more")).toBeInTheDocument()
   // The dialog's choices: a task's name in its bar, with its days.
-  fireEvent.change(screen.getByRole("combobox", { name: "Task names" }), { target: { value: "inside" } })
-  fireEvent.click(screen.getByRole("switch", { name: "Show each task's dates in its bar" }))
+  fireEvent.change(screen.getByRole("combobox", { name: "Names" }), { target: { value: "inside" } })
+  fireEvent.click(screen.getByRole("switch", { name: "Show the dates in each bar" }))
   expect(within(slide).getByText("Task 0").parentElement).toHaveTextContent("Task 0Mar 2 → Mar 6")
   // The statuses of the bars drawn, each once, until the legend is taken off.
   const legend = () => [...slide.querySelectorAll("[data-slide-legend] li")].map((li) => li.textContent)

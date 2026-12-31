@@ -170,6 +170,15 @@ theme, set by the SDK, about 1 KB.
   after the bar when it is too short for them and its name is there. When the image can't be made, the widget says so.
   The image itself is the browser's, and its proof the preview document.
 
+- **AC-22** Given a table, the header's title is its name as Grist shows it,
+  after the number of its rows on the chart ("20 Works"), not the widget's own
+  name; what the widget says of the rows calls them by that name or "rows",
+  never "tasks". "Add to Works", in the header, opens the row's form on a new
+  row, which is in the table once it is saved; a row without its days is
+  counted among those the chart can't place. Not in a read-only document.
+  (the table's name read in a real Grist: `use-table-name.test.ts`, and the
+  preview document)
+
 ## Standard criteria
 
 The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-criteria.md)).
@@ -180,11 +189,6 @@ The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-
 - **AC-readonly** On a document open read-only, the widget shows its data, and if it writes, it says why it can't.
 
 ## Out of scope
-
-- **AC-22** "New task", in the header, opens the row's form on a new row,
-  which is in the table once it is saved; a task without its days is counted
-  among those the chart can't place. Not in a read-only document.
-  (no test: a button on the frame's `add`; proof: the real-Grist check)
 
 Planned for a later version, with the roadmap's modes:
 - dependencies between tasks, and milestones;

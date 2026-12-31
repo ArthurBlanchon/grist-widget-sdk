@@ -289,30 +289,35 @@ export const GanttSidebarItem: FC<GanttSidebarItemProps> = ({ name, color, featu
 
 export type GanttSidebarProps = {
   children: ReactNode;
-  /** What the rows are, and the duration column's heading. */
-  label: string;
+  /** What the rows are (their name, or the menu that chooses it), and the duration column's heading. */
+  label: ReactNode;
   durationLabel: string;
+  /** After "Today": the chart's own menus. Not on a still chart. */
+  tools?: ReactNode;
 };
 
-const GanttSidebarHeader: FC<Omit<GanttSidebarProps, "children">> = ({ label, durationLabel }) => {
+const GanttSidebarHeader: FC<Omit<GanttSidebarProps, "children">> = ({ label, durationLabel, tools }) => {
   const { sidebarWidth, labels, scrollToDate, bars } = useContext(GanttContext);
   return (
     <div
-      className="sticky top-0 z-10 flex flex-col items-start justify-between border-b bg-background text-xs"
+      className="@container sticky top-0 z-10 flex flex-col items-start justify-between border-b bg-background text-xs"
       style={{ height: "var(--gantt-header-height)" }}
     >
       {/* A still chart goes nowhere. */}
       {bars ? (
         <span />
       ) : (
-        <Button className="m-1" onClick={() => scrollToDate(new Date(), OPENS_AT)} size="xs" variant="outline">
-          {labels.today}
-        </Button>
+        <div className="flex w-full items-center gap-2 p-1">
+          <Button className="shrink-0" onClick={() => scrollToDate(new Date(), OPENS_AT)} size="xs" variant="outline">
+            {labels.today}
+          </Button>
+          {tools}
+        </div>
       )}
-      <p className="flex w-full justify-between gap-2.5 px-2.5 pb-1 font-medium text-muted-foreground">
-        <span className="truncate">{label}</span>
+      <div className="flex w-full items-center justify-between gap-2.5 px-2.5 pb-1 font-medium text-muted-foreground">
+        <span className="min-w-0 truncate">{label}</span>
         {sidebarWidth < DURATION_FROM_PX ? null : <span className="shrink-0">{durationLabel}</span>}
-      </p>
+      </div>
     </div>
   );
 };

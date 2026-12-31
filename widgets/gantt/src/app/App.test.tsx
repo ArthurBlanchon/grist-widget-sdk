@@ -12,6 +12,8 @@ beforeAll(installJsdomStubs)
 
 afterEach(() => {
   cleanup()
+  // A person's own menus are kept in their browser.
+  localStorage.clear()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -270,6 +272,36 @@ describe("Gantt chart", () => {
     expect(await screen.findByRole("dialog", { name: "New row" })).toBeInTheDocument()
   })
 
+  it("AC-23 starts its two menus on the mapped columns, and regroups for the person who picks another, any column of the table", async () => {
+    setup()
+    await findBar("Survey")
+    const [groupBy, rowBy] = [screen.getByRole("combobox", { name: "Group by" }), screen.getByRole("combobox", { name: "One row per" })]
+    await waitFor(() => expect(groupBy).toHaveValue("Group"))
+    expect(rowBy).toHaveValue("Sequence")
+    // Its "none" is the title's column: a row for each.
+    expect(within(rowBy).getByRole("option", { name: "Title" })).toHaveValue("")
+    expect(within(rowBy).queryByRole("option", { name: "Start" })).not.toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Design" })).toBeInTheDocument()
+    // A column the widget doesn't map to its groups: read from the table.
+    fireEvent.change(groupBy, { target: { value: "Status" } })
+    expect(await screen.findByRole("heading", { name: "Late" })).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Design" })).not.toBeInTheDocument()
+    fireEvent.change(rowBy, { target: { value: "" } })
+    await waitFor(() => expect(screen.getAllByText("Plans").length).toBeGreaterThanOrEqual(2))
+    expect(screen.queryByText("Team A")).not.toBeInTheDocument()
+    fireEvent.change(groupBy, { target: { value: "" } })
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Late" })).not.toBeInTheDocument())
+    for (const name of ["Survey", "Plans", "Sketches", "Permit"]) expect(bar(name)).toBeInTheDocument()
+  })
+
+  it("AC-23 starts on the columns set in the widget's options, before those mapped", async () => {
+    setup(ALL, ROWS, { groupBy: "Sequence", rowBy: "" })
+    await findBar("Survey")
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Group by" })).toHaveValue("Sequence"))
+    expect(await screen.findByRole("heading", { name: "Team A" })).toBeInTheDocument()
+    expect(screen.getByRole("combobox", { name: "One row per" })).toHaveValue("")
+  })
+
   it("AC-11 says when no task has dates", async () => {
     setup(ALL, [{ id: 1, Title: "Undated", Start: null, End: null, Group: "G", Sequence: "S", Status: null }])
     expect(await screen.findByText(/Nothing to show from Table1/)).toBeInTheDocument()
@@ -325,6 +357,20 @@ describe("AC-13 the default scale, set in the Settings view", () => {
     expect(settings.read(null).defaultScale).toBe("weekly")
     expect(settings.read({ defaultScale: "hourly" }).defaultScale).toBe("weekly")
     expect(settings.read({ defaultScale: "daily" }).defaultScale).toBe("daily")
+  })
+
+  it("AC-23 the Settings view sets the columns the menus start on: the mapped ones until then, any text, choice or reference, or none", async () => {
+    const { emulator } = mount()
+    await screen.findByText("Survey")
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }))
+    const view = within(await screen.findByRole("dialog", { name: "Settings" }))
+    const groupBy = view.getByLabelText("Group by")
+    await waitFor(() => expect(groupBy).toHaveValue("Group"))
+    expect(within(groupBy).getAllByRole("option").map((one) => one.textContent).sort()).toEqual(["Group", "None", "Sequence", "Status", "Title"])
+    fireEvent.change(groupBy, { target: { value: "Status" } })
+    await waitFor(() => expect(emulator.state.widgetOptions).toMatchObject({ groupBy: "Status" }))
+    fireEvent.change(view.getByLabelText("One row per"), { target: { value: "" } })
+    await waitFor(() => expect(emulator.state.widgetOptions).toMatchObject({ groupBy: "Status", rowBy: "" }))
   })
 
   it("AC-13 the settings icon opens the Settings view; a choice applies at once, and it says to click Save", async () => {

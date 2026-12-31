@@ -38,8 +38,8 @@ component: kibo-ui's Gantt (shadcn registry `@kibo-ui`, MIT), in
 | Title | Text | yes | the task's name, on its bar |
 | Start | Date | yes | the first day of the task |
 | End | Date | yes | its last day |
-| Group | Text, Choice or Ref | no | a section of the sidebar; a Choice column gives the group its colour |
-| Sequence | Text, Choice or Ref | no | tasks with the same value share a timeline row (a person, a machine, a room); without it, each task has its row |
+| Group | Text, Choice or Ref | no | what "Group by" starts on, unless the configuration sets a column: a section of the sidebar; a Choice column gives the group its colour |
+| Sequence | Text, Choice or Ref | no | what "One row per" starts on, unless the configuration sets a column: tasks with the same value share a timeline row (a person, a machine, a room); without it, each task has its row |
 | Status | Choice | no | the bar's colour, from the choice's colour in Grist |
 
 A row without a start or an end date it can read, or that ends before it
@@ -178,6 +178,18 @@ theme, set by the SDK, about 1 KB.
   counted among those the chart can't place. Not in a read-only document.
   (the table's name read in a real Grist: `use-table-name.test.ts`, and the
   preview document)
+
+- **AC-23** Given the chart, two menus stand over the rows' names: "Group by",
+  beside Today, chooses the column whose values make the sections, or none;
+  the rows' own heading, "One row per", the column whose values share a row,
+  or the title's column for a row each. Each offers the table's Text, Choice
+  and Reference columns, mapped to the widget or not, shown by the section or
+  not. A choice there is the person's own, kept in their browser for that
+  table: nobody else's chart changes. They start on the columns set in the
+  widget's configuration ("Group by", "One row per": options `groupBy` and
+  `rowBy`, a column's id or "" for none), and, until one is set, on the columns
+  mapped to Group and Sequence, as a document made before the menus has them.
+  In a narrow list the menus keep their value and drop their words.
 
 ## Standard criteria
 

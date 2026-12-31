@@ -56,7 +56,7 @@ export function settingsView<S extends Readonly<Record<string, AnySetting<string
     const [saving, setSaving] = useState<readonly Record<string, unknown>[]>([])
     const options = Object.assign({}, w.widgetOptions, ...saving) as Record<string, unknown>
     // Reading them brings the document's locale too, which a number is typed in, to a widget saved in the document.
-    const { columns, error: unread } = useTableColumns(w.listColumns, Object.values(settings.all).some((s) => s.kind === "list" || s.kind === "number") ? w.currentTableId : null)
+    const { columns, error: unread } = useTableColumns(w.listColumns, Object.values(settings.all).some((s) => s.kind === "list" || s.kind === "number" || s.kind === "column") ? w.currentTableId : null)
     // A list is a group of its own.
     const groups: { title?: string; of: [string, AnySetting<string>][] }[] = []
     for (const entry of Object.entries(settings.all)) {
@@ -161,12 +161,16 @@ function useResets(within: RefObject<HTMLElement | null>): [number, () => void] 
 }
 
 /** One setting: its name, the way back to its default once changed, its control, and under them what is wrong or what it does. */
-function Line({ setting, at, locked, options, save, refused, t, g }: Drawn & { setting: LineSetting<string> }) {
+function Line({ setting, at, locked, options, columns, save, refused, t, g }: Drawn & { setting: LineSetting<string> }) {
   const id = useId()
   const line = useRef<HTMLDivElement>(null)
   const [resets, reset] = useResets(line)
   const [issue, setIssue] = useState<string | null>(null)
-  const value = taken(setting, options[at]) ?? setting.default
+  const { mappings } = useGrist()
+  // A column never chosen here is the one the widget's declaration maps, where a document has it.
+  const mapped = setting.kind === "column" && setting.mapped ? mappings[setting.mapped] : null
+  const value = taken(setting, options[at]) ?? (typeof mapped === "string" ? mapped : setting.default)
+  const offered = setting.kind === "column" ? [...columns.values()].filter((one) => one.colId === value || (setting.of?.(one) ?? true)) : []
   const label = t(setting.label)
   const wrong = issue ?? refused
   const change = (next: unknown) => save({ [at]: next === setting.default ? undefined : next })
@@ -177,7 +181,7 @@ function Line({ setting, at, locked, options, save, refused, t, g }: Drawn & { s
         <label htmlFor={id} className="min-w-0 flex-1">
           {label}
         </label>
-        {value !== setting.default && !locked ? (
+        {(setting.kind === "column" ? options[at] !== undefined : value !== setting.default) && !locked ? (
           <Button
             size="icon-xs"
             variant="ghost"
@@ -197,6 +201,17 @@ function Line({ setting, at, locked, options, save, refused, t, g }: Drawn & { s
               {setting.of.map((v) => (
                 <NativeSelectOption key={v} value={v}>
                   {t(v)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+        ) : setting.kind === "column" ? (
+          <div className="w-1/2">
+            <NativeSelect {...control} value={(value as string | null) ?? ""} onChange={(e) => change(e.target.value)}>
+              {setting.none || !value ? <NativeSelectOption value="">{g("noColumn")}</NativeSelectOption> : null}
+              {offered.map(({ colId, label }) => (
+                <NativeSelectOption key={colId} value={colId}>
+                  {label || colId}
                 </NativeSelectOption>
               ))}
             </NativeSelect>

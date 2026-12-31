@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react"
 
 import { defineGristWidget, gristCellText, gristDocumentSettings, useMessages, useWidgetLanguage, type GristColumnInfo } from "grist-widget-sdk"
 
+import { cellValues, FilterBar, findIn, noFind, parseFind, SearchAndFilter, useRemembered, type FindField } from "@shared/grist/find"
+import { findMessages } from "@shared/grist/find-messages"
 import { firstScreen } from "@shared/grist/first-screen"
 import { guess } from "./guess"
 import { LOCALES } from "@shared/i18n"
@@ -97,7 +99,23 @@ export default function App() {
   /** The categories' column, as the document names it: what a slide says its numbers are by. */
   const labelName = columns.get(labelCol)?.label?.trim() || labelCol.replaceAll("_", " ")
   // The React compiler memoizes this; the rows are a section's, so it stays light.
-  const rows = (w.mappedRecords ?? []).map((r) => ({ id: r.id, label: r.cells.Label, values: r.cells.Values }))
+  // The person's own search and filters, on the rows before they are grouped: the chart is of those they let through.
+  const f = useMessages(findMessages)
+  const all = w.mappedRecords ?? []
+  const [find, setFind] = useRemembered(tableId ? `grist-widgets/chart-builder/find/${tableId}` : null, parseFind, noFind)
+  const others = new Map((w.records ?? []).map((r) => [r.id, r.cells]))
+  const shownCols = Object.keys(w.records?.[0]?.cells ?? {})
+  const fields: FindField[] = [
+    // Below full access Grist doesn't say what the categories' column is: a date by its cells, else values to choose among.
+    { colId: labelCol, label: labelName, column: columns.get(labelCol) ?? { colId: labelCol, type: all.some((r) => r.cells.Label.kind === "date" || r.cells.Label.kind === "datetime") ? "Date" : "Choice" } },
+    ...shownCols.flatMap((colId) => (colId !== labelCol && columns.has(colId) ? [{ colId, label: columns.get(colId)!.label?.trim() || colId, column: columns.get(colId) }] : [])),
+  ]
+  const { matches, ...found } = findIn(find, all, {
+    fields: labelCol ? fields : [],
+    valuesOf: (r, colId) => cellValues(colId === labelCol ? r.cells.Label : others.get(r.id)?.[colId]),
+    textOf: (r) => gristCellText(r.cells.Label, columns.get(labelCol)),
+  })
+  const rows = (found.filtering ? all.filter(matches) : all).map((r) => ({ id: r.id, label: r.cells.Label, values: r.cells.Values }))
   const groups = groupRows(rows, fn, g, kind)
   const data = totalsOf(groups, seriesCount, fn)
   // Their category has the name Grist shows ("#DIV/0!"), which "Other" can hide.
@@ -122,7 +140,8 @@ export default function App() {
   return (
     <WidgetShell bare>
       {/* The page's header, as the Gantt's and the board's: the title, then the slide and the settings. */}
-      <WidgetHeader title={t("title")}>
+      <WidgetHeader title={t("title")} count={found.filtering ? f("shownOf", { shown: rows.length, n: all.length }) : null}>
+        {w.mappedRecords ? <SearchAndFilter found={found} find={find} onChange={setFind} /> : null}
         {data.length && series.length ? (
           <SlideButton title={series.map((one) => one.name).join(", ")} about={labelName} settle={SLIDE_SETTLES}>
             {() => <ChartView kind={kind} data={data} series={series} text={text} className="min-h-0 w-full flex-1" />}
@@ -130,6 +149,7 @@ export default function App() {
         ) : null}
         <SettingsButton />
       </WidgetHeader>
+      <FilterBar found={found} find={find} onChange={setFind} className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-3 py-2" />
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
         <NotCounted cells={rows.flatMap((r) => r.values)} />
         {unnamed.length ? (
@@ -139,7 +159,7 @@ export default function App() {
         ) : null}
         <div className="flex min-h-0 flex-1 flex-col">
           {/* Before Grist sends the rows, nothing says the table has none. */}
-          {!w.mappedRecords ? <WidgetSkeleton shape="chart" /> : data.length === 0 || series.length === 0 ? <WidgetNote>{t("empty")}</WidgetNote> : <ChartView kind={kind} data={data} series={series} text={text} choice={tableId === null || isSummaryTable(tableId) ? undefined : { chosen: chosenLabel, choose }} className="min-h-0 w-full flex-1" />}
+          {!w.mappedRecords ? <WidgetSkeleton shape="chart" /> : data.length === 0 || series.length === 0 ? <WidgetNote>{found.filtering ? f("noMatch") : t("empty")}</WidgetNote> : <ChartView kind={kind} data={data} series={series} text={text} choice={tableId === null || isSummaryTable(tableId) ? undefined : { chosen: chosenLabel, choose }} className="min-h-0 w-full flex-1" />}
         </div>
         {/* A pie's legend is its slices: nothing else names its series. */}
         {kind === "pie" && computed && series[0] ? <p className="text-center text-xs">{series[0].name}</p> : null}

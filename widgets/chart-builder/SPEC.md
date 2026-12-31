@@ -169,6 +169,13 @@ about 6 KB.
   the chosen category's veil. When the image can't be made, the widget says so.
   (no test: the browser draws the image; proof: the preview document)
 
+- **AC-22** Given a search, the chart is of the rows whose category holds the
+  text; given "Filter by", of the rows with the categories pressed, or within
+  a period when the categories are dates, as on the Kanban board (its AC-25).
+  With full access, the section's other choice, reference and date columns
+  filter too. The header says how many rows of how many are charted. Both are
+  the person's own, kept in their browser, never in the widget's options.
+
 ## Standard criteria
 
 The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-criteria.md)).

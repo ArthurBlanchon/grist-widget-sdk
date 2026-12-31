@@ -171,7 +171,8 @@ export function useRemembered<V>(key: string | null, parse: (saved: unknown) => 
   return [state.key === key ? state.value : read(), set]
 }
 
-const noFind = (find: Find) => !find.search && !find.filters.length
+/** Nothing is looked for: nothing to keep. */
+export const noFind = (find: Find) => !find.search && !find.filters.length
 
 /**
  * A heart's rows under a person's search and filter, remembered per widget and table: the search looks in every

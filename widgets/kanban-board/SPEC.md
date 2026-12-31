@@ -177,8 +177,11 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   among the mapped Fields or Color, "Filter by" offers it, and its values show
   as buttons: the board shows the cards with any of the values pressed. Past
   eight values, a list to search takes several instead, the first fifty that
-  match at a time. Several filters apply together, each removed alone, with
-  the search, on top of the section's own filters.
+  match at a time, and "(empty)" is offered when a card has no value. A date
+  among them, the due date too, is filtered by a period (before today, today,
+  this week, this month, after today) or from a day to a day, either left open; a card
+  without that date is left out. Several filters apply together, each removed
+  alone, with the search, on top of the section's own filters.
 - **AC-26** Given a search or a filter, the same person finds it again when
   the widget next opens in their browser, where it has a storage for the
   widget: none once the widget is saved in the document. It is never saved in

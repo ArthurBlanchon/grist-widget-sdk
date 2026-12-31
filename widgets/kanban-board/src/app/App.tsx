@@ -181,7 +181,7 @@ export default function App() {
 
   // The person's own view (#168): a search, and a filter on a Choice or Choice List field.
   const [view, setView] = useRememberedView(tableId)
-  const filter = cardFilter(view, cards, cardFields, colorField, fieldTexts)
+  const filter = cardFilter(view, cards, cardFields, colorField, dueField, fieldTexts)
   const findLabels = { search: t("search"), showAll: t("showAll") }
   /** A column's cards the person's view lets through, in the board's order. */
   const shownCards = (status: string, lane: string | null = null) =>

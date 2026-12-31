@@ -34,7 +34,7 @@ import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { SlideButton, SlideLegend, SlideMore } from "@shared/grist/slide"
 import { slideMessages } from "@shared/grist/slide-messages"
 import { refKey, shownBy, useRefOptions } from "@shared/grist/use-grist-form"
-import { NewButton, WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
+import { NewButton, WidgetHeader, WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
 import { today } from "@shared/grist/days"
 
 export const widget = defineGristWidget({
@@ -556,10 +556,9 @@ export default function App() {
   if (!w.records || (table.reading && !table.columns.size) || (refPending && !refUnread)) {
     return (
       <WidgetShell bare>
-        <header className="flex flex-wrap items-center gap-2 border-b bg-background px-4 py-2.5">
-          <h1 className="mr-auto text-base font-medium">{t("title")}</h1>
+        <WidgetHeader title={t("title")}>
           <SettingsButton />
-        </header>
+        </WidgetHeader>
         <WidgetSkeleton shape="board" />
       </WidgetShell>
     )
@@ -567,15 +566,10 @@ export default function App() {
 
   return (
     <WidgetShell bare>
-      <header className="flex flex-wrap items-center gap-2 border-b bg-background px-4 py-2.5">
-        <div className="mr-auto flex items-baseline gap-2">
-          <h1 className="text-base font-medium">{t("title")}</h1>
-          <span className="text-xs text-muted-foreground">
-            {seen.length < cards.length ? t("shownOf", { shown: number.format(seen.length), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}
-          </span>
-        </div>
+      {/* The header every widget has (WidgetHeader): the title and the count, then the search, the slide, "New card" and the settings. */}
+      <WidgetHeader title={t("title")} count={seen.length < cards.length ? t("shownOf", { shown: number.format(seen.length), n: number.format(cards.length) }) : t("cardCount", { n: cards.length })}>
         <SearchAndFilter found={filter} find={view} onChange={setView} labels={findLabels} />
-        <div className="flex items-center gap-2 empty:hidden">
+        <>
           {/* The board on a slide: its open columns side by side, each with its count and its first cards, the lanes as one. */}
           <SlideButton
             title={t("title")}
@@ -618,10 +612,10 @@ export default function App() {
           </SlideButton>
           {w.readOnly || refPending ? null : <NewButton onClick={newCard}>{t("newCardButton")}</NewButton>}
           <SettingsButton />
-        </div>
-      </header>
+        </>
+      </WidgetHeader>
 
-      <FilterBar found={filter} find={view} onChange={setView} labels={findLabels} className="flex flex-wrap items-center gap-1.5 border-b bg-background px-4 py-2" />
+      <FilterBar found={filter} find={view} onChange={setView} labels={findLabels} className="flex flex-wrap items-center gap-1.5 border-b bg-background px-3 py-2" />
 
       <p id="card-hint" className="sr-only">
         {t("cardHint")}

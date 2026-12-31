@@ -432,11 +432,12 @@ It is in:
     it: `Box`, a cell changed in place; `Thumb`, a row's picture;
     `useTable()`, any table of the document; `NotCounted`, the rows a total
     leaves out; `Count` and `Tools`, what the heart counts and its own
-    buttons, in the page's header.
+    buttons, in the page's header. The frame draws the search and the
+    filters itself: the heart is given the `rows` they let through, `all`
+    of them, and `filtering`; `find={false}` leaves them out.
   - `find.tsx`: a person's own search and filter, kept in their browser and
-    never in the widget's options. `useRowFind()` narrows a heart's rows;
-    `SearchAndFilter` goes in `Tools` and `FilterBar` above the rows. The
-    template's list starts with them.
+    never in the widget's options. The frame uses it; a page without the
+    frame takes `findIn()`, `SearchAndFilter` and `FilterBar` from it.
   - `slide.tsx`: `SlideButton`, a camera button that opens a dialog with
     what the widget shows as a 16:9 page for a slide, to scale; the person
     can change its title, the line beside it and whether the day shows, and

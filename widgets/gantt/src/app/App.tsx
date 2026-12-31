@@ -4,7 +4,6 @@ import { fr } from "date-fns/locale"
 import { defineGristWidget, gristCellText, gristErrorText, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 
 import { firstScreen } from "@shared/grist/first-screen"
-import { FilterBar, SearchAndFilter, useRowFind } from "@shared/grist/find"
 import { findMessages } from "@shared/grist/find-messages"
 import { Count, Tools, WidgetFrame, type Heart, type Row } from "@shared/grist/frame"
 import { Frame } from "@shared/grist/frame-context"
@@ -75,12 +74,10 @@ function TaskSheet(props: ComponentProps<typeof RecordSheet>) {
   return <RecordSheet {...props} t={useMessages(messages)} />
 }
 
-function Chart({ rows: all, columns, text, options, open }: Heart<typeof settings.all>) {
+function Chart({ rows: records, filtering, columns, options, open }: Heart<typeof settings.all>) {
   const t = useMessages(messages)
   const f = useMessages(findMessages)
   const s = useMessages(slideMessages)
-  // The person's own search and filter: the chart is made of the rows they let through.
-  const { rows: records, ...found } = useRowFind({ rows: all, columns, text })
   const { putOrAsk, say } = use(Frame)!
   const [error, setError] = useState<string | null>(null)
   const locale = useWidgetLanguage()
@@ -151,11 +148,11 @@ function Chart({ rows: all, columns, text, options, open }: Heart<typeof setting
     // Edge to edge, past the page's padding; the chart scrolls in itself, and a message lies over its foot.
     <div className="absolute inset-0 flex flex-col">
       <Count>
-        {found.found.filtering ? f("shownOf", { shown: records.length, n: all.length }) : t("statTasks", { n: tasks.length })}
+        {/* Under a search or a filter, the frame has said "3 of 12" before it. */}
+        {filtering ? "" : t("statTasks", { n: tasks.length })}
         {skipped ? ` · ${t("skipped", { n: skipped })}` : ""}
       </Count>
       <Tools>
-        <SearchAndFilter {...found} />
         <div className="flex items-center gap-1 rounded-lg border p-0.5" role="group" aria-label={t("scale")}>
           {SCALES.map((value) => (
             <Button key={value} variant={scale === value ? "secondary" : "ghost"} size="xs" aria-pressed={scale === value} onClick={() => setScale(value)}>
@@ -187,14 +184,13 @@ function Chart({ rows: all, columns, text, options, open }: Heart<typeof setting
           </SlideButton>
         ) : null}
       </Tools>
-      <FilterBar {...found} className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-3 py-2" />
       {error ? (
         <p role="alert" className="px-3 py-2 text-sm text-destructive">
           {error}
         </p>
       ) : null}
       {tasks.length === 0 ? (
-        <WidgetNote>{found.found.filtering ? f("noMatch") : t("empty")}</WidgetNote>
+        <WidgetNote>{filtering ? f("noMatch") : t("empty")}</WidgetNote>
       ) : (
         <div className="min-h-0 flex-1">
           <GanttProvider view={view} range={scale} {...span(tasks)} locale={locale === "fr" ? fr : undefined} labels={labels}>

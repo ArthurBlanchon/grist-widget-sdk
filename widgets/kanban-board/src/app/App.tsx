@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react"
 
 import { defineGristWidget, gristCellText, gristErrorText, type GristCell, type GristColumnInfo, GristWriteError, readGristCell, useMessages, useWidgetLanguage } from "grist-widget-sdk"
-import { gristModifyColumnAction } from "grist-widget-sdk/actions"
 import { ChevronDownIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
 
 import { colOf, inOrder, mappingCollisions, positionAt } from "./board"
@@ -101,8 +100,7 @@ function Board() {
   const [added, setAdded] = useState<Named | null>(null)
 
   const tableId = w.currentTableId
-  const [schemaVersion, setSchemaVersion] = useState(0)
-  const { table, statusColumn, isChoice, choices, styles, refRows, refPending, refUnread } = useStatuses(schemaVersion)
+  const { table, statusColumn, isChoice, choices, styles, refRows, refPending, refUnread } = useStatuses()
 
   const fromRows = useMemo<Card[]>(
     () =>
@@ -332,24 +330,6 @@ function Board() {
     follow(card, to, place(card, to, position, lane), t("moved", { title: card.title, status: status === undefined ? laneLabel(lane) : status || t("noStatus") }))
   }
 
-  function addColumn(name: string) {
-    if (refPending || columns.includes(name)) return false
-    void save(async () => {
-      if (isChoice && tableId && statusColumn) {
-        // A new choice, so that the cards moved there hold a valid value.
-        const options = statusColumn.widgetOptions ?? {}
-        const stored = Array.isArray(options.choices) ? options.choices : []
-        await w.applyActions([gristModifyColumnAction(tableId, statusColumn.colId, { widgetOptions: JSON.stringify({ ...options, choices: [...stored, name] }) })], { alert: false })
-      } else if (refRows && statusColumn?.visibleCol) {
-        // A new row of the referenced table.
-        await w.getTable(fieldOf(statusColumn).refTable!).create({ fields: { [statusColumn.visibleCol]: name } }, { alert: false })
-        setSchemaVersion((v) => v + 1)
-      }
-      await w.patchWidgetOptions({ columns: [...columns, name] })
-    })
-    return true
-  }
-
   /** Selects the card: what was refused before is over. */
   function choose(card: Card) {
     setError(null)
@@ -529,7 +509,7 @@ function Board() {
               )}
             />
             {w.readOnly ? null : (
-              <AddBox inColumn label={t("newCard", { status: label })} placeholder={t("newCardPlaceholder")} onAdd={(title) => addCard(title, status, lane)}>
+              <AddBox label={t("newCard", { status: label })} placeholder={t("newCardPlaceholder")} onAdd={(title) => addCard(title, status, lane)}>
                 {t("addCard")}
               </AddBox>
             )}
@@ -545,17 +525,6 @@ function Board() {
         {t("moreColumns", { n: shownColumns.length - COLUMNS_SHOWN })}
       </p>
     ) : null
-
-  // After the last column, as boards have it: rare, and it changes the document, so it isn't in the header.
-  // No room for a new name: a reference that shows no column, or one hidden from this person, or whose table is.
-  const columnAdder =
-    w.readOnly || refUnread || (refRows && !statusColumn?.visibleCol) ? null : (
-      <div className="shrink-0 self-start">
-        <AddBox label={t("newColumn")} onAdd={addColumn}>
-          {t("addColumn")}
-        </AddBox>
-      </div>
-    )
 
   // Before Grist sends the rows, there is no count to give; before the table's columns are read, and a
   // Reference Status's rows, the board's columns have neither their order nor their colours, and its cards not their fields.
@@ -659,7 +628,6 @@ function Board() {
               </div>
             ))}
             {moreColumns}
-            {columnAdder}
           </div>
           {lanes.slice(0, LANES_SHOWN).map((lane) => {
             const total = cards.filter((c) => c.lane === lane).length
@@ -684,7 +652,6 @@ function Board() {
         <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-4">
           {visibleColumns.map((status) => cellSection(status, null))}
           {moreColumns}
-          {columnAdder}
         </div>
       )}
       {/* Under the board: above it, one that goes moves every card between the two clicks of a double click. Here, only those of a column scrolled to its end. */}
@@ -748,10 +715,10 @@ function Board() {
   )
 }
 
-type AddBoxProps = { label: string; placeholder?: string; onAdd: (name: string) => boolean; inColumn?: boolean; children: ReactNode }
+type AddBoxProps = { label: string; placeholder?: string; onAdd: (name: string) => boolean; children: ReactNode }
 
-/** A button, and the box it opens to name a column to add, or a card (`inColumn`). Escape closes the box, as does leaving a card's empty. */
-function AddBox({ label, placeholder = label, onAdd, inColumn = false, children }: AddBoxProps) {
+/** A button, and the box it opens to name a card to add. Escape closes the box, as does leaving it empty. */
+function AddBox({ label, placeholder = label, onAdd, children }: AddBoxProps) {
   const t = useMessages(messages)
   const [name, setName] = useState("")
   // Left by Escape, the box gives its button the focus.
@@ -761,8 +728,8 @@ function AddBox({ label, placeholder = label, onAdd, inColumn = false, children 
       <Button
         autoFocus={box === "left"}
         size="sm"
-        variant={inColumn ? "ghost" : "outline"}
-        className={inColumn ? "mx-2 mb-2 justify-start text-muted-foreground" : undefined}
+        variant="ghost"
+        className="mx-2 mb-2 justify-start text-muted-foreground"
         onClick={() => {
           setName("")
           setBox("open")
@@ -775,7 +742,7 @@ function AddBox({ label, placeholder = label, onAdd, inColumn = false, children 
   }
   return (
     <form
-      className={`flex gap-2${inColumn ? " px-2 pb-2" : ""}`}
+      className="flex gap-2 px-2 pb-2"
       onSubmit={(e) => {
         e.preventDefault()
         if (name.trim() && onAdd(name.trim())) setName("")
@@ -791,11 +758,11 @@ function AddBox({ label, placeholder = label, onAdd, inColumn = false, children 
           if (e.key === "Escape") setBox("left")
         }}
         onBlur={(e) => {
-          if (inColumn && !name.trim() && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) setBox(null)
+          if (!name.trim() && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) setBox(null)
         }}
-        className={inColumn ? "h-8" : "h-8 w-40"}
+        className="h-8"
       />
-      <Button type="submit" size="sm" variant={inColumn ? "secondary" : "default"} disabled={!name.trim()}>
+      <Button type="submit" size="sm" variant="secondary" disabled={!name.trim()}>
         {t("add")}
       </Button>
     </form>
@@ -807,15 +774,15 @@ function AddBox({ label, placeholder = label, onAdd, inColumn = false, children 
  * of a Reference's table (#184), in their order; null when it has none to give.
  * Until those rows are read (`refPending`; `refUnread` says why they couldn't
  * be), a status can't be written as its row: new cards, and moves to another
- * column, wait. Read again when `asked` changes.
+ * column, wait.
  */
-function useStatuses(asked = 0) {
+function useStatuses() {
   const { listColumns, currentTableId, mappings, mappedRecords } = widget.useGrist()
   const table = useTableColumns(listColumns, currentTableId)
   const statusColumn = table.columns.get(colOf(mappings, "Status") ?? "")
   const isChoice = statusColumn?.type === "Choice"
   const refColumn = statusColumn?.type?.startsWith("Ref:") ? statusColumn : null
-  const read = useRefOptions(refColumn ? [refColumn] : [], asked, refName)[refColumn ? refKey(fieldOf(refColumn)) : ""]
+  const read = useRefOptions(refColumn ? [refColumn] : [], 0, refName)[refColumn ? refKey(fieldOf(refColumn)) : ""]
   const rows = read?.error === undefined ? read?.rows : undefined
   const refRows = useMemo(() => {
     // As the cards name them first: a name hidden in its own table still shows in the rows that refer to it.

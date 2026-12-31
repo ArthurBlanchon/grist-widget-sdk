@@ -210,22 +210,6 @@ describe("Kanban board", () => {
     await waitFor(() => expect(row(emulator, 2).Status).toBe("Paid "))
   })
 
-  it("AC-4 adds a new column to the Choice column's choices, so its cards hold a valid value (#165)", async () => {
-    const { emulator } = setupChoice(choiceRows)
-    fireEvent.click(await screen.findByRole("button", { name: "Add column" }))
-    fireEvent.change(screen.getByLabelText("New column name"), { target: { value: "Blocked" } })
-    fireEvent.click(screen.getByRole("button", { name: "Add" }))
-    await waitFor(() => {
-      const options = emulator.state.tables.get("Table1")!.columns.Status!.widgetOptions
-      const parsed = typeof options === "string" ? JSON.parse(options) : options
-      expect(parsed.choices).toEqual(["To do", "Doing", "Review", "Done", "Blocked"])
-      // The colours already set stay.
-      expect(parsed.choiceOptions.Doing).toEqual({ fillColor: "#2563EB", textColor: "#FFFFFF" })
-    })
-    expect(await screen.findByRole("region", { name: "Blocked" })).toBeInTheDocument()
-    expect(emulator.state.widgetOptions.columns).toContain("Blocked")
-  })
-
   it("AC-12 says when two fields are mapped to the same column, whose writes Grist would drop (#165)", async () => {
     setupChoice(choiceRows, { Title: "Title", Status: "Status", Notes: "Title" })
     expect(await screen.findByText(/Title, Notes are mapped to the same column, Title/)).toBeInTheDocument()
@@ -476,7 +460,7 @@ describe("Kanban board", () => {
   it("AC-23 shows the panel without letting a read-only document change (#167)", async () => {
     setupFields({}, true)
     await card(/Book the room/)
-    for (const name of ["Add a card", "Add column"]) expect(screen.queryByRole("button", { name }), name).toBeNull()
+    expect(screen.queryByRole("button", { name: "Add a card" })).toBeNull()
     fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })
     const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
     expect(panel.getByLabelText("Title")).toBeDisabled()
@@ -814,7 +798,6 @@ describe("Kanban board", () => {
     await screen.findByRole("region", { name: "#1" })
     expect(columnNames()).toEqual(["No status", "#1", "#2", "#3"])
     expect(within(column("#2")).getByRole("button", { name: /Sketch the logo/ })).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Add column" })).toBeNull()
   })
 
   it("AC-34 says that the referenced table can't be read, so that no card can move, and shows its cards", async () => {
@@ -825,16 +808,6 @@ describe("Kanban board", () => {
     expect(await screen.findByText("The table the columns come from could not be read, so no card can be added or change column: no access")).toBeInTheDocument()
     fireEvent.keyDown(within(column("Building")).getByRole("button", { name: /Sketch the logo/ }), { key: "ArrowRight", altKey: true })
     expect(screen.queryByText("Sketch the logo moved to Shipped")).not.toBeInTheDocument()
-  })
-
-  it("AC-34 adds a column as a row of the referenced table (#184)", async () => {
-    const { emulator } = setupRef()
-    await screen.findByRole("region", { name: "Backlog" })
-    fireEvent.click(screen.getByRole("button", { name: "Add column" }))
-    fireEvent.change(screen.getByLabelText("New column name"), { target: { value: "Archived" } })
-    fireEvent.click(screen.getByRole("button", { name: "Add" }))
-    await waitFor(() => expect(emulator.state.tables.get("Stages")!.rows.map((r) => r.Name)).toEqual(["Backlog", "Building", "Shipped", "Archived"]))
-    expect(await screen.findByRole("region", { name: "Archived" })).toBeInTheDocument()
   })
 
   it("AC-37 shows a hidden status as Grist does, in a column that gives no card and takes none", async () => {
@@ -1120,13 +1093,13 @@ describe("Kanban board", () => {
     await waitFor(() => expect(emulator.state.selection.rowId).toBe(planId))
   })
 
-  it("AC-4 adds an empty column and saves the order", async () => {
-    const { emulator } = renderWithGrist(<App />, { widget, rows })
-    fireEvent.click(await screen.findByRole("button", { name: "Add column" }))
-    fireEvent.change(screen.getByRole("textbox", { name: "New column name" }), { target: { value: "Review" } })
-    fireEvent.click(screen.getByRole("button", { name: "Add" }))
-    expect(await screen.findByRole("region", { name: "Review" })).toBeInTheDocument()
-    expect(emulator.state.widgetOptions.columns).toEqual(["Doing", "To do", "Done", "Review"])
+  it("AC-4 keeps a column that the board once added, saved in its options, though no card is in it", async () => {
+    // A Text Status has no choices: the column is nowhere but in the options.
+    const doc = choiceDoc(choiceRows)
+    doc.tables.Table1!.columns!.Status = { type: "Text" }
+    renderWithGrist(<App />, { widget, emulator: { document: doc, widgetOptions: { columns: ["Blocked"] }, widgetInteraction: { access_level: "full" } } })
+    expect(within(await screen.findByRole("region", { name: "Blocked" })).getByText("No cards")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Add column" })).toBeNull()
   })
 
   it("AC-7 shows an HTML title as text", async () => {

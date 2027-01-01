@@ -105,7 +105,7 @@ describe("Chart builder", () => {
     expect(emulator.state.widgetOptions).toMatchObject({ aggregate: "count" })
   })
 
-  it("AC-23 splits one number into a series for each value of the column picked after Group by", async () => {
+  it("AC-23 Group Y picks the series and the measure, Group X the categories", async () => {
     localStorage.clear()
     const rows = [
       { id: 1, Month: "Jan", Region: "North", Revenue: 100, Costs: 60 },
@@ -117,25 +117,31 @@ describe("Chart builder", () => {
     const { emulator } = setup({ rows })
     emulator.setColumnMappings({ Label: "Month", Values: ["Revenue", "Costs"], Series: ["Region"] })
     await table()
-    // Nothing picked: a series for each mapped number, as before.
-    expect(screen.getByRole("combobox", { name: "Value" })).toHaveValue("")
-    fireEvent.change(screen.getByRole("combobox", { name: "Group by" }), { target: { value: "Region" } })
+    const pick = (menu: string, value: string) => fireEvent.change(screen.getByRole("combobox", { name: menu }), { target: { value } })
     const headers = () => within(screen.getByRole("table", { name: "The chart's data" })).getAllByRole("columnheader").map((h) => h.textContent)
+    // Nothing picked: a series for each mapped number, as before.
+    expect(screen.getByRole("combobox", { name: "Measure" })).toHaveValue("")
+    expect(within(screen.getByRole("combobox", { name: "Measure" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["All numbers", "Count", "Sum of Revenue", "Sum of Costs", "Average of Revenue", "Average of Costs", "Minimum of Revenue", "Minimum of Costs", "Maximum of Revenue", "Maximum of Costs"])
+    pick("Series", "Region")
     await waitFor(() => expect(headers()).toEqual(["Category", "North", "South", "(blank)"]))
-    // The first mapped number, a series without a row in a category has no total there.
+    // The first mapped number, as the settings total it; a series without a row in a category has no total there.
     expect(await table()).toEqual({ Jan: ["107", "50", "—"], Feb: ["—", "80", "2"] })
-    fireEvent.change(screen.getByRole("combobox", { name: "Value" }), { target: { value: "Costs" } })
-    await waitFor(async () => expect(await table()).toEqual({ Jan: ["61", "5", "—"], Feb: ["—", "70", "1"] }))
-    // The total beside the menus is the person's own: the widget's options keep everyone's.
-    fireEvent.change(screen.getByRole("combobox", { name: "Calculation" }), { target: { value: "max" } })
-    await waitFor(async () => expect((await table()).Jan).toEqual(["60", "5", "—"]))
+    expect(screen.getByRole("combobox", { name: "Measure" })).toHaveValue("sum:Revenue")
+    pick("Measure", "max:Costs")
+    await waitFor(async () => expect(await table()).toEqual({ Jan: ["60", "5", "—"], Feb: ["—", "70", "1"] }))
     expect(headers()).toEqual(["Category", "North, maximum", "South, maximum", "(blank), maximum"])
-    // One number of the mapped ones, unsplit.
-    fireEvent.change(screen.getByRole("combobox", { name: "Group by" }), { target: { value: "" } })
-    await waitFor(() => expect(headers()).toEqual(["Category", "Costs, maximum"]))
+    // The rows, counted.
+    pick("Measure", "count")
+    await waitFor(async () => expect(await table()).toEqual({ Jan: ["2", "1", "—"], Feb: ["—", "1", "1"] }))
+    // The categories are another mapped column's; the series can't be the same one.
+    pick("Series", "")
+    pick("Horizontal axis", "Region")
+    await waitFor(async () => expect(await table()).toEqual({ North: ["2"], South: ["2"], "(blank)": ["1"] }))
+    expect(headers()).toEqual(["Category", "Count"])
+    expect(within(screen.getByRole("combobox", { name: "Series" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["None", "Month"])
     // A pie's colours are its categories: no series to pick.
     choose("Chart", "pie")
-    await waitFor(() => expect(screen.queryByRole("combobox", { name: "Group by" })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole("combobox", { name: "Series" })).not.toBeInTheDocument())
     localStorage.clear()
   })
 

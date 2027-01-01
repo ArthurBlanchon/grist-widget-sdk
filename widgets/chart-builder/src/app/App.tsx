@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { defineGristWidget, gristCellText, gristDocumentSettings, readGristCell, useMessages, useWidgetLanguage, type GristColumnInfo } from "grist-widget-sdk"
+import { defineGristWidget, gristCellText, gristDocumentSettings, readGristCell, useMessages, useWidgetLanguage, type GristCell, type GristColumnInfo } from "grist-widget-sdk"
 
 import { cellValues, FilterBar, findIn, noFind, parseFind, SearchAndFilter, useRemembered, type FindField } from "@shared/grist/find"
 import { findMessages } from "@shared/grist/find-messages"
@@ -8,7 +8,7 @@ import { firstScreen } from "@shared/grist/first-screen"
 import { guess } from "./guess"
 import { LOCALES } from "@shared/i18n"
 import { reportUrl } from "@shared/report-url"
-import { ColumnPick } from "@shared/grist/column-pick"
+import { ColumnPick, ColumnPicks } from "@shared/grist/column-pick"
 import { ChartView } from "@shared/grist/chart-view"
 import { SlideButton } from "@shared/grist/slide"
 import { chartMessages } from "@shared/grist/chart-messages"
@@ -35,7 +35,7 @@ export const widget = defineGristWidget({
   columns: [
     { name: "Label", title: "Group by (the chart's categories)" },
     { name: "Values", type: "Numeric,Int", allowMultiple: true, title: "Numbers to chart (a series each)" },
-    { name: "Series", optional: true, allowMultiple: true, title: "Columns the chart's menu can split a number by" },
+    { name: "Series", optional: true, allowMultiple: true, title: "Other columns the chart's menus can group by" },
   ],
 })
 
@@ -54,6 +54,10 @@ const parsePick = (saved: unknown) => (typeof saved === "string" ? saved : null)
 const noPick = (value: string | null) => value === null
 /** A series' cell in the columns it has no number in. */
 const NO_NUMBER = readGristCell(null)
+/** A row, counted. */
+const ONE = readGristCell(1)
+/** What a measure makes of a column's numbers, in its menu's order; the rows' count is before them. */
+const MEASURES: readonly Aggregate[] = ["sum", "average", "min", "max"]
 
 export const FirstScreen = firstScreen(widget, messages, { Label: "pickLabel", Values: "pickValues" }, guess)
 
@@ -84,23 +88,35 @@ export default function App() {
   }, [listColumns, tableId])
   const nameOfCol = (col: string) => columns.get(col)?.label?.trim() || col.replaceAll("_", " ")
 
-  // "Group by [series] / [value]", then how the rows' numbers make one: a person's own, kept in their browser as the
-  // Gantt's and the board's menus are. The settings' total is everyone's start.
+  // "Group Y [series] / [measure]" and "Group X [categories]": a person's own, kept in their browser as the Gantt's
+  // and the board's menus are. The mapped categories and the settings' total are everyone's start.
   const mine = (name: string) => (tableId ? `grist-widgets${location.pathname}pick/${tableId}/${name}` : null)
   const [pickedBy, setBy] = useRemembered(mine("seriesBy"), parsePick, noPick)
-  const [pickedValue, setValue] = useRemembered(mine("value"), parsePick, noPick)
-  const [pickedFn, setFn] = useRemembered(mine("aggregate"), parsePick, noPick)
-  const fn = AGGREGATES.find((one) => one === pickedFn) ?? saved
+  const [pickedX, setX] = useRemembered(mine("x"), parsePick, noPick)
+  const [pickedMeasure, setMeasure] = useRemembered(mine("measure"), parsePick, noPick)
   const labelCol = typeof w.mappings.Label === "string" ? w.mappings.Label : ""
-  // What can split the chart: the columns mapped for it, which are all the widget reads of the table below full access.
+  // What can make the categories or split the chart: the columns mapped for either, which are all the widget reads of the table below full access.
   const mappedSeries = w.mappings.Series
   const seriesCols = Array.isArray(mappedSeries) ? mappedSeries : mappedSeries ? [mappedSeries] : []
-  const byCols = seriesCols.map((col) => ({ colId: col, label: nameOfCol(col) }))
+  const pool = [...new Set([labelCol, ...seriesCols])].filter(Boolean).map((col) => ({ colId: col, label: nameOfCol(col) }))
+  const x = pool.find((one) => one.colId === pickedX)?.colId ?? labelCol
   // A pie's colours are its categories: nothing is left to tell series apart.
-  const by = kind === "pie" ? null : (byCols.find((one) => one.colId === pickedBy)?.colId ?? null)
-  // Split, a chart is of one number; else of each mapped one, or of the one picked.
-  const value = valueCols.find((col) => col === pickedValue) ?? (by || kind === "pie" ? valueCols[0] : undefined) ?? null
-  const charted = value === null ? valueCols : [value]
+  const by = kind === "pie" ? null : (pool.find((one) => one.colId === pickedBy && one.colId !== x)?.colId ?? null)
+  // The measure: the rows' count, or what a calculation makes of one mapped number. Unsplit and unpicked, every mapped number, as the settings total them.
+  const [, pickedFn, pickedCol] = /^(\w+):(.+)$/.exec(pickedMeasure ?? "") ?? []
+  const rowCount = pickedMeasure === "count"
+  const one = MEASURES.find((fn) => fn === pickedFn) && valueCols.includes(pickedCol!) ? { fn: pickedFn as Aggregate, col: pickedCol! } : null
+  const every = !rowCount && !one && !by && kind !== "pie" && valueCols.length > 1
+  const fn = rowCount ? "sum" : (one?.fn ?? saved)
+  const value = rowCount || every ? null : (one?.col ?? valueCols[0] ?? null)
+  const charted = every ? valueCols : value === null ? [] : [value]
+  const measure = rowCount || (!one && !every && saved === "count") ? "count" : value === null ? null : `${fn}:${value}`
+  const measures = [
+    { colId: "count", label: t("count") },
+    ...MEASURES.flatMap((fn) => valueCols.map((col) => ({ colId: `${fn}:${col}`, label: t(/^[aeiouyh]/i.test(nameOfCol(col).normalize("NFD")) ? "ofVowel" : "ofColumn", { fn: t(fn), column: nameOfCol(col) }) }))),
+  ]
+  /** A row's cell in a column of the pool. */
+  const cellIn = (r: { cells: { Label: GristCell; Series?: readonly GristCell[] } }, col: string) => (col === labelCol ? r.cells.Label : (r.cells.Series?.[seriesCols.indexOf(col)] ?? NO_NUMBER))
 
   // Nobody should read an average or a count as a total: the series says it, wherever its name is.
   const computed = fn === "sum" ? "" : `, ${t(fn).toLocaleLowerCase(locale)}`
@@ -118,10 +134,11 @@ export default function App() {
     return (value: number) => gristCellText({ kind: "number", value }, as, { locale, currency }).trim()
   }
   // The axis has the format its series share, without decimals that say nothing.
-  const axes = charted.map((col) => writer(col, { decimals: 0, maxDecimals: 10 }))
-  const text = new Set(axes.map((write) => write(1234))).size === 1 ? axes[0]! : plain
+  const axes = rowCount ? [plain] : charted.map((col) => writer(col, { decimals: 0, maxDecimals: 10 }))
+  const text = axes[0] && new Set(axes.map((write) => write(1234))).size === 1 ? axes[0] : plain
   /** The categories' column, as the document names it: what a slide says its numbers are by. */
   const labelName = nameOfCol(labelCol)
+  const xName = nameOfCol(x)
   // The React compiler memoizes this; the rows are a section's, so it stays light.
   // The person's own search and filters, on the rows before they are grouped: the chart is of those they let through.
   const f = useMessages(findMessages)
@@ -140,13 +157,18 @@ export default function App() {
     textOf: (r) => gristCellText(r.cells.Label, columns.get(labelCol)),
   })
   const shown = found.filtering ? all.filter(matches) : all
-  const numbers = shown.map((r) => (value === null ? r.cells.Values : [r.cells.Values[valueCols.indexOf(value)] ?? NO_NUMBER]))
-  const split = by ? seriesBy(shown.map((r) => r.cells.Series?.[seriesCols.indexOf(by)]), g) : null
+  const numbers = shown.map((r) => (rowCount ? [ONE] : every ? r.cells.Values : [r.cells.Values[valueCols.indexOf(value!)] ?? NO_NUMBER]))
+  const split = by ? seriesBy(shown.map((r) => cellIn(r, by)), g) : null
   // Split, a row's number is its series', and the other series have none from it.
-  const rows = shown.map((r, n) => ({ id: r.id, label: r.cells.Label, values: split ? split.names.map((_, i) => (i === split.at[n] ? numbers[n]![0]! : NO_NUMBER)) : numbers[n]! }))
-  const series = split ? split.names.map((name, i) => ({ key: `s${i}`, name: name + computed, text: writer(value!) })) : charted.map((col, i) => ({ key: `s${i}`, name: nameOfCol(col) + computed, text: writer(col) }))
+  const rows = shown.map((r, n) => ({ id: r.id, label: cellIn(r, x), values: split ? split.names.map((_, i) => (i === split.at[n] ? numbers[n]![0]! : NO_NUMBER)) : numbers[n]! }))
+  const write = rowCount ? plain : writer(value ?? "")
+  const series = split
+    ? split.names.map((name, i) => ({ key: `s${i}`, name: rowCount ? name : name + computed, text: write }))
+    : rowCount
+      ? [{ key: "s0", name: t("count"), text: plain }]
+      : charted.map((col, i) => ({ key: `s${i}`, name: nameOfCol(col) + computed, text: writer(col) }))
   /** What the chart is of, over a slide: its numbers' columns, and how they are totalled. */
-  const of = charted.map((col) => nameOfCol(col) + computed).join(", ")
+  const of = rowCount ? t("count") : charted.map((col) => nameOfCol(col) + computed).join(", ")
   const groups = groupRows(rows, fn, g, kind)
   const data = totalsOf(groups, series.length, fn)
   // Their category has the name Grist shows ("#DIV/0!"), which "Other" can hide.
@@ -174,7 +196,7 @@ export default function App() {
       <WidgetHeader title={t("title")} count={found.filtering ? f("shownOf", { shown: rows.length, n: all.length }) : null}>
         {w.mappedRecords ? <SearchAndFilter found={found} find={find} onChange={setFind} /> : null}
         {data.length && series.length ? (
-          <SlideButton title={of} about={split ? `${labelName}, ${nameOfCol(by!)}` : labelName} settle={SLIDE_SETTLES}>
+          <SlideButton title={of} about={split ? `${xName}, ${nameOfCol(by!)}` : xName} settle={SLIDE_SETTLES}>
             {() => <ChartView kind={kind} data={data} series={series} text={text} className="min-h-0 w-full flex-1" />}
           </SlideButton>
         ) : null}
@@ -184,18 +206,17 @@ export default function App() {
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
         {/* What the chart is of, as the Gantt's and the board's menus say it: its series, its number, then how rows make one. */}
         {w.mappedRecords && valueCols.length ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-x-1 gap-y-1.5">
-            {kind === "pie" ? null : <ColumnPick label={t("groupBy")} none={t("noSeries")} colId={by} columns={byCols} pick={(to) => setBy(to ?? "")} />}
-            {kind === "pie" ? null : (
-              <span aria-hidden className="text-xs text-muted-foreground">
-                /
-              </span>
-            )}
-            <ColumnPick quiet label={t("value")} none={by || kind === "pie" || valueCols.length < 2 ? undefined : t("allValues")} colId={value} columns={valueCols.map((col) => ({ colId: col, label: nameOfCol(col) }))} pick={(to) => setValue(to ?? "")} />
-            <ColumnPick quiet label={t("compute")} colId={fn} columns={AGGREGATES.map((one) => ({ colId: one, label: t(one) }))} pick={(to) => setFn(to as Aggregate)} className="ml-2" />
+          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5">
+            <ColumnPicks label={t("groupY")}>
+              {kind === "pie" ? null : <ColumnPick quiet label={t("series")} none={t("noSeries")} colId={by} columns={pool.filter((one) => one.colId !== x)} pick={(to) => setBy(to ?? "")} />}
+              <ColumnPick quiet label={t("measure")} none={every ? t("allValues") : undefined} colId={measure} columns={measures} pick={(to) => setMeasure(to ?? "")} />
+            </ColumnPicks>
+            <ColumnPicks label={t("groupX")}>
+              <ColumnPick quiet label={t("axis")} colId={x} columns={pool} pick={(to) => setX(to ?? "")} />
+            </ColumnPicks>
           </div>
         ) : null}
-        <NotCounted cells={numbers.flat()} />
+        <NotCounted cells={rowCount ? [] : numbers.flat()} />
         {unnamed.length ? (
           <p role="status" className="text-xs text-muted-foreground">
             {t("unnamed", { n: unnamed.length, cells: textsOf(unnamed) })}
@@ -206,7 +227,7 @@ export default function App() {
           {!w.mappedRecords ? <WidgetSkeleton shape="chart" /> : data.length === 0 || series.length === 0 ? <WidgetNote>{found.filtering ? f("noMatch") : t("empty")}</WidgetNote> : <ChartView kind={kind} data={data} series={series} text={text} choice={tableId === null || isSummaryTable(tableId) ? undefined : { chosen: chosenLabel, choose }} className="min-h-0 w-full flex-1" />}
         </div>
         {/* A pie's legend is its slices: nothing else names its series. */}
-        {kind === "pie" && computed && charted[0] ? <p className="text-center text-xs">{of}</p> : null}
+        {kind === "pie" && (computed || rowCount) ? <p className="text-center text-xs">{of}</p> : null}
       </div>
     </WidgetShell>
   )

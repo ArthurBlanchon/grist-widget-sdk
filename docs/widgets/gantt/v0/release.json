@@ -1,10 +1,10 @@
 {
   "slug": "gantt",
-  "version": "0.19.1",
-  "commit": "8c63c949713c23f4a01062114a88f933f7144dc8",
-  "released": "2026-12-28T18:00:07.826Z",
-  "changes": "No changes in this release.",
-  "changed": "0.19.0",
+  "version": "0.20.0",
+  "commit": "639e5c467a5d6d1c4b0aeeffeb413515376f1a54",
+  "released": "2027-01-01T13:06:51.978Z",
+  "changes": "- The widgets share one header. The chart has the same as the Gantt chart and the Kanban board: its title on the left, the Image button and the settings on the right, no longer over the chart's bottom right corner. The Gantt chart and the board have a button there that adds a row (\"Add to\" and the table's name on the Gantt chart, \"New card\" on the board): it opens the row's form on a new row, the card's in the first open column. A new widget's components hold `WidgetHeader` and `NewButton` in `components/grist/shell`, and `<WidgetFrame newRow=\"New order\">` draws the button. Nothing to do in an existing widget.\n- Filters on dates, and on what is empty. \"Filter by\" now offers the date columns: keep the rows before today, of today, of this week, of this month or after today, or from a day to a day, leaving either end open. A filter on a choice or a reference offers \"(empty)\" when a row has no value. A widget made with `create-grist-widget` gets both with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to change.\n- The search and \"Filter by\" of the Gantt chart and of the Kanban board take every column of your table, not only those mapped to the widget: you can filter a chart by who a task is assigned to without mapping that column. In a widget made from the template that maps its columns, `<WidgetFrame>` does the same; an existing widget has nothing to do.\n- A widget no longer shows an empty table for an instant when its page opens. A real Grist answers a widget before its table has loaded, with no row, then with the rows: `records` and `mappedRecords` now stay `null` through that first answer, for up to a second, so a widget shows its rows at once (a table that has none shows as empty a second later). The Kanban board and the Gantt chart show a skeleton meanwhile, and the chart draws nothing instead of \"Nothing to chart yet\". A test of an empty table has to wait for that second: `findByText(…, {}, { timeout: 3000 })`, Testing Library's default being one.\n- The search and the filters are the page's own. A widget made with `create-grist-widget` has them in its header without a line in its heart, which is given `rows` (what they let through), `all` and `filtering`; the header says \"3 of 12\", and an empty page \"Nothing matches\". The template's list adds a row with the header's \"New row\" button. An existing widget that takes the components again (`pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`) and already calls `useRowFind` in its heart removes that call, its `<SearchAndFilter>` and its `<FilterBar>`, or passes `find={false}` to `<WidgetFrame>` to keep its own. The Gantt chart behaves as before.\n- The Gantt chart can write each bar's start and end dates: under its name, in the bar, or after the bar, as its configuration says (\"Start and end dates on the bars\"). The image's dialog starts on the same choice. \"Today\" is now in the header, right after the title. In a widget made from the template, `<Beside>` (`@/components/grist/frame`) puts a button of the heart's there; an existing widget has nothing to do.\n- The Gantt chart has two menus over the rows' names: \"Group by\" chooses the column that makes its sections, and \"One row per\" the column whose values share a row (a person, a team), among the table's Text, Choice and Reference columns, mapped to the widget or not. A choice is your own, kept in your browser; the widget's configuration sets what everyone starts on, and a chart that maps Group and Sequence columns starts on them as before. In a widget made from the template, `column()` is a new kind of setting, and `useColumnPick` and `<ColumnPick>` (`@/components/grist/column-pick`) make such a menu; an existing widget has nothing to do.\n- The Gantt chart has a search and a filter, as the Kanban board has: type a text to keep the tasks that hold it in any column, or choose a Choice column under \"Filter by\" and press its values. They are your own, kept in your browser: nobody else's chart changes.\n- The Gantt chart's header is your table's name after the number of its rows on the chart (\"20 Works\"), in place of \"Gantt chart\", and the widget no longer calls your rows \"tasks\": the header's button is \"Add to Works\", and the form and the messages say \"row\". In a widget made from the template, `<WidgetFrame>` without a `title` shows the table's name the same way, `newRow` alone words its button \"Add to <table>\" (`newRow=\"New order\"` still gives your words), and the heart is given `tableName`. An existing widget has nothing to do.\n- The Gantt chart and the Kanban board word their two menus the same way: \"Group by\", then the two choices after it, separated by a stroke (the sections then the rows on the chart, the lanes then the columns on the board). On the Gantt chart, the header's first button closes the list of rows, leaving the groups' names on the timeline, and a bar under the mouse shows that it opens. In a widget made from the template, `<ColumnPicks>` groups such menus, `<Lead>` puts a button before the header's title and `SideButton` is that button; an existing widget has nothing to do.\n- A Reference List column is edited in a row's form, on the Kanban board, the Gantt chart and the Record editor: each row it points to is named as the column shows it, with a button that takes it out, and a list of the table's other rows adds one. Until now it was shown as text. In a Choice List field, a chosen choice is filled and ticked, so it no longer looks like the others. Nothing to do in a document. A widget made with `create-grist-widget` gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`; one that gives `FieldControl` its `labels` may add `add` and `remove` to name the list and its buttons.\n- A reference shows what its column shows in Grist, written as that column writes it: a group named by a referenced date or amount reads as in the grid. The Gantt chart's and the Kanban board's settings have a new section, \"References\", with a line per Reference column: \"As in Grist\" until another column of the referenced table is chosen, for this widget alone. On a Kanban board whose columns come from a Reference column that shows a date or a number, the columns take the names Grist writes: an order, a colour, a limit or a hidden column set by the old name in the settings is set again. A new widget has the section from the template. Existing widgets can take it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, then `refs: shownRefs()` in their `defineSettings()`; nothing else changes.\n- Several filters at once, on more columns. \"Filter by\" now adds a filter each time, and each is removed with its cross; a card or a task is kept when it has one of the values pressed in every filter. Reference and Reference List columns can be filtered too, by the name of the rows they point at. A column with more than eight values opens a list to search, where several values are kept. On the Gantt chart, a filter you had before is still there. A widget made with `create-grist-widget` gets this with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`; its own code changes only if it read `find.filter`, now the list `find.filters`.\n- The \"Image\" button of the Kanban board, the Gantt chart and the Chart builder is now a camera icon that opens a dialog: it shows the slide's image as it will be saved, lets you change its title, the line beside it and whether the date shows, then download it or copy it. The Gantt chart's dialog also chooses where the tasks' names go (beside the rows, after the bars or in the bars) and whether each bar shows its first and last day. A new widget's `SlideButton` (`components/grist/slide`) does the same; a widget made earlier gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to do.\n- The Kanban board, the Gantt chart and the Chart builder have an \"Image\" button: it makes what the widget shows into a 16:9 image (PNG) for one slide, with a title and the day, to download or to copy and paste in a presentation. The board gives its open columns with their counts and cards, the Gantt its tasks' days, the chart its series and legend; what one slide can't hold is counted (\"+ 12 more\"), never cut. A new widget's components hold `SlideButton` and `SlideMore` in `components/grist/slide`; a widget made earlier gets them with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to do.\n- The image dialog of the Kanban board, the Gantt chart and the Chart builder now shows the slide itself, to scale: a change of its title or of a setting shows at once, and the image is made only when you download or copy it. A new switch adds a legend of the colours: the statuses of the Gantt chart's bars, and the Color choices of the Kanban board's cards. A new widget's `SlideButton` (`components/grist/slide`) does the same, with `SlideLegend` for the legend; a widget made earlier gets them with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to do.\n- The Gantt chart's image for a slide now draws the chart's own calendar, fitted to the slide: the same header with its weeks or months, the same rows and the same bars. What the chart shows, the slide shows, and the dialog's choices (where the tasks' names go, each bar's dates, the legend) still apply.\n- The image for a slide now shows everything in the slide's width, drawn smaller when it takes it. The Gantt chart's covers all the days of its tasks, not only those in view, and holds more rows. The Kanban board's holds every open column. A new widget's `SlideScale` (`components/grist/slide`) does it for any content; a widget made earlier gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to do.\n- A widget waits with a skeleton, the grey shapes of what comes, instead of \"Loading…\" or a first draft of its content. The Kanban board no longer draws its cards twice when its page opens: once from the rows alone (columns in the rows' order, default colours, raw dates), then with the table's columns read; it now waits for them. `<WidgetSkeleton shape=\"rows\" | \"board\" | \"chart\" />` is in `components/grist/shell`, and the frame (`components/grist/frame`) uses it. A widget made earlier gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`.",
+  "changed": "0.20.0",
   "changelog": "CHANGELOG.md",
   "columns": [
     {
@@ -33,14 +33,14 @@
       "type": "Text,Choice,Ref",
       "optional": true,
       "allowMultiple": false,
-      "description": "a section of the sidebar; a Choice column gives the group its colour"
+      "description": "what \"Group by\" starts on, unless the configuration sets a column: a section of the sidebar; a Choice column gives the group its colour"
     },
     {
       "name": "Sequence",
       "type": "Text,Choice,Ref",
       "optional": true,
       "allowMultiple": false,
-      "description": "tasks with the same value share a timeline row (a person, a machine, a room); without it, each task has its row"
+      "description": "what \"One row per\" starts on, unless the configuration sets a column: tasks with the same value share a timeline row (a person, a machine, a room); without it, each task has its row"
     },
     {
       "name": "Status",
@@ -51,23 +51,24 @@
     }
   ],
   "files": [
-    "a/gantt-C-nHdvBI.js",
+    "a/gantt-lMIN57xt.js",
     "a/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2",
     "a/geist-cyrillic-wght-normal-BEAKL7Jp.woff2",
     "a/geist-latin-ext-wght-normal-DC-KSUi6.woff2",
     "a/geist-latin-wght-normal-BgDaEnEv.woff2",
     "a/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
-    "a/grist-field-BPkAc7Ll.js",
+    "a/grist-field-Bss2lxx3.js",
     "a/grist-plugin-api-0.1.6-805b172e.js",
-    "a/guess-LNxd5IiA.js",
-    "a/kit-C8Besm7T.js",
-    "a/lib-BpSr-qL_.js",
-    "a/lib-C7-uftQS.js",
-    "a/lib-FtmFSUxN.js",
-    "a/libs-YahGsZ_j.js",
-    "a/record-sheet-vQCfN-Cu.js",
+    "a/kit-CWoVy-dr.js",
+    "a/lib-BZlDcdKT.js",
+    "a/lib-BnbL2dsA.js",
+    "a/lib-D1ll9EbU.js",
+    "a/lib-X_ZK6hza.js",
+    "a/libs-CAAdRcTn.js",
+    "a/record-sheet-D5i0YH9J.js",
     "a/rolldown-runtime-BLXQ4ufn.js",
-    "a/row-button-BpQKwsLX.js",
-    "a/theme-C-CwRmPk.css"
+    "a/row-button-Q8LZMjAg.js",
+    "a/slide-DI6yH-ED.js",
+    "a/theme-Bgg4DpRK.css"
   ]
 }

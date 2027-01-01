@@ -1,0 +1,1 @@
+import{Ht as e,_n as t}from"./libs-CAAdRcTn.js";import{kt as n}from"./kit-CWoVy-dr.js";var r=t();function i({className:t,...i}){return(0,r.jsx)(e,{"data-slot":`row-button`,className:n(`flex w-full text-left outline-none select-none hover:bg-accent focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-50`,t),...i})}export{i as t};

@@ -33,7 +33,7 @@
     "columnsNote": null,
     "accessNote": "`full`: a file's bytes are read from Grist's REST API with a short-lived\naccess token, which Grist gives only to a widget with full access. It\nalso saves the mode it opens on in the widget's options. It\nwrites nothing to the document.",
     "network": null,
-    "version": "0.19.1",
+    "version": "0.20.0",
     "path": "/widgets/attachment-viewer/",
     "installUrl": "https://gristwidgets.com/widgets/attachment-viewer/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/attachment-viewer/v0/",
@@ -91,12 +91,17 @@
     "columnsNote": "The rows are the ones the section shows: its filters choose them.",
     "accessNote": "`full`: it writes the rows, the column's type and choices are read from\nGrist's metadata, and the table is read before a change, for its Undo.",
     "network": null,
-    "version": "0.19.1",
+    "version": "0.20.0",
     "path": "/widgets/bulk-editor/",
     "installUrl": "https://gristwidgets.com/widgets/bulk-editor/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/bulk-editor/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/bulk-editor",
     "changes": [
+      {
+        "version": "0.20.0",
+        "date": "2027-01-01",
+        "text": "- A choice added to a column in Grist, or a row added to the table a reference points to, shows as soon as the person comes back to the widget: on the Kanban board, the new column is there without a reload. A widget made with `create-grist-widget` gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to change."
+      },
       {
         "version": "0.19.0",
         "date": "2026-12-28",
@@ -116,11 +121,6 @@
         "version": "0.3.4",
         "date": "2026-12-23",
         "text": "- Nothing changes on screen.\n- An older version's own address now opens the newest one, at `v0`: the site no longer serves the versions it replaced, nor their faults. A document set to `v0` or `latest` sees no difference. To stay on one version, host a copy: https://gristwidgets.com/docs/use/organisations/."
-      },
-      {
-        "version": "0.3.3",
-        "date": "2026-12-23",
-        "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
       }
     ]
   },
@@ -154,17 +154,31 @@
         "required": true,
         "multiple": true,
         "use": "the numbers charted, a series each, named after their column"
+      },
+      {
+        "name": "Series",
+        "types": [
+          "Any"
+        ],
+        "required": false,
+        "multiple": true,
+        "use": "what the \"Group Y\" and \"Group X\" menus offer beside Label: the categories, or a series for each value of the one picked"
       }
     ],
     "columnsNote": null,
     "accessNote": "`read table`: it only reads the rows. The kind of chart and the total are\nsaved in the widget's options, and a click filters the linked views, which\nneeds no more.\n\nGrist tells the names of its columns and their number formats (`18 400 €`,\n`12 %`) only to a widget with full access. The chart keeps both with its\nsettings when it has that access for a moment: for the columns it proposes at\nfirst, and at a click on **Save in the document** or **Return to its address**.\nAfter a change, or for columns chosen in Grist's panel, give it that access and\nclick the one its settings end with.\n\nEveryone who can open the document can read those settings, and so can anyone\nwith the link of a form it publishes. So a column that an access rule can hide\nfrom someone has its id for a name (`Net_revenue` is \"Net revenue\") and plain\nnumbers, and so has every column while a form is published, or once someone who\nisn't shown the rules has saved the chart. To have the names all the same, leave\nthe chart full access: it then reads them itself. After a rule or a form is\nadded, until the next save, the ids of the table and the column, the label and\nthe number format stay readable, never the values.\n\nTo keep the columns it proposes at first, it asks for full access once, in\nGrist's panel: that one write also saves it in the document, and sets its access\nback to `read table`. Refused, the same columns can be chosen in that panel,\njust below.",
     "network": null,
-    "version": "0.19.1",
+    "version": "0.20.0",
     "path": "/widgets/chart-builder/",
     "installUrl": "https://gristwidgets.com/widgets/chart-builder/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/chart-builder/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/chart-builder",
     "changes": [
+      {
+        "version": "0.20.0",
+        "date": "2027-01-01",
+        "text": "- Chart builder: with full access, a Choice column can be the measure, \"Minimum of\" or \"Maximum of\": the vertical axis then names the column's choices, in their order. For a widget made with `create-grist-widget`: `ChartView` takes the `ticks` its numbers' axis names.\n- Chart builder: the measure that charts every mapped number at once is named after them (\"Days, Budget and Load\") instead of \"All numbers\", and stays in the menu to come back to. The settings also say where the series, the measure, the small charts and the horizontal axis start for everyone; your own picks in the menus stay yours.\n- Chart builder: a menu beside the title picks the chart's format for yourself, and a new format, \"Pivot table\", writes the chart's numbers in a table: a row for each series, a column for each category. For a widget made with `create-grist-widget`: `ChartView` takes the kind `\"table\"`.\n- Chart builder: with full access, the menus above the chart offer every column of the table, numbers as measures and the others as series or categories. The chart never asks for it by itself: its settings say how to give it in Grist's panel, and the chart keeps working on its mapped columns without it.\n- Chart builder: menus above the chart pick the series and the number charted, with its calculation (worded \"Group Y [series] / [measure]\" in this release). Map the columns to split by as **Series** in Grist's panel, then pick one: the chart shows one number, a series for each of that column's values. The calculation adds minimum and maximum to the sum, the average and the count. Each is the person's own choice, kept in their browser.\n- Chart builder: \"Group Y [series] / [measure]\" and \"Group X [categories]\" above the chart. The measure joins the calculation and the number in one menu (\"Count\", \"Sum of Budget\", \"Average of Budget\"…), and the categories can be any column mapped as Label or Series. They are your own choices, kept in your browser.\n- Chart builder: a new format, \"Scatter\": points by two measures, the one of \"Group Y\" up and one picked after \"Group X\" across. A point for each value of the series, or for each row without one. For a widget made with `create-grist-widget`: `chart-view` exports `ScatterView`, `series` exports `totalOf` and `roundDomain`.\n- Chart builder: \"Group X\" now starts with a menu that splits the chart into small charts, one for each value of a column, side by side with the same scale and one legend; its second menu is the horizontal axis. For a widget made with `create-grist-widget`: `ChartView` takes a `domain` and `legend={false}`, and `series` exports `sharedDomain`.\n\n- Chart builder: the grid of small charts fills its rows evenly: four charts are two and two, six are three and three, never a row of three over a row of one.\n- The widgets share one header. The chart has the same as the Gantt chart and the Kanban board: its title on the left, the Image button and the settings on the right, no longer over the chart's bottom right corner. The Gantt chart and the board have a button there that adds a row (\"Add to\" and the table's name on the Gantt chart, \"New card\" on the board): it opens the row's form on a new row, the card's in the first open column. A new widget's components hold `WidgetHeader` and `NewButton` in `components/grist/shell`, and `<WidgetFrame newRow=\"New order\">` draws the button. Nothing to do in an existing widget.\n- Chart builder: categories, series and small charts follow their column's own order: dates by day, numbers by size, a Choice column's choices as Grist lists them. A text keeps the rows' order. For a widget made with `create-grist-widget`: `groupRows`, `buildData` and `seriesBy` take the column's `choices` as a last argument.\n- The chart has the search and the filters of the Kanban board and the Gantt chart, in its header: type a text to chart only the categories that hold it, or choose \"Filter by\" to keep some categories, or a period when they are dates. With full access, the section's other choice, reference and date columns filter too. They are your own, kept in your browser: nobody else's chart changes. For a widget made with `create-grist-widget`: `components/grist/find` also exports `noFind`, for a page that keeps a find with `useRemembered` itself.\n- A widget no longer shows an empty table for an instant when its page opens. A real Grist answers a widget before its table has loaded, with no row, then with the rows: `records` and `mappedRecords` now stay `null` through that first answer, for up to a second, so a widget shows its rows at once (a table that has none shows as empty a second later). The Kanban board and the Gantt chart show a skeleton meanwhile, and the chart draws nothing instead of \"Nothing to chart yet\". A test of an empty table has to wait for that second: `findByText(…, {}, { timeout: 3000 })`, Testing Library's default being one.\n- The \"Image\" button of the Kanban board, the Gantt chart and the Chart builder is now a camera icon that opens a dialog: it shows the slide's image as it will be saved, lets you change its title, the line beside it and whether the date shows, then download it or copy it. The Gantt chart's dialog also chooses where the tasks' names go (beside the rows, after the bars or in the bars) and whether each bar shows its first and last day. A new widget's `SlideButton` (`components/grist/slide`) does the same; a widget made earlier gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to do.\n- The Kanban board, the Gantt chart and the Chart builder have an \"Image\" button: it makes what the widget shows into a 16:9 image (PNG) for one slide, with a title and the day, to download or to copy and paste in a presentation. The board gives its open columns with their counts and cards, the Gantt its tasks' days, the chart its series and legend; what one slide can't hold is counted (\"+ 12 more\"), never cut. A new widget's components hold `SlideButton` and `SlideMore` in `components/grist/slide`; a widget made earlier gets them with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to do.\n- The image dialog of the Kanban board, the Gantt chart and the Chart builder now shows the slide itself, to scale: a change of its title or of a setting shows at once, and the image is made only when you download or copy it. A new switch adds a legend of the colours: the statuses of the Gantt chart's bars, and the Color choices of the Kanban board's cards. A new widget's `SlideButton` (`components/grist/slide`) does the same, with `SlideLegend` for the legend; a widget made earlier gets them with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to do.\n- A widget waits with a skeleton, the grey shapes of what comes, instead of \"Loading…\" or a first draft of its content. The Kanban board no longer draws its cards twice when its page opens: once from the rows alone (columns in the rows' order, default colours, raw dates), then with the table's columns read; it now waits for them. `<WidgetSkeleton shape=\"rows\" | \"board\" | \"chart\" />` is in `components/grist/shell`, and the frame (`components/grist/frame`) uses it. A widget made earlier gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`."
+      },
       {
         "version": "0.19.0",
         "date": "2026-12-28",
@@ -184,11 +198,6 @@
         "version": "0.5.1",
         "date": "2026-12-23",
         "text": "- Nothing changes on screen.\n- An older version's own address now opens the newest one, at `v0`: the site no longer serves the versions it replaced, nor their faults. A document set to `v0` or `latest` sees no difference. To stay on one version, host a copy: https://gristwidgets.com/docs/use/organisations/."
-      },
-      {
-        "version": "0.5.0",
-        "date": "2026-12-23",
-        "text": "- Asks only to read the table, no longer for full access to the document. Where you already gave it full access, nothing changes.\n- Without full access, a series is named after its column's ID in Grist, not its label: `Net_revenue` reads \"Net revenue\", and an accent or a symbol of the label is missing. To show the labels, give the widget full access in its settings in Grist.\n- The series are five distinct colours (blue, orange, teal, violet, magenta), in the light theme and in the dark one. Before, they were five greys.\n- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter."
       }
     ]
   },
@@ -207,7 +216,7 @@
     "columnsNote": "None to map: the template names the table's columns, `{{ColumnId}}`, those\nthe section doesn't show included.",
     "accessNote": "`full`: the table's rows, columns and formats are read from the document\nitself, which Grist gives only to a widget with full access. It writes nothing to the document.",
     "network": null,
-    "version": "0.19.1",
+    "version": "0.20.0",
     "path": "/widgets/document-template/",
     "installUrl": "https://gristwidgets.com/widgets/document-template/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/document-template/v0/",
@@ -265,7 +274,7 @@
     "columnsNote": "The rows compared are the ones the section shows: its filters choose them.",
     "accessNote": "`full`: a merge deletes rows and writes cells in every table that refers\nto them, and the report reads the column types from Grist's metadata.\n\nA merge that could lose what a cell hidden by the document's access rules\nholds is refused. But a column, a row or a table the rules hide whole never\nreaches the widget, which can't know it is there: a merge deletes what the\ndeleted rows hold in such a column, and empties the references to them in\nsuch a column, row or table (Grist refuses the merge when the rules also\nforbid changing these). In a document with such rules, let someone who sees\neverything merge.",
     "network": null,
-    "version": "0.19.1",
+    "version": "0.20.0",
     "path": "/widgets/duplicate-finder/",
     "installUrl": "https://gristwidgets.com/widgets/duplicate-finder/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/duplicate-finder/v0/",
@@ -323,7 +332,7 @@
     "columnsNote": null,
     "accessNote": "`full`: it uploads files to the document, writes the row's attachments\ncell, saves its limits in the widget's options, and reads the files'\nnames from Grist's attachments table or, for a person whom a document with\naccess rules doesn't let read it, one file at a time.",
     "network": null,
-    "version": "0.19.1",
+    "version": "0.20.0",
     "path": "/widgets/file-uploader/",
     "installUrl": "https://gristwidgets.com/widgets/file-uploader/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/file-uploader/v0/",
@@ -404,7 +413,7 @@
         ],
         "required": false,
         "multiple": false,
-        "use": "a section of the sidebar; a Choice column gives the group its colour"
+        "use": "what \"Group by\" starts on, unless the configuration sets a column: a section of the sidebar; a Choice column gives the group its colour"
       },
       {
         "name": "Sequence",
@@ -415,7 +424,7 @@
         ],
         "required": false,
         "multiple": false,
-        "use": "tasks with the same value share a timeline row (a person, a machine, a room); without it, each task has its row"
+        "use": "what \"One row per\" starts on, unless the configuration sets a column: tasks with the same value share a timeline row (a person, a machine, a room); without it, each task has its row"
       },
       {
         "name": "Status",
@@ -430,12 +439,17 @@
     "columnsNote": "A row without a start or an end date it can read, or that ends before it\nstarts, is not shown; the header says how many. Without a Group column, the\nrows have no headings.",
     "accessNote": "`full`: moving a bar writes the row's dates, the side panel writes and\ndeletes the task's row, and the Choice colours and the form's fields are\nread from the columns' settings, which only full access reads. A row's\nfiles, in the panel, are read from and added to the document's own server,\nwith a short-lived access token Grist gives a widget with full access. These\nare the widget's only network calls; saved in the document, it also asks our\nsite whether a newer version is out.",
     "network": null,
-    "version": "0.19.1",
+    "version": "0.20.0",
     "path": "/widgets/gantt/",
     "installUrl": "https://gristwidgets.com/widgets/gantt/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/gantt/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/gantt",
     "changes": [
+      {
+        "version": "0.20.0",
+        "date": "2027-01-01",
+        "text": "- The widgets share one header. The chart has the same as the Gantt chart and the Kanban board: its title on the left, the Image button and the settings on the right, no longer over the chart's bottom right corner. The Gantt chart and the board have a button there that adds a row (\"Add to\" and the table's name on the Gantt chart, \"New card\" on the board): it opens the row's form on a new row, the card's in the first open column. A new widget's components hold `WidgetHeader` and `NewButton` in `components/grist/shell`, and `<WidgetFrame newRow=\"New order\">` draws the button. Nothing to do in an existing widget.\n- Filters on dates, and on what is empty. \"Filter by\" now offers the date columns: keep the rows before today, of today, of this week, of this month or after today, or from a day to a day, leaving either end open. A filter on a choice or a reference offers \"(empty)\" when a row has no value. A widget made with `create-grist-widget` gets both with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to change.\n- The search and \"Filter by\" of the Gantt chart and of the Kanban board take every column of your table, not only those mapped to the widget: you can filter a chart by who a task is assigned to without mapping that column. In a widget made from the template that maps its columns, `<WidgetFrame>` does the same; an existing widget has nothing to do.\n- A widget no longer shows an empty table for an instant when its page opens. A real Grist answers a widget before its table has loaded, with no row, then with the rows: `records` and `mappedRecords` now stay `null` through that first answer, for up to a second, so a widget shows its rows at once (a table that has none shows as empty a second later). The Kanban board and the Gantt chart show a skeleton meanwhile, and the chart draws nothing instead of \"Nothing to chart yet\". A test of an empty table has to wait for that second: `findByText(…, {}, { timeout: 3000 })`, Testing Library's default being one.\n- The search and the filters are the page's own. A widget made with `create-grist-widget` has them in its header without a line in its heart, which is given `rows` (what they let through), `all` and `filtering`; the header says \"3 of 12\", and an empty page \"Nothing matches\". The template's list adds a row with the header's \"New row\" button. An existing widget that takes the components again (`pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`) and already calls `useRowFind` in its heart removes that call, its `<SearchAndFilter>` and its `<FilterBar>`, or passes `find={false}` to `<WidgetFrame>` to keep its own. The Gantt chart behaves as before.\n- The Gantt chart can write each bar's start and end dates: under its name, in the bar, or after the bar, as its configuration says (\"Start and end dates on the bars\"). The image's dialog starts on the same choice. \"Today\" is now in the header, right after the title. In a widget made from the template, `<Beside>` (`@/components/grist/frame`) puts a button of the heart's there; an existing widget has nothing to do.\n- The Gantt chart has two menus over the rows' names: \"Group by\" chooses the column that makes its sections, and \"One row per\" the column whose values share a row (a person, a team), among the table's Text, Choice and Reference columns, mapped to the widget or not. A choice is your own, kept in your browser; the widget's configuration sets what everyone starts on, and a chart that maps Group and Sequence columns starts on them as before. In a widget made from the template, `column()` is a new kind of setting, and `useColumnPick` and `<ColumnPick>` (`@/components/grist/column-pick`) make such a menu; an existing widget has nothing to do.\n- The Gantt chart has a search and a filter, as the Kanban board has: type a text to keep the tasks that hold it in any column, or choose a Choice column under \"Filter by\" and press its values. They are your own, kept in your browser: nobody else's chart changes.\n- The Gantt chart's header is your table's name after the number of its rows on the chart (\"20 Works\"), in place of \"Gantt chart\", and the widget no longer calls your rows \"tasks\": the header's button is \"Add to Works\", and the form and the messages say \"row\". In a widget made from the template, `<WidgetFrame>` without a `title` shows the table's name the same way, `newRow` alone words its button \"Add to <table>\" (`newRow=\"New order\"` still gives your words), and the heart is given `tableName`. An existing widget has nothing to do.\n- The Gantt chart and the Kanban board word their two menus the same way: \"Group by\", then the two choices after it, separated by a stroke (the sections then the rows on the chart, the lanes then the columns on the board). On the Gantt chart, the header's first button closes the list of rows, leaving the groups' names on the timeline, and a bar under the mouse shows that it opens. In a widget made from the template, `<ColumnPicks>` groups such menus, `<Lead>` puts a button before the header's title and `SideButton` is that button; an existing widget has nothing to do.\n- A Reference List column is edited in a row's form, on the Kanban board, the Gantt chart and the Record editor: each row it points to is named as the column shows it, with a button that takes it out, and a list of the table's other rows adds one. Until now it was shown as text. In a Choice List field, a chosen choice is filled and ticked, so it no longer looks like the others. Nothing to do in a document. A widget made with `create-grist-widget` gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`; one that gives `FieldControl` its `labels` may add `add` and `remove` to name the list and its buttons.\n- A reference shows what its column shows in Grist, written as that column writes it: a group named by a referenced date or amount reads as in the grid. The Gantt chart's and the Kanban board's settings have a new section, \"References\", with a line per Reference column: \"As in Grist\" until another column of the referenced table is chosen, for this widget alone. On a Kanban board whose columns come from a Reference column that shows a date or a number, the columns take the names Grist writes: an order, a colour, a limit or a hidden column set by the old name in the settings is set again. A new widget has the section from the template. Existing widgets can take it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, then `refs: shownRefs()` in their `defineSettings()`; nothing else changes.\n- Several filters at once, on more columns. \"Filter by\" now adds a filter each time, and each is removed with its cross; a card or a task is kept when it has one of the values pressed in every filter. Reference and Reference List columns can be filtered too, by the name of the rows they point at. A column with more than eight values opens a list to search, where several values are kept. On the Gantt chart, a filter you had before is still there. A widget made with `create-grist-widget` gets this with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`; its own code changes only if it read `find.filter`, now the list `find.filters`.\n- The \"Image\" button of the Kanban board, the Gantt chart and the Chart builder is now a camera icon that opens a dialog: it shows the slide's image as it will be saved, lets you change its title, the line beside it and whether the date shows, then download it or copy it. The Gantt chart's dialog also chooses where the tasks' names go (beside the rows, after the bars or in the bars) and whether each bar shows its first and last day. A new widget's `SlideButton` (`components/grist/slide`) does the same; a widget made earlier gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to do.\n- The Kanban board, the Gantt chart and the Chart builder have an \"Image\" button: it makes what the widget shows into a 16:9 image (PNG) for one slide, with a title and the day, to download or to copy and paste in a presentation. The board gives its open columns with their counts and cards, the Gantt its tasks' days, the chart its series and legend; what one slide can't hold is counted (\"+ 12 more\"), never cut. A new widget's components hold `SlideButton` and `SlideMore` in `components/grist/slide`; a widget made earlier gets them with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to do.\n- The image dialog of the Kanban board, the Gantt chart and the Chart builder now shows the slide itself, to scale: a change of its title or of a setting shows at once, and the image is made only when you download or copy it. A new switch adds a legend of the colours: the statuses of the Gantt chart's bars, and the Color choices of the Kanban board's cards. A new widget's `SlideButton` (`components/grist/slide`) does the same, with `SlideLegend` for the legend; a widget made earlier gets them with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to do.\n- The Gantt chart's image for a slide now draws the chart's own calendar, fitted to the slide: the same header with its weeks or months, the same rows and the same bars. What the chart shows, the slide shows, and the dialog's choices (where the tasks' names go, each bar's dates, the legend) still apply.\n- The image for a slide now shows everything in the slide's width, drawn smaller when it takes it. The Gantt chart's covers all the days of its tasks, not only those in view, and holds more rows. The Kanban board's holds every open column. A new widget's `SlideScale` (`components/grist/slide`) does it for any content; a widget made earlier gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to do.\n- A widget waits with a skeleton, the grey shapes of what comes, instead of \"Loading…\" or a first draft of its content. The Kanban board no longer draws its cards twice when its page opens: once from the rows alone (columns in the rows' order, default colours, raw dates), then with the table's columns read; it now waits for them. `<WidgetSkeleton shape=\"rows\" | \"board\" | \"chart\" />` is in `components/grist/shell`, and the frame (`components/grist/frame`) uses it. A widget made earlier gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`."
+      },
       {
         "version": "0.19.0",
         "date": "2026-12-28",
@@ -455,11 +469,6 @@
         "version": "0.7.4",
         "date": "2026-12-23",
         "text": "- Faster on a large table: with 5,000 tasks, a change in the document held the chart for 0.7 seconds; it takes about 0.1.\n- An older version's own address now opens the newest one, at `v0`: the site no longer serves the versions it replaced, nor their faults. A document set to `v0` or `latest` sees no difference. To stay on one version, host a copy: https://gristwidgets.com/docs/use/organisations/."
-      },
-      {
-        "version": "0.7.3",
-        "date": "2026-12-23",
-        "text": "- The dots that mark each group are five distinct colours (blue, orange, teal, violet, magenta), in the light theme and in the dark one. Before, they were five greys. A group from a Choice column keeps its colour in Grist.\n- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter."
       }
     ]
   },
@@ -516,7 +525,7 @@
     "columnsNote": "Grouped by a reference column, a group is named by what the column shows.",
     "accessNote": "`read table`: it only reads the rows, and filters the linked widgets.\nThe chosen total is saved in the widget's options, which needs no more.",
     "network": null,
-    "version": "0.19.1",
+    "version": "0.20.0",
     "path": "/widgets/grouped-view/",
     "installUrl": "https://gristwidgets.com/widgets/grouped-view/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/grouped-view/v0/",
@@ -579,7 +588,7 @@
         ],
         "required": true,
         "multiple": false,
-        "use": "the card's column; moving a card writes it. A Choice column's choices are the columns, in their order and colours; a Reference column's table gives them, one per row"
+        "use": "the card's column, until a person or the settings pick another (AC-42); moving a card writes it. A Choice column's choices are the columns, in their order and colours; a Reference column's table gives them, one per row"
       },
       {
         "name": "Notes",
@@ -635,18 +644,23 @@
         ],
         "required": false,
         "multiple": false,
-        "use": "a second grouping: the cards in rows (swimlanes) across the columns; moving a card to another lane writes it"
+        "use": "a second grouping, until a person or the settings pick another, or none (AC-43): the cards in rows (swimlanes) across the columns; a card moves within its lane, and changes lane in its form"
       }
     ],
     "columnsNote": null,
-    "accessNote": "`full`: moving a card writes its Status (and its Position and Lane, when mapped), and the column order is saved in\nthe widget's options. Adding a column on a Choice Status adds the choice to\nthat column. Cards are added, edited and deleted from the board, each a row\nof the table. A row's files, in the panel, are read from and added to the\ndocument's own server, with a short-lived access token Grist gives a widget\nwith full access. These are the widget's only network calls; saved in the\ndocument, it also asks our site whether a newer version is out.",
+    "accessNote": "`full`: moving a card writes its Status (and its Position, when mapped), and the column order is saved in\nthe widget's options. Cards are added, edited and deleted from the board, each a row\nof the table. A row's files, in the panel, are read from and added to the\ndocument's own server, with a short-lived access token Grist gives a widget\nwith full access. These are the widget's only network calls; saved in the\ndocument, it also asks our site whether a newer version is out.",
     "network": null,
-    "version": "0.19.1",
+    "version": "0.20.0",
     "path": "/widgets/kanban-board/",
     "installUrl": "https://gristwidgets.com/widgets/kanban-board/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/kanban-board/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/kanban-board",
     "changes": [
+      {
+        "version": "0.20.0",
+        "date": "2027-01-01",
+        "text": "- The board has two menus above it, as the Gantt chart: \"One column per\" picks the column whose values make the board's columns, and \"Group by\" the one that groups the cards in rows, or none. Each person's pick is their own, kept in their browser; the settings hold everyone's start, and the mapped Status and Lane columns stay the start of a board made before. Moving a card, or adding one, writes the column picked. In the shared frame, `add()` takes a value for a column the widget doesn't map, named by its own id.\n\n- The widgets share one header. The chart has the same as the Gantt chart and the Kanban board: its title on the left, the Image button and the settings on the right, no longer over the chart's bottom right corner. The Gantt chart and the board have a button there that adds a row (\"Add to\" and the table's name on the Gantt chart, \"New card\" on the board): it opens the row's form on a new row, the card's in the first open column. A new widget's components hold `WidgetHeader` and `NewButton` in `components/grist/shell`, and `<WidgetFrame newRow=\"New order\">` draws the button. Nothing to do in an existing widget.\n- A choice added to a column in Grist, or a row added to the table a reference points to, shows as soon as the person comes back to the widget: on the Kanban board, the new column is there without a reload. A widget made with `create-grist-widget` gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to change.\n- Filters on dates, and on what is empty. \"Filter by\" now offers the date columns: keep the rows before today, of today, of this week, of this month or after today, or from a day to a day, leaving either end open. A filter on a choice or a reference offers \"(empty)\" when a row has no value. A widget made with `create-grist-widget` gets both with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to change.\n- The search and \"Filter by\" of the Gantt chart and of the Kanban board take every column of your table, not only those mapped to the widget: you can filter a chart by who a task is assigned to without mapping that column. In a widget made from the template that maps its columns, `<WidgetFrame>` does the same; an existing widget has nothing to do.\n- A widget no longer shows an empty table for an instant when its page opens. A real Grist answers a widget before its table has loaded, with no row, then with the rows: `records` and `mappedRecords` now stay `null` through that first answer, for up to a second, so a widget shows its rows at once (a table that has none shows as empty a second later). The Kanban board and the Gantt chart show a skeleton meanwhile, and the chart draws nothing instead of \"Nothing to chart yet\". A test of an empty table has to wait for that second: `findByText(…, {}, { timeout: 3000 })`, Testing Library's default being one.\n- The Gantt chart and the Kanban board word their two menus the same way: \"Group by\", then the two choices after it, separated by a stroke (the sections then the rows on the chart, the lanes then the columns on the board). On the Gantt chart, the header's first button closes the list of rows, leaving the groups' names on the timeline, and a bar under the mouse shows that it opens. In a widget made from the template, `<ColumnPicks>` groups such menus, `<Lead>` puts a button before the header's title and `SideButton` is that button; an existing widget has nothing to do.\n- The board's header is the one every widget has: the same height and title size as the Gantt chart's and the chart's, and in a narrow section the count of cards takes the title's place.\n- The Kanban board keeps the columns of a Status column that a formula fills: the \"One column per\" menu always offers the mapped Status, so a board made before the menu opens as it did. In a widget made from the template, `useColumnPick` always offers the column its setting's `mapped` names.\n- The Kanban board's search and filters are the shared frame's, as on the Gantt chart. The search also looks in the status and the lane; \"Filter by\" also offers them. The header says \"3 of 12\" in place of \"3 of 12 cards shown\". A search or a filter kept in a browser before this version is asked once more; the folded columns stay.\n- The Kanban board opens a card, and adds one from \"New card\", in the shared frame's form. After a card is deleted, the page says so at its foot, and that Grist's Undo brings it back. For a widget made with `create-grist-widget`: the heart's `open()` also takes `{ id, name }`, a row that the section doesn't show (its link or its filter leaves it out), to open it in the form.\n- The board no longer has an \"Add column\" button after its last column. A column is added where the statuses are kept: a choice of the Status column, or a row of the table it refers to, in Grist. The columns added with the button before stay shown.\n- On a board with lanes, a card moves within its lane: dragging it, or its \"Move to…\" menu, changes its column, never its lane. To change a card's lane, open it and change the field in its form.\n- The Kanban board shows its header (its title and the settings' button) while it loads, over the skeleton, as the widgets made from the template do. A new widget's `AGENTS.md` says how a widget waits: its header, then `<WidgetSkeleton />`, and its content drawn once. `WidgetSkeleton` no longer takes `bar`. Nothing to do in an existing widget.\n- A Reference List column is edited in a row's form, on the Kanban board, the Gantt chart and the Record editor: each row it points to is named as the column shows it, with a button that takes it out, and a list of the table's other rows adds one. Until now it was shown as text. In a Choice List field, a chosen choice is filled and ticked, so it no longer looks like the others. Nothing to do in a document. A widget made with `create-grist-widget` gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`; one that gives `FieldControl` its `labels` may add `add` and `remove` to name the list and its buttons.\n- A reference shows what its column shows in Grist, written as that column writes it: a group named by a referenced date or amount reads as in the grid. The Gantt chart's and the Kanban board's settings have a new section, \"References\", with a line per Reference column: \"As in Grist\" until another column of the referenced table is chosen, for this widget alone. On a Kanban board whose columns come from a Reference column that shows a date or a number, the columns take the names Grist writes: an order, a colour, a limit or a hidden column set by the old name in the settings is set again. A new widget has the section from the template. Existing widgets can take it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, then `refs: shownRefs()` in their `defineSettings()`; nothing else changes.\n- Several filters at once, on more columns. \"Filter by\" now adds a filter each time, and each is removed with its cross; a card or a task is kept when it has one of the values pressed in every filter. Reference and Reference List columns can be filtered too, by the name of the rows they point at. A column with more than eight values opens a list to search, where several values are kept. On the Gantt chart, a filter you had before is still there. A widget made with `create-grist-widget` gets this with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`; its own code changes only if it read `find.filter`, now the list `find.filters`.\n- The Kanban board's image for a slide now follows the board's lanes (\"Group by\"): a row of the columns for each lane, as on the board, instead of all the lanes as one.\n- The Kanban board's image dialog now has a switch for each thing a card says besides its title (its notes, each of its fields, its due date): switched off, it leaves the slide, and the board stays as it is.\n- The \"Image\" button of the Kanban board, the Gantt chart and the Chart builder is now a camera icon that opens a dialog: it shows the slide's image as it will be saved, lets you change its title, the line beside it and whether the date shows, then download it or copy it. The Gantt chart's dialog also chooses where the tasks' names go (beside the rows, after the bars or in the bars) and whether each bar shows its first and last day. A new widget's `SlideButton` (`components/grist/slide`) does the same; a widget made earlier gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to do.\n- The Kanban board, the Gantt chart and the Chart builder have an \"Image\" button: it makes what the widget shows into a 16:9 image (PNG) for one slide, with a title and the day, to download or to copy and paste in a presentation. The board gives its open columns with their counts and cards, the Gantt its tasks' days, the chart its series and legend; what one slide can't hold is counted (\"+ 12 more\"), never cut. A new widget's components hold `SlideButton` and `SlideMore` in `components/grist/slide`; a widget made earlier gets them with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to do.\n- The image dialog of the Kanban board, the Gantt chart and the Chart builder now shows the slide itself, to scale: a change of its title or of a setting shows at once, and the image is made only when you download or copy it. A new switch adds a legend of the colours: the statuses of the Gantt chart's bars, and the Color choices of the Kanban board's cards. A new widget's `SlideButton` (`components/grist/slide`) does the same, with `SlideLegend` for the legend; a widget made earlier gets them with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to do.\n- The Kanban board's image for a slide now draws the board's own cards, with their notes, fields and due date: what a card shows on the board, it shows on the slide. Each column holds the cards that fit whole, and a switch of the dialog keeps the titles only. A new widget's `SlideFit` (`components/grist/slide`) does this for any list of a widget's own components; a widget made earlier gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to do.\n- The image for a slide now shows everything in the slide's width, drawn smaller when it takes it. The Gantt chart's covers all the days of its tasks, not only those in view, and holds more rows. The Kanban board's holds every open column. A new widget's `SlideScale` (`components/grist/slide`) does it for any content; a widget made earlier gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to do.\n- A widget waits with a skeleton, the grey shapes of what comes, instead of \"Loading…\" or a first draft of its content. The Kanban board no longer draws its cards twice when its page opens: once from the rows alone (columns in the rows' order, default colours, raw dates), then with the table's columns read; it now waits for them. `<WidgetSkeleton shape=\"rows\" | \"board\" | \"chart\" />` is in `components/grist/shell`, and the frame (`components/grist/frame`) uses it. A widget made earlier gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`."
+      },
       {
         "version": "0.19.0",
         "date": "2026-12-28",
@@ -666,11 +680,6 @@
         "version": "0.16.7",
         "date": "2026-12-23",
         "text": "- Faster on a large table: with 5,000 cards, a change in the document held the board for 0.2 seconds; it takes under 0.1.\n- On a card, a formula that gives a record reads as in Grist (`People[2]`) instead of as code.\n- An older version's own address now opens the newest one, at `v0`: the site no longer serves the versions it replaced, nor their faults. A document set to `v0` or `latest` sees no difference. To stay on one version, host a copy: https://gristwidgets.com/docs/use/organisations/."
-      },
-      {
-        "version": "0.16.6",
-        "date": "2026-12-23",
-        "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
       }
     ]
   },
@@ -710,7 +719,7 @@
     "columnsNote": "The rows are the ones the section shows: its filters choose them. The\nplaceholders can name any column of the table the person can read (the\ndocument's access rules apply), hidden from the section or not: Grist sends\na mapped widget only its mapped columns, so the widget reads the others from\nthe table. A reference shows the text of its column, as in the table.",
     "accessNote": "`full`: the Sent column is written, and the placeholders' columns that\naren't mapped are read from the table itself, which both need full access.",
     "network": null,
-    "version": "0.19.1",
+    "version": "0.20.0",
     "path": "/widgets/mail-merge/",
     "installUrl": "https://gristwidgets.com/widgets/mail-merge/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/mail-merge/v0/",
@@ -814,7 +823,7 @@
     "columnsNote": "The mode follows the mapping: points when Latitude and Longitude are\nmapped, otherwise countries when Country is.",
     "accessNote": "`read table`: it reads the rows and moves the selection.",
     "network": "The base map's tiles and fonts come from CARTO's basemaps\n(`basemaps.cartocdn.com`), mapcn's default: the widget's only network\ncalls. On a network that blocks them, the widget draws its points or its\ncountries without a base map. The countries' shapes are Natural Earth's\n(public domain), served with the widget.",
-    "version": "0.19.1",
+    "version": "0.20.0",
     "path": "/widgets/map/",
     "installUrl": "https://gristwidgets.com/widgets/map/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/map/v0/",
@@ -899,7 +908,7 @@
     "columnsNote": "The mode follows the mapping: rows mode when From and To are mapped,\notherwise cell mode.",
     "accessNote": "`read table`: it only reads.",
     "network": null,
-    "version": "0.19.1",
+    "version": "0.20.0",
     "path": "/widgets/mermaid-diagram/",
     "installUrl": "https://gristwidgets.com/widgets/mermaid-diagram/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/mermaid-diagram/v0/",
@@ -954,15 +963,20 @@
         "use": "the columns the form shows, in this order. Up to version 0.3.0, map at least one; from 0.4.0, with none mapped, the form shows every column of the table, chosen and ordered in the widget's settings"
       }
     ],
-    "columnsNote": "Each field takes its type, label, choices and referenced table from its\nGrist column, read with `listColumns`, and again after each write (Grist\ngives a new column its type with its first value) and when the rows show that\none was renamed, or that its cells are of another kind.\n\n| Grist type | Field |\n| --- | --- |\n| Text, Any | a text box, of several lines when the column wraps or the text has several |\n| Numeric, Int | a box, read as Grist's own cell reads what is typed: in the document's locale, with or without a currency or a percent sign |\n| Bool | a switch |\n| Date | a date picker |\n| DateTime | a date and time picker, in the column's time zone |\n| Choice | a list of the column's choices |\n| ChoiceList | a toggle for each of the column's choices |\n| Ref | a list of the referenced table's rows, by the column they show |\n| Attachments | the row's files, added and removed |\n| RefList, formula columns | shown, not editable |",
+    "columnsNote": "Each field takes its type, label, choices and referenced table from its\nGrist column, read with `listColumns`, and again after each write (Grist\ngives a new column its type with its first value) and when the rows show that\none was renamed, or that its cells are of another kind.\n\n| Grist type | Field |\n| --- | --- |\n| Text, Any | a text box, of several lines when the column wraps or the text has several |\n| Numeric, Int | a box, read as Grist's own cell reads what is typed: in the document's locale, with or without a currency or a percent sign |\n| Bool | a switch |\n| Date | a date picker |\n| DateTime | a date and time picker, in the column's time zone |\n| Choice | a list of the column's choices |\n| ChoiceList | a toggle for each of the column's choices |\n| Ref | a list of the referenced table's rows, by the column they show |\n| Attachments | the row's files, added and removed |\n| RefList | the rows it points to, each with a button that takes it out, and a list of the table's other rows to add one |\n| Formula columns | shown, not editable |",
     "accessNote": "`full`: it writes the row, and reading the columns' types, choices and\nreferenced tables needs Grist's metadata tables, which only full access\nreads. A row's files are read from, and added to, the document's own\nserver, with a short-lived access token Grist gives a widget with full\naccess. These are the widget's only network calls; saved in the document, it\nalso asks our site whether a newer version is out.",
     "network": null,
-    "version": "0.19.1",
+    "version": "0.20.0",
     "path": "/widgets/record-editor/",
     "installUrl": "https://gristwidgets.com/widgets/record-editor/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/record-editor/v0/",
     "source": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-editor",
     "changes": [
+      {
+        "version": "0.20.0",
+        "date": "2027-01-01",
+        "text": "- A choice added to a column in Grist, or a row added to the table a reference points to, shows as soon as the person comes back to the widget: on the Kanban board, the new column is there without a reload. A widget made with `create-grist-widget` gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to change.\n- A Reference List column is edited in a row's form, on the Kanban board, the Gantt chart and the Record editor: each row it points to is named as the column shows it, with a button that takes it out, and a list of the table's other rows adds one. Until now it was shown as text. In a Choice List field, a chosen choice is filled and ticked, so it no longer looks like the others. Nothing to do in a document. A widget made with `create-grist-widget` gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`; one that gives `FieldControl` its `labels` may add `add` and `remove` to name the list and its buttons."
+      },
       {
         "version": "0.19.0",
         "date": "2026-12-28",
@@ -982,11 +996,6 @@
         "version": "0.4.2",
         "date": "2026-12-23",
         "text": "- Nothing changes on screen.\n- An older version's own address now opens the newest one, at `v0`: the site no longer serves the versions it replaced, nor their faults. A document set to `v0` or `latest` sees no difference. To stay on one version, host a copy: https://gristwidgets.com/docs/use/organisations/."
-      },
-      {
-        "version": "0.4.1",
-        "date": "2026-12-23",
-        "text": "- About 113 KB less to download when the widget opens: the copy of Grist's own code it ships is lighter. Nothing changes in how it works."
       }
     ]
   },
@@ -1033,7 +1042,7 @@
     "columnsNote": null,
     "accessNote": "`read table`: it only reads the rows and moves the selection.",
     "network": null,
-    "version": "0.19.1",
+    "version": "0.20.0",
     "path": "/widgets/record-selector/",
     "installUrl": "https://gristwidgets.com/widgets/record-selector/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/record-selector/v0/",
@@ -1081,7 +1090,7 @@
     "columnsNote": "None: the widget reads the whole document, whatever its section shows.",
     "accessNote": "`full`: the columns, their types and formulas are in Grist's metadata\ntables, which a widget reads with full access. It writes nothing.",
     "network": null,
-    "version": "0.19.1",
+    "version": "0.20.0",
     "path": "/widgets/schema-viewer/",
     "installUrl": "https://gristwidgets.com/widgets/schema-viewer/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/schema-viewer/v0/",
@@ -1158,7 +1167,7 @@
     "columnsNote": null,
     "accessNote": "`full`: it uploads the image to the document and writes the row.",
     "network": null,
-    "version": "0.19.1",
+    "version": "0.20.0",
     "path": "/widgets/signature-pad/",
     "installUrl": "https://gristwidgets.com/widgets/signature-pad/v0/",
     "alternateUrl": "https://arthurblanchon.github.io/grist-widget-sdk/widgets/signature-pad/v0/",

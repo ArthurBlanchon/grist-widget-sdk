@@ -522,7 +522,22 @@ It is in:
     it: `Box`, a cell changed in place; `Thumb`, a row's picture;
     `useTable()`, any table of the document; `NotCounted`, the rows a total
     leaves out; `Count` and `Tools`, what the heart counts and its own
-    buttons, in the page's header.
+    buttons, in the page's header. The frame draws the search and the
+    filters itself: the heart is given the `rows` they let through, `all`
+    of them, and `filtering`; `find={false}` leaves them out.
+  - `find.tsx`: a person's own search and filter, kept in their browser and
+    never in the widget's options. The frame uses it; a page without the
+    frame takes `findIn()`, `SearchAndFilter` and `FilterBar` from it.
+  - `slide.tsx`: `SlideButton`, a camera button that opens a dialog with
+    what the widget shows as a 16:9 page for a slide, to scale; the person
+    can change its title, the line beside it and whether the day shows, and
+    what the widget offers of its own in `options` (a switch, or a list),
+    each change showing at once, then download it as an image (PNG) or copy
+    it. It draws the page; the widget gives the content,
+    drawn for a slide and never more than one holds: `SlideFit` keeps
+    the pieces of a list that fit whole (the widget's own components, so
+    that they show there what they show in the widget), `SlideMore` says how
+    much is left out, `SlideLegend` what its colours mean. No library: the browser draws it.
   - `field.tsx`, `fields.ts`: `FieldControl`, the input each Grist column
     type takes (text, number, toggle, date, choice, choice list, reference),
     for a value that isn't a record's: one to set on many rows, a filter.
@@ -544,8 +559,15 @@ It is in:
   - `settings.ts`, `settings-view.tsx`: `defineSettings()`, the widget's
     settings, and `settingsView()`, which draws and saves them
     ([below](#a-widgets-settings)).
-  - `shell.tsx`: `WidgetShell`, the widget's page, and `WidgetNote`, its few
-    words when there is nothing to show.
+  - `ref-shown.ts`: what a reference shows. A widget follows the column's
+    own choice in Grist; with `refs: shownRefs()` in its settings, a person
+    may have this widget show another column of the referenced table. The
+    frame applies it to the rows, the form, the search and the menus.
+  - `shell.tsx`: `WidgetShell`, the widget's page, `WidgetNote`, its few
+    words when there is nothing to show, and `WidgetSkeleton`, the grey
+    shapes it draws under its header while Grist is read (`shape`: `rows`,
+    `board` or `chart`): a widget draws its content once, when it has all
+    it needs.
   - `messages.ts`, `form-messages.ts`, `files-messages.ts`,
     `settings-messages.ts`, `chart-messages.ts`: the components' words, in
     English and French.

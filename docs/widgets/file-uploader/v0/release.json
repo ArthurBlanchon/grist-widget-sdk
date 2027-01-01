@@ -1,8 +1,8 @@
 {
   "slug": "file-uploader",
-  "version": "0.19.1",
-  "commit": "8c63c949713c23f4a01062114a88f933f7144dc8",
-  "released": "2026-12-28T18:00:07.825Z",
+  "version": "0.20.0",
+  "commit": "639e5c467a5d6d1c4b0aeeffeb413515376f1a54",
+  "released": "2027-01-01T13:06:51.977Z",
   "changes": "No changes in this release.",
   "changed": "0.19.0",
   "changelog": "CHANGELOG.md",
@@ -16,16 +16,16 @@
     }
   ],
   "files": [
-    "a/file-uploader-DyniQCCh.js",
+    "a/file-uploader-GF_xbTpr.js",
     "a/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2",
     "a/geist-cyrillic-wght-normal-BEAKL7Jp.woff2",
     "a/geist-latin-ext-wght-normal-DC-KSUi6.woff2",
     "a/geist-latin-wght-normal-BgDaEnEv.woff2",
     "a/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
     "a/grist-plugin-api-0.1.6-805b172e.js",
-    "a/kit-C8Besm7T.js",
-    "a/libs-YahGsZ_j.js",
+    "a/kit-CWoVy-dr.js",
+    "a/libs-CAAdRcTn.js",
     "a/rolldown-runtime-BLXQ4ufn.js",
-    "a/theme-C-CwRmPk.css"
+    "a/theme-Bgg4DpRK.css"
   ]
 }

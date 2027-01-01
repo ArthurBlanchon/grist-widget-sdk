@@ -33,7 +33,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.19.1",
+      "version": "0.20.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/attachment-viewer",
       "license": "MIT"
     }
@@ -61,11 +61,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-28T00:00:00.000Z",
+    "lastUpdatedAt": "2027-01-01T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.19.1",
+      "version": "0.20.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/bulk-editor",
       "license": "MIT"
     }
@@ -90,6 +90,13 @@
         "optional": false,
         "allowMultiple": true,
         "description": "the numbers charted, a series each, named after their column"
+      },
+      {
+        "name": "Series",
+        "type": "Any",
+        "optional": true,
+        "allowMultiple": true,
+        "description": "what the \"Group Y\" and \"Group X\" menus offer beside Label: the categories, or a series for each value of the one picked"
       }
     ],
     "renderAfterReady": false,
@@ -100,11 +107,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-28T00:00:00.000Z",
+    "lastUpdatedAt": "2027-01-01T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.19.1",
+      "version": "0.20.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/chart-builder",
       "license": "MIT"
     }
@@ -127,7 +134,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.19.1",
+      "version": "0.20.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/document-template",
       "license": "MIT"
     }
@@ -159,7 +166,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.19.1",
+      "version": "0.20.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/duplicate-finder",
       "license": "MIT"
     }
@@ -191,7 +198,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.19.1",
+      "version": "0.20.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/file-uploader",
       "license": "MIT"
     }
@@ -229,14 +236,14 @@
         "type": "Text,Choice,Ref",
         "optional": true,
         "allowMultiple": false,
-        "description": "a section of the sidebar; a Choice column gives the group its colour"
+        "description": "what \"Group by\" starts on, unless the configuration sets a column: a section of the sidebar; a Choice column gives the group its colour"
       },
       {
         "name": "Sequence",
         "type": "Text,Choice,Ref",
         "optional": true,
         "allowMultiple": false,
-        "description": "tasks with the same value share a timeline row (a person, a machine, a room); without it, each task has its row"
+        "description": "what \"One row per\" starts on, unless the configuration sets a column: tasks with the same value share a timeline row (a person, a machine, a room); without it, each task has its row"
       },
       {
         "name": "Status",
@@ -254,11 +261,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-28T00:00:00.000Z",
+    "lastUpdatedAt": "2027-01-01T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.19.1",
+      "version": "0.20.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/gantt",
       "license": "MIT"
     }
@@ -311,7 +318,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.19.1",
+      "version": "0.20.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/grouped-view",
       "license": "MIT"
     }
@@ -335,7 +342,7 @@
         "type": "Choice,Text,Ref",
         "optional": false,
         "allowMultiple": false,
-        "description": "the card's column; moving a card writes it. A Choice column's choices are the columns, in their order and colours; a Reference column's table gives them, one per row"
+        "description": "the card's column, until a person or the settings pick another (AC-42); moving a card writes it. A Choice column's choices are the columns, in their order and colours; a Reference column's table gives them, one per row"
       },
       {
         "name": "Notes",
@@ -377,7 +384,7 @@
         "type": "Choice,Text",
         "optional": true,
         "allowMultiple": false,
-        "description": "a second grouping: the cards in rows (swimlanes) across the columns; moving a card to another lane writes it"
+        "description": "a second grouping, until a person or the settings pick another, or none (AC-43): the cards in rows (swimlanes) across the columns; a card moves within its lane, and changes lane in its form"
       }
     ],
     "renderAfterReady": false,
@@ -388,11 +395,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-28T00:00:00.000Z",
+    "lastUpdatedAt": "2027-01-01T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.19.1",
+      "version": "0.20.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/kanban-board",
       "license": "MIT"
     }
@@ -431,7 +438,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.19.1",
+      "version": "0.20.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/mail-merge",
       "license": "MIT"
     }
@@ -498,7 +505,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.19.1",
+      "version": "0.20.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/map",
       "license": "MIT"
     }
@@ -551,7 +558,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.19.1",
+      "version": "0.20.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/mermaid-diagram",
       "license": "MIT"
     }
@@ -579,11 +586,11 @@
         "url": "https://gristwidgets.com/widgets/"
       }
     ],
-    "lastUpdatedAt": "2026-12-28T00:00:00.000Z",
+    "lastUpdatedAt": "2027-01-01T00:00:00.000Z",
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.19.1",
+      "version": "0.20.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-editor",
       "license": "MIT"
     }
@@ -629,7 +636,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.19.1",
+      "version": "0.20.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-selector",
       "license": "MIT"
     }
@@ -652,7 +659,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.19.1",
+      "version": "0.20.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/schema-viewer",
       "license": "MIT"
     }
@@ -698,7 +705,7 @@
     "gristWidgetSdk": {
       "schema": 1,
       "channel": "v0",
-      "version": "0.19.1",
+      "version": "0.20.0",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/signature-pad",
       "license": "MIT"
     }

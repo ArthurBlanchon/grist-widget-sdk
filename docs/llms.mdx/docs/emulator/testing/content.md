@@ -154,6 +154,8 @@ presets.todoList()   // Tasks table with sample rows
 presets.contacts()   // Contacts table with multiple types
 ```
 
+A table without a row shows as empty a second after the widget is ready, as in a real Grist, where no row at first may be rows still to come. A test of an empty table waits longer than Testing Library's default second: `await screen.findByText(/No rows yet/, {}, { timeout: 3000 })`.
+
 Custom fixtures live in your test repo:
 
 ```ts

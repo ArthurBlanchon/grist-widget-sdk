@@ -37,7 +37,7 @@ const doc = (rows: GristReplicaRow[] = SALES, options: Record<string, unknown> =
   widgetOptions: options,
   tables: {
     Sales: {
-      columns: { Month: { type: "Text", label: "Month" }, Revenue: { type: "Numeric", label: "Revenue" }, Costs: { type: "Numeric", label: "Costs" } },
+      columns: { Month: { type: "Text", label: "Month" }, Region: { type: "Text", label: "Region" }, Revenue: { type: "Numeric", label: "Revenue" }, Costs: { type: "Numeric", label: "Costs" } },
       rows,
     },
   },
@@ -103,6 +103,40 @@ describe("Chart builder", () => {
     choose("Total", "count")
     await waitFor(async () => expect((await table()).Jan).toEqual(["2", "1"]))
     expect(emulator.state.widgetOptions).toMatchObject({ aggregate: "count" })
+  })
+
+  it("AC-23 splits one number into a series for each value of the column picked after Group by", async () => {
+    localStorage.clear()
+    const rows = [
+      { id: 1, Month: "Jan", Region: "North", Revenue: 100, Costs: 60 },
+      { id: 2, Month: "Feb", Region: "South", Revenue: 80, Costs: 70 },
+      { id: 3, Month: "Jan", Region: "South", Revenue: 50, Costs: 5 },
+      { id: 4, Month: "Jan", Region: "North", Revenue: 7, Costs: 1 },
+      { id: 5, Month: "Feb", Region: "", Revenue: 2, Costs: 1 },
+    ]
+    const { emulator } = setup({ rows })
+    emulator.setColumnMappings({ Label: "Month", Values: ["Revenue", "Costs"], Series: ["Region"] })
+    await table()
+    // Nothing picked: a series for each mapped number, as before.
+    expect(screen.getByRole("combobox", { name: "Value" })).toHaveValue("")
+    fireEvent.change(screen.getByRole("combobox", { name: "Group by" }), { target: { value: "Region" } })
+    const headers = () => within(screen.getByRole("table", { name: "The chart's data" })).getAllByRole("columnheader").map((h) => h.textContent)
+    await waitFor(() => expect(headers()).toEqual(["Category", "North", "South", "(blank)"]))
+    // The first mapped number, a series without a row in a category has no total there.
+    expect(await table()).toEqual({ Jan: ["107", "50", "—"], Feb: ["—", "80", "2"] })
+    fireEvent.change(screen.getByRole("combobox", { name: "Value" }), { target: { value: "Costs" } })
+    await waitFor(async () => expect(await table()).toEqual({ Jan: ["61", "5", "—"], Feb: ["—", "70", "1"] }))
+    // The total beside the menus is the person's own: the widget's options keep everyone's.
+    fireEvent.change(screen.getByRole("combobox", { name: "Calculation" }), { target: { value: "max" } })
+    await waitFor(async () => expect((await table()).Jan).toEqual(["60", "5", "—"]))
+    expect(headers()).toEqual(["Category", "North, maximum", "South, maximum", "(blank), maximum"])
+    // One number of the mapped ones, unsplit.
+    fireEvent.change(screen.getByRole("combobox", { name: "Group by" }), { target: { value: "" } })
+    await waitFor(() => expect(headers()).toEqual(["Category", "Costs, maximum"]))
+    // A pie's colours are its categories: no series to pick.
+    choose("Chart", "pie")
+    await waitFor(() => expect(screen.queryByRole("combobox", { name: "Group by" })).not.toBeInTheDocument())
+    localStorage.clear()
   })
 
   it("AC-3 names each series after its column, in the theme's chart colours", async () => {

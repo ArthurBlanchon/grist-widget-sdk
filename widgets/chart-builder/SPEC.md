@@ -195,6 +195,12 @@ about 6 KB.
   same numbers in a table, a row for each series and a column for each
   category.
 
+- **AC-25** The chart never asks for full access by itself. Its settings say
+  that the menus offer the mapped columns, and how to give it full access in
+  Grist's panel; once it has it, the menus offer every column of the table,
+  numbers as measures and the others as series or categories, and the
+  settings say so.
+
 ## Standard criteria
 
 The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-criteria.md)).

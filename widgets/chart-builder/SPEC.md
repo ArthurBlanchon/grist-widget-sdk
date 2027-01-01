@@ -71,7 +71,7 @@ about 6 KB.
 ## Acceptance criteria
 
 - **AC-1** Given rows, they are grouped by label, in order of first
-  appearance, and each series is the sum of its numbers in the group. A
+  appearance unless their column has an order of its own (AC-27), and each series is the sum of its numbers in the group. A
   label is its cell as Grist writes it, a reference by what its column
   shows, a date and time by its day on its column's clock. Two rows of the
   other table under one name stay two: "Dupont" and "Dupont (2)".
@@ -207,6 +207,12 @@ about 6 KB.
   small charts have the same categories, series, colours and numbers' axis,
   and one legend under them; past 10 values, the 9 with the most rows and
   "Other". The image of the chart shows the same grid.
+
+- **AC-27** Categories, series and small charts follow their column's own
+  order: dates by day, numbers by size, a Choice column's choices as Grist
+  lists them (with full access, or once kept with the settings), a value that
+  isn't among them after, a blank last. A text or a reference keeps the order
+  of first appearance.
 
 ## Standard criteria
 

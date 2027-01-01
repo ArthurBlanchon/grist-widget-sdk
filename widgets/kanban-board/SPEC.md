@@ -293,7 +293,9 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   which begins in the first open column, at its end when Position is mapped;
   saved, it is the selected card. Not in a read-only document.
   (no test: a button on the row's form; proof: the real-Grist check)
-- **AC-42** Given the board, a menu above it, "One column per", says which
+- **AC-42** Given the board, two menus stand above it after one word, "Group
+  by", as on the Gantt chart: the lanes' (AC-43), then, after a stroke, the
+  columns'. That second menu, "One column per" to a screen reader, says which
   column of the table it has a column for: the one saved in the settings, or
   the mapped Status; a person may pick another for themselves, kept in their
   browser and saved nowhere. It offers the Choice, Reference and Text columns
@@ -301,7 +303,7 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   whether the widget maps it or not. The columns' order, colours, limits and
   hidden ones, set by name in the settings, apply to the columns that bear
   those names.
-- **AC-43** Given the board, a second menu, "Group by", says which column
+- **AC-43** Given the board, the first menu, "Group by", says which column
   groups the cards in lanes: the one saved in the settings, or the mapped
   Lane, or none; a person may pick another for themselves, or "None". It
   never offers the column the board has its columns for. A card still moves

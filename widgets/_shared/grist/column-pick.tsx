@@ -3,7 +3,7 @@
  * column for. `useColumnPick` says which one it is, and reads its cells whatever the section shows or the
  * widget maps; `ColumnPick` is its menu.
  */
-import { use, useCallback, useEffect, useMemo } from "react"
+import { Children, Fragment, use, useCallback, useEffect, useMemo, type ReactNode } from "react"
 
 import { useGrist, type GristCell, type GristColumnInfo } from "grist-widget-sdk"
 
@@ -73,6 +73,29 @@ type ColumnPickProps = Pick<ColumnPicked, "colId" | "columns" | "pick"> & {
   /** No words before the menu, where there is no room: they stay its name. */
   quiet?: boolean
   className?: string
+}
+
+/**
+ * Several menus under one word, the same in every widget: "Group by [Phase] / [Owner]", the first choice then what is
+ * inside it (a chart's rows, a board's columns). Put `<ColumnPick quiet>` in it: each keeps its own name for a screen
+ * reader. In a narrow container (`@container`), the menus alone.
+ */
+export function ColumnPicks({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <div role="group" aria-label={label} className={cn("flex min-w-0 items-center gap-1 text-xs", className)}>
+      <span className="shrink-0 text-muted-foreground @max-3xs:sr-only">{label}</span>
+      {Children.toArray(children).map((menu, i) => (
+        <Fragment key={i}>
+          {i ? (
+            <span aria-hidden="true" className="text-muted-foreground">
+              /
+            </span>
+          ) : null}
+          {menu}
+        </Fragment>
+      ))}
+    </div>
+  )
 }
 
 /** The menu of a picked column: small, for a header or a column's head. */

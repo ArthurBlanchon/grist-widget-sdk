@@ -180,10 +180,10 @@ theme, set by the SDK, about 1 KB.
   (the table's name read in a real Grist: `use-table-name.test.ts`, and the
   preview document)
 
-- **AC-23** Given the chart, two menus stand over the rows' names: "Group by",
-  beside Today, chooses the column whose values make the sections, or none;
-  the rows' own heading, "One row per", the column whose values share a row,
-  or the title's column for a row each. Each offers the table's Text, Choice
+- **AC-23** Given the chart, two menus stand over the rows' names, after one
+  word, "Group by", as on the Kanban board: the first chooses the column whose
+  values make the sections, or none; the second, after a stroke, the column
+  whose values share a row, or the title's column for a row each. Each offers the table's Text, Choice
   and Reference columns, mapped to the widget or not, shown by the section or
   not. A choice there is the person's own, kept in their browser for that
   table: nobody else's chart changes. They start on the columns set in the
@@ -206,6 +206,13 @@ theme, set by the SDK, about 1 KB.
   table is chosen there (option `refShows`, by column id): the groups, the
   rows' names, the form and the search then show that one, in this widget
   alone.
+
+- **AC-25** Given the header's first button, before the title, the list of
+  the rows' names closes, with its menus: the timeline takes its room, and
+  each group's name stays, on its row of the timeline, in view as it scrolls.
+  The same button opens it again. Closed is the person's own, kept in their
+  browser for that table. A bar under the mouse shows that it opens: a hand,
+  and a deeper shade.
 
 ## Standard criteria
 

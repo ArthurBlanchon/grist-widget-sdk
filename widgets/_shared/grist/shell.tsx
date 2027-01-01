@@ -6,7 +6,7 @@
  */
 import type { ComponentProps, ReactNode, Ref } from "react"
 
-import { PlusIcon } from "lucide-react"
+import { PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon } from "lucide-react"
 import { useMessages } from "grist-widget-sdk"
 
 import { messages } from "@shared/grist/messages"
@@ -31,11 +31,13 @@ export function WidgetShell({ bare = false, className, ...props }: ComponentProp
  * `countFirst`: what it counts is read before a title that names it, as one
  * title ("20 Projects"), and the title stays in a narrow section.
  */
-export function WidgetHeader({ title, count, countRef, besideRef, countFirst = false, children }: { title: ReactNode; count?: ReactNode; countRef?: Ref<HTMLParagraphElement>; besideRef?: Ref<HTMLDivElement>; countFirst?: boolean; children?: ReactNode }) {
+export function WidgetHeader({ title, count, countRef, besideRef, leadRef, countFirst = false, children }: { title: ReactNode; count?: ReactNode; countRef?: Ref<HTMLParagraphElement>; besideRef?: Ref<HTMLDivElement>; leadRef?: Ref<HTMLDivElement>; countFirst?: boolean; children?: ReactNode }) {
   const counted = cn("empty:hidden", countFirst ? "font-medium" : "text-xs text-muted-foreground")
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2 text-sm">
       <div className={cn("mr-auto flex min-w-0 items-baseline", countFirst ? "gap-1" : "gap-2")}>
+        {/* Before everything: what opens or closes a part of the heart (the frame's Lead). */}
+        <div ref={leadRef} className="order-first flex items-center self-center empty:hidden" />
         <h1 className={cn("font-medium", countFirst ? "order-last truncate" : "max-sm:has-[~p:not(:empty)]:sr-only")}>{title}</h1>
         <p className={counted}>{count}</p>
         {/* What is put there from elsewhere (the frame's Count) has a place of its own: React keeps `count`'s. */}
@@ -59,6 +61,18 @@ export function NewButton({ children, ...props }: Omit<ComponentProps<typeof But
     <Button size="sm" {...props}>
       <PlusIcon aria-hidden="true" />
       <span className="max-w-48 truncate max-sm:sr-only">{children}</span>
+    </Button>
+  )
+}
+
+/**
+ * The header's first button, where the heart has a side to close (a list beside a timeline): the same sign in every
+ * widget, before the title. `name` says what it does now, for a screen reader and the mouse.
+ */
+export function SideButton({ open, name, ...props }: Omit<ComponentProps<typeof Button>, "size" | "variant" | "children"> & { open: boolean; name: string }) {
+  return (
+    <Button variant="ghost" size="icon-sm" aria-expanded={open} aria-label={name} title={name} {...props}>
+      {open ? <PanelLeftCloseIcon aria-hidden="true" /> : <PanelLeftOpenIcon aria-hidden="true" />}
     </Button>
   )
 }

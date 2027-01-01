@@ -29,7 +29,7 @@ import { Frame } from "@shared/grist/frame-context"
 import { RecordSheet } from "@shared/grist/record-sheet"
 import { useRefShown } from "@shared/grist/ref-shown"
 import { colour, column, defineSettings, formFields, list, number, onOff, shownRefs, type ListItem } from "@shared/grist/settings"
-import { ColumnPick, useColumnPick, type ColumnPicked } from "@shared/grist/column-pick"
+import { ColumnPick, ColumnPicks, useColumnPick, type ColumnPicked } from "@shared/grist/column-pick"
 import type { Row } from "@shared/grist/rows"
 import { settingsView } from "@shared/grist/settings-view"
 import { SlideButton, SlideFit, SlideLegend, SlideMore, SlideScale } from "@shared/grist/slide"
@@ -568,8 +568,11 @@ function Board({ rows, filtering, open, add, options }: Heart<typeof settings.al
     <div className="absolute inset-0 flex flex-col bg-background">
       {/* The person's own two menus, as the Gantt's: what a column is for, what the cards are grouped by. */}
       <div className="@container flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-1.5">
-        <ColumnPick label={t("columnBy")} {...by} />
-        <ColumnPick label={t("groupBy")} none={t("none")} {...group} columns={group.columns.filter((one) => one.colId !== by.colId)} />
+        {/* One word for both, as on the Gantt chart: what makes the lanes, then what a column is for. */}
+        <ColumnPicks label={t("groupBy")}>
+          <ColumnPick quiet label={t("groupBy")} none={t("none")} {...group} columns={group.columns.filter((one) => one.colId !== by.colId)} />
+          <ColumnPick quiet label={t("columnBy")} {...by} />
+        </ColumnPicks>
       </div>
       {/* In the frame's header: the count, then the slide and "New card", after its search and before the settings. */}
       {/* Under a search or a filter, the frame has said "3 of 12". */}

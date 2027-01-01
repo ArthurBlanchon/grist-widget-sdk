@@ -59,7 +59,7 @@ THE HEART GETS
   say("Ana is now under Bea", { Undo: () => write(…) }): a line at the foot
 FROM "@/components/grist/frame"
   <Count>{rows.length} orders</Count>, <Tools>…</Tools>: in the header, after the title; its buttons, before the settings'
-  <Beside>…</Beside>: right after the title, a button that moves the view: "Today"
+  <Beside>…</Beside>: right after the title, a button that moves the view: "Today". <Lead>…</Lead>: before the title, one that closes a side
   <Box row={r} column="Price" />: a cell changed in place. readOnly, or ask={(v) => v === "Sent" && "Send it?"}
   <Thumb row={r} column="Photo" className="size-16" />: its first picture, or a place for one
   useTable("Lines"): any table, this one too, with the above, 3 s late at most. rows: null until read, then all, filter or not
@@ -149,6 +149,12 @@ export const Count = ({ children }: { children: ReactNode }) => {
   return count && createPortal(children, count)
 }
 
+/** At the very start of the header, before its title: a button that opens or closes a part of the heart. */
+export const Lead = ({ children }: { children: ReactNode }) => {
+  const { lead } = use(Frame)!
+  return lead && createPortal(children, lead)
+}
+
 /** Right after the header's title and count: a button of the heart's that moves its view ("Today"), apart from its tools. */
 export const Beside = ({ children }: { children: ReactNode }) => {
   const { beside } = use(Frame)!
@@ -211,6 +217,7 @@ export function WidgetFrame<S>({ title, find = true, skeleton, newRow, empty, se
   const [count, setCount] = useState<HTMLElement | null>(null)
   const [tools, setTools] = useState<HTMLElement | null>(null)
   const [beside, setBeside] = useState<HTMLElement | null>(null)
+  const [lead, setLead] = useState<HTMLElement | null>(null)
   const [held, setHeld] = useState<readonly Held[]>([])
   const { read, follow, again } = useTables()
 
@@ -570,9 +577,9 @@ export function WidgetFrame<S>({ title, find = true, skeleton, newRow, empty, se
   const { rows: kept, ...found } = useRowFind({ rows, columns: allRows ? whole.get(own)!.source.columns : columns, text: (row, column) => mine.text(from(row, column), column), from })
   const [through, filtering] = find ? [kept, found.found.filtering] : [rows, false]
   return (
-    <Frame value={{ count, tools, beside, follow, table: (tableId) => tableOf(at(tableId)), own, text, nameOf, put, putOrAsk, say: setNote, ask, refuse, list, refs, shows }}>
+    <Frame value={{ count, tools, beside, lead, follow, table: (tableId) => tableOf(at(tableId)), own, text, nameOf, put, putOrAsk, say: setNote, ask, refuse, list, refs, shows }}>
       <WidgetShell bare className="text-sm" aria-busy={(!w.records || !main.source.columns.size) && !known.error}>
-        <WidgetHeader title={title ?? tableName} countFirst={title === undefined} countRef={setCount} besideRef={setBeside} count={filtering ? f("shownOf", { shown: through.length, n: rows.length }) : null}>
+        <WidgetHeader title={title ?? tableName} countFirst={title === undefined} countRef={setCount} besideRef={setBeside} leadRef={setLead} count={filtering ? f("shownOf", { shown: through.length, n: rows.length }) : null}>
           {find ? <SearchAndFilter {...found} /> : null}
           <div ref={setTools} className="contents" />
           {newRow && !w.readOnly && w.records && main.source.columns.size ? <NewButton onClick={() => void tableOf(main).add()}>{newRow === true ? t("addTo", { table: tableName }) : newRow}</NewButton> : null}

@@ -12,6 +12,7 @@ export type FrameValue = {
   count: HTMLElement | null
   tools: HTMLElement | null
   beside: HTMLElement | null
+  lead: HTMLElement | null
   follow: (tableId: string) => () => void
   table: (tableId: string) => Table
   /** The section's table. */

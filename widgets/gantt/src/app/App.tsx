@@ -5,7 +5,7 @@ import { defineGristWidget, gristCellText, gristErrorText, useMessages, useWidge
 
 import { firstScreen } from "@shared/grist/first-screen"
 import { findMessages } from "@shared/grist/find-messages"
-import { Beside, Count, Tools, WidgetFrame, type Heart, type Row } from "@shared/grist/frame"
+import { Beside, Count, Lead, Tools, WidgetFrame, type Heart, type Row } from "@shared/grist/frame"
 import { Frame } from "@shared/grist/frame-context"
 import { RecordSheet } from "@shared/grist/record-sheet"
 import { guess } from "./guess"
@@ -29,10 +29,11 @@ import {
 } from "@shared/kibo-ui/gantt"
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
-import { ColumnPick, useColumnPick } from "@shared/grist/column-pick"
+import { ColumnPick, ColumnPicks, useColumnPick } from "@shared/grist/column-pick"
+import { useRemembered } from "@shared/grist/find"
 import { choice, column, defineSettings, formFields, shownRefs } from "@shared/grist/settings"
 import { settingsView, useForNow } from "@shared/grist/settings-view"
-import { WidgetNote } from "@shared/grist/shell"
+import { SideButton, WidgetNote } from "@shared/grist/shell"
 import { SlideButton } from "@shared/grist/slide"
 import { slideMessages } from "@shared/grist/slide-messages"
 
@@ -65,6 +66,9 @@ const SCALES = ["daily", "weekly", "monthly"] as const satisfies readonly Range[
 type Scale = (typeof SCALES)[number]
 const DATES = ["none", "below", "after"] as const satisfies readonly GanttDates[]
 
+const isClosed = (saved: unknown) => saved === true
+const isOpen = (closed: boolean) => !closed
+
 const titleOf = (row: Row) => gristCellText(row.cells.Title!).trim()
 
 export default function App() {
@@ -77,7 +81,9 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
   const t = useMessages(messages)
   const f = useMessages(findMessages)
   const s = useMessages(slideMessages)
-  const { putOrAsk, say } = use(Frame)!
+  const { putOrAsk, say, own } = use(Frame)!
+  // The list of the rows' names, closed by a person for themselves: the timeline takes its room, and the groups' names stay.
+  const [closed, setClosed] = useRemembered(own ? `grist-widgets${location.pathname}gantt-list/${own}` : null, isClosed, isOpen)
   const [error, setError] = useState<string | null>(null)
   const locale = useWidgetLanguage()
   const number = useMemo(() => new Intl.NumberFormat(locale), [locale])
@@ -153,6 +159,10 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
     <div className="absolute inset-0 flex flex-col">
       {/* Before the table's name, "20 Projects": how many of its rows are on the chart. Under a search or a filter, the frame has said "3 of 20". */}
       <Count>{filtering ? "" : number.format(tasks.length)}</Count>
+      {/* Before the title: closes the list of the rows' names and its menus, or opens it again. */}
+      <Lead>
+        <SideButton open={!closed} name={t(closed ? "openList" : "closeList")} onClick={() => setClosed(!closed)} />
+      </Lead>
       <Tools>
         {skipped ? <span className="text-xs text-muted-foreground">{t("skipped", { n: skipped })}</span> : null}
         <div className="flex items-center gap-1 rounded-lg border p-0.5" role="group" aria-label={t("scale")}>
@@ -208,16 +218,22 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
         <WidgetNote>{filtering ? f("noMatch") : t("empty", { table: tableName })}</WidgetNote>
       ) : (
         <div className="min-h-0 flex-1">
-          <GanttProvider range={scale} dates={options.dates} {...span(tasks)} locale={locale === "fr" ? fr : undefined} labels={labels}>
+          <GanttProvider range={scale} dates={options.dates} sidebar={!closed} {...span(tasks)} locale={locale === "fr" ? fr : undefined} labels={labels}>
             {/* In the page's header, right after its title. */}
             <Beside>
               <GanttTodayButton />
             </Beside>
+            {closed ? null : (
             <GanttSidebar
               today={false}
-              tools={<ColumnPick label={t("groupBy")} none={t("ungrouped")} {...group} />}
-              // Its rows' name is the menu that chooses them: one for each title, or for each value of a column.
-              label={<ColumnPick label={t("rowBy")} none={titleLabel} {...line} columns={line.columns.filter((one) => one.colId !== columns.get("Title")?.colId)} />}
+              // One word for both, as on the board: what makes the sections, then what shares a row in them.
+              tools={
+                <ColumnPicks label={t("groupBy")}>
+                  <ColumnPick quiet label={t("groupBy")} none={t("ungrouped")} {...group} />
+                  <ColumnPick quiet label={t("rowBy")} none={titleLabel} {...line} columns={line.columns.filter((one) => one.colId !== columns.get("Title")?.colId)} />
+                </ColumnPicks>
+              }
+              label={rowsLabel}
               durationLabel={t("duration")}
             >
               <GanttVirtualRows rows={virtualRows}>
@@ -231,6 +247,7 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
                 }}
               </GanttVirtualRows>
             </GanttSidebar>
+            )}
             <GanttTimeline>
               <GanttHeader />
               <GanttToday />
@@ -238,7 +255,7 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
                 <GanttVirtualRows rows={virtualRows}>
                   {(i, view) => {
                     const row = rows[i]!
-                    return row.kind === "group" ? <GanttFeatureListGroupHeader /> : <GanttFeatureRow features={row.sequence.features} onTake={take} onMove={move} onOpen={show} visible={view} />
+                    return row.kind === "group" ? <GanttFeatureListGroupHeader name={closed ? row.group.name : undefined} /> : <GanttFeatureRow features={row.sequence.features} onTake={take} onMove={move} onOpen={show} visible={view} />
                   }}
                 </GanttVirtualRows>
               </GanttFeatureList>

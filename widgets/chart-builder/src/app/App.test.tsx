@@ -121,7 +121,7 @@ describe("Chart builder", () => {
     const headers = () => within(screen.getByRole("table", { name: "The chart's data" })).getAllByRole("columnheader").map((h) => h.textContent)
     // Nothing picked: a series for each mapped number, as before.
     expect(screen.getByRole("combobox", { name: "Measure" })).toHaveValue("")
-    expect(within(screen.getByRole("combobox", { name: "Measure" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["All numbers", "Count", "Sum of Revenue", "Sum of Costs", "Average of Revenue", "Average of Costs", "Minimum of Revenue", "Minimum of Costs", "Maximum of Revenue", "Maximum of Costs"])
+    expect(within(screen.getByRole("combobox", { name: "Measure" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["Revenue and Costs", "Count", "Sum of Revenue", "Sum of Costs", "Average of Revenue", "Average of Costs", "Minimum of Revenue", "Minimum of Costs", "Maximum of Revenue", "Maximum of Costs"])
     pick("Series", "Region")
     await waitFor(() => expect(headers()).toEqual(["Category", "North", "South", "(blank)"]))
     // The first mapped number, as the settings total it; a series without a row in a category has no total there.
@@ -130,6 +130,8 @@ describe("Chart builder", () => {
     pick("Measure", "max:Costs")
     await waitFor(async () => expect(await table()).toEqual({ Jan: ["60", "5", "—"], Feb: ["—", "70", "1"] }))
     expect(headers()).toEqual(["Category", "North, maximum", "South, maximum", "(blank), maximum"])
+    // Every mapped number stays in the menu once nothing splits them.
+    expect(within(screen.getByRole("combobox", { name: "Measure" })).queryByRole("option", { name: "Revenue and Costs" })).not.toBeInTheDocument()
     // The rows, counted.
     pick("Measure", "count")
     await waitFor(async () => expect(await table()).toEqual({ Jan: ["2", "1", "—"], Feb: ["—", "1", "1"] }))
@@ -138,6 +140,7 @@ describe("Chart builder", () => {
     pick("Horizontal axis", "Region")
     await waitFor(async () => expect(await table()).toEqual({ North: ["2"], South: ["2"], "(blank)": ["1"] }))
     expect(headers()).toEqual(["Category", "Count"])
+    expect(within(screen.getByRole("combobox", { name: "Measure" })).getByRole("option", { name: "Revenue and Costs" })).toBeInTheDocument()
     expect(within(screen.getByRole("combobox", { name: "Series" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["None", "Month"])
     // A pivot table, picked beside the title: a row for each series, a column for each category.
     pick("Series", "Month")

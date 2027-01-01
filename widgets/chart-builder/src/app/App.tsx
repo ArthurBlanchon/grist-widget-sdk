@@ -160,6 +160,10 @@ export default function App() {
   const rowCount = pickedMeasure === "count"
   const one = MEASURES.find((fn) => fn === pickedFn) && (numberCols.includes(pickedCol!) || ((pickedFn === "min" || pickedFn === "max") && ranked.includes(pickedCol!))) ? { fn: pickedFn as Aggregate, col: pickedCol! } : null
   const every = !rowCount && !one && !by && kind !== "pie" && kind !== "scatter" && valueCols.length > 1
+  // Every mapped number stays in the menu under their names, to come back to: "Days, Budget and Load", two then how many more past three.
+  const canBeEvery = !by && kind !== "pie" && kind !== "scatter" && valueCols.length > 1
+  const list = new Intl.ListFormat(locale, { type: "conjunction" })
+  const everyName = valueCols.length > 3 ? t("andMore", { names: valueCols.slice(0, 2).map(nameOfCol).join(", "), n: valueCols.length - 2 }) : list.format(valueCols.map(nameOfCol))
   const fn = rowCount ? "sum" : (one?.fn ?? saved)
   const value = rowCount || every ? null : (one?.col ?? valueCols[0] ?? null)
   const charted = every ? valueCols : value === null ? [] : [value]
@@ -337,7 +341,7 @@ export default function App() {
           <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5">
             <ColumnPicks label={t("groupY")}>
               {kind === "pie" ? null : <ColumnPick quiet label={t("series")} none={t("noSeries")} colId={by} columns={pool.filter((one) => one.colId !== x && one.colId !== facet)} pick={(to) => setBy(to ?? "")} />}
-              <ColumnPick quiet label={t("measure")} none={every ? t("allValues") : undefined} colId={measure} columns={measures} pick={(to) => setMeasure(to ?? "")} />
+              <ColumnPick quiet label={t("measure")} none={canBeEvery ? everyName : undefined} colId={measure} columns={measures} pick={(to) => setMeasure(to ?? "")} />
             </ColumnPicks>
             <ColumnPicks label={t("groupX")}>
               <ColumnPick quiet label={t("facet")} none={t("noSeries")} colId={facet} columns={pool.filter((one) => one.colId !== x && one.colId !== by)} pick={(to) => setFacet(to ?? "")} />

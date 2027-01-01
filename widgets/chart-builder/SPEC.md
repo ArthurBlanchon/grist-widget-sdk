@@ -185,8 +185,9 @@ about 6 KB.
   of that column's values, in order of first appearance, "(blank)" for the rows
   without one; past 10, the 9 with the most rows and "Other". The measure is
   the rows' count, or the sum, average, minimum or maximum of one Values
-  column ("Sum of Budget"); "All numbers", while nothing splits them, is every
-  Values column as the settings total them, and where it starts. A pie has no
+  column ("Sum of Budget"); while nothing splits them, the menu also has every
+  Values column at once, under their names ("Days, Budget and Load", two then
+  how many more past three), as the settings total them: where it starts. A pie has no
   series. The three are the person's own, kept in their browser, never in the
   widget's options.
 

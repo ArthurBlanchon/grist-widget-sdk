@@ -22,8 +22,9 @@ type Said = (d: Datum) => { key: string; name: string; value: string; colour: st
 /**
  * `text` writes the axis. The legend leaves the chart's bottom corners free, for a button. Given a `choice`, each category is a button.
  * One of several charts side by side takes the `domain` they share for its numbers' axis, and can leave the `legend` to one said for all.
+ * `ticks` are the only numbers the axis names: the places of a column's choices.
  */
-export function ChartView({ kind, data, series, text, choice, domain, legend: withLegend = true, className }: { kind: ChartKind; data: Datum[]; series: Series[]; text: (value: number) => string; choice?: Choice; domain?: readonly [number, number]; legend?: boolean; className?: string }) {
+export function ChartView({ kind, data, series, text, choice, domain, ticks, legend: withLegend = true, className }: { kind: ChartKind; data: Datum[]; series: Series[]; text: (value: number) => string; choice?: Choice; domain?: readonly [number, number]; ticks?: readonly number[]; legend?: boolean; className?: string }) {
   const t = useMessages(chartMessages)
   const config: ChartConfig = Object.fromEntries(series.map((s, i) => [s.key, { label: s.name, color: chartColour(i) }]))
   const valueOf = (d: Datum, s: Series) => (d[s.key] === null ? "—" : s.text(Number(d[s.key])))
@@ -70,7 +71,7 @@ export function ChartView({ kind, data, series, text, choice, domain, legend: wi
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       <ChartContainer config={config} className="aspect-auto min-h-0 w-full flex-1" data-kind={kind}>
-        {chart({ kind, data: drawn, series, text, said, lying, domain, choose: choice?.choose, marks: choice && <Marks kind={kind} data={drawn} lying={lying} said={said} {...choice} /> })}
+        {chart({ kind, data: drawn, series, text, said, lying, domain, ticks, choose: choice?.choose, marks: choice && <Marks kind={kind} data={drawn} lying={lying} said={said} {...choice} /> })}
       </ChartContainer>
       {/* The table below says it to a screen reader. */}
       {withLegend ? (
@@ -123,7 +124,7 @@ function slicesOf(data: Datum[]) {
   return data.map((d) => ({ ...d, fill: Number(d.s0) > 0 ? sliceColour(drawn++) : "none" }))
 }
 
-function chart({ kind, data, series, text, said, lying, domain, choose, marks }: { kind: ChartKind; data: Datum[]; series: Series[]; text: (value: number) => string; said: Said; lying: boolean; domain?: readonly [number, number]; choose?: Choice["choose"]; marks: ReactNode }) {
+function chart({ kind, data, series, text, said, lying, domain, ticks, choose, marks }: { kind: ChartKind; data: Datum[]; series: Series[]; text: (value: number) => string; said: Said; lying: boolean; domain?: readonly [number, number]; ticks?: readonly number[]; choose?: Choice["choose"]; marks: ReactNode }) {
   const tooltip = <Tooltip content={({ active, label, payload }) => (active && payload[0] ? <Pointed name={label} said={said(payload[0].payload as Datum)} /> : null)} />
   // Recharts' own keyboard moves the tooltip, and shows no focus.
   const own = { accessibilityLayer: !marks }
@@ -154,7 +155,7 @@ function chart({ kind, data, series, text, said, lying, domain, choose, marks }:
   }
   const bars = kind === "bar" || kind === "stacked"
   const few = data.length <= MAX_CATEGORIES
-  const numbers = { type: "number", tickLine: false, axisLine: false, tickFormatter: text, ...(domain ? { domain: [...domain] } : null) } as const
+  const numbers = { type: "number", tickLine: false, axisLine: false, tickFormatter: text, ...(domain ? { domain: [...domain] } : null), ...(ticks ? { ticks: [...ticks], interval: 0 } : null) } as const
   // A bar chart draws lines too, each category in a band of its own; Recharts keeps areas out of it.
   const Chart = kind === "area" ? ComposedChart : BarChart
   return (

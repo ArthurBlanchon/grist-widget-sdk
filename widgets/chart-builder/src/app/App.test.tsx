@@ -183,6 +183,28 @@ describe("Chart builder", () => {
     expect(labels([row("b", [1]), row("a", [1])])).toEqual(["b", "a"])
   })
 
+  it("AC-28 charts a Choice column by the place of its choices, its lowest or highest alone, with full access", async () => {
+    localStorage.clear()
+    const rows = [
+      { id: 1, Month: "Jan", Stage: "Doing", Revenue: 1 },
+      { id: 2, Month: "Jan", Stage: "Done", Revenue: 1 },
+      { id: 3, Month: "Feb", Stage: "To do", Revenue: 1 },
+      { id: 4, Month: "Feb", Stage: "Gone", Revenue: 1 },
+    ]
+    const document = doc(rows)
+    document.tables.Sales!.columns!.Stage = { type: "Choice", label: "Stage", widgetOptions: { choices: ["To do", "Doing", "Done"] } }
+    const { emulator } = renderWithGrist(<App />, { widget, emulator: { document, widgetInteraction: { access_level: "full" } } })
+    emulator.setColumnMappings({ Label: "Month", Values: ["Revenue"] })
+    const measure = await screen.findByRole("combobox", { name: "Measure" })
+    await waitFor(() => expect(within(measure).getAllByRole("option").map((o) => o.textContent).filter((name) => name!.includes("Stage"))).toEqual(["Minimum of Stage", "Maximum of Stage"]))
+    fireEvent.change(measure, { target: { value: "max:Stage" } })
+    // A value that isn't one of the column's choices has no place.
+    await waitFor(async () => expect(await table()).toEqual({ Jan: ["Done"], Feb: ["To do"] }))
+    fireEvent.change(measure, { target: { value: "min:Stage" } })
+    await waitFor(async () => expect(await table()).toEqual({ Jan: ["Doing"], Feb: ["To do"] }))
+    localStorage.clear()
+  })
+
   it("AC-25 offers every column of the table with full access, and says in the settings how to give it", async () => {
     localStorage.clear()
     const rows = [

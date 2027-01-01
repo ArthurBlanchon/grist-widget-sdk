@@ -207,7 +207,9 @@ about 6 KB.
   grid, each under its value's name; the second is the horizontal axis. The
   small charts have the same categories, series, colours and numbers' axis,
   and one legend under them; past 10 values, the 9 with the most rows and
-  "Other". The image of the chart shows the same grid.
+  "Other". The grid has as few rows as its width takes, each as full as the
+  others: four charts are two and two, never three and one. The image of the
+  chart shows the same grid.
 
 - **AC-27** Categories, series and small charts follow their column's own
   order: dates by day, numbers by size, a Choice column's choices as Grist

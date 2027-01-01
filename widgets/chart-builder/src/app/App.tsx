@@ -45,7 +45,38 @@ export const settings = defineSettings(messages, {
   aggregate: choice({ label: "aggregate", of: AGGREGATES, default: "sum" }),
 })
 
-export const Settings = settingsView(settings)
+const SavedSettings = settingsView(settings)
+
+/** Every row of the table with every column, by its id: what full access lets the menus offer. Null below it. */
+function useWhole({ fetchRows, currentTableId: tableId, records }: Pick<ReturnType<typeof widget.useGrist>, "fetchRows" | "currentTableId" | "records">) {
+  const [whole, setWhole] = useState<ReadonlyMap<number, Readonly<Record<string, GristCell>>> | null>(null)
+  useEffect(() => {
+    if (!tableId) return
+    let live = true
+    fetchRows(tableId).then(
+      (rows) => live && setWhole(new Map(rows.map((r) => [r.id, r.cells]))),
+      () => live && setWhole(null),
+    )
+    return () => {
+      live = false
+    }
+  }, [fetchRows, tableId, records])
+  return whole
+}
+
+/** The settings, and what full access would add: asked for there, never by itself. */
+export function Settings() {
+  const t = useMessages(messages)
+  const full = useWhole(widget.useGrist()) !== null
+  return (
+    <div className="flex max-w-md flex-col gap-3 text-sm">
+      <SavedSettings />
+      <p role="note" className="border-t pt-3 text-xs text-muted-foreground">
+        {t(full ? "accessFull" : "accessAsk")}
+      </p>
+    </div>
+  )
+}
 
 /** What a chart takes to be drawn for good (Recharts' animation), in milliseconds. */
 const SLIDE_SETTLES = 1800
@@ -103,14 +134,19 @@ export default function App() {
   // What can make the categories or split the chart: the columns mapped for either, which are all the widget reads of the table below full access.
   const mappedSeries = w.mappings.Series
   const seriesCols = Array.isArray(mappedSeries) ? mappedSeries : mappedSeries ? [mappedSeries] : []
-  const pool = [...new Set([labelCol, ...seriesCols])].filter(Boolean).map((col) => ({ colId: col, label: nameOfCol(col) }))
+  // With full access, every column of the table, read whole: the numbers are measures, the others make groups.
+  const whole = useWhole(w)
+  const tableCols = whole && columns.size ? [...columns.values()].filter((one) => one.type && one.type !== "Attachments" && one.type !== "ManualSortPos") : []
+  const isNumber = (one: GristColumnInfo) => one.type === "Numeric" || one.type === "Int"
+  const pool = [...new Set([labelCol, ...seriesCols, ...tableCols.filter((one) => !isNumber(one)).map((one) => one.colId)])].filter(Boolean).map((col) => ({ colId: col, label: nameOfCol(col) }))
+  const numberCols = [...new Set([...valueCols, ...tableCols.filter(isNumber).map((one) => one.colId)])]
   const x = pool.find((one) => one.colId === pickedX)?.colId ?? labelCol
   // A pie's colours are its categories: nothing is left to tell series apart.
   const by = kind === "pie" ? null : (pool.find((one) => one.colId === pickedBy && one.colId !== x)?.colId ?? null)
   // The measure: the rows' count, or what a calculation makes of one mapped number. Unsplit and unpicked, every mapped number, as the settings total them.
   const [, pickedFn, pickedCol] = /^(\w+):(.+)$/.exec(pickedMeasure ?? "") ?? []
   const rowCount = pickedMeasure === "count"
-  const one = MEASURES.find((fn) => fn === pickedFn) && valueCols.includes(pickedCol!) ? { fn: pickedFn as Aggregate, col: pickedCol! } : null
+  const one = MEASURES.find((fn) => fn === pickedFn) && numberCols.includes(pickedCol!) ? { fn: pickedFn as Aggregate, col: pickedCol! } : null
   const every = !rowCount && !one && !by && kind !== "pie" && valueCols.length > 1
   const fn = rowCount ? "sum" : (one?.fn ?? saved)
   const value = rowCount || every ? null : (one?.col ?? valueCols[0] ?? null)
@@ -118,10 +154,12 @@ export default function App() {
   const measure = rowCount || (!one && !every && saved === "count") ? "count" : value === null ? null : `${fn}:${value}`
   const measures = [
     { colId: "count", label: t("count") },
-    ...MEASURES.flatMap((fn) => valueCols.map((col) => ({ colId: `${fn}:${col}`, label: t(/^[aeiouyh]/i.test(nameOfCol(col).normalize("NFD")) ? "ofVowel" : "ofColumn", { fn: t(fn), column: nameOfCol(col) }) }))),
+    ...MEASURES.flatMap((fn) => numberCols.map((col) => ({ colId: `${fn}:${col}`, label: t(/^[aeiouyh]/i.test(nameOfCol(col).normalize("NFD")) ? "ofVowel" : "ofColumn", { fn: t(fn), column: nameOfCol(col) }) }))),
   ]
-  /** A row's cell in a column of the pool. */
-  const cellIn = (r: { cells: { Label: GristCell; Series?: readonly GristCell[] } }, col: string) => (col === labelCol ? r.cells.Label : (r.cells.Series?.[seriesCols.indexOf(col)] ?? NO_NUMBER))
+  /** A row's cell in a column of the pool, or in a number's. */
+  type Mapped = { id: number; cells: { Label: GristCell; Values: readonly GristCell[]; Series?: readonly GristCell[] } }
+  const cellIn = (r: Mapped, col: string) => (col === labelCol ? r.cells.Label : (r.cells.Series?.[seriesCols.indexOf(col)] ?? whole?.get(r.id)?.[col] ?? NO_NUMBER))
+  const numberIn = (r: Mapped, col: string) => r.cells.Values[valueCols.indexOf(col)] ?? whole?.get(r.id)?.[col] ?? NO_NUMBER
 
   // Nobody should read an average or a count as a total: the series says it, wherever its name is.
   const computed = fn === "sum" ? "" : `, ${t(fn).toLocaleLowerCase(locale)}`
@@ -162,7 +200,7 @@ export default function App() {
     textOf: (r) => gristCellText(r.cells.Label, columns.get(labelCol)),
   })
   const shown = found.filtering ? all.filter(matches) : all
-  const numbers = shown.map((r) => (rowCount ? [ONE] : every ? r.cells.Values : [r.cells.Values[valueCols.indexOf(value!)] ?? NO_NUMBER]))
+  const numbers = shown.map((r) => (rowCount ? [ONE] : every ? r.cells.Values : [numberIn(r, value!)]))
   const split = by ? seriesBy(shown.map((r) => cellIn(r, by)), g) : null
   // Split, a row's number is its series', and the other series have none from it.
   const rows = shown.map((r, n) => ({ id: r.id, label: cellIn(r, x), values: split ? split.names.map((_, i) => (i === split.at[n] ? numbers[n]![0]! : NO_NUMBER)) : numbers[n]! }))

@@ -150,6 +150,30 @@ describe("Chart builder", () => {
     localStorage.clear()
   })
 
+  it("AC-25 offers every column of the table with full access, and says in the settings how to give it", async () => {
+    localStorage.clear()
+    const rows = [
+      { id: 1, Month: "Jan", Region: "North", Revenue: 100, Costs: 60 },
+      { id: 2, Month: "Feb", Region: "South", Revenue: 80, Costs: 70 },
+      { id: 3, Month: "Jan", Region: "South", Revenue: 50, Costs: 5 },
+    ]
+    const options = (menu: string) => within(screen.getByRole("combobox", { name: menu })).getAllByRole("option").map((o) => o.textContent)
+    // Below full access: the mapped columns, and the settings say what more there could be.
+    const below = setup({ rows, values: ["Revenue"] })
+    await table()
+    expect(options("Horizontal axis")).toEqual(["Month"])
+    expect(screen.getByRole("note")).toHaveTextContent("give the widget full access")
+    below.unmount()
+    setup({ rows, values: ["Revenue"], access: "full" })
+    await waitFor(() => expect(options("Horizontal axis")).toEqual(["Month", "Region"]))
+    expect(options("Measure")).toContain("Sum of Costs")
+    expect(screen.getByRole("note")).toHaveTextContent("has full access")
+    fireEvent.change(screen.getByRole("combobox", { name: "Horizontal axis" }), { target: { value: "Region" } })
+    fireEvent.change(screen.getByRole("combobox", { name: "Measure" }), { target: { value: "sum:Costs" } })
+    await waitFor(async () => expect(await table()).toEqual({ North: ["60"], South: ["75"] }))
+    localStorage.clear()
+  })
+
   it("AC-3 names each series after its column, in the theme's chart colours", async () => {
     const { container } = setup()
     const t = await screen.findByRole("table", { name: "The chart's data" })

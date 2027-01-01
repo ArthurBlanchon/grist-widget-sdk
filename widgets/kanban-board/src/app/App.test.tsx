@@ -766,6 +766,15 @@ describe("Kanban board", () => {
     expect(screen.getByRole("combobox", { name: "One column per" })).toHaveValue("Priority")
   })
 
+  it("AC-42 keeps the columns of a mapped Status that a formula fills, as a board made before has them", async () => {
+    setupFields({}, false, (doc) => Object.assign(doc.tables.Table1!.columns!.Status!, { isFormula: true, formula: "$Priority and 'Doing'" }))
+    await card(/Book the room/)
+    expect(columnNames()).toEqual(["To do", "Doing", "Review", "Done"])
+    const menu = screen.getByRole("combobox", { name: "One column per" })
+    expect(menu).toHaveValue("Status")
+    expect([...menu.querySelectorAll("option")].map((o) => o.textContent)).toContain("Status")
+  })
+
   it("AC-43 groups the cards by the column a person picks, or by none, and a card still moves within its group", async () => {
     const { emulator } = setupLanes()
     await card(/Call Acme/)

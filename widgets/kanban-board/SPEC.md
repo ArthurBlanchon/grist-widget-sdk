@@ -299,7 +299,7 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   column of the table it has a column for: the one saved in the settings, or
   the mapped Status; a person may pick another for themselves, kept in their
   browser and saved nowhere. It offers the Choice, Reference and Text columns
-  that no formula fills. A move, and "Add a card", write the column picked,
+  that no formula fills, and the mapped Status whatever fills it. A move, and "Add a card", write the column picked,
   whether the widget maps it or not. The columns' order, colours, limits and
   hidden ones, set by name in the settings, apply to the columns that bear
   those names.

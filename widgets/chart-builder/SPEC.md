@@ -30,6 +30,7 @@ Charts use shadcn's chart component (Recharts, MIT) in
 | --- | --- | --- | --- |
 | Label | Any | yes | the categories: rows with the same label are one point of the chart |
 | Values | Numeric or Int, several columns | yes | the numbers charted, a series each, named after their column |
+| Series | Any, several columns | no | what the "Group by" menu offers: a number is split into a series for each value of the one picked |
 
 ## Access
 
@@ -74,8 +75,8 @@ about 6 KB.
   label is its cell as Grist writes it, a reference by what its column
   shows, a date and time by its day on its column's clock. Two rows of the
   other table under one name stay two: "Dupont" and "Dupont (2)".
-- **AC-2** Given a total chosen in the settings, a series is the average or
-  the count of its numbers instead of their sum.
+- **AC-2** Given a total chosen in the settings, a series is the average, the
+  count, the smallest or the largest of its numbers instead of their sum.
 - **AC-3** Given several Values columns, each is a series named after its
   column (its label in Grist with full access, else the one kept with the
   widget's settings the last time it had that access, else its id,
@@ -175,6 +176,17 @@ about 6 KB.
   With full access, the section's other choice, reference and date columns
   filter too. The header says how many rows of how many are charted. Both are
   the person's own, kept in their browser, never in the widget's options.
+
+- **AC-23** Above the chart, "Group by [series] / [value]" and a calculation
+  say what it is of, as the Gantt's and the board's menus do. The first menu
+  offers "None" and the Series columns: with one picked, the chart is of one
+  number, a series for each of that column's values, in order of first
+  appearance, "(blank)" for the rows without one; past 10, the 9 with the most
+  rows and "Other". The second offers the Values columns, and "All numbers"
+  while nothing splits them. The third is the sum, average, count, minimum or
+  maximum of a group's numbers, and starts on the settings' total. A pie has
+  the value and the calculation only. The three are the person's own, kept in
+  their browser, never in the widget's options.
 
 ## Standard criteria
 

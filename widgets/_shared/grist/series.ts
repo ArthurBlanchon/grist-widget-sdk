@@ -2,8 +2,8 @@
 
 import { gristCellText, type GristCell } from "grist-widget-sdk"
 
-export type Aggregate = "sum" | "average" | "count"
-export const AGGREGATES: readonly Aggregate[] = ["sum", "average", "count"]
+export type Aggregate = "sum" | "average" | "count" | "min" | "max"
+export const AGGREGATES: readonly Aggregate[] = ["sum", "average", "count", "min", "max"]
 
 export type ChartKind = "bar" | "stacked" | "line" | "area" | "combined" | "pie" | "radar"
 export const KINDS: readonly ChartKind[] = ["bar", "stacked", "line", "area", "combined", "pie", "radar"]
@@ -37,6 +37,7 @@ function totalOf(cells: readonly GristCell[], fn: Aggregate): number | null {
   const numbers = cells.flatMap((cell) => (cell.kind === "number" ? cell.value : []))
   if (fn === "count") return numbers.length
   if (!numbers.length) return null
+  if (fn === "min" || fn === "max") return numbers.reduce((a, b) => ((fn === "min" ? b < a : b > a) ? b : a))
   const sum = numbers.reduce((a, b) => a + b, 0)
   return fn === "average" ? sum / numbers.length : sum
 }
@@ -47,6 +48,33 @@ export const MAX_CATEGORIES = 30
 export const MAX_SLICES = 6
 /** The points a chart of ordered categories (dates, numbers, a line) shows at most: past it, neighbours are put together. */
 export const MAX_POINTS = 120
+
+/** The series a column's values make at most: past it, those with the fewest rows are one "Other". */
+export const MAX_SERIES = 10
+
+/**
+ * The series a column splits a chart into, one for each of its values, in order of first appearance: their names,
+ * and which one each row is in. A row without the cell is in "(blank)". Past `MAX_SERIES`, the values with the
+ * most rows keep a series, the others share a last one, "Other".
+ */
+export function seriesBy(cells: readonly (GristCell | undefined)[], name: (key: "blank" | "other") => string): { names: string[]; at: number[] } {
+  const keys = cells.map((cell) => (cell ? keyOf(cell) : ""))
+  const rows = new Map<string, number>()
+  const first = new Map<string, GristCell | undefined>()
+  keys.forEach((key, n) => {
+    rows.set(key, (rows.get(key) ?? 0) + 1)
+    if (!first.has(key)) first.set(key, cells[n])
+  })
+  let kept = [...first.keys()]
+  const over = kept.length > MAX_SERIES
+  if (over) {
+    const most = new Set([...kept].sort((a, b) => rows.get(b)! - rows.get(a)!).slice(0, MAX_SERIES - 1))
+    kept = kept.filter((key) => most.has(key))
+  }
+  const index = new Map(kept.map((key, i) => [key, i]))
+  const names = apart(kept.map((key) => (first.get(key) && nameOf(first.get(key)!)) || name("blank")))
+  return { names: over ? [...names, name("other")] : names, at: keys.map((key) => index.get(key) ?? kept.length) }
+}
 
 type Row = { label: GristCell; values: readonly GristCell[] }
 /** A category: its name, its rows, and what stays its own when its name changes ("Dupont (2)", left alone, is "Dupont"), if anything does. */

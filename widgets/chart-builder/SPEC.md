@@ -190,6 +190,11 @@ about 6 KB.
   series. The three are the person's own, kept in their browser, never in the
   widget's options.
 
+- **AC-24** Beside the title, a menu picks the chart's format, the person's
+  own too; the settings' is where everyone starts. "Pivot table" writes the
+  same numbers in a table, a row for each series and a column for each
+  category.
+
 ## Standard criteria
 
 The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-criteria.md)).

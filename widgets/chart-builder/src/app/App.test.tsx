@@ -105,7 +105,7 @@ describe("Chart builder", () => {
     expect(emulator.state.widgetOptions).toMatchObject({ aggregate: "count" })
   })
 
-  it("AC-23 Group Y picks the series and the measure, Group X the categories", async () => {
+  it("AC-23, AC-24 Group Y picks the series and the measure, Group X the categories, a menu beside the title the format", async () => {
     localStorage.clear()
     const rows = [
       { id: 1, Month: "Jan", Region: "North", Revenue: 100, Costs: 60 },
@@ -139,8 +139,13 @@ describe("Chart builder", () => {
     await waitFor(async () => expect(await table()).toEqual({ North: ["2"], South: ["2"], "(blank)": ["1"] }))
     expect(headers()).toEqual(["Category", "Count"])
     expect(within(screen.getByRole("combobox", { name: "Series" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["None", "Month"])
+    // A pivot table, picked beside the title: a row for each series, a column for each category.
+    pick("Series", "Month")
+    pick("Format", "table")
+    await waitFor(async () => expect(await table()).toEqual({ Jan: ["2", "1", "—"], Feb: ["—", "1", "1"] }))
+    expect(within(screen.getByRole("table", { name: "The chart's data" })).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["North", "South", "(blank)"])
     // A pie's colours are its categories: no series to pick.
-    choose("Chart", "pie")
+    pick("Format", "pie")
     await waitFor(() => expect(screen.queryByRole("combobox", { name: "Series" })).not.toBeInTheDocument())
     localStorage.clear()
   })
@@ -201,7 +206,7 @@ describe("Chart builder", () => {
     const drawn = () => ["bar", "line", "area", "pie", "radar"].filter((mark) => container.querySelector(`.recharts-${mark}`))
     for (const kind of KINDS) {
       choose("Chart", kind)
-      await waitFor(() => expect(drawn()).toEqual({ stacked: ["bar"], combined: ["bar", "line"] }[kind as string] ?? [kind]))
+      await waitFor(() => expect(drawn()).toEqual({ stacked: ["bar"], combined: ["bar", "line"], table: [] }[kind as string] ?? [kind]))
     }
   })
 

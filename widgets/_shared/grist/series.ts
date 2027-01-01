@@ -5,8 +5,8 @@ import { gristCellText, type GristCell } from "grist-widget-sdk"
 export type Aggregate = "sum" | "average" | "count" | "min" | "max"
 export const AGGREGATES: readonly Aggregate[] = ["sum", "average", "count", "min", "max"]
 
-export type ChartKind = "bar" | "stacked" | "line" | "area" | "combined" | "pie" | "radar"
-export const KINDS: readonly ChartKind[] = ["bar", "stacked", "line", "area", "combined", "pie", "radar"]
+export type ChartKind = "bar" | "stacked" | "line" | "area" | "combined" | "pie" | "radar" | "table"
+export const KINDS: readonly ChartKind[] = ["bar", "stacked", "line", "area", "combined", "pie", "radar", "table"]
 
 /** One point of the chart: a label, and a number per series key (`s0`, `s1`…), null for one that can't be told. */
 export type Datum = { label: string } & Record<string, number | string | null>

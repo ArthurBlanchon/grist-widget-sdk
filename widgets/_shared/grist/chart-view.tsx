@@ -24,6 +24,40 @@ export function ChartView({ kind, data, series, text, choice, className }: { kin
   const t = useMessages(chartMessages)
   const config: ChartConfig = Object.fromEntries(series.map((s, i) => [s.key, { label: s.name, color: chartColour(i) }]))
   const valueOf = (d: Datum, s: Series) => (d[s.key] === null ? "—" : s.text(Number(d[s.key])))
+  // A pivot table: a row for each series, a column for each category, the numbers as the chart would draw them.
+  if (kind === "table")
+    return (
+      <div className={cn("overflow-auto", className)} data-kind={kind}>
+        <table className="w-full border-collapse text-sm">
+          <caption className="sr-only">{t("chartData")}</caption>
+          <thead className="sticky top-0 bg-background">
+            <tr>
+              <td className="border-b" />
+              {data.map((d) => (
+                <th key={d.label} scope="col" className="border-b px-2 py-1.5 text-right font-medium whitespace-nowrap">
+                  {d.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {series.map((s, i) => (
+              <tr key={s.key} className="hover:bg-muted/50">
+                <th scope="row" className="border-b px-2 py-1.5 text-left font-medium whitespace-nowrap">
+                  <span aria-hidden className="mr-1.5 inline-block size-2 rounded-xs" style={{ background: chartColour(i) }} />
+                  {s.name}
+                </th>
+                {data.map((d) => (
+                  <td key={d.label} className="border-b px-2 py-1.5 text-right whitespace-nowrap tabular-nums">
+                    {valueOf(d, s)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
   const pie = kind === "pie"
   const drawn = pie ? slicesOf(data) : data
   const legend = pie ? drawn.map((d) => ({ name: d.label, value: valueOf(d, series[0]!), colour: String(d.fill) })) : series.map((s, i) => ({ name: s.name, value: undefined, colour: chartColour(i) }))

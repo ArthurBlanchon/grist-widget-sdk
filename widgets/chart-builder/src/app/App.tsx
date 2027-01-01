@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { createPortal } from "react-dom"
 
 import { defineGristWidget, gristCellText, gristDocumentSettings, readGristCell, useMessages, useWidgetLanguage, type GristCell, type GristColumnInfo } from "grist-widget-sdk"
 
@@ -66,7 +67,7 @@ export default function App() {
   const t = useMessages(messages)
   const g = useMessages(chartMessages)
   const locale = useWidgetLanguage()
-  const { chart: kind, aggregate: saved } = settings.read(w.widgetOptions)
+  const { chart: start, aggregate: saved } = settings.read(w.widgetOptions)
 
   // The mapped columns' labels and number formats: Grist's with full access, else those
   // kept the last time the widget had it. Without them, their ids, which Grist makes from the labels.
@@ -91,6 +92,10 @@ export default function App() {
   // "Group Y [series] / [measure]" and "Group X [categories]": a person's own, kept in their browser as the Gantt's
   // and the board's menus are. The mapped categories and the settings' total are everyone's start.
   const mine = (name: string) => (tableId ? `grist-widgets${location.pathname}pick/${tableId}/${name}` : null)
+  // The kind of chart, beside the title: the settings' is everyone's start.
+  const [pickedKind, setKind] = useRemembered(mine("kind"), parsePick, noPick)
+  const kind = KINDS.find((one) => one === pickedKind) ?? start
+  const [beside, setBeside] = useState<HTMLDivElement | null>(null)
   const [pickedBy, setBy] = useRemembered(mine("seriesBy"), parsePick, noPick)
   const [pickedX, setX] = useRemembered(mine("x"), parsePick, noPick)
   const [pickedMeasure, setMeasure] = useRemembered(mine("measure"), parsePick, noPick)
@@ -193,7 +198,7 @@ export default function App() {
   return (
     <WidgetShell bare>
       {/* The page's header, as the Gantt's and the board's: the title, then the slide and the settings. */}
-      <WidgetHeader title={t("title")} count={found.filtering ? f("shownOf", { shown: rows.length, n: all.length }) : null}>
+      <WidgetHeader title={t("title")} besideRef={setBeside} count={found.filtering ? f("shownOf", { shown: rows.length, n: all.length }) : null}>
         {w.mappedRecords ? <SearchAndFilter found={found} find={find} onChange={setFind} /> : null}
         {data.length && series.length ? (
           <SlideButton title={of} about={split ? `${xName}, ${nameOfCol(by!)}` : xName} settle={SLIDE_SETTLES}>
@@ -202,6 +207,7 @@ export default function App() {
         ) : null}
         <SettingsButton />
       </WidgetHeader>
+      {beside ? createPortal(<ColumnPick quiet label={t("format")} colId={kind} columns={KINDS.map((one) => ({ colId: one, label: t(one) }))} pick={(to) => setKind(to ?? "")} />, beside) : null}
       <FilterBar found={found} find={find} onChange={setFind} className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-3 py-2" />
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
         {/* What the chart is of, as the Gantt's and the board's menus say it: its series, its number, then how rows make one. */}

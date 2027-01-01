@@ -205,6 +205,31 @@ describe("Chart builder", () => {
     localStorage.clear()
   })
 
+  it("AC-29 draws a scatter: a point for each row by two measures, or for each series", async () => {
+    localStorage.clear()
+    const rows = [
+      { id: 1, Month: "Jan", Region: "North", Revenue: 100, Costs: 60 },
+      { id: 2, Month: "Feb", Region: "South", Revenue: 80, Costs: 70 },
+      { id: 3, Month: "Mar", Region: "South", Revenue: 50, Costs: 5 },
+    ]
+    const { emulator } = setup({ rows })
+    emulator.setColumnMappings({ Label: "Month", Values: ["Revenue", "Costs"], Series: ["Region"] })
+    await table()
+    const pick = (menu: string, value: string) => fireEvent.change(screen.getByRole("combobox", { name: menu }), { target: { value } })
+    const headers = () => within(screen.getByRole("table", { name: "The chart's data" })).getAllByRole("columnheader").map((h) => h.textContent)
+    pick("Format", "scatter")
+    // A point for each row: the first mapped number up, the next across.
+    await waitFor(() => expect(headers()).toEqual(["Category", "Costs", "Revenue"]))
+    expect(await table()).toEqual({ Jan: ["60", "100"], Feb: ["70", "80"], Mar: ["5", "50"] })
+    // A point for each series, by a measure on each axis.
+    pick("Series", "Region")
+    pick("Horizontal measure", "count")
+    pick("Measure", "average:Revenue")
+    await waitFor(async () => expect(await table()).toEqual({ North: ["1", "100"], South: ["2", "65"] }))
+    expect(headers()).toEqual(["Category", "Count", "Revenue, average"])
+    localStorage.clear()
+  })
+
   it("AC-25 offers every column of the table with full access, and says in the settings how to give it", async () => {
     localStorage.clear()
     const rows = [
@@ -282,7 +307,7 @@ describe("Chart builder", () => {
     withSize()
     const { container } = setup()
     await table()
-    const drawn = () => ["bar", "line", "area", "pie", "radar"].filter((mark) => container.querySelector(`.recharts-${mark}`))
+    const drawn = () => ["bar", "line", "area", "pie", "radar", "scatter"].filter((mark) => container.querySelector(`.recharts-${mark}`))
     for (const kind of KINDS) {
       choose("Chart", kind)
       await waitFor(() => expect(drawn()).toEqual({ stacked: ["bar"], combined: ["bar", "line"], table: [] }[kind as string] ?? [kind]))

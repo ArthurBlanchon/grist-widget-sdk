@@ -2,7 +2,7 @@
 import { useCallback, useState, type KeyboardEvent, type ReactNode } from "react"
 
 import { useMessages } from "grist-widget-sdk"
-import { Area, Bar, BarChart, CartesianGrid, ComposedChart, DefaultZIndexes, Line, Pie, PieChart, PolarAngleAxis, PolarGrid, Radar, RadarChart, Text, Tooltip, useChartWidth, usePlotArea, XAxis, YAxis, ZIndexLayer } from "recharts"
+import { Area, Bar, BarChart, CartesianGrid, ComposedChart, DefaultZIndexes, Line, Pie, PieChart, PolarAngleAxis, PolarGrid, Radar, RadarChart, Scatter, ScatterChart, Text, Tooltip, useChartWidth, usePlotArea, XAxis, YAxis, ZIndexLayer } from "recharts"
 
 import { cn } from "@shared/lib/utils"
 import { ChartContainer, type ChartConfig } from "@shared/ui/chart"
@@ -106,6 +106,78 @@ export function ChartView({ kind, data, series, text, choice, domain, ticks, leg
                 {series.map((s) => (
                   <td key={s.key}>{valueOf(d, s)}</td>
                 ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+/** A point of a scatter: what it is of, where it stands on each axis, and its colour. */
+export type Dot = { name: string; x: number; y: number; colour: string }
+/** An axis of a scatter: its measure's name, how it writes its numbers, and the `domain` and `ticks` several charts share. */
+export type DotAxis = { name: string; text: (value: number) => string; domain?: readonly [number, number]; ticks?: readonly number[] }
+
+/** Points by two measures, each in its colour. Its legend names the colours, unless one is said for several charts; a table says the points to a screen reader. */
+export function ScatterView({ dots, x, y, legend = true, className }: { dots: readonly Dot[]; x: DotAxis; y: DotAxis; legend?: boolean; className?: string }) {
+  const t = useMessages(chartMessages)
+  const colours = [...new Set(dots.map((dot) => dot.colour))]
+  const axis = (one: DotAxis) => ({ type: "number", tickLine: false, axisLine: false, tickFormatter: one.text, name: one.name, ...(one.domain ? { domain: [...one.domain] } : null), ...(one.ticks ? { ticks: [...one.ticks], interval: 0 } : null) }) as const
+  return (
+    <div className={cn("flex flex-col gap-2", className)}>
+      <ChartContainer config={{}} className="aspect-auto min-h-0 w-full flex-1" data-kind="scatter">
+        <ScatterChart margin={MARGIN}>
+          <CartesianGrid />
+          <XAxis dataKey="x" {...axis(x)} />
+          <YAxis dataKey="y" {...axis(y)} width="auto" />
+          <Tooltip
+            cursor={false}
+            content={({ active, payload }) => {
+              const dot = payload[0]?.payload as Dot | undefined
+              return active && dot ? (
+                <Pointed
+                  name={dot.name}
+                  said={[
+                    { key: "x", name: x.name, value: x.text(dot.x), colour: dot.colour },
+                    { key: "y", name: y.name, value: y.text(dot.y), colour: dot.colour },
+                  ]}
+                />
+              ) : null
+            }}
+          />
+          {colours.map((colour) => (
+            <Scatter key={colour} data={dots.filter((dot) => dot.colour === colour)} fill={colour} isAnimationActive={false} />
+          ))}
+        </ScatterChart>
+      </ChartContainer>
+      {legend && colours.length > 1 ? (
+        <ul aria-hidden className="flex flex-wrap justify-center gap-x-4 gap-y-1 px-8 text-xs">
+          {dots.map((dot) => (
+            <li key={dot.name} className="flex min-w-0 items-center gap-1.5">
+              <span className="size-2 shrink-0 rounded-xs" style={{ background: dot.colour }} />
+              <span className="truncate">{dot.name}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="sr-only">
+        <table>
+          <caption>{t("chartData")}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t("chartCategory")}</th>
+              <th scope="col">{x.name}</th>
+              <th scope="col">{y.name}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {dots.map((dot, i) => (
+              <tr key={i}>
+                <th scope="row">{dot.name}</th>
+                <td>{x.text(dot.x)}</td>
+                <td>{y.text(dot.y)}</td>
               </tr>
             ))}
           </tbody>

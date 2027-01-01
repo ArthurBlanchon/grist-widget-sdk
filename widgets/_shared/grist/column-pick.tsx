@@ -45,8 +45,9 @@ export function useColumnPick(name: string, setting: ColumnSetting<string>, save
   const all = useMemo(() => new Map([...read].map(([id, one]) => [id, shows.column(one)])), [read, shows])
   const [mine, setMine] = useRemembered(own ? `grist-widgets${location.pathname}pick/${own}/${name}` : null, parse, blank)
   const { of, none, mapped } = setting
-  const columns = useMemo(() => [...all.values()].filter((one) => of?.(one) ?? true), [all, of])
   const declared = mapped && typeof mappings[mapped] === "string" ? (mappings[mapped] as string) : null
+  // The mapped column is always offered: a document made before the setting keeps it, whatever `of` says of it.
+  const columns = useMemo(() => [...all.values()].filter((one) => one.colId === declared || (of?.(one) ?? true)), [all, of, declared])
   // One that is gone, or isn't offered any more, is passed over; before the columns are read, each is believed.
   const stands = (colId: string | null) => colId !== null && (colId === "" ? none : !all.size || columns.some((one) => one.colId === colId))
   const first = [mine, saved, declared].find(stands) ?? (none ? "" : (columns[0]?.colId ?? ""))

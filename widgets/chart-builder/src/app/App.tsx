@@ -17,6 +17,7 @@ import { NotCounted, textsOf } from "@shared/grist/not-counted"
 import { AGGREGATES, KINDS, chartColour, groupRows, roundDomain, seriesBy, sharedDomain, totalOf, totalsOf, type Aggregate } from "@shared/grist/series"
 import { choice, defineSettings } from "@shared/grist/settings"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
+import { cn } from "@shared/lib/utils"
 import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { WidgetHeader, WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
 import { isSummaryTable } from "@shared/grist/summary-table"
@@ -171,6 +172,14 @@ const NO_NUMBER = readGristCell(null)
 const ONE = readGristCell(1)
 /** What a measure makes of a column's numbers, in its menu's order; the rows' count is before them. */
 const MEASURES: readonly Aggregate[] = ["sum", "average", "min", "max"]
+/** The columns of a grid of `count` small charts where `most` fit side by side: as few rows as that takes, each as full as the others (4 are 2 and 2, never 3 and 1). */
+export const columnsFor = (count: number, most: number) => Math.ceil(count / Math.ceil(count / most))
+/** The grid's columns at each width, in classes Tailwind can read. */
+const COLUMNS = {
+  sm: ["", "sm:grid-cols-1", "sm:grid-cols-2"],
+  lg: ["", "lg:grid-cols-1", "lg:grid-cols-2", "lg:grid-cols-3"],
+  xl: ["", "xl:grid-cols-1", "xl:grid-cols-2", "xl:grid-cols-3", "xl:grid-cols-4"],
+} as const
 /** The points a scatter of rows draws at most. */
 const MAX_DOTS = 1000
 
@@ -318,7 +327,7 @@ export default function App() {
   const drawing = (choice?: Choice) =>
     facets ? (
       <div className="flex min-h-0 w-full flex-1 flex-col gap-2">
-        <div data-facets className="grid min-h-0 flex-1 auto-rows-fr grid-cols-1 gap-3 overflow-auto sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div data-facets className={cn("grid min-h-0 flex-1 auto-rows-fr grid-cols-1 gap-3 overflow-auto", COLUMNS.sm[columnsFor(facets.length, 2)], COLUMNS.lg[columnsFor(facets.length, 3)], COLUMNS.xl[columnsFor(facets.length, 4)])}>
           {facets.map((one, p) => (
             <figure key={one.name} className="flex min-h-44 min-w-0 flex-col gap-1">
               <figcaption className="truncate text-xs font-medium">{one.name}</figcaption>

@@ -6,7 +6,7 @@ import { GristWidgetApp } from "grist-widget-sdk/app"
 
 import { buildData, KINDS, MAX_CATEGORIES, MAX_POINTS } from "@shared/grist/series"
 
-import App, { FirstScreen, Settings, widget } from "./App"
+import App, { columnsFor, FirstScreen, Settings, widget } from "./App"
 import { demo } from "./demo"
 
 beforeAll(installJsdomStubs)
@@ -169,6 +169,9 @@ describe("Chart builder", () => {
     const read = (chart: HTMLElement) => within(within(chart).getByRole("table")).getAllByRole("row").slice(1).map((row) => row.textContent)
     // Every chart has every category; one without a row there has no total.
     expect(charts.map(read)).toEqual([["Jan10060", "Feb——"], ["Jan505", "Feb8070"]])
+    // Rows as full as each other: four charts are two and two where three would fit, six three and three.
+    expect([2, 3, 4, 5, 6, 7, 8].map((count) => columnsFor(count, 3))).toEqual([2, 3, 2, 3, 3, 3, 3])
+    expect([4, 5, 6, 8, 10].map((count) => columnsFor(count, 4))).toEqual([4, 3, 3, 4, 4])
     // One legend for all.
     expect(container.querySelectorAll("[data-facets] ~ ul")).toHaveLength(1)
     expect(container.querySelectorAll("[data-facets] ul")).toHaveLength(0)

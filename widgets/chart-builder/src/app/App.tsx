@@ -17,6 +17,7 @@ import { NotCounted, textsOf } from "@shared/grist/not-counted"
 import { AGGREGATES, KINDS, chartColour, groupRows, roundDomain, seriesBy, sharedDomain, totalOf, totalsOf, type Aggregate } from "@shared/grist/series"
 import { choice, defineSettings } from "@shared/grist/settings"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
+import { NativeSelect, NativeSelectOption } from "@shared/ui/native-select"
 import { WidgetHeader, WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
 import { isSummaryTable } from "@shared/grist/summary-table"
 
@@ -64,13 +65,93 @@ function useWhole({ fetchRows, currentTableId: tableId, records }: Pick<ReturnTy
   return whole
 }
 
+/** What the chart's menus offer, for the chart and for its settings: the mapped columns, or with full access every column of the table. */
+function useMenus() {
+  const w = widget.useGrist()
+  const t = useMessages(messages)
+  const locale = useWidgetLanguage()
+  // The mapped columns' labels and number formats: Grist's with full access, else those
+  // kept the last time the widget had it. Without them, their ids, which Grist makes from the labels.
+  const mappedValues = w.mappings.Values
+  const valueCols = Array.isArray(mappedValues) ? mappedValues : mappedValues ? [mappedValues] : []
+  const [columns, setColumns] = useState<ReadonlyMap<string, GristColumnInfo>>(new Map())
+  const { listColumns } = w
+  const tableId = w.currentTableId
+  useEffect(() => {
+    if (!tableId) return
+    let live = true
+    listColumns(tableId).then(
+      (cols) => live && setColumns(new Map(cols.map((c) => [c.colId, c]))),
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [listColumns, tableId])
+  const nameOfCol = (col: string) => columns.get(col)?.label?.trim() || col.replaceAll("_", " ")
+
+  const labelCol = typeof w.mappings.Label === "string" ? w.mappings.Label : ""
+  // What can make the categories or split the chart: the columns mapped for either, which are all the widget reads of the table below full access.
+  const mappedSeries = w.mappings.Series
+  const seriesCols = Array.isArray(mappedSeries) ? mappedSeries : mappedSeries ? [mappedSeries] : []
+  /** A column's choices in the order Grist has them, where it says them: its values are charted in that order. */
+  const choicesOf = (col: string) => {
+    const { choices } = columns.get(col)?.widgetOptions ?? {}
+    return Array.isArray(choices) ? choices.filter((one): one is string => typeof one === "string") : undefined
+  }
+  // With full access, every column of the table, read whole: the numbers are measures, the others make groups.
+  const whole = useWhole(w)
+  const tableCols = whole && columns.size ? [...columns.values()].filter((one) => one.type && one.type !== "Attachments" && one.type !== "ManualSortPos") : []
+  const isNumber = (one: GristColumnInfo) => one.type === "Numeric" || one.type === "Int"
+  const pool = [...new Set([labelCol, ...seriesCols, ...tableCols.filter((one) => !isNumber(one)).map((one) => one.colId)])].filter(Boolean).map((col) => ({ colId: col, label: nameOfCol(col) }))
+  const ranked = tableCols.filter((one) => one.type === "Choice" && choicesOf(one.colId)?.length).map((one) => one.colId)
+  const numberCols = [...new Set([...valueCols, ...tableCols.filter(isNumber).map((one) => one.colId)])]
+  const list = new Intl.ListFormat(locale, { type: "conjunction" })
+  const everyName = valueCols.length > 3 ? t("andMore", { names: valueCols.slice(0, 2).map(nameOfCol).join(", "), n: valueCols.length - 2 }) : list.format(valueCols.map(nameOfCol))
+  const measures = [
+    { colId: "count", label: t("count") },
+    // A choice has an order, and no sum: the lowest or the highest of a group's, on an axis of the column's choices.
+    ...MEASURES.flatMap((fn) => [...numberCols, ...(fn === "min" || fn === "max" ? ranked : [])].map((col) => ({ colId: `${fn}:${col}`, label: t(/^[aeiouyh]/i.test(nameOfCol(col).normalize("NFD")) ? "ofVowel" : "ofColumn", { fn: t(fn), column: nameOfCol(col) }) }))),
+  ]
+  return { w, t, locale, valueCols, columns, tableId, nameOfCol, labelCol, seriesCols, choicesOf, whole, pool, ranked, numberCols, everyName, measures }
+}
+
+/** A menu's start for everyone, in the widget's options: a column's id, a measure, "" for none. */
+const STARTS = ["seriesBy", "measure", "facet", "x"] as const
+const startOf = (options: Record<string, unknown> | null | undefined, name: (typeof STARTS)[number]) => (typeof options?.[name] === "string" ? (options[name] as string) : null)
+
 /** The settings, and what full access would add: asked for there, never by itself. */
 export function Settings() {
-  const t = useMessages(messages)
-  const full = useWhole(widget.useGrist()) !== null
+  const { w, t, whole, pool, measures, everyName, valueCols, labelCol } = useMenus()
+  const full = whole !== null
+  const none = { colId: "", label: t("noSeries") }
+  // Where each menu above the chart starts, for everyone: a person's own pick, in their browser, comes over it.
+  const starts = {
+    seriesBy: [none, ...pool],
+    measure: [...(valueCols.length > 1 ? [{ colId: "", label: everyName }] : []), ...measures],
+    facet: [none, ...pool],
+    x: pool,
+  }
   return (
     <div className="flex max-w-md flex-col gap-3 text-sm">
       <SavedSettings />
+      <section className="flex flex-col gap-2 border-t pt-3">
+        <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t("starts")}</h2>
+        {STARTS.map((name) => (
+          <label key={name} className="flex min-h-7 flex-wrap items-center gap-x-2">
+            <span className="min-w-0 flex-1">{t(`start_${name}`)}</span>
+            <span className="w-1/2">
+              <NativeSelect disabled={w.readOnly} value={startOf(w.widgetOptions, name) ?? (name === "x" ? labelCol : "")} onChange={(e) => void w.patchWidgetOptions({ [name]: e.target.value || undefined }).catch(() => undefined)}>
+                {starts[name].map((one) => (
+                  <NativeSelectOption key={one.colId} value={one.colId}>
+                    {one.label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </span>
+          </label>
+        ))}
+      </section>
       <p role="note" className="border-t pt-3 text-xs text-muted-foreground">
         {t(full ? "accessFull" : "accessAsk")}
       </p>
@@ -96,31 +177,9 @@ const MAX_DOTS = 1000
 export const FirstScreen = firstScreen(widget, messages, { Label: "pickLabel", Values: "pickValues" }, guess)
 
 export default function App() {
-  const w = widget.useGrist()
-  const t = useMessages(messages)
+  const { w, t, locale, valueCols, columns, tableId, nameOfCol, labelCol, seriesCols, choicesOf, whole, pool, ranked, numberCols, everyName, measures } = useMenus()
   const g = useMessages(chartMessages)
-  const locale = useWidgetLanguage()
   const { chart: start, aggregate: saved } = settings.read(w.widgetOptions)
-
-  // The mapped columns' labels and number formats: Grist's with full access, else those
-  // kept the last time the widget had it. Without them, their ids, which Grist makes from the labels.
-  const mappedValues = w.mappings.Values
-  const valueCols = Array.isArray(mappedValues) ? mappedValues : mappedValues ? [mappedValues] : []
-  const [columns, setColumns] = useState<ReadonlyMap<string, GristColumnInfo>>(new Map())
-  const { listColumns } = w
-  const tableId = w.currentTableId
-  useEffect(() => {
-    if (!tableId) return
-    let live = true
-    listColumns(tableId).then(
-      (cols) => live && setColumns(new Map(cols.map((c) => [c.colId, c]))),
-      () => undefined,
-    )
-    return () => {
-      live = false
-    }
-  }, [listColumns, tableId])
-  const nameOfCol = (col: string) => columns.get(col)?.label?.trim() || col.replaceAll("_", " ")
 
   // "Group Y [series] / [measure]" and "Group X [categories]": a person's own, kept in their browser as the Gantt's
   // and the board's menus are. The mapped categories and the settings' total are everyone's start.
@@ -129,27 +188,15 @@ export default function App() {
   const [pickedKind, setKind] = useRemembered(mine("kind"), parsePick, noPick)
   const kind = KINDS.find((one) => one === pickedKind) ?? start
   const [beside, setBeside] = useState<HTMLDivElement | null>(null)
-  const [pickedBy, setBy] = useRemembered(mine("seriesBy"), parsePick, noPick)
-  const [pickedX, setX] = useRemembered(mine("x"), parsePick, noPick)
-  const [pickedFacet, setFacet] = useRemembered(mine("facet"), parsePick, noPick)
+  const [own_seriesBy, setBy] = useRemembered(mine("seriesBy"), parsePick, noPick)
+  const pickedBy = own_seriesBy ?? startOf(w.widgetOptions, "seriesBy")
+  const [own_x, setX] = useRemembered(mine("x"), parsePick, noPick)
+  const pickedX = own_x ?? startOf(w.widgetOptions, "x")
+  const [own_facet, setFacet] = useRemembered(mine("facet"), parsePick, noPick)
+  const pickedFacet = own_facet ?? startOf(w.widgetOptions, "facet")
   const [pickedMeasureX, setMeasureX] = useRemembered(mine("measureX"), parsePick, noPick)
-  const [pickedMeasure, setMeasure] = useRemembered(mine("measure"), parsePick, noPick)
-  const labelCol = typeof w.mappings.Label === "string" ? w.mappings.Label : ""
-  // What can make the categories or split the chart: the columns mapped for either, which are all the widget reads of the table below full access.
-  const mappedSeries = w.mappings.Series
-  const seriesCols = Array.isArray(mappedSeries) ? mappedSeries : mappedSeries ? [mappedSeries] : []
-  /** A column's choices in the order Grist has them, where it says them: its values are charted in that order. */
-  const choicesOf = (col: string) => {
-    const { choices } = columns.get(col)?.widgetOptions ?? {}
-    return Array.isArray(choices) ? choices.filter((one): one is string => typeof one === "string") : undefined
-  }
-  // With full access, every column of the table, read whole: the numbers are measures, the others make groups.
-  const whole = useWhole(w)
-  const tableCols = whole && columns.size ? [...columns.values()].filter((one) => one.type && one.type !== "Attachments" && one.type !== "ManualSortPos") : []
-  const isNumber = (one: GristColumnInfo) => one.type === "Numeric" || one.type === "Int"
-  const pool = [...new Set([labelCol, ...seriesCols, ...tableCols.filter((one) => !isNumber(one)).map((one) => one.colId)])].filter(Boolean).map((col) => ({ colId: col, label: nameOfCol(col) }))
-  const ranked = tableCols.filter((one) => one.type === "Choice" && choicesOf(one.colId)?.length).map((one) => one.colId)
-  const numberCols = [...new Set([...valueCols, ...tableCols.filter(isNumber).map((one) => one.colId)])]
+  const [own_measure, setMeasure] = useRemembered(mine("measure"), parsePick, noPick)
+  const pickedMeasure = own_measure ?? startOf(w.widgetOptions, "measure")
   const x = pool.find((one) => one.colId === pickedX)?.colId ?? labelCol
   // A pie's colours are its categories: nothing is left to tell series apart.
   const by = kind === "pie" ? null : (pool.find((one) => one.colId === pickedBy && one.colId !== x)?.colId ?? null)
@@ -162,17 +209,10 @@ export default function App() {
   const every = !rowCount && !one && !by && kind !== "pie" && kind !== "scatter" && valueCols.length > 1
   // Every mapped number stays in the menu under their names, to come back to: "Days, Budget and Load", two then how many more past three.
   const canBeEvery = !by && kind !== "pie" && kind !== "scatter" && valueCols.length > 1
-  const list = new Intl.ListFormat(locale, { type: "conjunction" })
-  const everyName = valueCols.length > 3 ? t("andMore", { names: valueCols.slice(0, 2).map(nameOfCol).join(", "), n: valueCols.length - 2 }) : list.format(valueCols.map(nameOfCol))
   const fn = rowCount ? "sum" : (one?.fn ?? saved)
   const value = rowCount || every ? null : (one?.col ?? valueCols[0] ?? null)
   const charted = every ? valueCols : value === null ? [] : [value]
   const measure = rowCount || (!one && !every && saved === "count") ? "count" : value === null ? null : `${fn}:${value}`
-  const measures = [
-    { colId: "count", label: t("count") },
-    // A choice has an order, and no sum: the lowest or the highest of a group's, on an axis of the column's choices.
-    ...MEASURES.flatMap((fn) => [...numberCols, ...(fn === "min" || fn === "max" ? ranked : [])].map((col) => ({ colId: `${fn}:${col}`, label: t(/^[aeiouyh]/i.test(nameOfCol(col).normalize("NFD")) ? "ofVowel" : "ofColumn", { fn: t(fn), column: nameOfCol(col) }) }))),
-  ]
   /** A row's cell in a column of the pool, or in a number's. */
   type Mapped = { id: number; cells: { Label: GristCell; Values: readonly GristCell[]; Series?: readonly GristCell[] } }
   const cellIn = (r: Mapped, col: string) => (col === labelCol ? r.cells.Label : (r.cells.Series?.[seriesCols.indexOf(col)] ?? whole?.get(r.id)?.[col] ?? NO_NUMBER))

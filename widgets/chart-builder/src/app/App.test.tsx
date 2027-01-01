@@ -233,6 +233,31 @@ describe("Chart builder", () => {
     localStorage.clear()
   })
 
+  it("AC-30 starts each menu where the settings say, for everyone, a person's own pick over it", async () => {
+    localStorage.clear()
+    const rows = [
+      { id: 1, Month: "Jan", Region: "North", Revenue: 100, Costs: 60 },
+      { id: 2, Month: "Feb", Region: "South", Revenue: 80, Costs: 70 },
+    ]
+    const { emulator } = setup({ rows })
+    emulator.setColumnMappings({ Label: "Month", Values: ["Revenue", "Costs"], Series: ["Region"] })
+    await table()
+    expect(within(screen.getByLabelText("Measure at first")).getAllByRole("option").map((o) => o.textContent).slice(0, 3)).toEqual(["Revenue and Costs", "Count", "Sum of Revenue"])
+    choose("Measure at first", "sum:Costs")
+    choose("Horizontal axis at first", "Region")
+    await waitFor(async () => expect(await table()).toEqual({ North: ["60"], South: ["70"] }))
+    expect(emulator.state.widgetOptions).toMatchObject({ measure: "sum:Costs", x: "Region" })
+    expect(screen.getByRole("combobox", { name: "Measure" })).toHaveValue("sum:Costs")
+    // A person's own pick, in the menu above the chart, comes over it, and changes nothing for the others.
+    fireEvent.change(screen.getByRole("combobox", { name: "Measure" }), { target: { value: "count" } })
+    await waitFor(async () => expect(await table()).toEqual({ North: ["1"], South: ["1"] }))
+    expect(emulator.state.widgetOptions).toMatchObject({ measure: "sum:Costs" })
+    // Every mapped number again: the option is taken back.
+    choose("Measure at first", "")
+    await waitFor(() => expect(emulator.state.widgetOptions?.measure).toBeUndefined())
+    localStorage.clear()
+  })
+
   it("AC-25 offers every column of the table with full access, and says in the settings how to give it", async () => {
     localStorage.clear()
     const rows = [

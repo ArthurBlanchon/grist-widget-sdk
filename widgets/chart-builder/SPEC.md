@@ -227,6 +227,11 @@ about 6 KB.
   its colour; with "None", a point for each row, 1,000 at most, the widget
   saying how many more aren't drawn. The small charts share both axes.
 
+- **AC-30** The settings say where the series, the measure, the small charts
+  and the horizontal axis start, for everyone, among what the menus offer;
+  they are saved in the widget's options. A person's own pick in a menu comes
+  over it, in their browser alone.
+
 ## Standard criteria
 
 The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-criteria.md)).

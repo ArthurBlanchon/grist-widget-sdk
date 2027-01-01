@@ -424,6 +424,12 @@ describe("Record editor", () => {
   })
 })
 
+/** The rows a list of references holds, as the field names them, in its order. */
+const listed = (label: string) =>
+  within(screen.getByLabelText(label).closest<HTMLElement>("[id$='-field']")!)
+    .queryAllByRole("button", { name: /^Remove / })
+    .map((button) => button.getAttribute("aria-label")!.replace("Remove ", ""))
+
 describe("AC-3 a field that can't be edited reads as its column shows it", () => {
   function computed(): GristReplicaDocument {
     const doc = document()
@@ -458,13 +464,14 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     expect(screen.getByLabelText("Ends")).toHaveValue("02/03/2026")
     // 12:30 UTC, read on the column's clock: 14:30 in Paris.
     expect(screen.getByLabelText("Seen")).toHaveValue("2026-03-29 2:30pm")
-    expect(screen.getByLabelText("Team")).toHaveValue("Léa, Marc")
+    expect(listed("Team")).toEqual(["Léa", "Marc"])
     await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
-    for (const label of ["Ends", "Seen", "Lead", "Team"]) expect(screen.getByLabelText(label)).toHaveAttribute("readonly")
+    for (const label of ["Ends", "Seen", "Lead"]) expect(screen.getByLabelText(label)).toHaveAttribute("readonly")
     // An empty cell stays empty: no row 0, no date of 1970, no file.
     act(() => emulator.selectRow(2))
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Paint the hall"))
-    for (const label of ["Ends", "Seen", "Lead", "Team"]) expect(screen.getByLabelText(label)).toHaveValue("")
+    for (const label of ["Ends", "Seen", "Lead"]) expect(screen.getByLabelText(label)).toHaveValue("")
+    expect(listed("Team")).toEqual([])
     expect(fileNames()).toEqual([])
   })
 
@@ -486,9 +493,9 @@ describe("AC-3 a field that can't be edited reads as its column shows it", () =>
     const { emulator } = renderWithGrist(<App />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
     emulator.setColumnMappings({ Fields: ["Title", "Orders", "Lead", "Team", "Files", "Ends"] })
     emulator.selectRow(1)
-    await waitFor(() => expect(screen.getByLabelText("Orders")).toHaveValue("2, 1001"))
+    await waitFor(() => expect(listed("Orders")).toEqual(["2", "1001"]))
     await waitFor(() => expect(screen.getByLabelText("Lead")).toHaveValue("Marc"))
-    expect(screen.getByLabelText("Team")).toHaveValue("Léa, Marc")
+    expect(listed("Team")).toEqual(["Léa", "Marc"])
     expect(screen.getByLabelText("Ends")).toHaveValue("02/03/2026")
     await waitFor(() => expect(fileNames()).toEqual(["quote.pdf", "boiler.jpg"]))
   })

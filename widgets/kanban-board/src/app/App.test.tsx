@@ -147,7 +147,7 @@ function setupLanes() {
 }
 const cell = (name: string) => screen.getByRole("region", { name })
 /** A Status that is a Reference to a table of stages (#184). */
-function setupRef(shows = true) {
+function setupRef(shows = true, widgetOptions?: Record<string, unknown>) {
   const doc: GristReplicaDocument = {
     generatedAt: "1970-01-01T00:00:00.000Z",
     docName: "Tasks",
@@ -164,14 +164,14 @@ function setupRef(shows = true) {
       Stages: {
         columns: { Name: { type: "Text", label: "Name", colRef: 90 }, Team: { type: "Text", colRef: 91 } },
         rows: [
-          { id: 1, Name: "Backlog", Team: "" },
-          { id: 2, Name: "Building", Team: "" },
-          { id: 3, Name: "Shipped", Team: "" },
+          { id: 1, Name: "Backlog", Team: "Plan" },
+          { id: 2, Name: "Building", Team: "Make" },
+          { id: 3, Name: "Shipped", Team: "Sell" },
         ],
       },
     },
   }
-  const result = renderWithGrist(<App />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" } } })
+  const result = renderWithGrist(<App />, { widget, emulator: { document: doc, widgetInteraction: { access_level: "full" }, ...(widgetOptions ? { widgetOptions } : {}) } })
   result.emulator.setColumnMappings({ Title: "Title", Status: "Status", Notes: "Notes" })
   return result
 }
@@ -793,6 +793,17 @@ describe("Kanban board", () => {
     // Alt and the right arrow key step over it.
     fireEvent.keyDown(screen.getByRole("button", { name: /First/ }), { key: "ArrowRight", altKey: true })
     await waitFor(() => expect(row(emulator, 2).Status).toBe("Review"))
+  })
+
+  it("AC-44 names a Reference's columns by the column the settings have it show, in place of its own in Grist, and still writes the row", async () => {
+    const { emulator } = setupRef(true, { refShows: { Status: "Team" } })
+    await screen.findByRole("region", { name: "Make" })
+    expect(columnNames()).toEqual(["No status", "Plan", "Make", "Sell"])
+    expect(within(column("Make")).getByRole("button", { name: /Sketch the logo/ })).toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Building" })).not.toBeInTheDocument()
+    fireEvent.click(await card(/Sketch the logo/))
+    fireEvent.change(await screen.findByRole("combobox", { name: /Move/ }), { target: { value: "col:Sell" } })
+    await waitFor(() => expect(emulator.state.tables.get("Table1")!.rows.find((row) => row.id === 1)!.Status).toBe(3))
   })
 
   it("AC-34 takes a Reference Status's rows as the columns, in the table's order (#184)", async () => {

@@ -469,6 +469,10 @@ It is in:
   - `settings.ts`, `settings-view.tsx`: `defineSettings()`, the widget's
     settings, and `settingsView()`, which draws and saves them
     ([below](#a-widgets-settings)).
+  - `ref-shown.ts`: what a reference shows. A widget follows the column's
+    own choice in Grist; with `refs: shownRefs()` in its settings, a person
+    may have this widget show another column of the referenced table. The
+    frame applies it to the rows, the form, the search and the menus.
   - `shell.tsx`: `WidgetShell`, the widget's page, `WidgetNote`, its few
     words when there is nothing to show, and `WidgetSkeleton`, the grey
     shapes it draws under its header while Grist is read (`shape`: `rows`,

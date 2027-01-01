@@ -3,6 +3,7 @@ import { createContext } from "react"
 import type { GristCell, GristColumnInfo } from "grist-widget-sdk"
 
 import type { Note, Table } from "./frame"
+import type { RefShown } from "./ref-shown"
 import type { Row } from "./rows"
 import type { useRefOptions } from "./use-grist-form"
 
@@ -29,6 +30,8 @@ export type FrameValue = {
   /** Asks for the rows a reference can point to, in `refs`. */
   list: (column: GristColumnInfo) => void
   refs: ReturnType<typeof useRefOptions>
+  /** The section's columns and cells with what the settings have their references show: for a heart that reads Grist's rows itself. */
+  shows: RefShown
 }
 
 export const Frame = createContext<FrameValue | null>(null)

@@ -20,6 +20,7 @@ import { codeFields, useTableColumns } from "@shared/grist/form-settings"
 import { Frame, type FrameValue } from "@shared/grist/frame-context"
 import { frameMessages } from "@shared/grist/frame-messages"
 import type { Controls, RecordSheet } from "@shared/grist/record-sheet"
+import { useRefShown } from "@shared/grist/ref-shown"
 import { cellOf, columnsAs, holding, madeWith, plain, rowFor, rowsOf, sourceOf, type Held, type Instead, type Row, type Source } from "@shared/grist/rows"
 import type { AnySetting, FormItems, Settings, SettingsValues } from "@shared/grist/settings"
 import { SettingsButton } from "@shared/grist/settings-view"
@@ -85,6 +86,7 @@ YOURS TO DO
 
 SETTINGS: what a person would change or keep
   choice({ label: "Group by", of: ["Status", "Client"], default: "Status" }), onOff, number, text, colour
+  refs: shownRefs(): a reference shows what its column shows in Grist; here a person picks another column of its table
 LOOK: the theme's colours (bg-card, var(--chart-1); text-background on red) or style()'s.
   "@/components/ui/…" is shadcn on Base UI: render={<Button />}, not asChild. lucide-react, recharts, date-fns. No other site.
   Another component: `pnpm exec shadcn add <name or address>`, or its published file in src/components/ui/. */
@@ -241,15 +243,20 @@ export function WidgetFrame<S>({ title, find = true, skeleton, newRow, empty, se
   const instead = (w.widgetOptions?.insteadColumns ?? NO_COLUMNS) as Instead
 
   const own = w.currentTableId ?? ""
+  // What the table's references show: their columns' own choice in Grist, or the widget's settings' (ref-shown.ts).
+  const shows = useRefShown(known.columns)
   const [main, whole] = useMemo(() => {
-    const make = (tableId: string, raw: typeof w.records, columns: Source["columns"]) => {
+    const make = (tableId: string, sentRows: typeof w.records, sentColumns: Source["columns"]) => {
       const declared = tableId === own ? sent.mappings : NO_COLUMNS
+      const mine = tableId === own
+      const columns = mine ? new Map([...sentColumns].map(([colId, column]) => [colId, shows.column(column)])) : sentColumns
+      const raw = mine && sentRows ? sentRows.map(shows.row) : sentRows
       const source: Source = { tableId, columns: columnsAs(tableId, columns, instead, declared), declared }
       // One that is declared and not mapped may be optional: read, it is empty.
       return { source, rows: raw && rowsOf(raw, source, held, (name) => Object.hasOwn(declared, name) || miss(tableId, name)) }
     }
     return [make(own, sent.records, known.columns), new Map(Object.entries(read).map(([tableId, { rows, columns }]) => [tableId, make(tableId, rows as typeof w.records, columns)]))] as const
-  }, [read, own, sent, known.columns, instead, held, miss])
+  }, [read, own, sent, known.columns, instead, held, miss, shows])
   /** All the rows of a table, null until they are read. */
   const at = (tableId: string) => whole.get(tableId) ?? { source: { tableId, columns: new Map<string, GristColumnInfo>(), declared: NO_COLUMNS }, rows: null }
   // What a change is written over, whatever was drawn when it began: a column may have been renamed since, or another mapped.
@@ -534,7 +541,7 @@ export function WidgetFrame<S>({ title, find = true, skeleton, newRow, empty, se
   // The lists a Box chooses a reference in: each table is read once for all of them, and again as those the heart follows change: it may have added the row to choose.
   const [lists, setLists] = useState<readonly GristColumnInfo[]>([])
   const refs = useRefOptions(lists, useMemo(() => [entered, read], [entered, read]))
-  const list = useCallback((column: GristColumnInfo) => setLists((all) => (all.some((one) => one.colId === column.colId && one.type === column.type) ? all : [...all, column])), [])
+  const list = useCallback((column: GristColumnInfo) => setLists((all) => (all.some((one) => one.colId === column.colId && one.type === column.type && one.visibleCol === column.visibleCol) ? all : [...all.filter((one) => one.colId !== column.colId), column])), [])
 
   const absent = [...missed].flatMap((key) => {
     const [tableId, name] = [key.slice(0, key.lastIndexOf(".")), key.slice(key.lastIndexOf(".") + 1)]
@@ -563,7 +570,7 @@ export function WidgetFrame<S>({ title, find = true, skeleton, newRow, empty, se
   const { rows: kept, ...found } = useRowFind({ rows, columns: allRows ? whole.get(own)!.source.columns : columns, text: (row, column) => mine.text(from(row, column), column), from })
   const [through, filtering] = find ? [kept, found.found.filtering] : [rows, false]
   return (
-    <Frame value={{ count, tools, beside, follow, table: (tableId) => tableOf(at(tableId)), own, text, nameOf, put, putOrAsk, say: setNote, ask, refuse, list, refs }}>
+    <Frame value={{ count, tools, beside, follow, table: (tableId) => tableOf(at(tableId)), own, text, nameOf, put, putOrAsk, say: setNote, ask, refuse, list, refs, shows }}>
       <WidgetShell bare className="text-sm" aria-busy={(!w.records || !main.source.columns.size) && !known.error}>
         <WidgetHeader title={title ?? tableName} countFirst={title === undefined} countRef={setCount} besideRef={setBeside} count={filtering ? f("shownOf", { shown: through.length, n: rows.length }) : null}>
           {find ? <SearchAndFilter {...found} /> : null}

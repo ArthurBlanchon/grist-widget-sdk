@@ -5,7 +5,7 @@ import { defineGristWidget, useMessages } from "grist-widget-sdk"
 import { WidgetFrame, type Heart } from "@/components/grist/frame"
 import { frameMessages } from "@/components/grist/frame-messages"
 import { RecordSheet } from "@/components/grist/record-sheet"
-import { defineSettings, formFields, onOff } from "@/components/grist/settings"
+import { defineSettings, formFields, onOff, shownRefs } from "@/components/grist/settings"
 import { settingsView } from "@/components/grist/settings-view"
 import { Button } from "@/components/ui/button"
 
@@ -17,6 +17,7 @@ export const widget = defineGristWidget({
 })
 export const settings = defineSettings({
   compact: onOff({ label: "Compact rows", default: false }),
+  refs: shownRefs(),
   form: formFields(),
 })
 export const Settings = settingsView(settings)

@@ -23,7 +23,8 @@ import { fieldOf } from "./fields"
 import { codeFields, fieldRules, readFormFields, useTableColumns } from "./form-settings"
 import { columnsAs, type Instead } from "./rows"
 import { settingsMessages } from "./settings-messages"
-import { COLOURS, idsIn, onOff, taken, valuesIn, type AnySetting, type Colour, type FormItems, type LineSetting, type ListItem, type NumberSetting, type Settings, type TextSetting } from "./settings"
+import { REF_SHOWS } from "./ref-shown"
+import { COLOURS, idsIn, onOff, taken, valuesIn, type AnySetting, type Colour, type FormItems, type LineSetting, type ListItem, type NumberSetting, type RefsSetting, type Settings, type TextSetting } from "./settings"
 import { useLeaving } from "./use-leaving"
 
 /** Items of a list drawn at first: the rest shows when asked. */
@@ -56,11 +57,11 @@ export function settingsView<S extends Readonly<Record<string, AnySetting<string
     const [saving, setSaving] = useState<readonly Record<string, unknown>[]>([])
     const options = Object.assign({}, w.widgetOptions, ...saving) as Record<string, unknown>
     // Reading them brings the document's locale too, which a number is typed in, to a widget saved in the document.
-    const { columns, error: unread } = useTableColumns(w.listColumns, Object.values(settings.all).some((s) => s.kind === "list" || s.kind === "number" || s.kind === "column") ? w.currentTableId : null)
+    const { columns, error: unread } = useTableColumns(w.listColumns, Object.values(settings.all).some((s) => s.kind === "list" || s.kind === "number" || s.kind === "column" || s.kind === "refs") ? w.currentTableId : null)
     // A list is a group of its own.
     const groups: { title?: string; of: [string, AnySetting<string>][] }[] = []
     for (const entry of Object.entries(settings.all)) {
-      const list = entry[1].kind === "list"
+      const list = entry[1].kind === "list" || entry[1].kind === "refs"
       const title = list ? entry[1].label : entry[1].group
       const last = groups.at(-1)
       if (last && !list && last.title === title) last.of.push(entry)
@@ -89,8 +90,8 @@ export function settingsView<S extends Readonly<Record<string, AnySetting<string
       <div className="flex max-w-md flex-col gap-3 text-sm">
         {groups.map((group, i) => (
           <section key={i} className="flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
-            {group.title || group.of[0]![1].kind === "list" ? <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{group.title ? t(group.title) : g("form")}</h2> : null}
-            {group.of.map(([key, setting]) => (setting.kind === "list" ? <List key={key} setting={setting} {...drawn(key)} /> : <Line key={key} setting={setting} {...drawn(key)} />))}
+            {group.title || group.of[0]![1].kind === "list" || group.of[0]![1].kind === "refs" ? <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{group.title ? t(group.title) : g(group.of[0]![1].kind === "refs" ? "refs" : "form")}</h2> : null}
+            {group.of.map(([key, setting]) => (setting.kind === "list" ? <List key={key} setting={setting} {...drawn(key)} /> : setting.kind === "refs" ? <Refs key={key} setting={setting} {...drawn(key)} /> : <Line key={key} setting={setting} {...drawn(key)} />))}
           </section>
         ))}
         {chosen.length ? (
@@ -158,6 +159,79 @@ function useResets(within: RefObject<HTMLElement | null>): [number, () => void] 
     if (resets > 0) within.current?.querySelector<HTMLElement>("input, select, button, [role=switch]")?.focus()
   }, [resets, within])
   return [resets, () => setResets((n) => n + 1)]
+}
+
+/** The columns of the tables these point to, by table; a table that can't be read has none, and its references stay as they are in Grist. */
+function useRefTables(tables: readonly string[]): Readonly<Record<string, readonly GristColumnInfo[]>> {
+  const { listColumns } = useGrist()
+  const [read, setRead] = useState<Readonly<Record<string, readonly GristColumnInfo[]>>>({})
+  const ids = tables.join("|")
+  useEffect(() => {
+    let live = true
+    for (const table of ids ? ids.split("|") : []) {
+      listColumns(table).then(
+        (columns) => live && setRead((all) => ({ ...all, [table]: columns })),
+        () => undefined,
+      )
+    }
+    return () => {
+      live = false
+    }
+  }, [ids, listColumns])
+  return read
+}
+
+/** What each reference of the table shows: a line per Reference column, on the column Grist has it show until another is chosen. */
+function Refs({ setting, locked, options, columns, save, refused, t, g }: Drawn & { setting: RefsSetting<string> }) {
+  const id = useId()
+  const refs = [...columns.values()].flatMap((column) => {
+    const table = /^Ref(List)?:/.test(column.type ?? "") ? fieldOf(column).refTable : undefined
+    return table ? [{ column, table }] : []
+  })
+  const tables = useRefTables([...new Set(refs.map(({ table }) => table))].sort())
+  const saved = valuesIn(options[REF_SHOWS])
+  const change = (colId: string, shows: string) => {
+    const next = Object.fromEntries(Object.entries({ ...saved, [colId]: shows }).filter(([, value]) => value))
+    save({ [REF_SHOWS]: Object.keys(next).length ? next : undefined })
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs text-muted-foreground">{setting.hint ? t(setting.hint) : g("refsHint")}</p>
+      {refs.length ? null : <p className="text-xs text-muted-foreground">{g("noRefs")}</p>}
+      {refs.map(({ column, table }) => {
+        const own = tables[table]?.find((one) => one.colId === column.visibleCol)
+        const value = typeof saved[column.colId] === "string" && saved[column.colId] !== column.visibleCol ? (saved[column.colId] as string) : ""
+        const name = column.label?.trim() || column.colId
+        return (
+          <div key={column.colId} className="flex min-h-7 flex-wrap items-center gap-x-2">
+            <label htmlFor={`${id}-${column.colId}`} className="min-w-0 flex-1 wrap-anywhere">
+              {name}
+            </label>
+            {value && !locked ? (
+              <Button size="icon-xs" variant="ghost" {...named(g("settingReset", { name }))} onClick={() => change(column.colId, "")}>
+                <Undo2Icon aria-hidden="true" />
+              </Button>
+            ) : null}
+            <div className="w-1/2">
+              <NativeSelect id={`${id}-${column.colId}`} disabled={locked} value={value} onChange={(e) => change(column.colId, e.target.value)}>
+                <NativeSelectOption value="">{own ? g("asInGrist", { name: own.label?.trim() || own.colId }) : g("asInGristRow")}</NativeSelectOption>
+                {/* One chosen in a table that isn't read stays said. */}
+                {value && !tables[table]?.some((one) => one.colId === value) ? <NativeSelectOption value={value}>{value}</NativeSelectOption> : null}
+                {(tables[table] ?? [])
+                  .filter((one) => one.colId !== column.visibleCol)
+                  .map((one) => (
+                    <NativeSelectOption key={one.colId} value={one.colId}>
+                      {one.label?.trim() || one.colId}
+                    </NativeSelectOption>
+                  ))}
+              </NativeSelect>
+            </div>
+          </div>
+        )
+      })}
+      {refused ? <Wrong>{refused}</Wrong> : null}
+    </div>
+  )
 }
 
 /** One setting: its name, the way back to its default once changed, its control, and under them what is wrong or what it does. */

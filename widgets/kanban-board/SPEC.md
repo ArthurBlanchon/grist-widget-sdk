@@ -306,6 +306,14 @@ columns about 6 KB, and Grist's theme, set by the SDK, about 1 KB.
   Lane, or none; a person may pick another for themselves, or "None". It
   never offers the column the board has its columns for. A card still moves
   within its group (AC-32).
+- **AC-44** Given a Reference column, the board shows for each row it points
+  to what the column shows in Grist. The widget's configuration has a line
+  per Reference column of the table, "As in Grist" until another column of
+  the referenced table is chosen there (option `refShows`, by column id):
+  the board's columns, its lanes, the cards' fields and the form then show
+  that one, in this widget alone, and a move still writes the row. The
+  columns' own settings (order, limits, colours) go by their names: they
+  start over when the names change.
 
 ## Standard criteria
 

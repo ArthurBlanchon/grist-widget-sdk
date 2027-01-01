@@ -20,6 +20,28 @@ const hasOrder = (cell: GristCell) => !("value" in cell) || cell.kind === "date"
 /** What tells two categories apart: two rows of another table are two, even under one name. Files have no name here, only their number. */
 const keyOf = (cell: GristCell) => ("table" in cell && cell.table !== "_grist_Attachments" ? `${cell.table} ${cell.value}` : nameOf(cell))
 
+/**
+ * Where a cell stands in its column's own order: a date by its day, a number by itself, a choice by its place among
+ * its column's `choices`, one that isn't among them after those. A cell without a value is last. Null for a text,
+ * which has no order but the rows'.
+ */
+function rankOf(cell: GristCell | undefined, choices?: readonly string[]): number | null {
+  if (!cell || !("value" in cell)) return Infinity
+  if (cell.kind === "number") return cell.value
+  if (cell.kind === "date") return Date.parse(cell.value)
+  if (cell.kind === "datetime") return cell.value.getTime()
+  if (cell.kind !== "text" || !choices?.length) return null
+  const at = choices.indexOf(cell.value)
+  return at < 0 ? choices.length : at
+}
+
+/** Items in their column's own order (dates, numbers, a column's choices), by the cell each has; as they come when one cell has none. */
+function ordered<T>(items: readonly T[], cellOf: (item: T) => GristCell | undefined, choices?: readonly string[]): T[] {
+  const ranks = new Map(items.map((item) => [item, rankOf(cellOf(item), choices)]))
+  if ([...ranks.values()].some((rank) => rank === null)) return [...items]
+  return [...items].sort((a, b) => (ranks.get(a)! === ranks.get(b)! ? 0 : ranks.get(a)! < ranks.get(b)! ? -1 : 1))
+}
+
 /** The names, each once: the second Dupont is "Dupont (2)". */
 function apart(names: readonly string[]): string[] {
   const taken = new Set(names)
@@ -57,7 +79,7 @@ export const MAX_SERIES = 10
  * and which one each row is in. A row without the cell is in "(blank)". Past `MAX_SERIES`, the values with the
  * most rows keep a series, the others share a last one, "Other".
  */
-export function seriesBy(cells: readonly (GristCell | undefined)[], name: (key: "blank" | "other") => string): { names: string[]; at: number[] } {
+export function seriesBy(cells: readonly (GristCell | undefined)[], name: (key: "blank" | "other") => string, choices?: readonly string[]): { names: string[]; at: number[] } {
   const keys = cells.map((cell) => (cell ? keyOf(cell) : ""))
   const rows = new Map<string, number>()
   const first = new Map<string, GristCell | undefined>()
@@ -65,7 +87,7 @@ export function seriesBy(cells: readonly (GristCell | undefined)[], name: (key: 
     rows.set(key, (rows.get(key) ?? 0) + 1)
     if (!first.has(key)) first.set(key, cells[n])
   })
-  let kept = [...first.keys()]
+  let kept = ordered([...first.keys()], (key) => first.get(key), choices)
   const over = kept.length > MAX_SERIES
   if (over) {
     const most = new Set([...kept].sort((a, b) => rows.get(b)! - rows.get(a)!).slice(0, MAX_SERIES - 1))
@@ -84,7 +106,8 @@ type Group<R> = readonly [label: string, rows: readonly R[], key?: string]
 const cellsOf = (rows: readonly Row[], i: number) => rows.flatMap(({ values }) => values[i] ?? [])
 
 /**
- * Rows grouped by label, in order of first appearance. Every row is in one
+ * Rows grouped by label, in the order of their dates, their numbers or their column's `choices`, else of first
+ * appearance. Every row is in one
  * group, however many categories there are:
  * - ordered categories (a line's, or every label a date or a number), past
  *   `MAX_POINTS`, are put together with their neighbours, in order, under
@@ -96,7 +119,7 @@ const cellsOf = (rows: readonly Row[], i: number) => rows.flatMap(({ values }) =
  *   category.
  * `name` gives the widget's words.
  */
-export function groupRows<R extends Row>(rows: readonly R[], fn: Aggregate, name: (key: "blank" | "other" | "negative") => string, kind: ChartKind = "bar"): Group<R>[] {
+export function groupRows<R extends Row>(rows: readonly R[], fn: Aggregate, name: (key: "blank" | "other" | "negative") => string, kind: ChartKind = "bar", choices?: readonly string[]): Group<R>[] {
   const pie = kind === "pie"
   const max = pie ? MAX_SLICES : MAX_CATEGORIES
   const other = name("other")
@@ -112,7 +135,11 @@ export function groupRows<R extends Row>(rows: readonly R[], fn: Aggregate, name
   const merged = (list: Group<R>[]) => list.flatMap(([, group]) => group)
   const first = ([, group]: Group<R>) => totalOf(cellsOf(group, 0), fn) ?? 0
   const names = apart([...byKey.values()].map(([row]) => nameOf(row!.label) || name("blank")))
-  let groups: Group<R>[] = [...byKey].map(([key, group], i) => [names[i]!, group, key])
+  let groups: Group<R>[] = ordered(
+    [...byKey].map(([key, group], i): Group<R> => [names[i]!, group, key]),
+    ([, group]) => group[0]!.label,
+    choices,
+  )
   const negative = pie ? groups.filter((group) => first(group) < 0) : []
   if (negative.length) groups = groups.filter((group) => first(group) >= 0)
   const inOrder = !pie && (datesOrNumbers || kind === "line" || kind === "area" || kind === "combined")
@@ -139,8 +166,8 @@ export const totalsOf = (groups: readonly Group<Row>[], seriesCount: number, fn:
   groups.map(([label, rows]) => ({ label, ...Object.fromEntries(Array.from({ length: seriesCount }, (_, i) => [`s${i}`, totalOf(cellsOf(rows, i), fn)])) }))
 
 /** The chart's data: its rows grouped, and each group's totals. */
-export const buildData = (rows: readonly Row[], seriesCount: number, fn: Aggregate, name: (key: "blank" | "other" | "negative") => string, kind?: ChartKind) =>
-  totalsOf(groupRows(rows, fn, name, kind), seriesCount, fn)
+export const buildData = (rows: readonly Row[], seriesCount: number, fn: Aggregate, name: (key: "blank" | "other" | "negative") => string, kind?: ChartKind, choices?: readonly string[]) =>
+  totalsOf(groupRows(rows, fn, name, kind, choices), seriesCount, fn)
 
 /** The numbers' axis that several charts of the same series share: from zero, or under it, to their largest number, a stack's being its sum. */
 export function sharedDomain(charts: readonly (readonly Datum[])[], seriesCount: number, stacked: boolean): [number, number] {
@@ -151,7 +178,14 @@ export function sharedDomain(charts: readonly (readonly Datum[])[], seriesCount:
     low = Math.min(low, ...(stacked ? [sum(-1)] : values))
     high = Math.max(high, ...(stacked ? [sum(1)] : values))
   }
-  return [low, high]
+  return [-round(-low), round(high)]
+}
+
+/** The next round number an axis can end on: 92 is 100, 130 is 150, 0.03 is 0.05. */
+function round(value: number): number {
+  if (value <= 0) return 0
+  const unit = 10 ** Math.floor(Math.log10(value))
+  return unit * ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((step) => step * unit >= value) ?? 10)
 }
 
 /** The theme's chart colours, in their order: a series' colour. */

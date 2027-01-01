@@ -204,7 +204,12 @@ export default function App() {
   })
   const shown = found.filtering ? all.filter(matches) : all
   const numbers = shown.map((r) => (rowCount ? [ONE] : every ? r.cells.Values : [numberIn(r, value!)]))
-  const split = by ? seriesBy(shown.map((r) => cellIn(r, by)), g) : null
+  /** A column's choices in the order Grist has them, where it says them: its values are charted in that order. */
+  const choicesOf = (col: string) => {
+    const { choices } = columns.get(col)?.widgetOptions ?? {}
+    return Array.isArray(choices) ? choices.filter((one): one is string => typeof one === "string") : undefined
+  }
+  const split = by ? seriesBy(shown.map((r) => cellIn(r, by)), g, choicesOf(by)) : null
   // Split, a row's number is its series', and the other series have none from it.
   const rows = shown.map((r, n) => ({ id: r.id, label: cellIn(r, x), values: split ? split.names.map((_, i) => (i === split.at[n] ? numbers[n]![0]! : NO_NUMBER)) : numbers[n]! }))
   const write = rowCount ? plain : writer(value ?? "")
@@ -215,9 +220,9 @@ export default function App() {
       : charted.map((col, i) => ({ key: `s${i}`, name: nameOfCol(col) + computed, text: writer(col) }))
   /** What the chart is of, over a slide: its numbers' columns, and how they are totalled. */
   const of = rowCount ? t("count") : charted.map((col) => nameOfCol(col) + computed).join(", ")
-  const groups = groupRows(rows, fn, g, kind)
+  const groups = groupRows(rows, fn, g, kind, choicesOf(x))
   const data = totalsOf(groups, series.length, fn)
-  const panels = facet ? seriesBy(shown.map((r) => cellIn(r, facet)), g) : null
+  const panels = facet ? seriesBy(shown.map((r) => cellIn(r, facet)), g, choicesOf(facet)) : null
   const panelOf = new Map(shown.map((r, n) => [r.id, panels?.at[n]]))
   const facets = panels?.names.map((name, p) => ({ name, data: totalsOf(groups.map(([label, of, key]) => [label, of.filter((r) => panelOf.get(r.id) === p), key] as const), series.length, fn) }))
   const domain = facets && kind !== "pie" && kind !== "radar" && kind !== "table" ? sharedDomain(facets.map((one) => one.data), series.length, kind === "stacked") : undefined

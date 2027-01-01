@@ -172,6 +172,17 @@ describe("Chart builder", () => {
     localStorage.clear()
   })
 
+  it("AC-27 puts categories in the order of their dates, their numbers or their column's choices, a blank last", () => {
+    const labels = (rows: ReturnType<typeof row>[], choices?: string[]) => buildData(rows, 1, "sum", words, "bar", choices).map((d) => d.label)
+    const day = (iso: string) => Date.parse(iso) / 1000
+    expect(labels([row(day("2026-03-01"), [1], "Date"), row(null, [1], "Date"), row(day("2026-01-15"), [1], "Date")])).toEqual(["2026-01-15", "2026-03-01", "(blank)"])
+    expect(labels([row(30, [1]), row(4, [1]), row(12, [1])])).toEqual(["4", "12", "30"])
+    // A column's choices, as Grist has them; one that isn't among them after, and a blank last.
+    expect(labels([row("Done", [1]), row("", [1]), row("Old", [1]), row("To do", [1]), row("Doing", [1])], ["To do", "Doing", "Done"])).toEqual(["To do", "Doing", "Done", "Old", "(blank)"])
+    // A text has no order but the rows'.
+    expect(labels([row("b", [1]), row("a", [1])])).toEqual(["b", "a"])
+  })
+
   it("AC-25 offers every column of the table with full access, and says in the settings how to give it", async () => {
     localStorage.clear()
     const rows = [

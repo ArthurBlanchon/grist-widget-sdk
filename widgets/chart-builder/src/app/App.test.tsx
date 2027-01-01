@@ -121,7 +121,7 @@ describe("Chart builder", () => {
     const headers = () => within(screen.getByRole("table", { name: "The chart's data" })).getAllByRole("columnheader").map((h) => h.textContent)
     // Nothing picked: a series for each mapped number, as before.
     expect(screen.getByRole("combobox", { name: "Measure" })).toHaveValue("")
-    expect(within(screen.getByRole("combobox", { name: "Measure" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["All numbers", "Count", "Sum of Revenue", "Sum of Costs", "Average of Revenue", "Average of Costs", "Minimum of Revenue", "Minimum of Costs", "Maximum of Revenue", "Maximum of Costs"])
+    expect(within(screen.getByRole("combobox", { name: "Measure" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["Revenue and Costs", "Count", "Sum of Revenue", "Sum of Costs", "Average of Revenue", "Average of Costs", "Minimum of Revenue", "Minimum of Costs", "Maximum of Revenue", "Maximum of Costs"])
     pick("Series", "Region")
     await waitFor(() => expect(headers()).toEqual(["Category", "North", "South", "(blank)"]))
     // The first mapped number, as the settings total it; a series without a row in a category has no total there.
@@ -130,6 +130,8 @@ describe("Chart builder", () => {
     pick("Measure", "max:Costs")
     await waitFor(async () => expect(await table()).toEqual({ Jan: ["60", "5", "—"], Feb: ["—", "70", "1"] }))
     expect(headers()).toEqual(["Category", "North, maximum", "South, maximum", "(blank), maximum"])
+    // Every mapped number stays in the menu once nothing splits them.
+    expect(within(screen.getByRole("combobox", { name: "Measure" })).queryByRole("option", { name: "Revenue and Costs" })).not.toBeInTheDocument()
     // The rows, counted.
     pick("Measure", "count")
     await waitFor(async () => expect(await table()).toEqual({ Jan: ["2", "1", "—"], Feb: ["—", "1", "1"] }))
@@ -138,6 +140,7 @@ describe("Chart builder", () => {
     pick("Horizontal axis", "Region")
     await waitFor(async () => expect(await table()).toEqual({ North: ["2"], South: ["2"], "(blank)": ["1"] }))
     expect(headers()).toEqual(["Category", "Count"])
+    expect(within(screen.getByRole("combobox", { name: "Measure" })).getByRole("option", { name: "Revenue and Costs" })).toBeInTheDocument()
     expect(within(screen.getByRole("combobox", { name: "Series" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["None", "Month"])
     // A pivot table, picked beside the title: a row for each series, a column for each category.
     pick("Series", "Month")
@@ -227,6 +230,31 @@ describe("Chart builder", () => {
     pick("Measure", "average:Revenue")
     await waitFor(async () => expect(await table()).toEqual({ North: ["1", "100"], South: ["2", "65"] }))
     expect(headers()).toEqual(["Category", "Count", "Revenue, average"])
+    localStorage.clear()
+  })
+
+  it("AC-30 starts each menu where the settings say, for everyone, a person's own pick over it", async () => {
+    localStorage.clear()
+    const rows = [
+      { id: 1, Month: "Jan", Region: "North", Revenue: 100, Costs: 60 },
+      { id: 2, Month: "Feb", Region: "South", Revenue: 80, Costs: 70 },
+    ]
+    const { emulator } = setup({ rows })
+    emulator.setColumnMappings({ Label: "Month", Values: ["Revenue", "Costs"], Series: ["Region"] })
+    await table()
+    expect(within(screen.getByLabelText("Measure at first")).getAllByRole("option").map((o) => o.textContent).slice(0, 3)).toEqual(["Revenue and Costs", "Count", "Sum of Revenue"])
+    choose("Measure at first", "sum:Costs")
+    choose("Horizontal axis at first", "Region")
+    await waitFor(async () => expect(await table()).toEqual({ North: ["60"], South: ["70"] }))
+    expect(emulator.state.widgetOptions).toMatchObject({ measure: "sum:Costs", x: "Region" })
+    expect(screen.getByRole("combobox", { name: "Measure" })).toHaveValue("sum:Costs")
+    // A person's own pick, in the menu above the chart, comes over it, and changes nothing for the others.
+    fireEvent.change(screen.getByRole("combobox", { name: "Measure" }), { target: { value: "count" } })
+    await waitFor(async () => expect(await table()).toEqual({ North: ["1"], South: ["1"] }))
+    expect(emulator.state.widgetOptions).toMatchObject({ measure: "sum:Costs" })
+    // Every mapped number again: the option is taken back.
+    choose("Measure at first", "")
+    await waitFor(() => expect(emulator.state.widgetOptions?.measure).toBeUndefined())
     localStorage.clear()
   })
 

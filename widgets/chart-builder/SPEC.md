@@ -185,8 +185,9 @@ about 6 KB.
   of that column's values, in order of first appearance, "(blank)" for the rows
   without one; past 10, the 9 with the most rows and "Other". The measure is
   the rows' count, or the sum, average, minimum or maximum of one Values
-  column ("Sum of Budget"); "All numbers", while nothing splits them, is every
-  Values column as the settings total them, and where it starts. A pie has no
+  column ("Sum of Budget"); while nothing splits them, the menu also has every
+  Values column at once, under their names ("Days, Budget and Load", two then
+  how many more past three), as the settings total them: where it starts. A pie has no
   series. The three are the person's own, kept in their browser, never in the
   widget's options.
 
@@ -225,6 +226,11 @@ about 6 KB.
   next mapped number. With a series picked, a point for each of its values, in
   its colour; with "None", a point for each row, 1,000 at most, the widget
   saying how many more aren't drawn. The small charts share both axes.
+
+- **AC-30** The settings say where the series, the measure, the small charts
+  and the horizontal axis start, for everyone, among what the menus offer;
+  they are saved in the widget's options. A person's own pick in a menu comes
+  over it, in their browser alone.
 
 ## Standard criteria
 

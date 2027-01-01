@@ -10,11 +10,11 @@ import { guess } from "./guess"
 import { LOCALES } from "@shared/i18n"
 import { reportUrl } from "@shared/report-url"
 import { ColumnPick, ColumnPicks } from "@shared/grist/column-pick"
-import { ChartView, type Choice } from "@shared/grist/chart-view"
+import { ChartView, ScatterView, type Choice } from "@shared/grist/chart-view"
 import { SlideButton } from "@shared/grist/slide"
 import { chartMessages } from "@shared/grist/chart-messages"
 import { NotCounted, textsOf } from "@shared/grist/not-counted"
-import { AGGREGATES, KINDS, chartColour, groupRows, seriesBy, sharedDomain, totalsOf, type Aggregate } from "@shared/grist/series"
+import { AGGREGATES, KINDS, chartColour, groupRows, roundDomain, seriesBy, sharedDomain, totalOf, totalsOf, type Aggregate } from "@shared/grist/series"
 import { choice, defineSettings } from "@shared/grist/settings"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { WidgetHeader, WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
@@ -90,6 +90,8 @@ const NO_NUMBER = readGristCell(null)
 const ONE = readGristCell(1)
 /** What a measure makes of a column's numbers, in its menu's order; the rows' count is before them. */
 const MEASURES: readonly Aggregate[] = ["sum", "average", "min", "max"]
+/** The points a scatter of rows draws at most. */
+const MAX_DOTS = 1000
 
 export const FirstScreen = firstScreen(widget, messages, { Label: "pickLabel", Values: "pickValues" }, guess)
 
@@ -130,6 +132,7 @@ export default function App() {
   const [pickedBy, setBy] = useRemembered(mine("seriesBy"), parsePick, noPick)
   const [pickedX, setX] = useRemembered(mine("x"), parsePick, noPick)
   const [pickedFacet, setFacet] = useRemembered(mine("facet"), parsePick, noPick)
+  const [pickedMeasureX, setMeasureX] = useRemembered(mine("measureX"), parsePick, noPick)
   const [pickedMeasure, setMeasure] = useRemembered(mine("measure"), parsePick, noPick)
   const labelCol = typeof w.mappings.Label === "string" ? w.mappings.Label : ""
   // What can make the categories or split the chart: the columns mapped for either, which are all the widget reads of the table below full access.
@@ -156,7 +159,7 @@ export default function App() {
   const [, pickedFn, pickedCol] = /^(\w+):(.+)$/.exec(pickedMeasure ?? "") ?? []
   const rowCount = pickedMeasure === "count"
   const one = MEASURES.find((fn) => fn === pickedFn) && (numberCols.includes(pickedCol!) || ((pickedFn === "min" || pickedFn === "max") && ranked.includes(pickedCol!))) ? { fn: pickedFn as Aggregate, col: pickedCol! } : null
-  const every = !rowCount && !one && !by && kind !== "pie" && valueCols.length > 1
+  const every = !rowCount && !one && !by && kind !== "pie" && kind !== "scatter" && valueCols.length > 1
   const fn = rowCount ? "sum" : (one?.fn ?? saved)
   const value = rowCount || every ? null : (one?.col ?? valueCols[0] ?? null)
   const charted = every ? valueCols : value === null ? [] : [value]
@@ -236,6 +239,35 @@ export default function App() {
   const panels = facet ? seriesBy(shown.map((r) => cellIn(r, facet)), g, choicesOf(facet)) : null
   const panelOf = new Map(shown.map((r, n) => [r.id, panels?.at[n]]))
   const facets = panels?.names.map((name, p) => ({ name, data: totalsOf(groups.map(([label, of, key]) => [label, of.filter((r) => panelOf.get(r.id) === p), key] as const), series.length, fn) }))
+  // A scatter: a point for each series, or for each row without one, by a measure on each axis.
+  const [, fnX, colX] = /^(\w+):(.+)$/.exec(pickedMeasureX ?? "") ?? []
+  const across = pickedMeasureX === "count" ? { fn: "sum" as Aggregate, col: null } : MEASURES.find((one) => one === fnX) && measures.some((one) => one.colId === pickedMeasureX) ? { fn: fnX as Aggregate, col: colX! } : { fn: saved === "count" ? ("sum" as Aggregate) : saved, col: valueCols.find((col) => col !== value) ?? valueCols[0] ?? null }
+  const measureX = across.col === null ? "count" : `${across.fn}:${across.col}`
+  const acrossSteps = across.col !== null && ranked.includes(across.col) ? choicesOf(across.col)! : null
+  const dotsOf = (ns: readonly number[]) => {
+    const up = (n: number) => numbers[n]![0] ?? NO_NUMBER
+    const right = (n: number) => (across.col === null ? ONE : numberIn(shown[n]!, across.col))
+    if (split) return split.names.flatMap((name, i) => {
+      const of = ns.filter((n) => split.at[n] === i)
+      const [x, y] = [totalOf(of.map(right), across.fn), totalOf(of.map(up), fn)]
+      return !of.length || x === null || y === null ? [] : [{ name, x, y, colour: chartColour(i) }]
+    })
+    return ns.slice(0, MAX_DOTS).flatMap((n) => {
+      const [x, y] = [right(n), up(n)]
+      return x.kind === "number" && y.kind === "number" ? [{ name: gristCellText(shown[n]!.cells.Label, columns.get(labelCol)), x: x.value, y: y.value, colour: chartColour(0) }] : []
+    })
+  }
+  const everyRow = shown.map((_, n) => n)
+  const plots = kind !== "scatter" ? null : panels ? panels.names.map((name, p) => ({ name, dots: dotsOf(everyRow.filter((n) => panels.at[n] === p)) })) : [{ name: "", dots: dotsOf(everyRow) }]
+  const dotAxis = (col: string | null, fn: Aggregate, of: readonly string[] | null, values: readonly number[]) => ({
+    name: col === null ? t("count") : nameOfCol(col) + (fn === "sum" ? "" : `, ${t(fn).toLocaleLowerCase(locale)}`),
+    text: col === null ? plain : writer(col),
+    // Alone, a chart finds its own axis; several share one.
+    domain: of ? ([0, of.length - 1] as const) : panels ? roundDomain(values) : undefined,
+    ticks: of?.map((_, i) => i),
+  })
+  const dotAxes = plots && { x: dotAxis(across.col, across.fn, acrossSteps, plots.flatMap((one) => one.dots.map((dot) => dot.x))), y: dotAxis(rowCount ? null : value, fn, steps, plots.flatMap((one) => one.dots.map((dot) => dot.y))) }
+  const undrawn = plots && !split ? Math.max(0, shown.length - MAX_DOTS) : 0
   const ticks = steps?.map((_, i) => i)
   const domain = steps ? ([0, steps.length - 1] as const) : facets && kind !== "pie" && kind !== "radar" && kind !== "table" ? sharedDomain(facets.map((one) => one.data), series.length, kind === "stacked") : undefined
   /** The chart, or its small charts in a grid under one legend: on the page, and on a slide. */
@@ -243,14 +275,14 @@ export default function App() {
     facets ? (
       <div className="flex min-h-0 w-full flex-1 flex-col gap-2">
         <div data-facets className="grid min-h-0 flex-1 auto-rows-fr grid-cols-1 gap-3 overflow-auto sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {facets.map((one) => (
+          {facets.map((one, p) => (
             <figure key={one.name} className="flex min-h-44 min-w-0 flex-col gap-1">
               <figcaption className="truncate text-xs font-medium">{one.name}</figcaption>
-              <ChartView kind={kind} data={one.data} series={series} text={text} domain={domain} ticks={ticks} legend={kind === "pie"} choice={choice} className="min-h-0 w-full flex-1" />
+              {plots ? <ScatterView dots={plots[p]!.dots} {...dotAxes!} legend={false} className="min-h-0 w-full flex-1" /> : <ChartView kind={kind} data={one.data} series={series} text={text} domain={domain} ticks={ticks} legend={kind === "pie"} choice={choice} className="min-h-0 w-full flex-1" />}
             </figure>
           ))}
         </div>
-        {kind === "pie" || kind === "table" ? null : (
+        {kind === "pie" || kind === "table" || (plots && !split) ? null : (
           <ul aria-hidden className="flex shrink-0 flex-wrap justify-center gap-x-4 gap-y-1 px-8 text-xs">
             {series.map((one, i) => (
               <li key={one.key} className="flex min-w-0 items-center gap-1.5">
@@ -261,6 +293,8 @@ export default function App() {
           </ul>
         )}
       </div>
+    ) : plots ? (
+      <ScatterView dots={plots[0]!.dots} {...dotAxes!} className="min-h-0 w-full flex-1" />
     ) : (
       <ChartView kind={kind} data={data} series={series} text={text} domain={domain} ticks={ticks} choice={choice} className="min-h-0 w-full flex-1" />
     )
@@ -307,9 +341,14 @@ export default function App() {
             </ColumnPicks>
             <ColumnPicks label={t("groupX")}>
               <ColumnPick quiet label={t("facet")} none={t("noSeries")} colId={facet} columns={pool.filter((one) => one.colId !== x && one.colId !== by)} pick={(to) => setFacet(to ?? "")} />
-              <ColumnPick quiet label={t("axis")} colId={x} columns={pool} pick={(to) => setX(to ?? "")} />
+              {kind === "scatter" ? <ColumnPick quiet label={t("measureX")} colId={measureX} columns={measures} pick={(to) => setMeasureX(to ?? "")} /> : <ColumnPick quiet label={t("axis")} colId={x} columns={pool} pick={(to) => setX(to ?? "")} />}
             </ColumnPicks>
           </div>
+        ) : null}
+        {undrawn ? (
+          <p role="status" className="text-xs text-muted-foreground">
+            {t("dotsMore", { n: undrawn })}
+          </p>
         ) : null}
         <NotCounted cells={rowCount ? [] : numbers.flat()} />
         {unnamed.length ? (

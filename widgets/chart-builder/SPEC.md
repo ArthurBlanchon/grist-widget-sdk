@@ -220,6 +220,12 @@ about 6 KB.
   in their order, one at each step, and the tooltip and the table say the
   choice. A value that isn't one of the column's choices isn't counted.
 
+- **AC-29** A scatter draws points by two measures: the one of "Group Y" up,
+  and one picked in the second menu of "Group X" across, which starts on the
+  next mapped number. With a series picked, a point for each of its values, in
+  its colour; with "None", a point for each row, 1,000 at most, the widget
+  saying how many more aren't drawn. The small charts share both axes.
+
 ## Standard criteria
 
 The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-criteria.md)).

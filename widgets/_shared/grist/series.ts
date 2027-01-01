@@ -5,8 +5,8 @@ import { gristCellText, type GristCell } from "grist-widget-sdk"
 export type Aggregate = "sum" | "average" | "count" | "min" | "max"
 export const AGGREGATES: readonly Aggregate[] = ["sum", "average", "count", "min", "max"]
 
-export type ChartKind = "bar" | "stacked" | "line" | "area" | "combined" | "pie" | "radar" | "table"
-export const KINDS: readonly ChartKind[] = ["bar", "stacked", "line", "area", "combined", "pie", "radar", "table"]
+export type ChartKind = "bar" | "stacked" | "line" | "area" | "combined" | "pie" | "radar" | "scatter" | "table"
+export const KINDS: readonly ChartKind[] = ["bar", "stacked", "line", "area", "combined", "pie", "radar", "scatter", "table"]
 
 /** One point of the chart: a label, and a number per series key (`s0`, `s1`…), null for one that can't be told. */
 export type Datum = { label: string } & Record<string, number | string | null>
@@ -55,7 +55,7 @@ function apart(names: readonly string[]): string[] {
 }
 
 /** A group's total. A cell without a number (empty, hidden, an error, a text) isn't a zero: without a number beside it, there is no total. */
-function totalOf(cells: readonly GristCell[], fn: Aggregate): number | null {
+export function totalOf(cells: readonly GristCell[], fn: Aggregate): number | null {
   const numbers = cells.flatMap((cell) => (cell.kind === "number" ? cell.value : []))
   if (fn === "count") return numbers.length
   if (!numbers.length) return null
@@ -178,6 +178,13 @@ export function sharedDomain(charts: readonly (readonly Datum[])[], seriesCount:
     low = Math.min(low, ...(stacked ? [sum(-1)] : values))
     high = Math.max(high, ...(stacked ? [sum(1)] : values))
   }
+  return [-round(-low), round(high)]
+}
+
+/** An axis for these numbers, from zero or under it, ending on round numbers: what several charts share. */
+export function roundDomain(values: readonly number[]): [number, number] {
+  let [low, high] = [0, 0]
+  for (const value of values) [low, high] = [Math.min(low, value), Math.max(high, value)]
   return [-round(-low), round(high)]
 }
 

@@ -48,7 +48,8 @@ one was renamed, or that its cells are of another kind.
 | ChoiceList | a toggle for each of the column's choices |
 | Ref | a list of the referenced table's rows, by the column they show |
 | Attachments | the row's files, added and removed |
-| RefList, formula columns | shown, not editable |
+| RefList | the rows it points to, each with a button that takes it out, and a list of the table's other rows to add one |
+| Formula columns | shown, not editable |
 
 ## Access
 
@@ -73,9 +74,11 @@ shadcn's Dialog (Base UI). Reading what is typed as Grist does is about 3 KB.
   is a list of the column's choices, a toggle per choice, a switch, a date
   picker, or a list of the referenced rows by the column they show, or by
   their numbers when the access rules hide it: the row the cell refers to
-  keeps the name the cell shows.
-- **AC-3** Given a formula column or a RefList column, its value is shown
-  and cannot be edited. It reads as in Grist's grid: a date and a number in
+  keeps the name the cell shows. A RefList column's field names each row
+  the cell points to the same way, with a button that takes it out, and
+  lists the table's other rows to add one.
+- **AC-3** Given a formula column, its value is shown and cannot be
+  edited. It reads as in Grist's grid: a date and a number in
   the column's own format (a date and time on the column's clock), a
   reference as what its column shows for the row.
 - **AC-4** Given edited fields, Save writes only the changed ones to the
@@ -171,7 +174,6 @@ Planned for a later version:
 - the multi-step mode (a wizard of several pages).
 
 Not planned:
-- editing RefList columns: Grist's own cell editor does it;
 - a public form for people outside the document: Grist Forms does it.
 
 ## Demo data

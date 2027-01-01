@@ -51,3 +51,32 @@ it("AC-15, AC-19 reads the section's row as its columns do, in a Grist that send
   await waitFor(() => expect(emulator.state.tables.get("Jobs")!.rows[0]).toMatchObject({ Due: "soon", Files: ["L", 12] }))
   emulator.dispose()
 })
+
+it("AC-2 edits a list of references: each row by the name its column shows, one taken out, another added from the table's rows", async () => {
+  const team: GristReplicaDocument = {
+    ...document,
+    tables: {
+      Jobs: {
+        columns: {
+          Team: { type: "RefList:People", label: "Team", colRef: 1, visibleColRef: 5 },
+          Tags: { type: "ChoiceList", label: "Tags", colRef: 2, widgetOptions: { choices: ["Urgent", "Legal"] } },
+        },
+        rows: [{ id: 1, Team: ["L", 1, 2], Tags: ["L", "Legal"] }],
+      },
+      People: { columns: { Name: { type: "Text", label: "Name", colRef: 5 } }, rows: [{ id: 1, Name: "Léa" }, { id: 2, Name: "Marc" }, { id: 3, Name: "Inès" }] },
+    },
+  }
+  const emulator = createGristEmulator({ document: team, widgetInteraction: { access_level: "full" } })
+  renderWithGrist(<Form />, { widget, existing: emulator })
+  emulator.setColumnMappings({ Fields: ["Team", "Tags"] })
+  emulator.selectRow(1)
+  // The rows the cell holds are named, and only the others are offered.
+  fireEvent.click(await screen.findByRole("button", { name: "Remove Léa" }))
+  const add = screen.getByLabelText("Team")
+  await waitFor(() => expect([...add.querySelectorAll("option")].map((option) => option.textContent)).toEqual(["Add…", "Léa", "Inès"]))
+  fireEvent.change(add, { target: { value: "3" } })
+  screen.getByRole("button", { name: "Remove Inès" })
+  fireEvent.click(screen.getByRole("button", { name: "Save" }))
+  await waitFor(() => expect(emulator.state.tables.get("Jobs")!.rows[0]).toMatchObject({ Team: ["L", 2, 3], Tags: ["L", "Legal"] }))
+  emulator.dispose()
+})

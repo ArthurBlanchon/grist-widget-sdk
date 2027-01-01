@@ -325,7 +325,7 @@ describe("Kanban board", () => {
     await waitFor(() => expect(panel.getByLabelText("Estimate")).toHaveValue("2"))
   })
 
-  it("AC-20 shows a field that can't be edited as its column shows it: a date, the rows a list of references points to", async () => {
+  it("AC-20 shows a field as its column shows it: a date that can't be edited, the rows a list of references points to", async () => {
     setupFields({}, false, (doc) => {
       const t = doc.tables.Table1!
       Object.assign(t.columns!, {
@@ -338,8 +338,9 @@ describe("Kanban board", () => {
     })
     fireEvent.keyDown(await card(/Book the room/), { key: "Enter" })
     const panel = within(await screen.findByRole("dialog", { name: "Book the room" }))
-    await waitFor(() => expect(panel.getByLabelText("Team")).toHaveValue("Ana"))
-    expect(panel.getByLabelText("Ends")).toHaveValue("2026-11-20")
+    await waitFor(() => expect(panel.getByLabelText("Ends")).toHaveValue("2026-11-20"))
+    // A list of references is edited: the row it holds is named as its column shows it, with a button that takes it out.
+    await panel.findByRole("button", { name: "Remove Ana" })
   })
 
   it("AC-20 says which cells the access rules hide, without a field for them, and Save leaves them alone", async () => {

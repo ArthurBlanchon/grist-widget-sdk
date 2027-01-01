@@ -51,8 +51,8 @@ export default function App() {
   const column = table.columns.get(colId ?? "")
   const field = useMemo(() => {
     const f = column && { ...fieldOf(column), shows: column.shows }
-    // Files are a row's own: they are not set in bulk.
-    return f?.kind === "files" ? { ...f, kind: "readonly" as const } : f
+    // Files are a row's own, and so is a list of references: they are not set in bulk.
+    return f?.kind === "files" || f?.kind === "refList" ? { ...f, kind: "readonly" as const } : f
   }, [column])
   const [value, setValue] = useState<FormValue | null>(null)
   const [confirming, setConfirming] = useState(false)

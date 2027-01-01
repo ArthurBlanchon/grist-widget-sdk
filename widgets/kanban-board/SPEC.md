@@ -326,8 +326,7 @@ The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-
 
 ## Out of scope
 
-- Attachments on a card: they are in its panel. There, a Reference List
-  column is shown, not edited: Grist's own record card does it.
+- Attachments on a card: they are in its panel.
 
 ## Demo data
 

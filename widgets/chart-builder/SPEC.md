@@ -201,6 +201,13 @@ about 6 KB.
   numbers as measures and the others as series or categories, and the
   settings say so.
 
+- **AC-26** "Group X" has two menus: the first, "None" at first, picks a
+  column that makes a small chart for each of its values, side by side in a
+  grid, each under its value's name; the second is the horizontal axis. The
+  small charts have the same categories, series, colours and numbers' axis,
+  and one legend under them; past 10 values, the 9 with the most rows and
+  "Other". The image of the chart shows the same grid.
+
 ## Standard criteria
 
 The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-criteria.md)).

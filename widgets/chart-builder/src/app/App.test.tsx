@@ -150,6 +150,28 @@ describe("Chart builder", () => {
     localStorage.clear()
   })
 
+  it("AC-26 draws a small chart for each value of the column picked first after Group X, with the same categories and series", async () => {
+    localStorage.clear()
+    const rows = [
+      { id: 1, Month: "Jan", Region: "North", Revenue: 100, Costs: 60 },
+      { id: 2, Month: "Feb", Region: "South", Revenue: 80, Costs: 70 },
+      { id: 3, Month: "Jan", Region: "South", Revenue: 50, Costs: 5 },
+    ]
+    const { emulator, container } = setup({ rows })
+    emulator.setColumnMappings({ Label: "Month", Values: ["Revenue", "Costs"], Series: ["Region"] })
+    await table()
+    fireEvent.change(screen.getByRole("combobox", { name: "Small charts" }), { target: { value: "Region" } })
+    const charts = await screen.findAllByRole("figure")
+    expect(charts.map((one) => one.querySelector("figcaption")?.textContent)).toEqual(["North", "South"])
+    const read = (chart: HTMLElement) => within(within(chart).getByRole("table")).getAllByRole("row").slice(1).map((row) => row.textContent)
+    // Every chart has every category; one without a row there has no total.
+    expect(charts.map(read)).toEqual([["Jan10060", "Feb——"], ["Jan505", "Feb8070"]])
+    // One legend for all.
+    expect(container.querySelectorAll("[data-facets] ~ ul")).toHaveLength(1)
+    expect(container.querySelectorAll("[data-facets] ul")).toHaveLength(0)
+    localStorage.clear()
+  })
+
   it("AC-25 offers every column of the table with full access, and says in the settings how to give it", async () => {
     localStorage.clear()
     const rows = [

@@ -10,11 +10,11 @@ import { guess } from "./guess"
 import { LOCALES } from "@shared/i18n"
 import { reportUrl } from "@shared/report-url"
 import { ColumnPick, ColumnPicks } from "@shared/grist/column-pick"
-import { ChartView } from "@shared/grist/chart-view"
+import { ChartView, type Choice } from "@shared/grist/chart-view"
 import { SlideButton } from "@shared/grist/slide"
 import { chartMessages } from "@shared/grist/chart-messages"
 import { NotCounted, textsOf } from "@shared/grist/not-counted"
-import { AGGREGATES, KINDS, groupRows, seriesBy, totalsOf, type Aggregate } from "@shared/grist/series"
+import { AGGREGATES, KINDS, chartColour, groupRows, seriesBy, sharedDomain, totalsOf, type Aggregate } from "@shared/grist/series"
 import { choice, defineSettings } from "@shared/grist/settings"
 import { SettingsButton, settingsView } from "@shared/grist/settings-view"
 import { WidgetHeader, WidgetNote, WidgetShell, WidgetSkeleton } from "@shared/grist/shell"
@@ -129,6 +129,7 @@ export default function App() {
   const [beside, setBeside] = useState<HTMLDivElement | null>(null)
   const [pickedBy, setBy] = useRemembered(mine("seriesBy"), parsePick, noPick)
   const [pickedX, setX] = useRemembered(mine("x"), parsePick, noPick)
+  const [pickedFacet, setFacet] = useRemembered(mine("facet"), parsePick, noPick)
   const [pickedMeasure, setMeasure] = useRemembered(mine("measure"), parsePick, noPick)
   const labelCol = typeof w.mappings.Label === "string" ? w.mappings.Label : ""
   // What can make the categories or split the chart: the columns mapped for either, which are all the widget reads of the table below full access.
@@ -143,6 +144,8 @@ export default function App() {
   const x = pool.find((one) => one.colId === pickedX)?.colId ?? labelCol
   // A pie's colours are its categories: nothing is left to tell series apart.
   const by = kind === "pie" ? null : (pool.find((one) => one.colId === pickedBy && one.colId !== x)?.colId ?? null)
+  // A small chart for each value of a column, side by side: the same categories, series and scale in each.
+  const facet = pool.find((one) => one.colId === pickedFacet && one.colId !== x && one.colId !== by)?.colId ?? null
   // The measure: the rows' count, or what a calculation makes of one mapped number. Unsplit and unpicked, every mapped number, as the settings total them.
   const [, pickedFn, pickedCol] = /^(\w+):(.+)$/.exec(pickedMeasure ?? "") ?? []
   const rowCount = pickedMeasure === "count"
@@ -214,6 +217,36 @@ export default function App() {
   const of = rowCount ? t("count") : charted.map((col) => nameOfCol(col) + computed).join(", ")
   const groups = groupRows(rows, fn, g, kind)
   const data = totalsOf(groups, series.length, fn)
+  const panels = facet ? seriesBy(shown.map((r) => cellIn(r, facet)), g) : null
+  const panelOf = new Map(shown.map((r, n) => [r.id, panels?.at[n]]))
+  const facets = panels?.names.map((name, p) => ({ name, data: totalsOf(groups.map(([label, of, key]) => [label, of.filter((r) => panelOf.get(r.id) === p), key] as const), series.length, fn) }))
+  const domain = facets && kind !== "pie" && kind !== "radar" && kind !== "table" ? sharedDomain(facets.map((one) => one.data), series.length, kind === "stacked") : undefined
+  /** The chart, or its small charts in a grid under one legend: on the page, and on a slide. */
+  const drawing = (choice?: Choice) =>
+    facets ? (
+      <div className="flex min-h-0 w-full flex-1 flex-col gap-2">
+        <div data-facets className="grid min-h-0 flex-1 auto-rows-fr grid-cols-1 gap-3 overflow-auto sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {facets.map((one) => (
+            <figure key={one.name} className="flex min-h-44 min-w-0 flex-col gap-1">
+              <figcaption className="truncate text-xs font-medium">{one.name}</figcaption>
+              <ChartView kind={kind} data={one.data} series={series} text={text} domain={domain} legend={kind === "pie"} choice={choice} className="min-h-0 w-full flex-1" />
+            </figure>
+          ))}
+        </div>
+        {kind === "pie" || kind === "table" ? null : (
+          <ul aria-hidden className="flex shrink-0 flex-wrap justify-center gap-x-4 gap-y-1 px-8 text-xs">
+            {series.map((one, i) => (
+              <li key={one.key} className="flex min-w-0 items-center gap-1.5">
+                <span className="size-2 shrink-0 rounded-xs" style={{ background: chartColour(i) }} />
+                <span className="truncate">{one.name}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    ) : (
+      <ChartView kind={kind} data={data} series={series} text={text} choice={choice} className="min-h-0 w-full flex-1" />
+    )
   // Their category has the name Grist shows ("#DIV/0!"), which "Other" can hide.
   const unnamed = rows.flatMap(({ label }) => (label.kind === "error" || label.kind === "hidden" || label.kind === "pending" ? label : []))
 
@@ -239,8 +272,8 @@ export default function App() {
       <WidgetHeader title={t("title")} besideRef={setBeside} count={found.filtering ? f("shownOf", { shown: rows.length, n: all.length }) : null}>
         {w.mappedRecords ? <SearchAndFilter found={found} find={find} onChange={setFind} /> : null}
         {data.length && series.length ? (
-          <SlideButton title={of} about={split ? `${xName}, ${nameOfCol(by!)}` : xName} settle={SLIDE_SETTLES}>
-            {() => <ChartView kind={kind} data={data} series={series} text={text} className="min-h-0 w-full flex-1" />}
+          <SlideButton title={of} about={[xName, ...(split ? [nameOfCol(by!)] : []), ...(facet ? [nameOfCol(facet)] : [])].join(", ")} settle={SLIDE_SETTLES}>
+            {() => drawing()}
           </SlideButton>
         ) : null}
         <SettingsButton />
@@ -252,10 +285,11 @@ export default function App() {
         {w.mappedRecords && valueCols.length ? (
           <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5">
             <ColumnPicks label={t("groupY")}>
-              {kind === "pie" ? null : <ColumnPick quiet label={t("series")} none={t("noSeries")} colId={by} columns={pool.filter((one) => one.colId !== x)} pick={(to) => setBy(to ?? "")} />}
+              {kind === "pie" ? null : <ColumnPick quiet label={t("series")} none={t("noSeries")} colId={by} columns={pool.filter((one) => one.colId !== x && one.colId !== facet)} pick={(to) => setBy(to ?? "")} />}
               <ColumnPick quiet label={t("measure")} none={every ? t("allValues") : undefined} colId={measure} columns={measures} pick={(to) => setMeasure(to ?? "")} />
             </ColumnPicks>
             <ColumnPicks label={t("groupX")}>
+              <ColumnPick quiet label={t("facet")} none={t("noSeries")} colId={facet} columns={pool.filter((one) => one.colId !== x && one.colId !== by)} pick={(to) => setFacet(to ?? "")} />
               <ColumnPick quiet label={t("axis")} colId={x} columns={pool} pick={(to) => setX(to ?? "")} />
             </ColumnPicks>
           </div>
@@ -268,7 +302,7 @@ export default function App() {
         ) : null}
         <div className="flex min-h-0 flex-1 flex-col">
           {/* Before Grist sends the rows, nothing says the table has none. */}
-          {!w.mappedRecords ? <WidgetSkeleton shape="chart" /> : data.length === 0 || series.length === 0 ? <WidgetNote>{found.filtering ? f("noMatch") : t("empty")}</WidgetNote> : <ChartView kind={kind} data={data} series={series} text={text} choice={tableId === null || isSummaryTable(tableId) ? undefined : { chosen: chosenLabel, choose }} className="min-h-0 w-full flex-1" />}
+          {!w.mappedRecords ? <WidgetSkeleton shape="chart" /> : data.length === 0 || series.length === 0 ? <WidgetNote>{found.filtering ? f("noMatch") : t("empty")}</WidgetNote> : drawing(tableId === null || isSummaryTable(tableId) ? undefined : { chosen: chosenLabel, choose })}
         </div>
         {/* A pie's legend is its slices: nothing else names its series. */}
         {kind === "pie" && (computed || rowCount) ? <p className="text-center text-xs">{of}</p> : null}

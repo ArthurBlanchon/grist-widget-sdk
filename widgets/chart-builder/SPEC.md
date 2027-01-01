@@ -30,7 +30,7 @@ Charts use shadcn's chart component (Recharts, MIT) in
 | --- | --- | --- | --- |
 | Label | Any | yes | the categories: rows with the same label are one point of the chart |
 | Values | Numeric or Int, several columns | yes | the numbers charted, a series each, named after their column |
-| Series | Any, several columns | no | what the "Group by" menu offers: a number is split into a series for each value of the one picked |
+| Series | Any, several columns | no | what the "Group Y" and "Group X" menus offer beside Label: the categories, or a series for each value of the one picked |
 
 ## Access
 
@@ -177,16 +177,18 @@ about 6 KB.
   filter too. The header says how many rows of how many are charted. Both are
   the person's own, kept in their browser, never in the widget's options.
 
-- **AC-23** Above the chart, "Group by [series] / [value]" and a calculation
-  say what it is of, as the Gantt's and the board's menus do. The first menu
-  offers "None" and the Series columns: with one picked, the chart is of one
-  number, a series for each of that column's values, in order of first
-  appearance, "(blank)" for the rows without one; past 10, the 9 with the most
-  rows and "Other". The second offers the Values columns, and "All numbers"
-  while nothing splits them. The third is the sum, average, count, minimum or
-  maximum of a group's numbers, and starts on the settings' total. A pie has
-  the value and the calculation only. The three are the person's own, kept in
-  their browser, never in the widget's options.
+- **AC-23** Above the chart, "Group Y [series] / [measure]" and "Group X
+  [categories]" say what it is of, with the menus of the Gantt and the board.
+  The series and the categories are picked among the Label and the Series
+  columns, never the same one; the categories start on Label, the series on
+  "None". With a series picked, the chart is of one measure, a series for each
+  of that column's values, in order of first appearance, "(blank)" for the rows
+  without one; past 10, the 9 with the most rows and "Other". The measure is
+  the rows' count, or the sum, average, minimum or maximum of one Values
+  column ("Sum of Budget"); "All numbers", while nothing splits them, is every
+  Values column as the settings total them, and where it starts. A pie has no
+  series. The three are the person's own, kept in their browser, never in the
+  widget's options.
 
 ## Standard criteria
 

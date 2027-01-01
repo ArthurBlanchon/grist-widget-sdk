@@ -142,6 +142,18 @@ export const totalsOf = (groups: readonly Group<Row>[], seriesCount: number, fn:
 export const buildData = (rows: readonly Row[], seriesCount: number, fn: Aggregate, name: (key: "blank" | "other" | "negative") => string, kind?: ChartKind) =>
   totalsOf(groupRows(rows, fn, name, kind), seriesCount, fn)
 
+/** The numbers' axis that several charts of the same series share: from zero, or under it, to their largest number, a stack's being its sum. */
+export function sharedDomain(charts: readonly (readonly Datum[])[], seriesCount: number, stacked: boolean): [number, number] {
+  let [low, high] = [0, 0]
+  for (const d of charts.flat()) {
+    const values = Array.from({ length: seriesCount }, (_, i) => d[`s${i}`]).flatMap((v) => (typeof v === "number" ? v : []))
+    const sum = (sign: 1 | -1) => values.reduce((a, b) => (b * sign > 0 ? a + b : a), 0)
+    low = Math.min(low, ...(stacked ? [sum(-1)] : values))
+    high = Math.max(high, ...(stacked ? [sum(1)] : values))
+  }
+  return [low, high]
+}
+
 /** The theme's chart colours, in their order: a series' colour. */
 export const chartColour = (i: number) => `var(--chart-${(i % 5) + 1})`
 /** A slice's colour: each of the five once, then grey, which "Other" has whenever there is one. */

@@ -214,6 +214,12 @@ about 6 KB.
   isn't among them after, a blank last. A text or a reference keeps the order
   of first appearance.
 
+- **AC-28** With full access, a Choice column is a measure too, by the place
+  of its choices: "Minimum of" and "Maximum of" alone, a sum or an average of
+  choices meaning nothing. The numbers' axis then names the column's choices,
+  in their order, one at each step, and the tooltip and the table say the
+  choice. A value that isn't one of the column's choices isn't counted.
+
 ## Standard criteria
 
 The same in every catalog widget ([ADR 0018](../../docs/decisions/0018-standard-criteria.md)).

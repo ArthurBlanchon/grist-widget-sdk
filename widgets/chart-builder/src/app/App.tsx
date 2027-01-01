@@ -135,11 +135,17 @@ export default function App() {
   // What can make the categories or split the chart: the columns mapped for either, which are all the widget reads of the table below full access.
   const mappedSeries = w.mappings.Series
   const seriesCols = Array.isArray(mappedSeries) ? mappedSeries : mappedSeries ? [mappedSeries] : []
+  /** A column's choices in the order Grist has them, where it says them: its values are charted in that order. */
+  const choicesOf = (col: string) => {
+    const { choices } = columns.get(col)?.widgetOptions ?? {}
+    return Array.isArray(choices) ? choices.filter((one): one is string => typeof one === "string") : undefined
+  }
   // With full access, every column of the table, read whole: the numbers are measures, the others make groups.
   const whole = useWhole(w)
   const tableCols = whole && columns.size ? [...columns.values()].filter((one) => one.type && one.type !== "Attachments" && one.type !== "ManualSortPos") : []
   const isNumber = (one: GristColumnInfo) => one.type === "Numeric" || one.type === "Int"
   const pool = [...new Set([labelCol, ...seriesCols, ...tableCols.filter((one) => !isNumber(one)).map((one) => one.colId)])].filter(Boolean).map((col) => ({ colId: col, label: nameOfCol(col) }))
+  const ranked = tableCols.filter((one) => one.type === "Choice" && choicesOf(one.colId)?.length).map((one) => one.colId)
   const numberCols = [...new Set([...valueCols, ...tableCols.filter(isNumber).map((one) => one.colId)])]
   const x = pool.find((one) => one.colId === pickedX)?.colId ?? labelCol
   // A pie's colours are its categories: nothing is left to tell series apart.
@@ -149,7 +155,7 @@ export default function App() {
   // The measure: the rows' count, or what a calculation makes of one mapped number. Unsplit and unpicked, every mapped number, as the settings total them.
   const [, pickedFn, pickedCol] = /^(\w+):(.+)$/.exec(pickedMeasure ?? "") ?? []
   const rowCount = pickedMeasure === "count"
-  const one = MEASURES.find((fn) => fn === pickedFn) && numberCols.includes(pickedCol!) ? { fn: pickedFn as Aggregate, col: pickedCol! } : null
+  const one = MEASURES.find((fn) => fn === pickedFn) && (numberCols.includes(pickedCol!) || ((pickedFn === "min" || pickedFn === "max") && ranked.includes(pickedCol!))) ? { fn: pickedFn as Aggregate, col: pickedCol! } : null
   const every = !rowCount && !one && !by && kind !== "pie" && valueCols.length > 1
   const fn = rowCount ? "sum" : (one?.fn ?? saved)
   const value = rowCount || every ? null : (one?.col ?? valueCols[0] ?? null)
@@ -157,12 +163,21 @@ export default function App() {
   const measure = rowCount || (!one && !every && saved === "count") ? "count" : value === null ? null : `${fn}:${value}`
   const measures = [
     { colId: "count", label: t("count") },
-    ...MEASURES.flatMap((fn) => numberCols.map((col) => ({ colId: `${fn}:${col}`, label: t(/^[aeiouyh]/i.test(nameOfCol(col).normalize("NFD")) ? "ofVowel" : "ofColumn", { fn: t(fn), column: nameOfCol(col) }) }))),
+    // A choice has an order, and no sum: the lowest or the highest of a group's, on an axis of the column's choices.
+    ...MEASURES.flatMap((fn) => [...numberCols, ...(fn === "min" || fn === "max" ? ranked : [])].map((col) => ({ colId: `${fn}:${col}`, label: t(/^[aeiouyh]/i.test(nameOfCol(col).normalize("NFD")) ? "ofVowel" : "ofColumn", { fn: t(fn), column: nameOfCol(col) }) }))),
   ]
   /** A row's cell in a column of the pool, or in a number's. */
   type Mapped = { id: number; cells: { Label: GristCell; Values: readonly GristCell[]; Series?: readonly GristCell[] } }
   const cellIn = (r: Mapped, col: string) => (col === labelCol ? r.cells.Label : (r.cells.Series?.[seriesCols.indexOf(col)] ?? whole?.get(r.id)?.[col] ?? NO_NUMBER))
-  const numberIn = (r: Mapped, col: string) => r.cells.Values[valueCols.indexOf(col)] ?? whole?.get(r.id)?.[col] ?? NO_NUMBER
+  const numberIn = (r: Mapped, col: string) => {
+    const cell = r.cells.Values[valueCols.indexOf(col)] ?? whole?.get(r.id)?.[col] ?? NO_NUMBER
+    if (!ranked.includes(col)) return cell
+    // A choice is charted by its place among its column's.
+    const at = cell.kind === "text" ? choicesOf(col)!.indexOf(cell.value) : -1
+    return at < 0 ? NO_NUMBER : readGristCell(at)
+  }
+  /** The choices a measure's axis has, one at each step, when the measure is a choice's. */
+  const steps = value !== null && ranked.includes(value) ? choicesOf(value)! : null
 
   // Nobody should read an average or a count as a total: the series says it, wherever its name is.
   const computed = fn === "sum" ? "" : `, ${t(fn).toLocaleLowerCase(locale)}`
@@ -173,6 +188,7 @@ export default function App() {
   const currency = gristDocumentSettings()?.currency
   /** Writes a number as its column does. One without a format, or a count of its cells, as a number to read. */
   const writer = (col: string, axis = {}) => {
+    if (ranked.includes(col)) return (value: number) => choicesOf(col)![Math.round(value)] ?? ""
     const { type, widgetOptions = {} } = columns.get(col) ?? {}
     const { numMode, decimals, maxDecimals, numSign } = widgetOptions
     if (fn === "count" || !(numMode || numSign || decimals != null || maxDecimals != null)) return plain
@@ -204,11 +220,6 @@ export default function App() {
   })
   const shown = found.filtering ? all.filter(matches) : all
   const numbers = shown.map((r) => (rowCount ? [ONE] : every ? r.cells.Values : [numberIn(r, value!)]))
-  /** A column's choices in the order Grist has them, where it says them: its values are charted in that order. */
-  const choicesOf = (col: string) => {
-    const { choices } = columns.get(col)?.widgetOptions ?? {}
-    return Array.isArray(choices) ? choices.filter((one): one is string => typeof one === "string") : undefined
-  }
   const split = by ? seriesBy(shown.map((r) => cellIn(r, by)), g, choicesOf(by)) : null
   // Split, a row's number is its series', and the other series have none from it.
   const rows = shown.map((r, n) => ({ id: r.id, label: cellIn(r, x), values: split ? split.names.map((_, i) => (i === split.at[n] ? numbers[n]![0]! : NO_NUMBER)) : numbers[n]! }))
@@ -225,7 +236,8 @@ export default function App() {
   const panels = facet ? seriesBy(shown.map((r) => cellIn(r, facet)), g, choicesOf(facet)) : null
   const panelOf = new Map(shown.map((r, n) => [r.id, panels?.at[n]]))
   const facets = panels?.names.map((name, p) => ({ name, data: totalsOf(groups.map(([label, of, key]) => [label, of.filter((r) => panelOf.get(r.id) === p), key] as const), series.length, fn) }))
-  const domain = facets && kind !== "pie" && kind !== "radar" && kind !== "table" ? sharedDomain(facets.map((one) => one.data), series.length, kind === "stacked") : undefined
+  const ticks = steps?.map((_, i) => i)
+  const domain = steps ? ([0, steps.length - 1] as const) : facets && kind !== "pie" && kind !== "radar" && kind !== "table" ? sharedDomain(facets.map((one) => one.data), series.length, kind === "stacked") : undefined
   /** The chart, or its small charts in a grid under one legend: on the page, and on a slide. */
   const drawing = (choice?: Choice) =>
     facets ? (
@@ -234,7 +246,7 @@ export default function App() {
           {facets.map((one) => (
             <figure key={one.name} className="flex min-h-44 min-w-0 flex-col gap-1">
               <figcaption className="truncate text-xs font-medium">{one.name}</figcaption>
-              <ChartView kind={kind} data={one.data} series={series} text={text} domain={domain} legend={kind === "pie"} choice={choice} className="min-h-0 w-full flex-1" />
+              <ChartView kind={kind} data={one.data} series={series} text={text} domain={domain} ticks={ticks} legend={kind === "pie"} choice={choice} className="min-h-0 w-full flex-1" />
             </figure>
           ))}
         </div>
@@ -250,7 +262,7 @@ export default function App() {
         )}
       </div>
     ) : (
-      <ChartView kind={kind} data={data} series={series} text={text} choice={choice} className="min-h-0 w-full flex-1" />
+      <ChartView kind={kind} data={data} series={series} text={text} domain={domain} ticks={ticks} choice={choice} className="min-h-0 w-full flex-1" />
     )
   // Their category has the name Grist shows ("#DIV/0!"), which "Other" can hide.
   const unnamed = rows.flatMap(({ label }) => (label.kind === "error" || label.kind === "hidden" || label.kind === "pending" ? label : []))

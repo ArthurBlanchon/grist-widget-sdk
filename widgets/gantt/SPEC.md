@@ -199,6 +199,13 @@ theme, set by the SDK, about 1 KB.
   the bar, after the name when it is there, a long name cut before the days.
   The image's dialog (AC-21) starts on the same choice and draws it the same
   way, with fewer rows when they are taller.
+- **AC-25** Given a Reference column, the chart shows for each row it points
+  to what the column shows in Grist, written as that column writes it (a
+  date, an amount). The widget's configuration has a line per Reference
+  column of the table, "As in Grist" until another column of the referenced
+  table is chosen there (option `refShows`, by column id): the groups, the
+  rows' names, the form and the search then show that one, in this widget
+  alone.
 
 ## Standard criteria
 

@@ -38,9 +38,11 @@ export type ColumnPicked = {
  * made before the setting; then none, or the first column offered where the setting has no `none`.
  */
 export function useColumnPick(name: string, setting: ColumnSetting<string>, saved: string | null): ColumnPicked {
-  const { own, follow, table } = use(Frame)!
+  const { own, follow, table, shows } = use(Frame)!
   const { listColumns, mappings } = useGrist()
-  const { columns: all } = useTableColumns(listColumns, own || null)
+  const { columns: read } = useTableColumns(listColumns, own || null)
+  // A reference shows what the widget's settings have it show.
+  const all = useMemo(() => new Map([...read].map(([id, one]) => [id, shows.column(one)])), [read, shows])
   const [mine, setMine] = useRemembered(own ? `grist-widgets${location.pathname}pick/${own}/${name}` : null, parse, blank)
   const { of, none, mapped } = setting
   const columns = useMemo(() => [...all.values()].filter((one) => of?.(one) ?? true), [all, of])

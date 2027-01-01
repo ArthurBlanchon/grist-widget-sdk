@@ -30,7 +30,7 @@ import {
 import { Button } from "@shared/ui/button"
 import { reportUrl } from "@shared/report-url"
 import { ColumnPick, useColumnPick } from "@shared/grist/column-pick"
-import { choice, column, defineSettings, formFields } from "@shared/grist/settings"
+import { choice, column, defineSettings, formFields, shownRefs } from "@shared/grist/settings"
 import { settingsView, useForNow } from "@shared/grist/settings-view"
 import { WidgetNote } from "@shared/grist/shell"
 import { SlideButton } from "@shared/grist/slide"
@@ -110,13 +110,13 @@ function Chart({ rows: records, filtering, columns, options, tableName, open }: 
         title,
         start,
         end,
-        group: labeled(grouped ? groupOf(row) : undefined, t("noGroup")),
-        sequence: sequenced ? labeled(lineOf(row), t("noRow")) : { key: `task:${row.id}`, label: title },
+        group: labeled(grouped ? groupOf(row) : undefined, t("noGroup"), group.column),
+        sequence: sequenced ? labeled(lineOf(row), t("noRow"), line.column) : { key: `task:${row.id}`, label: title },
         status: row.cells.Status ? gristCellText(row.cells.Status) : "",
       })
     }
     return { tasks: out, skipped: missing }
-  }, [records, grouped, sequenced, groupOf, lineOf, nameOf, t])
+  }, [records, grouped, sequenced, groupOf, lineOf, group.column, line.column, nameOf, t])
 
   // Every task is on the chart; only the rows in view are drawn (GanttVirtualRows).
   const groups = useMemo(() => buildGroups(tasks, styles), [tasks, styles])
@@ -258,6 +258,7 @@ export const settings = defineSettings(messages, {
   rowBy: column({ label: "rowBy", hint: "rowByHint", of: groupable, mapped: "Sequence" }),
   defaultScale: choice({ label: "defaultScale", hint: "defaultScaleHint", of: SCALES, default: "weekly" }),
   dates: choice({ label: "dates", hint: "datesHint", of: DATES, default: "none" }),
+  refs: shownRefs(),
   form: formFields({ label: "formTitle", hint: "formHint" }),
 })
 

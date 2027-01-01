@@ -1,4 +1,4 @@
-import { useMemo, useState, type ComponentProps, type ReactNode } from "react"
+import { use, useMemo, useState, type ComponentProps, type ReactNode } from "react"
 
 import { defineGristWidget, gristCellText, gristErrorText, type GristCell, type GristColumnInfo, GristWriteError, readGristCell, useMessages, useWidgetLanguage } from "grist-widget-sdk"
 import { ChevronDownIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
@@ -25,8 +25,10 @@ import { reportUrl } from "@shared/report-url"
 import { formMessages as shared } from "@shared/grist/form-messages"
 import { fieldOf } from "@shared/grist/fields"
 import { useTableColumns } from "@shared/grist/form-settings"
+import { Frame } from "@shared/grist/frame-context"
 import { RecordSheet } from "@shared/grist/record-sheet"
-import { colour, column, defineSettings, formFields, list, number, onOff, type ListItem } from "@shared/grist/settings"
+import { useRefShown } from "@shared/grist/ref-shown"
+import { colour, column, defineSettings, formFields, list, number, onOff, shownRefs, type ListItem } from "@shared/grist/settings"
 import { ColumnPick, useColumnPick, type ColumnPicked } from "@shared/grist/column-pick"
 import type { Row } from "@shared/grist/rows"
 import { settingsView } from "@shared/grist/settings-view"
@@ -61,13 +63,14 @@ export const widget = defineGristWidget({
 const textOf = (cell: GristCell | undefined): string => (cell ? gristCellText(cell).trim() : "")
 /** A cell this person can't read: hidden, or an error. */
 const isUnreadable = (cell: GristCell | undefined) => cell?.kind === "hidden" || cell?.kind === "error" || cell?.kind === "pending"
-/** A referenced row's name, as the reference shows it; without one to read, the row's number. */
-const refName = (id: number, shown: GristCell | undefined): string => (!isUnreadable(shown) && textOf(shown)) || `#${id}`
+/** A referenced row's name, as the reference shows it, written as the column it shows writes it; without one to read, the row's number. */
+const refName = (id: number, shown: GristCell | undefined, column?: Pick<GristColumnInfo, "shows">): string => (shown && !isUnreadable(shown) && gristCellText(shown, column?.shows).trim()) || `#${id}`
 /** A row's status or lane as text, none as ""; a choice to the letter, since a move writes it. */
-const groupText = (cell: GristCell | undefined, column?: GristColumnInfo): string => (cell?.kind === "ref" ? refName(cell.value, shownBy(cell, column)) : cell ? gristCellText(cell) : "")
+const groupText = (cell: GristCell | undefined, column?: GristColumnInfo): string => (cell?.kind === "ref" ? refName(cell.value, shownBy(cell, column), column) : cell ? gristCellText(cell) : "")
 /** A column of the board, in one lane (null: the board has no lanes). */
 const cellKey = (status: string, lane: string | null) => (lane === null ? status : `${lane}\u0000${status}`)
 
+const NO_COLUMNS: ReadonlyMap<string, GristColumnInfo> = new Map()
 /** Columns a board shows. */
 const COLUMNS_SHOWN = 20
 /** What a slide holds and stays readable: columns side by side; and the most cards one could hold, the shortest they can be. */
@@ -115,11 +118,11 @@ function Board({ rows, filtering, open, add, options }: Heart<typeof settings.al
   const group = useColumnPick("groupBy", settings.all.groupBy, options.groupBy)
   const { cellOf: statusOf } = by
   const { cellOf: groupOf, column: groupColumn } = group
-  const { table, statusColumn, isChoice, choices, styles, refRows, refPending, refUnread } = useStatuses(by.column, statusOf)
+  const { table, records, statusColumn, isChoice, choices, styles, refRows, refPending, refUnread } = useStatuses(by.column, statusOf)
 
   const fromRows = useMemo<Card[]>(
     () =>
-      (w.mappedRecords ?? []).map((row) => ({
+      (records ?? []).map((row) => ({
         id: row.id,
         title: textOf(row.cells.Title) || t("untitled"),
         status: groupText(statusOf(asRow(row)), statusColumn),
@@ -131,11 +134,11 @@ function Board({ rows, filtering, open, add, options }: Heart<typeof settings.al
         lane: groupText(groupOf(asRow(row)), groupColumn),
         at: { Status: statusOf(asRow(row)), Position: row.cells.Position },
       })),
-    [w.mappedRecords, statusColumn, statusOf, groupOf, groupColumn, t],
+    [records, statusColumn, statusOf, groupOf, groupColumn, t],
   )
   const unreadable = useMemo(
-    () => new Set((w.mappedRecords ?? []).flatMap((row) => [statusOf(asRow(row)), groupOf(asRow(row))].filter(isUnreadable).map((cell) => groupText(cell)))),
-    [w.mappedRecords, statusOf, groupOf],
+    () => new Set((records ?? []).flatMap((row) => [statusOf(asRow(row)), groupOf(asRow(row))].filter(isUnreadable).map((cell) => groupText(cell)))),
+    [records, statusOf, groupOf],
   )
   // A move shows at once, before Grist confirms it; a refused one goes back where it was. Once Grist has
   // answered, it holds only over the rows it was made on: those sent since say where the card is
@@ -381,7 +384,7 @@ function Board({ rows, filtering, open, add, options }: Heart<typeof settings.al
   /** A lane as its column is written: its text, or on a Reference, the row a card of the lane points at. A formula's is left to it. */
   function laneFields(lane: string): Record<string, string | number> {
     if (!group.colId || !editable(group.column)) return {}
-    const cell = (w.mappedRecords ?? []).map((row) => group.cellOf(asRow(row))).find((one) => one?.kind === "ref" && groupText(one, group.column) === lane)
+    const cell = (records ?? []).map((row) => group.cellOf(asRow(row))).find((one) => one?.kind === "ref" && groupText(one, group.column) === lane)
     if (group.column?.type?.startsWith("Ref:")) return cell?.kind === "ref" ? { [group.colId]: cell.value } : {}
     return { [group.colId]: written(lane) }
   }
@@ -552,7 +555,7 @@ function Board({ rows, filtering, open, add, options }: Heart<typeof settings.al
   // Before Grist sends the rows, there is no count to give; before the table's columns are read, and a
   // Reference Status's rows, the board's columns have neither their order nor their colours, and its cards not their fields.
   // The header is there from the start, as the frame's is: its title and the settings, which need neither.
-  if (!w.records || (table.reading && !table.columns.size) || (refPending && !refUnread) || unread(by, w.mappedRecords?.[0]) || unread(group, w.mappedRecords?.[0])) {
+  if (!w.records || (table.reading && !table.columns.size) || (refPending && !refUnread) || unread(by, records?.[0]) || unread(group, records?.[0])) {
     return (
       <div className="absolute inset-0 flex flex-col bg-background">
         <WidgetSkeleton shape="board" />
@@ -794,13 +797,20 @@ function AddBox({ label, placeholder = label, onAdd, children }: AddBoxProps) {
  * be), a status can't be written as its row: new cards, and moves to another
  * column, wait.
  */
-function useStatuses(statusColumn: GristColumnInfo | undefined, cellOf: (row: Row) => GristCell | undefined) {
-  const { listColumns, currentTableId, mappedRecords } = widget.useGrist()
-  const table = useTableColumns(listColumns, currentTableId)
+function useStatuses(given: GristColumnInfo | undefined, cellOf: (row: Row) => GristCell | undefined) {
+  const { listColumns, currentTableId, mappedRecords: sent, mappings } = widget.useGrist()
+  const read = useTableColumns(listColumns, currentTableId)
+  // What a reference shows: its column's choice in Grist, or the settings' (ref-shown.ts). The page's frame has read it; the settings view, outside of it, reads it here.
+  const framed = use(Frame)?.shows
+  const alone = useRefShown(framed ? NO_COLUMNS : read.columns)
+  const shows = framed ?? alone
+  const table = useMemo(() => ({ ...read, columns: new Map([...read.columns].map(([colId, one]) => [colId, shows.column(one)])) }), [read, shows])
+  const mappedRecords = useMemo(() => sent?.map((row) => shows.mapped(row, mappings)) ?? null, [sent, shows, mappings])
+  const statusColumn = given && shows.column(given)
   const isChoice = statusColumn?.type === "Choice"
   const refColumn = statusColumn?.type?.startsWith("Ref:") ? statusColumn : null
-  const read = useRefOptions(refColumn ? [refColumn] : [], 0, refName)[refColumn ? refKey(fieldOf(refColumn)) : ""]
-  const rows = read?.error === undefined ? read?.rows : undefined
+  const listed = useRefOptions(refColumn ? [refColumn] : [], 0, refName)[refColumn ? refKey(fieldOf(refColumn)) : ""]
+  const rows = listed?.error === undefined ? listed?.rows : undefined
   const refRows = useMemo(() => {
     // As the cards name them first: a name hidden in its own table still shows in the rows that refer to it.
     const named = new Map((mappedRecords ?? []).flatMap((row) => ((Status) => (Status?.kind === "ref" ? [[Status.value, groupText(Status, statusColumn)] as const] : []))(cellOf(asRow(row)))))
@@ -808,7 +818,7 @@ function useStatuses(statusColumn: GristColumnInfo | undefined, cellOf: (row: Ro
   }, [rows, mappedRecords, statusColumn, cellOf])
   const styles = isChoice ? stylesOf(statusColumn) : new Map<string, ChoiceStyle>()
   const choices = isChoice ? [...styles.keys()] : (refRows?.map((r) => r.label) ?? null)
-  return { table, statusColumn, isChoice, choices, styles, refRows, refPending: refColumn !== null && !refRows, refUnread: read?.error ?? null }
+  return { table, records: mappedRecords, statusColumn, isChoice, choices, styles, refRows, refPending: refColumn !== null && !refRows, refUnread: listed?.error ?? null }
 }
 
 /**
@@ -831,11 +841,11 @@ function useBoardColumns(): ListItem[] {
   const mapped = colOf(w.mappings, "Status")
   const colId = (columnBy && all.has(columnBy) ? columnBy : mapped) ?? ""
   const cellOf = (row: Row) => (colId === mapped ? row.cells.Status : undefined)
-  const { table, statusColumn, choices, styles, refPending, refUnread } = useStatuses(all.get(colId), cellOf)
+  const { table, records, statusColumn, choices, styles, refPending, refUnread } = useStatuses(all.get(colId), cellOf)
   const { order, colours } = board
   // Until the Status column is read, and a Reference's rows, their order isn't known.
   if ((table.reading && !statusColumn) || (refPending && !refUnread)) return []
-  const columns = columnsOf(order, choices, (w.mappedRecords ?? []).map((row) => groupText(cellOf(asRow(row)), statusColumn)))
+  const columns = columnsOf(order, choices, (records ?? []).map((row) => groupText(cellOf(asRow(row)), statusColumn)))
   return columns.map((id) => ({ id, name: id || t("noStatus"), dot: columnPaint(id, { styles, columns, colours }).dot }))
 }
 
@@ -855,6 +865,7 @@ export const settings = defineSettings(messages, {
     hidden: "hidden",
     each: { limits: number({ label: "limit", whole: true, min: 1 }), colours: colour({ label: "colour" }), collapsed: onOff({ label: "folded", default: false }) },
   }),
+  refs: shownRefs(),
   form: formFields({ label: "formTitle", hint: "formHint" }),
 })
 

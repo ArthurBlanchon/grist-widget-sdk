@@ -409,6 +409,54 @@ describe("AC-13 the default scale, set in the Settings view", () => {
     await waitFor(() => expect(emulator.state.widgetOptions).toMatchObject({ groupBy: "Status", rowBy: "" }))
   })
 
+  /** Each task has an owner, a reference that shows a person's name in Grist; a person also has a day they began, written the French way. */
+  const owned = () => {
+    // With what Grist keeps of the row a reference points to, for its column to show.
+    const document = doc(ROWS.map((row) => ({ ...row, Owner: row.id < 4 ? 1 : 2, gristHelper_Display: row.id < 4 ? "Ana" : "Bea" })))
+    Object.assign(document.tables.Table1!.columns!, {
+      Owner: { type: "Ref:People", label: "Owner", visibleColRef: 90, displayColRef: 95 },
+      gristHelper_Display: { type: "Any", colRef: 95, isFormula: true, formula: "$Owner.Name" },
+    })
+    document.tables.People = {
+      columns: { Name: { type: "Text", label: "Name", colRef: 90 }, Since: { type: "Date", label: "Since", colRef: 91, widgetOptions: { dateFormat: "DD/MM/YYYY" } } },
+      rows: [
+        { id: 1, Name: "Ana", Since: day(1, 5) },
+        { id: 2, Name: "Bea", Since: day(2, 9) },
+      ],
+    }
+    return document
+  }
+  const mountOwned = (widgetOptions: Record<string, unknown>) => {
+    const result = renderWithGrist(<GristWidgetApp App={App} options={widget.options} Settings={Settings} />, { emulator: { document: owned(), widgetInteraction: { access_level: "full" }, widgetOptions } })
+    result.emulator.setColumnMappings(ALL)
+    return result
+  }
+
+  it("AC-25 a reference shows what its column shows in Grist, until the settings name another column of its table, written as that column writes it", async () => {
+    const first = mountOwned({ groupBy: "Owner" })
+    expect(await screen.findByRole("heading", { name: "Ana" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Bea" })).toBeInTheDocument()
+    first.unmount()
+    mountOwned({ groupBy: "Owner", refShows: { Owner: "Since" } })
+    expect(await screen.findByRole("heading", { name: "05/01/2026" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "09/02/2026" })).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Ana" })).not.toBeInTheDocument()
+  })
+
+  it("AC-25 the Settings view has a line per reference of the table, on its column's choice in Grist until another is picked", async () => {
+    const { emulator } = mountOwned({ groupBy: "Owner" })
+    await screen.findByRole("heading", { name: "Ana" })
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }))
+    const view = within(await screen.findByRole("dialog", { name: "Settings" }))
+    const owner = await view.findByLabelText("Owner")
+    await waitFor(() => expect(within(owner).getAllByRole("option").map((one) => one.textContent)).toEqual(["As in Grist (Name)", "Since"]))
+    expect(owner).toHaveValue("")
+    fireEvent.change(owner, { target: { value: "Since" } })
+    await waitFor(() => expect(emulator.state.widgetOptions).toMatchObject({ refShows: { Owner: "Since" } }))
+    fireEvent.click(await view.findByRole("button", { name: "Owner: back to the default" }))
+    await waitFor(() => expect(emulator.state.widgetOptions?.refShows).toBeUndefined())
+  })
+
   it("AC-13 the settings icon opens the Settings view; a choice applies at once, and it says to click Save", async () => {
     const { emulator } = mount()
     await screen.findByText("Survey")

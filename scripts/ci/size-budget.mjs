@@ -27,9 +27,11 @@ import { gzipSync } from "node:zlib"
  * form, which brought it to 168.0 KB. 175 KB: the header, the slide and a
  * person's own search and filters (several at once, references, a list to
  * search past eight values, 2.1 KB) brought it to 173.1 KB.
+ * 177 KB: what a reference shows (its "References" setting) brought it to
+ * 174.9 KB, and a list of references edited in the form (0.5 KB) to 175.4 KB.
  * Little headroom on purpose: the next weight is seen when it comes.
  */
-export const SIZE_BUDGET_GZIP_BYTES = 175_000
+export const SIZE_BUDGET_GZIP_BYTES = 177_000
 
 /** Grist's plugin API as a build ships it (create-grist-widget's src/plugin-api.mjs): Grist's code at a fixed size, not the widget's. */
 export const PLUGIN_API = /^grist-plugin-api-.*\.js$/

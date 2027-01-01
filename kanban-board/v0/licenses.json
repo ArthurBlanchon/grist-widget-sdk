@@ -40,13 +40,18 @@
     "license": "MIT"
   },
   {
+    "name": "date-fns",
+    "version": "4.4.0",
+    "license": "MIT"
+  },
+  {
     "name": "grist-static",
     "version": "0.1.6",
     "license": "Apache-2.0"
   },
   {
     "name": "grist-widget-sdk",
-    "version": "0.19.1",
+    "version": "0.20.0",
     "license": "MIT"
   },
   {

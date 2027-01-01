@@ -1,0 +1,1 @@
+function e(e,t,n){return[`BulkUpdateRecord`,e,t,n]}function t(e,t){return[`BulkRemoveRecord`,e,t]}export{e as n,t};

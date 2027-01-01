@@ -1,10 +1,10 @@
 {
   "slug": "record-editor",
-  "version": "0.19.1",
-  "commit": "8c63c949713c23f4a01062114a88f933f7144dc8",
-  "released": "2026-12-28T18:00:07.832Z",
-  "changes": "No changes in this release.",
-  "changed": "0.19.0",
+  "version": "0.20.0",
+  "commit": "639e5c467a5d6d1c4b0aeeffeb413515376f1a54",
+  "released": "2027-01-01T13:06:51.984Z",
+  "changes": "- A choice added to a column in Grist, or a row added to the table a reference points to, shows as soon as the person comes back to the widget: on the Kanban board, the new column is there without a reload. A widget made with `create-grist-widget` gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`, and has nothing else to change.\n- A Reference List column is edited in a row's form, on the Kanban board, the Gantt chart and the Record editor: each row it points to is named as the column shows it, with a button that takes it out, and a list of the table's other rows adds one. Until now it was shown as text. In a Choice List field, a chosen choice is filled and ticked, so it no longer looks like the others. Nothing to do in a document. A widget made with `create-grist-widget` gets it with `pnpm exec shadcn add https://gristwidgets.com/r/grist.json --overwrite`; one that gives `FieldControl` its `labels` may add `add` and `remove` to name the list and its buttons.",
+  "changed": "0.20.0",
   "changelog": "CHANGELOG.md",
   "columns": [
     {
@@ -21,14 +21,14 @@
     "a/geist-latin-ext-wght-normal-DC-KSUi6.woff2",
     "a/geist-latin-wght-normal-BgDaEnEv.woff2",
     "a/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
-    "a/grist-field-BPkAc7Ll.js",
+    "a/grist-field-Bss2lxx3.js",
     "a/grist-plugin-api-0.1.6-805b172e.js",
-    "a/kit-C8Besm7T.js",
-    "a/lib-C7-uftQS.js",
-    "a/libs-YahGsZ_j.js",
-    "a/record-editor-CYhFK-5i.js",
+    "a/kit-CWoVy-dr.js",
+    "a/lib-BZlDcdKT.js",
+    "a/libs-CAAdRcTn.js",
+    "a/record-editor-BSL0SC-5.js",
     "a/rolldown-runtime-BLXQ4ufn.js",
-    "a/several-dozXr3ol.js",
-    "a/theme-C-CwRmPk.css"
+    "a/several-DoE-lHDP.js",
+    "a/theme-Bgg4DpRK.css"
   ]
 }

@@ -454,6 +454,8 @@ const GanttFeatureItemCard: FC<GanttFeatureItemCardProps> = ({ id, name, status,
       aria-roledescription={undefined}
       className={cn(
         "flex h-full w-full items-center rounded-md text-left text-xs shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+        // A bar opens its row: it says so under the mouse. Not a still chart's.
+        !bars && "cursor-pointer hover:ring-2 hover:ring-foreground/40 hover:ring-offset-1 hover:ring-offset-background",
         isDragging && "cursor-grabbing"
       )}
       data-feature={id}
@@ -605,11 +607,15 @@ const GanttFeatureItem: FC<GanttFeatureItemProps> = ({ onTake, onMove, onOpen, n
 
 /** A group's row on the timeline, empty, facing its name in the sidebar. */
 export const GanttFeatureListGroupHeader: FC<{ name?: string }> = ({ name }) => {
-  const { rowHeight } = useContext(GanttContext);
+  const { rowHeight, bars } = useContext(GanttContext);
   return (
-    // Its name here only where no sidebar says it (a still chart without one).
-    <div aria-hidden={name === undefined} className="truncate px-2.5 font-medium text-muted-foreground text-xs" style={{ height: rowHeight, lineHeight: `${rowHeight}px` }}>
-      {name}
+    // Its name here only where no sidebar says it (closed, or a still chart without one): it stays in view as the timeline scrolls.
+    <div aria-hidden={name === undefined} className={cn("px-2.5 font-medium text-muted-foreground text-xs", bars && "truncate")} style={{ height: rowHeight, lineHeight: `${rowHeight}px` }}>
+      {name === undefined ? null : (
+        <span className={cn(!bars && "sticky inline-block bg-background")} style={bars ? undefined : { left: "calc(var(--gantt-sidebar-width) + 0.625rem)" }}>
+          {name}
+        </span>
+      )}
     </div>
   );
 };
@@ -788,6 +794,8 @@ export type GanttProviderProps = {
   labels: GanttLabels;
   /** Where each bar says its first and last day: nowhere unless said. */
   dates?: GanttDates;
+  /** Without its sidebar, closed: the timeline takes its room. Leave {@link GanttSidebar} out, and name the groups on their rows. */
+  sidebar?: boolean;
   /** Given the days the timeline shows now, its first and its last; none before it has a width. */
   view?: Ref<() => GanttView | null>;
   children: ReactNode;
@@ -801,13 +809,13 @@ const OPENS_AT = 1 / 4;
 /** The years around this one the timeline can hold: a date past them is a typo. */
 const YEARS = 100;
 
-export const GanttProvider: FC<GanttProviderProps> = ({ range, from, to, opensOn, locale, labels, dates = "none", view, children }) => {
+export const GanttProvider: FC<GanttProviderProps> = ({ range, from, to, opensOn, locale, labels, dates = "none", sidebar = true, view, children }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [, setScrollX] = useGanttScrollX();
   const [dragging] = useGanttDragging();
   const [width, setWidth] = useState(0);
   // The list leaves the timeline two thirds of a narrow panel.
-  const sidebarWidth = width ? Math.round(Math.min(300, width / 3)) : 300;
+  const sidebarWidth = !sidebar ? 0 : width ? Math.round(Math.min(300, width / 3)) : 300;
 
   // Whole years, one more on each side of the tasks and of today: room to move a bar.
   // oxlint-disable-next-line react/purity -- the timeline opens on the day the widget does
@@ -892,7 +900,7 @@ export const GanttProvider: FC<GanttProviderProps> = ({ range, from, to, opensOn
           {
             "--gantt-header-height": `${HEADER_HEIGHT}px`,
             "--gantt-sidebar-width": `${sidebarWidth}px`,
-            gridTemplateColumns: "var(--gantt-sidebar-width) 1fr",
+            gridTemplateColumns: sidebar ? "var(--gantt-sidebar-width) 1fr" : "1fr",
             // The row is at least as tall as the chart's content, and stretches to
             // the view when shorter. With an implicit `auto` row, Firefox stops it
             // at the view's height: the timeline below stayed blank and grey.

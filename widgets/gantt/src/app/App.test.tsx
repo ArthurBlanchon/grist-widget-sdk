@@ -338,6 +338,29 @@ describe("Gantt chart", () => {
     expect(bar("Permit")).toBeInTheDocument()
   })
 
+  it("AC-25 closes the list of rows from the header's first button: the groups' names stay, on the timeline, and the person finds it closed again", async () => {
+    const first = setup()
+    await findBar("Survey")
+    // A bar says under the mouse that it opens.
+    expect(bar("Survey")).toHaveClass("cursor-pointer")
+    const close = within(document.querySelector("header")!).getByRole("button", { name: "Close the list of rows" })
+    expect(close).toHaveAttribute("aria-expanded", "true")
+    fireEvent.click(close)
+    expect(screen.queryByRole("group", { name: "Group by" })).not.toBeInTheDocument()
+    expect(document.querySelector('[data-roadmap-ui="gantt-sidebar"]')).toBeNull()
+    expect(screen.getByText("Design")).toBeInTheDocument()
+    expect(screen.queryByText("Team A")).not.toBeInTheDocument()
+    for (const name of ["Survey", "Plans", "Sketches", "Permit"]) expect(bar(name)).toBeInTheDocument()
+    first.unmount()
+    setup()
+    await findBar("Survey")
+    const open = screen.getByRole("button", { name: "Open the list of rows" })
+    expect(document.querySelector('[data-roadmap-ui="gantt-sidebar"]')).toBeNull()
+    fireEvent.click(open)
+    expect(screen.getByRole("group", { name: "Group by" })).toBeInTheDocument()
+    expect(screen.getByText("Team A")).toBeInTheDocument()
+  })
+
   it("AC-11 says when no task has dates", async () => {
     setup(ALL, [{ id: 1, Title: "Undated", Start: null, End: null, Group: "G", Sequence: "S", Status: null }])
     expect(await screen.findByText(/Nothing to show from Table1/)).toBeInTheDocument()
